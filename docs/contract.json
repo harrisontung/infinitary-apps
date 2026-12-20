@@ -1537,6 +1537,9 @@
                 "type": "boolean",
                 "const": true
               },
+              "callTurn": {
+                "type": "string"
+              },
               "askId": {
                 "type": "string"
               },
@@ -1626,6 +1629,9 @@
                       "spoken": {
                         "type": "boolean",
                         "const": true
+                      },
+                      "callTurn": {
+                        "type": "string"
                       },
                       "askId": {
                         "type": "string"
@@ -1765,6 +1771,9 @@
                     "spoken": {
                       "type": "boolean",
                       "const": true
+                    },
+                    "callTurn": {
+                      "type": "string"
                     },
                     "takenBack": {
                       "type": "boolean",
@@ -167266,6 +167275,9 @@
                                   "type": "boolean",
                                   "const": true
                                 },
+                                "callTurn": {
+                                  "type": "string"
+                                },
                                 "askId": {
                                   "type": "string"
                                 },
@@ -174432,6 +174444,9 @@
               "spoken": {
                 "type": "boolean",
                 "const": true
+              },
+              "callTurn": {
+                "type": "string"
               },
               "askId": {
                 "type": "string"
