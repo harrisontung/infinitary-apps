@@ -330,6 +330,7 @@ export const CONTRACT_DEPENDENCIES: ReadonlyArray<ContractDependency> = [
       "src/core/connection/connection.test.ts",
       "src/core/connection/localDoor.test.ts",
       "src/core/tailscale/admissionEquivalence.test.ts",
+      "src/main/shell.dictation.test.ts",
       "src/main/shell.test.ts",
     ],
   },
@@ -1231,9 +1232,17 @@ export const CONTRACT_DEPENDENCIES: ReadonlyArray<ContractDependency> = [
       "src/main/shell.besideKick.test.ts",
       "src/main/shell.besideStartHere.test.ts",
       "src/main/shell.besideStarting.test.ts",
+      "src/main/shell.dictation.test.ts",
       "src/main/shell.signIn.test.ts",
       "src/main/shell.test.ts",
     ],
+  },
+  // The paired desktop reaches both local speech owners through viewShell and Shell.
+  {
+    owns: (path) =>
+      path === "src/core/dispatcher/dictationHandlers.ts" ||
+      path === "src/core/storage/computerDictation.ts",
+    readers: ["src/main/shell.dictation.test.ts"],
   },
   // The crewmate wake words quote the override sentences the wakes take
   // from the shared holds module.
