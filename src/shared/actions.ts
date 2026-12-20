@@ -844,17 +844,21 @@ const actionLines = {
   },
   ...panelLines,
   "voice-model": {
-    ...owned(
-      "inf:voice:ensure-model",
-      "inf:voice:status",
-      "Download the local voice model when asked; audio stays on this machine.",
-      "voice model ready",
-    ),
+    area: "general",
+    change: "inf:voice:ensure-model",
+    current: "inf:voice:status",
+    line: "Download the speech model on the named computer when asked. A window acknowledges the request; read app_state to check readiness. Audio stays on the speaking computer.",
     tier: "asked",
     alwaysTrail: false,
     value: z.strictObject({}),
     toRequest: () => [],
-    readValue: (c) => ({ ready: (c as { modelReady: boolean }).modelReady }),
+    // A named window acknowledges the request, not completion. Only status
+    // says when the last file is in place.
+    readValue: (c) =>
+      (c as { ok?: boolean }).ok
+        ? { requested: true }
+        : { ready: (c as { modelReady: boolean }).modelReady },
+    done: (value) => (value.requested ? m.shellVoiceDownloading() : "voice model ready"),
   },
   "account-sign-in": {
     ...guidance(
@@ -1120,6 +1124,7 @@ const actionLines = {
   },
   dictation: {
     fields: ["enabled", "key"],
+    sets: (value) => Object.keys(value),
     area: "general",
     tier: "own-words",
     change: "inf:settings:dictation:set",

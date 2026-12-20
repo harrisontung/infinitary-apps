@@ -22,6 +22,7 @@ import type { PersonalExtensionView } from "@shared/personal/manifest";
 import { DEFAULT_SHELL_PREFERENCES, type ShellPreferences } from "@shared/preferences";
 import { describe, expect, it, vi } from "vitest";
 import { claimedPort } from "../../tests/helpers/claimedPort";
+import { deferred } from "../../tests/helpers/deferred";
 import {
   answerInOwnWords,
   CAPTAIN,
@@ -58,6 +59,54 @@ const settingsAsks = (asked: readonly string[]) =>
   );
 
 describe("the app as a view of another Mac", () => {
+  // A named window answers locally, before a large download can outlast the answer wait (docs/view.md).
+  it("answers the first mate’s dictation requests on this computer without awaiting the weights", async () => {
+    const pro = await otherMac();
+    const release = deferred<void>();
+    const started = vi.fn(async () => {
+      await release.promise;
+      return new Response("local weight");
+    });
+    const voice = new VoiceModelService(scratchDir("window-weights-"), { fetchImpl: started });
+    const air = shell(undefined, undefined, {
+      speech: { userData: scratchDir("window-choice-"), key: "AltRight", packaged: true, voice },
+    });
+    await air.shell.start();
+    await air.shell.join(await pro.link());
+    await air.until(() => air.view().contact === "in-reach");
+    const device = pro.pairing.list()[0]?.id ?? "";
+    const ask = async (channel: Parameters<typeof pro.askWindow>[2], args: unknown[] = []) => {
+      const id = `request-${pro.windowAnswers.length}`;
+      expect(pro.askWindow(id, device, channel, args)).toBe(true);
+      await air.until(() => pro.windowAnswers.some((a) => a.id === id));
+      return pro.windowAnswers.at(-1)?.answer;
+    };
+    const off = { enabled: false, key: "ControlRight" };
+    expect(await ask("inf:settings:dictation:set", [off])).toEqual({ ok: true, result: off });
+    expect(air.shell.dictationEnabled()).toBe(false);
+    expect(await ask("inf:settings:dictation:get")).toEqual({ ok: true, result: off });
+    try {
+      expect(await ask("inf:voice:ensure-model")).toEqual({ ok: true, result: { ok: true } });
+      await air.until(() => started.mock.calls.length > 0);
+      expect(await ask("inf:voice:status")).toMatchObject({
+        ok: true,
+        result: { modelReady: false },
+      });
+    } finally {
+      release.resolve();
+    }
+    await air.until(() =>
+      air.pushes.some(
+        (p) =>
+          p.channel === "inf:voice:progress" && (p.payload as { fraction: number }).fraction === 1,
+      ),
+    );
+    expect(await ask("inf:voice:status")).toMatchObject({ ok: true, result: { modelReady: true } });
+    expect(
+      pro.asked.some((c) => c.startsWith("inf:voice:") || c.startsWith("inf:settings:dictation:")),
+    ).toBe(false);
+  });
+
   // The approved dictation plan: a window must use the speaking computer for every key and switch choice.
   it("keeps every dictation choice, microphone check and model operation on the controlling computer", async () => {
     const pro = await otherMac();

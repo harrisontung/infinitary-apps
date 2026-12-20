@@ -187,6 +187,8 @@ export const thisMacSchema = z.discriminatedUnion("role", [
      * "Changing settings").
      */
     panelSettings: z.literal(true).optional(),
+    /** The first mate targets this window for a panel's dictation changes (`window-dictation`). */
+    windowDictation: z.literal(true).optional(),
     /**
      * The first mate takes >25 MB file references in one message (the
      * `message-file-references` contract change), so a computer that runs work

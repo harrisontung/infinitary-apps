@@ -66,7 +66,7 @@ Once a computer has joined, opening Infinitary there shows your first mate.
 The top of the window shows that computer's name after a dot; rest on the dot, or reach it with Tab, to read "Controlling" and that name.
 Your cards, tasks and conversation stay on the computer where your first mate lives.
 
-Each computer keeps its own Appearance, Keyboard and Panels.
+Each computer keeps its own Appearance, Keyboard and Panels settings, along with its dictation key, switch and speech model.
 Your own themes and music styles are the exception: every computer shows the same ones, kept on the computer where your first mate lives, and each computer still picks which one it wears and plays.
 When you ask your first mate to change one of those settings from a computer, it reads and changes it on that computer unless you name another.
 Other Settings sections are read and changed on the computer where your first mate lives.

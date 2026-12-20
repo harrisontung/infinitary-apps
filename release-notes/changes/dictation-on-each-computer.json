@@ -11,7 +11,7 @@
         "light": "dictation-on-each-computer-light.webp",
         "alt": "The Dictation row in General shows right Option and an on switch. It says the audio, key and switch stay on this computer."
       },
-      "docsSite": ["what-leaves-your-computer"],
+      "docsSite": ["what-leaves-your-computer", "your-other-computers"],
       "provenance": { "origin": "change" }
     }
   ],

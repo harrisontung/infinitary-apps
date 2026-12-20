@@ -7,7 +7,7 @@ source:
   "#add-a-computer":
     "718566354b368004"
   "#control-your-first-mate-from-another-computer":
-    "acfc0f8b5d81ea1e"
+    "9775293103e47412"
   "#keep-several-first-mates":
     "017bd29577dda77d"
   "#rename-a-computer":
@@ -109,7 +109,7 @@ Khi một máy tính đã tham gia, mở Infinitary ở đó sẽ hiển thị t
 Phía trên cửa sổ hiện tên của máy tính đó sau một chấm; đặt con trỏ lên chấm, hoặc di chuyển tới nó bằng Tab, để đọc “Đang điều khiển” kèm tên đó.
 Các thẻ, tác vụ và cuộc trò chuyện của bạn vẫn ở trên máy tính nơi thuyền phó của bạn sống.
 
-Mỗi máy tính giữ Giao diện, Bàn phím và Bảng riêng của mình.
+Mỗi máy tính có cài đặt Giao diện, Bàn phím và Bảng riêng, cũng như phím đọc chính tả, công tắc và mô hình giọng nói riêng.
 Các chủ đề và phong cách nhạc riêng của bạn là ngoại lệ: mọi máy tính đều hiển thị cùng những chủ đề và phong cách đó, được giữ trên máy tính nơi thuyền phó của bạn sống, và mỗi máy tính vẫn tự chọn cái nó dùng và phát.
 Khi bạn nhờ thuyền phó đổi một trong các cài đặt đó từ một máy tính, thuyền phó đọc và đổi cài đặt trên chính máy tính đó, trừ khi bạn nêu tên máy khác.
 Các mục Cài đặt khác được đọc và thay đổi trên máy tính nơi thuyền phó của bạn sống.

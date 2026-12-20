@@ -37,6 +37,7 @@ import {
 } from "@core/tailscale/privateNetwork";
 import { AppFollowsHome } from "@core/update/appFollowsHome";
 import type { UpdateChecker } from "@core/update/updateChecker";
+import { WINDOW_DICTATION } from "@core/viewWindows";
 import {
   APP_FOLLOW_HOME_FIRST,
   APP_FOLLOWS_HOME,
@@ -86,7 +87,14 @@ import {
   isLocalTailscaleWindowChannel,
   type WindowKeyReminders,
 } from "@shared/windowAnswer";
-import { WINDOW_ASK_LIVE, WINDOW_ONLY_CHANNELS, windowAskSchema } from "@shared/windowAsks";
+import {
+  isWindowDictation,
+  WINDOW_ASK_LIVE,
+  WINDOW_ASK_WORDS,
+  WINDOW_ONLY_CHANNELS,
+  type WindowDictationChannel,
+  windowAskSchema,
+} from "@shared/windowAsks";
 import {
   type DeviceWorkSetup,
   deviceWorkSetupSchema,
@@ -249,6 +257,8 @@ type Link = Pick<HomeLink, "start" | "invoke" | "state" | "leave" | "close"> &
 
 export type ViewBackendOptions = {
   joined: JoinedHome;
+  /** The shell answers on this computer, including while its own core is running. */
+  dictation?: (channel: WindowDictationChannel, args: unknown[]) => Promise<unknown>;
   /**
    * Where this computer's own look is kept, when not beside `joined`: one
    * look for every first mate a computer with several keeps (docs/view.md,
@@ -698,8 +708,12 @@ export class ViewBackend {
           void answerWindowAsk(
             payload,
             options.record.grant.deviceId,
-            (asked, args) =>
-              isLocalTailscaleWindowChannel(asked)
+            async (asked, args) => {
+              if (isWindowDictation(asked)) {
+                if (!options.dictation) throw new Error(WINDOW_ASK_WORDS.notAsked);
+                return options.dictation(asked, [...args]);
+              }
+              return isLocalTailscaleWindowChannel(asked)
                 ? answerLocalTailscale(options.localTailscale, asked, args)
                 : asked === "inf:devices:confirm-move"
                   ? this.approver.confirmMove(
@@ -715,7 +729,8 @@ export class ViewBackend {
                       )
                     : WINDOW_ONLY_CHANNELS.has(asked)
                       ? Promise.resolve(answerKeyReminders(options.keyReminders?.(), asked, args))
-                      : this.dispatch(asked as CoreInvokeChannel, [...args]),
+                      : this.dispatch(asked as CoreInvokeChannel, [...args]);
+            },
             (id, answer) => this.link.invoke("inf:view:answer", [id, answer]),
           );
         // A streamed reply piece or a tool's start or end, outside the numbering.
@@ -869,6 +884,9 @@ export class ViewBackend {
       ...(listsChange(state.homeChanges, PICTURE_SETS) ? { pictureSets: true as const } : {}),
       ...(listsChange(state.homeChanges, ANY_FILES) ? { anyFiles: true as const } : {}),
       ...(listsChange(state.homeChanges, PANEL_SETTINGS) ? { panelSettings: true as const } : {}),
+      ...(listsChange(state.homeChanges, WINDOW_DICTATION)
+        ? { windowDictation: true as const }
+        : {}),
       ...(listsChange(state.homeChanges, FILE_REFERENCES) ? { fileReferences: true as const } : {}),
       ...(listsChange(state.homeChanges, SIGN_IN_ATTEMPTS)
         ? { signInAttempts: true as const }

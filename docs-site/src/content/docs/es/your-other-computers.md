@@ -7,7 +7,7 @@ source:
   "#add-a-computer":
     "718566354b368004"
   "#control-your-first-mate-from-another-computer":
-    "acfc0f8b5d81ea1e"
+    "9775293103e47412"
   "#keep-several-first-mates":
     "017bd29577dda77d"
   "#rename-a-computer":
@@ -109,7 +109,7 @@ Cuando una computadora se ha unido, abrir Infinitary ahí muestra a tu primer of
 La parte superior de la ventana muestra el nombre de esa computadora después de un punto; deja el puntero sobre el punto, o llega a él con Tab, para leer «Controlando» y ese nombre.
 Tus tarjetas, tareas y conversación se quedan en la computadora donde vive tu primer oficial.
 
-Cada computadora conserva su propia Apariencia, Teclado y Paneles.
+Cada computadora conserva sus ajustes de Apariencia, Teclado y Paneles, además de su tecla de dictado, su interruptor y su modelo de voz.
 Tus propios temas y estilos de música son la excepción: todas las computadoras muestran los mismos, guardados en la computadora donde vive tu primer oficial, y cada computadora sigue eligiendo cuál lleva y cuál reproduce.
 Cuando le pides a tu primer oficial que cambie uno de esos ajustes desde una computadora, lo lee y lo cambia en esa computadora a menos que nombres otra.
 Las demás secciones de Configuración se leen y se cambian en la computadora donde vive tu primer oficial.

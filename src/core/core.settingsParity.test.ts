@@ -4,6 +4,7 @@ import { getBuiltinModelDataGeneratedAt } from "@earendil-works/pi-ai/providers/
 import { ACTIONS, type ActionName } from "@shared/actions";
 import { type OwnStyle, ownStyleId, type SavedOwnStyle } from "@shared/ambientOwn";
 import type { DeviceView } from "@shared/devices";
+import type { DictationSettings } from "@shared/dictation";
 import type { FmEvent } from "@shared/events";
 import { feedLineFrom } from "@shared/feed";
 import { inLanguage } from "@shared/i18n/current";
@@ -1199,6 +1200,8 @@ describe("the first mate's Settings actions, driven through the whole core", () 
       followsCardView?: boolean;
       layout?: Layout;
       reminders?: boolean;
+      dictation?: DictationSettings;
+      editDictationAfterRead?: DictationSettings;
       typingMark?: boolean;
       update?: UpdateStatus;
       /** The window's own Settings edit, made after the first mate read its look. */
@@ -1211,12 +1214,28 @@ describe("the first mate's Settings actions, driven through the whole core", () 
       .spyOn(core.services.workDevices, "liveToView")
       .mockImplementation((to, channel, payload, change, one) => {
         const supported =
-          change === "window-asks" || (own.followsCardView && change === "card-view-follows");
+          change === "window-asks" ||
+          (own.followsCardView && change === "card-view-follows") ||
+          (own.dictation && change === "window-dictation");
         if (to !== deviceId || channel !== "inf:view:ask" || !supported || !one) return false;
         void answerWindowAsk(
           payload,
           deviceId,
           async (asked, args) => {
+            if (asked === "inf:settings:dictation:get" && own.dictation) {
+              const read = own.dictation;
+              if (own.editDictationAfterRead) {
+                own.dictation = own.editDictationAfterRead;
+                delete own.editDictationAfterRead;
+              }
+              return read;
+            }
+            if (asked === "inf:settings:dictation:set") {
+              own.dictation = args[0] as DictationSettings;
+              return own.dictation;
+            }
+            if (asked === "inf:voice:status") return { modelReady: false, firstUse: true };
+            if (asked === "inf:voice:ensure-model") return { ok: true };
             if (asked === "inf:settings:appearance:get") return own.appearance;
             if (asked === "inf:settings:appearance:set") {
               own.appearance = args[0] as Appearance;
@@ -1367,6 +1386,92 @@ describe("the first mate's Settings actions, driven through the whole core", () 
       window.mockRestore();
       devices.mockRestore();
       await core.dispatch("inf:settings:appearance:set", [home]);
+    }
+  });
+
+  // A window's own setting (docs/view.md): the named first mate action and a panel press each
+  // change only the supplied fields, preserving a concurrent edit to the other one.
+  it("targets dictation at the named or pressing computer, never falling back to this one", async () => {
+    const devices = vi
+      .spyOn(core.services.computers, "list")
+      .mockReturnValue([device({ id: "studio", name: "Studio" })]);
+    const here = await core.dispatch("inf:settings:dictation:get", []);
+    const theirs: Parameters<typeof playWindow>[1] = {
+      appearance: await appearance(),
+      update: await core.dispatch("inf:update:status", []),
+    };
+    const window = playWindow("studio", theirs);
+    const request = (value: Record<string, unknown>) =>
+      tool("app_change").run({
+        action: "dictation",
+        computer: "Studio",
+        value,
+        evidence: "Change dictation on Studio.",
+      });
+    try {
+      expect((await request({ enabled: false })).text).toContain(
+        WINDOW_ASK_WORDS.noWindow("Studio"),
+      );
+      const initial = { enabled: true, key: "AltRight" } as const;
+      for (const via of ["firstmate", "panel"]) {
+        for (const value of [
+          { enabled: false },
+          { key: "ControlRight" },
+          { enabled: false, key: "ControlRight" },
+        ]) {
+          theirs.dictation = initial;
+          theirs.editDictationAfterRead = {
+            enabled: value.enabled !== undefined,
+            key: value.key ? "AltRight" : "ControlRight",
+          };
+          if (via === "firstmate") {
+            const answer = await request(value);
+            expect(JSON.parse(answer.text).current).toEqual({
+              enabled: false,
+              key: "ControlRight",
+            });
+          } else {
+            expect(
+              await panelChange(
+                core.dispatch,
+                () => "Speech",
+                "speech",
+                "dictation",
+                value,
+                { view: "studio" },
+                async () => ({ deviceId: "studio", name: "Studio" }),
+              ),
+            ).toEqual({ ok: true });
+          }
+          expect(theirs.dictation).toEqual({ enabled: false, key: "ControlRight" });
+          expect(await core.dispatch("inf:settings:dictation:get", [])).toEqual(here);
+        }
+      }
+      const state = await tool("app_state").run({ area: "general", computer: "Studio" });
+      expect(JSON.parse(state.text)).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            action: "dictation",
+            window: true,
+            current: { enabled: false, key: "ControlRight" },
+          }),
+          expect.objectContaining({
+            action: "voice-model",
+            window: true,
+            current: { ready: false },
+          }),
+        ]),
+      );
+      const download = await tool("app_change").run({
+        action: "voice-model",
+        computer: "Studio",
+        value: {},
+        evidence: "Download the voice model on Studio.",
+      });
+      expect(JSON.parse(download.text).current).toEqual({ requested: true });
+    } finally {
+      window.mockRestore();
+      devices.mockRestore();
     }
   });
 

@@ -1734,14 +1734,6 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
       );
       return result;
     }
-    if (channel === "inf:voice:ensure-model") {
-      const result = voiceTail.then(() => dispatch(channel, rawArgs, actor));
-      voiceTail = result.then(
-        () => undefined,
-        () => undefined,
-      );
-      return result;
-    }
     // A change asked of a paired Mac's window, by the first mate or a panel
     // pressed there, waits on that connection, so
     // it holds only that window's other changes, never this computer's.
@@ -1759,6 +1751,14 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
       void settled.then(() => {
         if (windowTails.get(window.deviceId) === settled) windowTails.delete(window.deviceId);
       });
+      return result;
+    }
+    if (channel === "inf:voice:ensure-model") {
+      const result = voiceTail.then(() => dispatch(channel, rawArgs, actor));
+      voiceTail = result.then(
+        () => undefined,
+        () => undefined,
+      );
       return result;
     }
     const result = catalogTail.then(() => dispatch(channel, rawArgs, actor));

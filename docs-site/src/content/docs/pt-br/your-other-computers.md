@@ -7,7 +7,7 @@ source:
   "#add-a-computer":
     "718566354b368004"
   "#control-your-first-mate-from-another-computer":
-    "acfc0f8b5d81ea1e"
+    "9775293103e47412"
   "#keep-several-first-mates":
     "017bd29577dda77d"
   "#rename-a-computer":
@@ -109,7 +109,7 @@ Depois que um computador entra, abrir o Infinitary nele mostra seu imediato.
 O topo da janela mostra o nome daquele computador depois de um ponto; deixe o ponteiro sobre o ponto, ou chegue até ele com Tab, para ler “Controlando” e esse nome.
 Seus cartões, tarefas e conversa ficam no computador onde seu imediato mora.
 
-Cada computador mantém sua própria Aparência, seu Teclado e seus Painéis.
+Cada computador mantém seus ajustes de Aparência, Teclado e Painéis, além da tecla de ditado, do botão para ativá-lo e do modelo de fala próprios.
 Seus próprios temas e estilos de música são a exceção: todos os computadores mostram os mesmos, guardados no computador onde seu imediato vive, e cada computador continua escolhendo qual usa e qual toca.
 Quando você pede ao seu imediato para mudar um desses ajustes a partir de um computador, ele lê e muda nesse computador, a menos que você cite outro.
 As outras seções dos Ajustes são lidas e alteradas no computador onde seu imediato mora.

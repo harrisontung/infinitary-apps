@@ -5,16 +5,15 @@ import {
   type InvokeResponse,
   parseInvokeRequest,
 } from "@shared/ipc";
+import type { VoiceDownloadProgress } from "@shared/voice";
+import { WINDOW_DICTATION_CHANNELS } from "@shared/windowAsks";
 import type { CoreEventSink } from "../events";
 import type { HostCapabilities } from "../host";
 import type { ComputerDictation } from "../storage/computerDictation";
 import type { CoreHandlers } from "./catalogDispatch";
 
 const channels = [
-  "inf:settings:dictation:get",
-  "inf:settings:dictation:set",
-  "inf:voice:status",
-  "inf:voice:ensure-model",
+  ...WINDOW_DICTATION_CHANNELS,
   "inf:voice:primed",
 ] as const satisfies readonly CoreInvokeChannel[];
 
@@ -41,7 +40,14 @@ export function dictationHandlers(
     }),
     "inf:voice:ensure-model": async () => {
       if (!voice) throw new Error("Voice download is unavailable on this host.");
-      await voice.ensureModel((progress) => emit("inf:voice:progress", progress));
+      // The last byte can arrive before the final rename. A window that did not
+      // start this download learns it can dictate from the completion push.
+      let complete: VoiceDownloadProgress | undefined;
+      await voice.ensureModel((progress) => {
+        if (progress.fraction === 1) complete = progress;
+        else emit("inf:voice:progress", progress);
+      });
+      if (complete) emit("inf:voice:progress", complete);
       return { ok: true as const };
     },
     "inf:voice:primed": () => {

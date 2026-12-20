@@ -16,7 +16,12 @@ import { COMPUTER, HERE } from "@shared/deviceNames";
 import type { JoinOutcome, TakeOverOffer, ThisMac } from "@shared/devices";
 import { DEFAULT_DICTATION } from "@shared/dictation";
 import type { FirstMateReach, FirstMatesView, ShowFirstMateAnswer } from "@shared/firstMates";
-import type { CoreInvokeChannel, InvokeResponse, PushChannel } from "@shared/ipc";
+import {
+  type CoreInvokeChannel,
+  type InvokeResponse,
+  type PushChannel,
+  parseInvokeRequest,
+} from "@shared/ipc";
 import type { JoinAtAnswer, JoinAtOptions } from "@shared/joinByAddress";
 import { REMOTE_ACCESS_DISABLED, remoteRefusal } from "@shared/managedPolicy";
 import type { PanelFiles, PanelFilesRequest, PanelLibrary } from "@shared/personal/panelFiles";
@@ -1142,6 +1147,16 @@ export class Shell {
         if (primary) void this.checkWork();
       },
       ...(this.options.keyReminders ? { keyReminders: this.options.keyReminders } : {}),
+      dictation: async (channel, args) => {
+        if (channel !== "inf:voice:ensure-model") return this.dispatch(channel, args);
+        // The weight download can outlast the window answer wait. Acknowledge
+        // its start; only a status read can confirm readiness.
+        const request = parseInvokeRequest(channel, args);
+        void this.dispatch(channel, request).catch((error: unknown) =>
+          console.warn(`[voice] Download requested by the first mate failed: ${String(error)}`),
+        );
+        return { ok: true };
+      },
       nobodyHere: () => !this.inFront && this.unsent.size === 0,
       wordsLeft: () => this.unsent.size > 0,
       phoneActed: () => this.attendance?.phoneActed(),
