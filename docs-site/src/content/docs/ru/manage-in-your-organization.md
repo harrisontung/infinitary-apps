@@ -7,7 +7,7 @@ source:
   "#allow-only-some-kinds-of-remote-connection":
     "b459c032b5882e9b"
   "#ask-the-person-before-another-device-drives-a-computer":
-    "afd182ab4ca0e4e3"
+    "4dde439a38c0c61b"
   "#approval-modes-and-automatic-review":
     "74c2ed780ebd2606"
   "#the-reviewers-rules":

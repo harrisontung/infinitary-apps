@@ -365,7 +365,8 @@ export function ownAllowance(
   const creditsWatch = new CreditsWatch((accountId) => vault.keepsGoingOnCredits(accountId));
 
   // A Claude account's usage credential is the login in its own config
-  // folder, read by that folder's exact Keychain name (`keychainServiceFor`).
+  // folder. A remote or unattended Mac read must reach the installed client
+  // before any request to read that folder’s Keychain item.
   // Every other sensed account resolves through its Pi runtime. Infinitary
   // never mints Anthropic OAuth.
   const resolve = async (

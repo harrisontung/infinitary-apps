@@ -94,9 +94,9 @@
   "accountsCustomApiAddByHand": "+ Add by hand",
   "accountsCustomApiAddHeader": "Add header",
   "accountsCustomApiAddShown": {
+    "plural": "count",
     "one": "Add {count} shown",
-    "other": "Add {count} shown",
-    "plural": "count"
+    "other": "Add {count} shown"
   },
   "accountsCustomApiAddTitle": "Add a custom API",
   "accountsCustomApiAddTitleOn": "Add a custom API {on}",
@@ -208,9 +208,9 @@
   "accountsCustomApiFilePathOn": "The file's full path on {computer}",
   "accountsCustomApiFilePickerFailed": "The file picker did not open. Try again.",
   "accountsCustomApiFileRead": {
+    "plural": "count",
     "one": "{count} connection read from this file.",
-    "other": "{count} connections read from this file.",
-    "plural": "count"
+    "other": "{count} connections read from this file."
   },
   "accountsCustomApiFileReadFailed": "Infinitary couldn't read that file. Try again.",
   "accountsCustomApiFileReadThis": "Read this file",
@@ -258,9 +258,9 @@
   "accountsCustomApiLimits": "This server doesn't list this model's sizes. Enter its context and output tokens.",
   "accountsCustomApiListFailed": "Could not read your custom connections.",
   "accountsCustomApiListed": {
+    "plural": "count",
     "one": "This server lists {count} model. Pick the ones you would like to use:",
-    "other": "This server lists {count} models. Pick the ones you would like to use:",
-    "plural": "count"
+    "other": "This server lists {count} models. Pick the ones you would like to use:"
   },
   "accountsCustomApiListedNone": "This server lists no models. Add them by hand.",
   "accountsCustomApiMalformed": "{model} sent a reply Infinitary could not read.",
@@ -330,9 +330,9 @@
   "accountsCustomApiRefusedSaid": "The server refused the request. It said: “{reason}”",
   "accountsCustomApiRemoveCertificate": "Remove certificate",
   "accountsCustomApiRemoveFailing": {
+    "plural": "count",
     "one": "Remove the failing model",
-    "other": "Remove the {count} failing models",
-    "plural": "count"
+    "other": "Remove the {count} failing models"
   },
   "accountsCustomApiRemoveHeader": "Remove header",
   "accountsCustomApiRemoveModel": "Remove {name}",
@@ -349,15 +349,15 @@
   "accountsCustomApiSaveFailed": "This connection could not be saved.",
   "accountsCustomApiSavePaused": "Save paused without checking",
   "accountsCustomApiSavePlanAll": {
+    "plural": "count",
     "one": "Save checks {count} model.",
-    "other": "Save checks all {count} models.",
-    "plural": "count"
+    "other": "Save checks all {count} models."
   },
   "accountsCustomApiSavePlanNone": "Save checks no models. Checks kept: {kept}.",
   "accountsCustomApiSavePlanSome": {
+    "plural": "count",
     "one": "Save checks {count} model. Checks kept: {kept}.",
-    "other": "Save checks {count} models. Checks kept: {kept}.",
-    "plural": "count"
+    "other": "Save checks {count} models. Checks kept: {kept}."
   },
   "accountsCustomApiSavedKeyKept": "Saved key kept · type to replace",
   "accountsCustomApiSavedReasoning": "Saved reasoning setting",
@@ -424,14 +424,14 @@
   "accountsSavedResetUnclear": "Codex did not say whether a reset of {account} was used. Trying again asks about the same reset and never uses a second one.",
   "accountsSavedResetUnverified": "Infinitary could not confirm that Codex is signed in to the same ChatGPT account as {account}, so no reset was used.",
   "accountsSavedResetUsed": {
+    "plural": "count",
     "one": "Used a saved reset on {account}. It has {count} left.",
-    "other": "Used a saved reset on {account}. It has {count} left.",
-    "plural": "count"
+    "other": "Used a saved reset on {account}. It has {count} left."
   },
   "accountsSavedResetUsedAuto": {
+    "plural": "count",
     "one": "Infinitary used a saved reset on {account} so waiting work could continue. It has {count} left.",
-    "other": "Infinitary used a saved reset on {account} so waiting work could continue. It has {count} left.",
-    "plural": "count"
+    "other": "Infinitary used a saved reset on {account} so waiting work could continue. It has {count} left."
   },
   "accountsSavedResetUsedAutoChecking": "Infinitary used a saved reset on {account} so waiting work could continue. It is checking the allowance again.",
   "accountsSavedResetUsedChecking": "Used a saved reset on {account}. Infinitary is checking its allowance again.",

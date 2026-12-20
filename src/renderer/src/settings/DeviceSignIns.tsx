@@ -428,6 +428,7 @@ function ComputerGroup({
                   providers: device.reach === "in-reach" ? providers : [],
                   ...(device.flows ? {} : { signInOff: REMOTE_SIGN_IN_UPDATE_NOTE }),
                   place: "there" as const,
+                  setup: { deviceId: device.deviceId },
                   ...(device.reach === "in-reach"
                     ? {
                         custom: device.customApi

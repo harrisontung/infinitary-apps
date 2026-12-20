@@ -1,8 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, it } from "vitest";
-import { attachPick } from "./captainFiles";
+import { WINDOW_ANSWER_WAIT_MS, windowAskSchema } from "@shared/windowAsks";
+import { expect, it, vi } from "vitest";
+import { heldAsks } from "../connection/heldAsks";
+import { ViewWindows } from "../viewWindows";
+import { attachPick, pickerAt } from "./captainFiles";
 
 // A held page gets exactly the chosen files or none (docs/task-browser.md, A page that asks for a file).
 const pdf = readFileSync(join(__dirname, "../../../tests/fixtures/pdf/boiler-service-report.pdf"));
@@ -62,4 +65,35 @@ it("never attaches a short, changed or abandoned pick, including a partial secon
         const sent = broken === "none" && (count === 1 || multiple);
         expect(attached).toEqual(sent ? [count === 1 ? [pdf] : [pdf, pdf]] : []);
       }
+});
+
+// docs/view.md: choosing a file can outlast a settings read. Both ends must still accept the same reply.
+it("keeps the picker’s answer with its connection while the person finds the file", async () => {
+  const studio = {
+    device: { id: "studio" },
+    welcomed: true,
+    closing: false,
+    role: "view",
+    changes: ["prompts-reach-you"],
+  };
+  const connection = heldAsks<typeof studio>();
+  let id = "";
+  const windows = new ViewWindows({
+    liveToView: (device, channel, payload, change) => {
+      id = windowAskSchema.parse(payload).id;
+      return connection.sendTo([studio], [device, channel, payload, change, true]).length === 1;
+    },
+  });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    const pending = pickerAt(windows)("studio", { kind: "choose", multiple: false });
+    vi.advanceTimersByTime(WINDOW_ANSWER_WAIT_MS);
+    const answer = { ok: true, result: null };
+    expect(connection.stray("inf:view:answer", [id, answer], { ...studio })).toBe(true);
+    expect(connection.stray("inf:view:answer", [id, answer], studio)).toBe(false);
+    windows.answered(id, answer, { kind: "captain", view: "studio" });
+    await expect(pending).resolves.toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
 });

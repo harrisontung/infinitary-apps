@@ -94,8 +94,8 @@
   "accountsCustomApiAddByHand": "+ 手動加入",
   "accountsCustomApiAddHeader": "加入標頭",
   "accountsCustomApiAddShown": {
-    "other": "加入顯示的 {count} 個",
-    "plural": "count"
+    "plural": "count",
+    "other": "加入顯示的 {count} 個"
   },
   "accountsCustomApiAddTitle": "加入自訂 API",
   "accountsCustomApiAddTitleOn": "{on}加入自訂 API",
@@ -207,8 +207,8 @@
   "accountsCustomApiFilePathOn": "{computer} 上檔案的完整路徑",
   "accountsCustomApiFilePickerFailed": "檔案選擇器沒有開啟。請再試一次。",
   "accountsCustomApiFileRead": {
-    "other": "已從這個檔案讀取 {count} 個連線。",
-    "plural": "count"
+    "plural": "count",
+    "other": "已從這個檔案讀取 {count} 個連線。"
   },
   "accountsCustomApiFileReadFailed": "Infinitary 無法讀取該檔案。請再試一次。",
   "accountsCustomApiFileReadThis": "讀取這個檔案",
@@ -256,8 +256,8 @@
   "accountsCustomApiLimits": "這台伺服器沒有列出這個模型的大小。請輸入它的上下文與輸出 token 數。",
   "accountsCustomApiListFailed": "無法讀取你的自訂連線。",
   "accountsCustomApiListed": {
-    "other": "這台伺服器列出 {count} 個模型。選擇你想使用的模型：",
-    "plural": "count"
+    "plural": "count",
+    "other": "這台伺服器列出 {count} 個模型。選擇你想使用的模型："
   },
   "accountsCustomApiListedNone": "這台伺服器沒有列出任何模型。請手動加入。",
   "accountsCustomApiMalformed": "{model} 傳來的回覆 Infinitary 無法讀取。",
@@ -327,8 +327,8 @@
   "accountsCustomApiRefusedSaid": "伺服器拒絕了要求。它的回覆：「{reason}」",
   "accountsCustomApiRemoveCertificate": "移除憑證",
   "accountsCustomApiRemoveFailing": {
-    "other": "移除 {count} 個未通過的模型",
-    "plural": "count"
+    "plural": "count",
+    "other": "移除 {count} 個未通過的模型"
   },
   "accountsCustomApiRemoveHeader": "移除標頭",
   "accountsCustomApiRemoveModel": "移除 {name}",
@@ -345,13 +345,13 @@
   "accountsCustomApiSaveFailed": "無法儲存這個連線。",
   "accountsCustomApiSavePaused": "儲存為暫停，不檢查",
   "accountsCustomApiSavePlanAll": {
-    "other": "「儲存」會檢查全部 {count} 個模型。",
-    "plural": "count"
+    "plural": "count",
+    "other": "「儲存」會檢查全部 {count} 個模型。"
   },
   "accountsCustomApiSavePlanNone": "「儲存」不會檢查任何模型。保留的檢查：{kept}。",
   "accountsCustomApiSavePlanSome": {
-    "other": "「儲存」會檢查 {count} 個模型。保留的檢查：{kept}。",
-    "plural": "count"
+    "plural": "count",
+    "other": "「儲存」會檢查 {count} 個模型。保留的檢查：{kept}。"
   },
   "accountsCustomApiSavedKeyKept": "已保留儲存的金鑰 · 輸入即可取代",
   "accountsCustomApiSavedReasoning": "已儲存的推理設定",
@@ -418,12 +418,12 @@
   "accountsSavedResetUnclear": "Codex 沒有說明 {account} 的重設是否已使用。再試一次只會查詢同一次重設，絕不會使用第二次。",
   "accountsSavedResetUnverified": "Infinitary 無法確認 Codex 登入的是與 {account} 相同的 ChatGPT 帳號，因此沒有使用重設。",
   "accountsSavedResetUsed": {
-    "other": "已使用 {account} 的一次已儲存的重設，還剩 {count} 次。",
-    "plural": "count"
+    "plural": "count",
+    "other": "已使用 {account} 的一次已儲存的重設，還剩 {count} 次。"
   },
   "accountsSavedResetUsedAuto": {
-    "other": "為讓等待中的工作繼續，Infinitary 使用了 {account} 的一次已儲存的重設，還剩 {count} 次。",
-    "plural": "count"
+    "plural": "count",
+    "other": "為讓等待中的工作繼續，Infinitary 使用了 {account} 的一次已儲存的重設，還剩 {count} 次。"
   },
   "accountsSavedResetUsedAutoChecking": "為讓等待中的工作繼續，Infinitary 使用了 {account} 的一次已儲存的重設。它正在重新檢查額度。",
   "accountsSavedResetUsedChecking": "已使用 {account} 的一次已儲存的重設。Infinitary 正在重新檢查它的額度。",

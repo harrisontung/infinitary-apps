@@ -1,5 +1,6 @@
 import type { AccountView, CredentialKind } from "@shared/accounts";
 import type { AllowanceReaderCheck } from "@shared/allowanceReader";
+import type { SetupClient } from "@shared/clientSetup";
 import type {
   CustomApiAddress,
   CustomApiConnectInput,
@@ -169,6 +170,10 @@ export type ComputerForgesSide = {
 
 /** A computer's own sign-ins, read and changed from the home. */
 export type ComputerSignInsSide = {
+  readonly clients: {
+    missing: () => Promise<SetupClient[]>;
+    install: (client: SetupClient) => Promise<boolean>;
+  };
   /**
    * What it holds now, read in place and never asked for, as the home's
    * cards read it each tick: the home's own from its store, another

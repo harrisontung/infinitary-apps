@@ -373,8 +373,8 @@ export type ViewBackendOptions = {
   onConnected?: () => void;
   /** The other Mac's Fix it on this Mac's row: check the work half again. */
   onSetUpWork?: () => void;
-  /** This Mac's own key reminder, which the first mate there may ask this window to switch. */
   chooseBrowserFiles?: import("@core/host").HostTaskBrowser["chooseFiles"];
+  /** This Mac's own key reminder, which the first mate there may ask this window to switch. */
   keyReminders?: () => WindowKeyReminders | null;
   /**
    * Whether nobody uses this app now (docs/view.md, "Following the home's

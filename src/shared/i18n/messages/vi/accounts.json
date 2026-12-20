@@ -94,8 +94,8 @@
   "accountsCustomApiAddByHand": "+ Thêm thủ công",
   "accountsCustomApiAddHeader": "Thêm tiêu đề (header)",
   "accountsCustomApiAddShown": {
-    "other": "Thêm {count} mục đang hiện",
-    "plural": "count"
+    "plural": "count",
+    "other": "Thêm {count} mục đang hiện"
   },
   "accountsCustomApiAddTitle": "Thêm một API tùy chỉnh",
   "accountsCustomApiAddTitleOn": "Thêm một API tùy chỉnh {on}",
@@ -207,8 +207,8 @@
   "accountsCustomApiFilePathOn": "Đường dẫn đầy đủ của tệp trên {computer}",
   "accountsCustomApiFilePickerFailed": "Không thể mở trình chọn tệp. Hãy thử lại.",
   "accountsCustomApiFileRead": {
-    "other": "Đã đọc {count} kết nối từ tệp này.",
-    "plural": "count"
+    "plural": "count",
+    "other": "Đã đọc {count} kết nối từ tệp này."
   },
   "accountsCustomApiFileReadFailed": "Infinitary không đọc được tệp đó. Hãy thử lại.",
   "accountsCustomApiFileReadThis": "Đọc tệp này",
@@ -256,8 +256,8 @@
   "accountsCustomApiLimits": "Máy chủ này không liệt kê kích thước của mô hình này. Hãy nhập số token ngữ cảnh và đầu ra của nó.",
   "accountsCustomApiListFailed": "Không thể đọc các kết nối tùy chỉnh của bạn.",
   "accountsCustomApiListed": {
-    "other": "Máy chủ này liệt kê {count} mô hình. Hãy chọn những mô hình bạn muốn dùng:",
-    "plural": "count"
+    "plural": "count",
+    "other": "Máy chủ này liệt kê {count} mô hình. Hãy chọn những mô hình bạn muốn dùng:"
   },
   "accountsCustomApiListedNone": "Máy chủ này không liệt kê mô hình nào. Hãy thêm thủ công.",
   "accountsCustomApiMalformed": "{model} đã gửi một phản hồi mà Infinitary không đọc được.",
@@ -327,8 +327,8 @@
   "accountsCustomApiRefusedSaid": "Máy chủ đã từ chối yêu cầu. Phản hồi: “{reason}”",
   "accountsCustomApiRemoveCertificate": "Gỡ chứng chỉ",
   "accountsCustomApiRemoveFailing": {
-    "other": "Gỡ {count} mô hình không đạt",
-    "plural": "count"
+    "plural": "count",
+    "other": "Gỡ {count} mô hình không đạt"
   },
   "accountsCustomApiRemoveHeader": "Gỡ tiêu đề (header)",
   "accountsCustomApiRemoveModel": "Gỡ {name}",
@@ -345,13 +345,13 @@
   "accountsCustomApiSaveFailed": "Không thể lưu kết nối này.",
   "accountsCustomApiSavePaused": "Lưu ở trạng thái tạm dừng không kiểm tra",
   "accountsCustomApiSavePlanAll": {
-    "other": "Nhấn Lưu sẽ kiểm tra tất cả {count} mô hình.",
-    "plural": "count"
+    "plural": "count",
+    "other": "Nhấn Lưu sẽ kiểm tra tất cả {count} mô hình."
   },
   "accountsCustomApiSavePlanNone": "Nhấn Lưu sẽ không kiểm tra mô hình nào. Các kiểm tra được giữ lại: {kept}.",
   "accountsCustomApiSavePlanSome": {
-    "other": "Nhấn Lưu sẽ kiểm tra {count} mô hình. Các kiểm tra được giữ lại: {kept}.",
-    "plural": "count"
+    "plural": "count",
+    "other": "Nhấn Lưu sẽ kiểm tra {count} mô hình. Các kiểm tra được giữ lại: {kept}."
   },
   "accountsCustomApiSavedKeyKept": "Giữ nguyên khóa đã lưu · nhập để thay thế",
   "accountsCustomApiSavedReasoning": "Cài đặt suy luận đã lưu",
@@ -418,12 +418,12 @@
   "accountsSavedResetUnclear": "Codex không cho biết lượt đặt lại của {account} đã được dùng hay chưa. Thử lại sẽ kiểm tra lại đúng lượt đặt lại đó và không bao giờ dùng thêm lượt thứ hai.",
   "accountsSavedResetUnverified": "Infinitary không thể xác nhận Codex đang đăng nhập vào cùng tài khoản ChatGPT với {account}, nên chưa dùng lượt đặt lại nào.",
   "accountsSavedResetUsed": {
-    "other": "Đã dùng một lượt đặt lại đã lưu trên {account}. Tài khoản còn {count} lượt.",
-    "plural": "count"
+    "plural": "count",
+    "other": "Đã dùng một lượt đặt lại đã lưu trên {account}. Tài khoản còn {count} lượt."
   },
   "accountsSavedResetUsedAuto": {
-    "other": "Infinitary đã dùng một lượt đặt lại đã lưu trên {account} để công việc đang chờ có thể tiếp tục. Tài khoản còn {count} lượt.",
-    "plural": "count"
+    "plural": "count",
+    "other": "Infinitary đã dùng một lượt đặt lại đã lưu trên {account} để công việc đang chờ có thể tiếp tục. Tài khoản còn {count} lượt."
   },
   "accountsSavedResetUsedAutoChecking": "Infinitary đã dùng một lượt đặt lại đã lưu trên {account} để công việc đang chờ có thể tiếp tục. Ứng dụng đang kiểm tra lại hạn mức.",
   "accountsSavedResetUsedChecking": "Đã dùng một lượt đặt lại đã lưu trên {account}. Infinitary đang kiểm tra lại hạn mức.",

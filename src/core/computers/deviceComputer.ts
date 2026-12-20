@@ -65,6 +65,9 @@ export function deviceComputer(options: DeviceComputerOptions, deviceId: string)
     reach: () => options.reachOf(deviceId),
     supports: (change) => listsChange(options.versions.version(deviceId)?.changes, change),
     signIns: {
+      get clients() {
+        return signIns.clients(deviceId);
+      },
       now: () => {
         const last = signIns.lastSaid(deviceId);
         return last ? signInsNowOf(last, options.now()) : null;

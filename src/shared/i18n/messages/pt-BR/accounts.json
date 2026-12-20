@@ -94,10 +94,10 @@
   "accountsCustomApiAddByHand": "+ Adicionar manualmente",
   "accountsCustomApiAddHeader": "Adicionar cabeçalho",
   "accountsCustomApiAddShown": {
-    "many": "Adicionar {count} exibidos",
+    "plural": "count",
     "one": "Adicionar {count} exibido",
-    "other": "Adicionar {count} exibidos",
-    "plural": "count"
+    "many": "Adicionar {count} exibidos",
+    "other": "Adicionar {count} exibidos"
   },
   "accountsCustomApiAddTitle": "Adicionar uma API personalizada",
   "accountsCustomApiAddTitleOn": "Adicionar uma API personalizada {on}",
@@ -209,10 +209,10 @@
   "accountsCustomApiFilePathOn": "O caminho completo do arquivo em {computer}",
   "accountsCustomApiFilePickerFailed": "O seletor de arquivos não abriu. Tente de novo.",
   "accountsCustomApiFileRead": {
-    "many": "{count} conexões lidas deste arquivo.",
+    "plural": "count",
     "one": "{count} conexão lida deste arquivo.",
-    "other": "{count} conexões lidas deste arquivo.",
-    "plural": "count"
+    "many": "{count} conexões lidas deste arquivo.",
+    "other": "{count} conexões lidas deste arquivo."
   },
   "accountsCustomApiFileReadFailed": "O Infinitary não conseguiu ler esse arquivo. Tente de novo.",
   "accountsCustomApiFileReadThis": "Ler este arquivo",
@@ -260,10 +260,10 @@
   "accountsCustomApiLimits": "Este servidor não informa os tamanhos deste modelo. Digite os tokens de contexto e de saída dele.",
   "accountsCustomApiListFailed": "Não foi possível ler suas conexões personalizadas.",
   "accountsCustomApiListed": {
-    "many": "Este servidor lista {count} modelos. Escolha os que você quer usar:",
+    "plural": "count",
     "one": "Este servidor lista {count} modelo. Escolha os que você quer usar:",
-    "other": "Este servidor lista {count} modelos. Escolha os que você quer usar:",
-    "plural": "count"
+    "many": "Este servidor lista {count} modelos. Escolha os que você quer usar:",
+    "other": "Este servidor lista {count} modelos. Escolha os que você quer usar:"
   },
   "accountsCustomApiListedNone": "Este servidor não lista nenhum modelo. Adicione-os manualmente.",
   "accountsCustomApiMalformed": "{model} enviou uma resposta que o Infinitary não conseguiu ler.",
@@ -333,10 +333,10 @@
   "accountsCustomApiRefusedSaid": "O servidor recusou a solicitação. Ele disse: “{reason}”",
   "accountsCustomApiRemoveCertificate": "Remover certificado",
   "accountsCustomApiRemoveFailing": {
-    "many": "Remover os {count} modelos que falharam",
+    "plural": "count",
     "one": "Remover o modelo que falhou",
-    "other": "Remover os {count} modelos que falharam",
-    "plural": "count"
+    "many": "Remover os {count} modelos que falharam",
+    "other": "Remover os {count} modelos que falharam"
   },
   "accountsCustomApiRemoveHeader": "Remover cabeçalho",
   "accountsCustomApiRemoveModel": "Remover {name}",
@@ -353,17 +353,17 @@
   "accountsCustomApiSaveFailed": "Não foi possível salvar esta conexão.",
   "accountsCustomApiSavePaused": "Salvar pausada sem verificar",
   "accountsCustomApiSavePlanAll": {
-    "many": "Salvar verifica todos os {count} modelos.",
+    "plural": "count",
     "one": "Salvar verifica {count} modelo.",
-    "other": "Salvar verifica todos os {count} modelos.",
-    "plural": "count"
+    "many": "Salvar verifica todos os {count} modelos.",
+    "other": "Salvar verifica todos os {count} modelos."
   },
   "accountsCustomApiSavePlanNone": "Salvar não verifica nenhum modelo. Verificações mantidas: {kept}.",
   "accountsCustomApiSavePlanSome": {
-    "many": "Salvar verifica {count} modelos. Verificações mantidas: {kept}.",
+    "plural": "count",
     "one": "Salvar verifica {count} modelo. Verificações mantidas: {kept}.",
-    "other": "Salvar verifica {count} modelos. Verificações mantidas: {kept}.",
-    "plural": "count"
+    "many": "Salvar verifica {count} modelos. Verificações mantidas: {kept}.",
+    "other": "Salvar verifica {count} modelos. Verificações mantidas: {kept}."
   },
   "accountsCustomApiSavedKeyKept": "Chave salva mantida · digite para substituir",
   "accountsCustomApiSavedReasoning": "Configuração de raciocínio salva",
@@ -430,16 +430,16 @@
   "accountsSavedResetUnclear": "O Codex não disse se uma redefinição de {account} foi usada. Tentar de novo pergunta pela mesma redefinição e nunca usa uma segunda.",
   "accountsSavedResetUnverified": "O Infinitary não conseguiu confirmar que o Codex fez login na mesma conta do ChatGPT que {account}, então nenhuma redefinição foi usada.",
   "accountsSavedResetUsed": {
-    "many": "Uma redefinição salva de {account} foi usada. Restam {count}.",
+    "plural": "count",
     "one": "Uma redefinição salva de {account} foi usada. Resta {count}.",
-    "other": "Uma redefinição salva de {account} foi usada. Restam {count}.",
-    "plural": "count"
+    "many": "Uma redefinição salva de {account} foi usada. Restam {count}.",
+    "other": "Uma redefinição salva de {account} foi usada. Restam {count}."
   },
   "accountsSavedResetUsedAuto": {
-    "many": "O Infinitary usou uma redefinição salva de {account} para o trabalho em espera continuar. Restam {count}.",
+    "plural": "count",
     "one": "O Infinitary usou uma redefinição salva de {account} para o trabalho em espera continuar. Resta {count}.",
-    "other": "O Infinitary usou uma redefinição salva de {account} para o trabalho em espera continuar. Restam {count}.",
-    "plural": "count"
+    "many": "O Infinitary usou uma redefinição salva de {account} para o trabalho em espera continuar. Restam {count}.",
+    "other": "O Infinitary usou uma redefinição salva de {account} para o trabalho em espera continuar. Restam {count}."
   },
   "accountsSavedResetUsedAutoChecking": "O Infinitary usou uma redefinição salva de {account} para o trabalho em espera continuar. Ele está lendo a franquia de novo.",
   "accountsSavedResetUsedChecking": "Uma redefinição salva de {account} foi usada. O Infinitary está lendo a franquia de novo.",

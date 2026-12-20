@@ -33,6 +33,7 @@ import { savedUseOn } from "../../shared/accountUseOn";
 import { oneAntigravityRow } from "../antigravity/oneAccount";
 import { ANTIGRAVITY_ON_COMPUTERS } from "../antigravity/placedContract";
 import { accountWords } from "../codex/savedResets";
+import type { ComputerSignInsSide } from "../computers/computers";
 import { FORGE_COMMIT_IDENTITY } from "../connection/cardCompatibility";
 import { DeviceOutOfReachError, type WorkDeviceContact } from "../connection/connection";
 import { contractChange, listsChange } from "../connection/contractChanges";
@@ -259,6 +260,26 @@ export class DeviceSignIns {
   saidAt(deviceId: string): number | undefined {
     const said = this.said.get(deviceId);
     return said?.signIns ? said.asOf : undefined;
+  }
+
+  clients(deviceId: string): ComputerSignInsSide["clients"] {
+    return {
+      missing: async () => {
+        this.computer(deviceId);
+        return this.send(deviceId, "inf:sign-ins:missing-clients", [], this.who(deviceId));
+      },
+      install: async (client) => {
+        this.computer(deviceId);
+        const ready = await this.send(
+          deviceId,
+          "inf:sign-ins:install-client",
+          [client],
+          this.who(deviceId),
+        );
+        await this.refresh(deviceId);
+        return ready;
+      },
+    };
   }
 
   didNotAnswer(deviceId: string): boolean {

@@ -3,7 +3,7 @@ source:
   start:
     "5ffdeffef38e862c"
   "#add-a-subscription":
-    "94df10e72b4de4bf"
+    "eb71dabc5f87aeaf"
   "#name-your-accounts":
     "891f52ee74c926b6"
   "#more-than-one-claude-subscription":

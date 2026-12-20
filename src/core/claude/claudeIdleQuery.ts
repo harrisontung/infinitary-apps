@@ -15,7 +15,7 @@ import { claudeEnvFor, resolveClaudeExecutable } from "./claudeCli";
  * One idle session of the installed Claude client: opened over an input
  * stream that never yields, so the client answers control requests and no
  * turn ever starts, asked one thing, and closed on every path, the time
- * limit included. The model list read and the idle sign-in renewal both use
+ * limit included. Model discovery, plan usage and idle sign-in renewal use
  * it (`claudeModelCatalog.ts`, `claudeUsageRead.ts`).
  *
  * It runs under the production credential boundary: the installed

@@ -97,8 +97,8 @@
     <string name="accountsCustomApiAddByHand">+ Adicionar manualmente</string>
     <string name="accountsCustomApiAddHeader">Adicionar cabeçalho</string>
     <plurals name="accountsCustomApiAddShown">
-        <item quantity="many">Adicionar %1$s exibidos</item>
         <item quantity="one">Adicionar %1$s exibido</item>
+        <item quantity="many">Adicionar %1$s exibidos</item>
         <item quantity="other">Adicionar %1$s exibidos</item>
     </plurals>
     <string name="accountsCustomApiAddTitle">Adicionar uma API personalizada</string>
@@ -211,8 +211,8 @@
     <string name="accountsCustomApiFilePathOn">O caminho completo do arquivo em %1$s</string>
     <string name="accountsCustomApiFilePickerFailed">O seletor de arquivos não abriu. Tente de novo.</string>
     <plurals name="accountsCustomApiFileRead">
-        <item quantity="many">%1$s conexões lidas deste arquivo.</item>
         <item quantity="one">%1$s conexão lida deste arquivo.</item>
+        <item quantity="many">%1$s conexões lidas deste arquivo.</item>
         <item quantity="other">%1$s conexões lidas deste arquivo.</item>
     </plurals>
     <string name="accountsCustomApiFileReadFailed">O Infinitary não conseguiu ler esse arquivo. Tente de novo.</string>
@@ -261,8 +261,8 @@
     <string name="accountsCustomApiLimits">Este servidor não informa os tamanhos deste modelo. Digite os tokens de contexto e de saída dele.</string>
     <string name="accountsCustomApiListFailed">Não foi possível ler suas conexões personalizadas.</string>
     <plurals name="accountsCustomApiListed">
-        <item quantity="many">Este servidor lista %1$s modelos. Escolha os que você quer usar:</item>
         <item quantity="one">Este servidor lista %1$s modelo. Escolha os que você quer usar:</item>
+        <item quantity="many">Este servidor lista %1$s modelos. Escolha os que você quer usar:</item>
         <item quantity="other">Este servidor lista %1$s modelos. Escolha os que você quer usar:</item>
     </plurals>
     <string name="accountsCustomApiListedNone">Este servidor não lista nenhum modelo. Adicione-os manualmente.</string>
@@ -333,8 +333,8 @@
     <string name="accountsCustomApiRefusedSaid">O servidor recusou a solicitação. Ele disse: “%1$s”</string>
     <string name="accountsCustomApiRemoveCertificate">Remover certificado</string>
     <plurals name="accountsCustomApiRemoveFailing">
-        <item quantity="many">Remover os %1$s modelos que falharam</item>
         <item quantity="one">Remover o modelo que falhou</item>
+        <item quantity="many">Remover os %1$s modelos que falharam</item>
         <item quantity="other">Remover os %1$s modelos que falharam</item>
     </plurals>
     <string name="accountsCustomApiRemoveHeader">Remover cabeçalho</string>
@@ -352,14 +352,14 @@
     <string name="accountsCustomApiSaveFailed">Não foi possível salvar esta conexão.</string>
     <string name="accountsCustomApiSavePaused">Salvar pausada sem verificar</string>
     <plurals name="accountsCustomApiSavePlanAll">
-        <item quantity="many">Salvar verifica todos os %1$s modelos.</item>
         <item quantity="one">Salvar verifica %1$s modelo.</item>
+        <item quantity="many">Salvar verifica todos os %1$s modelos.</item>
         <item quantity="other">Salvar verifica todos os %1$s modelos.</item>
     </plurals>
     <string name="accountsCustomApiSavePlanNone">Salvar não verifica nenhum modelo. Verificações mantidas: %1$s.</string>
     <plurals name="accountsCustomApiSavePlanSome">
-        <item quantity="many">Salvar verifica %1$s modelos. Verificações mantidas: %2$s.</item>
         <item quantity="one">Salvar verifica %1$s modelo. Verificações mantidas: %2$s.</item>
+        <item quantity="many">Salvar verifica %1$s modelos. Verificações mantidas: %2$s.</item>
         <item quantity="other">Salvar verifica %1$s modelos. Verificações mantidas: %2$s.</item>
     </plurals>
     <string name="accountsCustomApiSavedKeyKept">Chave salva mantida · digite para substituir</string>
@@ -427,13 +427,13 @@
     <string name="accountsSavedResetUnclear">O Codex não disse se uma redefinição de %1$s foi usada. Tentar de novo pergunta pela mesma redefinição e nunca usa uma segunda.</string>
     <string name="accountsSavedResetUnverified">O Infinitary não conseguiu confirmar que o Codex fez login na mesma conta do ChatGPT que %1$s, então nenhuma redefinição foi usada.</string>
     <plurals name="accountsSavedResetUsed">
-        <item quantity="many">Uma redefinição salva de %1$s foi usada. Restam %2$s.</item>
         <item quantity="one">Uma redefinição salva de %1$s foi usada. Resta %2$s.</item>
+        <item quantity="many">Uma redefinição salva de %1$s foi usada. Restam %2$s.</item>
         <item quantity="other">Uma redefinição salva de %1$s foi usada. Restam %2$s.</item>
     </plurals>
     <plurals name="accountsSavedResetUsedAuto">
-        <item quantity="many">O Infinitary usou uma redefinição salva de %1$s para o trabalho em espera continuar. Restam %2$s.</item>
         <item quantity="one">O Infinitary usou uma redefinição salva de %1$s para o trabalho em espera continuar. Resta %2$s.</item>
+        <item quantity="many">O Infinitary usou uma redefinição salva de %1$s para o trabalho em espera continuar. Restam %2$s.</item>
         <item quantity="other">O Infinitary usou uma redefinição salva de %1$s para o trabalho em espera continuar. Restam %2$s.</item>
     </plurals>
     <string name="accountsSavedResetUsedAutoChecking">O Infinitary usou uma redefinição salva de %1$s para o trabalho em espera continuar. Ele está lendo a franquia de novo.</string>

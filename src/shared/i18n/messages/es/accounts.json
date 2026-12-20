@@ -94,10 +94,10 @@
   "accountsCustomApiAddByHand": "+ Agregar a mano",
   "accountsCustomApiAddHeader": "Agregar encabezado",
   "accountsCustomApiAddShown": {
-    "many": "Agregar {count} mostrados",
+    "plural": "count",
     "one": "Agregar {count} mostrado",
-    "other": "Agregar {count} mostrados",
-    "plural": "count"
+    "many": "Agregar {count} mostrados",
+    "other": "Agregar {count} mostrados"
   },
   "accountsCustomApiAddTitle": "Agregar una API personalizada",
   "accountsCustomApiAddTitleOn": "Agregar una API personalizada {on}",
@@ -209,10 +209,10 @@
   "accountsCustomApiFilePathOn": "La ruta completa del archivo en {computer}",
   "accountsCustomApiFilePickerFailed": "El selector de archivos no se abrió. Inténtalo de nuevo.",
   "accountsCustomApiFileRead": {
-    "many": "{count} de conexiones leídas de este archivo.",
+    "plural": "count",
     "one": "{count} conexión leída de este archivo.",
-    "other": "{count} conexiones leídas de este archivo.",
-    "plural": "count"
+    "many": "{count} de conexiones leídas de este archivo.",
+    "other": "{count} conexiones leídas de este archivo."
   },
   "accountsCustomApiFileReadFailed": "Infinitary no pudo leer ese archivo. Inténtalo de nuevo.",
   "accountsCustomApiFileReadThis": "Leer este archivo",
@@ -260,10 +260,10 @@
   "accountsCustomApiLimits": "Este servidor no indica los tamaños de este modelo. Escribe sus tokens de contexto y de salida.",
   "accountsCustomApiListFailed": "No se pudieron leer tus conexiones personalizadas.",
   "accountsCustomApiListed": {
-    "many": "Este servidor muestra {count} de modelos. Elige los que quieras usar:",
+    "plural": "count",
     "one": "Este servidor muestra {count} modelo. Elige los que quieras usar:",
-    "other": "Este servidor muestra {count} modelos. Elige los que quieras usar:",
-    "plural": "count"
+    "many": "Este servidor muestra {count} de modelos. Elige los que quieras usar:",
+    "other": "Este servidor muestra {count} modelos. Elige los que quieras usar:"
   },
   "accountsCustomApiListedNone": "Este servidor no muestra ningún modelo. Agrégalos a mano.",
   "accountsCustomApiMalformed": "{model} envió una respuesta que Infinitary no pudo leer.",
@@ -333,10 +333,10 @@
   "accountsCustomApiRefusedSaid": "El servidor rechazó la solicitud. Dijo: «{reason}»",
   "accountsCustomApiRemoveCertificate": "Quitar certificado",
   "accountsCustomApiRemoveFailing": {
-    "many": "Quitar los {count} de modelos que fallaron",
+    "plural": "count",
     "one": "Quitar el modelo que falló",
-    "other": "Quitar los {count} modelos que fallaron",
-    "plural": "count"
+    "many": "Quitar los {count} de modelos que fallaron",
+    "other": "Quitar los {count} modelos que fallaron"
   },
   "accountsCustomApiRemoveHeader": "Quitar encabezado",
   "accountsCustomApiRemoveModel": "Quitar {name}",
@@ -353,17 +353,17 @@
   "accountsCustomApiSaveFailed": "No se pudo guardar esta conexión.",
   "accountsCustomApiSavePaused": "Guardar en pausa sin comprobar",
   "accountsCustomApiSavePlanAll": {
-    "many": "Guardar comprueba los {count} de modelos.",
+    "plural": "count",
     "one": "Guardar comprueba {count} modelo.",
-    "other": "Guardar comprueba los {count} modelos.",
-    "plural": "count"
+    "many": "Guardar comprueba los {count} de modelos.",
+    "other": "Guardar comprueba los {count} modelos."
   },
   "accountsCustomApiSavePlanNone": "Guardar no comprueba ningún modelo. Comprobaciones que se mantienen: {kept}.",
   "accountsCustomApiSavePlanSome": {
-    "many": "Guardar comprueba {count} de modelos. Comprobaciones que se mantienen: {kept}.",
+    "plural": "count",
     "one": "Guardar comprueba {count} modelo. Comprobaciones que se mantienen: {kept}.",
-    "other": "Guardar comprueba {count} modelos. Comprobaciones que se mantienen: {kept}.",
-    "plural": "count"
+    "many": "Guardar comprueba {count} de modelos. Comprobaciones que se mantienen: {kept}.",
+    "other": "Guardar comprueba {count} modelos. Comprobaciones que se mantienen: {kept}."
   },
   "accountsCustomApiSavedKeyKept": "Clave guardada conservada · escribe para reemplazarla",
   "accountsCustomApiSavedReasoning": "Ajuste de razonamiento guardado",
@@ -430,16 +430,16 @@
   "accountsSavedResetUnclear": "Codex no dijo si se usó un restablecimiento de {account}. Volver a intentarlo pregunta por el mismo restablecimiento y nunca usa un segundo.",
   "accountsSavedResetUnverified": "Infinitary no pudo confirmar que Codex inició sesión en la misma cuenta de ChatGPT que {account}, así que no se usó ningún restablecimiento.",
   "accountsSavedResetUsed": {
-    "many": "Se usó un restablecimiento guardado de {account}. Quedan {count}.",
+    "plural": "count",
     "one": "Se usó un restablecimiento guardado de {account}. Queda {count}.",
-    "other": "Se usó un restablecimiento guardado de {account}. Quedan {count}.",
-    "plural": "count"
+    "many": "Se usó un restablecimiento guardado de {account}. Quedan {count}.",
+    "other": "Se usó un restablecimiento guardado de {account}. Quedan {count}."
   },
   "accountsSavedResetUsedAuto": {
-    "many": "Infinitary usó un restablecimiento guardado de {account} para que el trabajo en espera continúe. Quedan {count}.",
+    "plural": "count",
     "one": "Infinitary usó un restablecimiento guardado de {account} para que el trabajo en espera continúe. Queda {count}.",
-    "other": "Infinitary usó un restablecimiento guardado de {account} para que el trabajo en espera continúe. Quedan {count}.",
-    "plural": "count"
+    "many": "Infinitary usó un restablecimiento guardado de {account} para que el trabajo en espera continúe. Quedan {count}.",
+    "other": "Infinitary usó un restablecimiento guardado de {account} para que el trabajo en espera continúe. Quedan {count}."
   },
   "accountsSavedResetUsedAutoChecking": "Infinitary usó un restablecimiento guardado de {account} para que el trabajo en espera continúe. Vuelve a consultar la asignación.",
   "accountsSavedResetUsedChecking": "Se usó un restablecimiento guardado de {account}. Infinitary vuelve a consultar su asignación.",

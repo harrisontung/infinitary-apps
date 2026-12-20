@@ -4,14 +4,13 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { missingClientsSchema, type SetupClient } from "@shared/clientSetup";
+import type { SetupClient } from "@shared/clientSetup";
 import * as m from "@shared/i18n/messages.generated";
 import { checkClaudeClient } from "../claude/claudeCli";
 import { checkCodexCli } from "../codex/codexCli";
-import { contractChange, listsChange } from "../connection/contractChanges";
-import type { DeviceSignIns } from "../devices/deviceSignIns";
+import type { Computer, ComputerSignInsSide } from "../computers/computers";
+import { contractChange } from "../connection/contractChanges";
 import { hostEnv } from "../hostEnv";
-import type { WorkDevices } from "../placed/workDevices";
 import { hostPlatform } from "../platform";
 import type { TaskService } from "../tasks/taskService";
 
@@ -64,6 +63,7 @@ export async function runClientInstaller(
     if (windows)
       await run(
         "powershell.exe",
+        // i18n-exempt: PowerShell switches for this process only, not interface text.
         ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", file],
         options,
       );
@@ -96,21 +96,25 @@ export function installClient(
 /** A setup operation needs no model account: the missing client may be the person's first. */
 export function clientSetup(services: {
   tasks: TaskService;
-  workDevices: Pick<WorkDevices, "ask" | "inReach" | "version">;
-  deviceSignIns: Pick<DeviceSignIns, "refresh">;
+  computerPort: {
+    at: (
+      id: string | null,
+    ) => Pick<Computer, "supports"> & { signIns: Pick<ComputerSignInsSide, "clients"> };
+  };
 }) {
-  const { tasks, workDevices: work } = services;
-  const available = (device: string) =>
-    work.inReach(device) && listsChange(work.version(device)?.changes, CLIENT_SETUP);
+  const { tasks, computerPort } = services;
+  const clientsAt = (device?: string) => {
+    const computer = computerPort.at(device ?? null);
+    return computer.supports(CLIENT_SETUP) ? computer.signIns.clients : undefined;
+  };
   const running = new Map<string, Promise<boolean>>();
   return {
     missing: async (device?: string): Promise<SetupClient[]> => {
-      if (!device) return missingClients();
-      if (!available(device)) return [];
-      return missingClientsSchema.parse(await work.ask(device, "inf:sign-ins:missing-clients", []));
+      return clientsAt(device)?.missing() ?? [];
     },
     install: (client: SetupClient, device?: string): Promise<boolean> => {
-      if (device && !available(device)) return Promise.resolve(false);
+      const clients = clientsAt(device);
+      if (!clients) return Promise.resolve(false);
       const key = JSON.stringify([client, device]);
       const existing = running.get(key);
       if (existing) return existing;
@@ -130,10 +134,7 @@ export function clientSetup(services: {
       const run = (async () => {
         let ok = false;
         try {
-          ok = device
-            ? (await work.ask(device, "inf:sign-ins:install-client", [client])) === true
-            : await installClient(client);
-          if (device) await services.deviceSignIns.refresh(device);
+          ok = await clients.install(client);
         } catch {
           ok = false;
         }

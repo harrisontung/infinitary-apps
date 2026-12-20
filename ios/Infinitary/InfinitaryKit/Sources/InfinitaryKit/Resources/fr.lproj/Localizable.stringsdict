@@ -13,10 +13,10 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>many</key>
-      <string>Ajouter les %1$ld affichés</string>
       <key>one</key>
       <string>Ajouter %1$ld affiché</string>
+      <key>many</key>
+      <string>Ajouter les %1$ld affichés</string>
       <key>other</key>
       <string>Ajouter les %1$ld affichés</string>
     </dict>
@@ -31,10 +31,10 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>many</key>
-      <string>%1$ld connexions lues depuis ce fichier.</string>
       <key>one</key>
       <string>%1$ld connexion lue depuis ce fichier.</string>
+      <key>many</key>
+      <string>%1$ld connexions lues depuis ce fichier.</string>
       <key>other</key>
       <string>%1$ld connexions lues depuis ce fichier.</string>
     </dict>
@@ -49,10 +49,10 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>many</key>
-      <string>Ce serveur liste %1$ld modèles. Choisissez ceux que vous souhaitez utiliser :</string>
       <key>one</key>
       <string>Ce serveur liste %1$ld modèle. Choisissez ceux que vous souhaitez utiliser :</string>
+      <key>many</key>
+      <string>Ce serveur liste %1$ld modèles. Choisissez ceux que vous souhaitez utiliser :</string>
       <key>other</key>
       <string>Ce serveur liste %1$ld modèles. Choisissez ceux que vous souhaitez utiliser :</string>
     </dict>
@@ -67,10 +67,10 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>many</key>
-      <string>Retirer les %1$ld modèles en échec</string>
       <key>one</key>
       <string>Retirer le modèle en échec</string>
+      <key>many</key>
+      <string>Retirer les %1$ld modèles en échec</string>
       <key>other</key>
       <string>Retirer les %1$ld modèles en échec</string>
     </dict>
@@ -85,10 +85,10 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>many</key>
-      <string>Enregistrer vérifie les %1$ld modèles.</string>
       <key>one</key>
       <string>Enregistrer vérifie %1$ld modèle.</string>
+      <key>many</key>
+      <string>Enregistrer vérifie les %1$ld modèles.</string>
       <key>other</key>
       <string>Enregistrer vérifie les %1$ld modèles.</string>
     </dict>
@@ -103,10 +103,10 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>many</key>
-      <string>Enregistrer vérifie %1$ld modèles. Vérifications conservées : %2$@.</string>
       <key>one</key>
       <string>Enregistrer vérifie %1$ld modèle. Vérifications conservées : %2$@.</string>
+      <key>many</key>
+      <string>Enregistrer vérifie %1$ld modèles. Vérifications conservées : %2$@.</string>
       <key>other</key>
       <string>Enregistrer vérifie %1$ld modèles. Vérifications conservées : %2$@.</string>
     </dict>
@@ -121,9 +121,9 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>many</key>
-      <string>Une réinitialisation enregistrée de %1$@ a été utilisée. Il en reste %2$ld.</string>
       <key>one</key>
+      <string>Une réinitialisation enregistrée de %1$@ a été utilisée. Il en reste %2$ld.</string>
+      <key>many</key>
       <string>Une réinitialisation enregistrée de %1$@ a été utilisée. Il en reste %2$ld.</string>
       <key>other</key>
       <string>Une réinitialisation enregistrée de %1$@ a été utilisée. Il en reste %2$ld.</string>
@@ -139,9 +139,9 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>many</key>
-      <string>Infinitary a utilisé une réinitialisation enregistrée de %1$@ pour que le travail en attente continue. Il en reste %2$ld.</string>
       <key>one</key>
+      <string>Infinitary a utilisé une réinitialisation enregistrée de %1$@ pour que le travail en attente continue. Il en reste %2$ld.</string>
+      <key>many</key>
       <string>Infinitary a utilisé une réinitialisation enregistrée de %1$@ pour que le travail en attente continue. Il en reste %2$ld.</string>
       <key>other</key>
       <string>Infinitary a utilisé une réinitialisation enregistrée de %1$@ pour que le travail en attente continue. Il en reste %2$ld.</string>

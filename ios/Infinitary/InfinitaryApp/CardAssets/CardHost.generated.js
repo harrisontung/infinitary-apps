@@ -8487,6 +8487,39 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `That is a different Claude account from the one this subscription had. Sign in to the same account, or disconnect this subscription and add the other account.`;
   }
+  function accountsClientReady() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `العميل جاهز.`;
+      case "de":
+        return `Der Client ist bereit.`;
+      case "es":
+        return `El cliente está listo.`;
+      case "fr":
+        return `Le client est prêt.`;
+      case "ja":
+        return `クライアントを使用できます。`;
+      case "ko":
+        return `클라이언트가 준비되었습니다.`;
+      case "pl":
+        return `Klient jest gotowy.`;
+      case "pt-BR":
+        return `O cliente está pronto.`;
+      case "ru":
+        return `Клиент готов к работе.`;
+      case "vi":
+        return `Ứng dụng khách đã sẵn sàng.`;
+      case "zh-Hans":
+        return `客户端已就绪。`;
+      case "zh-Hant":
+        return `用戶端已就緒。`;
+      case "en-XA":
+        return `[Ţĥé çļîéñţ îš ŕéáðý. ~~~~~~~]`;
+      case "ar-XB":
+        return `‮The client is ready.‬`;
+    }
+    return `The client is ready.`;
+  }
   function accountsCodeStepCopyAndOpen(input2) {
     const site = input2.site;
     switch (currentLanguage()) {
@@ -20238,6 +20271,239 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Use ${name} ${on}`;
   }
+  function accountsInstallClaude() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تثبيت Claude Code`;
+      case "de":
+        return `Claude Code installieren`;
+      case "es":
+        return `Instalar Claude Code`;
+      case "fr":
+        return `Installer Claude Code`;
+      case "ja":
+        return `Claude Code をインストール`;
+      case "ko":
+        return `Claude Code 설치`;
+      case "pl":
+        return `Zainstaluj Claude Code`;
+      case "pt-BR":
+        return `Instalar Claude Code`;
+      case "ru":
+        return `Установить Claude Code`;
+      case "vi":
+        return `Cài Claude Code`;
+      case "zh-Hans":
+        return `安装 Claude Code`;
+      case "zh-Hant":
+        return `安裝 Claude Code`;
+      case "en-XA":
+        return `[Îñšţáļļ Çļáûðé Çöðé ~~~~~~~]`;
+      case "ar-XB":
+        return `‮Install Claude Code‬`;
+    }
+    return `Install Claude Code`;
+  }
+  function accountsInstallCodex() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تثبيت Codex CLI`;
+      case "de":
+        return `Codex CLI installieren`;
+      case "es":
+        return `Instalar Codex CLI`;
+      case "fr":
+        return `Installer Codex CLI`;
+      case "ja":
+        return `Codex CLI をインストール`;
+      case "ko":
+        return `Codex CLI 설치`;
+      case "pl":
+        return `Zainstaluj Codex CLI`;
+      case "pt-BR":
+        return `Instalar Codex CLI`;
+      case "ru":
+        return `Установить Codex CLI`;
+      case "vi":
+        return `Cài Codex CLI`;
+      case "zh-Hans":
+        return `安装 Codex CLI`;
+      case "zh-Hant":
+        return `安裝 Codex CLI`;
+      case "en-XA":
+        return `[Îñšţáļļ Çöðéẋ ÇĻÎ ~~~~~~]`;
+      case "ar-XB":
+        return `‮Install Codex CLI‬`;
+    }
+    return `Install Codex CLI`;
+  }
+  function accountsInstallFailed() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تعذر على Infinitary تأكيد التثبيت. حاول مجددًا.`;
+      case "de":
+        return `Infinitary konnte die Installation nicht bestätigen. Versuche es erneut.`;
+      case "es":
+        return `Infinitary no pudo confirmar la instalación. Inténtalo de nuevo.`;
+      case "fr":
+        return `Infinitary n’a pas pu confirmer l’installation. Réessayez.`;
+      case "ja":
+        return `Infinitary はインストールを確認できませんでした。もう一度お試しください。`;
+      case "ko":
+        return `Infinitary에서 설치를 확인하지 못했습니다. 다시 시도하세요.`;
+      case "pl":
+        return `Infinitary nie może potwierdzić instalacji. Spróbuj ponownie.`;
+      case "pt-BR":
+        return `O Infinitary não conseguiu confirmar a instalação. Tente de novo.`;
+      case "ru":
+        return `Infinitary не удалось подтвердить установку. Повторите попытку.`;
+      case "vi":
+        return `Infinitary không thể xác nhận việc cài đặt. Hãy thử lại.`;
+      case "zh-Hans":
+        return `Infinitary 无法确认是否安装成功。请重试。`;
+      case "zh-Hant":
+        return `Infinitary 無法確認是否安裝成功。請再試一次。`;
+      case "en-XA":
+        return `[Îñƒîñîţáŕý çöûļð ñöţ çöñƒîŕɱ ţĥé îñšţáļļáţîöñ. Ţŕý áĝáîñ. ~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Infinitary could not confirm the installation. Try again.‬`;
+    }
+    return `Infinitary could not confirm the installation. Try again.`;
+  }
+  function accountsInstalling() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `جارٍ التثبيت…`;
+      case "de":
+        return `Installation läuft…`;
+      case "es":
+        return `Instalando…`;
+      case "fr":
+        return `Installation…`;
+      case "ja":
+        return `インストール中…`;
+      case "ko":
+        return `설치 중…`;
+      case "pl":
+        return `Instalowanie…`;
+      case "pt-BR":
+        return `Instalando…`;
+      case "ru":
+        return `Установка…`;
+      case "vi":
+        return `Đang cài đặt…`;
+      case "zh-Hans":
+        return `正在安装…`;
+      case "zh-Hant":
+        return `正在安裝…`;
+      case "en-XA":
+        return `[Îñšţáļļîñĝ… ~~~~]`;
+      case "ar-XB":
+        return `‮Installing…‬`;
+    }
+    return `Installing…`;
+  }
+  function accountsLocalNetworkOn(input2) {
+    const computer = input2.computer;
+    switch (currentLanguage()) {
+      case "ar":
+        return `يحتاج ${computer} إلى الوصول إلى الشبكة المحلية. اسمح لتطبيق Infinitary بذلك في إعدادات النظام › الخصوصية والأمن › الشبكة المحلية.`;
+      case "de":
+        return `${computer} braucht Zugriff auf das lokale Netzwerk. Erlaube Infinitary den Zugriff unter Systemeinstellungen › Datenschutz & Sicherheit › Lokales Netzwerk.`;
+      case "es":
+        return `${computer} necesita acceso a la red local. Permite el acceso de Infinitary en Configuración del Sistema › Privacidad y seguridad › Red local.`;
+      case "fr":
+        return `${computer} a besoin d’accéder au réseau local. Autorisez Infinitary dans Réglages Système › Confidentialité et sécurité › Réseau local.`;
+      case "ja":
+        return `${computer} でローカルネットワークへのアクセスが必要です。「システム設定」›「プライバシーとセキュリティ」›「ローカルネットワーク」で Infinitary を許可してください。`;
+      case "ko":
+        return `${computer}에서 로컬 네트워크 접근 권한이 필요합니다. 시스템 설정 › 개인정보 보호 및 보안 › 로컬 네트워크에서 Infinitary를 허용하세요.`;
+      case "pl":
+        return `Komputer ${computer} potrzebuje dostępu do sieci lokalnej. Zezwól na dostęp aplikacji Infinitary w Ustawieniach systemowych › Prywatność i ochrona › Sieć lokalna.`;
+      case "pt-BR":
+        return `${computer} precisa acessar a rede local. Permita o acesso do Infinitary em Ajustes do Sistema › Privacidade e Segurança › Rede Local.`;
+      case "ru":
+        return `Для ${computer} нужен доступ к локальной сети. Разрешите его для Infinitary в разделе «Системные настройки» › «Конфиденциальность и безопасность» › «Локальная сеть».`;
+      case "vi":
+        return `${computer} cần quyền truy cập mạng cục bộ. Hãy cho phép Infinitary trong Cài đặt hệ thống › Quyền riêng tư & Bảo mật › Mạng cục bộ.`;
+      case "zh-Hans":
+        return `${computer} 需要访问本地网络。请在“系统设置”›“隐私与安全性”›“本地网络”中允许 Infinitary 访问。`;
+      case "zh-Hant":
+        return `${computer} 需要取用區域網路。請在「系統設定」›「隱私權與安全性」›「區域網路」中允許 Infinitary 取用。`;
+      case "en-XA":
+        return `[${computer} ñééðš Ļöçáļ Ñéţŵöŕķ áççéšš. Åļļöŵ Îñƒîñîţáŕý îñ Šýšţéɱ Šéţţîñĝš › Þŕîṽáçý & Šéçûŕîţý › Ļöçáļ Ñéţŵöŕķ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `${computer}‮ needs Local Network access. Allow Infinitary in System Settings › Privacy & Security › Local Network.‬`;
+    }
+    return `${computer} needs Local Network access. Allow Infinitary in System Settings › Privacy & Security › Local Network.`;
+  }
+  function accountsMacPromptFailed(input2) {
+    const computer = input2.computer;
+    switch (currentLanguage()) {
+      case "ar":
+        return `راجع الطلب على ${computer} وحاول مجددًا.`;
+      case "de":
+        return `Prüfe die Anfrage auf ${computer} und versuche es erneut.`;
+      case "es":
+        return `Revisa la pregunta en ${computer} e inténtalo de nuevo.`;
+      case "fr":
+        return `Vérifiez la demande sur ${computer} et réessayez.`;
+      case "ja":
+        return `${computer} の確認画面を見て、もう一度お試しください。`;
+      case "ko":
+        return `${computer}에서 요청을 확인하고 다시 시도하세요.`;
+      case "pl":
+        return `Sprawdź prośbę na komputerze ${computer} i spróbuj ponownie.`;
+      case "pt-BR":
+        return `Confira a solicitação em ${computer} e tente de novo.`;
+      case "ru":
+        return `Проверьте запрос на ${computer} и повторите попытку.`;
+      case "vi":
+        return `Kiểm tra yêu cầu trên ${computer} rồi thử lại.`;
+      case "zh-Hans":
+        return `请查看 ${computer} 上的提示后重试。`;
+      case "zh-Hant":
+        return `請查看 ${computer} 上的提示後再試一次。`;
+      case "en-XA":
+        return `[Çĥéçķ ţĥé ǫûéšţîöñ öñ ${computer} áñð ţŕý áĝáîñ. ~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Check the question on ‬${computer}‮ and try again.‬`;
+    }
+    return `Check the question on ${computer} and try again.`;
+  }
+  function accountsOpenScreenSharing() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `فتح مشاركة الشاشة`;
+      case "de":
+        return `Bildschirmfreigabe öffnen`;
+      case "es":
+        return `Abrir Compartir Pantalla`;
+      case "fr":
+        return `Ouvrir Partage d’écran`;
+      case "ja":
+        return `画面共有を開く`;
+      case "ko":
+        return `화면 공유 열기`;
+      case "pl":
+        return `Otwórz Udostępnianie ekranu`;
+      case "pt-BR":
+        return `Abrir Compartilhamento de Tela`;
+      case "ru":
+        return `Открыть «Общий экран»`;
+      case "vi":
+        return `Mở Chia sẻ màn hình`;
+      case "zh-Hans":
+        return `打开屏幕共享`;
+      case "zh-Hant":
+        return `打開螢幕共享`;
+      case "en-XA":
+        return `[Öþéñ Šçŕééñ Šĥáŕîñĝ ~~~~~~~]`;
+      case "ar-XB":
+        return `‮Open Screen Sharing‬`;
+    }
+    return `Open Screen Sharing`;
+  }
   function accountsPanelPlace(input2) {
     const number2 = input2.number;
     switch (currentLanguage()) {
@@ -20273,6 +20539,73 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `‮Account ‬${number2}`;
     }
     return `Account ${number2}`;
+  }
+  function accountsPrivacyOn(input2) {
+    const computer = input2.computer;
+    switch (currentLanguage()) {
+      case "ar":
+        return `ينتظر macOS ردك على ${computer}. اسمح هناك بالوصول إلى بيانات التطبيقات الأخرى أو أوقف هذا الأمر.`;
+      case "de":
+        return `macOS wartet auf ${computer} auf deine Antwort. Erlaube dort den Zugriff auf Daten anderer Apps oder stoppe diesen Befehl.`;
+      case "es":
+        return `macOS espera tu respuesta en ${computer}. Permite allí el acceso a los datos de otras apps o detén este comando.`;
+      case "fr":
+        return `macOS attend votre réponse sur ${computer}. Autorisez-y l’accès aux données des autres apps ou arrêtez cette commande.`;
+      case "ja":
+        return `${computer} で macOS が回答を待っています。そこでほかのアプリのデータへのアクセスを許可するか、このコマンドを停止してください。`;
+      case "ko":
+        return `${computer}에서 macOS가 응답을 기다리고 있습니다. 그 컴퓨터에서 다른 앱의 데이터에 접근하도록 허용하거나 이 명령을 중단하세요.`;
+      case "pl":
+        return `macOS czeka na odpowiedź na komputerze ${computer}. Zezwól tam na dostęp do danych innych aplikacji albo zatrzymaj to polecenie.`;
+      case "pt-BR":
+        return `O macOS espera sua resposta em ${computer}. Permita lá o acesso aos dados de outros apps ou pare este comando.`;
+      case "ru":
+        return `macOS ждёт вашего ответа на ${computer}. Разрешите там доступ к данным других приложений или остановите команду.`;
+      case "vi":
+        return `macOS đang chờ bạn trả lời trên ${computer}. Hãy cho phép truy cập dữ liệu của ứng dụng khác ở đó hoặc dừng lệnh này.`;
+      case "zh-Hans":
+        return `macOS 正在 ${computer} 上等你答复。你可以在那里允许访问其他 App 的数据，或停止此命令。`;
+      case "zh-Hant":
+        return `macOS 正在 ${computer} 上等你回覆。你可以在那裡允許取用其他 App 的資料，或停止此指令。`;
+      case "en-XA":
+        return `[ɱáçÖŠ îš ŵáîţîñĝ ƒöŕ ýöû öñ ${computer}. Åļļöŵ áççéšš ţö öţĥéŕ áþþš’ ðáţá ţĥéŕé öŕ šţöþ ţĥîš çöɱɱáñð. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮macOS is waiting for you on ‬${computer}‮. Allow access to other apps’ data there or stop this command.‬`;
+    }
+    return `macOS is waiting for you on ${computer}. Allow access to other apps’ data there or stop this command.`;
+  }
+  function accountsPrivacyStopped() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `أوقفت الأمر من دون السماح بالوصول إلى بيانات التطبيقات الأخرى.`;
+      case "de":
+        return `Du hast den Befehl gestoppt, ohne den Zugriff auf Daten anderer Apps zu erlauben.`;
+      case "es":
+        return `Detuviste el comando sin permitir el acceso a los datos de otras apps.`;
+      case "fr":
+        return `Vous avez arrêté la commande sans autoriser l’accès aux données des autres apps.`;
+      case "ja":
+        return `ほかのアプリのデータへのアクセスを許可せずにコマンドを停止しました。`;
+      case "ko":
+        return `다른 앱의 데이터에 접근하도록 허용하지 않고 명령을 중단했습니다.`;
+      case "pl":
+        return `Polecenie zatrzymano bez zezwalania na dostęp do danych innych aplikacji.`;
+      case "pt-BR":
+        return `Você parou o comando sem permitir o acesso aos dados de outros apps.`;
+      case "ru":
+        return `Вы остановили команду, не разрешив доступ к данным других приложений.`;
+      case "vi":
+        return `Bạn đã dừng lệnh mà không cho phép truy cập dữ liệu của ứng dụng khác.`;
+      case "zh-Hans":
+        return `你已停止命令，未允许访问其他 App 的数据。`;
+      case "zh-Hant":
+        return `你已停止指令，未允許取用其他 App 的資料。`;
+      case "en-XA":
+        return `[Ýöû šţöþþéð ţĥé çöɱɱáñð ŵîţĥöûţ ĝŕáñţîñĝ áççéšš ţö öţĥéŕ áþþš’ ðáţá. ~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮You stopped the command without granting access to other apps’ data.‬`;
+    }
+    return `You stopped the command without granting access to other apps’ data.`;
   }
   function accountsQuotaOpenCodeGoNoPlan() {
     switch (currentLanguage()) {
@@ -21256,6 +21589,39 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${name}‮ didn't answer within a minute, so its sign-in never started. Try again.‬`;
     }
     return `${name} didn't answer within a minute, so its sign-in never started. Try again.`;
+  }
+  function accountsStopCommand() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `إيقاف الأمر`;
+      case "de":
+        return `Befehl stoppen`;
+      case "es":
+        return `Detener el comando`;
+      case "fr":
+        return `Arrêter la commande`;
+      case "ja":
+        return `コマンドを停止`;
+      case "ko":
+        return `명령 중단`;
+      case "pl":
+        return `Zatrzymaj polecenie`;
+      case "pt-BR":
+        return `Parar o comando`;
+      case "ru":
+        return `Остановить команду`;
+      case "vi":
+        return `Dừng lệnh`;
+      case "zh-Hans":
+        return `停止命令`;
+      case "zh-Hant":
+        return `停止指令`;
+      case "en-XA":
+        return `[Šţöþ ţĥé çöɱɱáñð ~~~~~~]`;
+      case "ar-XB":
+        return `‮Stop the command‬`;
+    }
+    return `Stop the command`;
   }
   function accountsUseSavedResetsSignInFirst(input2) {
     const account = input2.account;
@@ -102853,6 +103219,39 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `‮Allow‬`;
     }
     return `Allow`;
+  }
+  function localYesAllowHelp() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `يسمح لكمبيوتر ينتظر موافقتك عندما تكون الموافقة المحلية مطلوبة.`;
+      case "de":
+        return `Erlaubt einem wartenden Computer den Zugriff, wenn eine lokale Zustimmung nötig ist.`;
+      case "es":
+        return `Permite el acceso a un ordenador en espera si se necesita aprobación local.`;
+      case "fr":
+        return `Autorise un ordinateur en attente si une approbation locale est requise.`;
+      case "ja":
+        return `ローカルでの承認が必要な場合に、待機中のコンピュータを許可します。`;
+      case "ko":
+        return `로컬 승인이 필요할 때 대기 중인 컴퓨터를 허용합니다.`;
+      case "pl":
+        return `Zezwala oczekującemu komputerowi na dostęp, gdy potrzebna jest lokalna zgoda.`;
+      case "pt-BR":
+        return `Autoriza um computador em espera quando a aprovação local é necessária.`;
+      case "ru":
+        return `Разрешает доступ ожидающему компьютеру, если требуется локальное подтверждение.`;
+      case "vi":
+        return `Cho phép máy tính đang chờ khi cần phê duyệt cục bộ.`;
+      case "zh-Hans":
+        return `需要本机批准时，允许正在等待的电脑访问。`;
+      case "zh-Hant":
+        return `需要本機核准時，允許正在等候的電腦存取。`;
+      case "en-XA":
+        return `[Åļļöŵš á ŵáîţîñĝ çöɱþûţéŕ ŵĥéñ ļöçáļ áþþŕöṽáļ îš ŕéǫûîŕéð. ~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Allows a waiting computer when local approval is required.‬`;
+    }
+    return `Allows a waiting computer when local approval is required.`;
   }
   function localYesAsksTo() {
     switch (currentLanguage()) {
@@ -287533,6 +287932,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     accountsClaudeLoginUnreadable,
     accountsClaudeLoginUnreadableReopen,
     accountsClaudeNotThisAccount,
+    accountsClientReady,
     accountsCodeStepCopyAndOpen,
     accountsCodeStepEnter,
     accountsCodeStepWaiting,
@@ -287849,7 +288249,16 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     accountsCustomApiUseProfileSizes,
     accountsCustomApiUseProfileSizesFor,
     accountsCustomApiUseTitle,
+    accountsInstallClaude,
+    accountsInstallCodex,
+    accountsInstallFailed,
+    accountsInstalling,
+    accountsLocalNetworkOn,
+    accountsMacPromptFailed,
+    accountsOpenScreenSharing,
     accountsPanelPlace,
+    accountsPrivacyOn,
+    accountsPrivacyStopped,
     accountsQuotaOpenCodeGoNoPlan,
     accountsSavedResetBusy,
     accountsSavedResetCodexStopped,
@@ -287872,6 +288281,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     accountsSavedResetUsedAutoChecking,
     accountsSavedResetUsedChecking,
     accountsSignInNoAnswer,
+    accountsStopCommand,
     accountsUseSavedResetsSignInFirst,
     activityMadeAPicture,
     activityMadePicture,
@@ -289975,6 +290385,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     knowledgeDirectionActivityNotHeard,
     knowledgeDirectionActivityNowHeard,
     localYesAllow,
+    localYesAllowHelp,
     localYesAsksTo,
     localYesCliAllowed,
     localYesCliAsks,
@@ -294844,6 +295255,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "accountsClaudeLoginUnreadable": ["here"],
     "accountsClaudeLoginUnreadableReopen": ["here"],
     "accountsClaudeNotThisAccount": [],
+    "accountsClientReady": [],
     "accountsCodeStepCopyAndOpen": ["site"],
     "accountsCodeStepEnter": ["site"],
     "accountsCodeStepWaiting": ["site"],
@@ -295160,7 +295572,16 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "accountsCustomApiUseProfileSizes": [],
     "accountsCustomApiUseProfileSizesFor": ["name"],
     "accountsCustomApiUseTitle": ["name", "on"],
+    "accountsInstallClaude": [],
+    "accountsInstallCodex": [],
+    "accountsInstallFailed": [],
+    "accountsInstalling": [],
+    "accountsLocalNetworkOn": ["computer"],
+    "accountsMacPromptFailed": ["computer"],
+    "accountsOpenScreenSharing": [],
     "accountsPanelPlace": ["number"],
+    "accountsPrivacyOn": ["computer"],
+    "accountsPrivacyStopped": [],
     "accountsQuotaOpenCodeGoNoPlan": [],
     "accountsSavedResetBusy": ["account"],
     "accountsSavedResetCodexStopped": [],
@@ -295183,6 +295604,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "accountsSavedResetUsedAutoChecking": ["account"],
     "accountsSavedResetUsedChecking": ["account"],
     "accountsSignInNoAnswer": ["name"],
+    "accountsStopCommand": [],
     "accountsUseSavedResetsSignInFirst": ["account"],
     "activityMadeAPicture": [],
     "activityMadePicture": ["path"],
@@ -297286,6 +297708,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "knowledgeDirectionActivityNotHeard": [],
     "knowledgeDirectionActivityNowHeard": [],
     "localYesAllow": [],
+    "localYesAllowHelp": [],
     "localYesAsksTo": [],
     "localYesCliAllowed": ["devices"],
     "localYesCliAsks": ["asksTo", "device"],
@@ -320222,6 +320645,8 @@ ${startersHtml()}`;
     at: number()
   });
   record(string(), allowanceReaderOfferSchema);
+  const setupClient = _enum(["claude", "codex"]);
+  array(setupClient).max(2);
   const customNetworkModeSchema = _enum(["public", "private", "local"]);
   const customApiAnswerSchema = object({
     address: string().max(64),
@@ -320999,6 +321424,12 @@ ${startersHtml()}`;
     })
   ]);
   ({
+    "inf:sign-ins:missing-clients": {
+      request: tuple([])
+    },
+    "inf:sign-ins:install-client": {
+      request: tuple([setupClient])
+    },
     "inf:sign-ins:list": {
       request: tuple([])
     },

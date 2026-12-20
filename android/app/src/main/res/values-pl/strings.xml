@@ -97,9 +97,9 @@
     <string name="accountsCustomApiAddByHand">+ Dodaj ręcznie</string>
     <string name="accountsCustomApiAddHeader">Dodaj nagłówek</string>
     <plurals name="accountsCustomApiAddShown">
+        <item quantity="one">Dodaj %1$s widoczny</item>
         <item quantity="few">Dodaj %1$s widoczne</item>
         <item quantity="many">Dodaj %1$s widocznych</item>
-        <item quantity="one">Dodaj %1$s widoczny</item>
         <item quantity="other">Dodaj %1$s widocznego</item>
     </plurals>
     <string name="accountsCustomApiAddTitle">Dodaj własne API</string>
@@ -212,9 +212,9 @@
     <string name="accountsCustomApiFilePathOn">Pełna ścieżka pliku na komputerze %1$s</string>
     <string name="accountsCustomApiFilePickerFailed">Okno wyboru pliku się nie otworzyło. Spróbuj ponownie.</string>
     <plurals name="accountsCustomApiFileRead">
+        <item quantity="one">Z tego pliku odczytano %1$s połączenie.</item>
         <item quantity="few">Z tego pliku odczytano %1$s połączenia.</item>
         <item quantity="many">Z tego pliku odczytano %1$s połączeń.</item>
-        <item quantity="one">Z tego pliku odczytano %1$s połączenie.</item>
         <item quantity="other">Z tego pliku odczytano %1$s połączenia.</item>
     </plurals>
     <string name="accountsCustomApiFileReadFailed">Infinitary nie zdołało odczytać tego pliku. Spróbuj ponownie.</string>
@@ -263,9 +263,9 @@
     <string name="accountsCustomApiLimits">Ten serwer nie podaje rozmiarów tego modelu. Wpisz liczbę tokenów kontekstu i wyjścia.</string>
     <string name="accountsCustomApiListFailed">Nie udało się odczytać twoich własnych połączeń.</string>
     <plurals name="accountsCustomApiListed">
+        <item quantity="one">Ten serwer podaje %1$s model. Wybierz te, których chcesz używać:</item>
         <item quantity="few">Ten serwer podaje %1$s modele. Wybierz te, których chcesz używać:</item>
         <item quantity="many">Ten serwer podaje %1$s modeli. Wybierz te, których chcesz używać:</item>
-        <item quantity="one">Ten serwer podaje %1$s model. Wybierz te, których chcesz używać:</item>
         <item quantity="other">Ten serwer podaje %1$s modelu. Wybierz te, których chcesz używać:</item>
     </plurals>
     <string name="accountsCustomApiListedNone">Ten serwer nie podaje żadnych modeli. Dodaj je ręcznie.</string>
@@ -336,9 +336,9 @@
     <string name="accountsCustomApiRefusedSaid">Serwer odrzucił żądanie. Jego odpowiedź: „%1$s”</string>
     <string name="accountsCustomApiRemoveCertificate">Usuń certyfikat</string>
     <plurals name="accountsCustomApiRemoveFailing">
+        <item quantity="one">Usuń model z błędem</item>
         <item quantity="few">Usuń %1$s modele z błędem</item>
         <item quantity="many">Usuń %1$s modeli z błędem</item>
-        <item quantity="one">Usuń model z błędem</item>
         <item quantity="other">Usuń %1$s modelu z błędem</item>
     </plurals>
     <string name="accountsCustomApiRemoveHeader">Usuń nagłówek</string>
@@ -356,16 +356,16 @@
     <string name="accountsCustomApiSaveFailed">Nie udało się zapisać tego połączenia.</string>
     <string name="accountsCustomApiSavePaused">Zapisz na pauzie, bez sprawdzania</string>
     <plurals name="accountsCustomApiSavePlanAll">
+        <item quantity="one">„Zapisz” sprawdzi %1$s model.</item>
         <item quantity="few">„Zapisz” sprawdzi wszystkie %1$s modele.</item>
         <item quantity="many">„Zapisz” sprawdzi wszystkie %1$s modeli.</item>
-        <item quantity="one">„Zapisz” sprawdzi %1$s model.</item>
         <item quantity="other">„Zapisz” sprawdzi %1$s modelu.</item>
     </plurals>
     <string name="accountsCustomApiSavePlanNone">„Zapisz” nie sprawdzi żadnego modelu. Zachowane sprawdzenia: %1$s.</string>
     <plurals name="accountsCustomApiSavePlanSome">
+        <item quantity="one">„Zapisz” sprawdzi %1$s model. Zachowane sprawdzenia: %2$s.</item>
         <item quantity="few">„Zapisz” sprawdzi %1$s modele. Zachowane sprawdzenia: %2$s.</item>
         <item quantity="many">„Zapisz” sprawdzi %1$s modeli. Zachowane sprawdzenia: %2$s.</item>
-        <item quantity="one">„Zapisz” sprawdzi %1$s model. Zachowane sprawdzenia: %2$s.</item>
         <item quantity="other">„Zapisz” sprawdzi %1$s modelu. Zachowane sprawdzenia: %2$s.</item>
     </plurals>
     <string name="accountsCustomApiSavedKeyKept">Zapisany klucz zachowany · wpisz, aby zastąpić</string>
@@ -433,15 +433,15 @@
     <string name="accountsSavedResetUnclear">Codex nie podał, czy wykorzystano reset konta %1$s. Ponowna próba zapyta o ten sam reset i nigdy nie wykorzysta drugiego.</string>
     <string name="accountsSavedResetUnverified">Infinitary nie udało się potwierdzić, że Codex jest zalogowany na to samo konto ChatGPT co %1$s, więc nie wykorzystano żadnego resetu.</string>
     <plurals name="accountsSavedResetUsed">
+        <item quantity="one">Wykorzystano zapisany reset na koncie %1$s. Został na nim jeszcze %2$s.</item>
         <item quantity="few">Wykorzystano zapisany reset na koncie %1$s. Zostały na nim jeszcze %2$s.</item>
         <item quantity="many">Wykorzystano zapisany reset na koncie %1$s. Zostało na nim jeszcze %2$s.</item>
-        <item quantity="one">Wykorzystano zapisany reset na koncie %1$s. Został na nim jeszcze %2$s.</item>
         <item quantity="other">Wykorzystano zapisany reset na koncie %1$s. Zostało na nim jeszcze %2$s.</item>
     </plurals>
     <plurals name="accountsSavedResetUsedAuto">
+        <item quantity="one">Infinitary wykorzystało zapisany reset na koncie %1$s, aby czekająca praca mogła ruszyć dalej. Został na nim jeszcze %2$s.</item>
         <item quantity="few">Infinitary wykorzystało zapisany reset na koncie %1$s, aby czekająca praca mogła ruszyć dalej. Zostały na nim jeszcze %2$s.</item>
         <item quantity="many">Infinitary wykorzystało zapisany reset na koncie %1$s, aby czekająca praca mogła ruszyć dalej. Zostało na nim jeszcze %2$s.</item>
-        <item quantity="one">Infinitary wykorzystało zapisany reset na koncie %1$s, aby czekająca praca mogła ruszyć dalej. Został na nim jeszcze %2$s.</item>
         <item quantity="other">Infinitary wykorzystało zapisany reset na koncie %1$s, aby czekająca praca mogła ruszyć dalej. Zostało na nim jeszcze %2$s.</item>
     </plurals>
     <string name="accountsSavedResetUsedAutoChecking">Infinitary wykorzystało zapisany reset na koncie %1$s, aby czekająca praca mogła ruszyć dalej. Teraz ponownie sprawdza limit.</string>

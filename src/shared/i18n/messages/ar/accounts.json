@@ -94,13 +94,13 @@
   "accountsCustomApiAddByHand": "+ إضافة يدوية",
   "accountsCustomApiAddHeader": "إضافة ترويسة",
   "accountsCustomApiAddShown": {
+    "plural": "count",
+    "zero": "أضف النماذج المعروضة ({count})",
+    "one": "أضف النماذج المعروضة ({count})",
+    "two": "أضف النماذج المعروضة ({count})",
     "few": "أضف النماذج المعروضة ({count})",
     "many": "أضف النماذج المعروضة ({count})",
-    "one": "أضف النماذج المعروضة ({count})",
-    "other": "أضف النماذج المعروضة ({count})",
-    "plural": "count",
-    "two": "أضف النماذج المعروضة ({count})",
-    "zero": "أضف النماذج المعروضة ({count})"
+    "other": "أضف النماذج المعروضة ({count})"
   },
   "accountsCustomApiAddTitle": "إضافة API مخصصة",
   "accountsCustomApiAddTitleOn": "إضافة API مخصصة {on}",
@@ -212,13 +212,13 @@
   "accountsCustomApiFilePathOn": "المسار الكامل للملف على {computer}",
   "accountsCustomApiFilePickerFailed": "لم يُفتح منتقي الملفات. حاول مجددًا.",
   "accountsCustomApiFileRead": {
+    "plural": "count",
+    "zero": "قُرئ {count} اتصال من هذا الملف.",
+    "one": "قُرئ اتصال واحد من هذا الملف.",
+    "two": "قُرئ اتصالان من هذا الملف.",
     "few": "قُرئت {count} اتصالات من هذا الملف.",
     "many": "قُرئ {count} اتصالًا من هذا الملف.",
-    "one": "قُرئ اتصال واحد من هذا الملف.",
-    "other": "قُرئ {count} اتصال من هذا الملف.",
-    "plural": "count",
-    "two": "قُرئ اتصالان من هذا الملف.",
-    "zero": "قُرئ {count} اتصال من هذا الملف."
+    "other": "قُرئ {count} اتصال من هذا الملف."
   },
   "accountsCustomApiFileReadFailed": "تعذّر على Infinitary قراءة هذا الملف. حاول مجددًا.",
   "accountsCustomApiFileReadThis": "قراءة هذا الملف",
@@ -266,13 +266,13 @@
   "accountsCustomApiLimits": "لا يذكر هذا الخادم أحجام هذا النموذج. أدخل عدد رموز السياق والمخرجات.",
   "accountsCustomApiListFailed": "تعذّرت قراءة اتصالاتك المخصصة.",
   "accountsCustomApiListed": {
+    "plural": "count",
+    "zero": "يعرض هذا الخادم {count} نموذج. اختر ما تريد استخدامه:",
+    "one": "يعرض هذا الخادم {count} نموذج. اختر ما تريد استخدامه:",
+    "two": "يعرض هذا الخادم {count} نموذجين. اختر ما تريد استخدامه:",
     "few": "يعرض هذا الخادم {count} نماذج. اختر ما تريد استخدامه:",
     "many": "يعرض هذا الخادم {count} نموذجًا. اختر ما تريد استخدامه:",
-    "one": "يعرض هذا الخادم {count} نموذج. اختر ما تريد استخدامه:",
-    "other": "يعرض هذا الخادم {count} نموذج. اختر ما تريد استخدامه:",
-    "plural": "count",
-    "two": "يعرض هذا الخادم {count} نموذجين. اختر ما تريد استخدامه:",
-    "zero": "يعرض هذا الخادم {count} نموذج. اختر ما تريد استخدامه:"
+    "other": "يعرض هذا الخادم {count} نموذج. اختر ما تريد استخدامه:"
   },
   "accountsCustomApiListedNone": "لا يعرض هذا الخادم أي نماذج. أضفها يدويًا.",
   "accountsCustomApiMalformed": "أرسل {model} ردًا تعذّر على Infinitary قراءته.",
@@ -342,13 +342,13 @@
   "accountsCustomApiRefusedSaid": "رفض الخادم الطلب. قال: «{reason}»",
   "accountsCustomApiRemoveCertificate": "إزالة الشهادة",
   "accountsCustomApiRemoveFailing": {
+    "plural": "count",
+    "zero": "إزالة النماذج التي لم تنجح",
+    "one": "إزالة النموذج الذي لم ينجح",
+    "two": "إزالة النموذجين اللذين لم ينجحا",
     "few": "إزالة {count} نماذج لم تنجح",
     "many": "إزالة {count} نموذجًا لم تنجح",
-    "one": "إزالة النموذج الذي لم ينجح",
-    "other": "إزالة {count} نموذج لم تنجح",
-    "plural": "count",
-    "two": "إزالة النموذجين اللذين لم ينجحا",
-    "zero": "إزالة النماذج التي لم تنجح"
+    "other": "إزالة {count} نموذج لم تنجح"
   },
   "accountsCustomApiRemoveHeader": "إزالة الترويسة",
   "accountsCustomApiRemoveModel": "إزالة {name}",
@@ -365,23 +365,23 @@
   "accountsCustomApiSaveFailed": "تعذّر حفظ هذا الاتصال.",
   "accountsCustomApiSavePaused": "الحفظ متوقفًا مؤقتًا دون فحص",
   "accountsCustomApiSavePlanAll": {
+    "plural": "count",
+    "zero": "لن يفحص «حفظ» أي نموذج.",
+    "one": "يفحص «حفظ» نموذجًا واحدًا.",
+    "two": "يفحص «حفظ» النموذجين كليهما.",
     "few": "يفحص «حفظ» النماذج الـ{count} كلها.",
     "many": "يفحص «حفظ» النماذج الـ{count} كلها.",
-    "one": "يفحص «حفظ» نموذجًا واحدًا.",
-    "other": "يفحص «حفظ» النماذج الـ{count} كلها.",
-    "plural": "count",
-    "two": "يفحص «حفظ» النموذجين كليهما.",
-    "zero": "لن يفحص «حفظ» أي نموذج."
+    "other": "يفحص «حفظ» النماذج الـ{count} كلها."
   },
   "accountsCustomApiSavePlanNone": "لن يفحص «حفظ» أي نموذج. الفحوص المحفوظة: {kept}.",
   "accountsCustomApiSavePlanSome": {
+    "plural": "count",
+    "zero": "لن يفحص «حفظ» أي نموذج. الفحوص المحفوظة: {kept}.",
+    "one": "يفحص «حفظ» نموذجًا واحدًا. الفحوص المحفوظة: {kept}.",
+    "two": "يفحص «حفظ» نموذجين. الفحوص المحفوظة: {kept}.",
     "few": "يفحص «حفظ» {count} نماذج. الفحوص المحفوظة: {kept}.",
     "many": "يفحص «حفظ» {count} نموذجًا. الفحوص المحفوظة: {kept}.",
-    "one": "يفحص «حفظ» نموذجًا واحدًا. الفحوص المحفوظة: {kept}.",
-    "other": "يفحص «حفظ» {count} نموذج. الفحوص المحفوظة: {kept}.",
-    "plural": "count",
-    "two": "يفحص «حفظ» نموذجين. الفحوص المحفوظة: {kept}.",
-    "zero": "لن يفحص «حفظ» أي نموذج. الفحوص المحفوظة: {kept}."
+    "other": "يفحص «حفظ» {count} نموذج. الفحوص المحفوظة: {kept}."
   },
   "accountsCustomApiSavedKeyKept": "المفتاح المحفوظ باقٍ · اكتب لاستبداله",
   "accountsCustomApiSavedReasoning": "إعداد الاستدلال المحفوظ",
@@ -448,22 +448,22 @@
   "accountsSavedResetUnclear": "لم يوضّح Codex ما إذا استُخدمت إعادة تعيين لـ {account}. المحاولة مرة أخرى تسأل عن إعادة التعيين نفسها ولا تستخدم ثانية أبدًا.",
   "accountsSavedResetUnverified": "تعذّر على Infinitary التأكد من أن Codex سجّل الدخول إلى حساب ChatGPT نفسه الخاص بـ {account}، لذا لم تُستخدم أي إعادة تعيين.",
   "accountsSavedResetUsed": {
+    "plural": "count",
+    "zero": "استُخدمت إعادة تعيين محفوظة لـ {account}. لم يتبقَّ أي منها.",
+    "one": "استُخدمت إعادة تعيين محفوظة لـ {account}. تبقّت واحدة.",
+    "two": "استُخدمت إعادة تعيين محفوظة لـ {account}. تبقّت اثنتان.",
     "few": "استُخدمت إعادة تعيين محفوظة لـ {account}. تبقّت {count}.",
     "many": "استُخدمت إعادة تعيين محفوظة لـ {account}. تبقّت {count}.",
-    "one": "استُخدمت إعادة تعيين محفوظة لـ {account}. تبقّت واحدة.",
-    "other": "استُخدمت إعادة تعيين محفوظة لـ {account}. تبقّت {count}.",
-    "plural": "count",
-    "two": "استُخدمت إعادة تعيين محفوظة لـ {account}. تبقّت اثنتان.",
-    "zero": "استُخدمت إعادة تعيين محفوظة لـ {account}. لم يتبقَّ أي منها."
+    "other": "استُخدمت إعادة تعيين محفوظة لـ {account}. تبقّت {count}."
   },
   "accountsSavedResetUsedAuto": {
+    "plural": "count",
+    "zero": "استخدم Infinitary إعادة تعيين محفوظة لـ {account} كي يستمر العمل المنتظر. لم يتبقَّ أي منها.",
+    "one": "استخدم Infinitary إعادة تعيين محفوظة لـ {account} كي يستمر العمل المنتظر. تبقّت واحدة.",
+    "two": "استخدم Infinitary إعادة تعيين محفوظة لـ {account} كي يستمر العمل المنتظر. تبقّت اثنتان.",
     "few": "استخدم Infinitary إعادة تعيين محفوظة لـ {account} كي يستمر العمل المنتظر. تبقّت {count}.",
     "many": "استخدم Infinitary إعادة تعيين محفوظة لـ {account} كي يستمر العمل المنتظر. تبقّت {count}.",
-    "one": "استخدم Infinitary إعادة تعيين محفوظة لـ {account} كي يستمر العمل المنتظر. تبقّت واحدة.",
-    "other": "استخدم Infinitary إعادة تعيين محفوظة لـ {account} كي يستمر العمل المنتظر. تبقّت {count}.",
-    "plural": "count",
-    "two": "استخدم Infinitary إعادة تعيين محفوظة لـ {account} كي يستمر العمل المنتظر. تبقّت اثنتان.",
-    "zero": "استخدم Infinitary إعادة تعيين محفوظة لـ {account} كي يستمر العمل المنتظر. لم يتبقَّ أي منها."
+    "other": "استخدم Infinitary إعادة تعيين محفوظة لـ {account} كي يستمر العمل المنتظر. تبقّت {count}."
   },
   "accountsSavedResetUsedAutoChecking": "استخدم Infinitary إعادة تعيين محفوظة لـ {account} كي يستمر العمل المنتظر. يعيد التحقق من الرصيد.",
   "accountsSavedResetUsedChecking": "استُخدمت إعادة تعيين محفوظة لـ {account}. يعيد Infinitary التحقق من رصيده.",

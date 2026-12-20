@@ -134,7 +134,6 @@ export function AccountGroup({
   off = {},
   extras,
   foot,
-  onClientInstalled,
   inviteRename,
   framed = true,
   children,
@@ -157,8 +156,7 @@ export function AccountGroup({
   off?: AccountOff;
   extras?: (account: AccountView) => RowExtras;
   /** The Add account foot's chips; absent while the computer has said nothing yet. */
-  onClientInstalled?: () => void;
-  foot?: Pick<ProviderChipsProps, "providers" | "signInOff" | "place" | "custom">;
+  foot?: Pick<ProviderChipsProps, "providers" | "signInOff" | "place" | "custom" | "setup">;
   /** A new account to rename at once, unless its sign-in named it. */
   inviteRename?: string | null;
   /** False inside the computer tabs' box, which draws the list's edge for every computer. */
@@ -458,8 +456,6 @@ export function AccountGroup({
             <span style={LABEL_STYLE}>{m.settingsSubscriptionsAddAccount()}</span>
             <ProviderChips
               {...foot}
-              {...(place ? { deviceId: group } : {})}
-              {...(onClientInstalled ? { onClientInstalled } : {})}
               {...(place ? { placeName: place.who } : {})}
               accounts={listed}
               busyProviderId={busyProviderId}

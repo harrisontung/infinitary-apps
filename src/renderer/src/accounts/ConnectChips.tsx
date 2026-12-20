@@ -172,8 +172,7 @@ export type ProviderChipsProps = {
    */
   place?: "here" | "there";
   placeName?: string;
-  deviceId?: string;
-  onClientInstalled?: () => void;
+  setup?: { deviceId?: string; onInstalled?: () => void };
   /**
    * A computer's Custom API chip. `onOpen` absent keeps it disabled, with
    * `note` (an older Firstmate there).
@@ -190,19 +189,15 @@ export function ProviderChips({
   variant,
   place = "here",
   placeName,
-  deviceId,
-  onClientInstalled,
+  setup: clientSetup,
   custom,
 }: ProviderChipsProps) {
   const [customOpen, setCustomOpen] = useState(false);
   const [missing, setMissing] = useState<SetupClient[]>([]);
   const [installing, setInstalling] = useState<SetupClient>();
   const [failed, setFailed] = useState<SetupClient>();
-  const canInstall =
-    variant === "foot" &&
-    !signInOff &&
-    providers.length > 0 &&
-    (place === "here" || Boolean(deviceId));
+  const deviceId = clientSetup?.deviceId;
+  const canInstall = !!clientSetup && !signInOff && providers.length > 0;
   useEffect(() => {
     let live = true;
     setMissing([]);
@@ -223,7 +218,7 @@ export function ProviderChips({
     try {
       if (!(await window.infinitary.auth.installClient(client, deviceId))) setFailed(client);
       setMissing(await window.infinitary.auth.missingClients(deviceId));
-      onClientInstalled?.();
+      clientSetup?.onInstalled?.();
     } catch {
       setFailed(client);
     } finally {

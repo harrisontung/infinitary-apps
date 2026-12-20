@@ -13,10 +13,10 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>many</key>
-      <string>Adicionar %1$ld exibidos</string>
       <key>one</key>
       <string>Adicionar %1$ld exibido</string>
+      <key>many</key>
+      <string>Adicionar %1$ld exibidos</string>
       <key>other</key>
       <string>Adicionar %1$ld exibidos</string>
     </dict>
@@ -31,10 +31,10 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>many</key>
-      <string>%1$ld conexões lidas deste arquivo.</string>
       <key>one</key>
       <string>%1$ld conexão lida deste arquivo.</string>
+      <key>many</key>
+      <string>%1$ld conexões lidas deste arquivo.</string>
       <key>other</key>
       <string>%1$ld conexões lidas deste arquivo.</string>
     </dict>
@@ -49,10 +49,10 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>many</key>
-      <string>Este servidor lista %1$ld modelos. Escolha os que você quer usar:</string>
       <key>one</key>
       <string>Este servidor lista %1$ld modelo. Escolha os que você quer usar:</string>
+      <key>many</key>
+      <string>Este servidor lista %1$ld modelos. Escolha os que você quer usar:</string>
       <key>other</key>
       <string>Este servidor lista %1$ld modelos. Escolha os que você quer usar:</string>
     </dict>
@@ -67,10 +67,10 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>many</key>
-      <string>Remover os %1$ld modelos que falharam</string>
       <key>one</key>
       <string>Remover o modelo que falhou</string>
+      <key>many</key>
+      <string>Remover os %1$ld modelos que falharam</string>
       <key>other</key>
       <string>Remover os %1$ld modelos que falharam</string>
     </dict>
@@ -85,10 +85,10 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>many</key>
-      <string>Salvar verifica todos os %1$ld modelos.</string>
       <key>one</key>
       <string>Salvar verifica %1$ld modelo.</string>
+      <key>many</key>
+      <string>Salvar verifica todos os %1$ld modelos.</string>
       <key>other</key>
       <string>Salvar verifica todos os %1$ld modelos.</string>
     </dict>
@@ -103,10 +103,10 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>many</key>
-      <string>Salvar verifica %1$ld modelos. Verificações mantidas: %2$@.</string>
       <key>one</key>
       <string>Salvar verifica %1$ld modelo. Verificações mantidas: %2$@.</string>
+      <key>many</key>
+      <string>Salvar verifica %1$ld modelos. Verificações mantidas: %2$@.</string>
       <key>other</key>
       <string>Salvar verifica %1$ld modelos. Verificações mantidas: %2$@.</string>
     </dict>
@@ -121,10 +121,10 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>many</key>
-      <string>Uma redefinição salva de %1$@ foi usada. Restam %2$ld.</string>
       <key>one</key>
       <string>Uma redefinição salva de %1$@ foi usada. Resta %2$ld.</string>
+      <key>many</key>
+      <string>Uma redefinição salva de %1$@ foi usada. Restam %2$ld.</string>
       <key>other</key>
       <string>Uma redefinição salva de %1$@ foi usada. Restam %2$ld.</string>
     </dict>
@@ -139,10 +139,10 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>many</key>
-      <string>O Infinitary usou uma redefinição salva de %1$@ para o trabalho em espera continuar. Restam %2$ld.</string>
       <key>one</key>
       <string>O Infinitary usou uma redefinição salva de %1$@ para o trabalho em espera continuar. Resta %2$ld.</string>
+      <key>many</key>
+      <string>O Infinitary usou uma redefinição salva de %1$@ para o trabalho em espera continuar. Restam %2$ld.</string>
       <key>other</key>
       <string>O Infinitary usou uma redefinição salva de %1$@ para o trabalho em espera continuar. Restam %2$ld.</string>
     </dict>

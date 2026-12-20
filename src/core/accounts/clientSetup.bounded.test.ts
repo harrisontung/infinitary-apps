@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { PROTOCOL_VERSION } from "@shared/ipc";
 import { expect, it } from "vitest";
+import { DeviceSignIns } from "../devices/deviceSignIns";
 import { openInMemoryDatabase } from "../storage/db";
 import { TaskService } from "../tasks/taskService";
 import { clientSetup, installClient, runClientInstaller } from "./clientSetup";
@@ -54,30 +55,40 @@ it("runs a single fixed installer only for a missing client and confirms its res
 // docs/subscriptions-tab.md: a missing client is installed on the named computer, with a task and a fresh reading.
 it("records one operation and refreshes the target group without forwarding a command", async () => {
   const db = openInMemoryDatabase();
+  const calls: unknown[][] = [];
+  const signIns = new DeviceSignIns({
+    devices: () => [{ id: "studio", kind: "work", name: "Studio", pairedAt: 1 }],
+    work: {
+      inReach: () => true,
+      onWorkDevice: () => () => {},
+      version: () => ({
+        takesWork: true,
+        contract: PROTOCOL_VERSION,
+        changes: ["prompts-reach-you"],
+      }),
+      ask: async (...args) => {
+        calls.push(args);
+        return args[1] === "inf:sign-ins:list"
+          ? { providers: [], accounts: [], quota: null }
+          : true;
+      },
+    },
+    emit: () => {},
+    broadcastEvent: () => {},
+  });
   try {
     const tasks = new TaskService({ db, strict: true });
-    const calls: unknown[][] = [];
     const setup = clientSetup({
       tasks,
-      workDevices: {
-        inReach: () => true,
-        version: () => ({
-          takesWork: true,
-          contract: PROTOCOL_VERSION,
-          changes: ["prompts-reach-you"],
+      computerPort: {
+        at: (device) => ({
+          supports: (change) => change === "prompts-reach-you" && device === "studio",
+          signIns: { clients: signIns.clients(device ?? "") },
         }),
-        ask: async (...args) => {
-          calls.push(args);
-          return true;
-        },
-      },
-      deviceSignIns: {
-        refresh: async (id) => {
-          calls.push(["read", id]);
-          return true;
-        },
       },
     });
+    expect(await setup.install("codex", "older")).toBe(false);
+    expect(tasks.list()).toEqual([]);
     const first = setup.install("codex", "studio");
     expect(tasks.list()).toMatchObject([
       { kind: "operation", deviceId: "studio", status: "active" },
@@ -87,9 +98,10 @@ it("records one operation and refreshes the target group without forwarding a co
     expect(tasks.list()).toMatchObject([{ kind: "operation", deviceId: "studio", status: "done" }]);
     expect(calls).toEqual([
       ["studio", "inf:sign-ins:install-client", ["codex"]],
-      ["read", "studio"],
+      ["studio", "inf:sign-ins:list", []],
     ]);
   } finally {
+    signIns.dispose();
     db.close();
   }
 });

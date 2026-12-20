@@ -94,8 +94,8 @@
   "accountsCustomApiAddByHand": "+ 직접 추가",
   "accountsCustomApiAddHeader": "헤더 추가",
   "accountsCustomApiAddShown": {
-    "other": "표시된 {count}개 추가",
-    "plural": "count"
+    "plural": "count",
+    "other": "표시된 {count}개 추가"
   },
   "accountsCustomApiAddTitle": "사용자 지정 API 추가",
   "accountsCustomApiAddTitleOn": "{on} 사용자 지정 API 추가",
@@ -207,8 +207,8 @@
   "accountsCustomApiFilePathOn": "{computer}에 있는 파일의 전체 경로",
   "accountsCustomApiFilePickerFailed": "파일 선택 창이 열리지 않았어요. 다시 시도하세요.",
   "accountsCustomApiFileRead": {
-    "other": "이 파일에서 연결 {count}개를 읽었어요.",
-    "plural": "count"
+    "plural": "count",
+    "other": "이 파일에서 연결 {count}개를 읽었어요."
   },
   "accountsCustomApiFileReadFailed": "Infinitary가 그 파일을 읽지 못했어요. 다시 시도하세요.",
   "accountsCustomApiFileReadThis": "이 파일 읽기",
@@ -256,8 +256,8 @@
   "accountsCustomApiLimits": "이 서버는 이 모델의 크기를 알려 주지 않아요. 컨텍스트 토큰과 출력 토큰 수를 입력하세요.",
   "accountsCustomApiListFailed": "사용자 지정 연결을 읽을 수 없었어요.",
   "accountsCustomApiListed": {
-    "other": "이 서버에 모델이 {count}개 있어요. 사용할 모델을 고르세요:",
-    "plural": "count"
+    "plural": "count",
+    "other": "이 서버에 모델이 {count}개 있어요. 사용할 모델을 고르세요:"
   },
   "accountsCustomApiListedNone": "이 서버가 알려 준 모델이 없어요. 직접 추가하세요.",
   "accountsCustomApiMalformed": "{model}이(가) Infinitary가 읽을 수 없는 답을 보냈어요.",
@@ -327,8 +327,8 @@
   "accountsCustomApiRefusedSaid": "서버가 요청을 거부했어요. 서버의 답: \"{reason}\"",
   "accountsCustomApiRemoveCertificate": "인증서 제거",
   "accountsCustomApiRemoveFailing": {
-    "other": "통과하지 못한 모델 {count}개 제거",
-    "plural": "count"
+    "plural": "count",
+    "other": "통과하지 못한 모델 {count}개 제거"
   },
   "accountsCustomApiRemoveHeader": "헤더 제거",
   "accountsCustomApiRemoveModel": "{name} 제거",
@@ -345,13 +345,13 @@
   "accountsCustomApiSaveFailed": "이 연결을 저장할 수 없었어요.",
   "accountsCustomApiSavePaused": "확인 없이 일시 정지 상태로 저장",
   "accountsCustomApiSavePlanAll": {
-    "other": "저장하면 모델 {count}개를 모두 확인해요.",
-    "plural": "count"
+    "plural": "count",
+    "other": "저장하면 모델 {count}개를 모두 확인해요."
   },
   "accountsCustomApiSavePlanNone": "저장해도 확인하는 모델이 없어요. 유지되는 확인: {kept}.",
   "accountsCustomApiSavePlanSome": {
-    "other": "저장하면 모델 {count}개를 확인해요. 유지되는 확인: {kept}.",
-    "plural": "count"
+    "plural": "count",
+    "other": "저장하면 모델 {count}개를 확인해요. 유지되는 확인: {kept}."
   },
   "accountsCustomApiSavedKeyKept": "저장된 키 유지됨 · 바꾸려면 입력",
   "accountsCustomApiSavedReasoning": "저장된 추론 설정",
@@ -418,12 +418,12 @@
   "accountsSavedResetUnclear": "{account}의 재설정이 사용됐는지 Codex가 알려 주지 않았어요. 다시 시도하면 같은 재설정을 확인하며 두 번째 재설정은 사용하지 않아요.",
   "accountsSavedResetUnverified": "Codex가 {account}와 같은 ChatGPT 계정에 로그인했는지 Infinitary가 확인하지 못해 재설정을 사용하지 않았어요.",
   "accountsSavedResetUsed": {
-    "other": "{account}의 저장된 재설정을 사용했어요. {count}개 남았어요.",
-    "plural": "count"
+    "plural": "count",
+    "other": "{account}의 저장된 재설정을 사용했어요. {count}개 남았어요."
   },
   "accountsSavedResetUsedAuto": {
-    "other": "기다리는 작업을 계속하도록 Infinitary가 {account}의 저장된 재설정을 사용했어요. {count}개 남았어요.",
-    "plural": "count"
+    "plural": "count",
+    "other": "기다리는 작업을 계속하도록 Infinitary가 {account}의 저장된 재설정을 사용했어요. {count}개 남았어요."
   },
   "accountsSavedResetUsedAutoChecking": "기다리는 작업을 계속하도록 Infinitary가 {account}의 저장된 재설정을 사용했어요. 사용량을 다시 확인하고 있어요.",
   "accountsSavedResetUsedChecking": "{account}의 저장된 재설정을 사용했어요. Infinitary가 사용량을 다시 확인하고 있어요.",

@@ -94,9 +94,9 @@
   "accountsCustomApiAddByHand": "+ Von Hand hinzufügen",
   "accountsCustomApiAddHeader": "Header hinzufügen",
   "accountsCustomApiAddShown": {
+    "plural": "count",
     "one": "{count} angezeigtes hinzufügen",
-    "other": "{count} angezeigte hinzufügen",
-    "plural": "count"
+    "other": "{count} angezeigte hinzufügen"
   },
   "accountsCustomApiAddTitle": "Eigene API hinzufügen",
   "accountsCustomApiAddTitleOn": "Eigene API {on} hinzufügen",
@@ -208,9 +208,9 @@
   "accountsCustomApiFilePathOn": "Der vollständige Pfad der Datei auf {computer}",
   "accountsCustomApiFilePickerFailed": "Die Dateiauswahl hat sich nicht geöffnet. Versuch es noch einmal.",
   "accountsCustomApiFileRead": {
+    "plural": "count",
     "one": "{count} Verbindung aus dieser Datei gelesen.",
-    "other": "{count} Verbindungen aus dieser Datei gelesen.",
-    "plural": "count"
+    "other": "{count} Verbindungen aus dieser Datei gelesen."
   },
   "accountsCustomApiFileReadFailed": "Infinitary konnte diese Datei nicht lesen. Versuch es noch einmal.",
   "accountsCustomApiFileReadThis": "Diese Datei lesen",
@@ -258,9 +258,9 @@
   "accountsCustomApiLimits": "Dieser Server nennt die Größen dieses Modells nicht. Gib seine Kontext- und Ausgabe-Tokens ein.",
   "accountsCustomApiListFailed": "Deine eigenen Verbindungen konnten nicht gelesen werden.",
   "accountsCustomApiListed": {
+    "plural": "count",
     "one": "Dieser Server listet {count} Modell auf. Wähl die aus, die du verwenden möchtest:",
-    "other": "Dieser Server listet {count} Modelle auf. Wähl die aus, die du verwenden möchtest:",
-    "plural": "count"
+    "other": "Dieser Server listet {count} Modelle auf. Wähl die aus, die du verwenden möchtest:"
   },
   "accountsCustomApiListedNone": "Dieser Server listet keine Modelle auf. Füge sie von Hand hinzu.",
   "accountsCustomApiMalformed": "{model} hat eine Antwort gesendet, die Infinitary nicht lesen konnte.",
@@ -330,9 +330,9 @@
   "accountsCustomApiRefusedSaid": "Der Server hat die Anfrage abgelehnt. Er sagt: „{reason}“",
   "accountsCustomApiRemoveCertificate": "Zertifikat entfernen",
   "accountsCustomApiRemoveFailing": {
+    "plural": "count",
     "one": "Das fehlgeschlagene Modell entfernen",
-    "other": "Die {count} fehlgeschlagenen Modelle entfernen",
-    "plural": "count"
+    "other": "Die {count} fehlgeschlagenen Modelle entfernen"
   },
   "accountsCustomApiRemoveHeader": "Header entfernen",
   "accountsCustomApiRemoveModel": "{name} entfernen",
@@ -349,15 +349,15 @@
   "accountsCustomApiSaveFailed": "Diese Verbindung konnte nicht gespeichert werden.",
   "accountsCustomApiSavePaused": "Pausiert speichern, ohne zu prüfen",
   "accountsCustomApiSavePlanAll": {
+    "plural": "count",
     "one": "Speichern prüft {count} Modell.",
-    "other": "Speichern prüft alle {count} Modelle.",
-    "plural": "count"
+    "other": "Speichern prüft alle {count} Modelle."
   },
   "accountsCustomApiSavePlanNone": "Speichern prüft kein Modell. Behaltene Prüfungen: {kept}.",
   "accountsCustomApiSavePlanSome": {
+    "plural": "count",
     "one": "Speichern prüft {count} Modell. Behaltene Prüfungen: {kept}.",
-    "other": "Speichern prüft {count} Modelle. Behaltene Prüfungen: {kept}.",
-    "plural": "count"
+    "other": "Speichern prüft {count} Modelle. Behaltene Prüfungen: {kept}."
   },
   "accountsCustomApiSavedKeyKept": "Gespeicherter Schlüssel bleibt · zum Ersetzen tippen",
   "accountsCustomApiSavedReasoning": "Gespeicherte Denkaufwand-Einstellung",
@@ -424,14 +424,14 @@
   "accountsSavedResetUnclear": "Codex hat nicht gesagt, ob ein Reset von {account} eingelöst wurde. Ein neuer Versuch fragt nach demselben Reset und löst nie einen zweiten ein.",
   "accountsSavedResetUnverified": "Infinitary konnte nicht bestätigen, dass Codex beim selben ChatGPT-Konto wie {account} angemeldet ist, daher wurde kein Reset eingelöst.",
   "accountsSavedResetUsed": {
+    "plural": "count",
     "one": "Einen gespeicherten Reset von {account} eingelöst. Es bleibt {count}.",
-    "other": "Einen gespeicherten Reset von {account} eingelöst. Es bleiben {count}.",
-    "plural": "count"
+    "other": "Einen gespeicherten Reset von {account} eingelöst. Es bleiben {count}."
   },
   "accountsSavedResetUsedAuto": {
+    "plural": "count",
     "one": "Infinitary hat einen gespeicherten Reset von {account} eingelöst, damit wartende Arbeit weitergeht. Es bleibt {count}.",
-    "other": "Infinitary hat einen gespeicherten Reset von {account} eingelöst, damit wartende Arbeit weitergeht. Es bleiben {count}.",
-    "plural": "count"
+    "other": "Infinitary hat einen gespeicherten Reset von {account} eingelöst, damit wartende Arbeit weitergeht. Es bleiben {count}."
   },
   "accountsSavedResetUsedAutoChecking": "Infinitary hat einen gespeicherten Reset von {account} eingelöst, damit wartende Arbeit weitergeht. Es prüft das Kontingent erneut.",
   "accountsSavedResetUsedChecking": "Einen gespeicherten Reset von {account} eingelöst. Infinitary prüft sein Kontingent erneut.",

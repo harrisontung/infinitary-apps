@@ -2685,7 +2685,7 @@
     {
       "from": "computers",
       "to": "accounts",
-      "why": "reads cut-off reasons and each computer's provider rows"
+      "why": "reads cut-off reasons and provider rows and starts client setup on the selected computer"
     },
     {
       "from": "computers",

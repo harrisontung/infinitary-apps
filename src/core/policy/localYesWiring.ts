@@ -29,15 +29,16 @@ export function startLocalYes(options: {
       ownName = named;
     })
     .catch(() => undefined);
+  const required = () => policy.current().effective.requireLocalApproval === true;
   const localYes = createLocalYes({
     folder: options.paths.userData,
-    required: () => policy.current().effective.requireLocalApproval === true,
+    required,
     computer: () => options.devices().names.own() ?? ownName,
   });
   // A terminal can answer only while this computer asks. Close the door on a policy change too.
   let door: LocalYesDoorServer | undefined;
   const followPolicy = () => {
-    if (!policy.current().effective.requireLocalApproval) {
+    if (!required()) {
       door?.close();
       door = undefined;
     } else if (!door) {

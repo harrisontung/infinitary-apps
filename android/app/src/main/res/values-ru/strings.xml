@@ -97,9 +97,9 @@
     <string name="accountsCustomApiAddByHand">+ Добавить вручную</string>
     <string name="accountsCustomApiAddHeader">Добавить заголовок</string>
     <plurals name="accountsCustomApiAddShown">
+        <item quantity="one">Добавить %1$s показанную</item>
         <item quantity="few">Добавить %1$s показанные</item>
         <item quantity="many">Добавить %1$s показанных</item>
-        <item quantity="one">Добавить %1$s показанную</item>
         <item quantity="other">Добавить %1$s показанные</item>
     </plurals>
     <string name="accountsCustomApiAddTitle">Добавить свой API</string>
@@ -212,9 +212,9 @@
     <string name="accountsCustomApiFilePathOn">Полный путь к файлу на компьютере %1$s</string>
     <string name="accountsCustomApiFilePickerFailed">Окно выбора файла не открылось. Попробуйте снова.</string>
     <plurals name="accountsCustomApiFileRead">
+        <item quantity="one">Из этого файла прочитано %1$s подключение.</item>
         <item quantity="few">Из этого файла прочитано %1$s подключения.</item>
         <item quantity="many">Из этого файла прочитано %1$s подключений.</item>
-        <item quantity="one">Из этого файла прочитано %1$s подключение.</item>
         <item quantity="other">Из этого файла прочитано %1$s подключения.</item>
     </plurals>
     <string name="accountsCustomApiFileReadFailed">Infinitary не смог прочитать этот файл. Попробуйте снова.</string>
@@ -263,9 +263,9 @@
     <string name="accountsCustomApiLimits">Этот сервер не сообщает размеры этой модели. Введите её токены контекста и вывода.</string>
     <string name="accountsCustomApiListFailed">Не удалось прочитать ваши собственные подключения.</string>
     <plurals name="accountsCustomApiListed">
+        <item quantity="one">Этот сервер предлагает %1$s модель. Выберите те, которые хотите использовать:</item>
         <item quantity="few">Этот сервер предлагает %1$s модели. Выберите те, которые хотите использовать:</item>
         <item quantity="many">Этот сервер предлагает %1$s моделей. Выберите те, которые хотите использовать:</item>
-        <item quantity="one">Этот сервер предлагает %1$s модель. Выберите те, которые хотите использовать:</item>
         <item quantity="other">Этот сервер предлагает %1$s модели. Выберите те, которые хотите использовать:</item>
     </plurals>
     <string name="accountsCustomApiListedNone">Этот сервер не предлагает ни одной модели. Добавьте их вручную.</string>
@@ -336,9 +336,9 @@
     <string name="accountsCustomApiRefusedSaid">Сервер отклонил запрос. Его ответ: «%1$s»</string>
     <string name="accountsCustomApiRemoveCertificate">Удалить сертификат</string>
     <plurals name="accountsCustomApiRemoveFailing">
+        <item quantity="one">Удалить %1$s неработающую модель</item>
         <item quantity="few">Удалить %1$s неработающие модели</item>
         <item quantity="many">Удалить %1$s неработающих моделей</item>
-        <item quantity="one">Удалить %1$s неработающую модель</item>
         <item quantity="other">Удалить %1$s неработающие модели</item>
     </plurals>
     <string name="accountsCustomApiRemoveHeader">Удалить заголовок</string>
@@ -356,16 +356,16 @@
     <string name="accountsCustomApiSaveFailed">Не удалось сохранить это подключение.</string>
     <string name="accountsCustomApiSavePaused">Сохранить на паузе без проверки</string>
     <plurals name="accountsCustomApiSavePlanAll">
+        <item quantity="one">Сохранение проверит %1$s модель.</item>
         <item quantity="few">Сохранение проверит все %1$s модели.</item>
         <item quantity="many">Сохранение проверит все %1$s моделей.</item>
-        <item quantity="one">Сохранение проверит %1$s модель.</item>
         <item quantity="other">Сохранение проверит все %1$s модели.</item>
     </plurals>
     <string name="accountsCustomApiSavePlanNone">Сохранение не проверит ни одной модели. Прежние проверки остаются: %1$s.</string>
     <plurals name="accountsCustomApiSavePlanSome">
+        <item quantity="one">Сохранение проверит %1$s модель. Прежние проверки остаются: %2$s.</item>
         <item quantity="few">Сохранение проверит %1$s модели. Прежние проверки остаются: %2$s.</item>
         <item quantity="many">Сохранение проверит %1$s моделей. Прежние проверки остаются: %2$s.</item>
-        <item quantity="one">Сохранение проверит %1$s модель. Прежние проверки остаются: %2$s.</item>
         <item quantity="other">Сохранение проверит %1$s модели. Прежние проверки остаются: %2$s.</item>
     </plurals>
     <string name="accountsCustomApiSavedKeyKept">Сохранённый ключ оставлен · введите новый, чтобы заменить</string>
@@ -433,15 +433,15 @@
     <string name="accountsSavedResetUnclear">Codex не сообщил, был ли использован сброс аккаунта %1$s. Повторная попытка спросит о том же сбросе и никогда не использует второй.</string>
     <string name="accountsSavedResetUnverified">Infinitary не смог подтвердить, что Codex вошёл в тот же аккаунт ChatGPT, что и %1$s, поэтому сброс не использован.</string>
     <plurals name="accountsSavedResetUsed">
+        <item quantity="one">Использован сохранённый сброс аккаунта %1$s. Остался %2$s сброс.</item>
         <item quantity="few">Использован сохранённый сброс аккаунта %1$s. Осталось %2$s сброса.</item>
         <item quantity="many">Использован сохранённый сброс аккаунта %1$s. Осталось %2$s сбросов.</item>
-        <item quantity="one">Использован сохранённый сброс аккаунта %1$s. Остался %2$s сброс.</item>
         <item quantity="other">Использован сохранённый сброс аккаунта %1$s. Осталось %2$s сброса.</item>
     </plurals>
     <plurals name="accountsSavedResetUsedAuto">
+        <item quantity="one">Infinitary использовал сохранённый сброс аккаунта %1$s, чтобы ожидающая работа могла продолжиться. Остался %2$s сброс.</item>
         <item quantity="few">Infinitary использовал сохранённый сброс аккаунта %1$s, чтобы ожидающая работа могла продолжиться. Осталось %2$s сброса.</item>
         <item quantity="many">Infinitary использовал сохранённый сброс аккаунта %1$s, чтобы ожидающая работа могла продолжиться. Осталось %2$s сбросов.</item>
-        <item quantity="one">Infinitary использовал сохранённый сброс аккаунта %1$s, чтобы ожидающая работа могла продолжиться. Остался %2$s сброс.</item>
         <item quantity="other">Infinitary использовал сохранённый сброс аккаунта %1$s, чтобы ожидающая работа могла продолжиться. Осталось %2$s сброса.</item>
     </plurals>
     <string name="accountsSavedResetUsedAutoChecking">Infinitary использовал сохранённый сброс аккаунта %1$s, чтобы ожидающая работа могла продолжиться. Сейчас он снова проверяет лимит.</string>

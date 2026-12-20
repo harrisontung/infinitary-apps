@@ -94,8 +94,8 @@
   "accountsCustomApiAddByHand": "+ 手动添加",
   "accountsCustomApiAddHeader": "添加请求头",
   "accountsCustomApiAddShown": {
-    "other": "添加显示的 {count} 个",
-    "plural": "count"
+    "plural": "count",
+    "other": "添加显示的 {count} 个"
   },
   "accountsCustomApiAddTitle": "添加自定义 API",
   "accountsCustomApiAddTitleOn": "{on}添加自定义 API",
@@ -207,8 +207,8 @@
   "accountsCustomApiFilePathOn": "{computer} 上文件的完整路径",
   "accountsCustomApiFilePickerFailed": "文件选择器没有打开。请重试。",
   "accountsCustomApiFileRead": {
-    "other": "已从此文件读取 {count} 个连接。",
-    "plural": "count"
+    "plural": "count",
+    "other": "已从此文件读取 {count} 个连接。"
   },
   "accountsCustomApiFileReadFailed": "Infinitary 无法读取该文件。请重试。",
   "accountsCustomApiFileReadThis": "读取此文件",
@@ -256,8 +256,8 @@
   "accountsCustomApiLimits": "此服务器没有列出这个模型的大小。请输入它的上下文和输出 token 数。",
   "accountsCustomApiListFailed": "无法读取你的自定义连接。",
   "accountsCustomApiListed": {
-    "other": "此服务器列出了 {count} 个模型。选择你想使用的模型：",
-    "plural": "count"
+    "plural": "count",
+    "other": "此服务器列出了 {count} 个模型。选择你想使用的模型："
   },
   "accountsCustomApiListedNone": "此服务器没有列出任何模型。请手动添加。",
   "accountsCustomApiMalformed": "{model} 发来的回复 Infinitary 无法读取。",
@@ -327,8 +327,8 @@
   "accountsCustomApiRefusedSaid": "服务器拒绝了请求。它的回复：“{reason}”",
   "accountsCustomApiRemoveCertificate": "移除证书",
   "accountsCustomApiRemoveFailing": {
-    "other": "移除 {count} 个未通过的模型",
-    "plural": "count"
+    "plural": "count",
+    "other": "移除 {count} 个未通过的模型"
   },
   "accountsCustomApiRemoveHeader": "移除请求头",
   "accountsCustomApiRemoveModel": "移除 {name}",
@@ -345,13 +345,13 @@
   "accountsCustomApiSaveFailed": "无法保存此连接。",
   "accountsCustomApiSavePaused": "保存为暂停，不检查",
   "accountsCustomApiSavePlanAll": {
-    "other": "“保存”会检查全部 {count} 个模型。",
-    "plural": "count"
+    "plural": "count",
+    "other": "“保存”会检查全部 {count} 个模型。"
   },
   "accountsCustomApiSavePlanNone": "“保存”不会检查任何模型。保留的检查：{kept}。",
   "accountsCustomApiSavePlanSome": {
-    "other": "“保存”会检查 {count} 个模型。保留的检查：{kept}。",
-    "plural": "count"
+    "plural": "count",
+    "other": "“保存”会检查 {count} 个模型。保留的检查：{kept}。"
   },
   "accountsCustomApiSavedKeyKept": "已保留保存的密钥 · 输入即可替换",
   "accountsCustomApiSavedReasoning": "已保存的推理设置",
@@ -418,12 +418,12 @@
   "accountsSavedResetUnclear": "Codex 没有说明 {account} 的重置是否已使用。再试一次只会查询同一次重置，绝不会使用第二次。",
   "accountsSavedResetUnverified": "Infinitary 无法确认 Codex 登录的是与 {account} 相同的 ChatGPT 账户，因此没有使用重置。",
   "accountsSavedResetUsed": {
-    "other": "已使用 {account} 的一次已保存的重置，还剩 {count} 次。",
-    "plural": "count"
+    "plural": "count",
+    "other": "已使用 {account} 的一次已保存的重置，还剩 {count} 次。"
   },
   "accountsSavedResetUsedAuto": {
-    "other": "为让等待中的工作继续，Infinitary 使用了 {account} 的一次已保存的重置，还剩 {count} 次。",
-    "plural": "count"
+    "plural": "count",
+    "other": "为让等待中的工作继续，Infinitary 使用了 {account} 的一次已保存的重置，还剩 {count} 次。"
   },
   "accountsSavedResetUsedAutoChecking": "为让等待中的工作继续，Infinitary 使用了 {account} 的一次已保存的重置。它正在重新检查额度。",
   "accountsSavedResetUsedChecking": "已使用 {account} 的一次已保存的重置。Infinitary 正在重新检查它的额度。",

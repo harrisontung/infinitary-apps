@@ -17,10 +17,7 @@ export function pickerAt(windows: Pick<ViewWindows, "ask">): FilePicker {
         "inf:devices:browser-files",
         [request],
         undefined,
-        {
-          change: BROWSER_FILES,
-          ...(request.kind === "choose" ? { waitMs: 5 * 60_000 } : {}),
-        },
+        { change: BROWSER_FILES },
       )
     ).result;
 }

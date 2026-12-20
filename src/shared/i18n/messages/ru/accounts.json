@@ -94,11 +94,11 @@
   "accountsCustomApiAddByHand": "+ Добавить вручную",
   "accountsCustomApiAddHeader": "Добавить заголовок",
   "accountsCustomApiAddShown": {
+    "plural": "count",
+    "one": "Добавить {count} показанную",
     "few": "Добавить {count} показанные",
     "many": "Добавить {count} показанных",
-    "one": "Добавить {count} показанную",
-    "other": "Добавить {count} показанные",
-    "plural": "count"
+    "other": "Добавить {count} показанные"
   },
   "accountsCustomApiAddTitle": "Добавить свой API",
   "accountsCustomApiAddTitleOn": "Добавить свой API {on}",
@@ -210,11 +210,11 @@
   "accountsCustomApiFilePathOn": "Полный путь к файлу на компьютере {computer}",
   "accountsCustomApiFilePickerFailed": "Окно выбора файла не открылось. Попробуйте снова.",
   "accountsCustomApiFileRead": {
+    "plural": "count",
+    "one": "Из этого файла прочитано {count} подключение.",
     "few": "Из этого файла прочитано {count} подключения.",
     "many": "Из этого файла прочитано {count} подключений.",
-    "one": "Из этого файла прочитано {count} подключение.",
-    "other": "Из этого файла прочитано {count} подключения.",
-    "plural": "count"
+    "other": "Из этого файла прочитано {count} подключения."
   },
   "accountsCustomApiFileReadFailed": "Infinitary не смог прочитать этот файл. Попробуйте снова.",
   "accountsCustomApiFileReadThis": "Читать этот файл",
@@ -262,11 +262,11 @@
   "accountsCustomApiLimits": "Этот сервер не сообщает размеры этой модели. Введите её токены контекста и вывода.",
   "accountsCustomApiListFailed": "Не удалось прочитать ваши собственные подключения.",
   "accountsCustomApiListed": {
+    "plural": "count",
+    "one": "Этот сервер предлагает {count} модель. Выберите те, которые хотите использовать:",
     "few": "Этот сервер предлагает {count} модели. Выберите те, которые хотите использовать:",
     "many": "Этот сервер предлагает {count} моделей. Выберите те, которые хотите использовать:",
-    "one": "Этот сервер предлагает {count} модель. Выберите те, которые хотите использовать:",
-    "other": "Этот сервер предлагает {count} модели. Выберите те, которые хотите использовать:",
-    "plural": "count"
+    "other": "Этот сервер предлагает {count} модели. Выберите те, которые хотите использовать:"
   },
   "accountsCustomApiListedNone": "Этот сервер не предлагает ни одной модели. Добавьте их вручную.",
   "accountsCustomApiMalformed": "Модель {model} прислала ответ, который Infinitary не смог прочитать.",
@@ -336,11 +336,11 @@
   "accountsCustomApiRefusedSaid": "Сервер отклонил запрос. Его ответ: «{reason}»",
   "accountsCustomApiRemoveCertificate": "Удалить сертификат",
   "accountsCustomApiRemoveFailing": {
+    "plural": "count",
+    "one": "Удалить {count} неработающую модель",
     "few": "Удалить {count} неработающие модели",
     "many": "Удалить {count} неработающих моделей",
-    "one": "Удалить {count} неработающую модель",
-    "other": "Удалить {count} неработающие модели",
-    "plural": "count"
+    "other": "Удалить {count} неработающие модели"
   },
   "accountsCustomApiRemoveHeader": "Удалить заголовок",
   "accountsCustomApiRemoveModel": "Удалить {name}",
@@ -357,19 +357,19 @@
   "accountsCustomApiSaveFailed": "Не удалось сохранить это подключение.",
   "accountsCustomApiSavePaused": "Сохранить на паузе без проверки",
   "accountsCustomApiSavePlanAll": {
+    "plural": "count",
+    "one": "Сохранение проверит {count} модель.",
     "few": "Сохранение проверит все {count} модели.",
     "many": "Сохранение проверит все {count} моделей.",
-    "one": "Сохранение проверит {count} модель.",
-    "other": "Сохранение проверит все {count} модели.",
-    "plural": "count"
+    "other": "Сохранение проверит все {count} модели."
   },
   "accountsCustomApiSavePlanNone": "Сохранение не проверит ни одной модели. Прежние проверки остаются: {kept}.",
   "accountsCustomApiSavePlanSome": {
+    "plural": "count",
+    "one": "Сохранение проверит {count} модель. Прежние проверки остаются: {kept}.",
     "few": "Сохранение проверит {count} модели. Прежние проверки остаются: {kept}.",
     "many": "Сохранение проверит {count} моделей. Прежние проверки остаются: {kept}.",
-    "one": "Сохранение проверит {count} модель. Прежние проверки остаются: {kept}.",
-    "other": "Сохранение проверит {count} модели. Прежние проверки остаются: {kept}.",
-    "plural": "count"
+    "other": "Сохранение проверит {count} модели. Прежние проверки остаются: {kept}."
   },
   "accountsCustomApiSavedKeyKept": "Сохранённый ключ оставлен · введите новый, чтобы заменить",
   "accountsCustomApiSavedReasoning": "Сохранённая настройка рассуждений",
@@ -436,18 +436,18 @@
   "accountsSavedResetUnclear": "Codex не сообщил, был ли использован сброс аккаунта {account}. Повторная попытка спросит о том же сбросе и никогда не использует второй.",
   "accountsSavedResetUnverified": "Infinitary не смог подтвердить, что Codex вошёл в тот же аккаунт ChatGPT, что и {account}, поэтому сброс не использован.",
   "accountsSavedResetUsed": {
+    "plural": "count",
+    "one": "Использован сохранённый сброс аккаунта {account}. Остался {count} сброс.",
     "few": "Использован сохранённый сброс аккаунта {account}. Осталось {count} сброса.",
     "many": "Использован сохранённый сброс аккаунта {account}. Осталось {count} сбросов.",
-    "one": "Использован сохранённый сброс аккаунта {account}. Остался {count} сброс.",
-    "other": "Использован сохранённый сброс аккаунта {account}. Осталось {count} сброса.",
-    "plural": "count"
+    "other": "Использован сохранённый сброс аккаунта {account}. Осталось {count} сброса."
   },
   "accountsSavedResetUsedAuto": {
+    "plural": "count",
+    "one": "Infinitary использовал сохранённый сброс аккаунта {account}, чтобы ожидающая работа могла продолжиться. Остался {count} сброс.",
     "few": "Infinitary использовал сохранённый сброс аккаунта {account}, чтобы ожидающая работа могла продолжиться. Осталось {count} сброса.",
     "many": "Infinitary использовал сохранённый сброс аккаунта {account}, чтобы ожидающая работа могла продолжиться. Осталось {count} сбросов.",
-    "one": "Infinitary использовал сохранённый сброс аккаунта {account}, чтобы ожидающая работа могла продолжиться. Остался {count} сброс.",
-    "other": "Infinitary использовал сохранённый сброс аккаунта {account}, чтобы ожидающая работа могла продолжиться. Осталось {count} сброса.",
-    "plural": "count"
+    "other": "Infinitary использовал сохранённый сброс аккаунта {account}, чтобы ожидающая работа могла продолжиться. Осталось {count} сброса."
   },
   "accountsSavedResetUsedAutoChecking": "Infinitary использовал сохранённый сброс аккаунта {account}, чтобы ожидающая работа могла продолжиться. Сейчас он снова проверяет лимит.",
   "accountsSavedResetUsedChecking": "Использован сохранённый сброс аккаунта {account}. Infinitary снова проверяет его лимит.",

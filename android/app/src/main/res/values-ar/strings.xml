@@ -97,12 +97,12 @@
     <string name="accountsCustomApiAddByHand">+ إضافة يدوية</string>
     <string name="accountsCustomApiAddHeader">إضافة ترويسة</string>
     <plurals name="accountsCustomApiAddShown">
+        <item quantity="zero">أضف النماذج المعروضة (%1$s)</item>
+        <item quantity="one">أضف النماذج المعروضة (%1$s)</item>
+        <item quantity="two">أضف النماذج المعروضة (%1$s)</item>
         <item quantity="few">أضف النماذج المعروضة (%1$s)</item>
         <item quantity="many">أضف النماذج المعروضة (%1$s)</item>
-        <item quantity="one">أضف النماذج المعروضة (%1$s)</item>
         <item quantity="other">أضف النماذج المعروضة (%1$s)</item>
-        <item quantity="two">أضف النماذج المعروضة (%1$s)</item>
-        <item quantity="zero">أضف النماذج المعروضة (%1$s)</item>
     </plurals>
     <string name="accountsCustomApiAddTitle">إضافة API مخصصة</string>
     <string name="accountsCustomApiAddTitleOn">إضافة API مخصصة %1$s</string>
@@ -214,12 +214,12 @@
     <string name="accountsCustomApiFilePathOn">المسار الكامل للملف على %1$s</string>
     <string name="accountsCustomApiFilePickerFailed">لم يُفتح منتقي الملفات. حاول مجددًا.</string>
     <plurals name="accountsCustomApiFileRead">
+        <item quantity="zero">قُرئ %1$s اتصال من هذا الملف.</item>
+        <item quantity="one">قُرئ اتصال واحد من هذا الملف.</item>
+        <item quantity="two">قُرئ اتصالان من هذا الملف.</item>
         <item quantity="few">قُرئت %1$s اتصالات من هذا الملف.</item>
         <item quantity="many">قُرئ %1$s اتصالًا من هذا الملف.</item>
-        <item quantity="one">قُرئ اتصال واحد من هذا الملف.</item>
         <item quantity="other">قُرئ %1$s اتصال من هذا الملف.</item>
-        <item quantity="two">قُرئ اتصالان من هذا الملف.</item>
-        <item quantity="zero">قُرئ %1$s اتصال من هذا الملف.</item>
     </plurals>
     <string name="accountsCustomApiFileReadFailed">تعذّر على Infinitary قراءة هذا الملف. حاول مجددًا.</string>
     <string name="accountsCustomApiFileReadThis">قراءة هذا الملف</string>
@@ -267,12 +267,12 @@
     <string name="accountsCustomApiLimits">لا يذكر هذا الخادم أحجام هذا النموذج. أدخل عدد رموز السياق والمخرجات.</string>
     <string name="accountsCustomApiListFailed">تعذّرت قراءة اتصالاتك المخصصة.</string>
     <plurals name="accountsCustomApiListed">
+        <item quantity="zero">يعرض هذا الخادم %1$s نموذج. اختر ما تريد استخدامه:</item>
+        <item quantity="one">يعرض هذا الخادم %1$s نموذج. اختر ما تريد استخدامه:</item>
+        <item quantity="two">يعرض هذا الخادم %1$s نموذجين. اختر ما تريد استخدامه:</item>
         <item quantity="few">يعرض هذا الخادم %1$s نماذج. اختر ما تريد استخدامه:</item>
         <item quantity="many">يعرض هذا الخادم %1$s نموذجًا. اختر ما تريد استخدامه:</item>
-        <item quantity="one">يعرض هذا الخادم %1$s نموذج. اختر ما تريد استخدامه:</item>
         <item quantity="other">يعرض هذا الخادم %1$s نموذج. اختر ما تريد استخدامه:</item>
-        <item quantity="two">يعرض هذا الخادم %1$s نموذجين. اختر ما تريد استخدامه:</item>
-        <item quantity="zero">يعرض هذا الخادم %1$s نموذج. اختر ما تريد استخدامه:</item>
     </plurals>
     <string name="accountsCustomApiListedNone">لا يعرض هذا الخادم أي نماذج. أضفها يدويًا.</string>
     <string name="accountsCustomApiMalformed">أرسل %1$s ردًا تعذّر على Infinitary قراءته.</string>
@@ -342,12 +342,12 @@
     <string name="accountsCustomApiRefusedSaid">رفض الخادم الطلب. قال: «%1$s»</string>
     <string name="accountsCustomApiRemoveCertificate">إزالة الشهادة</string>
     <plurals name="accountsCustomApiRemoveFailing">
+        <item quantity="zero">إزالة النماذج التي لم تنجح</item>
+        <item quantity="one">إزالة النموذج الذي لم ينجح</item>
+        <item quantity="two">إزالة النموذجين اللذين لم ينجحا</item>
         <item quantity="few">إزالة %1$s نماذج لم تنجح</item>
         <item quantity="many">إزالة %1$s نموذجًا لم تنجح</item>
-        <item quantity="one">إزالة النموذج الذي لم ينجح</item>
         <item quantity="other">إزالة %1$s نموذج لم تنجح</item>
-        <item quantity="two">إزالة النموذجين اللذين لم ينجحا</item>
-        <item quantity="zero">إزالة النماذج التي لم تنجح</item>
     </plurals>
     <string name="accountsCustomApiRemoveHeader">إزالة الترويسة</string>
     <string name="accountsCustomApiRemoveModel">إزالة %1$s</string>
@@ -364,21 +364,21 @@
     <string name="accountsCustomApiSaveFailed">تعذّر حفظ هذا الاتصال.</string>
     <string name="accountsCustomApiSavePaused">الحفظ متوقفًا مؤقتًا دون فحص</string>
     <plurals name="accountsCustomApiSavePlanAll">
+        <item quantity="zero">لن يفحص «حفظ» أي نموذج.</item>
+        <item quantity="one">يفحص «حفظ» نموذجًا واحدًا.</item>
+        <item quantity="two">يفحص «حفظ» النموذجين كليهما.</item>
         <item quantity="few">يفحص «حفظ» النماذج الـ%1$s كلها.</item>
         <item quantity="many">يفحص «حفظ» النماذج الـ%1$s كلها.</item>
-        <item quantity="one">يفحص «حفظ» نموذجًا واحدًا.</item>
         <item quantity="other">يفحص «حفظ» النماذج الـ%1$s كلها.</item>
-        <item quantity="two">يفحص «حفظ» النموذجين كليهما.</item>
-        <item quantity="zero">لن يفحص «حفظ» أي نموذج.</item>
     </plurals>
     <string name="accountsCustomApiSavePlanNone">لن يفحص «حفظ» أي نموذج. الفحوص المحفوظة: %1$s.</string>
     <plurals name="accountsCustomApiSavePlanSome">
+        <item quantity="zero">لن يفحص «حفظ» أي نموذج. الفحوص المحفوظة: %2$s.</item>
+        <item quantity="one">يفحص «حفظ» نموذجًا واحدًا. الفحوص المحفوظة: %2$s.</item>
+        <item quantity="two">يفحص «حفظ» نموذجين. الفحوص المحفوظة: %2$s.</item>
         <item quantity="few">يفحص «حفظ» %1$s نماذج. الفحوص المحفوظة: %2$s.</item>
         <item quantity="many">يفحص «حفظ» %1$s نموذجًا. الفحوص المحفوظة: %2$s.</item>
-        <item quantity="one">يفحص «حفظ» نموذجًا واحدًا. الفحوص المحفوظة: %2$s.</item>
         <item quantity="other">يفحص «حفظ» %1$s نموذج. الفحوص المحفوظة: %2$s.</item>
-        <item quantity="two">يفحص «حفظ» نموذجين. الفحوص المحفوظة: %2$s.</item>
-        <item quantity="zero">لن يفحص «حفظ» أي نموذج. الفحوص المحفوظة: %2$s.</item>
     </plurals>
     <string name="accountsCustomApiSavedKeyKept">المفتاح المحفوظ باقٍ · اكتب لاستبداله</string>
     <string name="accountsCustomApiSavedReasoning">إعداد الاستدلال المحفوظ</string>
@@ -445,20 +445,20 @@
     <string name="accountsSavedResetUnclear">لم يوضّح Codex ما إذا استُخدمت إعادة تعيين لـ %1$s. المحاولة مرة أخرى تسأل عن إعادة التعيين نفسها ولا تستخدم ثانية أبدًا.</string>
     <string name="accountsSavedResetUnverified">تعذّر على Infinitary التأكد من أن Codex سجّل الدخول إلى حساب ChatGPT نفسه الخاص بـ %1$s، لذا لم تُستخدم أي إعادة تعيين.</string>
     <plurals name="accountsSavedResetUsed">
+        <item quantity="zero">استُخدمت إعادة تعيين محفوظة لـ %1$s. لم يتبقَّ أي منها.</item>
+        <item quantity="one">استُخدمت إعادة تعيين محفوظة لـ %1$s. تبقّت واحدة.</item>
+        <item quantity="two">استُخدمت إعادة تعيين محفوظة لـ %1$s. تبقّت اثنتان.</item>
         <item quantity="few">استُخدمت إعادة تعيين محفوظة لـ %1$s. تبقّت %2$s.</item>
         <item quantity="many">استُخدمت إعادة تعيين محفوظة لـ %1$s. تبقّت %2$s.</item>
-        <item quantity="one">استُخدمت إعادة تعيين محفوظة لـ %1$s. تبقّت واحدة.</item>
         <item quantity="other">استُخدمت إعادة تعيين محفوظة لـ %1$s. تبقّت %2$s.</item>
-        <item quantity="two">استُخدمت إعادة تعيين محفوظة لـ %1$s. تبقّت اثنتان.</item>
-        <item quantity="zero">استُخدمت إعادة تعيين محفوظة لـ %1$s. لم يتبقَّ أي منها.</item>
     </plurals>
     <plurals name="accountsSavedResetUsedAuto">
+        <item quantity="zero">استخدم Infinitary إعادة تعيين محفوظة لـ %1$s كي يستمر العمل المنتظر. لم يتبقَّ أي منها.</item>
+        <item quantity="one">استخدم Infinitary إعادة تعيين محفوظة لـ %1$s كي يستمر العمل المنتظر. تبقّت واحدة.</item>
+        <item quantity="two">استخدم Infinitary إعادة تعيين محفوظة لـ %1$s كي يستمر العمل المنتظر. تبقّت اثنتان.</item>
         <item quantity="few">استخدم Infinitary إعادة تعيين محفوظة لـ %1$s كي يستمر العمل المنتظر. تبقّت %2$s.</item>
         <item quantity="many">استخدم Infinitary إعادة تعيين محفوظة لـ %1$s كي يستمر العمل المنتظر. تبقّت %2$s.</item>
-        <item quantity="one">استخدم Infinitary إعادة تعيين محفوظة لـ %1$s كي يستمر العمل المنتظر. تبقّت واحدة.</item>
         <item quantity="other">استخدم Infinitary إعادة تعيين محفوظة لـ %1$s كي يستمر العمل المنتظر. تبقّت %2$s.</item>
-        <item quantity="two">استخدم Infinitary إعادة تعيين محفوظة لـ %1$s كي يستمر العمل المنتظر. تبقّت اثنتان.</item>
-        <item quantity="zero">استخدم Infinitary إعادة تعيين محفوظة لـ %1$s كي يستمر العمل المنتظر. لم يتبقَّ أي منها.</item>
     </plurals>
     <string name="accountsSavedResetUsedAutoChecking">استخدم Infinitary إعادة تعيين محفوظة لـ %1$s كي يستمر العمل المنتظر. يعيد التحقق من الرصيد.</string>
     <string name="accountsSavedResetUsedChecking">استُخدمت إعادة تعيين محفوظة لـ %1$s. يعيد Infinitary التحقق من رصيده.</string>

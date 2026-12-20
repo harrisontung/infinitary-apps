@@ -13,10 +13,10 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>many</key>
-      <string>Agregar %1$ld mostrados</string>
       <key>one</key>
       <string>Agregar %1$ld mostrado</string>
+      <key>many</key>
+      <string>Agregar %1$ld mostrados</string>
       <key>other</key>
       <string>Agregar %1$ld mostrados</string>
     </dict>
@@ -31,10 +31,10 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>many</key>
-      <string>%1$ld de conexiones leídas de este archivo.</string>
       <key>one</key>
       <string>%1$ld conexión leída de este archivo.</string>
+      <key>many</key>
+      <string>%1$ld de conexiones leídas de este archivo.</string>
       <key>other</key>
       <string>%1$ld conexiones leídas de este archivo.</string>
     </dict>
@@ -49,10 +49,10 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>many</key>
-      <string>Este servidor muestra %1$ld de modelos. Elige los que quieras usar:</string>
       <key>one</key>
       <string>Este servidor muestra %1$ld modelo. Elige los que quieras usar:</string>
+      <key>many</key>
+      <string>Este servidor muestra %1$ld de modelos. Elige los que quieras usar:</string>
       <key>other</key>
       <string>Este servidor muestra %1$ld modelos. Elige los que quieras usar:</string>
     </dict>
@@ -67,10 +67,10 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>many</key>
-      <string>Quitar los %1$ld de modelos que fallaron</string>
       <key>one</key>
       <string>Quitar el modelo que falló</string>
+      <key>many</key>
+      <string>Quitar los %1$ld de modelos que fallaron</string>
       <key>other</key>
       <string>Quitar los %1$ld modelos que fallaron</string>
     </dict>
@@ -85,10 +85,10 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>many</key>
-      <string>Guardar comprueba los %1$ld de modelos.</string>
       <key>one</key>
       <string>Guardar comprueba %1$ld modelo.</string>
+      <key>many</key>
+      <string>Guardar comprueba los %1$ld de modelos.</string>
       <key>other</key>
       <string>Guardar comprueba los %1$ld modelos.</string>
     </dict>
@@ -103,10 +103,10 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>many</key>
-      <string>Guardar comprueba %1$ld de modelos. Comprobaciones que se mantienen: %2$@.</string>
       <key>one</key>
       <string>Guardar comprueba %1$ld modelo. Comprobaciones que se mantienen: %2$@.</string>
+      <key>many</key>
+      <string>Guardar comprueba %1$ld de modelos. Comprobaciones que se mantienen: %2$@.</string>
       <key>other</key>
       <string>Guardar comprueba %1$ld modelos. Comprobaciones que se mantienen: %2$@.</string>
     </dict>
@@ -121,10 +121,10 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>many</key>
-      <string>Se usó un restablecimiento guardado de %1$@. Quedan %2$ld.</string>
       <key>one</key>
       <string>Se usó un restablecimiento guardado de %1$@. Queda %2$ld.</string>
+      <key>many</key>
+      <string>Se usó un restablecimiento guardado de %1$@. Quedan %2$ld.</string>
       <key>other</key>
       <string>Se usó un restablecimiento guardado de %1$@. Quedan %2$ld.</string>
     </dict>
@@ -139,10 +139,10 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>many</key>
-      <string>Infinitary usó un restablecimiento guardado de %1$@ para que el trabajo en espera continúe. Quedan %2$ld.</string>
       <key>one</key>
       <string>Infinitary usó un restablecimiento guardado de %1$@ para que el trabajo en espera continúe. Queda %2$ld.</string>
+      <key>many</key>
+      <string>Infinitary usó un restablecimiento guardado de %1$@ para que el trabajo en espera continúe. Quedan %2$ld.</string>
       <key>other</key>
       <string>Infinitary usó un restablecimiento guardado de %1$@ para que el trabajo en espera continúe. Quedan %2$ld.</string>
     </dict>

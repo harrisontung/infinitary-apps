@@ -97,8 +97,8 @@
     <string name="accountsCustomApiAddByHand">+ Ajouter à la main</string>
     <string name="accountsCustomApiAddHeader">Ajouter un en-tête</string>
     <plurals name="accountsCustomApiAddShown">
-        <item quantity="many">Ajouter les %1$s affichés</item>
         <item quantity="one">Ajouter %1$s affiché</item>
+        <item quantity="many">Ajouter les %1$s affichés</item>
         <item quantity="other">Ajouter les %1$s affichés</item>
     </plurals>
     <string name="accountsCustomApiAddTitle">Ajouter une API personnalisée</string>
@@ -211,8 +211,8 @@
     <string name="accountsCustomApiFilePathOn">Le chemin complet du fichier sur %1$s</string>
     <string name="accountsCustomApiFilePickerFailed">Le sélecteur de fichiers ne s’est pas ouvert. Réessayez.</string>
     <plurals name="accountsCustomApiFileRead">
-        <item quantity="many">%1$s connexions lues depuis ce fichier.</item>
         <item quantity="one">%1$s connexion lue depuis ce fichier.</item>
+        <item quantity="many">%1$s connexions lues depuis ce fichier.</item>
         <item quantity="other">%1$s connexions lues depuis ce fichier.</item>
     </plurals>
     <string name="accountsCustomApiFileReadFailed">Infinitary n’a pas pu lire ce fichier. Réessayez.</string>
@@ -261,8 +261,8 @@
     <string name="accountsCustomApiLimits">Ce serveur n’indique pas les tailles de ce modèle. Saisissez ses jetons de contexte et de sortie.</string>
     <string name="accountsCustomApiListFailed">Impossible de lire vos connexions personnalisées.</string>
     <plurals name="accountsCustomApiListed">
-        <item quantity="many">Ce serveur liste %1$s modèles. Choisissez ceux que vous souhaitez utiliser :</item>
         <item quantity="one">Ce serveur liste %1$s modèle. Choisissez ceux que vous souhaitez utiliser :</item>
+        <item quantity="many">Ce serveur liste %1$s modèles. Choisissez ceux que vous souhaitez utiliser :</item>
         <item quantity="other">Ce serveur liste %1$s modèles. Choisissez ceux que vous souhaitez utiliser :</item>
     </plurals>
     <string name="accountsCustomApiListedNone">Ce serveur ne liste aucun modèle. Ajoutez-les à la main.</string>
@@ -333,8 +333,8 @@
     <string name="accountsCustomApiRefusedSaid">Le serveur a refusé la requête. Il a répondu : « %1$s »</string>
     <string name="accountsCustomApiRemoveCertificate">Retirer le certificat</string>
     <plurals name="accountsCustomApiRemoveFailing">
-        <item quantity="many">Retirer les %1$s modèles en échec</item>
         <item quantity="one">Retirer le modèle en échec</item>
+        <item quantity="many">Retirer les %1$s modèles en échec</item>
         <item quantity="other">Retirer les %1$s modèles en échec</item>
     </plurals>
     <string name="accountsCustomApiRemoveHeader">Retirer l’en-tête</string>
@@ -352,14 +352,14 @@
     <string name="accountsCustomApiSaveFailed">Cette connexion n’a pas pu être enregistrée.</string>
     <string name="accountsCustomApiSavePaused">Enregistrer en pause sans vérifier</string>
     <plurals name="accountsCustomApiSavePlanAll">
-        <item quantity="many">Enregistrer vérifie les %1$s modèles.</item>
         <item quantity="one">Enregistrer vérifie %1$s modèle.</item>
+        <item quantity="many">Enregistrer vérifie les %1$s modèles.</item>
         <item quantity="other">Enregistrer vérifie les %1$s modèles.</item>
     </plurals>
     <string name="accountsCustomApiSavePlanNone">Enregistrer ne vérifie aucun modèle. Vérifications conservées : %1$s.</string>
     <plurals name="accountsCustomApiSavePlanSome">
-        <item quantity="many">Enregistrer vérifie %1$s modèles. Vérifications conservées : %2$s.</item>
         <item quantity="one">Enregistrer vérifie %1$s modèle. Vérifications conservées : %2$s.</item>
+        <item quantity="many">Enregistrer vérifie %1$s modèles. Vérifications conservées : %2$s.</item>
         <item quantity="other">Enregistrer vérifie %1$s modèles. Vérifications conservées : %2$s.</item>
     </plurals>
     <string name="accountsCustomApiSavedKeyKept">Clé enregistrée conservée · saisissez pour la remplacer</string>
@@ -427,13 +427,13 @@
     <string name="accountsSavedResetUnclear">Codex n’a pas dit si une réinitialisation de %1$s a été utilisée. Réessayer porte sur la même réinitialisation et n’en utilise jamais une deuxième.</string>
     <string name="accountsSavedResetUnverified">Infinitary n’a pas pu confirmer que Codex est connecté au même compte ChatGPT que %1$s, donc aucune réinitialisation n’a été utilisée.</string>
     <plurals name="accountsSavedResetUsed">
-        <item quantity="many">Une réinitialisation enregistrée de %1$s a été utilisée. Il en reste %2$s.</item>
         <item quantity="one">Une réinitialisation enregistrée de %1$s a été utilisée. Il en reste %2$s.</item>
+        <item quantity="many">Une réinitialisation enregistrée de %1$s a été utilisée. Il en reste %2$s.</item>
         <item quantity="other">Une réinitialisation enregistrée de %1$s a été utilisée. Il en reste %2$s.</item>
     </plurals>
     <plurals name="accountsSavedResetUsedAuto">
-        <item quantity="many">Infinitary a utilisé une réinitialisation enregistrée de %1$s pour que le travail en attente continue. Il en reste %2$s.</item>
         <item quantity="one">Infinitary a utilisé une réinitialisation enregistrée de %1$s pour que le travail en attente continue. Il en reste %2$s.</item>
+        <item quantity="many">Infinitary a utilisé une réinitialisation enregistrée de %1$s pour que le travail en attente continue. Il en reste %2$s.</item>
         <item quantity="other">Infinitary a utilisé une réinitialisation enregistrée de %1$s pour que le travail en attente continue. Il en reste %2$s.</item>
     </plurals>
     <string name="accountsSavedResetUsedAutoChecking">Infinitary a utilisé une réinitialisation enregistrée de %1$s pour que le travail en attente continue. Il revérifie l’allocation.</string>

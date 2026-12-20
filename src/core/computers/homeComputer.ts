@@ -14,6 +14,7 @@ import type { ProviderView } from "@shared/providers";
 import { CLAUDE_PROVIDER_ID, isOneActiveProvider, keepsOneAccount } from "@shared/providers";
 import type { QuotaSnapshotView, RoutingSettings } from "@shared/quota";
 import type { AntigravityMoved, LimitRefusal } from "@shared/signIns";
+import { installClient, missingClients } from "../accounts/clientSetup";
 import type { AccountVault } from "../pi/accountVault";
 import type { ManagedPolicyOwner } from "../policy/managedPolicy";
 import { customTokenConnectionsWithoutReader } from "../quota/readerless";
@@ -110,6 +111,7 @@ export function homeComputer(options: HomeComputerOptions): Computer {
     reach: () => "here",
     supports: () => true,
     signIns: {
+      clients: { missing: missingClients, install: installClient },
       now: () => nowHere(options),
       said,
       // Its own sign-ins are read in place, so asking now is reading them.

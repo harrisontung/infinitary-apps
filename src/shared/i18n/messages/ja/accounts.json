@@ -94,8 +94,8 @@
   "accountsCustomApiAddByHand": "+ 手動で追加",
   "accountsCustomApiAddHeader": "ヘッダーを追加",
   "accountsCustomApiAddShown": {
-    "other": "表示中の{count}個を追加",
-    "plural": "count"
+    "plural": "count",
+    "other": "表示中の{count}個を追加"
   },
   "accountsCustomApiAddTitle": "カスタム API を追加",
   "accountsCustomApiAddTitleOn": "カスタム API を{on}追加",
@@ -207,8 +207,8 @@
   "accountsCustomApiFilePathOn": "{computer} 上のファイルのフルパス",
   "accountsCustomApiFilePickerFailed": "ファイル選択が開きませんでした。もう一度お試しください。",
   "accountsCustomApiFileRead": {
-    "other": "このファイルから {count} 件の接続を読み込みました。",
-    "plural": "count"
+    "plural": "count",
+    "other": "このファイルから {count} 件の接続を読み込みました。"
   },
   "accountsCustomApiFileReadFailed": "Infinitary はそのファイルを読み込めませんでした。もう一度お試しください。",
   "accountsCustomApiFileReadThis": "このファイルを読み込む",
@@ -256,8 +256,8 @@
   "accountsCustomApiLimits": "このサーバーはこのモデルのサイズを公開していません。コンテキストと出力のトークン数を入力してください。",
   "accountsCustomApiListFailed": "カスタム接続を読み取れませんでした。",
   "accountsCustomApiListed": {
-    "other": "このサーバーには{count}個のモデルがあります。使いたいモデルを選んでください：",
-    "plural": "count"
+    "plural": "count",
+    "other": "このサーバーには{count}個のモデルがあります。使いたいモデルを選んでください："
   },
   "accountsCustomApiListedNone": "このサーバーにはモデルがありません。手動で追加してください。",
   "accountsCustomApiMalformed": "{model} から Infinitary が読み取れない返信が届きました。",
@@ -327,8 +327,8 @@
   "accountsCustomApiRefusedSaid": "サーバーがリクエストを拒否しました。理由:「{reason}」",
   "accountsCustomApiRemoveCertificate": "証明書を削除",
   "accountsCustomApiRemoveFailing": {
-    "other": "通らなかった{count}個のモデルを削除",
-    "plural": "count"
+    "plural": "count",
+    "other": "通らなかった{count}個のモデルを削除"
   },
   "accountsCustomApiRemoveHeader": "ヘッダーを削除",
   "accountsCustomApiRemoveModel": "{name} を削除",
@@ -345,13 +345,13 @@
   "accountsCustomApiSaveFailed": "この接続を保存できませんでした。",
   "accountsCustomApiSavePaused": "チェックせずに一時停止で保存",
   "accountsCustomApiSavePlanAll": {
-    "other": "「保存」で{count}個すべてのモデルをチェックします。",
-    "plural": "count"
+    "plural": "count",
+    "other": "「保存」で{count}個すべてのモデルをチェックします。"
   },
   "accountsCustomApiSavePlanNone": "「保存」ではどのモデルもチェックしません。残るチェック：{kept}。",
   "accountsCustomApiSavePlanSome": {
-    "other": "「保存」で{count}個のモデルをチェックします。残るチェック：{kept}。",
-    "plural": "count"
+    "plural": "count",
+    "other": "「保存」で{count}個のモデルをチェックします。残るチェック：{kept}。"
   },
   "accountsCustomApiSavedKeyKept": "保存したキーを保持 · 入力すると置き換え",
   "accountsCustomApiSavedReasoning": "保存済みの推論設定",
@@ -418,12 +418,12 @@
   "accountsSavedResetUnclear": "{account} のリセットが使われたかどうか、Codex から返事がありませんでした。もう一度試すと同じリセットについて確認し、2 回分目を使うことはありません。",
   "accountsSavedResetUnverified": "Codex が {account} と同じ ChatGPT アカウントにサインインしていることを Infinitary が確認できなかったため、リセットは使っていません。",
   "accountsSavedResetUsed": {
-    "other": "{account} の保存済みのリセットを使いました。残りは {count} 回分です。",
-    "plural": "count"
+    "plural": "count",
+    "other": "{account} の保存済みのリセットを使いました。残りは {count} 回分です。"
   },
   "accountsSavedResetUsedAuto": {
-    "other": "待っている作業を続けるため、Infinitary が {account} の保存済みのリセットを使いました。残りは {count} 回分です。",
-    "plural": "count"
+    "plural": "count",
+    "other": "待っている作業を続けるため、Infinitary が {account} の保存済みのリセットを使いました。残りは {count} 回分です。"
   },
   "accountsSavedResetUsedAutoChecking": "待っている作業を続けるため、Infinitary が {account} の保存済みのリセットを使いました。利用枠を読み取り直しています。",
   "accountsSavedResetUsedChecking": "{account} の保存済みのリセットを使いました。Infinitary が利用枠を読み取り直しています。",
