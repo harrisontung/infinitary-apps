@@ -74,7 +74,7 @@ Such a click goes to a running copy that lives at the app's folder or runs the a
 So the packaged app has two executables of its own, both compiled from `scripts/mac-app-launcher.m` and put in place by `scripts/place-mac-app-launcher.mjs` in electron-builder's `afterPack` (`scripts/after-pack.mjs`): the main executable, `Contents/MacOS/<name>`, in place of Electron's, and beside it the background file, `Contents/MacOS/<name> Background`.
 Each starts Electron as Electron's own executable does, after one choice.
 Each records the macOS SDK that Electron's own executable records, since AppKit picks which of its behaviors a window gets by the SDK the main executable records, so the window keeps Electron's whichever Xcode packaged the app.
-A start whose first word is one a start with no window takes (`run`, `work`, `status`, `link`, `start-at-boot` or `help`, as `src/main/index.ts` reads them) moves to the background file before Electron starts, as the same process with the same words, and tells macOS it lives at that file, so macOS lists it there and never at the app.
+A start whose first word is one a start with no window takes (`run`, `work`, `status`, `link`, `allow`, `start-at-boot` or `help`, as `src/main/index.ts` reads them) moves to the background file before Electron starts, as the same process with the same words, and tells macOS it lives at that file, so macOS lists it there and never at the app.
 A start with a window that reaches the background file moves to the main executable the same way.
 A command keeps its process number through the move, so its starter, `run.json`, `status` and Stop all reach it as before.
 
@@ -147,6 +147,10 @@ A file it cannot use ends the run before its core starts: it says "Infinitary co
 The reasons are a missing or unreadable file, a folder, text that is not JSON, anything but one object, a setting it does not know, no `path`, a `path` that is not a list of folders, and a folder that is not a full path or holds the separator (`readRunSettings`, `src/main/runSettings.ts`).
 `--settings` with no file prints the usage and exits 2.
 The file is the starter's, as the account and the start are: the app never writes it, and it holds no sign-in, since Claude signs in only where someone is logged in ("Not yet").
+
+## Local approval
+
+Where an organization requires this computer’s approval for control, `<app> allow [name]` in a terminal under the account running the first mate answers a pending request, even with no window open (`docs/managed-policy.md`, “A yes on this computer”).
 
 ## Reading status
 

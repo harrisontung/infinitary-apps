@@ -58,6 +58,7 @@
     <string name="accountsClaudeLoginUnreadable">Infinitary không đọc được tài khoản đăng nhập Claude trên %1$s, nên đã không bắt đầu đăng nhập mới đè lên. Hãy thử lại – nếu vẫn tiếp diễn, hãy thoát Infinitary và mở lại từ Dock.</string>
     <string name="accountsClaudeLoginUnreadableReopen">Infinitary không đọc được tài khoản đăng nhập Claude trên %1$s, nên đã không bắt đầu đăng nhập mới đè lên. Hãy thử lại – nếu vẫn tiếp diễn, hãy thoát Infinitary và mở lại.</string>
     <string name="accountsClaudeNotThisAccount">Đó là một tài khoản Claude khác với tài khoản của gói đăng ký này. Hãy đăng nhập vào đúng tài khoản cũ, hoặc ngắt kết nối gói đăng ký này rồi thêm tài khoản kia.</string>
+    <string name="accountsClientReady">Ứng dụng khách đã sẵn sàng.</string>
     <string name="accountsCodeStepCopyAndOpen">Sao chép mã và mở %1$s</string>
     <string name="accountsCodeStepEnter">Nhập mã này trên %1$s:</string>
     <string name="accountsCodeStepWaiting">Đang chờ %1$s...</string>
@@ -386,7 +387,16 @@
     <string name="accountsCustomApiUseProfileSizes">Dùng các kích thước này</string>
     <string name="accountsCustomApiUseProfileSizesFor">Dùng các kích thước này cho %1$s</string>
     <string name="accountsCustomApiUseTitle">Dùng %1$s %2$s</string>
+    <string name="accountsInstallClaude">Cài Claude Code</string>
+    <string name="accountsInstallCodex">Cài Codex CLI</string>
+    <string name="accountsInstallFailed">Infinitary không thể xác nhận việc cài đặt. Hãy thử lại.</string>
+    <string name="accountsInstalling">Đang cài đặt…</string>
+    <string name="accountsLocalNetworkOn">%1$s cần quyền truy cập mạng cục bộ. Hãy cho phép Infinitary trong Cài đặt hệ thống › Quyền riêng tư &amp; Bảo mật › Mạng cục bộ.</string>
+    <string name="accountsMacPromptFailed">Kiểm tra yêu cầu trên %1$s rồi thử lại.</string>
+    <string name="accountsOpenScreenSharing">Mở Chia sẻ màn hình</string>
     <string name="accountsPanelPlace">Tài khoản %1$s</string>
+    <string name="accountsPrivacyOn">macOS đang chờ bạn trả lời trên %1$s. Hãy cho phép truy cập dữ liệu của ứng dụng khác ở đó hoặc dừng lệnh này.</string>
+    <string name="accountsPrivacyStopped">Bạn đã dừng lệnh mà không cho phép truy cập dữ liệu của ứng dụng khác.</string>
     <string name="accountsQuotaOpenCodeGoNoPlan">OpenCode Go không tìm thấy gói Go nào đang hoạt động cho khóa này.</string>
     <string name="accountsSavedResetBusy">Infinitary đang dùng một lượt đặt lại đã lưu trên %1$s. Hãy chờ quá trình hoàn tất.</string>
     <string name="accountsSavedResetCodexStopped">Codex đã ngừng trả lời trước khi sử dụng gì, nên chưa dùng lượt đặt lại đã lưu nào. Hãy thử lại.</string>
@@ -413,6 +423,7 @@
     <string name="accountsSavedResetUsedAutoChecking">Infinitary đã dùng một lượt đặt lại đã lưu trên %1$s để công việc đang chờ có thể tiếp tục. Ứng dụng đang kiểm tra lại hạn mức.</string>
     <string name="accountsSavedResetUsedChecking">Đã dùng một lượt đặt lại đã lưu trên %1$s. Infinitary đang kiểm tra lại hạn mức.</string>
     <string name="accountsSignInNoAnswer">%1$s không phản hồi trong một phút, nên việc đăng nhập chưa bắt đầu. Hãy thử lại.</string>
+    <string name="accountsStopCommand">Dừng lệnh</string>
     <string name="accountsUseSavedResetsSignInFirst">Codex chưa đăng nhập vào %1$s, nên Tự động dùng lượt đặt lại đã lưu vẫn tắt. Hãy bật tùy chọn này trên dòng của tài khoản trong Cài đặt để đăng nhập Codex.</string>
     <string name="activityMadeAPicture">Đã tạo hình ảnh</string>
     <string name="activityMadePicture">Đã tạo hình ảnh: %1$s</string>
@@ -3132,6 +3143,7 @@
     <string name="knowledgePanelZoomOut">Thu nhỏ</string>
     <string name="knowledgePanelZoomSaid">Thu phóng %1$s%%.</string>
     <string name="localYesAllow">Cho phép</string>
+    <string name="localYesAllowHelp">Cho phép máy tính đang chờ khi cần phê duyệt cục bộ.</string>
     <string name="localYesAsksTo">Muốn</string>
     <string name="localYesCliAllowed">Đã cho phép %1$s. Sự đồng ý kéo dài 8 giờ, hoặc đến khi bạn kết thúc; bản cập nhật lần nào cũng hỏi lại.</string>
     <string name="localYesCliAsks">%2$s xin sự đồng ý ở đây: %1$s. Chạy allow để cho phép, hoặc trả lời trong cửa sổ Infinitary.</string>

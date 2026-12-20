@@ -58,6 +58,7 @@
     <string name="accountsClaudeLoginUnreadable">Infinitary n’a pas pu lire la connexion Claude sur %1$s et n’a donc pas lancé de nouvelle connexion par-dessus. Réessayez ; si cela continue, quittez Infinitary et rouvrez-le depuis le Dock.</string>
     <string name="accountsClaudeLoginUnreadableReopen">Infinitary n’a pas pu lire la connexion Claude sur %1$s et n’a donc pas lancé de nouvelle connexion par-dessus. Réessayez ; si cela continue, quittez Infinitary et rouvrez-le.</string>
     <string name="accountsClaudeNotThisAccount">Ce compte Claude n’est pas celui de cet abonnement. Connectez-vous au même compte, ou déconnectez cet abonnement et ajoutez l’autre compte.</string>
+    <string name="accountsClientReady">Le client est prêt.</string>
     <string name="accountsCodeStepCopyAndOpen">Copier le code et ouvrir %1$s</string>
     <string name="accountsCodeStepEnter">Saisissez ce code sur %1$s :</string>
     <string name="accountsCodeStepWaiting">En attente de %1$s...</string>
@@ -96,8 +97,8 @@
     <string name="accountsCustomApiAddByHand">+ Ajouter à la main</string>
     <string name="accountsCustomApiAddHeader">Ajouter un en-tête</string>
     <plurals name="accountsCustomApiAddShown">
-        <item quantity="one">Ajouter %1$s affiché</item>
         <item quantity="many">Ajouter les %1$s affichés</item>
+        <item quantity="one">Ajouter %1$s affiché</item>
         <item quantity="other">Ajouter les %1$s affichés</item>
     </plurals>
     <string name="accountsCustomApiAddTitle">Ajouter une API personnalisée</string>
@@ -210,8 +211,8 @@
     <string name="accountsCustomApiFilePathOn">Le chemin complet du fichier sur %1$s</string>
     <string name="accountsCustomApiFilePickerFailed">Le sélecteur de fichiers ne s’est pas ouvert. Réessayez.</string>
     <plurals name="accountsCustomApiFileRead">
-        <item quantity="one">%1$s connexion lue depuis ce fichier.</item>
         <item quantity="many">%1$s connexions lues depuis ce fichier.</item>
+        <item quantity="one">%1$s connexion lue depuis ce fichier.</item>
         <item quantity="other">%1$s connexions lues depuis ce fichier.</item>
     </plurals>
     <string name="accountsCustomApiFileReadFailed">Infinitary n’a pas pu lire ce fichier. Réessayez.</string>
@@ -260,8 +261,8 @@
     <string name="accountsCustomApiLimits">Ce serveur n’indique pas les tailles de ce modèle. Saisissez ses jetons de contexte et de sortie.</string>
     <string name="accountsCustomApiListFailed">Impossible de lire vos connexions personnalisées.</string>
     <plurals name="accountsCustomApiListed">
-        <item quantity="one">Ce serveur liste %1$s modèle. Choisissez ceux que vous souhaitez utiliser :</item>
         <item quantity="many">Ce serveur liste %1$s modèles. Choisissez ceux que vous souhaitez utiliser :</item>
+        <item quantity="one">Ce serveur liste %1$s modèle. Choisissez ceux que vous souhaitez utiliser :</item>
         <item quantity="other">Ce serveur liste %1$s modèles. Choisissez ceux que vous souhaitez utiliser :</item>
     </plurals>
     <string name="accountsCustomApiListedNone">Ce serveur ne liste aucun modèle. Ajoutez-les à la main.</string>
@@ -332,8 +333,8 @@
     <string name="accountsCustomApiRefusedSaid">Le serveur a refusé la requête. Il a répondu : « %1$s »</string>
     <string name="accountsCustomApiRemoveCertificate">Retirer le certificat</string>
     <plurals name="accountsCustomApiRemoveFailing">
-        <item quantity="one">Retirer le modèle en échec</item>
         <item quantity="many">Retirer les %1$s modèles en échec</item>
+        <item quantity="one">Retirer le modèle en échec</item>
         <item quantity="other">Retirer les %1$s modèles en échec</item>
     </plurals>
     <string name="accountsCustomApiRemoveHeader">Retirer l’en-tête</string>
@@ -351,14 +352,14 @@
     <string name="accountsCustomApiSaveFailed">Cette connexion n’a pas pu être enregistrée.</string>
     <string name="accountsCustomApiSavePaused">Enregistrer en pause sans vérifier</string>
     <plurals name="accountsCustomApiSavePlanAll">
-        <item quantity="one">Enregistrer vérifie %1$s modèle.</item>
         <item quantity="many">Enregistrer vérifie les %1$s modèles.</item>
+        <item quantity="one">Enregistrer vérifie %1$s modèle.</item>
         <item quantity="other">Enregistrer vérifie les %1$s modèles.</item>
     </plurals>
     <string name="accountsCustomApiSavePlanNone">Enregistrer ne vérifie aucun modèle. Vérifications conservées : %1$s.</string>
     <plurals name="accountsCustomApiSavePlanSome">
-        <item quantity="one">Enregistrer vérifie %1$s modèle. Vérifications conservées : %2$s.</item>
         <item quantity="many">Enregistrer vérifie %1$s modèles. Vérifications conservées : %2$s.</item>
+        <item quantity="one">Enregistrer vérifie %1$s modèle. Vérifications conservées : %2$s.</item>
         <item quantity="other">Enregistrer vérifie %1$s modèles. Vérifications conservées : %2$s.</item>
     </plurals>
     <string name="accountsCustomApiSavedKeyKept">Clé enregistrée conservée · saisissez pour la remplacer</string>
@@ -398,7 +399,16 @@
     <string name="accountsCustomApiUseProfileSizes">Utiliser ces tailles</string>
     <string name="accountsCustomApiUseProfileSizesFor">Utiliser ces tailles pour %1$s</string>
     <string name="accountsCustomApiUseTitle">Utiliser %1$s %2$s</string>
+    <string name="accountsInstallClaude">Installer Claude Code</string>
+    <string name="accountsInstallCodex">Installer Codex CLI</string>
+    <string name="accountsInstallFailed">Infinitary n’a pas pu confirmer l’installation. Réessayez.</string>
+    <string name="accountsInstalling">Installation…</string>
+    <string name="accountsLocalNetworkOn">%1$s a besoin d’accéder au réseau local. Autorisez Infinitary dans Réglages Système › Confidentialité et sécurité › Réseau local.</string>
+    <string name="accountsMacPromptFailed">Vérifiez la demande sur %1$s et réessayez.</string>
+    <string name="accountsOpenScreenSharing">Ouvrir Partage d’écran</string>
     <string name="accountsPanelPlace">Compte %1$s</string>
+    <string name="accountsPrivacyOn">macOS attend votre réponse sur %1$s. Autorisez-y l’accès aux données des autres apps ou arrêtez cette commande.</string>
+    <string name="accountsPrivacyStopped">Vous avez arrêté la commande sans autoriser l’accès aux données des autres apps.</string>
     <string name="accountsQuotaOpenCodeGoNoPlan">OpenCode Go n’a trouvé aucun forfait Go actif pour cette clé.</string>
     <string name="accountsSavedResetBusy">Infinitary utilise déjà une réinitialisation enregistrée sur %1$s. Attendez qu’elle se termine.</string>
     <string name="accountsSavedResetCodexStopped">Codex a cessé de répondre avant d\'utiliser quoi que ce soit : aucune réinitialisation enregistrée n\'a été utilisée. Réessayez.</string>
@@ -417,18 +427,19 @@
     <string name="accountsSavedResetUnclear">Codex n’a pas dit si une réinitialisation de %1$s a été utilisée. Réessayer porte sur la même réinitialisation et n’en utilise jamais une deuxième.</string>
     <string name="accountsSavedResetUnverified">Infinitary n’a pas pu confirmer que Codex est connecté au même compte ChatGPT que %1$s, donc aucune réinitialisation n’a été utilisée.</string>
     <plurals name="accountsSavedResetUsed">
-        <item quantity="one">Une réinitialisation enregistrée de %1$s a été utilisée. Il en reste %2$s.</item>
         <item quantity="many">Une réinitialisation enregistrée de %1$s a été utilisée. Il en reste %2$s.</item>
+        <item quantity="one">Une réinitialisation enregistrée de %1$s a été utilisée. Il en reste %2$s.</item>
         <item quantity="other">Une réinitialisation enregistrée de %1$s a été utilisée. Il en reste %2$s.</item>
     </plurals>
     <plurals name="accountsSavedResetUsedAuto">
-        <item quantity="one">Infinitary a utilisé une réinitialisation enregistrée de %1$s pour que le travail en attente continue. Il en reste %2$s.</item>
         <item quantity="many">Infinitary a utilisé une réinitialisation enregistrée de %1$s pour que le travail en attente continue. Il en reste %2$s.</item>
+        <item quantity="one">Infinitary a utilisé une réinitialisation enregistrée de %1$s pour que le travail en attente continue. Il en reste %2$s.</item>
         <item quantity="other">Infinitary a utilisé une réinitialisation enregistrée de %1$s pour que le travail en attente continue. Il en reste %2$s.</item>
     </plurals>
     <string name="accountsSavedResetUsedAutoChecking">Infinitary a utilisé une réinitialisation enregistrée de %1$s pour que le travail en attente continue. Il revérifie l’allocation.</string>
     <string name="accountsSavedResetUsedChecking">Une réinitialisation enregistrée de %1$s a été utilisée. Infinitary revérifie son allocation.</string>
     <string name="accountsSignInNoAnswer">%1$s n’a pas répondu en moins d’une minute, sa connexion n’a donc jamais commencé. Réessayez.</string>
+    <string name="accountsStopCommand">Arrêter la commande</string>
     <string name="accountsUseSavedResetsSignInFirst">Codex n’est pas encore connecté à %1$s, donc « Utiliser les réinitialisations enregistrées d’office » reste désactivé. Activez-le sur la ligne du compte dans les réglages pour connecter Codex.</string>
     <string name="activityMadeAPicture">A créé une image</string>
     <string name="activityMadePicture">A créé une image : %1$s</string>
@@ -3362,6 +3373,7 @@
     <string name="knowledgePanelZoomOut">Zoom arrière</string>
     <string name="knowledgePanelZoomSaid">Zoom %1$s %%.</string>
     <string name="localYesAllow">Autoriser</string>
+    <string name="localYesAllowHelp">Autorise un ordinateur en attente si une approbation locale est requise.</string>
     <string name="localYesAsksTo">Demande</string>
     <string name="localYesCliAllowed">%1$s autorisé. Un accord dure 8 heures, ou jusqu’à ce que vous y mettiez fin ; une mise à jour redemande à chaque fois.</string>
     <string name="localYesCliAsks">%2$s demande un accord ici : %1$s. Lancez allow pour l’autoriser, ou répondez dans la fenêtre d’Infinitary.</string>

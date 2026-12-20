@@ -7,6 +7,7 @@ import {
 } from "./accounts";
 import { useOnSchema } from "./accountUseOn";
 import { allowanceReaderCheckSchema, allowanceReaderCommandSchema } from "./allowanceReader";
+import { missingClientsSchema, setupClient } from "./clientSetup";
 import { crewSpeedSchema } from "./crewSpeed";
 import {
   customApiAddressSchema,
@@ -325,6 +326,16 @@ export type SignInStep = z.infer<typeof signInStepSchema>;
 
 /** The orders a home asks a computer that runs work about its sign-ins. */
 export const signInOrders = {
+  "inf:sign-ins:missing-clients": {
+    effect: "read",
+    request: z.tuple([]),
+    response: missingClientsSchema,
+  },
+  "inf:sign-ins:install-client": {
+    effect: "change",
+    request: z.tuple([setupClient]),
+    response: z.boolean(),
+  },
   "inf:sign-ins:list": {
     effect: "read",
     request: z.tuple([]),

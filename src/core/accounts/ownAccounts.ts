@@ -105,6 +105,8 @@ export type OwnClaude = {
    * said at the home in words for a computer.
    */
   mayAsk: boolean;
+  /** The installed client can read its own plan without giving this app Keychain access. */
+  clientUsage?: (dir: string) => ManagedAuth["clientUsage"];
   /** Runs an allowance reader (`runAllowanceReader`); a test stands in its own. */
   reader?: AllowanceReaderRun;
 };
@@ -393,6 +395,11 @@ export function ownAllowance(
           : claudeAccessOutcome(access.source),
       );
       return undefined;
+    }
+    const clientUsage = claude.clientUsage?.(dir);
+    if (clientUsage) {
+      unread.delete(accountId);
+      return { usingOAuth: true, clientUsage };
     }
     if (!claude.mayAsk) clearKeychainLock(dir);
     const read = await readClaudeStore(dir, {

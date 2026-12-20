@@ -743,7 +743,17 @@ export class TaskBrowsers {
    * on, and, when the caller can say, whether it shows a page's dialog
    * (docs/task-browser.md, "A page's dialog").
    */
-  captainAt(taskId: string, here: boolean, showsDialogs?: boolean): void {
+  captainAt(
+    taskId: string,
+    here: boolean,
+    showsDialogs?: boolean,
+    picker?: Browser["picker"],
+  ): void {
+    const browser = this.browsers.get(taskId);
+    if (browser && browser.picker?.deviceId !== picker?.deviceId) {
+      browser.picker = picker;
+      for (const entry of browser.pages) entry.captainChooser = undefined;
+    }
     this.asks.captainAt(taskId, here);
     if (showsDialogs !== undefined) this.dialogs.captainShows(taskId, showsDialogs);
   }
@@ -1371,6 +1381,7 @@ export class TaskBrowsers {
     if (!browser) return;
     const fact = why ? this.fact(taskId) : undefined;
     this.browsers.delete(taskId);
+    for (const release of browser.releasePicks ?? []) release();
     this.dialogs.end(browser);
     // The captain's Stop browser and the task's close end what it may use; any other stop
     // keeps it. A page the captain's own click opened used none of it, so its Return

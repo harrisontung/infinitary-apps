@@ -376,7 +376,11 @@ While the crewmate drives, its answers say the page asks for a file until it att
 `infinitary-browser-axi upload <path>...` then gives the page files from the task's working copy, by their paths there (`action: "upload"`), which is the captain's choice on INF-1454, a change to rev-10's design: each must be a regular file inside the working copy, never through a link out of it and never under `.git`, and a field that takes one file takes one.
 Without the page's request, `upload` is refused in words that say to click the page's file button first.
 A file the crewmate does not have is the captain's to give, on a card that hands the browser over.
-A browser on another computer has no picker of the app's: a request there while the captain holds it waits for the crewmate, and the task's record says so.
+For a page on the first mate’s computer held from a paired window, the picker opens in the window that took control or last drove the page.
+That window names only files the person selected, by base name, and sends their bytes in pieces over live window requests (`inf:devices:browser-files`); no path or file goes into the record.
+The first mate keeps the copies private until the browser stops because a site can wait until form submission to read them.
+Only the same file field on the same page still under that window’s control gets a complete selection; a cancellation, interrupted transfer, navigation or return of control gives it nothing.
+A browser placed on a separate work computer still has no picker: its request waits for the crewmate, and the task’s record says so.
 
 Printing and the color picker would also put a window of the Mac's on the desktop, and printing holds the whole app until it is answered, so neither opens.
 Before a document's own script runs, the host's fixed script replaces the page's print with one that does nothing and stops a color field's own picker, and tells the host through a binding it removes at once; the crewmate's next answer says the page asked to print or opened a color picker, among its dialogs.

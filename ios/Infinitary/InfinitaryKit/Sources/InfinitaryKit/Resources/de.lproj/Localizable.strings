@@ -55,6 +55,7 @@
 "accountsClaudeLoginUnreadable" = "Infinitary konnte die Claude-Anmeldung auf %1$@ nicht lesen und hat deshalb keine neue Anmeldung darüber gestartet. Versuch es noch einmal – wenn es weiter passiert, beende Infinitary und öffne es über das Dock.";
 "accountsClaudeLoginUnreadableReopen" = "Infinitary konnte die Claude-Anmeldung auf %1$@ nicht lesen und hat deshalb keine neue Anmeldung darüber gestartet. Versuch es noch einmal – wenn es weiter passiert, beende Infinitary und öffne es erneut.";
 "accountsClaudeNotThisAccount" = "Das ist ein anderes Claude-Konto als das, das dieses Abo hatte. Melde dich beim selben Konto an, oder trenne dieses Abo und füge das andere Konto hinzu.";
+"accountsClientReady" = "Der Client ist bereit.";
 "accountsCodeStepCopyAndOpen" = "Code kopieren und %1$@ öffnen";
 "accountsCodeStepEnter" = "Gib diesen Code auf %1$@ ein:";
 "accountsCodeStepWaiting" = "Warten auf %1$@ ...";
@@ -365,7 +366,16 @@
 "accountsCustomApiUseProfileSizes" = "Diese Größen verwenden";
 "accountsCustomApiUseProfileSizesFor" = "Diese Größen für %1$@ verwenden";
 "accountsCustomApiUseTitle" = "%1$@ %2$@ verwenden";
+"accountsInstallClaude" = "Claude Code installieren";
+"accountsInstallCodex" = "Codex CLI installieren";
+"accountsInstallFailed" = "Infinitary konnte die Installation nicht bestätigen. Versuche es erneut.";
+"accountsInstalling" = "Installation läuft…";
+"accountsLocalNetworkOn" = "%1$@ braucht Zugriff auf das lokale Netzwerk. Erlaube Infinitary den Zugriff unter Systemeinstellungen › Datenschutz & Sicherheit › Lokales Netzwerk.";
+"accountsMacPromptFailed" = "Prüfe die Anfrage auf %1$@ und versuche es erneut.";
+"accountsOpenScreenSharing" = "Bildschirmfreigabe öffnen";
 "accountsPanelPlace" = "Konto %1$@";
+"accountsPrivacyOn" = "macOS wartet auf %1$@ auf deine Antwort. Erlaube dort den Zugriff auf Daten anderer Apps oder stoppe diesen Befehl.";
+"accountsPrivacyStopped" = "Du hast den Befehl gestoppt, ohne den Zugriff auf Daten anderer Apps zu erlauben.";
 "accountsQuotaOpenCodeGoNoPlan" = "OpenCode Go hat für diesen Schlüssel kein aktives Go-Abo gefunden.";
 "accountsSavedResetBusy" = "Infinitary löst bereits einen gespeicherten Reset für %1$@ ein. Warte, bis es fertig ist.";
 "accountsSavedResetCodexStopped" = "Codex hat nicht mehr geantwortet, bevor etwas eingelöst wurde, daher wurde kein gespeicherter Reset eingelöst. Versuch es noch einmal.";
@@ -386,6 +396,7 @@
 "accountsSavedResetUsedAutoChecking" = "Infinitary hat einen gespeicherten Reset von %1$@ eingelöst, damit wartende Arbeit weitergeht. Es prüft das Kontingent erneut.";
 "accountsSavedResetUsedChecking" = "Einen gespeicherten Reset von %1$@ eingelöst. Infinitary prüft sein Kontingent erneut.";
 "accountsSignInNoAnswer" = "%1$@ hat nicht innerhalb einer Minute geantwortet, daher hat die Anmeldung nie begonnen. Versuch es noch einmal.";
+"accountsStopCommand" = "Befehl stoppen";
 "accountsUseSavedResetsSignInFirst" = "Codex ist noch nicht bei %1$@ angemeldet, daher bleibt „Gespeicherte Resets selbst einlösen“ aus. Schalte es in den Einstellungen bei der Zeile des Kontos ein, um Codex anzumelden.";
 "activityMadeAPicture" = "Bild erstellt";
 "activityMadePicture" = "Bild erstellt: %1$@";
@@ -2784,6 +2795,7 @@
 "knowledgePanelZoomOut" = "Verkleinern";
 "knowledgePanelZoomSaid" = "Zoom %1$@ %%.";
 "localYesAllow" = "Erlauben";
+"localYesAllowHelp" = "Erlaubt einem wartenden Computer den Zugriff, wenn eine lokale Zustimmung nötig ist.";
 "localYesAsksTo" = "Möchte";
 "localYesCliAllowed" = "%1$@ erlaubt. Eine Zustimmung gilt 8 Stunden oder bis du sie beendest; ein Update fragt jedes Mal erneut.";
 "localYesCliAsks" = "%2$@ bittet hier um Zustimmung: %1$@. Führe allow aus, um es zu erlauben, oder antworte im Fenster von Infinitary.";

@@ -56,6 +56,7 @@ export type ShellOptions = {
   policy?: import("@core/policy/managedPolicy").ManagedPolicyOwner;
   joined: JoinedHome;
   /** This computer's key reminder, once the window's profile has one (`./keyReminders.ts`). */
+  chooseBrowserFiles?: import("@core/host").HostTaskBrowser["chooseFiles"];
   keyReminders?: () => WindowKeyReminders | null;
   /**
    * This user's work folder (docs/helper.md, "Where it keeps its data"): a

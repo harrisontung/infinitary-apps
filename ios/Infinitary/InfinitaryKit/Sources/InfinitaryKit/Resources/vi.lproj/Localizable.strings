@@ -55,6 +55,7 @@
 "accountsClaudeLoginUnreadable" = "Infinitary không đọc được tài khoản đăng nhập Claude trên %1$@, nên đã không bắt đầu đăng nhập mới đè lên. Hãy thử lại – nếu vẫn tiếp diễn, hãy thoát Infinitary và mở lại từ Dock.";
 "accountsClaudeLoginUnreadableReopen" = "Infinitary không đọc được tài khoản đăng nhập Claude trên %1$@, nên đã không bắt đầu đăng nhập mới đè lên. Hãy thử lại – nếu vẫn tiếp diễn, hãy thoát Infinitary và mở lại.";
 "accountsClaudeNotThisAccount" = "Đó là một tài khoản Claude khác với tài khoản của gói đăng ký này. Hãy đăng nhập vào đúng tài khoản cũ, hoặc ngắt kết nối gói đăng ký này rồi thêm tài khoản kia.";
+"accountsClientReady" = "Ứng dụng khách đã sẵn sàng.";
 "accountsCodeStepCopyAndOpen" = "Sao chép mã và mở %1$@";
 "accountsCodeStepEnter" = "Nhập mã này trên %1$@:";
 "accountsCodeStepWaiting" = "Đang chờ %1$@...";
@@ -365,7 +366,16 @@
 "accountsCustomApiUseProfileSizes" = "Dùng các kích thước này";
 "accountsCustomApiUseProfileSizesFor" = "Dùng các kích thước này cho %1$@";
 "accountsCustomApiUseTitle" = "Dùng %1$@ %2$@";
+"accountsInstallClaude" = "Cài Claude Code";
+"accountsInstallCodex" = "Cài Codex CLI";
+"accountsInstallFailed" = "Infinitary không thể xác nhận việc cài đặt. Hãy thử lại.";
+"accountsInstalling" = "Đang cài đặt…";
+"accountsLocalNetworkOn" = "%1$@ cần quyền truy cập mạng cục bộ. Hãy cho phép Infinitary trong Cài đặt hệ thống › Quyền riêng tư & Bảo mật › Mạng cục bộ.";
+"accountsMacPromptFailed" = "Kiểm tra yêu cầu trên %1$@ rồi thử lại.";
+"accountsOpenScreenSharing" = "Mở Chia sẻ màn hình";
 "accountsPanelPlace" = "Tài khoản %1$@";
+"accountsPrivacyOn" = "macOS đang chờ bạn trả lời trên %1$@. Hãy cho phép truy cập dữ liệu của ứng dụng khác ở đó hoặc dừng lệnh này.";
+"accountsPrivacyStopped" = "Bạn đã dừng lệnh mà không cho phép truy cập dữ liệu của ứng dụng khác.";
 "accountsQuotaOpenCodeGoNoPlan" = "OpenCode Go không tìm thấy gói Go nào đang hoạt động cho khóa này.";
 "accountsSavedResetBusy" = "Infinitary đang dùng một lượt đặt lại đã lưu trên %1$@. Hãy chờ quá trình hoàn tất.";
 "accountsSavedResetCodexStopped" = "Codex đã ngừng trả lời trước khi sử dụng gì, nên chưa dùng lượt đặt lại đã lưu nào. Hãy thử lại.";
@@ -386,6 +396,7 @@
 "accountsSavedResetUsedAutoChecking" = "Infinitary đã dùng một lượt đặt lại đã lưu trên %1$@ để công việc đang chờ có thể tiếp tục. Ứng dụng đang kiểm tra lại hạn mức.";
 "accountsSavedResetUsedChecking" = "Đã dùng một lượt đặt lại đã lưu trên %1$@. Infinitary đang kiểm tra lại hạn mức.";
 "accountsSignInNoAnswer" = "%1$@ không phản hồi trong một phút, nên việc đăng nhập chưa bắt đầu. Hãy thử lại.";
+"accountsStopCommand" = "Dừng lệnh";
 "accountsUseSavedResetsSignInFirst" = "Codex chưa đăng nhập vào %1$@, nên Tự động dùng lượt đặt lại đã lưu vẫn tắt. Hãy bật tùy chọn này trên dòng của tài khoản trong Cài đặt để đăng nhập Codex.";
 "activityMadeAPicture" = "Đã tạo hình ảnh";
 "activityMadePicture" = "Đã tạo hình ảnh: %1$@";
@@ -2784,6 +2795,7 @@
 "knowledgePanelZoomOut" = "Thu nhỏ";
 "knowledgePanelZoomSaid" = "Thu phóng %1$@%%.";
 "localYesAllow" = "Cho phép";
+"localYesAllowHelp" = "Cho phép máy tính đang chờ khi cần phê duyệt cục bộ.";
 "localYesAsksTo" = "Muốn";
 "localYesCliAllowed" = "Đã cho phép %1$@. Sự đồng ý kéo dài 8 giờ, hoặc đến khi bạn kết thúc; bản cập nhật lần nào cũng hỏi lại.";
 "localYesCliAsks" = "%2$@ xin sự đồng ý ở đây: %1$@. Chạy allow để cho phép, hoặc trả lời trong cửa sổ Infinitary.";

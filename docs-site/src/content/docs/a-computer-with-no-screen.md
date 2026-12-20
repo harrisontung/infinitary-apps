@@ -29,7 +29,7 @@ It takes four steps on the computer with no screen, then two on your other compu
   If you already set up a first mate there, see [If your other computer already has a first mate](#if-your-other-computer-already-has-a-first-mate).
 - **An AI subscription.**
   You sign in to it from your other computer at the end.
-  If you use Claude, install Claude Code on the computer with no screen first.
+  You can install Claude Code from your other computer in Settings → Intelligence.
 
 ## 1. Install Infinitary
 

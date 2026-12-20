@@ -21,6 +21,7 @@ export const WINDOW_CHANNELS = [
   "inf:devices:local-tailscale:get",
   "inf:devices:local-tailscale:set",
   "inf:devices:local-tailscale:logout",
+  "inf:devices:browser-files",
   "inf:devices:reach",
   "inf:devices:confirm-move",
 ] as const;
@@ -37,6 +38,7 @@ export const WINDOW_ONLY_CHANNELS: ReadonlySet<string> = new Set([
   "inf:devices:local-tailscale:get",
   "inf:devices:local-tailscale:set",
   "inf:devices:local-tailscale:logout",
+  "inf:devices:browser-files",
   "inf:devices:reach",
   "inf:devices:confirm-move",
 ]);

@@ -6,11 +6,13 @@ import { signOutCodexHome } from "./codex/savedResets";
 import type { HostCapabilities } from "./host";
 import type { AppPaths } from "./paths";
 import { appPiAccountBackend } from "./pi/appPiAccountBackend";
+import { readClientAllowance, usesClientMeter } from "./quota/providers/claudeClient";
 import type { ModelSlots } from "./routing/modelSlots";
 import type { StandIns } from "./standIns";
 
 export function startHomeAccounts({
   host,
+  atHome,
   paths,
   standIns,
   loginPath,
@@ -20,6 +22,7 @@ export function startHomeAccounts({
   onCatalogSettled,
 }: {
   host: Pick<HostCapabilities, "app" | "keychain">;
+  atHome?: () => boolean;
   paths: AppPaths;
   standIns: StandIns;
   loginPath: Promise<unknown>;
@@ -63,7 +66,13 @@ export function startHomeAccounts({
       log: (line) => console.warn(`[models] ${line}`),
       info: (line) => console.info(`[models] ${line}`),
     },
-    claude: { access: () => claudeBackend.access(), keychain: host.keychain, mayAsk: true },
+    claude: {
+      access: () => claudeBackend.access(),
+      keychain: host.keychain,
+      mayAsk: true,
+      clientUsage: (dir) =>
+        usesClientMeter(atHome) ? (now) => readClientAllowance(dir, now) : undefined,
+    },
   });
   return { own, claudeBackend };
 }

@@ -393,6 +393,10 @@ export function createApi(ipc: BridgeIpc, files: BridgeFiles): FirstmateApi {
       nearby: (watching) => invoke("inf:devices:nearby", watching),
       onNearby: (listener) => subscribe("inf:devices:nearby", listener),
       addresses: () => invoke("inf:devices:addresses"),
+      macPrompt: (taskId) =>
+        taskId ? invoke("inf:devices:mac-prompt", taskId) : invoke("inf:devices:mac-prompt"),
+      stopCommand: (taskId, token) => invoke("inf:devices:stop-command", taskId, token),
+      screenSharing: () => invoke("inf:devices:screen-sharing"),
       onAddresses: (listener) => subscribe("inf:devices:addresses", listener),
       tailscale: () => invoke("inf:devices:tailscale:get"),
       tailscaleDevices: () => invoke("inf:devices:tailscale:devices"),
@@ -872,6 +876,14 @@ export function createApi(ipc: BridgeIpc, files: BridgeFiles): FirstmateApi {
     },
     auth: {
       providers: () => invoke("inf:auth:providers"),
+      missingClients: (deviceId) =>
+        deviceId
+          ? invoke("inf:auth:missing-clients", deviceId)
+          : invoke("inf:auth:missing-clients"),
+      installClient: (client, deviceId) =>
+        deviceId
+          ? invoke("inf:auth:install-client", client, deviceId)
+          : invoke("inf:auth:install-client", client),
       replyPrompt: (promptId, value, signInId) =>
         signInId
           ? invoke("inf:auth:prompt-reply", promptId, value, signInId)

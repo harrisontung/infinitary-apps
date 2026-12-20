@@ -55,6 +55,7 @@
   "accountsClaudeLoginUnreadable": "Infinitary couldn't read the Claude login on {here}, so it didn't start a new sign-in over it. Try again - if it keeps happening, quit Infinitary and open it from the Dock.",
   "accountsClaudeLoginUnreadableReopen": "Infinitary couldn't read the Claude login on {here}, so it didn't start a new sign-in over it. Try again - if it keeps happening, quit Infinitary and open it again.",
   "accountsClaudeNotThisAccount": "That is a different Claude account from the one this subscription had. Sign in to the same account, or disconnect this subscription and add the other account.",
+  "accountsClientReady": "The client is ready.",
   "accountsCodeStepCopyAndOpen": "Copy code and open {site}",
   "accountsCodeStepEnter": "Enter this code on {site}:",
   "accountsCodeStepWaiting": "Waiting for {site}...",
@@ -93,9 +94,9 @@
   "accountsCustomApiAddByHand": "+ Add by hand",
   "accountsCustomApiAddHeader": "Add header",
   "accountsCustomApiAddShown": {
-    "plural": "count",
     "one": "Add {count} shown",
-    "other": "Add {count} shown"
+    "other": "Add {count} shown",
+    "plural": "count"
   },
   "accountsCustomApiAddTitle": "Add a custom API",
   "accountsCustomApiAddTitleOn": "Add a custom API {on}",
@@ -207,9 +208,9 @@
   "accountsCustomApiFilePathOn": "The file's full path on {computer}",
   "accountsCustomApiFilePickerFailed": "The file picker did not open. Try again.",
   "accountsCustomApiFileRead": {
-    "plural": "count",
     "one": "{count} connection read from this file.",
-    "other": "{count} connections read from this file."
+    "other": "{count} connections read from this file.",
+    "plural": "count"
   },
   "accountsCustomApiFileReadFailed": "Infinitary couldn't read that file. Try again.",
   "accountsCustomApiFileReadThis": "Read this file",
@@ -257,9 +258,9 @@
   "accountsCustomApiLimits": "This server doesn't list this model's sizes. Enter its context and output tokens.",
   "accountsCustomApiListFailed": "Could not read your custom connections.",
   "accountsCustomApiListed": {
-    "plural": "count",
     "one": "This server lists {count} model. Pick the ones you would like to use:",
-    "other": "This server lists {count} models. Pick the ones you would like to use:"
+    "other": "This server lists {count} models. Pick the ones you would like to use:",
+    "plural": "count"
   },
   "accountsCustomApiListedNone": "This server lists no models. Add them by hand.",
   "accountsCustomApiMalformed": "{model} sent a reply Infinitary could not read.",
@@ -329,9 +330,9 @@
   "accountsCustomApiRefusedSaid": "The server refused the request. It said: “{reason}”",
   "accountsCustomApiRemoveCertificate": "Remove certificate",
   "accountsCustomApiRemoveFailing": {
-    "plural": "count",
     "one": "Remove the failing model",
-    "other": "Remove the {count} failing models"
+    "other": "Remove the {count} failing models",
+    "plural": "count"
   },
   "accountsCustomApiRemoveHeader": "Remove header",
   "accountsCustomApiRemoveModel": "Remove {name}",
@@ -348,15 +349,15 @@
   "accountsCustomApiSaveFailed": "This connection could not be saved.",
   "accountsCustomApiSavePaused": "Save paused without checking",
   "accountsCustomApiSavePlanAll": {
-    "plural": "count",
     "one": "Save checks {count} model.",
-    "other": "Save checks all {count} models."
+    "other": "Save checks all {count} models.",
+    "plural": "count"
   },
   "accountsCustomApiSavePlanNone": "Save checks no models. Checks kept: {kept}.",
   "accountsCustomApiSavePlanSome": {
-    "plural": "count",
     "one": "Save checks {count} model. Checks kept: {kept}.",
-    "other": "Save checks {count} models. Checks kept: {kept}."
+    "other": "Save checks {count} models. Checks kept: {kept}.",
+    "plural": "count"
   },
   "accountsCustomApiSavedKeyKept": "Saved key kept · type to replace",
   "accountsCustomApiSavedReasoning": "Saved reasoning setting",
@@ -395,7 +396,16 @@
   "accountsCustomApiUseProfileSizes": "Use these sizes",
   "accountsCustomApiUseProfileSizesFor": "Use these sizes for {name}",
   "accountsCustomApiUseTitle": "Use {name} {on}",
+  "accountsInstallClaude": "Install Claude Code",
+  "accountsInstallCodex": "Install Codex CLI",
+  "accountsInstallFailed": "Infinitary could not confirm the installation. Try again.",
+  "accountsInstalling": "Installing…",
+  "accountsLocalNetworkOn": "{computer} needs Local Network access. Allow Infinitary in System Settings › Privacy & Security › Local Network.",
+  "accountsMacPromptFailed": "Check the question on {computer} and try again.",
+  "accountsOpenScreenSharing": "Open Screen Sharing",
   "accountsPanelPlace": "Account {number}",
+  "accountsPrivacyOn": "macOS is waiting for you on {computer}. Allow access to other apps’ data there or stop this command.",
+  "accountsPrivacyStopped": "You stopped the command without granting access to other apps’ data.",
   "accountsQuotaOpenCodeGoNoPlan": "OpenCode Go found no active Go plan for this key.",
   "accountsSavedResetBusy": "Infinitary is already using a saved reset on {account}. Wait for it to finish.",
   "accountsSavedResetCodexStopped": "Codex stopped answering before it used anything, so no saved reset was used. Try again.",
@@ -414,17 +424,18 @@
   "accountsSavedResetUnclear": "Codex did not say whether a reset of {account} was used. Trying again asks about the same reset and never uses a second one.",
   "accountsSavedResetUnverified": "Infinitary could not confirm that Codex is signed in to the same ChatGPT account as {account}, so no reset was used.",
   "accountsSavedResetUsed": {
-    "plural": "count",
     "one": "Used a saved reset on {account}. It has {count} left.",
-    "other": "Used a saved reset on {account}. It has {count} left."
+    "other": "Used a saved reset on {account}. It has {count} left.",
+    "plural": "count"
   },
   "accountsSavedResetUsedAuto": {
-    "plural": "count",
     "one": "Infinitary used a saved reset on {account} so waiting work could continue. It has {count} left.",
-    "other": "Infinitary used a saved reset on {account} so waiting work could continue. It has {count} left."
+    "other": "Infinitary used a saved reset on {account} so waiting work could continue. It has {count} left.",
+    "plural": "count"
   },
   "accountsSavedResetUsedAutoChecking": "Infinitary used a saved reset on {account} so waiting work could continue. It is checking the allowance again.",
   "accountsSavedResetUsedChecking": "Used a saved reset on {account}. Infinitary is checking its allowance again.",
   "accountsSignInNoAnswer": "{name} didn't answer within a minute, so its sign-in never started. Try again.",
+  "accountsStopCommand": "Stop the command",
   "accountsUseSavedResetsSignInFirst": "Codex is not signed in to {account} yet, so Use saved resets on their own stays off. Turn it on from the account's row in Settings to sign Codex in."
 }

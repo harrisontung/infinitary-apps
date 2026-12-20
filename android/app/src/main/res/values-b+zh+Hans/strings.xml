@@ -58,6 +58,7 @@
     <string name="accountsClaudeLoginUnreadable">Infinitary 无法读取 %1$s 上的 Claude 登录，因此没有在它之上开始新的登录。请再试一次；如果仍然发生，请退出 Infinitary，然后从程序坞打开它。</string>
     <string name="accountsClaudeLoginUnreadableReopen">Infinitary 无法读取 %1$s 上的 Claude 登录，因此没有在它之上开始新的登录。请再试一次；如果仍然发生，请退出 Infinitary，然后重新打开它。</string>
     <string name="accountsClaudeNotThisAccount">这不是此订阅原来的 Claude 账户。请登录同一个账户，或断开此订阅并添加另一个账户。</string>
+    <string name="accountsClientReady">客户端已就绪。</string>
     <string name="accountsCodeStepCopyAndOpen">复制代码并打开 %1$s</string>
     <string name="accountsCodeStepEnter">在 %1$s 上输入此代码：</string>
     <string name="accountsCodeStepWaiting">正在等待 %1$s...</string>
@@ -386,7 +387,16 @@
     <string name="accountsCustomApiUseProfileSizes">使用这些大小</string>
     <string name="accountsCustomApiUseProfileSizesFor">为 %1$s 使用这些大小</string>
     <string name="accountsCustomApiUseTitle">%2$s使用 %1$s</string>
+    <string name="accountsInstallClaude">安装 Claude Code</string>
+    <string name="accountsInstallCodex">安装 Codex CLI</string>
+    <string name="accountsInstallFailed">Infinitary 无法确认是否安装成功。请重试。</string>
+    <string name="accountsInstalling">正在安装…</string>
+    <string name="accountsLocalNetworkOn">%1$s 需要访问本地网络。请在“系统设置”›“隐私与安全性”›“本地网络”中允许 Infinitary 访问。</string>
+    <string name="accountsMacPromptFailed">请查看 %1$s 上的提示后重试。</string>
+    <string name="accountsOpenScreenSharing">打开屏幕共享</string>
     <string name="accountsPanelPlace">账户 %1$s</string>
+    <string name="accountsPrivacyOn">macOS 正在 %1$s 上等你答复。你可以在那里允许访问其他 App 的数据，或停止此命令。</string>
+    <string name="accountsPrivacyStopped">你已停止命令，未允许访问其他 App 的数据。</string>
     <string name="accountsQuotaOpenCodeGoNoPlan">OpenCode Go 没有找到这个密钥的有效 Go 套餐。</string>
     <string name="accountsSavedResetBusy">Infinitary 已在 %1$s 上使用已保存的重置。请等待它完成。</string>
     <string name="accountsSavedResetCodexStopped">Codex 在使用任何内容之前停止了响应，因此没有使用已保存的重置。请重试。</string>
@@ -413,6 +423,7 @@
     <string name="accountsSavedResetUsedAutoChecking">为让等待中的工作继续，Infinitary 使用了 %1$s 的一次已保存的重置。它正在重新检查额度。</string>
     <string name="accountsSavedResetUsedChecking">已使用 %1$s 的一次已保存的重置。Infinitary 正在重新检查它的额度。</string>
     <string name="accountsSignInNoAnswer">%1$s 在一分钟内没有响应，因此登录没有开始。请再试一次。</string>
+    <string name="accountsStopCommand">停止命令</string>
     <string name="accountsUseSavedResetsSignInFirst">Codex 尚未登录 %1$s，因此“自动使用已保存的重置”保持关闭。请在设置中该账户那一行打开它，让 Codex 登录。</string>
     <string name="activityMadeAPicture">生成了图片</string>
     <string name="activityMadePicture">生成了图片：%1$s</string>
@@ -3132,6 +3143,7 @@
     <string name="knowledgePanelZoomOut">缩小</string>
     <string name="knowledgePanelZoomSaid">缩放 %1$s%%。</string>
     <string name="localYesAllow">允许</string>
+    <string name="localYesAllowHelp">需要本机批准时，允许正在等待的电脑访问。</string>
     <string name="localYesAsksTo">请求</string>
     <string name="localYesCliAllowed">已允许 %1$s。许可持续 8 小时，或直到你结束它；更新每次都会重新询问。</string>
     <string name="localYesCliAsks">%2$s 在这里请求许可：%1$s。运行 allow 来允许，或在 Infinitary 窗口中回答。</string>

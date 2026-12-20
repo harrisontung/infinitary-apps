@@ -132,6 +132,7 @@ Auf einem Computer, dessen eigene Richtlinie ihn auf `true` setzt, steuert kein 
 - ein Fenster auf einem anderen Computer oder ein Telefon oder Tablet, das den ersten Offizier steuert, der dort lebt.
 
 Die Person antwortet im Fenster von Infinitary auf diesem Computer, in einer Mitteilung des Systems mit **Erlauben** und **Nicht jetzt** oder, auf einem Computer ohne Bildschirm, mit `work allow` und `work end` in einem Terminal.
+Damit ein Fenster oder ein Telefon einen ersten Offizier ohne Bildschirm steuern darf, führe `infinitary allow` in einem Terminal auf dem Computer des ersten Offiziers aus.
 Ein Programm, das die Crew gestartet hat, kann nicht antworten.
 Eine Zustimmung nennt das Gerät, das gefragt hat, und gilt 8 Stunden, außer die Person beendet sie früher in den Einstellungen oder mit `work end`.
 Ein Update fragt jedes Mal und nennt die Version dort und die Version, die daraus würde.

@@ -60,6 +60,7 @@ public enum PhoneMessages {
     public static func `accountsClaudeLoginUnreadable`(`here`: String) -> String { PhoneWords.format("accountsClaudeLoginUnreadable", [`here`]) }
     public static func `accountsClaudeLoginUnreadableReopen`(`here`: String) -> String { PhoneWords.format("accountsClaudeLoginUnreadableReopen", [`here`]) }
     public static func `accountsClaudeNotThisAccount`() -> String { PhoneWords.format("accountsClaudeNotThisAccount", []) }
+    public static func `accountsClientReady`() -> String { PhoneWords.format("accountsClientReady", []) }
     public static func `accountsCodeStepCopyAndOpen`(`site`: String) -> String { PhoneWords.format("accountsCodeStepCopyAndOpen", [`site`]) }
     public static func `accountsCodeStepEnter`(`site`: String) -> String { PhoneWords.format("accountsCodeStepEnter", [`site`]) }
     public static func `accountsCodeStepWaiting`(`site`: String) -> String { PhoneWords.format("accountsCodeStepWaiting", [`site`]) }
@@ -376,7 +377,16 @@ public enum PhoneMessages {
     public static func `accountsCustomApiUseProfileSizes`() -> String { PhoneWords.format("accountsCustomApiUseProfileSizes", []) }
     public static func `accountsCustomApiUseProfileSizesFor`(`name`: String) -> String { PhoneWords.format("accountsCustomApiUseProfileSizesFor", [`name`]) }
     public static func `accountsCustomApiUseTitle`(`name`: String, `on`: String) -> String { PhoneWords.format("accountsCustomApiUseTitle", [`name`, `on`]) }
+    public static func `accountsInstallClaude`() -> String { PhoneWords.format("accountsInstallClaude", []) }
+    public static func `accountsInstallCodex`() -> String { PhoneWords.format("accountsInstallCodex", []) }
+    public static func `accountsInstallFailed`() -> String { PhoneWords.format("accountsInstallFailed", []) }
+    public static func `accountsInstalling`() -> String { PhoneWords.format("accountsInstalling", []) }
+    public static func `accountsLocalNetworkOn`(`computer`: String) -> String { PhoneWords.format("accountsLocalNetworkOn", [`computer`]) }
+    public static func `accountsMacPromptFailed`(`computer`: String) -> String { PhoneWords.format("accountsMacPromptFailed", [`computer`]) }
+    public static func `accountsOpenScreenSharing`() -> String { PhoneWords.format("accountsOpenScreenSharing", []) }
     public static func `accountsPanelPlace`(`number`: String) -> String { PhoneWords.format("accountsPanelPlace", [`number`]) }
+    public static func `accountsPrivacyOn`(`computer`: String) -> String { PhoneWords.format("accountsPrivacyOn", [`computer`]) }
+    public static func `accountsPrivacyStopped`() -> String { PhoneWords.format("accountsPrivacyStopped", []) }
     public static func `accountsQuotaOpenCodeGoNoPlan`() -> String { PhoneWords.format("accountsQuotaOpenCodeGoNoPlan", []) }
     public static func `accountsSavedResetBusy`(`account`: String) -> String { PhoneWords.format("accountsSavedResetBusy", [`account`]) }
     public static func `accountsSavedResetCodexStopped`() -> String { PhoneWords.format("accountsSavedResetCodexStopped", []) }
@@ -399,6 +409,7 @@ public enum PhoneMessages {
     public static func `accountsSavedResetUsedAutoChecking`(`account`: String) -> String { PhoneWords.format("accountsSavedResetUsedAutoChecking", [`account`]) }
     public static func `accountsSavedResetUsedChecking`(`account`: String) -> String { PhoneWords.format("accountsSavedResetUsedChecking", [`account`]) }
     public static func `accountsSignInNoAnswer`(`name`: String) -> String { PhoneWords.format("accountsSignInNoAnswer", [`name`]) }
+    public static func `accountsStopCommand`() -> String { PhoneWords.format("accountsStopCommand", []) }
     public static func `accountsUseSavedResetsSignInFirst`(`account`: String) -> String { PhoneWords.format("accountsUseSavedResetsSignInFirst", [`account`]) }
     public static func `activityMadeAPicture`() -> String { PhoneWords.format("activityMadeAPicture", []) }
     public static func `activityMadePicture`(`path`: String) -> String { PhoneWords.format("activityMadePicture", [`path`]) }
@@ -2904,6 +2915,7 @@ public enum PhoneMessages {
     public static func `knowledgePanelZoomOut`() -> String { PhoneWords.format("knowledgePanelZoomOut", []) }
     public static func `knowledgePanelZoomSaid`(`percent`: String) -> String { PhoneWords.format("knowledgePanelZoomSaid", [`percent`]) }
     public static func `localYesAllow`() -> String { PhoneWords.format("localYesAllow", []) }
+    public static func `localYesAllowHelp`() -> String { PhoneWords.format("localYesAllowHelp", []) }
     public static func `localYesAsksTo`() -> String { PhoneWords.format("localYesAsksTo", []) }
     public static func `localYesCliAllowed`(`devices`: String) -> String { PhoneWords.format("localYesCliAllowed", [`devices`]) }
     public static func `localYesCliAsks`(`asksTo`: String, `device`: String) -> String { PhoneWords.format("localYesCliAsks", [`asksTo`, `device`]) }
@@ -8771,6 +8783,7 @@ extension PhoneWords {
         "accountsClaudeLoginUnreadable": ["here"],
         "accountsClaudeLoginUnreadableReopen": ["here"],
         "accountsClaudeNotThisAccount": [],
+        "accountsClientReady": [],
         "accountsCodeStepCopyAndOpen": ["site"],
         "accountsCodeStepEnter": ["site"],
         "accountsCodeStepWaiting": ["site"],
@@ -9087,7 +9100,16 @@ extension PhoneWords {
         "accountsCustomApiUseProfileSizes": [],
         "accountsCustomApiUseProfileSizesFor": ["name"],
         "accountsCustomApiUseTitle": ["name", "on"],
+        "accountsInstallClaude": [],
+        "accountsInstallCodex": [],
+        "accountsInstallFailed": [],
+        "accountsInstalling": [],
+        "accountsLocalNetworkOn": ["computer"],
+        "accountsMacPromptFailed": ["computer"],
+        "accountsOpenScreenSharing": [],
         "accountsPanelPlace": ["number"],
+        "accountsPrivacyOn": ["computer"],
+        "accountsPrivacyStopped": [],
         "accountsQuotaOpenCodeGoNoPlan": [],
         "accountsSavedResetBusy": ["account"],
         "accountsSavedResetCodexStopped": [],
@@ -9110,6 +9132,7 @@ extension PhoneWords {
         "accountsSavedResetUsedAutoChecking": ["account"],
         "accountsSavedResetUsedChecking": ["account"],
         "accountsSignInNoAnswer": ["name"],
+        "accountsStopCommand": [],
         "accountsUseSavedResetsSignInFirst": ["account"],
         "activityMadeAPicture": [],
         "activityMadePicture": ["path"],
@@ -11615,6 +11638,7 @@ extension PhoneWords {
         "knowledgePanelZoomOut": [],
         "knowledgePanelZoomSaid": ["percent"],
         "localYesAllow": [],
+        "localYesAllowHelp": [],
         "localYesAsksTo": [],
         "localYesCliAllowed": ["devices"],
         "localYesCliAsks": ["asksTo", "device"],

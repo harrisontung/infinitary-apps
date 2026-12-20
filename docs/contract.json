@@ -24969,6 +24969,68 @@
         ]
       }
     },
+    "inf:devices:mac-prompt": {
+      "effect": "read",
+      "reach": "views",
+      "request": {
+        "type": "array",
+        "prefixItems": [
+          {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        ],
+        "items": false,
+        "maxItems": 1
+      },
+      "response": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "computer": {
+                "type": "string"
+              },
+              "token": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "computer"
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "inf:devices:stop-command": {
+      "effect": "change",
+      "reach": "views",
+      "request": {
+        "type": "array",
+        "prefixItems": [
+          {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        ],
+        "items": false,
+        "minItems": 2,
+        "maxItems": 2
+      },
+      "response": {
+        "type": "boolean"
+      }
+    },
     "inf:devices:address:set": {
       "effect": "change",
       "reach": "views",
@@ -51084,6 +51146,60 @@
             ]
           }
         ]
+      }
+    },
+    "inf:auth:missing-clients": {
+      "effect": "read",
+      "reach": "views",
+      "request": {
+        "type": "array",
+        "prefixItems": [
+          {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        ],
+        "items": false,
+        "maxItems": 1
+      },
+      "response": {
+        "maxItems": 2,
+        "type": "array",
+        "items": {
+          "type": "string",
+          "enum": [
+            "claude",
+            "codex"
+          ]
+        }
+      }
+    },
+    "inf:auth:install-client": {
+      "effect": "change",
+      "reach": "views",
+      "request": {
+        "type": "array",
+        "prefixItems": [
+          {
+            "type": "string",
+            "enum": [
+              "claude",
+              "codex"
+            ]
+          },
+          {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        ],
+        "items": false,
+        "minItems": 1,
+        "maxItems": 2
+      },
+      "response": {
+        "type": "boolean"
       }
     },
     "inf:auth:providers": {
@@ -202063,6 +202179,46 @@
     "forgesSince": "1.63.0",
     "customSince": "2.6.0",
     "requests": {
+      "inf:sign-ins:missing-clients": {
+        "effect": "read",
+        "request": {
+          "type": "array",
+          "items": false,
+          "maxItems": 0
+        },
+        "response": {
+          "maxItems": 2,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "claude",
+              "codex"
+            ]
+          }
+        }
+      },
+      "inf:sign-ins:install-client": {
+        "effect": "change",
+        "request": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "string",
+              "enum": [
+                "claude",
+                "codex"
+              ]
+            }
+          ],
+          "items": false,
+          "minItems": 1,
+          "maxItems": 1
+        },
+        "response": {
+          "type": "boolean"
+        }
+      },
       "inf:sign-ins:list": {
         "effect": "read",
         "request": {

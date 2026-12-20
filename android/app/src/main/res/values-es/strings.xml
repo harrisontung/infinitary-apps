@@ -58,6 +58,7 @@
     <string name="accountsClaudeLoginUnreadable">Infinitary no pudo leer el inicio de sesión de Claude en %1$s, así que no inició una nueva sesión encima. Vuelve a intentarlo; si sigue pasando, cierra Infinitary y ábrelo desde el Dock.</string>
     <string name="accountsClaudeLoginUnreadableReopen">Infinitary no pudo leer el inicio de sesión de Claude en %1$s, así que no inició una nueva sesión encima. Vuelve a intentarlo; si sigue pasando, cierra Infinitary y vuelve a abrirlo.</string>
     <string name="accountsClaudeNotThisAccount">Esa cuenta de Claude no es la que tenía esta suscripción. Inicia sesión en la misma cuenta, o desconecta esta suscripción y añade la otra cuenta.</string>
+    <string name="accountsClientReady">El cliente está listo.</string>
     <string name="accountsCodeStepCopyAndOpen">Copiar código y abrir %1$s</string>
     <string name="accountsCodeStepEnter">Escribe este código en %1$s:</string>
     <string name="accountsCodeStepWaiting">Esperando a %1$s...</string>
@@ -96,8 +97,8 @@
     <string name="accountsCustomApiAddByHand">+ Agregar a mano</string>
     <string name="accountsCustomApiAddHeader">Agregar encabezado</string>
     <plurals name="accountsCustomApiAddShown">
-        <item quantity="one">Agregar %1$s mostrado</item>
         <item quantity="many">Agregar %1$s mostrados</item>
+        <item quantity="one">Agregar %1$s mostrado</item>
         <item quantity="other">Agregar %1$s mostrados</item>
     </plurals>
     <string name="accountsCustomApiAddTitle">Agregar una API personalizada</string>
@@ -210,8 +211,8 @@
     <string name="accountsCustomApiFilePathOn">La ruta completa del archivo en %1$s</string>
     <string name="accountsCustomApiFilePickerFailed">El selector de archivos no se abrió. Inténtalo de nuevo.</string>
     <plurals name="accountsCustomApiFileRead">
-        <item quantity="one">%1$s conexión leída de este archivo.</item>
         <item quantity="many">%1$s de conexiones leídas de este archivo.</item>
+        <item quantity="one">%1$s conexión leída de este archivo.</item>
         <item quantity="other">%1$s conexiones leídas de este archivo.</item>
     </plurals>
     <string name="accountsCustomApiFileReadFailed">Infinitary no pudo leer ese archivo. Inténtalo de nuevo.</string>
@@ -260,8 +261,8 @@
     <string name="accountsCustomApiLimits">Este servidor no indica los tamaños de este modelo. Escribe sus tokens de contexto y de salida.</string>
     <string name="accountsCustomApiListFailed">No se pudieron leer tus conexiones personalizadas.</string>
     <plurals name="accountsCustomApiListed">
-        <item quantity="one">Este servidor muestra %1$s modelo. Elige los que quieras usar:</item>
         <item quantity="many">Este servidor muestra %1$s de modelos. Elige los que quieras usar:</item>
+        <item quantity="one">Este servidor muestra %1$s modelo. Elige los que quieras usar:</item>
         <item quantity="other">Este servidor muestra %1$s modelos. Elige los que quieras usar:</item>
     </plurals>
     <string name="accountsCustomApiListedNone">Este servidor no muestra ningún modelo. Agrégalos a mano.</string>
@@ -332,8 +333,8 @@
     <string name="accountsCustomApiRefusedSaid">El servidor rechazó la solicitud. Dijo: «%1$s»</string>
     <string name="accountsCustomApiRemoveCertificate">Quitar certificado</string>
     <plurals name="accountsCustomApiRemoveFailing">
-        <item quantity="one">Quitar el modelo que falló</item>
         <item quantity="many">Quitar los %1$s de modelos que fallaron</item>
+        <item quantity="one">Quitar el modelo que falló</item>
         <item quantity="other">Quitar los %1$s modelos que fallaron</item>
     </plurals>
     <string name="accountsCustomApiRemoveHeader">Quitar encabezado</string>
@@ -351,14 +352,14 @@
     <string name="accountsCustomApiSaveFailed">No se pudo guardar esta conexión.</string>
     <string name="accountsCustomApiSavePaused">Guardar en pausa sin comprobar</string>
     <plurals name="accountsCustomApiSavePlanAll">
-        <item quantity="one">Guardar comprueba %1$s modelo.</item>
         <item quantity="many">Guardar comprueba los %1$s de modelos.</item>
+        <item quantity="one">Guardar comprueba %1$s modelo.</item>
         <item quantity="other">Guardar comprueba los %1$s modelos.</item>
     </plurals>
     <string name="accountsCustomApiSavePlanNone">Guardar no comprueba ningún modelo. Comprobaciones que se mantienen: %1$s.</string>
     <plurals name="accountsCustomApiSavePlanSome">
-        <item quantity="one">Guardar comprueba %1$s modelo. Comprobaciones que se mantienen: %2$s.</item>
         <item quantity="many">Guardar comprueba %1$s de modelos. Comprobaciones que se mantienen: %2$s.</item>
+        <item quantity="one">Guardar comprueba %1$s modelo. Comprobaciones que se mantienen: %2$s.</item>
         <item quantity="other">Guardar comprueba %1$s modelos. Comprobaciones que se mantienen: %2$s.</item>
     </plurals>
     <string name="accountsCustomApiSavedKeyKept">Clave guardada conservada · escribe para reemplazarla</string>
@@ -398,7 +399,16 @@
     <string name="accountsCustomApiUseProfileSizes">Usar estos tamaños</string>
     <string name="accountsCustomApiUseProfileSizesFor">Usar estos tamaños para %1$s</string>
     <string name="accountsCustomApiUseTitle">Usar %1$s %2$s</string>
+    <string name="accountsInstallClaude">Instalar Claude Code</string>
+    <string name="accountsInstallCodex">Instalar Codex CLI</string>
+    <string name="accountsInstallFailed">Infinitary no pudo confirmar la instalación. Inténtalo de nuevo.</string>
+    <string name="accountsInstalling">Instalando…</string>
+    <string name="accountsLocalNetworkOn">%1$s necesita acceso a la red local. Permite el acceso de Infinitary en Configuración del Sistema › Privacidad y seguridad › Red local.</string>
+    <string name="accountsMacPromptFailed">Revisa la pregunta en %1$s e inténtalo de nuevo.</string>
+    <string name="accountsOpenScreenSharing">Abrir Compartir Pantalla</string>
     <string name="accountsPanelPlace">Cuenta %1$s</string>
+    <string name="accountsPrivacyOn">macOS espera tu respuesta en %1$s. Permite allí el acceso a los datos de otras apps o detén este comando.</string>
+    <string name="accountsPrivacyStopped">Detuviste el comando sin permitir el acceso a los datos de otras apps.</string>
     <string name="accountsQuotaOpenCodeGoNoPlan">OpenCode Go no encontró un plan Go activo para esta clave.</string>
     <string name="accountsSavedResetBusy">Infinitary ya está usando un restablecimiento guardado en %1$s. Espera a que termine.</string>
     <string name="accountsSavedResetCodexStopped">Codex dejó de responder antes de usar nada, así que no se usó ningún reinicio guardado. Inténtalo de nuevo.</string>
@@ -417,18 +427,19 @@
     <string name="accountsSavedResetUnclear">Codex no dijo si se usó un restablecimiento de %1$s. Volver a intentarlo pregunta por el mismo restablecimiento y nunca usa un segundo.</string>
     <string name="accountsSavedResetUnverified">Infinitary no pudo confirmar que Codex inició sesión en la misma cuenta de ChatGPT que %1$s, así que no se usó ningún restablecimiento.</string>
     <plurals name="accountsSavedResetUsed">
-        <item quantity="one">Se usó un restablecimiento guardado de %1$s. Queda %2$s.</item>
         <item quantity="many">Se usó un restablecimiento guardado de %1$s. Quedan %2$s.</item>
+        <item quantity="one">Se usó un restablecimiento guardado de %1$s. Queda %2$s.</item>
         <item quantity="other">Se usó un restablecimiento guardado de %1$s. Quedan %2$s.</item>
     </plurals>
     <plurals name="accountsSavedResetUsedAuto">
-        <item quantity="one">Infinitary usó un restablecimiento guardado de %1$s para que el trabajo en espera continúe. Queda %2$s.</item>
         <item quantity="many">Infinitary usó un restablecimiento guardado de %1$s para que el trabajo en espera continúe. Quedan %2$s.</item>
+        <item quantity="one">Infinitary usó un restablecimiento guardado de %1$s para que el trabajo en espera continúe. Queda %2$s.</item>
         <item quantity="other">Infinitary usó un restablecimiento guardado de %1$s para que el trabajo en espera continúe. Quedan %2$s.</item>
     </plurals>
     <string name="accountsSavedResetUsedAutoChecking">Infinitary usó un restablecimiento guardado de %1$s para que el trabajo en espera continúe. Vuelve a consultar la asignación.</string>
     <string name="accountsSavedResetUsedChecking">Se usó un restablecimiento guardado de %1$s. Infinitary vuelve a consultar su asignación.</string>
     <string name="accountsSignInNoAnswer">%1$s no respondió en un minuto, así que su inicio de sesión no llegó a empezar. Vuelve a intentarlo.</string>
+    <string name="accountsStopCommand">Detener el comando</string>
     <string name="accountsUseSavedResetsSignInFirst">Codex todavía no inició sesión en %1$s, así que «Usar restablecimientos guardados por sí solo» sigue desactivado. Actívalo en la fila de la cuenta en Ajustes para iniciar sesión en Codex.</string>
     <string name="activityMadeAPicture">Creó una imagen</string>
     <string name="activityMadePicture">Creó una imagen: %1$s</string>
@@ -3362,6 +3373,7 @@
     <string name="knowledgePanelZoomOut">Alejar</string>
     <string name="knowledgePanelZoomSaid">Zoom: %1$s %%.</string>
     <string name="localYesAllow">Permitir</string>
+    <string name="localYesAllowHelp">Permite el acceso a un ordenador en espera si se necesita aprobación local.</string>
     <string name="localYesAsksTo">Pide</string>
     <string name="localYesCliAllowed">Permitido a %1$s. Un permiso dura 8 horas, o hasta que lo retires; una actualización vuelve a preguntar cada vez.</string>
     <string name="localYesCliAsks">%2$s pide permiso aquí: %1$s. Ejecuta allow para permitirlo, o responde en la ventana de Infinitary.</string>

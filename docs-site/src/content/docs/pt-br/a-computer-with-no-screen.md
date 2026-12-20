@@ -54,7 +54,7 @@ São quatro passos no computador sem tela e depois dois no seu outro computador:
   Se você já configurou um imediato lá, veja [Se seu outro computador já tem um imediato](#if-your-other-computer-already-has-a-first-mate).
 - **Uma assinatura de IA.**
   Você faz login nela a partir do seu outro computador, no final.
-  Se você usa o Claude, instale primeiro o Claude Code no computador sem tela.
+  Você pode instalar o Claude Code pelo outro computador em Ajustes → Inteligência.
 
 ## 1. Instalar o Infinitary {#1-install-infinitary}
 

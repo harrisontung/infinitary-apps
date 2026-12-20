@@ -54,7 +54,7 @@ Việc này gồm bốn bước trên máy tính không có màn hình, rồi ha
   Nếu bạn đã thiết lập một thuyền phó ở đó, xem [Nếu máy tính kia của bạn đã có thuyền phó](#if-your-other-computer-already-has-a-first-mate).
 - **Một gói đăng ký AI.**
   Bạn đăng nhập vào gói đó từ máy tính kia của bạn ở bước cuối.
-  Nếu bạn dùng Claude, hãy cài Claude Code trên máy tính không có màn hình trước.
+  Bạn có thể cài Claude Code từ máy tính kia trong Cài đặt → Trí tuệ.
 
 ## 1. Cài Infinitary {#1-install-infinitary}
 

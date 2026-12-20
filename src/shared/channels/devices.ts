@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { appFollowReportSchema } from "../appFollow";
+import { browserFileAnswer, browserFileRequest } from "../browserFiles";
 import {
   customApiAddressSchema,
   customApiConnectInputSchema,
@@ -600,6 +601,26 @@ export const deviceChannels = {
     request: z.tuple([]),
     response: deviceAddressesSchema,
   },
+  "inf:devices:mac-prompt": {
+    effect: "read",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([z.string().min(1).max(64).optional()]),
+    response: z.strictObject({ computer: z.string(), token: z.string().optional() }).nullable(),
+  },
+  "inf:devices:stop-command": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([z.string().min(1).max(64), z.string().uuid()]),
+    response: z.boolean(),
+  },
+  "inf:devices:screen-sharing": {
+    effect: "change",
+    surface: "host",
+    request: z.tuple([]),
+    response: z.boolean(),
+  },
   "inf:devices:address:set": {
     effect: "change",
     surface: "core",
@@ -866,6 +887,12 @@ export const deviceChannels = {
   // names, for your devices' check before it moves its first mate there
   // (docs/devices.md, "The Ready list"): only a window answers it, asked by
   // `inf:view:ask`, and only one whose hello lists `home-move-reach-devices`.
+  "inf:devices:browser-files": {
+    effect: "read",
+    surface: "host",
+    request: z.tuple([browserFileRequest]),
+    response: browserFileAnswer,
+  },
   "inf:devices:reach": {
     effect: "read",
     surface: "host",

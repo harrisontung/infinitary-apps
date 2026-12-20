@@ -54,7 +54,7 @@ description: 在 Linux 伺服器或其他沒人坐在前面的電腦上用指令
   如果你已經在那裡設定了大副，請參閱[如果你的另一台電腦已經有大副](#if-your-other-computer-already-has-a-first-mate)。
 - **一個 AI 訂閱方案。**
   最後你會從另一台電腦登入它。
-  如果你使用 Claude，請先在沒有螢幕的電腦上安裝 Claude Code。
+  你可以在另一台電腦的「設定」→「智慧等級」中安裝 Claude Code。
 
 ## 1. 安裝 Infinitary {#1-install-infinitary}
 

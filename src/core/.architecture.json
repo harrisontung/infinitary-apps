@@ -1315,7 +1315,7 @@
     {
       "from": "quota",
       "to": "claude",
-      "why": "reads Claude's allowance store"
+      "why": "reads Claude’s allowance through its client or its store"
     },
     {
       "from": "quota",
@@ -2270,7 +2270,7 @@
     {
       "from": "privacy",
       "to": "the system",
-      "why": "reads macOS's privacy log"
+      "why": "reads the Mac privacy log and stops a verified waiting process on request"
     },
     {
       "from": "homeMove",
@@ -2495,7 +2495,7 @@
     {
       "from": "accounts",
       "to": "claude",
-      "why": "reads a Claude login's store and clears its Keychain lock"
+      "why": "reads a Claude login’s store, clears its Keychain lock and checks Claude Code for setup"
     },
     {
       "from": "accounts",
@@ -2625,7 +2625,7 @@
     {
       "from": "policy",
       "to": "the system",
-      "why": "reads configuration profiles, the Windows policy keys and the policy files"
+      "why": "reads configuration profiles, the Windows policy keys and the policy files and answers a local terminal through a private door"
     },
     {
       "from": "policy",
@@ -2986,6 +2986,46 @@
       "from": "reset",
       "to": "cardLinks",
       "why": "ends every open link before a reset"
+    },
+    {
+      "from": "accounts",
+      "to": "codex",
+      "why": "checks the Codex CLI before and after setup"
+    },
+    {
+      "from": "accounts",
+      "to": "connection",
+      "why": "checks a work computer understands client installation"
+    },
+    {
+      "from": "accounts",
+      "to": "tasks",
+      "why": "records a vendor installation as an operation"
+    },
+    {
+      "from": "accounts",
+      "to": "Claude client",
+      "why": "runs the vendor installer on request"
+    },
+    {
+      "from": "accounts",
+      "to": "Codex client",
+      "why": "runs the vendor installer on request"
+    },
+    {
+      "from": "browser",
+      "to": "connection",
+      "why": "asks only a controlling window that supports file selection"
+    },
+    {
+      "from": "browser",
+      "to": "files",
+      "why": "receives the files chosen in the controlling window in pieces"
+    },
+    {
+      "from": "privacy",
+      "to": "shared",
+      "why": "reads the words for a stopped command"
     }
   ],
   "machines": [
@@ -3908,7 +3948,7 @@
         {
           "from": "asked",
           "to": "allowed",
-          "why": "the person here allows it in the window, a notification or work allow",
+          "why": "the person here allows it in a window, a notification or a terminal with allow or work allow",
           "by": "policy"
         },
         {

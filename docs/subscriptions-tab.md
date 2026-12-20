@@ -189,7 +189,12 @@ The key and headers go there once, and this Mac keeps no copy.
 A saved connection shows in the group with each model's status, Edit and Disconnect, and never offers the first mate's own model.
 Its checked models join the one Models board tagged with the computer, start not in use, and only a task on that computer routes to a placed one.
 While that computer runs an older Infinitary, the chip stays and reads "update Infinitary there first".
-Its Claude chip says "install Claude Code there first" when Claude Code is not there.
+In **Add account**, every desktop window offers **Install Claude Code** or **Install Codex CLI** for a missing client on the computer named by that group.
+A click starts a setup task, an operation that needs no model account, and runs the vendor’s own installer as that computer’s user without asking for administrator rights.
+The installer is fixed by the choice of client; the window sends no command, path or URL.
+A fresh client check and a new reading of the group follow installation; signing in is a separate choice.
+Codex subscriptions still work without the CLI, which is needed for saved resets.
+An older work computer keeps the installation note and receives no install order.
 The sign-in runs there and is drawn by the same sign-in step under the row or foot that started it, headed "Sign in to Codex on Mac mini": a code to read with Copy code and Copy code and open, and Get a new code once it runs out, a code to paste back, the address the browser ends on, or a key, with "It goes to Mac mini once.
 This computer keeps no copy." under a box that takes typing.
 Claude signs each account in into a folder of its own there, the first included, and on Sign in again after Anthropic refused it, so the step is a code to paste back: Claude Code's sign-in link opens here, and the code its page shows goes there once.

@@ -55,6 +55,7 @@
   "accountsClaudeLoginUnreadable": "Infinitary не смог прочитать вход в Claude, который хранит {here}, поэтому не стал начинать поверх него новый вход. Попробуйте снова — если это повторяется, завершите работу Infinitary и откройте его из Dock.",
   "accountsClaudeLoginUnreadableReopen": "Infinitary не смог прочитать вход в Claude, который хранит {here}, поэтому не стал начинать поверх него новый вход. Попробуйте снова — если это повторяется, завершите работу Infinitary и откройте его снова.",
   "accountsClaudeNotThisAccount": "Это не тот аккаунт Claude, который был у этой подписки. Войдите в тот же аккаунт или отключите эту подписку и добавьте другой аккаунт.",
+  "accountsClientReady": "Клиент готов к работе.",
   "accountsCodeStepCopyAndOpen": "Скопировать код и открыть {site}",
   "accountsCodeStepEnter": "Введите этот код на {site}:",
   "accountsCodeStepWaiting": "Ожидание {site}…",
@@ -93,11 +94,11 @@
   "accountsCustomApiAddByHand": "+ Добавить вручную",
   "accountsCustomApiAddHeader": "Добавить заголовок",
   "accountsCustomApiAddShown": {
-    "plural": "count",
-    "one": "Добавить {count} показанную",
     "few": "Добавить {count} показанные",
     "many": "Добавить {count} показанных",
-    "other": "Добавить {count} показанные"
+    "one": "Добавить {count} показанную",
+    "other": "Добавить {count} показанные",
+    "plural": "count"
   },
   "accountsCustomApiAddTitle": "Добавить свой API",
   "accountsCustomApiAddTitleOn": "Добавить свой API {on}",
@@ -209,11 +210,11 @@
   "accountsCustomApiFilePathOn": "Полный путь к файлу на компьютере {computer}",
   "accountsCustomApiFilePickerFailed": "Окно выбора файла не открылось. Попробуйте снова.",
   "accountsCustomApiFileRead": {
-    "plural": "count",
-    "one": "Из этого файла прочитано {count} подключение.",
     "few": "Из этого файла прочитано {count} подключения.",
     "many": "Из этого файла прочитано {count} подключений.",
-    "other": "Из этого файла прочитано {count} подключения."
+    "one": "Из этого файла прочитано {count} подключение.",
+    "other": "Из этого файла прочитано {count} подключения.",
+    "plural": "count"
   },
   "accountsCustomApiFileReadFailed": "Infinitary не смог прочитать этот файл. Попробуйте снова.",
   "accountsCustomApiFileReadThis": "Читать этот файл",
@@ -261,11 +262,11 @@
   "accountsCustomApiLimits": "Этот сервер не сообщает размеры этой модели. Введите её токены контекста и вывода.",
   "accountsCustomApiListFailed": "Не удалось прочитать ваши собственные подключения.",
   "accountsCustomApiListed": {
-    "plural": "count",
-    "one": "Этот сервер предлагает {count} модель. Выберите те, которые хотите использовать:",
     "few": "Этот сервер предлагает {count} модели. Выберите те, которые хотите использовать:",
     "many": "Этот сервер предлагает {count} моделей. Выберите те, которые хотите использовать:",
-    "other": "Этот сервер предлагает {count} модели. Выберите те, которые хотите использовать:"
+    "one": "Этот сервер предлагает {count} модель. Выберите те, которые хотите использовать:",
+    "other": "Этот сервер предлагает {count} модели. Выберите те, которые хотите использовать:",
+    "plural": "count"
   },
   "accountsCustomApiListedNone": "Этот сервер не предлагает ни одной модели. Добавьте их вручную.",
   "accountsCustomApiMalformed": "Модель {model} прислала ответ, который Infinitary не смог прочитать.",
@@ -335,11 +336,11 @@
   "accountsCustomApiRefusedSaid": "Сервер отклонил запрос. Его ответ: «{reason}»",
   "accountsCustomApiRemoveCertificate": "Удалить сертификат",
   "accountsCustomApiRemoveFailing": {
-    "plural": "count",
-    "one": "Удалить {count} неработающую модель",
     "few": "Удалить {count} неработающие модели",
     "many": "Удалить {count} неработающих моделей",
-    "other": "Удалить {count} неработающие модели"
+    "one": "Удалить {count} неработающую модель",
+    "other": "Удалить {count} неработающие модели",
+    "plural": "count"
   },
   "accountsCustomApiRemoveHeader": "Удалить заголовок",
   "accountsCustomApiRemoveModel": "Удалить {name}",
@@ -356,19 +357,19 @@
   "accountsCustomApiSaveFailed": "Не удалось сохранить это подключение.",
   "accountsCustomApiSavePaused": "Сохранить на паузе без проверки",
   "accountsCustomApiSavePlanAll": {
-    "plural": "count",
-    "one": "Сохранение проверит {count} модель.",
     "few": "Сохранение проверит все {count} модели.",
     "many": "Сохранение проверит все {count} моделей.",
-    "other": "Сохранение проверит все {count} модели."
+    "one": "Сохранение проверит {count} модель.",
+    "other": "Сохранение проверит все {count} модели.",
+    "plural": "count"
   },
   "accountsCustomApiSavePlanNone": "Сохранение не проверит ни одной модели. Прежние проверки остаются: {kept}.",
   "accountsCustomApiSavePlanSome": {
-    "plural": "count",
-    "one": "Сохранение проверит {count} модель. Прежние проверки остаются: {kept}.",
     "few": "Сохранение проверит {count} модели. Прежние проверки остаются: {kept}.",
     "many": "Сохранение проверит {count} моделей. Прежние проверки остаются: {kept}.",
-    "other": "Сохранение проверит {count} модели. Прежние проверки остаются: {kept}."
+    "one": "Сохранение проверит {count} модель. Прежние проверки остаются: {kept}.",
+    "other": "Сохранение проверит {count} модели. Прежние проверки остаются: {kept}.",
+    "plural": "count"
   },
   "accountsCustomApiSavedKeyKept": "Сохранённый ключ оставлен · введите новый, чтобы заменить",
   "accountsCustomApiSavedReasoning": "Сохранённая настройка рассуждений",
@@ -407,7 +408,16 @@
   "accountsCustomApiUseProfileSizes": "Использовать эти размеры",
   "accountsCustomApiUseProfileSizesFor": "Использовать эти размеры для {name}",
   "accountsCustomApiUseTitle": "Использовать {name} {on}",
+  "accountsInstallClaude": "Установить Claude Code",
+  "accountsInstallCodex": "Установить Codex CLI",
+  "accountsInstallFailed": "Infinitary не удалось подтвердить установку. Повторите попытку.",
+  "accountsInstalling": "Установка…",
+  "accountsLocalNetworkOn": "Для {computer} нужен доступ к локальной сети. Разрешите его для Infinitary в разделе «Системные настройки» › «Конфиденциальность и безопасность» › «Локальная сеть».",
+  "accountsMacPromptFailed": "Проверьте запрос на {computer} и повторите попытку.",
+  "accountsOpenScreenSharing": "Открыть «Общий экран»",
   "accountsPanelPlace": "Аккаунт {number}",
+  "accountsPrivacyOn": "macOS ждёт вашего ответа на {computer}. Разрешите там доступ к данным других приложений или остановите команду.",
+  "accountsPrivacyStopped": "Вы остановили команду, не разрешив доступ к данным других приложений.",
   "accountsQuotaOpenCodeGoNoPlan": "OpenCode Go не нашёл активного тарифа Go для этого ключа.",
   "accountsSavedResetBusy": "Infinitary уже использует сохранённый сброс для аккаунта {account}. Дождитесь завершения.",
   "accountsSavedResetCodexStopped": "Codex перестал отвечать, ещё ничего не использовав, поэтому сохранённый сброс не использован. Попробуйте снова.",
@@ -426,21 +436,22 @@
   "accountsSavedResetUnclear": "Codex не сообщил, был ли использован сброс аккаунта {account}. Повторная попытка спросит о том же сбросе и никогда не использует второй.",
   "accountsSavedResetUnverified": "Infinitary не смог подтвердить, что Codex вошёл в тот же аккаунт ChatGPT, что и {account}, поэтому сброс не использован.",
   "accountsSavedResetUsed": {
-    "plural": "count",
-    "one": "Использован сохранённый сброс аккаунта {account}. Остался {count} сброс.",
     "few": "Использован сохранённый сброс аккаунта {account}. Осталось {count} сброса.",
     "many": "Использован сохранённый сброс аккаунта {account}. Осталось {count} сбросов.",
-    "other": "Использован сохранённый сброс аккаунта {account}. Осталось {count} сброса."
+    "one": "Использован сохранённый сброс аккаунта {account}. Остался {count} сброс.",
+    "other": "Использован сохранённый сброс аккаунта {account}. Осталось {count} сброса.",
+    "plural": "count"
   },
   "accountsSavedResetUsedAuto": {
-    "plural": "count",
-    "one": "Infinitary использовал сохранённый сброс аккаунта {account}, чтобы ожидающая работа могла продолжиться. Остался {count} сброс.",
     "few": "Infinitary использовал сохранённый сброс аккаунта {account}, чтобы ожидающая работа могла продолжиться. Осталось {count} сброса.",
     "many": "Infinitary использовал сохранённый сброс аккаунта {account}, чтобы ожидающая работа могла продолжиться. Осталось {count} сбросов.",
-    "other": "Infinitary использовал сохранённый сброс аккаунта {account}, чтобы ожидающая работа могла продолжиться. Осталось {count} сброса."
+    "one": "Infinitary использовал сохранённый сброс аккаунта {account}, чтобы ожидающая работа могла продолжиться. Остался {count} сброс.",
+    "other": "Infinitary использовал сохранённый сброс аккаунта {account}, чтобы ожидающая работа могла продолжиться. Осталось {count} сброса.",
+    "plural": "count"
   },
   "accountsSavedResetUsedAutoChecking": "Infinitary использовал сохранённый сброс аккаунта {account}, чтобы ожидающая работа могла продолжиться. Сейчас он снова проверяет лимит.",
   "accountsSavedResetUsedChecking": "Использован сохранённый сброс аккаунта {account}. Infinitary снова проверяет его лимит.",
   "accountsSignInNoAnswer": "{name} не ответил за минуту, поэтому вход так и не начался. Попробуйте снова.",
+  "accountsStopCommand": "Остановить команду",
   "accountsUseSavedResetsSignInFirst": "Codex ещё не вошёл в аккаунт {account}, поэтому «Использовать сохранённые сбросы автоматически» остаётся выключенным. Включите эту настройку в строке аккаунта в Настройках, чтобы войти в Codex."
 }

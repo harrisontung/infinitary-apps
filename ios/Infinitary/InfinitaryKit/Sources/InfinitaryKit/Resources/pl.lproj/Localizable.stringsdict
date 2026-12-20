@@ -13,12 +13,12 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>one</key>
-      <string>Dodaj %1$ld widoczny</string>
       <key>few</key>
       <string>Dodaj %1$ld widoczne</string>
       <key>many</key>
       <string>Dodaj %1$ld widocznych</string>
+      <key>one</key>
+      <string>Dodaj %1$ld widoczny</string>
       <key>other</key>
       <string>Dodaj %1$ld widocznego</string>
     </dict>
@@ -33,12 +33,12 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>one</key>
-      <string>Z tego pliku odczytano %1$ld połączenie.</string>
       <key>few</key>
       <string>Z tego pliku odczytano %1$ld połączenia.</string>
       <key>many</key>
       <string>Z tego pliku odczytano %1$ld połączeń.</string>
+      <key>one</key>
+      <string>Z tego pliku odczytano %1$ld połączenie.</string>
       <key>other</key>
       <string>Z tego pliku odczytano %1$ld połączenia.</string>
     </dict>
@@ -53,12 +53,12 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>one</key>
-      <string>Ten serwer podaje %1$ld model. Wybierz te, których chcesz używać:</string>
       <key>few</key>
       <string>Ten serwer podaje %1$ld modele. Wybierz te, których chcesz używać:</string>
       <key>many</key>
       <string>Ten serwer podaje %1$ld modeli. Wybierz te, których chcesz używać:</string>
+      <key>one</key>
+      <string>Ten serwer podaje %1$ld model. Wybierz te, których chcesz używać:</string>
       <key>other</key>
       <string>Ten serwer podaje %1$ld modelu. Wybierz te, których chcesz używać:</string>
     </dict>
@@ -73,12 +73,12 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>one</key>
-      <string>Usuń model z błędem</string>
       <key>few</key>
       <string>Usuń %1$ld modele z błędem</string>
       <key>many</key>
       <string>Usuń %1$ld modeli z błędem</string>
+      <key>one</key>
+      <string>Usuń model z błędem</string>
       <key>other</key>
       <string>Usuń %1$ld modelu z błędem</string>
     </dict>
@@ -93,12 +93,12 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>one</key>
-      <string>„Zapisz” sprawdzi %1$ld model.</string>
       <key>few</key>
       <string>„Zapisz” sprawdzi wszystkie %1$ld modele.</string>
       <key>many</key>
       <string>„Zapisz” sprawdzi wszystkie %1$ld modeli.</string>
+      <key>one</key>
+      <string>„Zapisz” sprawdzi %1$ld model.</string>
       <key>other</key>
       <string>„Zapisz” sprawdzi %1$ld modelu.</string>
     </dict>
@@ -113,12 +113,12 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>one</key>
-      <string>„Zapisz” sprawdzi %1$ld model. Zachowane sprawdzenia: %2$@.</string>
       <key>few</key>
       <string>„Zapisz” sprawdzi %1$ld modele. Zachowane sprawdzenia: %2$@.</string>
       <key>many</key>
       <string>„Zapisz” sprawdzi %1$ld modeli. Zachowane sprawdzenia: %2$@.</string>
+      <key>one</key>
+      <string>„Zapisz” sprawdzi %1$ld model. Zachowane sprawdzenia: %2$@.</string>
       <key>other</key>
       <string>„Zapisz” sprawdzi %1$ld modelu. Zachowane sprawdzenia: %2$@.</string>
     </dict>
@@ -133,12 +133,12 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>one</key>
-      <string>Wykorzystano zapisany reset na koncie %1$@. Został na nim jeszcze %2$ld.</string>
       <key>few</key>
       <string>Wykorzystano zapisany reset na koncie %1$@. Zostały na nim jeszcze %2$ld.</string>
       <key>many</key>
       <string>Wykorzystano zapisany reset na koncie %1$@. Zostało na nim jeszcze %2$ld.</string>
+      <key>one</key>
+      <string>Wykorzystano zapisany reset na koncie %1$@. Został na nim jeszcze %2$ld.</string>
       <key>other</key>
       <string>Wykorzystano zapisany reset na koncie %1$@. Zostało na nim jeszcze %2$ld.</string>
     </dict>
@@ -153,12 +153,12 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>one</key>
-      <string>Infinitary wykorzystało zapisany reset na koncie %1$@, aby czekająca praca mogła ruszyć dalej. Został na nim jeszcze %2$ld.</string>
       <key>few</key>
       <string>Infinitary wykorzystało zapisany reset na koncie %1$@, aby czekająca praca mogła ruszyć dalej. Zostały na nim jeszcze %2$ld.</string>
       <key>many</key>
       <string>Infinitary wykorzystało zapisany reset na koncie %1$@, aby czekająca praca mogła ruszyć dalej. Zostało na nim jeszcze %2$ld.</string>
+      <key>one</key>
+      <string>Infinitary wykorzystało zapisany reset na koncie %1$@, aby czekająca praca mogła ruszyć dalej. Został na nim jeszcze %2$ld.</string>
       <key>other</key>
       <string>Infinitary wykorzystało zapisany reset na koncie %1$@, aby czekająca praca mogła ruszyć dalej. Zostało na nim jeszcze %2$ld.</string>
     </dict>

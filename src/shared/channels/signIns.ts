@@ -8,6 +8,7 @@ import {
   allowanceReaderOffersSchema,
 } from "../allowanceReader";
 import { accountBudgetSchema } from "../budget";
+import { missingClientsSchema, setupClient } from "../clientSetup";
 import {
   customApiAddressSchema,
   customApiConnectInputSchema,
@@ -67,6 +68,20 @@ const signInStartedSchema = z.object({ signInId: signInIdSchema });
 const FORGE_SIGN_IN_KEY = z.string().min(1).max(300);
 
 export const signInChannels = {
+  "inf:auth:missing-clients": {
+    effect: "read",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([DEVICE]),
+    response: missingClientsSchema,
+  },
+  "inf:auth:install-client": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([setupClient, DEVICE]),
+    response: z.boolean(),
+  },
   "inf:auth:providers": {
     effect: "read",
     surface: "core",

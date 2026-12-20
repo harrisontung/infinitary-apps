@@ -55,6 +55,7 @@
   "accountsClaudeLoginUnreadable": "Infinitary n’a pas pu lire la connexion Claude sur {here} et n’a donc pas lancé de nouvelle connexion par-dessus. Réessayez ; si cela continue, quittez Infinitary et rouvrez-le depuis le Dock.",
   "accountsClaudeLoginUnreadableReopen": "Infinitary n’a pas pu lire la connexion Claude sur {here} et n’a donc pas lancé de nouvelle connexion par-dessus. Réessayez ; si cela continue, quittez Infinitary et rouvrez-le.",
   "accountsClaudeNotThisAccount": "Ce compte Claude n’est pas celui de cet abonnement. Connectez-vous au même compte, ou déconnectez cet abonnement et ajoutez l’autre compte.",
+  "accountsClientReady": "Le client est prêt.",
   "accountsCodeStepCopyAndOpen": "Copier le code et ouvrir {site}",
   "accountsCodeStepEnter": "Saisissez ce code sur {site} :",
   "accountsCodeStepWaiting": "En attente de {site}...",
@@ -93,10 +94,10 @@
   "accountsCustomApiAddByHand": "+ Ajouter à la main",
   "accountsCustomApiAddHeader": "Ajouter un en-tête",
   "accountsCustomApiAddShown": {
-    "plural": "count",
-    "one": "Ajouter {count} affiché",
     "many": "Ajouter les {count} affichés",
-    "other": "Ajouter les {count} affichés"
+    "one": "Ajouter {count} affiché",
+    "other": "Ajouter les {count} affichés",
+    "plural": "count"
   },
   "accountsCustomApiAddTitle": "Ajouter une API personnalisée",
   "accountsCustomApiAddTitleOn": "Ajouter une API personnalisée {on}",
@@ -208,10 +209,10 @@
   "accountsCustomApiFilePathOn": "Le chemin complet du fichier sur {computer}",
   "accountsCustomApiFilePickerFailed": "Le sélecteur de fichiers ne s’est pas ouvert. Réessayez.",
   "accountsCustomApiFileRead": {
-    "plural": "count",
-    "one": "{count} connexion lue depuis ce fichier.",
     "many": "{count} connexions lues depuis ce fichier.",
-    "other": "{count} connexions lues depuis ce fichier."
+    "one": "{count} connexion lue depuis ce fichier.",
+    "other": "{count} connexions lues depuis ce fichier.",
+    "plural": "count"
   },
   "accountsCustomApiFileReadFailed": "Infinitary n’a pas pu lire ce fichier. Réessayez.",
   "accountsCustomApiFileReadThis": "Lire ce fichier",
@@ -259,10 +260,10 @@
   "accountsCustomApiLimits": "Ce serveur n’indique pas les tailles de ce modèle. Saisissez ses jetons de contexte et de sortie.",
   "accountsCustomApiListFailed": "Impossible de lire vos connexions personnalisées.",
   "accountsCustomApiListed": {
-    "plural": "count",
-    "one": "Ce serveur liste {count} modèle. Choisissez ceux que vous souhaitez utiliser :",
     "many": "Ce serveur liste {count} modèles. Choisissez ceux que vous souhaitez utiliser :",
-    "other": "Ce serveur liste {count} modèles. Choisissez ceux que vous souhaitez utiliser :"
+    "one": "Ce serveur liste {count} modèle. Choisissez ceux que vous souhaitez utiliser :",
+    "other": "Ce serveur liste {count} modèles. Choisissez ceux que vous souhaitez utiliser :",
+    "plural": "count"
   },
   "accountsCustomApiListedNone": "Ce serveur ne liste aucun modèle. Ajoutez-les à la main.",
   "accountsCustomApiMalformed": "{model} a envoyé une réponse qu’Infinitary n’a pas pu lire.",
@@ -332,10 +333,10 @@
   "accountsCustomApiRefusedSaid": "Le serveur a refusé la requête. Il a répondu : « {reason} »",
   "accountsCustomApiRemoveCertificate": "Retirer le certificat",
   "accountsCustomApiRemoveFailing": {
-    "plural": "count",
-    "one": "Retirer le modèle en échec",
     "many": "Retirer les {count} modèles en échec",
-    "other": "Retirer les {count} modèles en échec"
+    "one": "Retirer le modèle en échec",
+    "other": "Retirer les {count} modèles en échec",
+    "plural": "count"
   },
   "accountsCustomApiRemoveHeader": "Retirer l’en-tête",
   "accountsCustomApiRemoveModel": "Retirer {name}",
@@ -352,17 +353,17 @@
   "accountsCustomApiSaveFailed": "Cette connexion n’a pas pu être enregistrée.",
   "accountsCustomApiSavePaused": "Enregistrer en pause sans vérifier",
   "accountsCustomApiSavePlanAll": {
-    "plural": "count",
-    "one": "Enregistrer vérifie {count} modèle.",
     "many": "Enregistrer vérifie les {count} modèles.",
-    "other": "Enregistrer vérifie les {count} modèles."
+    "one": "Enregistrer vérifie {count} modèle.",
+    "other": "Enregistrer vérifie les {count} modèles.",
+    "plural": "count"
   },
   "accountsCustomApiSavePlanNone": "Enregistrer ne vérifie aucun modèle. Vérifications conservées : {kept}.",
   "accountsCustomApiSavePlanSome": {
-    "plural": "count",
-    "one": "Enregistrer vérifie {count} modèle. Vérifications conservées : {kept}.",
     "many": "Enregistrer vérifie {count} modèles. Vérifications conservées : {kept}.",
-    "other": "Enregistrer vérifie {count} modèles. Vérifications conservées : {kept}."
+    "one": "Enregistrer vérifie {count} modèle. Vérifications conservées : {kept}.",
+    "other": "Enregistrer vérifie {count} modèles. Vérifications conservées : {kept}.",
+    "plural": "count"
   },
   "accountsCustomApiSavedKeyKept": "Clé enregistrée conservée · saisissez pour la remplacer",
   "accountsCustomApiSavedReasoning": "Réglage de raisonnement enregistré",
@@ -401,7 +402,16 @@
   "accountsCustomApiUseProfileSizes": "Utiliser ces tailles",
   "accountsCustomApiUseProfileSizesFor": "Utiliser ces tailles pour {name}",
   "accountsCustomApiUseTitle": "Utiliser {name} {on}",
+  "accountsInstallClaude": "Installer Claude Code",
+  "accountsInstallCodex": "Installer Codex CLI",
+  "accountsInstallFailed": "Infinitary n’a pas pu confirmer l’installation. Réessayez.",
+  "accountsInstalling": "Installation…",
+  "accountsLocalNetworkOn": "{computer} a besoin d’accéder au réseau local. Autorisez Infinitary dans Réglages Système › Confidentialité et sécurité › Réseau local.",
+  "accountsMacPromptFailed": "Vérifiez la demande sur {computer} et réessayez.",
+  "accountsOpenScreenSharing": "Ouvrir Partage d’écran",
   "accountsPanelPlace": "Compte {number}",
+  "accountsPrivacyOn": "macOS attend votre réponse sur {computer}. Autorisez-y l’accès aux données des autres apps ou arrêtez cette commande.",
+  "accountsPrivacyStopped": "Vous avez arrêté la commande sans autoriser l’accès aux données des autres apps.",
   "accountsQuotaOpenCodeGoNoPlan": "OpenCode Go n’a trouvé aucun forfait Go actif pour cette clé.",
   "accountsSavedResetBusy": "Infinitary utilise déjà une réinitialisation enregistrée sur {account}. Attendez qu’elle se termine.",
   "accountsSavedResetCodexStopped": "Codex a cessé de répondre avant d'utiliser quoi que ce soit : aucune réinitialisation enregistrée n'a été utilisée. Réessayez.",
@@ -420,19 +430,20 @@
   "accountsSavedResetUnclear": "Codex n’a pas dit si une réinitialisation de {account} a été utilisée. Réessayer porte sur la même réinitialisation et n’en utilise jamais une deuxième.",
   "accountsSavedResetUnverified": "Infinitary n’a pas pu confirmer que Codex est connecté au même compte ChatGPT que {account}, donc aucune réinitialisation n’a été utilisée.",
   "accountsSavedResetUsed": {
-    "plural": "count",
-    "one": "Une réinitialisation enregistrée de {account} a été utilisée. Il en reste {count}.",
     "many": "Une réinitialisation enregistrée de {account} a été utilisée. Il en reste {count}.",
-    "other": "Une réinitialisation enregistrée de {account} a été utilisée. Il en reste {count}."
+    "one": "Une réinitialisation enregistrée de {account} a été utilisée. Il en reste {count}.",
+    "other": "Une réinitialisation enregistrée de {account} a été utilisée. Il en reste {count}.",
+    "plural": "count"
   },
   "accountsSavedResetUsedAuto": {
-    "plural": "count",
-    "one": "Infinitary a utilisé une réinitialisation enregistrée de {account} pour que le travail en attente continue. Il en reste {count}.",
     "many": "Infinitary a utilisé une réinitialisation enregistrée de {account} pour que le travail en attente continue. Il en reste {count}.",
-    "other": "Infinitary a utilisé une réinitialisation enregistrée de {account} pour que le travail en attente continue. Il en reste {count}."
+    "one": "Infinitary a utilisé une réinitialisation enregistrée de {account} pour que le travail en attente continue. Il en reste {count}.",
+    "other": "Infinitary a utilisé une réinitialisation enregistrée de {account} pour que le travail en attente continue. Il en reste {count}.",
+    "plural": "count"
   },
   "accountsSavedResetUsedAutoChecking": "Infinitary a utilisé une réinitialisation enregistrée de {account} pour que le travail en attente continue. Il revérifie l’allocation.",
   "accountsSavedResetUsedChecking": "Une réinitialisation enregistrée de {account} a été utilisée. Infinitary revérifie son allocation.",
   "accountsSignInNoAnswer": "{name} n’a pas répondu en moins d’une minute, sa connexion n’a donc jamais commencé. Réessayez.",
+  "accountsStopCommand": "Arrêter la commande",
   "accountsUseSavedResetsSignInFirst": "Codex n’est pas encore connecté à {account}, donc « Utiliser les réinitialisations enregistrées d’office » reste désactivé. Activez-le sur la ligne du compte dans les réglages pour connecter Codex."
 }

@@ -54,7 +54,7 @@ description: Linux 서버나 아무도 앞에 앉지 않는 다른 컴퓨터에�
   그곳에 이미 일등항해사를 설정했다면 [다른 컴퓨터에 이미 일등항해사가 있다면](#if-your-other-computer-already-has-a-first-mate)을 보세요.
 - **AI 구독.**
   마지막에 다른 컴퓨터에서 구독에 로그인해요.
-  Claude를 쓴다면 먼저 화면이 없는 컴퓨터에 Claude Code를 설치하세요.
+  다른 컴퓨터의 설정 → 지능에서 Claude Code를 설치할 수 있습니다.
 
 ## 1. Infinitary 설치하기 {#1-install-infinitary}
 

@@ -55,6 +55,7 @@
 "accountsClaudeLoginUnreadable" = "تعذّر على Infinitary قراءة تسجيل دخول Claude على %1$@، لذا لم يبدأ تسجيل دخول جديدًا فوقه. حاول مرة أخرى، وإذا تكرر ذلك، فأغلق Infinitary وافتحه من شريط Dock.";
 "accountsClaudeLoginUnreadableReopen" = "تعذّر على Infinitary قراءة تسجيل دخول Claude على %1$@، لذا لم يبدأ تسجيل دخول جديدًا فوقه. حاول مرة أخرى، وإذا تكرر ذلك، فأغلق Infinitary وافتحه من جديد.";
 "accountsClaudeNotThisAccount" = "هذا حساب Claude مختلف عن الحساب الذي كان لهذا الاشتراك. سجّل الدخول إلى الحساب نفسه، أو افصل هذا الاشتراك وأضف الحساب الآخر.";
+"accountsClientReady" = "العميل جاهز.";
 "accountsCodeStepCopyAndOpen" = "نسخ الرمز وفتح %1$@";
 "accountsCodeStepEnter" = "أدخل هذا الرمز على %1$@:";
 "accountsCodeStepWaiting" = "في انتظار %1$@...";
@@ -365,7 +366,16 @@
 "accountsCustomApiUseProfileSizes" = "استخدام هذه الأحجام";
 "accountsCustomApiUseProfileSizesFor" = "استخدام هذه الأحجام لـ %1$@";
 "accountsCustomApiUseTitle" = "استخدام %1$@ %2$@";
+"accountsInstallClaude" = "تثبيت Claude Code";
+"accountsInstallCodex" = "تثبيت Codex CLI";
+"accountsInstallFailed" = "تعذر على Infinitary تأكيد التثبيت. حاول مجددًا.";
+"accountsInstalling" = "جارٍ التثبيت…";
+"accountsLocalNetworkOn" = "يحتاج %1$@ إلى الوصول إلى الشبكة المحلية. اسمح لتطبيق Infinitary بذلك في إعدادات النظام › الخصوصية والأمن › الشبكة المحلية.";
+"accountsMacPromptFailed" = "راجع الطلب على %1$@ وحاول مجددًا.";
+"accountsOpenScreenSharing" = "فتح مشاركة الشاشة";
 "accountsPanelPlace" = "الحساب %1$@";
+"accountsPrivacyOn" = "ينتظر macOS ردك على %1$@. اسمح هناك بالوصول إلى بيانات التطبيقات الأخرى أو أوقف هذا الأمر.";
+"accountsPrivacyStopped" = "أوقفت الأمر من دون السماح بالوصول إلى بيانات التطبيقات الأخرى.";
 "accountsQuotaOpenCodeGoNoPlan" = "لم يجد OpenCode Go خطة Go نشطة لهذا المفتاح.";
 "accountsSavedResetBusy" = "يستخدم Infinitary إعادة تعيين محفوظة على %1$@ بالفعل. انتظر حتى ينتهي.";
 "accountsSavedResetCodexStopped" = "توقف Codex عن الرد قبل أن يستخدم أي شيء، لذلك لم تُستخدم أي إعادة تعيين محفوظة. حاول مرة أخرى.";
@@ -386,6 +396,7 @@
 "accountsSavedResetUsedAutoChecking" = "استخدم Infinitary إعادة تعيين محفوظة لـ %1$@ كي يستمر العمل المنتظر. يعيد التحقق من الرصيد.";
 "accountsSavedResetUsedChecking" = "استُخدمت إعادة تعيين محفوظة لـ %1$@. يعيد Infinitary التحقق من رصيده.";
 "accountsSignInNoAnswer" = "لم يستجب %1$@ خلال دقيقة، لذا لم يبدأ تسجيل الدخول. حاول مرة أخرى.";
+"accountsStopCommand" = "إيقاف الأمر";
 "accountsUseSavedResetsSignInFirst" = "لم يسجّل Codex الدخول إلى %1$@ بعد، لذا يبقى «استخدام إعادات التعيين المحفوظة تلقائيًا» متوقفًا. شغّله من صف الحساب في الإعدادات ليسجّل Codex الدخول.";
 "activityMadeAPicture" = "صنع صورة";
 "activityMadePicture" = "صنع صورة: %1$@";
@@ -2784,6 +2795,7 @@
 "knowledgePanelZoomOut" = "تصغير";
 "knowledgePanelZoomSaid" = "التكبير %1$@%%.";
 "localYesAllow" = "سماح";
+"localYesAllowHelp" = "يسمح لكمبيوتر ينتظر موافقتك عندما تكون الموافقة المحلية مطلوبة.";
 "localYesAsksTo" = "يطلب";
 "localYesCliAllowed" = "سُمح لـ %1$@. تدوم الموافقة 8 ساعات، أو حتى تنهيها؛ ويسأل التحديث من جديد في كل مرة.";
 "localYesCliAsks" = "يطلب %2$@ موافقة هنا: %1$@. شغّل allow للسماح له، أو أجب في نافذة Infinitary.";

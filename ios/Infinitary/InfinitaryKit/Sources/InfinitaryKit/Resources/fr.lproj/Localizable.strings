@@ -55,6 +55,7 @@
 "accountsClaudeLoginUnreadable" = "Infinitary n’a pas pu lire la connexion Claude sur %1$@ et n’a donc pas lancé de nouvelle connexion par-dessus. Réessayez ; si cela continue, quittez Infinitary et rouvrez-le depuis le Dock.";
 "accountsClaudeLoginUnreadableReopen" = "Infinitary n’a pas pu lire la connexion Claude sur %1$@ et n’a donc pas lancé de nouvelle connexion par-dessus. Réessayez ; si cela continue, quittez Infinitary et rouvrez-le.";
 "accountsClaudeNotThisAccount" = "Ce compte Claude n’est pas celui de cet abonnement. Connectez-vous au même compte, ou déconnectez cet abonnement et ajoutez l’autre compte.";
+"accountsClientReady" = "Le client est prêt.";
 "accountsCodeStepCopyAndOpen" = "Copier le code et ouvrir %1$@";
 "accountsCodeStepEnter" = "Saisissez ce code sur %1$@ :";
 "accountsCodeStepWaiting" = "En attente de %1$@...";
@@ -365,7 +366,16 @@
 "accountsCustomApiUseProfileSizes" = "Utiliser ces tailles";
 "accountsCustomApiUseProfileSizesFor" = "Utiliser ces tailles pour %1$@";
 "accountsCustomApiUseTitle" = "Utiliser %1$@ %2$@";
+"accountsInstallClaude" = "Installer Claude Code";
+"accountsInstallCodex" = "Installer Codex CLI";
+"accountsInstallFailed" = "Infinitary n’a pas pu confirmer l’installation. Réessayez.";
+"accountsInstalling" = "Installation…";
+"accountsLocalNetworkOn" = "%1$@ a besoin d’accéder au réseau local. Autorisez Infinitary dans Réglages Système › Confidentialité et sécurité › Réseau local.";
+"accountsMacPromptFailed" = "Vérifiez la demande sur %1$@ et réessayez.";
+"accountsOpenScreenSharing" = "Ouvrir Partage d’écran";
 "accountsPanelPlace" = "Compte %1$@";
+"accountsPrivacyOn" = "macOS attend votre réponse sur %1$@. Autorisez-y l’accès aux données des autres apps ou arrêtez cette commande.";
+"accountsPrivacyStopped" = "Vous avez arrêté la commande sans autoriser l’accès aux données des autres apps.";
 "accountsQuotaOpenCodeGoNoPlan" = "OpenCode Go n’a trouvé aucun forfait Go actif pour cette clé.";
 "accountsSavedResetBusy" = "Infinitary utilise déjà une réinitialisation enregistrée sur %1$@. Attendez qu’elle se termine.";
 "accountsSavedResetCodexStopped" = "Codex a cessé de répondre avant d'utiliser quoi que ce soit : aucune réinitialisation enregistrée n'a été utilisée. Réessayez.";
@@ -386,6 +396,7 @@
 "accountsSavedResetUsedAutoChecking" = "Infinitary a utilisé une réinitialisation enregistrée de %1$@ pour que le travail en attente continue. Il revérifie l’allocation.";
 "accountsSavedResetUsedChecking" = "Une réinitialisation enregistrée de %1$@ a été utilisée. Infinitary revérifie son allocation.";
 "accountsSignInNoAnswer" = "%1$@ n’a pas répondu en moins d’une minute, sa connexion n’a donc jamais commencé. Réessayez.";
+"accountsStopCommand" = "Arrêter la commande";
 "accountsUseSavedResetsSignInFirst" = "Codex n’est pas encore connecté à %1$@, donc « Utiliser les réinitialisations enregistrées d’office » reste désactivé. Activez-le sur la ligne du compte dans les réglages pour connecter Codex.";
 "activityMadeAPicture" = "A créé une image";
 "activityMadePicture" = "A créé une image : %1$@";
@@ -2784,6 +2795,7 @@
 "knowledgePanelZoomOut" = "Zoom arrière";
 "knowledgePanelZoomSaid" = "Zoom %1$@ %%.";
 "localYesAllow" = "Autoriser";
+"localYesAllowHelp" = "Autorise un ordinateur en attente si une approbation locale est requise.";
 "localYesAsksTo" = "Demande";
 "localYesCliAllowed" = "%1$@ autorisé. Un accord dure 8 heures, ou jusqu’à ce que vous y mettiez fin ; une mise à jour redemande à chaque fois.";
 "localYesCliAsks" = "%2$@ demande un accord ici : %1$@. Lancez allow pour l’autoriser, ou répondez dans la fenêtre d’Infinitary.";

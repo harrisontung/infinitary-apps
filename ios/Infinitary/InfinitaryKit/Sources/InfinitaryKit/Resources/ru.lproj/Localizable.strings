@@ -55,6 +55,7 @@
 "accountsClaudeLoginUnreadable" = "Infinitary не смог прочитать вход в Claude, который хранит %1$@, поэтому не стал начинать поверх него новый вход. Попробуйте снова — если это повторяется, завершите работу Infinitary и откройте его из Dock.";
 "accountsClaudeLoginUnreadableReopen" = "Infinitary не смог прочитать вход в Claude, который хранит %1$@, поэтому не стал начинать поверх него новый вход. Попробуйте снова — если это повторяется, завершите работу Infinitary и откройте его снова.";
 "accountsClaudeNotThisAccount" = "Это не тот аккаунт Claude, который был у этой подписки. Войдите в тот же аккаунт или отключите эту подписку и добавьте другой аккаунт.";
+"accountsClientReady" = "Клиент готов к работе.";
 "accountsCodeStepCopyAndOpen" = "Скопировать код и открыть %1$@";
 "accountsCodeStepEnter" = "Введите этот код на %1$@:";
 "accountsCodeStepWaiting" = "Ожидание %1$@…";
@@ -365,7 +366,16 @@
 "accountsCustomApiUseProfileSizes" = "Использовать эти размеры";
 "accountsCustomApiUseProfileSizesFor" = "Использовать эти размеры для %1$@";
 "accountsCustomApiUseTitle" = "Использовать %1$@ %2$@";
+"accountsInstallClaude" = "Установить Claude Code";
+"accountsInstallCodex" = "Установить Codex CLI";
+"accountsInstallFailed" = "Infinitary не удалось подтвердить установку. Повторите попытку.";
+"accountsInstalling" = "Установка…";
+"accountsLocalNetworkOn" = "Для %1$@ нужен доступ к локальной сети. Разрешите его для Infinitary в разделе «Системные настройки» › «Конфиденциальность и безопасность» › «Локальная сеть».";
+"accountsMacPromptFailed" = "Проверьте запрос на %1$@ и повторите попытку.";
+"accountsOpenScreenSharing" = "Открыть «Общий экран»";
 "accountsPanelPlace" = "Аккаунт %1$@";
+"accountsPrivacyOn" = "macOS ждёт вашего ответа на %1$@. Разрешите там доступ к данным других приложений или остановите команду.";
+"accountsPrivacyStopped" = "Вы остановили команду, не разрешив доступ к данным других приложений.";
 "accountsQuotaOpenCodeGoNoPlan" = "OpenCode Go не нашёл активного тарифа Go для этого ключа.";
 "accountsSavedResetBusy" = "Infinitary уже использует сохранённый сброс для аккаунта %1$@. Дождитесь завершения.";
 "accountsSavedResetCodexStopped" = "Codex перестал отвечать, ещё ничего не использовав, поэтому сохранённый сброс не использован. Попробуйте снова.";
@@ -386,6 +396,7 @@
 "accountsSavedResetUsedAutoChecking" = "Infinitary использовал сохранённый сброс аккаунта %1$@, чтобы ожидающая работа могла продолжиться. Сейчас он снова проверяет лимит.";
 "accountsSavedResetUsedChecking" = "Использован сохранённый сброс аккаунта %1$@. Infinitary снова проверяет его лимит.";
 "accountsSignInNoAnswer" = "%1$@ не ответил за минуту, поэтому вход так и не начался. Попробуйте снова.";
+"accountsStopCommand" = "Остановить команду";
 "accountsUseSavedResetsSignInFirst" = "Codex ещё не вошёл в аккаунт %1$@, поэтому «Использовать сохранённые сбросы автоматически» остаётся выключенным. Включите эту настройку в строке аккаунта в Настройках, чтобы войти в Codex.";
 "activityMadeAPicture" = "Создал изображение";
 "activityMadePicture" = "Создал изображение: %1$@";
@@ -2784,6 +2795,7 @@
 "knowledgePanelZoomOut" = "Уменьшить";
 "knowledgePanelZoomSaid" = "Масштаб %1$@ %%.";
 "localYesAllow" = "Разрешить";
+"localYesAllowHelp" = "Разрешает доступ ожидающему компьютеру, если требуется локальное подтверждение.";
 "localYesAsksTo" = "Просит";
 "localYesCliAllowed" = "Разрешено: %1$@. Согласие действует 8 часов или пока вы его не отзовёте; обновление каждый раз спрашивает снова.";
 "localYesCliAsks" = "%2$@ просит здесь согласия: %1$@. Выполните allow, чтобы разрешить, или ответьте в окне Infinitary.";

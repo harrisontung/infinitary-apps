@@ -13,12 +13,12 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>one</key>
-      <string>Добавить %1$ld показанную</string>
       <key>few</key>
       <string>Добавить %1$ld показанные</string>
       <key>many</key>
       <string>Добавить %1$ld показанных</string>
+      <key>one</key>
+      <string>Добавить %1$ld показанную</string>
       <key>other</key>
       <string>Добавить %1$ld показанные</string>
     </dict>
@@ -33,12 +33,12 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>one</key>
-      <string>Из этого файла прочитано %1$ld подключение.</string>
       <key>few</key>
       <string>Из этого файла прочитано %1$ld подключения.</string>
       <key>many</key>
       <string>Из этого файла прочитано %1$ld подключений.</string>
+      <key>one</key>
+      <string>Из этого файла прочитано %1$ld подключение.</string>
       <key>other</key>
       <string>Из этого файла прочитано %1$ld подключения.</string>
     </dict>
@@ -53,12 +53,12 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>one</key>
-      <string>Этот сервер предлагает %1$ld модель. Выберите те, которые хотите использовать:</string>
       <key>few</key>
       <string>Этот сервер предлагает %1$ld модели. Выберите те, которые хотите использовать:</string>
       <key>many</key>
       <string>Этот сервер предлагает %1$ld моделей. Выберите те, которые хотите использовать:</string>
+      <key>one</key>
+      <string>Этот сервер предлагает %1$ld модель. Выберите те, которые хотите использовать:</string>
       <key>other</key>
       <string>Этот сервер предлагает %1$ld модели. Выберите те, которые хотите использовать:</string>
     </dict>
@@ -73,12 +73,12 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>one</key>
-      <string>Удалить %1$ld неработающую модель</string>
       <key>few</key>
       <string>Удалить %1$ld неработающие модели</string>
       <key>many</key>
       <string>Удалить %1$ld неработающих моделей</string>
+      <key>one</key>
+      <string>Удалить %1$ld неработающую модель</string>
       <key>other</key>
       <string>Удалить %1$ld неработающие модели</string>
     </dict>
@@ -93,12 +93,12 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>one</key>
-      <string>Сохранение проверит %1$ld модель.</string>
       <key>few</key>
       <string>Сохранение проверит все %1$ld модели.</string>
       <key>many</key>
       <string>Сохранение проверит все %1$ld моделей.</string>
+      <key>one</key>
+      <string>Сохранение проверит %1$ld модель.</string>
       <key>other</key>
       <string>Сохранение проверит все %1$ld модели.</string>
     </dict>
@@ -113,12 +113,12 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>one</key>
-      <string>Сохранение проверит %1$ld модель. Прежние проверки остаются: %2$@.</string>
       <key>few</key>
       <string>Сохранение проверит %1$ld модели. Прежние проверки остаются: %2$@.</string>
       <key>many</key>
       <string>Сохранение проверит %1$ld моделей. Прежние проверки остаются: %2$@.</string>
+      <key>one</key>
+      <string>Сохранение проверит %1$ld модель. Прежние проверки остаются: %2$@.</string>
       <key>other</key>
       <string>Сохранение проверит %1$ld модели. Прежние проверки остаются: %2$@.</string>
     </dict>
@@ -133,12 +133,12 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>one</key>
-      <string>Использован сохранённый сброс аккаунта %1$@. Остался %2$ld сброс.</string>
       <key>few</key>
       <string>Использован сохранённый сброс аккаунта %1$@. Осталось %2$ld сброса.</string>
       <key>many</key>
       <string>Использован сохранённый сброс аккаунта %1$@. Осталось %2$ld сбросов.</string>
+      <key>one</key>
+      <string>Использован сохранённый сброс аккаунта %1$@. Остался %2$ld сброс.</string>
       <key>other</key>
       <string>Использован сохранённый сброс аккаунта %1$@. Осталось %2$ld сброса.</string>
     </dict>
@@ -153,12 +153,12 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>one</key>
-      <string>Infinitary использовал сохранённый сброс аккаунта %1$@, чтобы ожидающая работа могла продолжиться. Остался %2$ld сброс.</string>
       <key>few</key>
       <string>Infinitary использовал сохранённый сброс аккаунта %1$@, чтобы ожидающая работа могла продолжиться. Осталось %2$ld сброса.</string>
       <key>many</key>
       <string>Infinitary использовал сохранённый сброс аккаунта %1$@, чтобы ожидающая работа могла продолжиться. Осталось %2$ld сбросов.</string>
+      <key>one</key>
+      <string>Infinitary использовал сохранённый сброс аккаунта %1$@, чтобы ожидающая работа могла продолжиться. Остался %2$ld сброс.</string>
       <key>other</key>
       <string>Infinitary использовал сохранённый сброс аккаунта %1$@, чтобы ожидающая работа могла продолжиться. Осталось %2$ld сброса.</string>
     </dict>

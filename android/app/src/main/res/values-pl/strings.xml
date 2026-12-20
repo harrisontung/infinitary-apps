@@ -58,6 +58,7 @@
     <string name="accountsClaudeLoginUnreadable">Infinitary nie mogło odczytać logowania Claude na %1$s, więc nie rozpoczęło nowego logowania w jego miejsce. Spróbuj ponownie – jeśli to się powtarza, zakończ Infinitary i otwórz je z Docka.</string>
     <string name="accountsClaudeLoginUnreadableReopen">Infinitary nie mogło odczytać logowania Claude na %1$s, więc nie rozpoczęło nowego logowania w jego miejsce. Spróbuj ponownie – jeśli to się powtarza, zakończ Infinitary i otwórz je ponownie.</string>
     <string name="accountsClaudeNotThisAccount">To inne konto Claude niż to, które miała ta subskrypcja. Zaloguj się na to samo konto albo odłącz tę subskrypcję i dodaj drugie konto.</string>
+    <string name="accountsClientReady">Klient jest gotowy.</string>
     <string name="accountsCodeStepCopyAndOpen">Skopiuj kod i otwórz %1$s</string>
     <string name="accountsCodeStepEnter">Wpisz ten kod na stronie %1$s:</string>
     <string name="accountsCodeStepWaiting">Oczekiwanie na %1$s...</string>
@@ -96,9 +97,9 @@
     <string name="accountsCustomApiAddByHand">+ Dodaj ręcznie</string>
     <string name="accountsCustomApiAddHeader">Dodaj nagłówek</string>
     <plurals name="accountsCustomApiAddShown">
-        <item quantity="one">Dodaj %1$s widoczny</item>
         <item quantity="few">Dodaj %1$s widoczne</item>
         <item quantity="many">Dodaj %1$s widocznych</item>
+        <item quantity="one">Dodaj %1$s widoczny</item>
         <item quantity="other">Dodaj %1$s widocznego</item>
     </plurals>
     <string name="accountsCustomApiAddTitle">Dodaj własne API</string>
@@ -211,9 +212,9 @@
     <string name="accountsCustomApiFilePathOn">Pełna ścieżka pliku na komputerze %1$s</string>
     <string name="accountsCustomApiFilePickerFailed">Okno wyboru pliku się nie otworzyło. Spróbuj ponownie.</string>
     <plurals name="accountsCustomApiFileRead">
-        <item quantity="one">Z tego pliku odczytano %1$s połączenie.</item>
         <item quantity="few">Z tego pliku odczytano %1$s połączenia.</item>
         <item quantity="many">Z tego pliku odczytano %1$s połączeń.</item>
+        <item quantity="one">Z tego pliku odczytano %1$s połączenie.</item>
         <item quantity="other">Z tego pliku odczytano %1$s połączenia.</item>
     </plurals>
     <string name="accountsCustomApiFileReadFailed">Infinitary nie zdołało odczytać tego pliku. Spróbuj ponownie.</string>
@@ -262,9 +263,9 @@
     <string name="accountsCustomApiLimits">Ten serwer nie podaje rozmiarów tego modelu. Wpisz liczbę tokenów kontekstu i wyjścia.</string>
     <string name="accountsCustomApiListFailed">Nie udało się odczytać twoich własnych połączeń.</string>
     <plurals name="accountsCustomApiListed">
-        <item quantity="one">Ten serwer podaje %1$s model. Wybierz te, których chcesz używać:</item>
         <item quantity="few">Ten serwer podaje %1$s modele. Wybierz te, których chcesz używać:</item>
         <item quantity="many">Ten serwer podaje %1$s modeli. Wybierz te, których chcesz używać:</item>
+        <item quantity="one">Ten serwer podaje %1$s model. Wybierz te, których chcesz używać:</item>
         <item quantity="other">Ten serwer podaje %1$s modelu. Wybierz te, których chcesz używać:</item>
     </plurals>
     <string name="accountsCustomApiListedNone">Ten serwer nie podaje żadnych modeli. Dodaj je ręcznie.</string>
@@ -335,9 +336,9 @@
     <string name="accountsCustomApiRefusedSaid">Serwer odrzucił żądanie. Jego odpowiedź: „%1$s”</string>
     <string name="accountsCustomApiRemoveCertificate">Usuń certyfikat</string>
     <plurals name="accountsCustomApiRemoveFailing">
-        <item quantity="one">Usuń model z błędem</item>
         <item quantity="few">Usuń %1$s modele z błędem</item>
         <item quantity="many">Usuń %1$s modeli z błędem</item>
+        <item quantity="one">Usuń model z błędem</item>
         <item quantity="other">Usuń %1$s modelu z błędem</item>
     </plurals>
     <string name="accountsCustomApiRemoveHeader">Usuń nagłówek</string>
@@ -355,16 +356,16 @@
     <string name="accountsCustomApiSaveFailed">Nie udało się zapisać tego połączenia.</string>
     <string name="accountsCustomApiSavePaused">Zapisz na pauzie, bez sprawdzania</string>
     <plurals name="accountsCustomApiSavePlanAll">
-        <item quantity="one">„Zapisz” sprawdzi %1$s model.</item>
         <item quantity="few">„Zapisz” sprawdzi wszystkie %1$s modele.</item>
         <item quantity="many">„Zapisz” sprawdzi wszystkie %1$s modeli.</item>
+        <item quantity="one">„Zapisz” sprawdzi %1$s model.</item>
         <item quantity="other">„Zapisz” sprawdzi %1$s modelu.</item>
     </plurals>
     <string name="accountsCustomApiSavePlanNone">„Zapisz” nie sprawdzi żadnego modelu. Zachowane sprawdzenia: %1$s.</string>
     <plurals name="accountsCustomApiSavePlanSome">
-        <item quantity="one">„Zapisz” sprawdzi %1$s model. Zachowane sprawdzenia: %2$s.</item>
         <item quantity="few">„Zapisz” sprawdzi %1$s modele. Zachowane sprawdzenia: %2$s.</item>
         <item quantity="many">„Zapisz” sprawdzi %1$s modeli. Zachowane sprawdzenia: %2$s.</item>
+        <item quantity="one">„Zapisz” sprawdzi %1$s model. Zachowane sprawdzenia: %2$s.</item>
         <item quantity="other">„Zapisz” sprawdzi %1$s modelu. Zachowane sprawdzenia: %2$s.</item>
     </plurals>
     <string name="accountsCustomApiSavedKeyKept">Zapisany klucz zachowany · wpisz, aby zastąpić</string>
@@ -404,7 +405,16 @@
     <string name="accountsCustomApiUseProfileSizes">Użyj tych rozmiarów</string>
     <string name="accountsCustomApiUseProfileSizesFor">Użyj tych rozmiarów dla modelu %1$s</string>
     <string name="accountsCustomApiUseTitle">Użyj połączenia %1$s %2$s</string>
+    <string name="accountsInstallClaude">Zainstaluj Claude Code</string>
+    <string name="accountsInstallCodex">Zainstaluj Codex CLI</string>
+    <string name="accountsInstallFailed">Infinitary nie może potwierdzić instalacji. Spróbuj ponownie.</string>
+    <string name="accountsInstalling">Instalowanie…</string>
+    <string name="accountsLocalNetworkOn">Komputer %1$s potrzebuje dostępu do sieci lokalnej. Zezwól na dostęp aplikacji Infinitary w Ustawieniach systemowych › Prywatność i ochrona › Sieć lokalna.</string>
+    <string name="accountsMacPromptFailed">Sprawdź prośbę na komputerze %1$s i spróbuj ponownie.</string>
+    <string name="accountsOpenScreenSharing">Otwórz Udostępnianie ekranu</string>
     <string name="accountsPanelPlace">Konto %1$s</string>
+    <string name="accountsPrivacyOn">macOS czeka na odpowiedź na komputerze %1$s. Zezwól tam na dostęp do danych innych aplikacji albo zatrzymaj to polecenie.</string>
+    <string name="accountsPrivacyStopped">Polecenie zatrzymano bez zezwalania na dostęp do danych innych aplikacji.</string>
     <string name="accountsQuotaOpenCodeGoNoPlan">OpenCode Go nie znalazło aktywnego planu Go dla tego klucza.</string>
     <string name="accountsSavedResetBusy">Infinitary już wykorzystuje zapisany reset na koncie %1$s. Poczekaj, aż skończy.</string>
     <string name="accountsSavedResetCodexStopped">Codex przestał odpowiadać, zanim cokolwiek wykorzystał, więc nie wykorzystano żadnego zapisanego resetu. Spróbuj ponownie.</string>
@@ -423,20 +433,21 @@
     <string name="accountsSavedResetUnclear">Codex nie podał, czy wykorzystano reset konta %1$s. Ponowna próba zapyta o ten sam reset i nigdy nie wykorzysta drugiego.</string>
     <string name="accountsSavedResetUnverified">Infinitary nie udało się potwierdzić, że Codex jest zalogowany na to samo konto ChatGPT co %1$s, więc nie wykorzystano żadnego resetu.</string>
     <plurals name="accountsSavedResetUsed">
-        <item quantity="one">Wykorzystano zapisany reset na koncie %1$s. Został na nim jeszcze %2$s.</item>
         <item quantity="few">Wykorzystano zapisany reset na koncie %1$s. Zostały na nim jeszcze %2$s.</item>
         <item quantity="many">Wykorzystano zapisany reset na koncie %1$s. Zostało na nim jeszcze %2$s.</item>
+        <item quantity="one">Wykorzystano zapisany reset na koncie %1$s. Został na nim jeszcze %2$s.</item>
         <item quantity="other">Wykorzystano zapisany reset na koncie %1$s. Zostało na nim jeszcze %2$s.</item>
     </plurals>
     <plurals name="accountsSavedResetUsedAuto">
-        <item quantity="one">Infinitary wykorzystało zapisany reset na koncie %1$s, aby czekająca praca mogła ruszyć dalej. Został na nim jeszcze %2$s.</item>
         <item quantity="few">Infinitary wykorzystało zapisany reset na koncie %1$s, aby czekająca praca mogła ruszyć dalej. Zostały na nim jeszcze %2$s.</item>
         <item quantity="many">Infinitary wykorzystało zapisany reset na koncie %1$s, aby czekająca praca mogła ruszyć dalej. Zostało na nim jeszcze %2$s.</item>
+        <item quantity="one">Infinitary wykorzystało zapisany reset na koncie %1$s, aby czekająca praca mogła ruszyć dalej. Został na nim jeszcze %2$s.</item>
         <item quantity="other">Infinitary wykorzystało zapisany reset na koncie %1$s, aby czekająca praca mogła ruszyć dalej. Zostało na nim jeszcze %2$s.</item>
     </plurals>
     <string name="accountsSavedResetUsedAutoChecking">Infinitary wykorzystało zapisany reset na koncie %1$s, aby czekająca praca mogła ruszyć dalej. Teraz ponownie sprawdza limit.</string>
     <string name="accountsSavedResetUsedChecking">Wykorzystano zapisany reset na koncie %1$s. Infinitary ponownie sprawdza jego limit.</string>
     <string name="accountsSignInNoAnswer">Dostawca %1$s nie odpowiedział w ciągu minuty, więc jego logowanie w ogóle się nie rozpoczęło. Spróbuj ponownie.</string>
+    <string name="accountsStopCommand">Zatrzymaj polecenie</string>
     <string name="accountsUseSavedResetsSignInFirst">Codex nie jest jeszcze zalogowany na konto %1$s, więc przełącznik „Samodzielnie używaj zapisanych resetów” pozostaje wyłączony. Włącz go w wierszu konta w Ustawieniach, aby zalogować Codex.</string>
     <string name="activityMadeAPicture">Utworzono obraz</string>
     <string name="activityMadePicture">Utworzono obraz: %1$s</string>
@@ -3477,6 +3488,7 @@
     <string name="knowledgePanelZoomOut">Pomniejsz</string>
     <string name="knowledgePanelZoomSaid">Powiększenie %1$s%%.</string>
     <string name="localYesAllow">Zezwól</string>
+    <string name="localYesAllowHelp">Zezwala oczekującemu komputerowi na dostęp, gdy potrzebna jest lokalna zgoda.</string>
     <string name="localYesAsksTo">Chce</string>
     <string name="localYesCliAllowed">Zezwolono: %1$s. Zgoda obowiązuje 8 godzin albo do chwili, gdy ją wycofasz; aktualizacja pyta za każdym razem od nowa.</string>
     <string name="localYesCliAsks">Urządzenie %2$s prosi tu o zgodę: %1$s. Uruchom allow, aby zezwolić, albo odpowiedz w oknie Infinitary.</string>

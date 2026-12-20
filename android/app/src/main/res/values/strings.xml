@@ -58,6 +58,7 @@
     <string name="accountsClaudeLoginUnreadable">Infinitary couldn\'t read the Claude login on %1$s, so it didn\'t start a new sign-in over it. Try again - if it keeps happening, quit Infinitary and open it from the Dock.</string>
     <string name="accountsClaudeLoginUnreadableReopen">Infinitary couldn\'t read the Claude login on %1$s, so it didn\'t start a new sign-in over it. Try again - if it keeps happening, quit Infinitary and open it again.</string>
     <string name="accountsClaudeNotThisAccount">That is a different Claude account from the one this subscription had. Sign in to the same account, or disconnect this subscription and add the other account.</string>
+    <string name="accountsClientReady">The client is ready.</string>
     <string name="accountsCodeStepCopyAndOpen">Copy code and open %1$s</string>
     <string name="accountsCodeStepEnter">Enter this code on %1$s:</string>
     <string name="accountsCodeStepWaiting">Waiting for %1$s...</string>
@@ -392,7 +393,16 @@
     <string name="accountsCustomApiUseProfileSizes">Use these sizes</string>
     <string name="accountsCustomApiUseProfileSizesFor">Use these sizes for %1$s</string>
     <string name="accountsCustomApiUseTitle">Use %1$s %2$s</string>
+    <string name="accountsInstallClaude">Install Claude Code</string>
+    <string name="accountsInstallCodex">Install Codex CLI</string>
+    <string name="accountsInstallFailed">Infinitary could not confirm the installation. Try again.</string>
+    <string name="accountsInstalling">Installing…</string>
+    <string name="accountsLocalNetworkOn">%1$s needs Local Network access. Allow Infinitary in System Settings › Privacy &amp; Security › Local Network.</string>
+    <string name="accountsMacPromptFailed">Check the question on %1$s and try again.</string>
+    <string name="accountsOpenScreenSharing">Open Screen Sharing</string>
     <string name="accountsPanelPlace">Account %1$s</string>
+    <string name="accountsPrivacyOn">macOS is waiting for you on %1$s. Allow access to other apps’ data there or stop this command.</string>
+    <string name="accountsPrivacyStopped">You stopped the command without granting access to other apps’ data.</string>
     <string name="accountsQuotaOpenCodeGoNoPlan">OpenCode Go found no active Go plan for this key.</string>
     <string name="accountsSavedResetBusy">Infinitary is already using a saved reset on %1$s. Wait for it to finish.</string>
     <string name="accountsSavedResetCodexStopped">Codex stopped answering before it used anything, so no saved reset was used. Try again.</string>
@@ -421,6 +431,7 @@
     <string name="accountsSavedResetUsedAutoChecking">Infinitary used a saved reset on %1$s so waiting work could continue. It is checking the allowance again.</string>
     <string name="accountsSavedResetUsedChecking">Used a saved reset on %1$s. Infinitary is checking its allowance again.</string>
     <string name="accountsSignInNoAnswer">%1$s didn\'t answer within a minute, so its sign-in never started. Try again.</string>
+    <string name="accountsStopCommand">Stop the command</string>
     <string name="accountsUseSavedResetsSignInFirst">Codex is not signed in to %1$s yet, so Use saved resets on their own stays off. Turn it on from the account\'s row in Settings to sign Codex in.</string>
     <string name="activityMadeAPicture">Made a picture</string>
     <string name="activityMadePicture">Made a picture: %1$s</string>
@@ -3247,6 +3258,7 @@
     <string name="knowledgePanelZoomOut">Zoom out</string>
     <string name="knowledgePanelZoomSaid">Zoom %1$s%%.</string>
     <string name="localYesAllow">Allow</string>
+    <string name="localYesAllowHelp">Allows a waiting computer when local approval is required.</string>
     <string name="localYesAsksTo">Asks to</string>
     <string name="localYesCliAllowed">Allowed %1$s. A yes lasts 8 hours, or until you end it; an update asks again each time.</string>
     <string name="localYesCliAsks">%2$s asks for a yes here: %1$s. Run allow to let it, or answer in Infinitary’s window.</string>

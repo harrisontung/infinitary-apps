@@ -55,6 +55,7 @@
   "accountsClaudeLoginUnreadable": "Infinitary は {here} の Claude のログインを読み取れなかったため、その上に新しいサインインを始めませんでした。もう一度お試しください。繰り返し起きる場合は、Infinitary を終了して Dock から開いてください。",
   "accountsClaudeLoginUnreadableReopen": "Infinitary は {here} の Claude のログインを読み取れなかったため、その上に新しいサインインを始めませんでした。もう一度お試しください。繰り返し起きる場合は、Infinitary を終了してもう一度開いてください。",
   "accountsClaudeNotThisAccount": "このサブスクリプションのものとは別の Claude アカウントです。同じアカウントにサインインするか、このサブスクリプションの接続を解除してもう一方のアカウントを追加してください。",
+  "accountsClientReady": "クライアントを使用できます。",
   "accountsCodeStepCopyAndOpen": "コードをコピーして {site} を開く",
   "accountsCodeStepEnter": "{site} でこのコードを入力してください：",
   "accountsCodeStepWaiting": "{site} を待っています...",
@@ -93,8 +94,8 @@
   "accountsCustomApiAddByHand": "+ 手動で追加",
   "accountsCustomApiAddHeader": "ヘッダーを追加",
   "accountsCustomApiAddShown": {
-    "plural": "count",
-    "other": "表示中の{count}個を追加"
+    "other": "表示中の{count}個を追加",
+    "plural": "count"
   },
   "accountsCustomApiAddTitle": "カスタム API を追加",
   "accountsCustomApiAddTitleOn": "カスタム API を{on}追加",
@@ -206,8 +207,8 @@
   "accountsCustomApiFilePathOn": "{computer} 上のファイルのフルパス",
   "accountsCustomApiFilePickerFailed": "ファイル選択が開きませんでした。もう一度お試しください。",
   "accountsCustomApiFileRead": {
-    "plural": "count",
-    "other": "このファイルから {count} 件の接続を読み込みました。"
+    "other": "このファイルから {count} 件の接続を読み込みました。",
+    "plural": "count"
   },
   "accountsCustomApiFileReadFailed": "Infinitary はそのファイルを読み込めませんでした。もう一度お試しください。",
   "accountsCustomApiFileReadThis": "このファイルを読み込む",
@@ -255,8 +256,8 @@
   "accountsCustomApiLimits": "このサーバーはこのモデルのサイズを公開していません。コンテキストと出力のトークン数を入力してください。",
   "accountsCustomApiListFailed": "カスタム接続を読み取れませんでした。",
   "accountsCustomApiListed": {
-    "plural": "count",
-    "other": "このサーバーには{count}個のモデルがあります。使いたいモデルを選んでください："
+    "other": "このサーバーには{count}個のモデルがあります。使いたいモデルを選んでください：",
+    "plural": "count"
   },
   "accountsCustomApiListedNone": "このサーバーにはモデルがありません。手動で追加してください。",
   "accountsCustomApiMalformed": "{model} から Infinitary が読み取れない返信が届きました。",
@@ -326,8 +327,8 @@
   "accountsCustomApiRefusedSaid": "サーバーがリクエストを拒否しました。理由:「{reason}」",
   "accountsCustomApiRemoveCertificate": "証明書を削除",
   "accountsCustomApiRemoveFailing": {
-    "plural": "count",
-    "other": "通らなかった{count}個のモデルを削除"
+    "other": "通らなかった{count}個のモデルを削除",
+    "plural": "count"
   },
   "accountsCustomApiRemoveHeader": "ヘッダーを削除",
   "accountsCustomApiRemoveModel": "{name} を削除",
@@ -344,13 +345,13 @@
   "accountsCustomApiSaveFailed": "この接続を保存できませんでした。",
   "accountsCustomApiSavePaused": "チェックせずに一時停止で保存",
   "accountsCustomApiSavePlanAll": {
-    "plural": "count",
-    "other": "「保存」で{count}個すべてのモデルをチェックします。"
+    "other": "「保存」で{count}個すべてのモデルをチェックします。",
+    "plural": "count"
   },
   "accountsCustomApiSavePlanNone": "「保存」ではどのモデルもチェックしません。残るチェック：{kept}。",
   "accountsCustomApiSavePlanSome": {
-    "plural": "count",
-    "other": "「保存」で{count}個のモデルをチェックします。残るチェック：{kept}。"
+    "other": "「保存」で{count}個のモデルをチェックします。残るチェック：{kept}。",
+    "plural": "count"
   },
   "accountsCustomApiSavedKeyKept": "保存したキーを保持 · 入力すると置き換え",
   "accountsCustomApiSavedReasoning": "保存済みの推論設定",
@@ -389,7 +390,16 @@
   "accountsCustomApiUseProfileSizes": "このサイズを使う",
   "accountsCustomApiUseProfileSizesFor": "{name} にこのサイズを使う",
   "accountsCustomApiUseTitle": "{name} を{on}使う",
+  "accountsInstallClaude": "Claude Code をインストール",
+  "accountsInstallCodex": "Codex CLI をインストール",
+  "accountsInstallFailed": "Infinitary はインストールを確認できませんでした。もう一度お試しください。",
+  "accountsInstalling": "インストール中…",
+  "accountsLocalNetworkOn": "{computer} でローカルネットワークへのアクセスが必要です。「システム設定」›「プライバシーとセキュリティ」›「ローカルネットワーク」で Infinitary を許可してください。",
+  "accountsMacPromptFailed": "{computer} の確認画面を見て、もう一度お試しください。",
+  "accountsOpenScreenSharing": "画面共有を開く",
   "accountsPanelPlace": "アカウント {number}",
+  "accountsPrivacyOn": "{computer} で macOS が回答を待っています。そこでほかのアプリのデータへのアクセスを許可するか、このコマンドを停止してください。",
+  "accountsPrivacyStopped": "ほかのアプリのデータへのアクセスを許可せずにコマンドを停止しました。",
   "accountsQuotaOpenCodeGoNoPlan": "OpenCode Go で、このキーに有効な Go プランが見つかりませんでした。",
   "accountsSavedResetBusy": "Infinitary はすでに {account} で保存済みのリセットを使っています。終わるまでお待ちください。",
   "accountsSavedResetCodexStopped": "Codex が何かを使う前に応答しなくなったため、保存済みのリセットは使われていません。もう一度お試しください。",
@@ -408,15 +418,16 @@
   "accountsSavedResetUnclear": "{account} のリセットが使われたかどうか、Codex から返事がありませんでした。もう一度試すと同じリセットについて確認し、2 回分目を使うことはありません。",
   "accountsSavedResetUnverified": "Codex が {account} と同じ ChatGPT アカウントにサインインしていることを Infinitary が確認できなかったため、リセットは使っていません。",
   "accountsSavedResetUsed": {
-    "plural": "count",
-    "other": "{account} の保存済みのリセットを使いました。残りは {count} 回分です。"
+    "other": "{account} の保存済みのリセットを使いました。残りは {count} 回分です。",
+    "plural": "count"
   },
   "accountsSavedResetUsedAuto": {
-    "plural": "count",
-    "other": "待っている作業を続けるため、Infinitary が {account} の保存済みのリセットを使いました。残りは {count} 回分です。"
+    "other": "待っている作業を続けるため、Infinitary が {account} の保存済みのリセットを使いました。残りは {count} 回分です。",
+    "plural": "count"
   },
   "accountsSavedResetUsedAutoChecking": "待っている作業を続けるため、Infinitary が {account} の保存済みのリセットを使いました。利用枠を読み取り直しています。",
   "accountsSavedResetUsedChecking": "{account} の保存済みのリセットを使いました。Infinitary が利用枠を読み取り直しています。",
   "accountsSignInNoAnswer": "{name} が 1 分以内に応答しなかったため、サインインは始まりませんでした。もう一度お試しください。",
+  "accountsStopCommand": "コマンドを停止",
   "accountsUseSavedResetsSignInFirst": "Codex はまだ {account} にサインインしていないため、「保存済みのリセットを自動で使う」はオフのままです。設定でこのアカウントの行からオンにすると、Codex がサインインします。"
 }

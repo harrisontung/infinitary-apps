@@ -55,6 +55,7 @@
   "accountsClaudeLoginUnreadable": "O Infinitary não conseguiu ler o login do Claude em {here}, então não iniciou um novo login por cima dele. Tente de novo; se continuar acontecendo, encerre o Infinitary e abra-o pelo Dock.",
   "accountsClaudeLoginUnreadableReopen": "O Infinitary não conseguiu ler o login do Claude em {here}, então não iniciou um novo login por cima dele. Tente de novo; se continuar acontecendo, encerre o Infinitary e abra-o novamente.",
   "accountsClaudeNotThisAccount": "Essa não é a conta do Claude que esta assinatura tinha. Entre na mesma conta, ou desconecte esta assinatura e adicione a outra conta.",
+  "accountsClientReady": "O cliente está pronto.",
   "accountsCodeStepCopyAndOpen": "Copiar código e abrir {site}",
   "accountsCodeStepEnter": "Digite este código no {site}:",
   "accountsCodeStepWaiting": "Esperando {site}...",
@@ -93,10 +94,10 @@
   "accountsCustomApiAddByHand": "+ Adicionar manualmente",
   "accountsCustomApiAddHeader": "Adicionar cabeçalho",
   "accountsCustomApiAddShown": {
-    "plural": "count",
-    "one": "Adicionar {count} exibido",
     "many": "Adicionar {count} exibidos",
-    "other": "Adicionar {count} exibidos"
+    "one": "Adicionar {count} exibido",
+    "other": "Adicionar {count} exibidos",
+    "plural": "count"
   },
   "accountsCustomApiAddTitle": "Adicionar uma API personalizada",
   "accountsCustomApiAddTitleOn": "Adicionar uma API personalizada {on}",
@@ -208,10 +209,10 @@
   "accountsCustomApiFilePathOn": "O caminho completo do arquivo em {computer}",
   "accountsCustomApiFilePickerFailed": "O seletor de arquivos não abriu. Tente de novo.",
   "accountsCustomApiFileRead": {
-    "plural": "count",
-    "one": "{count} conexão lida deste arquivo.",
     "many": "{count} conexões lidas deste arquivo.",
-    "other": "{count} conexões lidas deste arquivo."
+    "one": "{count} conexão lida deste arquivo.",
+    "other": "{count} conexões lidas deste arquivo.",
+    "plural": "count"
   },
   "accountsCustomApiFileReadFailed": "O Infinitary não conseguiu ler esse arquivo. Tente de novo.",
   "accountsCustomApiFileReadThis": "Ler este arquivo",
@@ -259,10 +260,10 @@
   "accountsCustomApiLimits": "Este servidor não informa os tamanhos deste modelo. Digite os tokens de contexto e de saída dele.",
   "accountsCustomApiListFailed": "Não foi possível ler suas conexões personalizadas.",
   "accountsCustomApiListed": {
-    "plural": "count",
-    "one": "Este servidor lista {count} modelo. Escolha os que você quer usar:",
     "many": "Este servidor lista {count} modelos. Escolha os que você quer usar:",
-    "other": "Este servidor lista {count} modelos. Escolha os que você quer usar:"
+    "one": "Este servidor lista {count} modelo. Escolha os que você quer usar:",
+    "other": "Este servidor lista {count} modelos. Escolha os que você quer usar:",
+    "plural": "count"
   },
   "accountsCustomApiListedNone": "Este servidor não lista nenhum modelo. Adicione-os manualmente.",
   "accountsCustomApiMalformed": "{model} enviou uma resposta que o Infinitary não conseguiu ler.",
@@ -332,10 +333,10 @@
   "accountsCustomApiRefusedSaid": "O servidor recusou a solicitação. Ele disse: “{reason}”",
   "accountsCustomApiRemoveCertificate": "Remover certificado",
   "accountsCustomApiRemoveFailing": {
-    "plural": "count",
-    "one": "Remover o modelo que falhou",
     "many": "Remover os {count} modelos que falharam",
-    "other": "Remover os {count} modelos que falharam"
+    "one": "Remover o modelo que falhou",
+    "other": "Remover os {count} modelos que falharam",
+    "plural": "count"
   },
   "accountsCustomApiRemoveHeader": "Remover cabeçalho",
   "accountsCustomApiRemoveModel": "Remover {name}",
@@ -352,17 +353,17 @@
   "accountsCustomApiSaveFailed": "Não foi possível salvar esta conexão.",
   "accountsCustomApiSavePaused": "Salvar pausada sem verificar",
   "accountsCustomApiSavePlanAll": {
-    "plural": "count",
-    "one": "Salvar verifica {count} modelo.",
     "many": "Salvar verifica todos os {count} modelos.",
-    "other": "Salvar verifica todos os {count} modelos."
+    "one": "Salvar verifica {count} modelo.",
+    "other": "Salvar verifica todos os {count} modelos.",
+    "plural": "count"
   },
   "accountsCustomApiSavePlanNone": "Salvar não verifica nenhum modelo. Verificações mantidas: {kept}.",
   "accountsCustomApiSavePlanSome": {
-    "plural": "count",
-    "one": "Salvar verifica {count} modelo. Verificações mantidas: {kept}.",
     "many": "Salvar verifica {count} modelos. Verificações mantidas: {kept}.",
-    "other": "Salvar verifica {count} modelos. Verificações mantidas: {kept}."
+    "one": "Salvar verifica {count} modelo. Verificações mantidas: {kept}.",
+    "other": "Salvar verifica {count} modelos. Verificações mantidas: {kept}.",
+    "plural": "count"
   },
   "accountsCustomApiSavedKeyKept": "Chave salva mantida · digite para substituir",
   "accountsCustomApiSavedReasoning": "Configuração de raciocínio salva",
@@ -401,7 +402,16 @@
   "accountsCustomApiUseProfileSizes": "Usar estes tamanhos",
   "accountsCustomApiUseProfileSizesFor": "Usar estes tamanhos para {name}",
   "accountsCustomApiUseTitle": "Usar {name} {on}",
+  "accountsInstallClaude": "Instalar Claude Code",
+  "accountsInstallCodex": "Instalar Codex CLI",
+  "accountsInstallFailed": "O Infinitary não conseguiu confirmar a instalação. Tente de novo.",
+  "accountsInstalling": "Instalando…",
+  "accountsLocalNetworkOn": "{computer} precisa acessar a rede local. Permita o acesso do Infinitary em Ajustes do Sistema › Privacidade e Segurança › Rede Local.",
+  "accountsMacPromptFailed": "Confira a solicitação em {computer} e tente de novo.",
+  "accountsOpenScreenSharing": "Abrir Compartilhamento de Tela",
   "accountsPanelPlace": "Conta {number}",
+  "accountsPrivacyOn": "O macOS espera sua resposta em {computer}. Permita lá o acesso aos dados de outros apps ou pare este comando.",
+  "accountsPrivacyStopped": "Você parou o comando sem permitir o acesso aos dados de outros apps.",
   "accountsQuotaOpenCodeGoNoPlan": "O OpenCode Go não encontrou um plano Go ativo para esta chave.",
   "accountsSavedResetBusy": "O Infinitary já está usando uma redefinição salva em {account}. Espere terminar.",
   "accountsSavedResetCodexStopped": "O Codex parou de responder antes de usar qualquer coisa, então nenhuma redefinição salva foi usada. Tente de novo.",
@@ -420,19 +430,20 @@
   "accountsSavedResetUnclear": "O Codex não disse se uma redefinição de {account} foi usada. Tentar de novo pergunta pela mesma redefinição e nunca usa uma segunda.",
   "accountsSavedResetUnverified": "O Infinitary não conseguiu confirmar que o Codex fez login na mesma conta do ChatGPT que {account}, então nenhuma redefinição foi usada.",
   "accountsSavedResetUsed": {
-    "plural": "count",
-    "one": "Uma redefinição salva de {account} foi usada. Resta {count}.",
     "many": "Uma redefinição salva de {account} foi usada. Restam {count}.",
-    "other": "Uma redefinição salva de {account} foi usada. Restam {count}."
+    "one": "Uma redefinição salva de {account} foi usada. Resta {count}.",
+    "other": "Uma redefinição salva de {account} foi usada. Restam {count}.",
+    "plural": "count"
   },
   "accountsSavedResetUsedAuto": {
-    "plural": "count",
-    "one": "O Infinitary usou uma redefinição salva de {account} para o trabalho em espera continuar. Resta {count}.",
     "many": "O Infinitary usou uma redefinição salva de {account} para o trabalho em espera continuar. Restam {count}.",
-    "other": "O Infinitary usou uma redefinição salva de {account} para o trabalho em espera continuar. Restam {count}."
+    "one": "O Infinitary usou uma redefinição salva de {account} para o trabalho em espera continuar. Resta {count}.",
+    "other": "O Infinitary usou uma redefinição salva de {account} para o trabalho em espera continuar. Restam {count}.",
+    "plural": "count"
   },
   "accountsSavedResetUsedAutoChecking": "O Infinitary usou uma redefinição salva de {account} para o trabalho em espera continuar. Ele está lendo a franquia de novo.",
   "accountsSavedResetUsedChecking": "Uma redefinição salva de {account} foi usada. O Infinitary está lendo a franquia de novo.",
   "accountsSignInNoAnswer": "{name} não respondeu em um minuto, então o login nem começou. Tente de novo.",
+  "accountsStopCommand": "Parar o comando",
   "accountsUseSavedResetsSignInFirst": "O Codex ainda não fez login em {account}, então “Usar redefinições salvas por conta própria” continua desligado. Ligue na linha da conta nas configurações para fazer login no Codex."
 }

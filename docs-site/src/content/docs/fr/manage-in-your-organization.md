@@ -132,6 +132,7 @@ Sur un ordinateur dont la propre stratégie le met à `true`, aucun autre appare
 - une fenêtre sur un autre ordinateur, ou un téléphone ou une tablette, qui pilote le second qui y vit.
 
 La personne répond dans la fenêtre d’Infinitary sur cet ordinateur, dans une notification du système avec **Autoriser** et **Pas maintenant**, ou, sur un ordinateur sans écran, avec `work allow` et `work end` dans un terminal.
+Pour autoriser une fenêtre ou un téléphone à contrôler un second sans écran, exécutez `infinitary allow` dans un terminal sur l’ordinateur du second.
 Un programme lancé par l’équipage ne peut pas répondre.
 Un accord nomme l’appareil qui l’a demandé et dure 8 heures, sauf si la personne y met fin plus tôt dans les Réglages ou avec `work end`.
 Une mise à jour demande à chaque fois, en nommant la version présente et celle qu’elle deviendrait.

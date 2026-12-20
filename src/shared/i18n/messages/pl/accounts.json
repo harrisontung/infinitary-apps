@@ -55,6 +55,7 @@
   "accountsClaudeLoginUnreadable": "Infinitary nie mogło odczytać logowania Claude na {here}, więc nie rozpoczęło nowego logowania w jego miejsce. Spróbuj ponownie – jeśli to się powtarza, zakończ Infinitary i otwórz je z Docka.",
   "accountsClaudeLoginUnreadableReopen": "Infinitary nie mogło odczytać logowania Claude na {here}, więc nie rozpoczęło nowego logowania w jego miejsce. Spróbuj ponownie – jeśli to się powtarza, zakończ Infinitary i otwórz je ponownie.",
   "accountsClaudeNotThisAccount": "To inne konto Claude niż to, które miała ta subskrypcja. Zaloguj się na to samo konto albo odłącz tę subskrypcję i dodaj drugie konto.",
+  "accountsClientReady": "Klient jest gotowy.",
   "accountsCodeStepCopyAndOpen": "Skopiuj kod i otwórz {site}",
   "accountsCodeStepEnter": "Wpisz ten kod na stronie {site}:",
   "accountsCodeStepWaiting": "Oczekiwanie na {site}...",
@@ -93,11 +94,11 @@
   "accountsCustomApiAddByHand": "+ Dodaj ręcznie",
   "accountsCustomApiAddHeader": "Dodaj nagłówek",
   "accountsCustomApiAddShown": {
-    "plural": "count",
-    "one": "Dodaj {count} widoczny",
     "few": "Dodaj {count} widoczne",
     "many": "Dodaj {count} widocznych",
-    "other": "Dodaj {count} widocznego"
+    "one": "Dodaj {count} widoczny",
+    "other": "Dodaj {count} widocznego",
+    "plural": "count"
   },
   "accountsCustomApiAddTitle": "Dodaj własne API",
   "accountsCustomApiAddTitleOn": "Dodaj własne API {on}",
@@ -209,11 +210,11 @@
   "accountsCustomApiFilePathOn": "Pełna ścieżka pliku na komputerze {computer}",
   "accountsCustomApiFilePickerFailed": "Okno wyboru pliku się nie otworzyło. Spróbuj ponownie.",
   "accountsCustomApiFileRead": {
-    "plural": "count",
-    "one": "Z tego pliku odczytano {count} połączenie.",
     "few": "Z tego pliku odczytano {count} połączenia.",
     "many": "Z tego pliku odczytano {count} połączeń.",
-    "other": "Z tego pliku odczytano {count} połączenia."
+    "one": "Z tego pliku odczytano {count} połączenie.",
+    "other": "Z tego pliku odczytano {count} połączenia.",
+    "plural": "count"
   },
   "accountsCustomApiFileReadFailed": "Infinitary nie zdołało odczytać tego pliku. Spróbuj ponownie.",
   "accountsCustomApiFileReadThis": "Odczytaj ten plik",
@@ -261,11 +262,11 @@
   "accountsCustomApiLimits": "Ten serwer nie podaje rozmiarów tego modelu. Wpisz liczbę tokenów kontekstu i wyjścia.",
   "accountsCustomApiListFailed": "Nie udało się odczytać twoich własnych połączeń.",
   "accountsCustomApiListed": {
-    "plural": "count",
-    "one": "Ten serwer podaje {count} model. Wybierz te, których chcesz używać:",
     "few": "Ten serwer podaje {count} modele. Wybierz te, których chcesz używać:",
     "many": "Ten serwer podaje {count} modeli. Wybierz te, których chcesz używać:",
-    "other": "Ten serwer podaje {count} modelu. Wybierz te, których chcesz używać:"
+    "one": "Ten serwer podaje {count} model. Wybierz te, których chcesz używać:",
+    "other": "Ten serwer podaje {count} modelu. Wybierz te, których chcesz używać:",
+    "plural": "count"
   },
   "accountsCustomApiListedNone": "Ten serwer nie podaje żadnych modeli. Dodaj je ręcznie.",
   "accountsCustomApiMalformed": "Model {model} wysłał odpowiedź, której Infinitary nie zdołało odczytać.",
@@ -335,11 +336,11 @@
   "accountsCustomApiRefusedSaid": "Serwer odrzucił żądanie. Jego odpowiedź: „{reason}”",
   "accountsCustomApiRemoveCertificate": "Usuń certyfikat",
   "accountsCustomApiRemoveFailing": {
-    "plural": "count",
-    "one": "Usuń model z błędem",
     "few": "Usuń {count} modele z błędem",
     "many": "Usuń {count} modeli z błędem",
-    "other": "Usuń {count} modelu z błędem"
+    "one": "Usuń model z błędem",
+    "other": "Usuń {count} modelu z błędem",
+    "plural": "count"
   },
   "accountsCustomApiRemoveHeader": "Usuń nagłówek",
   "accountsCustomApiRemoveModel": "Usuń model {name}",
@@ -356,19 +357,19 @@
   "accountsCustomApiSaveFailed": "Nie udało się zapisać tego połączenia.",
   "accountsCustomApiSavePaused": "Zapisz na pauzie, bez sprawdzania",
   "accountsCustomApiSavePlanAll": {
-    "plural": "count",
-    "one": "„Zapisz” sprawdzi {count} model.",
     "few": "„Zapisz” sprawdzi wszystkie {count} modele.",
     "many": "„Zapisz” sprawdzi wszystkie {count} modeli.",
-    "other": "„Zapisz” sprawdzi {count} modelu."
+    "one": "„Zapisz” sprawdzi {count} model.",
+    "other": "„Zapisz” sprawdzi {count} modelu.",
+    "plural": "count"
   },
   "accountsCustomApiSavePlanNone": "„Zapisz” nie sprawdzi żadnego modelu. Zachowane sprawdzenia: {kept}.",
   "accountsCustomApiSavePlanSome": {
-    "plural": "count",
-    "one": "„Zapisz” sprawdzi {count} model. Zachowane sprawdzenia: {kept}.",
     "few": "„Zapisz” sprawdzi {count} modele. Zachowane sprawdzenia: {kept}.",
     "many": "„Zapisz” sprawdzi {count} modeli. Zachowane sprawdzenia: {kept}.",
-    "other": "„Zapisz” sprawdzi {count} modelu. Zachowane sprawdzenia: {kept}."
+    "one": "„Zapisz” sprawdzi {count} model. Zachowane sprawdzenia: {kept}.",
+    "other": "„Zapisz” sprawdzi {count} modelu. Zachowane sprawdzenia: {kept}.",
+    "plural": "count"
   },
   "accountsCustomApiSavedKeyKept": "Zapisany klucz zachowany · wpisz, aby zastąpić",
   "accountsCustomApiSavedReasoning": "Zapisane ustawienie rozumowania",
@@ -407,7 +408,16 @@
   "accountsCustomApiUseProfileSizes": "Użyj tych rozmiarów",
   "accountsCustomApiUseProfileSizesFor": "Użyj tych rozmiarów dla modelu {name}",
   "accountsCustomApiUseTitle": "Użyj połączenia {name} {on}",
+  "accountsInstallClaude": "Zainstaluj Claude Code",
+  "accountsInstallCodex": "Zainstaluj Codex CLI",
+  "accountsInstallFailed": "Infinitary nie może potwierdzić instalacji. Spróbuj ponownie.",
+  "accountsInstalling": "Instalowanie…",
+  "accountsLocalNetworkOn": "Komputer {computer} potrzebuje dostępu do sieci lokalnej. Zezwól na dostęp aplikacji Infinitary w Ustawieniach systemowych › Prywatność i ochrona › Sieć lokalna.",
+  "accountsMacPromptFailed": "Sprawdź prośbę na komputerze {computer} i spróbuj ponownie.",
+  "accountsOpenScreenSharing": "Otwórz Udostępnianie ekranu",
   "accountsPanelPlace": "Konto {number}",
+  "accountsPrivacyOn": "macOS czeka na odpowiedź na komputerze {computer}. Zezwól tam na dostęp do danych innych aplikacji albo zatrzymaj to polecenie.",
+  "accountsPrivacyStopped": "Polecenie zatrzymano bez zezwalania na dostęp do danych innych aplikacji.",
   "accountsQuotaOpenCodeGoNoPlan": "OpenCode Go nie znalazło aktywnego planu Go dla tego klucza.",
   "accountsSavedResetBusy": "Infinitary już wykorzystuje zapisany reset na koncie {account}. Poczekaj, aż skończy.",
   "accountsSavedResetCodexStopped": "Codex przestał odpowiadać, zanim cokolwiek wykorzystał, więc nie wykorzystano żadnego zapisanego resetu. Spróbuj ponownie.",
@@ -426,21 +436,22 @@
   "accountsSavedResetUnclear": "Codex nie podał, czy wykorzystano reset konta {account}. Ponowna próba zapyta o ten sam reset i nigdy nie wykorzysta drugiego.",
   "accountsSavedResetUnverified": "Infinitary nie udało się potwierdzić, że Codex jest zalogowany na to samo konto ChatGPT co {account}, więc nie wykorzystano żadnego resetu.",
   "accountsSavedResetUsed": {
-    "plural": "count",
-    "one": "Wykorzystano zapisany reset na koncie {account}. Został na nim jeszcze {count}.",
     "few": "Wykorzystano zapisany reset na koncie {account}. Zostały na nim jeszcze {count}.",
     "many": "Wykorzystano zapisany reset na koncie {account}. Zostało na nim jeszcze {count}.",
-    "other": "Wykorzystano zapisany reset na koncie {account}. Zostało na nim jeszcze {count}."
+    "one": "Wykorzystano zapisany reset na koncie {account}. Został na nim jeszcze {count}.",
+    "other": "Wykorzystano zapisany reset na koncie {account}. Zostało na nim jeszcze {count}.",
+    "plural": "count"
   },
   "accountsSavedResetUsedAuto": {
-    "plural": "count",
-    "one": "Infinitary wykorzystało zapisany reset na koncie {account}, aby czekająca praca mogła ruszyć dalej. Został na nim jeszcze {count}.",
     "few": "Infinitary wykorzystało zapisany reset na koncie {account}, aby czekająca praca mogła ruszyć dalej. Zostały na nim jeszcze {count}.",
     "many": "Infinitary wykorzystało zapisany reset na koncie {account}, aby czekająca praca mogła ruszyć dalej. Zostało na nim jeszcze {count}.",
-    "other": "Infinitary wykorzystało zapisany reset na koncie {account}, aby czekająca praca mogła ruszyć dalej. Zostało na nim jeszcze {count}."
+    "one": "Infinitary wykorzystało zapisany reset na koncie {account}, aby czekająca praca mogła ruszyć dalej. Został na nim jeszcze {count}.",
+    "other": "Infinitary wykorzystało zapisany reset na koncie {account}, aby czekająca praca mogła ruszyć dalej. Zostało na nim jeszcze {count}.",
+    "plural": "count"
   },
   "accountsSavedResetUsedAutoChecking": "Infinitary wykorzystało zapisany reset na koncie {account}, aby czekająca praca mogła ruszyć dalej. Teraz ponownie sprawdza limit.",
   "accountsSavedResetUsedChecking": "Wykorzystano zapisany reset na koncie {account}. Infinitary ponownie sprawdza jego limit.",
   "accountsSignInNoAnswer": "Dostawca {name} nie odpowiedział w ciągu minuty, więc jego logowanie w ogóle się nie rozpoczęło. Spróbuj ponownie.",
+  "accountsStopCommand": "Zatrzymaj polecenie",
   "accountsUseSavedResetsSignInFirst": "Codex nie jest jeszcze zalogowany na konto {account}, więc przełącznik „Samodzielnie używaj zapisanych resetów” pozostaje wyłączony. Włącz go w wierszu konta w Ustawieniach, aby zalogować Codex."
 }

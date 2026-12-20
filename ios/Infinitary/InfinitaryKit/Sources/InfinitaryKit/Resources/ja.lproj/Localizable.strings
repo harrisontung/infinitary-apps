@@ -55,6 +55,7 @@
 "accountsClaudeLoginUnreadable" = "Infinitary は %1$@ の Claude のログインを読み取れなかったため、その上に新しいサインインを始めませんでした。もう一度お試しください。繰り返し起きる場合は、Infinitary を終了して Dock から開いてください。";
 "accountsClaudeLoginUnreadableReopen" = "Infinitary は %1$@ の Claude のログインを読み取れなかったため、その上に新しいサインインを始めませんでした。もう一度お試しください。繰り返し起きる場合は、Infinitary を終了してもう一度開いてください。";
 "accountsClaudeNotThisAccount" = "このサブスクリプションのものとは別の Claude アカウントです。同じアカウントにサインインするか、このサブスクリプションの接続を解除してもう一方のアカウントを追加してください。";
+"accountsClientReady" = "クライアントを使用できます。";
 "accountsCodeStepCopyAndOpen" = "コードをコピーして %1$@ を開く";
 "accountsCodeStepEnter" = "%1$@ でこのコードを入力してください：";
 "accountsCodeStepWaiting" = "%1$@ を待っています...";
@@ -365,7 +366,16 @@
 "accountsCustomApiUseProfileSizes" = "このサイズを使う";
 "accountsCustomApiUseProfileSizesFor" = "%1$@ にこのサイズを使う";
 "accountsCustomApiUseTitle" = "%1$@ を%2$@使う";
+"accountsInstallClaude" = "Claude Code をインストール";
+"accountsInstallCodex" = "Codex CLI をインストール";
+"accountsInstallFailed" = "Infinitary はインストールを確認できませんでした。もう一度お試しください。";
+"accountsInstalling" = "インストール中…";
+"accountsLocalNetworkOn" = "%1$@ でローカルネットワークへのアクセスが必要です。「システム設定」›「プライバシーとセキュリティ」›「ローカルネットワーク」で Infinitary を許可してください。";
+"accountsMacPromptFailed" = "%1$@ の確認画面を見て、もう一度お試しください。";
+"accountsOpenScreenSharing" = "画面共有を開く";
 "accountsPanelPlace" = "アカウント %1$@";
+"accountsPrivacyOn" = "%1$@ で macOS が回答を待っています。そこでほかのアプリのデータへのアクセスを許可するか、このコマンドを停止してください。";
+"accountsPrivacyStopped" = "ほかのアプリのデータへのアクセスを許可せずにコマンドを停止しました。";
 "accountsQuotaOpenCodeGoNoPlan" = "OpenCode Go で、このキーに有効な Go プランが見つかりませんでした。";
 "accountsSavedResetBusy" = "Infinitary はすでに %1$@ で保存済みのリセットを使っています。終わるまでお待ちください。";
 "accountsSavedResetCodexStopped" = "Codex が何かを使う前に応答しなくなったため、保存済みのリセットは使われていません。もう一度お試しください。";
@@ -386,6 +396,7 @@
 "accountsSavedResetUsedAutoChecking" = "待っている作業を続けるため、Infinitary が %1$@ の保存済みのリセットを使いました。利用枠を読み取り直しています。";
 "accountsSavedResetUsedChecking" = "%1$@ の保存済みのリセットを使いました。Infinitary が利用枠を読み取り直しています。";
 "accountsSignInNoAnswer" = "%1$@ が 1 分以内に応答しなかったため、サインインは始まりませんでした。もう一度お試しください。";
+"accountsStopCommand" = "コマンドを停止";
 "accountsUseSavedResetsSignInFirst" = "Codex はまだ %1$@ にサインインしていないため、「保存済みのリセットを自動で使う」はオフのままです。設定でこのアカウントの行からオンにすると、Codex がサインインします。";
 "activityMadeAPicture" = "画像を作成";
 "activityMadePicture" = "画像を作成：%1$@";
@@ -2784,6 +2795,7 @@
 "knowledgePanelZoomOut" = "縮小";
 "knowledgePanelZoomSaid" = "ズーム %1$@%%。";
 "localYesAllow" = "許可";
+"localYesAllowHelp" = "ローカルでの承認が必要な場合に、待機中のコンピュータを許可します。";
 "localYesAsksTo" = "依頼内容";
 "localYesCliAllowed" = "%1$@ を許可しました。許可は 8 時間、または終了するまで続きます。アップデートは毎回あらためて確認します。";
 "localYesCliAsks" = "%2$@ がここで許可を求めています：%1$@。許可するには allow を実行するか、Infinitary のウインドウで答えてください。";

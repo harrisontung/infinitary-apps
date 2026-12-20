@@ -71,6 +71,10 @@ export const ACTION_EXCEPTIONS: Partial<Record<CoreInvokeChannel, ActionExceptio
     "credential",
     "The captain's ticks on a bring card the app drew, sent with its one-time pass; it carries no value and is never a first mate operation",
   ],
+  "inf:auth:install-client": [
+    "consent",
+    "Only the person's own Install on the named computer starts its vendor installer",
+  ],
   "inf:accounts:allowance-reader": [
     "consent",
     "Sets the command Infinitary runs every five minutes; only the person's own Save after seeing the whole command sets it, and the first mate may only open the sheet",
@@ -358,6 +362,10 @@ export const ACTION_EXCEPTIONS: Partial<Record<CoreInvokeChannel, ActionExceptio
   ],
   "inf:browser:stop": ["window", "The captain's click in a task's browser view; nothing is set"],
   "inf:browser:reopen": ["window", "The captain's click in a task's browser view; nothing is set"],
+  "inf:devices:stop-command": [
+    "window",
+    "Stops only the command waiting on the task's live macOS question",
+  ],
   "inf:browser:take": ["window", "The captain's click in a task's browser view; nothing is set"],
   "inf:browser:ask": [
     "consent",
@@ -849,6 +857,10 @@ export const HOST_ACTION_EXCEPTIONS: Partial<Record<HostInvokeChannel, ActionExc
   "inf:secrets:export": [
     "credential",
     "Writes the Secrets' recovery file where the person chose; it holds what unlocks every secret",
+  ],
+  "inf:devices:screen-sharing": [
+    "window",
+    "Opens Screen Sharing from the window the person is using",
   ],
   "inf:app:open-external": [
     "window",

@@ -164,7 +164,7 @@
     {
       "from": "accounts",
       "to": "devices",
-      "why": "reads where the first mate runs"
+      "why": "reads where the first mate runs and names the installation target"
     },
     {
       "from": "attachments",
@@ -204,7 +204,7 @@
     {
       "from": "cards",
       "to": "devices",
-      "why": "shows remote control on a task's browser"
+      "why": "shows remote control on a task's browser, shows a Mac privacy question and offers Stop and Screen Sharing"
     },
     {
       "from": "cards",
@@ -359,7 +359,7 @@
     {
       "from": "settings",
       "to": "devices",
-      "why": "lists devices and nearby Macs"
+      "why": "lists devices and nearby Macs and shows the Mac that needs Local Network permission"
     },
     {
       "from": "settings",

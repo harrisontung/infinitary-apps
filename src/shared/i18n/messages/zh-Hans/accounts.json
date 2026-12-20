@@ -55,6 +55,7 @@
   "accountsClaudeLoginUnreadable": "Infinitary 无法读取 {here} 上的 Claude 登录，因此没有在它之上开始新的登录。请再试一次；如果仍然发生，请退出 Infinitary，然后从程序坞打开它。",
   "accountsClaudeLoginUnreadableReopen": "Infinitary 无法读取 {here} 上的 Claude 登录，因此没有在它之上开始新的登录。请再试一次；如果仍然发生，请退出 Infinitary，然后重新打开它。",
   "accountsClaudeNotThisAccount": "这不是此订阅原来的 Claude 账户。请登录同一个账户，或断开此订阅并添加另一个账户。",
+  "accountsClientReady": "客户端已就绪。",
   "accountsCodeStepCopyAndOpen": "复制代码并打开 {site}",
   "accountsCodeStepEnter": "在 {site} 上输入此代码：",
   "accountsCodeStepWaiting": "正在等待 {site}...",
@@ -93,8 +94,8 @@
   "accountsCustomApiAddByHand": "+ 手动添加",
   "accountsCustomApiAddHeader": "添加请求头",
   "accountsCustomApiAddShown": {
-    "plural": "count",
-    "other": "添加显示的 {count} 个"
+    "other": "添加显示的 {count} 个",
+    "plural": "count"
   },
   "accountsCustomApiAddTitle": "添加自定义 API",
   "accountsCustomApiAddTitleOn": "{on}添加自定义 API",
@@ -206,8 +207,8 @@
   "accountsCustomApiFilePathOn": "{computer} 上文件的完整路径",
   "accountsCustomApiFilePickerFailed": "文件选择器没有打开。请重试。",
   "accountsCustomApiFileRead": {
-    "plural": "count",
-    "other": "已从此文件读取 {count} 个连接。"
+    "other": "已从此文件读取 {count} 个连接。",
+    "plural": "count"
   },
   "accountsCustomApiFileReadFailed": "Infinitary 无法读取该文件。请重试。",
   "accountsCustomApiFileReadThis": "读取此文件",
@@ -255,8 +256,8 @@
   "accountsCustomApiLimits": "此服务器没有列出这个模型的大小。请输入它的上下文和输出 token 数。",
   "accountsCustomApiListFailed": "无法读取你的自定义连接。",
   "accountsCustomApiListed": {
-    "plural": "count",
-    "other": "此服务器列出了 {count} 个模型。选择你想使用的模型："
+    "other": "此服务器列出了 {count} 个模型。选择你想使用的模型：",
+    "plural": "count"
   },
   "accountsCustomApiListedNone": "此服务器没有列出任何模型。请手动添加。",
   "accountsCustomApiMalformed": "{model} 发来的回复 Infinitary 无法读取。",
@@ -326,8 +327,8 @@
   "accountsCustomApiRefusedSaid": "服务器拒绝了请求。它的回复：“{reason}”",
   "accountsCustomApiRemoveCertificate": "移除证书",
   "accountsCustomApiRemoveFailing": {
-    "plural": "count",
-    "other": "移除 {count} 个未通过的模型"
+    "other": "移除 {count} 个未通过的模型",
+    "plural": "count"
   },
   "accountsCustomApiRemoveHeader": "移除请求头",
   "accountsCustomApiRemoveModel": "移除 {name}",
@@ -344,13 +345,13 @@
   "accountsCustomApiSaveFailed": "无法保存此连接。",
   "accountsCustomApiSavePaused": "保存为暂停，不检查",
   "accountsCustomApiSavePlanAll": {
-    "plural": "count",
-    "other": "“保存”会检查全部 {count} 个模型。"
+    "other": "“保存”会检查全部 {count} 个模型。",
+    "plural": "count"
   },
   "accountsCustomApiSavePlanNone": "“保存”不会检查任何模型。保留的检查：{kept}。",
   "accountsCustomApiSavePlanSome": {
-    "plural": "count",
-    "other": "“保存”会检查 {count} 个模型。保留的检查：{kept}。"
+    "other": "“保存”会检查 {count} 个模型。保留的检查：{kept}。",
+    "plural": "count"
   },
   "accountsCustomApiSavedKeyKept": "已保留保存的密钥 · 输入即可替换",
   "accountsCustomApiSavedReasoning": "已保存的推理设置",
@@ -389,7 +390,16 @@
   "accountsCustomApiUseProfileSizes": "使用这些大小",
   "accountsCustomApiUseProfileSizesFor": "为 {name} 使用这些大小",
   "accountsCustomApiUseTitle": "{on}使用 {name}",
+  "accountsInstallClaude": "安装 Claude Code",
+  "accountsInstallCodex": "安装 Codex CLI",
+  "accountsInstallFailed": "Infinitary 无法确认是否安装成功。请重试。",
+  "accountsInstalling": "正在安装…",
+  "accountsLocalNetworkOn": "{computer} 需要访问本地网络。请在“系统设置”›“隐私与安全性”›“本地网络”中允许 Infinitary 访问。",
+  "accountsMacPromptFailed": "请查看 {computer} 上的提示后重试。",
+  "accountsOpenScreenSharing": "打开屏幕共享",
   "accountsPanelPlace": "账户 {number}",
+  "accountsPrivacyOn": "macOS 正在 {computer} 上等你答复。你可以在那里允许访问其他 App 的数据，或停止此命令。",
+  "accountsPrivacyStopped": "你已停止命令，未允许访问其他 App 的数据。",
   "accountsQuotaOpenCodeGoNoPlan": "OpenCode Go 没有找到这个密钥的有效 Go 套餐。",
   "accountsSavedResetBusy": "Infinitary 已在 {account} 上使用已保存的重置。请等待它完成。",
   "accountsSavedResetCodexStopped": "Codex 在使用任何内容之前停止了响应，因此没有使用已保存的重置。请重试。",
@@ -408,15 +418,16 @@
   "accountsSavedResetUnclear": "Codex 没有说明 {account} 的重置是否已使用。再试一次只会查询同一次重置，绝不会使用第二次。",
   "accountsSavedResetUnverified": "Infinitary 无法确认 Codex 登录的是与 {account} 相同的 ChatGPT 账户，因此没有使用重置。",
   "accountsSavedResetUsed": {
-    "plural": "count",
-    "other": "已使用 {account} 的一次已保存的重置，还剩 {count} 次。"
+    "other": "已使用 {account} 的一次已保存的重置，还剩 {count} 次。",
+    "plural": "count"
   },
   "accountsSavedResetUsedAuto": {
-    "plural": "count",
-    "other": "为让等待中的工作继续，Infinitary 使用了 {account} 的一次已保存的重置，还剩 {count} 次。"
+    "other": "为让等待中的工作继续，Infinitary 使用了 {account} 的一次已保存的重置，还剩 {count} 次。",
+    "plural": "count"
   },
   "accountsSavedResetUsedAutoChecking": "为让等待中的工作继续，Infinitary 使用了 {account} 的一次已保存的重置。它正在重新检查额度。",
   "accountsSavedResetUsedChecking": "已使用 {account} 的一次已保存的重置。Infinitary 正在重新检查它的额度。",
   "accountsSignInNoAnswer": "{name} 在一分钟内没有响应，因此登录没有开始。请再试一次。",
+  "accountsStopCommand": "停止命令",
   "accountsUseSavedResetsSignInFirst": "Codex 尚未登录 {account}，因此“自动使用已保存的重置”保持关闭。请在设置中该账户那一行打开它，让 Codex 登录。"
 }

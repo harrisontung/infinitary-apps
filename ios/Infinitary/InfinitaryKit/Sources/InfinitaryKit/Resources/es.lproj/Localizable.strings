@@ -55,6 +55,7 @@
 "accountsClaudeLoginUnreadable" = "Infinitary no pudo leer el inicio de sesión de Claude en %1$@, así que no inició una nueva sesión encima. Vuelve a intentarlo; si sigue pasando, cierra Infinitary y ábrelo desde el Dock.";
 "accountsClaudeLoginUnreadableReopen" = "Infinitary no pudo leer el inicio de sesión de Claude en %1$@, así que no inició una nueva sesión encima. Vuelve a intentarlo; si sigue pasando, cierra Infinitary y vuelve a abrirlo.";
 "accountsClaudeNotThisAccount" = "Esa cuenta de Claude no es la que tenía esta suscripción. Inicia sesión en la misma cuenta, o desconecta esta suscripción y añade la otra cuenta.";
+"accountsClientReady" = "El cliente está listo.";
 "accountsCodeStepCopyAndOpen" = "Copiar código y abrir %1$@";
 "accountsCodeStepEnter" = "Escribe este código en %1$@:";
 "accountsCodeStepWaiting" = "Esperando a %1$@...";
@@ -365,7 +366,16 @@
 "accountsCustomApiUseProfileSizes" = "Usar estos tamaños";
 "accountsCustomApiUseProfileSizesFor" = "Usar estos tamaños para %1$@";
 "accountsCustomApiUseTitle" = "Usar %1$@ %2$@";
+"accountsInstallClaude" = "Instalar Claude Code";
+"accountsInstallCodex" = "Instalar Codex CLI";
+"accountsInstallFailed" = "Infinitary no pudo confirmar la instalación. Inténtalo de nuevo.";
+"accountsInstalling" = "Instalando…";
+"accountsLocalNetworkOn" = "%1$@ necesita acceso a la red local. Permite el acceso de Infinitary en Configuración del Sistema › Privacidad y seguridad › Red local.";
+"accountsMacPromptFailed" = "Revisa la pregunta en %1$@ e inténtalo de nuevo.";
+"accountsOpenScreenSharing" = "Abrir Compartir Pantalla";
 "accountsPanelPlace" = "Cuenta %1$@";
+"accountsPrivacyOn" = "macOS espera tu respuesta en %1$@. Permite allí el acceso a los datos de otras apps o detén este comando.";
+"accountsPrivacyStopped" = "Detuviste el comando sin permitir el acceso a los datos de otras apps.";
 "accountsQuotaOpenCodeGoNoPlan" = "OpenCode Go no encontró un plan Go activo para esta clave.";
 "accountsSavedResetBusy" = "Infinitary ya está usando un restablecimiento guardado en %1$@. Espera a que termine.";
 "accountsSavedResetCodexStopped" = "Codex dejó de responder antes de usar nada, así que no se usó ningún reinicio guardado. Inténtalo de nuevo.";
@@ -386,6 +396,7 @@
 "accountsSavedResetUsedAutoChecking" = "Infinitary usó un restablecimiento guardado de %1$@ para que el trabajo en espera continúe. Vuelve a consultar la asignación.";
 "accountsSavedResetUsedChecking" = "Se usó un restablecimiento guardado de %1$@. Infinitary vuelve a consultar su asignación.";
 "accountsSignInNoAnswer" = "%1$@ no respondió en un minuto, así que su inicio de sesión no llegó a empezar. Vuelve a intentarlo.";
+"accountsStopCommand" = "Detener el comando";
 "accountsUseSavedResetsSignInFirst" = "Codex todavía no inició sesión en %1$@, así que «Usar restablecimientos guardados por sí solo» sigue desactivado. Actívalo en la fila de la cuenta en Ajustes para iniciar sesión en Codex.";
 "activityMadeAPicture" = "Creó una imagen";
 "activityMadePicture" = "Creó una imagen: %1$@";
@@ -2784,6 +2795,7 @@
 "knowledgePanelZoomOut" = "Alejar";
 "knowledgePanelZoomSaid" = "Zoom: %1$@ %%.";
 "localYesAllow" = "Permitir";
+"localYesAllowHelp" = "Permite el acceso a un ordenador en espera si se necesita aprobación local.";
 "localYesAsksTo" = "Pide";
 "localYesCliAllowed" = "Permitido a %1$@. Un permiso dura 8 horas, o hasta que lo retires; una actualización vuelve a preguntar cada vez.";
 "localYesCliAsks" = "%2$@ pide permiso aquí: %1$@. Ejecuta allow para permitirlo, o responde en la ventana de Infinitary.";

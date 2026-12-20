@@ -192,6 +192,16 @@
       "from": "reset",
       "to": "the system",
       "why": "removes start entries, preferences, caches, phone keys, the command link and Chromium's key"
+    },
+    {
+      "from": "view",
+      "to": "the system",
+      "why": "reads just the files chosen for a task browser"
+    },
+    {
+      "from": "ipc",
+      "to": "the system",
+      "why": "opens Screen Sharing on the first mate’s Mac through its address"
     }
   ]
 }

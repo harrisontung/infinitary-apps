@@ -55,6 +55,7 @@
 "accountsClaudeLoginUnreadable" = "Infinitary 无法读取 %1$@ 上的 Claude 登录，因此没有在它之上开始新的登录。请再试一次；如果仍然发生，请退出 Infinitary，然后从程序坞打开它。";
 "accountsClaudeLoginUnreadableReopen" = "Infinitary 无法读取 %1$@ 上的 Claude 登录，因此没有在它之上开始新的登录。请再试一次；如果仍然发生，请退出 Infinitary，然后重新打开它。";
 "accountsClaudeNotThisAccount" = "这不是此订阅原来的 Claude 账户。请登录同一个账户，或断开此订阅并添加另一个账户。";
+"accountsClientReady" = "客户端已就绪。";
 "accountsCodeStepCopyAndOpen" = "复制代码并打开 %1$@";
 "accountsCodeStepEnter" = "在 %1$@ 上输入此代码：";
 "accountsCodeStepWaiting" = "正在等待 %1$@...";
@@ -365,7 +366,16 @@
 "accountsCustomApiUseProfileSizes" = "使用这些大小";
 "accountsCustomApiUseProfileSizesFor" = "为 %1$@ 使用这些大小";
 "accountsCustomApiUseTitle" = "%2$@使用 %1$@";
+"accountsInstallClaude" = "安装 Claude Code";
+"accountsInstallCodex" = "安装 Codex CLI";
+"accountsInstallFailed" = "Infinitary 无法确认是否安装成功。请重试。";
+"accountsInstalling" = "正在安装…";
+"accountsLocalNetworkOn" = "%1$@ 需要访问本地网络。请在“系统设置”›“隐私与安全性”›“本地网络”中允许 Infinitary 访问。";
+"accountsMacPromptFailed" = "请查看 %1$@ 上的提示后重试。";
+"accountsOpenScreenSharing" = "打开屏幕共享";
 "accountsPanelPlace" = "账户 %1$@";
+"accountsPrivacyOn" = "macOS 正在 %1$@ 上等你答复。你可以在那里允许访问其他 App 的数据，或停止此命令。";
+"accountsPrivacyStopped" = "你已停止命令，未允许访问其他 App 的数据。";
 "accountsQuotaOpenCodeGoNoPlan" = "OpenCode Go 没有找到这个密钥的有效 Go 套餐。";
 "accountsSavedResetBusy" = "Infinitary 已在 %1$@ 上使用已保存的重置。请等待它完成。";
 "accountsSavedResetCodexStopped" = "Codex 在使用任何内容之前停止了响应，因此没有使用已保存的重置。请重试。";
@@ -386,6 +396,7 @@
 "accountsSavedResetUsedAutoChecking" = "为让等待中的工作继续，Infinitary 使用了 %1$@ 的一次已保存的重置。它正在重新检查额度。";
 "accountsSavedResetUsedChecking" = "已使用 %1$@ 的一次已保存的重置。Infinitary 正在重新检查它的额度。";
 "accountsSignInNoAnswer" = "%1$@ 在一分钟内没有响应，因此登录没有开始。请再试一次。";
+"accountsStopCommand" = "停止命令";
 "accountsUseSavedResetsSignInFirst" = "Codex 尚未登录 %1$@，因此“自动使用已保存的重置”保持关闭。请在设置中该账户那一行打开它，让 Codex 登录。";
 "activityMadeAPicture" = "生成了图片";
 "activityMadePicture" = "生成了图片：%1$@";
@@ -2784,6 +2795,7 @@
 "knowledgePanelZoomOut" = "缩小";
 "knowledgePanelZoomSaid" = "缩放 %1$@%%。";
 "localYesAllow" = "允许";
+"localYesAllowHelp" = "需要本机批准时，允许正在等待的电脑访问。";
 "localYesAsksTo" = "请求";
 "localYesCliAllowed" = "已允许 %1$@。许可持续 8 小时，或直到你结束它；更新每次都会重新询问。";
 "localYesCliAsks" = "%2$@ 在这里请求许可：%1$@。运行 allow 来允许，或在 Infinitary 窗口中回答。";

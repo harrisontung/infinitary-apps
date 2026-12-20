@@ -840,14 +840,18 @@ function localYesStatus(dataDir: string): string[] {
  * every time, naming both versions, so a plain `allow` leaves it waiting and
  * names it; `allow --update [name]` allows that one update.
  */
-async function answerLocalYes(
+export async function answerLocalYes(
   dataDir: string,
-  command: "allow" | "end",
+  command: "allow" | "end" | "home-allow",
   named: string,
   update = false,
 ): Promise<{ ok: boolean; words: readonly string[] }> {
   const read = await askDoor(dataDir, { verb: "state" });
-  if (!read) return { ok: false, words: helperWords.localYesNoRun };
+  if (!read)
+    return {
+      ok: false,
+      words: command === "home-allow" ? helperWords.localYesNothingAsks : helperWords.localYesNoRun,
+    };
   if (!read.ok) return { ok: false, words: [read.refused] };
   if (command === "end") {
     const ended = await askDoor(dataDir, { verb: "end", ...(named ? { device: named } : {}) });

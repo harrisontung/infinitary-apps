@@ -1073,6 +1073,7 @@ export async function startApp(
       let coreCode: typeof import("./coreCode") | undefined;
       const shell: Shell = new Shell({
         keyReminders: () => keyReminders,
+        chooseBrowserFiles: host.browser?.chooseFiles,
         keySystem: desktop.keys,
         policy,
         ...viewTailscale(dataDir, app.isPackaged, process.resourcesPath, remoteAccessDisabled),

@@ -55,6 +55,7 @@
   "accountsClaudeLoginUnreadable": "Infinitary 無法讀取 {here} 上的 Claude 登入，因此沒有在它之上開始新的登入。請再試一次；如果持續發生，請結束 Infinitary，然後從 Dock 開啟它。",
   "accountsClaudeLoginUnreadableReopen": "Infinitary 無法讀取 {here} 上的 Claude 登入，因此沒有在它之上開始新的登入。請再試一次；如果持續發生，請結束 Infinitary，然後重新開啟它。",
   "accountsClaudeNotThisAccount": "這不是此訂閱原本的 Claude 帳號。請登入同一個帳號，或中斷此訂閱的連接並新增另一個帳號。",
+  "accountsClientReady": "用戶端已就緒。",
   "accountsCodeStepCopyAndOpen": "複製代碼並開啟 {site}",
   "accountsCodeStepEnter": "在 {site} 上輸入這組代碼：",
   "accountsCodeStepWaiting": "正在等待 {site}...",
@@ -93,8 +94,8 @@
   "accountsCustomApiAddByHand": "+ 手動加入",
   "accountsCustomApiAddHeader": "加入標頭",
   "accountsCustomApiAddShown": {
-    "plural": "count",
-    "other": "加入顯示的 {count} 個"
+    "other": "加入顯示的 {count} 個",
+    "plural": "count"
   },
   "accountsCustomApiAddTitle": "加入自訂 API",
   "accountsCustomApiAddTitleOn": "{on}加入自訂 API",
@@ -206,8 +207,8 @@
   "accountsCustomApiFilePathOn": "{computer} 上檔案的完整路徑",
   "accountsCustomApiFilePickerFailed": "檔案選擇器沒有開啟。請再試一次。",
   "accountsCustomApiFileRead": {
-    "plural": "count",
-    "other": "已從這個檔案讀取 {count} 個連線。"
+    "other": "已從這個檔案讀取 {count} 個連線。",
+    "plural": "count"
   },
   "accountsCustomApiFileReadFailed": "Infinitary 無法讀取該檔案。請再試一次。",
   "accountsCustomApiFileReadThis": "讀取這個檔案",
@@ -255,8 +256,8 @@
   "accountsCustomApiLimits": "這台伺服器沒有列出這個模型的大小。請輸入它的上下文與輸出 token 數。",
   "accountsCustomApiListFailed": "無法讀取你的自訂連線。",
   "accountsCustomApiListed": {
-    "plural": "count",
-    "other": "這台伺服器列出 {count} 個模型。選擇你想使用的模型："
+    "other": "這台伺服器列出 {count} 個模型。選擇你想使用的模型：",
+    "plural": "count"
   },
   "accountsCustomApiListedNone": "這台伺服器沒有列出任何模型。請手動加入。",
   "accountsCustomApiMalformed": "{model} 傳來的回覆 Infinitary 無法讀取。",
@@ -326,8 +327,8 @@
   "accountsCustomApiRefusedSaid": "伺服器拒絕了要求。它的回覆：「{reason}」",
   "accountsCustomApiRemoveCertificate": "移除憑證",
   "accountsCustomApiRemoveFailing": {
-    "plural": "count",
-    "other": "移除 {count} 個未通過的模型"
+    "other": "移除 {count} 個未通過的模型",
+    "plural": "count"
   },
   "accountsCustomApiRemoveHeader": "移除標頭",
   "accountsCustomApiRemoveModel": "移除 {name}",
@@ -344,13 +345,13 @@
   "accountsCustomApiSaveFailed": "無法儲存這個連線。",
   "accountsCustomApiSavePaused": "儲存為暫停，不檢查",
   "accountsCustomApiSavePlanAll": {
-    "plural": "count",
-    "other": "「儲存」會檢查全部 {count} 個模型。"
+    "other": "「儲存」會檢查全部 {count} 個模型。",
+    "plural": "count"
   },
   "accountsCustomApiSavePlanNone": "「儲存」不會檢查任何模型。保留的檢查：{kept}。",
   "accountsCustomApiSavePlanSome": {
-    "plural": "count",
-    "other": "「儲存」會檢查 {count} 個模型。保留的檢查：{kept}。"
+    "other": "「儲存」會檢查 {count} 個模型。保留的檢查：{kept}。",
+    "plural": "count"
   },
   "accountsCustomApiSavedKeyKept": "已保留儲存的金鑰 · 輸入即可取代",
   "accountsCustomApiSavedReasoning": "已儲存的推理設定",
@@ -389,7 +390,16 @@
   "accountsCustomApiUseProfileSizes": "使用這些大小",
   "accountsCustomApiUseProfileSizesFor": "為 {name} 使用這些大小",
   "accountsCustomApiUseTitle": "{on}使用 {name}",
+  "accountsInstallClaude": "安裝 Claude Code",
+  "accountsInstallCodex": "安裝 Codex CLI",
+  "accountsInstallFailed": "Infinitary 無法確認是否安裝成功。請再試一次。",
+  "accountsInstalling": "正在安裝…",
+  "accountsLocalNetworkOn": "{computer} 需要取用區域網路。請在「系統設定」›「隱私權與安全性」›「區域網路」中允許 Infinitary 取用。",
+  "accountsMacPromptFailed": "請查看 {computer} 上的提示後再試一次。",
+  "accountsOpenScreenSharing": "打開螢幕共享",
   "accountsPanelPlace": "帳號 {number}",
+  "accountsPrivacyOn": "macOS 正在 {computer} 上等你回覆。你可以在那裡允許取用其他 App 的資料，或停止此指令。",
+  "accountsPrivacyStopped": "你已停止指令，未允許取用其他 App 的資料。",
   "accountsQuotaOpenCodeGoNoPlan": "OpenCode Go 找不到這個金鑰的有效 Go 方案。",
   "accountsSavedResetBusy": "Infinitary 已在 {account} 上使用已儲存的重設。請等待它完成。",
   "accountsSavedResetCodexStopped": "Codex 在使用任何內容之前停止了回應，因此沒有使用已儲存的重設。請再試一次。",
@@ -408,15 +418,16 @@
   "accountsSavedResetUnclear": "Codex 沒有說明 {account} 的重設是否已使用。再試一次只會查詢同一次重設，絕不會使用第二次。",
   "accountsSavedResetUnverified": "Infinitary 無法確認 Codex 登入的是與 {account} 相同的 ChatGPT 帳號，因此沒有使用重設。",
   "accountsSavedResetUsed": {
-    "plural": "count",
-    "other": "已使用 {account} 的一次已儲存的重設，還剩 {count} 次。"
+    "other": "已使用 {account} 的一次已儲存的重設，還剩 {count} 次。",
+    "plural": "count"
   },
   "accountsSavedResetUsedAuto": {
-    "plural": "count",
-    "other": "為讓等待中的工作繼續，Infinitary 使用了 {account} 的一次已儲存的重設，還剩 {count} 次。"
+    "other": "為讓等待中的工作繼續，Infinitary 使用了 {account} 的一次已儲存的重設，還剩 {count} 次。",
+    "plural": "count"
   },
   "accountsSavedResetUsedAutoChecking": "為讓等待中的工作繼續，Infinitary 使用了 {account} 的一次已儲存的重設。它正在重新檢查額度。",
   "accountsSavedResetUsedChecking": "已使用 {account} 的一次已儲存的重設。Infinitary 正在重新檢查它的額度。",
   "accountsSignInNoAnswer": "{name} 在一分鐘內沒有回應，因此登入沒有開始。請再試一次。",
+  "accountsStopCommand": "停止指令",
   "accountsUseSavedResetsSignInFirst": "Codex 尚未登入 {account}，因此「自動使用已儲存的重設」保持關閉。請在設定中該帳號那一列開啟它，讓 Codex 登入。"
 }

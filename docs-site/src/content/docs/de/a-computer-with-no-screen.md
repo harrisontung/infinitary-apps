@@ -54,7 +54,7 @@ Es braucht vier Schritte auf dem Computer ohne Bildschirm, dann zwei auf deinem 
   Wenn du dort schon einen ersten Offizier eingerichtet hast, siehe [Wenn dein anderer Computer schon einen ersten Offizier hat](#if-your-other-computer-already-has-a-first-mate).
 - **Ein KI-Abo.**
   Du meldest dich am Ende von deinem anderen Computer aus dabei an.
-  Wenn du Claude nutzt, installier zuerst Claude Code auf dem Computer ohne Bildschirm.
+  Du kannst Claude Code auf deinem anderen Computer unter Einstellungen → Intelligenz installieren lassen.
 
 ## 1. Infinitary installieren {#1-install-infinitary}
 

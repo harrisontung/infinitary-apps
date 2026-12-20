@@ -132,6 +132,7 @@ Trên máy tính mà chính sách của chính nó đặt công tắc này thàn
 - một cửa sổ trên máy tính khác, hoặc điện thoại hay máy tính bảng, điều khiển thuyền phó sống ở đó.
 
 Người đó trả lời trong cửa sổ Infinitary trên máy tính đó, trong thông báo hệ thống có **Cho phép** và **Để sau**, hoặc, trên máy tính không có màn hình, bằng `work allow` và `work end` trong cửa sổ dòng lệnh.
+Để cho phép một cửa sổ hoặc điện thoại điều khiển thuyền phó không có màn hình, hãy chạy `infinitary allow` trong cửa sổ dòng lệnh trên máy tính của thuyền phó.
 Chương trình do thủy thủ đoàn khởi chạy không thể trả lời.
 Một sự đồng ý ghi rõ thiết bị đã hỏi và kéo dài 8 giờ, trừ khi người đó kết thúc sớm hơn trong Cài đặt hoặc bằng `work end`.
 Bản cập nhật lần nào cũng hỏi, ghi rõ phiên bản hiện có ở đó và phiên bản sẽ được cập nhật lên.

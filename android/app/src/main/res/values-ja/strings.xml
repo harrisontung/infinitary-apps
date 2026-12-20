@@ -58,6 +58,7 @@
     <string name="accountsClaudeLoginUnreadable">Infinitary は %1$s の Claude のログインを読み取れなかったため、その上に新しいサインインを始めませんでした。もう一度お試しください。繰り返し起きる場合は、Infinitary を終了して Dock から開いてください。</string>
     <string name="accountsClaudeLoginUnreadableReopen">Infinitary は %1$s の Claude のログインを読み取れなかったため、その上に新しいサインインを始めませんでした。もう一度お試しください。繰り返し起きる場合は、Infinitary を終了してもう一度開いてください。</string>
     <string name="accountsClaudeNotThisAccount">このサブスクリプションのものとは別の Claude アカウントです。同じアカウントにサインインするか、このサブスクリプションの接続を解除してもう一方のアカウントを追加してください。</string>
+    <string name="accountsClientReady">クライアントを使用できます。</string>
     <string name="accountsCodeStepCopyAndOpen">コードをコピーして %1$s を開く</string>
     <string name="accountsCodeStepEnter">%1$s でこのコードを入力してください：</string>
     <string name="accountsCodeStepWaiting">%1$s を待っています...</string>
@@ -386,7 +387,16 @@
     <string name="accountsCustomApiUseProfileSizes">このサイズを使う</string>
     <string name="accountsCustomApiUseProfileSizesFor">%1$s にこのサイズを使う</string>
     <string name="accountsCustomApiUseTitle">%1$s を%2$s使う</string>
+    <string name="accountsInstallClaude">Claude Code をインストール</string>
+    <string name="accountsInstallCodex">Codex CLI をインストール</string>
+    <string name="accountsInstallFailed">Infinitary はインストールを確認できませんでした。もう一度お試しください。</string>
+    <string name="accountsInstalling">インストール中…</string>
+    <string name="accountsLocalNetworkOn">%1$s でローカルネットワークへのアクセスが必要です。「システム設定」›「プライバシーとセキュリティ」›「ローカルネットワーク」で Infinitary を許可してください。</string>
+    <string name="accountsMacPromptFailed">%1$s の確認画面を見て、もう一度お試しください。</string>
+    <string name="accountsOpenScreenSharing">画面共有を開く</string>
     <string name="accountsPanelPlace">アカウント %1$s</string>
+    <string name="accountsPrivacyOn">%1$s で macOS が回答を待っています。そこでほかのアプリのデータへのアクセスを許可するか、このコマンドを停止してください。</string>
+    <string name="accountsPrivacyStopped">ほかのアプリのデータへのアクセスを許可せずにコマンドを停止しました。</string>
     <string name="accountsQuotaOpenCodeGoNoPlan">OpenCode Go で、このキーに有効な Go プランが見つかりませんでした。</string>
     <string name="accountsSavedResetBusy">Infinitary はすでに %1$s で保存済みのリセットを使っています。終わるまでお待ちください。</string>
     <string name="accountsSavedResetCodexStopped">Codex が何かを使う前に応答しなくなったため、保存済みのリセットは使われていません。もう一度お試しください。</string>
@@ -413,6 +423,7 @@
     <string name="accountsSavedResetUsedAutoChecking">待っている作業を続けるため、Infinitary が %1$s の保存済みのリセットを使いました。利用枠を読み取り直しています。</string>
     <string name="accountsSavedResetUsedChecking">%1$s の保存済みのリセットを使いました。Infinitary が利用枠を読み取り直しています。</string>
     <string name="accountsSignInNoAnswer">%1$s が 1 分以内に応答しなかったため、サインインは始まりませんでした。もう一度お試しください。</string>
+    <string name="accountsStopCommand">コマンドを停止</string>
     <string name="accountsUseSavedResetsSignInFirst">Codex はまだ %1$s にサインインしていないため、「保存済みのリセットを自動で使う」はオフのままです。設定でこのアカウントの行からオンにすると、Codex がサインインします。</string>
     <string name="activityMadeAPicture">画像を作成</string>
     <string name="activityMadePicture">画像を作成：%1$s</string>
@@ -3132,6 +3143,7 @@
     <string name="knowledgePanelZoomOut">縮小</string>
     <string name="knowledgePanelZoomSaid">ズーム %1$s%%。</string>
     <string name="localYesAllow">許可</string>
+    <string name="localYesAllowHelp">ローカルでの承認が必要な場合に、待機中のコンピュータを許可します。</string>
     <string name="localYesAsksTo">依頼内容</string>
     <string name="localYesCliAllowed">%1$s を許可しました。許可は 8 時間、または終了するまで続きます。アップデートは毎回あらためて確認します。</string>
     <string name="localYesCliAsks">%2$s がここで許可を求めています：%1$s。許可するには allow を実行するか、Infinitary のウインドウで答えてください。</string>

@@ -576,6 +576,8 @@ export function helpWords(
     "  run              Starts Infinitary here with no window, until it is stopped.",
     "  status           Says whether it runs, and why it last stopped.",
     "  link             Prints a link for another computer, or a code for a phone.",
+    // i18n-exempt: the terminal command stays the same in every language
+    `  allow [name]     ${m.localYesAllowHelp()}`,
     "  start-at-boot    Starts it with no window whenever this computer starts.",
     // i18n-exempt: the command's own word; its line is in the catalog
     `  reset            ${m.resetCommandHelp()}`,

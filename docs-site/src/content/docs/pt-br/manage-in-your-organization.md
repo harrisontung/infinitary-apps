@@ -132,6 +132,7 @@ Em um computador cuja própria política o define como `true`, nenhum outro disp
 - uma janela em outro computador, ou um celular ou tablet, controlando o imediato que vive ali.
 
 A pessoa responde na janela do Infinitary nesse computador, em uma notificação do sistema com **Permitir** e **Agora não**, ou, em um computador sem tela, com `work allow` e `work end` em um terminal.
+Para permitir que uma janela ou um telefone controle um imediato sem tela, execute `infinitary allow` em um terminal no computador do imediato.
 Um programa que a tripulação iniciou não pode responder.
 Uma permissão nomeia o dispositivo que pediu e dura 8 horas, a menos que a pessoa a encerre antes nos Ajustes ou com `work end`.
 Uma atualização pergunta toda vez, nomeando a versão que está ali e a versão para a qual mudaria.

@@ -11,6 +11,7 @@ import { formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import type { RemoteKind } from "@shared/remoteAccess";
 import { Fragment, useEffect, useRef, useState } from "react";
+import { MacPrompt } from "../devices/MacPrompt";
 import { addOpen, RemoteAllowsNotice } from "./remoteAllows";
 import "../accounts/connectChips.css";
 import { useShellStore } from "../app/store";
@@ -318,6 +319,7 @@ export function DevicesTabView(
       <div className="fm-devices-say" data-devices-intro="">
         {here(devicesIntro(fromAView))}
       </div>
+      <MacPrompt />
       <DeviceTopology
         home={home}
         peers={peers}

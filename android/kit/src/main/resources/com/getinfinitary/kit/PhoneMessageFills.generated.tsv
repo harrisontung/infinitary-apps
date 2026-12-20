@@ -54,6 +54,7 @@ accountsClaudeLoginUnfinished	here
 accountsClaudeLoginUnreadable	here	
 accountsClaudeLoginUnreadableReopen	here	
 accountsClaudeNotThisAccount		
+accountsClientReady		
 accountsCodeStepCopyAndOpen	site	
 accountsCodeStepEnter	site	
 accountsCodeStepWaiting	site	
@@ -370,7 +371,16 @@ accountsCustomApiUseOn	on
 accountsCustomApiUseProfileSizes		
 accountsCustomApiUseProfileSizesFor	name	
 accountsCustomApiUseTitle	name,on	
+accountsInstallClaude		
+accountsInstallCodex		
+accountsInstallFailed		
+accountsInstalling		
+accountsLocalNetworkOn	computer	
+accountsMacPromptFailed	computer	
+accountsOpenScreenSharing		
 accountsPanelPlace	number	
+accountsPrivacyOn	computer	
+accountsPrivacyStopped		
 accountsQuotaOpenCodeGoNoPlan		
 accountsSavedResetBusy	account	
 accountsSavedResetCodexStopped		
@@ -393,6 +403,7 @@ accountsSavedResetUsedAuto	account,count	count
 accountsSavedResetUsedAutoChecking	account	
 accountsSavedResetUsedChecking	account	
 accountsSignInNoAnswer	name	
+accountsStopCommand		
 accountsUseSavedResetsSignInFirst	account	
 activityMadeAPicture		
 activityMadePicture	path	
@@ -2898,6 +2909,7 @@ knowledgePanelZoomIn
 knowledgePanelZoomOut		
 knowledgePanelZoomSaid	percent	
 localYesAllow		
+localYesAllowHelp		
 localYesAsksTo		
 localYesCliAllowed	devices	
 localYesCliAsks	asksTo,device	

@@ -54,7 +54,7 @@ Il faut quatre étapes sur l’ordinateur sans écran, puis deux sur votre autre
   Si vous y avez déjà configuré un second, voir [Si votre autre ordinateur a déjà un second](#if-your-other-computer-already-has-a-first-mate).
 - **Un abonnement d’IA.**
   Vous vous y connectez depuis votre autre ordinateur, à la fin.
-  Si vous utilisez Claude, installez d’abord Claude Code sur l’ordinateur sans écran.
+  Vous pouvez installer Claude Code depuis votre autre ordinateur dans Réglages → Intelligence.
 
 ## 1. Installer Infinitary {#1-install-infinitary}
 

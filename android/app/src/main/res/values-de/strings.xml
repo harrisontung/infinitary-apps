@@ -58,6 +58,7 @@
     <string name="accountsClaudeLoginUnreadable">Infinitary konnte die Claude-Anmeldung auf %1$s nicht lesen und hat deshalb keine neue Anmeldung darüber gestartet. Versuch es noch einmal – wenn es weiter passiert, beende Infinitary und öffne es über das Dock.</string>
     <string name="accountsClaudeLoginUnreadableReopen">Infinitary konnte die Claude-Anmeldung auf %1$s nicht lesen und hat deshalb keine neue Anmeldung darüber gestartet. Versuch es noch einmal – wenn es weiter passiert, beende Infinitary und öffne es erneut.</string>
     <string name="accountsClaudeNotThisAccount">Das ist ein anderes Claude-Konto als das, das dieses Abo hatte. Melde dich beim selben Konto an, oder trenne dieses Abo und füge das andere Konto hinzu.</string>
+    <string name="accountsClientReady">Der Client ist bereit.</string>
     <string name="accountsCodeStepCopyAndOpen">Code kopieren und %1$s öffnen</string>
     <string name="accountsCodeStepEnter">Gib diesen Code auf %1$s ein:</string>
     <string name="accountsCodeStepWaiting">Warten auf %1$s ...</string>
@@ -392,7 +393,16 @@
     <string name="accountsCustomApiUseProfileSizes">Diese Größen verwenden</string>
     <string name="accountsCustomApiUseProfileSizesFor">Diese Größen für %1$s verwenden</string>
     <string name="accountsCustomApiUseTitle">%1$s %2$s verwenden</string>
+    <string name="accountsInstallClaude">Claude Code installieren</string>
+    <string name="accountsInstallCodex">Codex CLI installieren</string>
+    <string name="accountsInstallFailed">Infinitary konnte die Installation nicht bestätigen. Versuche es erneut.</string>
+    <string name="accountsInstalling">Installation läuft…</string>
+    <string name="accountsLocalNetworkOn">%1$s braucht Zugriff auf das lokale Netzwerk. Erlaube Infinitary den Zugriff unter Systemeinstellungen › Datenschutz &amp; Sicherheit › Lokales Netzwerk.</string>
+    <string name="accountsMacPromptFailed">Prüfe die Anfrage auf %1$s und versuche es erneut.</string>
+    <string name="accountsOpenScreenSharing">Bildschirmfreigabe öffnen</string>
     <string name="accountsPanelPlace">Konto %1$s</string>
+    <string name="accountsPrivacyOn">macOS wartet auf %1$s auf deine Antwort. Erlaube dort den Zugriff auf Daten anderer Apps oder stoppe diesen Befehl.</string>
+    <string name="accountsPrivacyStopped">Du hast den Befehl gestoppt, ohne den Zugriff auf Daten anderer Apps zu erlauben.</string>
     <string name="accountsQuotaOpenCodeGoNoPlan">OpenCode Go hat für diesen Schlüssel kein aktives Go-Abo gefunden.</string>
     <string name="accountsSavedResetBusy">Infinitary löst bereits einen gespeicherten Reset für %1$s ein. Warte, bis es fertig ist.</string>
     <string name="accountsSavedResetCodexStopped">Codex hat nicht mehr geantwortet, bevor etwas eingelöst wurde, daher wurde kein gespeicherter Reset eingelöst. Versuch es noch einmal.</string>
@@ -421,6 +431,7 @@
     <string name="accountsSavedResetUsedAutoChecking">Infinitary hat einen gespeicherten Reset von %1$s eingelöst, damit wartende Arbeit weitergeht. Es prüft das Kontingent erneut.</string>
     <string name="accountsSavedResetUsedChecking">Einen gespeicherten Reset von %1$s eingelöst. Infinitary prüft sein Kontingent erneut.</string>
     <string name="accountsSignInNoAnswer">%1$s hat nicht innerhalb einer Minute geantwortet, daher hat die Anmeldung nie begonnen. Versuch es noch einmal.</string>
+    <string name="accountsStopCommand">Befehl stoppen</string>
     <string name="accountsUseSavedResetsSignInFirst">Codex ist noch nicht bei %1$s angemeldet, daher bleibt „Gespeicherte Resets selbst einlösen“ aus. Schalte es in den Einstellungen bei der Zeile des Kontos ein, um Codex anzumelden.</string>
     <string name="activityMadeAPicture">Bild erstellt</string>
     <string name="activityMadePicture">Bild erstellt: %1$s</string>
@@ -3247,6 +3258,7 @@
     <string name="knowledgePanelZoomOut">Verkleinern</string>
     <string name="knowledgePanelZoomSaid">Zoom %1$s %%.</string>
     <string name="localYesAllow">Erlauben</string>
+    <string name="localYesAllowHelp">Erlaubt einem wartenden Computer den Zugriff, wenn eine lokale Zustimmung nötig ist.</string>
     <string name="localYesAsksTo">Möchte</string>
     <string name="localYesCliAllowed">%1$s erlaubt. Eine Zustimmung gilt 8 Stunden oder bis du sie beendest; ein Update fragt jedes Mal erneut.</string>
     <string name="localYesCliAsks">%2$s bittet hier um Zustimmung: %1$s. Führe allow aus, um es zu erlauben, oder antworte im Fenster von Infinitary.</string>

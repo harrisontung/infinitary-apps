@@ -178,6 +178,7 @@ export class BrowserControl {
       return { ok: true };
     }
     const shownSite = options.site ?? signInSite(siteOf(addressOf(browser, browser.current)));
+    for (const entry of browser.pages) entry.captainChooser = undefined;
     // Cancelled before the page settles, which waits on a page a dialog holds.
     this.core.dialogs.end(browser);
     return this.core.serial(taskId, async () => {

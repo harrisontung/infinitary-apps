@@ -1062,6 +1062,7 @@ export class Shell {
     const workDir = primary ? this.options.work?.dataDir : undefined;
     const signal = this.options.policy?.remoteAccessSignal(["computer-windows"]);
     const view: ViewBackend = new ViewBackend({
+      chooseBrowserFiles: this.options.chooseBrowserFiles,
       ...(signal ? { remoteAccessSignal: signal } : {}),
       // Reached over that Mac's own SSH, it dials the route its work keeps.
       ...(workDir && record.grant.via === "ssh"

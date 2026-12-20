@@ -13,17 +13,17 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>zero</key>
-      <string>أضف النماذج المعروضة (%1$ld)</string>
-      <key>one</key>
-      <string>أضف النماذج المعروضة (%1$ld)</string>
-      <key>two</key>
-      <string>أضف النماذج المعروضة (%1$ld)</string>
       <key>few</key>
       <string>أضف النماذج المعروضة (%1$ld)</string>
       <key>many</key>
       <string>أضف النماذج المعروضة (%1$ld)</string>
+      <key>one</key>
+      <string>أضف النماذج المعروضة (%1$ld)</string>
       <key>other</key>
+      <string>أضف النماذج المعروضة (%1$ld)</string>
+      <key>two</key>
+      <string>أضف النماذج المعروضة (%1$ld)</string>
+      <key>zero</key>
       <string>أضف النماذج المعروضة (%1$ld)</string>
     </dict>
   </dict>
@@ -37,17 +37,17 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>zero</key>
-      <string>قُرئ %1$ld اتصال من هذا الملف.</string>
-      <key>one</key>
-      <string>قُرئ اتصال واحد من هذا الملف.</string>
-      <key>two</key>
-      <string>قُرئ اتصالان من هذا الملف.</string>
       <key>few</key>
       <string>قُرئت %1$ld اتصالات من هذا الملف.</string>
       <key>many</key>
       <string>قُرئ %1$ld اتصالًا من هذا الملف.</string>
+      <key>one</key>
+      <string>قُرئ اتصال واحد من هذا الملف.</string>
       <key>other</key>
+      <string>قُرئ %1$ld اتصال من هذا الملف.</string>
+      <key>two</key>
+      <string>قُرئ اتصالان من هذا الملف.</string>
+      <key>zero</key>
       <string>قُرئ %1$ld اتصال من هذا الملف.</string>
     </dict>
   </dict>
@@ -61,17 +61,17 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>zero</key>
-      <string>يعرض هذا الخادم %1$ld نموذج. اختر ما تريد استخدامه:</string>
-      <key>one</key>
-      <string>يعرض هذا الخادم %1$ld نموذج. اختر ما تريد استخدامه:</string>
-      <key>two</key>
-      <string>يعرض هذا الخادم %1$ld نموذجين. اختر ما تريد استخدامه:</string>
       <key>few</key>
       <string>يعرض هذا الخادم %1$ld نماذج. اختر ما تريد استخدامه:</string>
       <key>many</key>
       <string>يعرض هذا الخادم %1$ld نموذجًا. اختر ما تريد استخدامه:</string>
+      <key>one</key>
+      <string>يعرض هذا الخادم %1$ld نموذج. اختر ما تريد استخدامه:</string>
       <key>other</key>
+      <string>يعرض هذا الخادم %1$ld نموذج. اختر ما تريد استخدامه:</string>
+      <key>two</key>
+      <string>يعرض هذا الخادم %1$ld نموذجين. اختر ما تريد استخدامه:</string>
+      <key>zero</key>
       <string>يعرض هذا الخادم %1$ld نموذج. اختر ما تريد استخدامه:</string>
     </dict>
   </dict>
@@ -85,18 +85,18 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>zero</key>
-      <string>إزالة النماذج التي لم تنجح</string>
-      <key>one</key>
-      <string>إزالة النموذج الذي لم ينجح</string>
-      <key>two</key>
-      <string>إزالة النموذجين اللذين لم ينجحا</string>
       <key>few</key>
       <string>إزالة %1$ld نماذج لم تنجح</string>
       <key>many</key>
       <string>إزالة %1$ld نموذجًا لم تنجح</string>
+      <key>one</key>
+      <string>إزالة النموذج الذي لم ينجح</string>
       <key>other</key>
       <string>إزالة %1$ld نموذج لم تنجح</string>
+      <key>two</key>
+      <string>إزالة النموذجين اللذين لم ينجحا</string>
+      <key>zero</key>
+      <string>إزالة النماذج التي لم تنجح</string>
     </dict>
   </dict>
   <key>accountsCustomApiSavePlanAll</key>
@@ -109,18 +109,18 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>zero</key>
-      <string>لن يفحص «حفظ» أي نموذج.</string>
-      <key>one</key>
-      <string>يفحص «حفظ» نموذجًا واحدًا.</string>
-      <key>two</key>
-      <string>يفحص «حفظ» النموذجين كليهما.</string>
       <key>few</key>
       <string>يفحص «حفظ» النماذج الـ%1$ld كلها.</string>
       <key>many</key>
       <string>يفحص «حفظ» النماذج الـ%1$ld كلها.</string>
+      <key>one</key>
+      <string>يفحص «حفظ» نموذجًا واحدًا.</string>
       <key>other</key>
       <string>يفحص «حفظ» النماذج الـ%1$ld كلها.</string>
+      <key>two</key>
+      <string>يفحص «حفظ» النموذجين كليهما.</string>
+      <key>zero</key>
+      <string>لن يفحص «حفظ» أي نموذج.</string>
     </dict>
   </dict>
   <key>accountsCustomApiSavePlanSome</key>
@@ -133,18 +133,18 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>zero</key>
-      <string>لن يفحص «حفظ» أي نموذج. الفحوص المحفوظة: %2$@.</string>
-      <key>one</key>
-      <string>يفحص «حفظ» نموذجًا واحدًا. الفحوص المحفوظة: %2$@.</string>
-      <key>two</key>
-      <string>يفحص «حفظ» نموذجين. الفحوص المحفوظة: %2$@.</string>
       <key>few</key>
       <string>يفحص «حفظ» %1$ld نماذج. الفحوص المحفوظة: %2$@.</string>
       <key>many</key>
       <string>يفحص «حفظ» %1$ld نموذجًا. الفحوص المحفوظة: %2$@.</string>
+      <key>one</key>
+      <string>يفحص «حفظ» نموذجًا واحدًا. الفحوص المحفوظة: %2$@.</string>
       <key>other</key>
       <string>يفحص «حفظ» %1$ld نموذج. الفحوص المحفوظة: %2$@.</string>
+      <key>two</key>
+      <string>يفحص «حفظ» نموذجين. الفحوص المحفوظة: %2$@.</string>
+      <key>zero</key>
+      <string>لن يفحص «حفظ» أي نموذج. الفحوص المحفوظة: %2$@.</string>
     </dict>
   </dict>
   <key>accountsSavedResetUsed</key>
@@ -157,18 +157,18 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>zero</key>
-      <string>استُخدمت إعادة تعيين محفوظة لـ %1$@. لم يتبقَّ أي منها.</string>
-      <key>one</key>
-      <string>استُخدمت إعادة تعيين محفوظة لـ %1$@. تبقّت واحدة.</string>
-      <key>two</key>
-      <string>استُخدمت إعادة تعيين محفوظة لـ %1$@. تبقّت اثنتان.</string>
       <key>few</key>
       <string>استُخدمت إعادة تعيين محفوظة لـ %1$@. تبقّت %2$ld.</string>
       <key>many</key>
       <string>استُخدمت إعادة تعيين محفوظة لـ %1$@. تبقّت %2$ld.</string>
+      <key>one</key>
+      <string>استُخدمت إعادة تعيين محفوظة لـ %1$@. تبقّت واحدة.</string>
       <key>other</key>
       <string>استُخدمت إعادة تعيين محفوظة لـ %1$@. تبقّت %2$ld.</string>
+      <key>two</key>
+      <string>استُخدمت إعادة تعيين محفوظة لـ %1$@. تبقّت اثنتان.</string>
+      <key>zero</key>
+      <string>استُخدمت إعادة تعيين محفوظة لـ %1$@. لم يتبقَّ أي منها.</string>
     </dict>
   </dict>
   <key>accountsSavedResetUsedAuto</key>
@@ -181,18 +181,18 @@
       <string>NSStringPluralRuleType</string>
       <key>NSStringFormatValueTypeKey</key>
       <string>ld</string>
-      <key>zero</key>
-      <string>استخدم Infinitary إعادة تعيين محفوظة لـ %1$@ كي يستمر العمل المنتظر. لم يتبقَّ أي منها.</string>
-      <key>one</key>
-      <string>استخدم Infinitary إعادة تعيين محفوظة لـ %1$@ كي يستمر العمل المنتظر. تبقّت واحدة.</string>
-      <key>two</key>
-      <string>استخدم Infinitary إعادة تعيين محفوظة لـ %1$@ كي يستمر العمل المنتظر. تبقّت اثنتان.</string>
       <key>few</key>
       <string>استخدم Infinitary إعادة تعيين محفوظة لـ %1$@ كي يستمر العمل المنتظر. تبقّت %2$ld.</string>
       <key>many</key>
       <string>استخدم Infinitary إعادة تعيين محفوظة لـ %1$@ كي يستمر العمل المنتظر. تبقّت %2$ld.</string>
+      <key>one</key>
+      <string>استخدم Infinitary إعادة تعيين محفوظة لـ %1$@ كي يستمر العمل المنتظر. تبقّت واحدة.</string>
       <key>other</key>
       <string>استخدم Infinitary إعادة تعيين محفوظة لـ %1$@ كي يستمر العمل المنتظر. تبقّت %2$ld.</string>
+      <key>two</key>
+      <string>استخدم Infinitary إعادة تعيين محفوظة لـ %1$@ كي يستمر العمل المنتظر. تبقّت اثنتان.</string>
+      <key>zero</key>
+      <string>استخدم Infinitary إعادة تعيين محفوظة لـ %1$@ كي يستمر العمل المنتظر. لم يتبقَّ أي منها.</string>
     </dict>
   </dict>
   <key>automationPanelActiveCount</key>

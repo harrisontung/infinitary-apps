@@ -55,6 +55,7 @@
   "accountsClaudeLoginUnreadable": "Infinitary konnte die Claude-Anmeldung auf {here} nicht lesen und hat deshalb keine neue Anmeldung darüber gestartet. Versuch es noch einmal – wenn es weiter passiert, beende Infinitary und öffne es über das Dock.",
   "accountsClaudeLoginUnreadableReopen": "Infinitary konnte die Claude-Anmeldung auf {here} nicht lesen und hat deshalb keine neue Anmeldung darüber gestartet. Versuch es noch einmal – wenn es weiter passiert, beende Infinitary und öffne es erneut.",
   "accountsClaudeNotThisAccount": "Das ist ein anderes Claude-Konto als das, das dieses Abo hatte. Melde dich beim selben Konto an, oder trenne dieses Abo und füge das andere Konto hinzu.",
+  "accountsClientReady": "Der Client ist bereit.",
   "accountsCodeStepCopyAndOpen": "Code kopieren und {site} öffnen",
   "accountsCodeStepEnter": "Gib diesen Code auf {site} ein:",
   "accountsCodeStepWaiting": "Warten auf {site} ...",
@@ -93,9 +94,9 @@
   "accountsCustomApiAddByHand": "+ Von Hand hinzufügen",
   "accountsCustomApiAddHeader": "Header hinzufügen",
   "accountsCustomApiAddShown": {
-    "plural": "count",
     "one": "{count} angezeigtes hinzufügen",
-    "other": "{count} angezeigte hinzufügen"
+    "other": "{count} angezeigte hinzufügen",
+    "plural": "count"
   },
   "accountsCustomApiAddTitle": "Eigene API hinzufügen",
   "accountsCustomApiAddTitleOn": "Eigene API {on} hinzufügen",
@@ -207,9 +208,9 @@
   "accountsCustomApiFilePathOn": "Der vollständige Pfad der Datei auf {computer}",
   "accountsCustomApiFilePickerFailed": "Die Dateiauswahl hat sich nicht geöffnet. Versuch es noch einmal.",
   "accountsCustomApiFileRead": {
-    "plural": "count",
     "one": "{count} Verbindung aus dieser Datei gelesen.",
-    "other": "{count} Verbindungen aus dieser Datei gelesen."
+    "other": "{count} Verbindungen aus dieser Datei gelesen.",
+    "plural": "count"
   },
   "accountsCustomApiFileReadFailed": "Infinitary konnte diese Datei nicht lesen. Versuch es noch einmal.",
   "accountsCustomApiFileReadThis": "Diese Datei lesen",
@@ -257,9 +258,9 @@
   "accountsCustomApiLimits": "Dieser Server nennt die Größen dieses Modells nicht. Gib seine Kontext- und Ausgabe-Tokens ein.",
   "accountsCustomApiListFailed": "Deine eigenen Verbindungen konnten nicht gelesen werden.",
   "accountsCustomApiListed": {
-    "plural": "count",
     "one": "Dieser Server listet {count} Modell auf. Wähl die aus, die du verwenden möchtest:",
-    "other": "Dieser Server listet {count} Modelle auf. Wähl die aus, die du verwenden möchtest:"
+    "other": "Dieser Server listet {count} Modelle auf. Wähl die aus, die du verwenden möchtest:",
+    "plural": "count"
   },
   "accountsCustomApiListedNone": "Dieser Server listet keine Modelle auf. Füge sie von Hand hinzu.",
   "accountsCustomApiMalformed": "{model} hat eine Antwort gesendet, die Infinitary nicht lesen konnte.",
@@ -329,9 +330,9 @@
   "accountsCustomApiRefusedSaid": "Der Server hat die Anfrage abgelehnt. Er sagt: „{reason}“",
   "accountsCustomApiRemoveCertificate": "Zertifikat entfernen",
   "accountsCustomApiRemoveFailing": {
-    "plural": "count",
     "one": "Das fehlgeschlagene Modell entfernen",
-    "other": "Die {count} fehlgeschlagenen Modelle entfernen"
+    "other": "Die {count} fehlgeschlagenen Modelle entfernen",
+    "plural": "count"
   },
   "accountsCustomApiRemoveHeader": "Header entfernen",
   "accountsCustomApiRemoveModel": "{name} entfernen",
@@ -348,15 +349,15 @@
   "accountsCustomApiSaveFailed": "Diese Verbindung konnte nicht gespeichert werden.",
   "accountsCustomApiSavePaused": "Pausiert speichern, ohne zu prüfen",
   "accountsCustomApiSavePlanAll": {
-    "plural": "count",
     "one": "Speichern prüft {count} Modell.",
-    "other": "Speichern prüft alle {count} Modelle."
+    "other": "Speichern prüft alle {count} Modelle.",
+    "plural": "count"
   },
   "accountsCustomApiSavePlanNone": "Speichern prüft kein Modell. Behaltene Prüfungen: {kept}.",
   "accountsCustomApiSavePlanSome": {
-    "plural": "count",
     "one": "Speichern prüft {count} Modell. Behaltene Prüfungen: {kept}.",
-    "other": "Speichern prüft {count} Modelle. Behaltene Prüfungen: {kept}."
+    "other": "Speichern prüft {count} Modelle. Behaltene Prüfungen: {kept}.",
+    "plural": "count"
   },
   "accountsCustomApiSavedKeyKept": "Gespeicherter Schlüssel bleibt · zum Ersetzen tippen",
   "accountsCustomApiSavedReasoning": "Gespeicherte Denkaufwand-Einstellung",
@@ -395,7 +396,16 @@
   "accountsCustomApiUseProfileSizes": "Diese Größen verwenden",
   "accountsCustomApiUseProfileSizesFor": "Diese Größen für {name} verwenden",
   "accountsCustomApiUseTitle": "{name} {on} verwenden",
+  "accountsInstallClaude": "Claude Code installieren",
+  "accountsInstallCodex": "Codex CLI installieren",
+  "accountsInstallFailed": "Infinitary konnte die Installation nicht bestätigen. Versuche es erneut.",
+  "accountsInstalling": "Installation läuft…",
+  "accountsLocalNetworkOn": "{computer} braucht Zugriff auf das lokale Netzwerk. Erlaube Infinitary den Zugriff unter Systemeinstellungen › Datenschutz & Sicherheit › Lokales Netzwerk.",
+  "accountsMacPromptFailed": "Prüfe die Anfrage auf {computer} und versuche es erneut.",
+  "accountsOpenScreenSharing": "Bildschirmfreigabe öffnen",
   "accountsPanelPlace": "Konto {number}",
+  "accountsPrivacyOn": "macOS wartet auf {computer} auf deine Antwort. Erlaube dort den Zugriff auf Daten anderer Apps oder stoppe diesen Befehl.",
+  "accountsPrivacyStopped": "Du hast den Befehl gestoppt, ohne den Zugriff auf Daten anderer Apps zu erlauben.",
   "accountsQuotaOpenCodeGoNoPlan": "OpenCode Go hat für diesen Schlüssel kein aktives Go-Abo gefunden.",
   "accountsSavedResetBusy": "Infinitary löst bereits einen gespeicherten Reset für {account} ein. Warte, bis es fertig ist.",
   "accountsSavedResetCodexStopped": "Codex hat nicht mehr geantwortet, bevor etwas eingelöst wurde, daher wurde kein gespeicherter Reset eingelöst. Versuch es noch einmal.",
@@ -414,17 +424,18 @@
   "accountsSavedResetUnclear": "Codex hat nicht gesagt, ob ein Reset von {account} eingelöst wurde. Ein neuer Versuch fragt nach demselben Reset und löst nie einen zweiten ein.",
   "accountsSavedResetUnverified": "Infinitary konnte nicht bestätigen, dass Codex beim selben ChatGPT-Konto wie {account} angemeldet ist, daher wurde kein Reset eingelöst.",
   "accountsSavedResetUsed": {
-    "plural": "count",
     "one": "Einen gespeicherten Reset von {account} eingelöst. Es bleibt {count}.",
-    "other": "Einen gespeicherten Reset von {account} eingelöst. Es bleiben {count}."
+    "other": "Einen gespeicherten Reset von {account} eingelöst. Es bleiben {count}.",
+    "plural": "count"
   },
   "accountsSavedResetUsedAuto": {
-    "plural": "count",
     "one": "Infinitary hat einen gespeicherten Reset von {account} eingelöst, damit wartende Arbeit weitergeht. Es bleibt {count}.",
-    "other": "Infinitary hat einen gespeicherten Reset von {account} eingelöst, damit wartende Arbeit weitergeht. Es bleiben {count}."
+    "other": "Infinitary hat einen gespeicherten Reset von {account} eingelöst, damit wartende Arbeit weitergeht. Es bleiben {count}.",
+    "plural": "count"
   },
   "accountsSavedResetUsedAutoChecking": "Infinitary hat einen gespeicherten Reset von {account} eingelöst, damit wartende Arbeit weitergeht. Es prüft das Kontingent erneut.",
   "accountsSavedResetUsedChecking": "Einen gespeicherten Reset von {account} eingelöst. Infinitary prüft sein Kontingent erneut.",
   "accountsSignInNoAnswer": "{name} hat nicht innerhalb einer Minute geantwortet, daher hat die Anmeldung nie begonnen. Versuch es noch einmal.",
+  "accountsStopCommand": "Befehl stoppen",
   "accountsUseSavedResetsSignInFirst": "Codex ist noch nicht bei {account} angemeldet, daher bleibt „Gespeicherte Resets selbst einlösen“ aus. Schalte es in den Einstellungen bei der Zeile des Kontos ein, um Codex anzumelden."
 }

@@ -1,4 +1,5 @@
 import { writeFile } from "node:fs/promises";
+import { isIP } from "node:net";
 import { basename, join } from "node:path";
 import { importChosenFile, inspectPath } from "@core/attachments";
 import type { BrowserViewer } from "@core/browser/browserViews";
@@ -181,6 +182,27 @@ export function registerIpc(options: IpcOptions): void {
   // What this app is on its Mac, joining another with a pasted link, and
   // leaving it (docs/view.md).
   handleInvoke("inf:devices:this-mac", rendererSource, () => shell.thisMac());
+  // Never accept a URL from the page or widen the general external-link gate to VNC.
+  handleInvoke("inf:devices:screen-sharing", rendererSource, async () => {
+    if (hostPlatform() !== "darwin") return false;
+    const window = shell.thisMac();
+    // Prefer the address that brought the window to this Mac, even across networks.
+    const { current, name } =
+      window.role === "view"
+        ? { current: window.address, name: window.address }
+        : await shell.dispatch("inf:devices:addresses", []);
+    const address =
+      current && isIP(current)
+        ? isIP(current) === 6
+          ? `[${current}]`
+          : current
+        : name && /^[a-z0-9-]+(?:\.[a-z0-9-]+)+\.?$/i.test(name)
+          ? name
+          : null;
+    if (!address) return false;
+    await host.openExternal(`vnc://${address}`);
+    return true;
+  });
   handleInvoke("inf:devices:local-tailscale:get", rendererSource, () => shell.tailscale.status());
   handleInvoke("inf:devices:local-tailscale:set", rendererSource, (_event, args) =>
     shell.tailscale.setEnabled(args.enabled),

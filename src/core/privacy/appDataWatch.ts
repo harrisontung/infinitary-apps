@@ -1,7 +1,10 @@
 import { execFile, spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { realpath } from "node:fs/promises";
 import { resolve, sep } from "node:path";
+import * as m from "@shared/i18n/messages.generated";
 import { hostEnv } from "../hostEnv";
+import type { readReceiptProcess } from "../placed/processResources";
 
 /**
  * The privacy watch (docs/macos-privacy.md, INF-1217 direction A): macOS
@@ -201,7 +204,15 @@ export function runPrivacyLog(program: string): PrivacyLogRun {
   };
 }
 
-type Request = { taskId?: string; looked: boolean; answer?: PrivacyAnswer; waiting: boolean };
+type Request = {
+  token: string;
+  pid: number;
+  started?: string;
+  taskId?: string;
+  looked: boolean;
+  answer?: PrivacyAnswer;
+  waiting: boolean;
+};
 
 /**
  * The watch itself: it reads each request line, keeps the app-data
@@ -222,10 +233,59 @@ export class AppDataWatch {
       run: PrivacyLogRun;
       /** This app's process: macOS names it as responsible for a crewmate's request. */
       self: number;
+      processOf?: typeof readReceiptProcess;
+      stopProcess?: (pid: number) => void;
       findTask: (pid: number) => Promise<string | undefined>;
       note: (taskId: string, text: string, facts: Record<string, unknown>) => void;
     },
   ) {}
+
+  waitingOn(taskId: string): string | undefined {
+    const id = this.waiting.get(taskId)?.values().next().value;
+    return id ? this.requests.get(id)?.token : undefined;
+  }
+
+  async stopCommand(taskId: string, token: string): Promise<boolean> {
+    const id = this.waiting.get(taskId)?.values().next().value;
+    const request = id && this.requests.get(id);
+    if (
+      !id ||
+      !request ||
+      request.token !== token ||
+      !request.started ||
+      request.pid <= 1 ||
+      request.pid === this.options.self
+    )
+      return false;
+    const { pid } = request;
+    if ((await this.options.findTask(pid)) !== taskId) return false;
+    const current = await this.options.processOf?.(pid);
+    if (
+      !current ||
+      current.exited ||
+      current.started !== request.started ||
+      this.requests.get(id) !== request
+    )
+      return false;
+    try {
+      if (this.options.stopProcess) this.options.stopProcess(pid);
+      else process.kill(pid, "SIGKILL");
+    } catch {
+      return false;
+    }
+    const open = this.waiting.get(taskId);
+    for (const key of open ?? []) {
+      if (this.requests.get(key)?.pid !== pid) continue;
+      this.requests.delete(key);
+      open?.delete(key);
+    }
+    if (!open?.size) this.waiting.delete(taskId);
+    this.options.note(taskId, open?.size ? PRIVACY_WORDS.waiting : m.accountsPrivacyStopped(), {
+      macosPrivacy: open?.size ? "waiting" : "stopped",
+      service: APP_DATA_SERVICE,
+    });
+    return true;
+  }
 
   start(): void {
     if (this.running) return;
@@ -239,6 +299,9 @@ export class AppDataWatch {
   }
 
   dispose(): void {
+    this.services.clear();
+    this.requests.clear();
+    this.waiting.clear();
     this.running?.stop();
     this.running = undefined;
   }
@@ -254,9 +317,21 @@ export class AppDataWatch {
     if (line.kind === "attribution") {
       if (!this.services.delete(line.request)) return;
       if (line.responsible !== this.options.self) return;
-      const request: Request = { looked: false, waiting: false };
+      const request: Request = {
+        token: randomUUID(),
+        pid: line.accessing,
+        looked: false,
+        waiting: false,
+      };
       this.requests.set(line.request, request);
-      void this.options.findTask(line.accessing).then(
+      const found = this.options.findTask(line.accessing);
+      const stamped = this.options.processOf
+        ? Promise.all([found, this.options.processOf(line.accessing)]).then(([taskId, process]) => {
+            if (process && !process.exited) request.started = process.started;
+            return taskId;
+          })
+        : found;
+      void stamped.then(
         (taskId) => this.found(line.request, request, taskId),
         () => this.found(line.request, request, undefined),
       );
@@ -298,14 +373,15 @@ export class AppDataWatch {
     }
     request.waiting = true;
     const open = this.waiting.get(taskId) ?? new Set<string>();
-    if (open.size === 0) {
+    const first = open.size === 0;
+    open.add(id);
+    this.waiting.set(taskId, open);
+    if (first) {
       this.options.note(taskId, PRIVACY_WORDS.waiting, {
         macosPrivacy: "waiting",
         service: APP_DATA_SERVICE,
       });
     }
-    open.add(id);
-    this.waiting.set(taskId, open);
   }
 
   private settle(id: string, request: Request): void {
