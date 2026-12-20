@@ -285545,6 +285545,8 @@ ${FRAME_KEYBOARD_SCRIPT}
     through: throughSchema.optional(),
     /** Spoken on a call with the first mate (docs/live-voice.md), not typed. */
     spoken: literal(true).optional(),
+    /** The call's turn it was spoken in (docs/live-voice.md, "Turns"); absent from an older core. */
+    callTurn: string().optional(),
     /** The message's id, which a take back names; absent from an older core. */
     askId: string().optional(),
     /**
@@ -290175,6 +290177,8 @@ ${FRAME_KEYBOARD_SCRIPT}
       through: throughSchema.optional(),
       /** Spoken on a call with the first mate (docs/live-voice.md), not typed. */
       spoken: literal(true).optional(),
+      /** The call's turn it was spoken in (docs/live-voice.md, "Turns"). Absent from an older core. */
+      callTurn: string().optional(),
       /** The message's id, which a take back names (src/shared/lastTurn.ts). Absent from an older core. */
       askId: string().optional(),
       /** When the core accepted the message, in ms since the epoch. Absent from an older core. */
