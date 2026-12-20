@@ -251,11 +251,68 @@ export const WAKE_HUM_HZ = 30;
 /** -60 dBFS peak as a linear gain. */
 export const WAKE_HUM_GAIN = 0.001;
 
+/** One run of the captain's words in a call's turn: a provider item, or pieces that came without one. */
+export const callTurnWordSchema = z.strictObject({
+  id: z.string().max(200),
+  text: z.string().max(20_000),
+  /** False while the provider may still change them. */
+  settled: z.boolean(),
+  /** A request or press took them. */
+  sent: z.boolean(),
+});
+export type CallTurnWord = z.infer<typeof callTurnWordSchema>;
+
 /**
- * What a call says to the one window that started it, unnumbered and never
- * kept (docs/live-voice.md, "Audio"): its state, a piece of the voice's
- * speech, the cut when the captain talks over it, and the words heard and
- * said, for a caption.
+ * One exchange of a call as core holds it (docs/live-voice.md, "Turns"): the
+ * captain's words, the requests that took them as the first mate received
+ * them, the voice's presses, its words and the first mate's answer, under
+ * one key for the turn's whole life. Each change sends the whole turn again,
+ * and a device replaces the turn of that key.
+ */
+export const callTurnSchema = z.strictObject({
+  key: z.string().max(200),
+  words: z.array(callTurnWordSchema).max(1_000),
+  requests: z
+    .array(
+      z.strictObject({
+        /** The voice's work call. */
+        id: z.string().max(200),
+        /** The message it opened, once one did. */
+        ask: z.string().max(200).optional(),
+        text: z.string().max(20_000),
+        /** It has no answer yet. */
+        open: z.boolean(),
+      }),
+    )
+    .max(200),
+  presses: z.array(z.strictObject({ id: z.string().max(200), move: z.string().max(200) })).max(200),
+  /** The app's own speech detector hears the captain now. */
+  hearing: z.boolean(),
+  /** A request of this turn has no answer yet. */
+  working: z.boolean(),
+  /** The voice's words in this turn, under the reply its audio names. */
+  voice: z
+    .strictObject({
+      reply: z.string().max(200),
+      text: z.string().max(20_000),
+      /** Played out, or cut where the captain talked over it. */
+      ended: z.enum(["done", "cut"]).optional(),
+    })
+    .optional(),
+  /** The first mate's answer. */
+  answer: z.string().max(20_000).optional(),
+  /** Why it takes no more words; absent while it does. A closed turn still takes its answer. */
+  closed: z.enum(["answered", "quiet", "typed", "ended"]).optional(),
+});
+export type CallTurn = z.infer<typeof callTurnSchema>;
+
+/**
+ * What a call says to the one window or phone that started it, unnumbered
+ * and never kept (docs/live-voice.md, "Audio"): its state, a piece of the
+ * voice's speech, the cut when the captain talks over it, and the words
+ * heard and said, for a caption. A listener whose connection lists
+ * `call-turns` also hears each turn as it changes and the reply each piece
+ * of audio belongs to.
  */
 export const callLiveSchema = z.discriminatedUnion("kind", [
   z.strictObject({
@@ -264,7 +321,13 @@ export const callLiveSchema = z.discriminatedUnion("kind", [
     state: callStateSchema,
     ended: callEndSchema.optional(),
   }),
-  z.strictObject({ kind: z.literal("audio"), callId: z.string(), pcm: z.string() }),
+  z.strictObject({
+    kind: z.literal("audio"),
+    callId: z.string(),
+    pcm: z.string(),
+    /** The reply it belongs to, as its turn's `voice.reply` names it (`call-turns`). */
+    reply: z.string().max(200).optional(),
+  }),
   z.strictObject({ kind: z.literal("cut"), callId: z.string() }),
   z.strictObject({
     kind: z.literal("words"),
@@ -313,6 +376,8 @@ export const callLiveSchema = z.discriminatedUnion("kind", [
     callId: z.string(),
     browser: shellBrowserSchema,
   }),
+  /** A turn of the call as it now stands (`call-turns`). */
+  z.strictObject({ kind: z.literal("turn"), callId: z.string(), turn: callTurnSchema }),
 ]);
 export type CallLive = z.infer<typeof callLiveSchema>;
 

@@ -1008,3 +1008,60 @@ describe("picking a live voice model", () => {
     expect(settings.getLiveVoice().pick).toBeNull();
   });
 });
+
+/** A window or phone whose connection lists `call-turns`. */
+const turnsListener = { ...listener, turns: true };
+
+const turnsHeard = () => heard.flatMap((live) => (live.kind === "turn" ? [live.turn] : []));
+
+/**
+ * Part call-turns-core of INF-15922's approved plan: core owns a call's turns
+ * and sends each as it changes to a listener that reads them, "and keeps
+ * today's words pushes so older phones keep their captions"; "each audio
+ * push names its reply"; "each spoken request's message carries its turn".
+ */
+describe("a call's turns", () => {
+  async function spokenRequest(who: typeof listener): Promise<string> {
+    pickGrok();
+    const started = await calls.start({}, who);
+    if (!started.started) throw new Error(`call did not start: ${started.reason}`);
+    standIn.takesTurn("item-1");
+    standIn.hears("Show me the next important card", "item-1");
+    await until(() => heard.find((live) => live.kind === "words"), "the captain's words");
+    standIn.askForWork("Show me the next important card");
+    await until(() => asked[0], "the request reaching the first mate");
+    broadcast({ type: "user_turn", text: "Show me the next important card", spoken: true, askId: "ask-1" });
+    broadcast({ type: "firstmate_reply", text: "The next card is the release plan.", askId: "ask-1" });
+    await until(() => heard.find((live) => live.kind === "audio"), "the voice saying the answer");
+    return started.callId;
+  }
+
+  it("sends a listener that reads turns one turn from the heard words through the request to the answer, under one key", async () => {
+    const callId = await spokenRequest(turnsListener);
+    const turns = turnsHeard();
+    expect(new Set(turns.map((turn) => turn.key))).toEqual(new Set([`${callId}.1`]));
+    expect(asked[0]?.callTurn).toBe(`${callId}.1`);
+    expect(turns.at(-1)).toMatchObject({
+      words: [{ id: "item-1", text: "Show me the next important card", settled: true, sent: true }],
+      requests: [{ ask: "ask-1", text: "Show me the next important card", open: false }],
+      working: false,
+      answer: "The next card is the release plan.",
+      closed: "answered",
+    });
+    const audio = heard.flatMap((live) => (live.kind === "audio" ? [live] : []));
+    expect(audio.every((live) => live.reply === turns.at(-1)?.voice?.reply)).toBe(true);
+    expect(audio[0]?.reply).toBeDefined();
+    calls.end(callId);
+    expect(turnsHeard().at(-1)).toMatchObject({ key: `${callId}.1`, closed: "answered" });
+  });
+
+  it("sends a listener that does not read turns only today's pushes, with no turn and no reply on its audio", async () => {
+    const callId = await spokenRequest(listener);
+    calls.end(callId);
+    expect([...new Set(heard.map((live) => live.kind))].sort()).toEqual(["audio", "state", "words", "working"]);
+    expect(heard.filter((live) => live.kind === "audio" && "reply" in live)).toEqual([]);
+    expect(heard.find((live) => live.kind === "words" && live.who === "captain")).toMatchObject({
+      text: "Show me the next important card",
+    });
+  });
+});

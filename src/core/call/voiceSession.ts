@@ -66,6 +66,11 @@ export type VoiceEvents = {
   provider?(event: ProviderEvent): void;
   /** The speech detector's highest score in the next piece of the person's audio it read. */
   scored?(score: number): void;
+  /**
+   * The speech detector began or stopped hearing the person, read piece by
+   * piece, whether or not a session is open.
+   */
+  speaking?(on: boolean): void;
   /** A quiet call opened a new session, whose audio starts at `fromAudioMs` of the call's. */
   reopened?(why: Reopened, fromAudioMs: number): void;
 };

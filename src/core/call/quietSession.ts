@@ -154,6 +154,8 @@ export async function openQuietVoice(input: {
   let turnSpeaks = false;
   /** When the detector last heard the person. */
   let spokeAt = 0;
+  /** Whether the detector's last piece held the person's speech. */
+  let speaking = false;
   /**
    * The provider took a turn its voice has not answered yet; a session closed
    * now would lose the answer, and a realtime transcript can follow it.
@@ -375,12 +377,18 @@ export async function openQuietVoice(input: {
         turnSpeaks = true;
         reopen("speech");
       };
+      const read = (speech: boolean) => {
+        if (done) return;
+        if (speech) heard();
+        if (speech !== speaking) {
+          speaking = speech;
+          events.speaking?.(speech);
+        }
+      };
       void detector.hears(pcm, events.scored).then(
-        (speech) => {
-          if (speech && !done) heard();
-        },
+        read,
         // A detector that fails hears speech, so nothing said is left waiting.
-        heard,
+        () => read(true),
       );
     },
     setCard(next) {

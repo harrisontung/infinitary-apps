@@ -119,6 +119,8 @@ const CREWMATE_TRANSCRIPT_TAILS = contractChange("crewmate-transcript-tails");
 const CALL_VOICE_MOVES = contractChange("call-voice-moves");
 /** A call's voice pressing a button held for the click, lit in its window (`call-voice-held-presses.md`). */
 const CALL_VOICE_HELD_PRESSES = contractChange("call-voice-held-presses");
+/** A call's turns, and the reply each piece of its audio belongs to (`call-turns.md`). */
+const CALL_TURNS = contractChange("call-turns");
 
 /**
  * Remote Login refusals always carry their typed kind and lines; other failures reject.
@@ -1611,6 +1613,7 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
         onGone: (listener) => viewer.onGone(listener),
         moves: listsChange(viewer.changes, CALL_VOICE_MOVES),
         held: listsChange(viewer.changes, CALL_VOICE_HELD_PRESSES),
+        turns: listsChange(viewer.changes, CALL_TURNS),
       });
     }
     if (channel === "inf:call:audio") {
