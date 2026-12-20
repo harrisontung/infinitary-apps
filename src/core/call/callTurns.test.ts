@@ -1,9 +1,9 @@
 import { type CallTurn, callTurnSchema } from "@shared/liveVoice";
 import { describe, expect, it } from "vitest";
 import {
-  CUT_WAIT_MS,
   type CallTurnEvent,
   CallTurns,
+  CUT_WAIT_MS,
   QUIET_TURN_MS,
   RESUME_GAP_MS,
   ReplyClock,
@@ -282,9 +282,7 @@ describe("a call's turns", () => {
       { at: 1_000, kind: "speech", on: false },
       { at: 1_000 + CUT_WAIT_MS, kind: "tick" },
     ]);
-    expect(ownSound.map((turn) => [turn.voice?.text, turn.closed])).toEqual([
-      ["Mm.", "answered"],
-    ]);
+    expect(ownSound.map((turn) => [turn.voice?.text, turn.closed])).toEqual([["Mm.", "answered"]]);
     const quiet = play([...short, { at: 500 + SAME_TURN_MS, kind: "tick" }]);
     expect(quiet.map((turn) => [turn.voice?.text, turn.closed])).toEqual([["Mm.", "answered"]]);
   });
@@ -485,7 +483,12 @@ describe("a call's turns", () => {
         item: "i1",
         text: "And I'd like release notes kept to two lines from now on.",
       },
-      { at: 4_740, kind: "request", id: "w1", text: "Release notes kept to two lines from now on." },
+      {
+        at: 4_740,
+        kind: "request",
+        id: "w1",
+        text: "Release notes kept to two lines from now on.",
+      },
       { at: 4_740, kind: "asked", id: "w1", ask: "a1" },
       {
         at: 7_240,
@@ -544,7 +547,9 @@ describe("a call's turns", () => {
       { at: 4_000, kind: "heard", text: "And the release notes?" },
       { at: 4_300, kind: "reply-start", reply: "r2" },
     ]);
-    expect(turns.map((turn) => [turn.key, turn.words.map((word) => word.text), turn.voice?.reply])).toEqual([
+    expect(
+      turns.map((turn) => [turn.key, turn.words.map((word) => word.text), turn.voice?.reply]),
+    ).toEqual([
       ["call.1", ["What is waiting on me?"], undefined],
       ["call.2", ["And the release notes?"], "r2"],
     ]);

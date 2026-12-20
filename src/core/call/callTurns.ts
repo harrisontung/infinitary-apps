@@ -1,9 +1,4 @@
-import {
-  CALL_TURN_TEXT_MAX,
-  type CallTurn,
-  type CallTurnWord,
-  joinHeard,
-} from "@shared/liveVoice";
+import { CALL_TURN_TEXT_MAX, type CallTurn, type CallTurnWord, joinHeard } from "@shared/liveVoice";
 import { SAME_TURN_MS } from "./heardTurns";
 
 /**
