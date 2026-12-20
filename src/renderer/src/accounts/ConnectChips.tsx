@@ -180,6 +180,13 @@ export type ProviderChipsProps = {
   custom?: { onOpen?: () => void; note?: string };
 };
 
+function installerFor(provider: ProviderView): SetupClient | undefined {
+  if (provider.unavailable?.comingSoon) return undefined;
+  if (provider.id === CLAUDE_PROVIDER_ID) return "claude";
+  if (provider.id === CODEX_PROVIDER_ID) return "codex";
+  return undefined;
+}
+
 export function ProviderChips({
   providers,
   accounts,
@@ -197,7 +204,7 @@ export function ProviderChips({
   const [installing, setInstalling] = useState<SetupClient>();
   const [failed, setFailed] = useState<SetupClient>();
   const deviceId = clientSetup?.deviceId;
-  const canInstall = !!clientSetup && !signInOff && providers.length > 0;
+  const canInstall = !!clientSetup && !signInOff && providers.some(installerFor);
   useEffect(() => {
     let live = true;
     setMissing([]);
@@ -291,16 +298,8 @@ export function ProviderChips({
     // account and the row follows it (docs/quota.md, "A changed login").
     // Neither names the client behind Claude (tests/e2e/phase5-quota.spec.ts).
     const claudeTaken = loginTaken && provider.id === CLAUDE_PROVIDER_ID;
-    const client =
-      provider.id === CLAUDE_PROVIDER_ID
-        ? "claude"
-        : provider.id === CODEX_PROVIDER_ID
-          ? "codex"
-          : undefined;
-    const setupClient =
-      client && canInstall && !unavailable?.comingSoon && missing.includes(client)
-        ? client
-        : undefined;
+    const client = installerFor(provider);
+    const setupClient = client && canInstall && missing.includes(client) ? client : undefined;
     const note = setupClient
       ? undefined
       : unavailable && provider.id === CLAUDE_PROVIDER_ID && place === "there"
