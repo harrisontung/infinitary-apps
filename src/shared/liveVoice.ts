@@ -251,10 +251,17 @@ export const WAKE_HUM_HZ = 30;
 /** -60 dBFS peak as a linear gain. */
 export const WAKE_HUM_GAIN = 0.001;
 
+/**
+ * The longest text a call turn's push carries in one field. Core cuts a
+ * longer first mate's answer to it, since a push past it would fail its
+ * schema and never reach the device.
+ */
+export const CALL_TURN_TEXT_MAX = 20_000;
+
 /** One run of the captain's words in a call's turn: a provider item, or pieces that came without one. */
 export const callTurnWordSchema = z.strictObject({
   id: z.string().max(200),
-  text: z.string().max(20_000),
+  text: z.string().max(CALL_TURN_TEXT_MAX),
   /** False while the provider may still change them. */
   settled: z.boolean(),
   /** A request or press took them. */
@@ -279,7 +286,7 @@ export const callTurnSchema = z.strictObject({
         id: z.string().max(200),
         /** The message it opened, once one did. */
         ask: z.string().max(200).optional(),
-        text: z.string().max(20_000),
+        text: z.string().max(CALL_TURN_TEXT_MAX),
         /** It has no answer yet. */
         open: z.boolean(),
       }),
@@ -294,13 +301,13 @@ export const callTurnSchema = z.strictObject({
   voice: z
     .strictObject({
       reply: z.string().max(200),
-      text: z.string().max(20_000),
+      text: z.string().max(CALL_TURN_TEXT_MAX),
       /** Played out, or cut where the captain talked over it. */
       ended: z.enum(["done", "cut"]).optional(),
     })
     .optional(),
   /** The first mate's answer. */
-  answer: z.string().max(20_000).optional(),
+  answer: z.string().max(CALL_TURN_TEXT_MAX).optional(),
   /** Why it takes no more words; absent while it does. A closed turn still takes its answer. */
   closed: z.enum(["answered", "quiet", "typed", "ended"]).optional(),
 });
@@ -403,3 +410,13 @@ export const callMovedSchema = z.discriminatedUnion("ran", [
   z.strictObject({ ran: z.literal(false), refusal: z.string().min(1).max(300) }),
 ]);
 export type CallMoved = z.infer<typeof callMovedSchema>;
+
+/**
+ * Joins a piece of the captain's heard words to those before it. Grok sends
+ * them a whole utterance at a time, Gemini in pieces that carry their own
+ * spaces, some ending part way through a word: only after a finished
+ * sentence is a space ours to add.
+ */
+export function joinHeard(before: string, next: string): string {
+  return /[.!?…]$/.test(before) && !/^\s/.test(next) ? `${before} ${next}` : before + next;
+}

@@ -1,4 +1,4 @@
-import type { CallTurn } from "@shared/liveVoice";
+import { type CallTurn, callTurnSchema } from "@shared/liveVoice";
 import { describe, expect, it } from "vitest";
 import { type CallTurnEvent, CallTurns, QUIET_TURN_MS, ReplyClock } from "./callTurns";
 import { SAME_TURN_MS } from "./heardTurns";
@@ -206,7 +206,7 @@ describe("a call's turns", () => {
       { at: 500, kind: "reply-start", reply: "r1" },
       { at: 500, kind: "said", text: "Sure" },
       { at: 500 + SAME_TURN_MS - 1, kind: "reply-cut", reply: "r1" },
-      { at: 1_600, kind: "heard", text: "the release plan" },
+      { at: 1_600, kind: "heard", text: " the release plan" },
     ]);
     expect(cut).toEqual([
       expect.objectContaining({
@@ -230,6 +230,108 @@ describe("a call's turns", () => {
     ]);
   });
 
+  it("keeps a voice answer from closing its turn before its first second, and withdraws it once the captain went on inside that second (rule 7)", () => {
+    // The plan's figure: "The voice began to answer less than 1 s before you
+    // spoke: its words are withdrawn; the bubble stays open".
+    const lateCut = play([
+      { at: 0, kind: "heard", text: "Show me" },
+      { at: 500, kind: "reply-start", reply: "r1" },
+      ...speech(900),
+      // OpenRouter's cut comes late, past the reply's first second.
+      { at: 2_400, kind: "reply-cut", reply: "r1" },
+      { at: 2_450, kind: "speech", on: false },
+      { at: 2_500, kind: "heard", text: " the release plan" },
+    ]);
+    expect(lateCut).toHaveLength(1);
+    expect(lateCut[0]).not.toHaveProperty("voice");
+    expect(lateCut[0]).not.toHaveProperty("closed");
+    expect(lateCut[0]?.words.map((word) => word.text)).toEqual(["Show me the release plan"]);
+
+    const short = [
+      { at: 0, kind: "heard", text: "Show me" },
+      { at: 500, kind: "reply-start", reply: "r1" },
+      { at: 500, kind: "said", text: "Mm." },
+      { at: 900, kind: "reply-end", reply: "r1" },
+    ] satisfies CallTurnEvent[];
+    const spokeOn = play([
+      ...short,
+      ...speech(1_000, 1_400),
+      { at: 1_500, kind: "heard", text: " the release plan" },
+    ]);
+    expect(spokeOn.map((turn) => [turn.words.map((word) => word.text), turn.closed])).toEqual([
+      [["Show me the release plan"], undefined],
+    ]);
+    const quiet = play([...short, { at: 500 + SAME_TURN_MS, kind: "tick" }]);
+    expect(quiet.map((turn) => [turn.voice?.text, turn.closed])).toEqual([["Mm.", "answered"]]);
+  });
+
+  it("joins the captain's pieces as the provider spaced them and the voice's words as they arrive", () => {
+    const turns = play([
+      { at: 0, kind: "heard", text: "Show me the bo" },
+      { at: 100, kind: "heard", text: "ard" },
+      { at: 200, kind: "heard", text: " " },
+      { at: 300, kind: "heard", text: "waiting" },
+      { at: 400, kind: "heard", text: "." },
+      { at: 500, kind: "reply-start", reply: "r1" },
+      { at: 500, kind: "said", text: "Here" },
+      { at: 600, kind: "said", text: "'s the board" },
+      { at: 700, kind: "said", text: "." },
+    ]);
+    expect(turns[0]?.words.map((word) => word.text)).toEqual(["Show me the board waiting."]);
+    expect(turns[0]?.voice?.text).toBe("Here's the board.");
+  });
+
+  it("moves words left unsent in a turn the voice opened and the first mate answered into a new one (rule 5)", () => {
+    const turns = play([
+      { at: 0, kind: "reply-start", reply: "r1" },
+      { at: 300, kind: "heard", text: "Show me the next" },
+      { at: 400, kind: "request", id: "w1", text: "Show me the next" },
+      { at: 450, kind: "asked", id: "w1", ask: "a1" },
+      { at: 500, kind: "reply-cut", reply: "r1" },
+      { at: 2_000, kind: "heard", text: " important card" },
+      {
+        at: 3_000,
+        kind: "answer",
+        ask: "a1",
+        text: "Here is the next card.",
+        also: [],
+        spoken: false,
+      },
+      { at: 3_500, kind: "request", id: "w2", text: "Show me the next important card" },
+    ]);
+    expect(
+      turns.map((turn) => [
+        turn.words.map((word) => word.text),
+        turn.requests.map((request) => request.id),
+        turn.closed,
+      ]),
+    ).toEqual([
+      [["Show me the next"], ["w1"], "answered"],
+      [["important card"], ["w2"], undefined],
+    ]);
+  });
+
+  it("opens a turn hearing the captain at once when the turn they were speaking in closes (rule 2)", () => {
+    const turns = play([
+      ...speech(0),
+      { at: 100, kind: "heard", text: "Show me the next" },
+      { at: 200, kind: "request", id: "w1", text: "Show me the next" },
+      { at: 250, kind: "asked", id: "w1", ask: "a1" },
+      {
+        at: 1_500,
+        kind: "answer",
+        ask: "a1",
+        text: "Here is the next card.",
+        also: [],
+        spoken: false,
+      },
+    ]);
+    expect(turns.map((turn) => [turn.key, turn.hearing, turn.closed])).toEqual([
+      ["call.1", false, "answered"],
+      ["call.2", true, undefined],
+    ]);
+  });
+
   it("still takes its answer once closed, and the voice saying it speaks on that turn (rules 6, 7)", () => {
     const turns = play([
       { at: 0, kind: "heard", text: "What is waiting" },
@@ -247,6 +349,17 @@ describe("a call's turns", () => {
         voice: { reply: "r2", text: "" },
       }),
     ]);
+  });
+
+  it("cuts a first mate's answer longer than a push carries, so the turn still reaches the device", () => {
+    const turns = play([
+      { at: 0, kind: "heard", text: "Summarize every open task" },
+      { at: 100, kind: "request", id: "w1", text: "Summarize every open task" },
+      { at: 100, kind: "asked", id: "w1", ask: "a1" },
+      { at: 900, kind: "answer", ask: "a1", text: "x".repeat(25_000), also: [], spoken: false },
+    ]);
+    expect(turns[0]?.answer).toHaveLength(20_000);
+    expect(callTurnSchema.safeParse(turns[0]).success).toBe(true);
   });
 
   it("puts a voice press under the bubble that asked for it (rule 9)", () => {

@@ -1,4 +1,9 @@
-import type { CallTurn, CallTurnWord } from "@shared/liveVoice";
+import {
+  CALL_TURN_TEXT_MAX,
+  type CallTurn,
+  type CallTurnWord,
+  joinHeard,
+} from "@shared/liveVoice";
 import { SAME_TURN_MS } from "./heardTurns";
 
 /**
@@ -85,15 +90,18 @@ type Turn = Omit<CallTurn, "requests"> & {
   byVoice?: true;
 };
 
-type Reply = { id: string; turn: string; at: number; speaksAnswer: boolean };
+type Reply = {
+  id: string;
+  turn: string;
+  at: number;
+  speaksAnswer: boolean;
+  /** Its audio played out; kept until its first second has passed. */
+  ended?: true;
+  /** The detector heard the captain start inside its first second. */
+  held?: true;
+};
 
 const PIECE = "piece-";
-
-/** Joins a piece of words to the last, as the provider spaced them; whole pieces get one space. */
-function join(before: string, piece: string): string {
-  if (!before) return piece.trimStart();
-  return /\s$/.test(before) || /^\s/.test(piece) ? before + piece : `${before} ${piece}`;
-}
 
 export class CallTurns {
   private readonly turns: Turn[] = [];
@@ -124,7 +132,9 @@ export class CallTurns {
     const times: number[] = [];
     const open = this.open();
     if (open && !open.hearing) times.push(open.lastCaptainAt + QUIET_TURN_MS);
-    if (this.voiceMayAnswer() && this.reply) times.push(this.reply.at + SAME_TURN_MS);
+    const reply = this.reply;
+    if (reply && !reply.held && (reply.ended || this.voiceMayAnswer()))
+      times.push(reply.at + SAME_TURN_MS);
     return times.length > 0 ? Math.min(...times) : undefined;
   }
 
@@ -141,6 +151,15 @@ export class CallTurns {
     switch (event.kind) {
       case "speech": {
         this.hearing = event.on;
+        const reply = this.reply;
+        // The captain went on inside the voice's first second: its reply
+        // answers nothing while they speak, however late the provider's cut
+        // comes. One already played out is withdrawn now. Once they stop
+        // uncut, the sound was most likely the voice's own in the microphone.
+        if (reply && event.on && at - reply.at < SAME_TURN_MS) {
+          reply.held = true;
+          if (reply.ended) this.withdraw(reply);
+        } else if (reply && !event.on) delete reply.held;
         if (event.on) {
           const turn = this.openOrNew(at);
           turn.hearing = true;
@@ -167,33 +186,42 @@ export class CallTurns {
       case "reply-start": {
         const answering = this.speaker ? this.byKey(this.speaker) : undefined;
         delete this.speaker;
-        const turn = answering ?? this.openOrNew(at, false);
+        const turn = answering ?? this.openOrNew(at);
         turn.voice = { reply: event.reply, text: "" };
         this.reply = { id: event.reply, turn: turn.key, at, speaksAnswer: Boolean(answering) };
         return;
       }
       case "said": {
         const turn = this.reply && this.byKey(this.reply.turn);
-        if (turn?.voice?.reply === this.reply?.id && turn?.voice)
-          turn.voice.text = join(turn.voice.text, event.text);
+        if (turn?.voice?.reply === this.reply?.id && turn?.voice) turn.voice.text += event.text;
         return;
       }
       case "reply-cut":
       case "reply-end": {
         const reply = this.reply;
         if (!reply || reply.id !== event.reply) return;
-        delete this.reply;
         const turn = this.byKey(reply.turn);
-        if (!turn?.voice || turn.voice.reply !== reply.id) return;
         if (event.kind === "reply-end") {
-          turn.voice.ended = "done";
-          if (!reply.speaksAnswer && !turn.closed && !working(turn))
-            this.close(turn, "answered", true);
-        } else if (!reply.speaksAnswer && at - reply.at < SAME_TURN_MS && !turn.closed)
-          // An answer cut inside its first second answered nothing: the
-          // captain was still talking, and the turn goes on taking words.
-          delete turn.voice;
-        else turn.voice.ended = "cut";
+          if (turn?.voice?.reply === reply.id) turn.voice.ended = "done";
+          // A reply shorter than a second, or one the captain is speaking
+          // over, answers its turn only once its first second passed with the
+          // captain quiet (`pass`); a short one they went on inside answered
+          // nothing.
+          if (at - reply.at < SAME_TURN_MS && reply.held) this.withdraw(reply);
+          else if (at - reply.at < SAME_TURN_MS || reply.held) reply.ended = true;
+          else {
+            delete this.reply;
+            if (turn?.voice?.reply === reply.id && this.mayAnswer(reply, turn))
+              this.close(turn, "answered", at, true);
+          }
+          return;
+        }
+        if (at - reply.at < SAME_TURN_MS || reply.held) {
+          this.withdraw(reply);
+          return;
+        }
+        delete this.reply;
+        if (turn?.voice?.reply === reply.id) turn.voice.ended = "cut";
         return;
       }
       case "request":
@@ -214,7 +242,7 @@ export class CallTurns {
         return;
       }
       case "answer":
-        this.answer(event.ask, event.also, event.text, event.spoken);
+        this.answer(event.ask, event.also, event.text, event.spoken, at);
         return;
       case "press": {
         const turn = this.target(at);
@@ -224,11 +252,11 @@ export class CallTurns {
       }
       case "typed": {
         const turn = this.open();
-        if (turn) this.close(turn, "typed");
+        if (turn) this.close(turn, "typed", at);
         return;
       }
       case "end":
-        for (const turn of this.turns) if (!turn.closed) this.close(turn, "ended");
+        for (const turn of this.turns) if (!turn.closed) this.close(turn, "ended", at);
         delete this.reply;
         delete this.speaker;
         return;
@@ -240,21 +268,38 @@ export class CallTurns {
   /** What time alone did up to `at`: the voice's answer of a second uncut, and the captain's quiet. */
   private pass(at: number): void {
     const reply = this.reply;
-    if (reply && this.voiceMayAnswer() && at - reply.at >= SAME_TURN_MS) {
+    if (reply && !reply.held && at - reply.at >= SAME_TURN_MS) {
       const turn = this.byKey(reply.turn);
-      if (turn) this.close(turn, "answered", true);
+      if (turn && this.mayAnswer(reply, turn)) this.close(turn, "answered", at, true);
+      if (reply.ended) delete this.reply;
     }
     const open = this.open();
     if (open && !open.hearing && at - open.lastCaptainAt >= QUIET_TURN_MS)
-      this.close(open, "quiet");
+      this.close(open, "quiet", at);
+  }
+
+  /**
+   * An answer the captain cut or went on inside its first second answered
+   * nothing: its words go and the turn goes on taking words. The voice
+   * speaking a first mate's answer, or into a closed turn, keeps its words.
+   */
+  private withdraw(reply: Reply): void {
+    delete this.reply;
+    const turn = this.byKey(reply.turn);
+    if (!turn?.voice || turn.voice.reply !== reply.id) return;
+    if (!reply.speaksAnswer && !turn.closed) delete turn.voice;
+    else turn.voice.ended ??= "cut";
   }
 
   /** Whether the current reply, by running a second uncut, answers its turn. */
   private voiceMayAnswer(): boolean {
     const reply = this.reply;
-    if (!reply || reply.speaksAnswer) return false;
-    const turn = this.byKey(reply.turn);
-    return Boolean(turn && !turn.closed && !working(turn));
+    const turn = reply && this.byKey(reply.turn);
+    return Boolean(reply && turn && this.mayAnswer(reply, turn));
+  }
+
+  private mayAnswer(reply: Reply, turn: Turn): boolean {
+    return !reply.speaksAnswer && !turn.closed && !working(turn);
   }
 
   private heard(text: string, at: number, item?: string, interim?: true): void {
@@ -276,10 +321,10 @@ export class CallTurns {
       open.lastCaptainAt = at;
       return;
     }
-    if (!text.trim()) return;
     const open = this.openOrNew(at);
     const last = open.words.at(-1);
-    if (last?.id.startsWith(PIECE) && !last.sent) last.text = join(last.text, text);
+    if (last?.id.startsWith(PIECE) && !last.sent) last.text = joinHeard(last.text, text);
+    else if (!text.trim()) return;
     else
       open.words.push({
         id: `${PIECE}${++this.pieces}`,
@@ -323,6 +368,7 @@ export class CallTurns {
     also: readonly string[],
     text: string | undefined,
     spoken: boolean,
+    at: number,
   ): void {
     const asks = new Set([ask, ...also]);
     let saying: Turn | undefined;
@@ -338,7 +384,7 @@ export class CallTurns {
         saying = turn;
       }
       turn.working = working(turn);
-      if (!turn.working && !turn.closed) this.close(turn, "answered");
+      if (!turn.working && !turn.closed) this.close(turn, "answered", at);
       saying ??= turn;
     }
     if (spoken && saying) this.speaker = saying.key;
@@ -394,23 +440,26 @@ export class CallTurns {
     return took;
   }
 
-  private close(turn: Turn, why: NonNullable<CallTurn["closed"]>, byVoice = false): void {
+  private close(
+    turn: Turn,
+    why: NonNullable<CallTurn["closed"]>,
+    at: number,
+    byVoice = false,
+  ): void {
     turn.closed = why;
     turn.hearing = false;
     if (byVoice) turn.byVoice = true;
+    // The captain is still speaking: what they say goes on in a turn of its
+    // own from now, not once the provider writes it out.
+    if (this.hearing && why !== "ended") this.newTurn(at);
   }
 
   private open(): Turn | undefined {
     return this.turns.find((turn) => !turn.closed);
   }
 
-  /** The open turn, or a new one; `captain` false when the voice speaks first. */
-  private openOrNew(at: number, captain = true): Turn {
-    const open = this.open();
-    if (open) return open;
-    const turn = this.newTurn(at);
-    if (!captain) turn.byVoice = true;
-    return turn;
+  private openOrNew(at: number): Turn {
+    return this.open() ?? this.newTurn(at);
   }
 
   private newTurn(at: number): Turn {
@@ -446,21 +495,23 @@ function working(turn: Turn): boolean {
   return turn.requests.some((request) => request.open);
 }
 
+const cut = (text: string) => text.slice(0, CALL_TURN_TEXT_MAX);
+
 function snapshot(turn: Turn): CallTurn {
   return {
     key: turn.key,
-    words: turn.words.map((word): CallTurnWord => ({ ...word })),
+    words: turn.words.map((word): CallTurnWord => ({ ...word, text: cut(word.text) })),
     requests: turn.requests.map(({ id, ask, text, open }) => ({
       id,
       ...(ask ? { ask } : {}),
-      text,
+      text: cut(text),
       open,
     })),
     presses: turn.presses.map((press) => ({ ...press })),
     hearing: turn.hearing,
     working: turn.working,
-    ...(turn.voice ? { voice: { ...turn.voice } } : {}),
-    ...(turn.answer !== undefined ? { answer: turn.answer } : {}),
+    ...(turn.voice ? { voice: { ...turn.voice, text: cut(turn.voice.text) } } : {}),
+    ...(turn.answer !== undefined ? { answer: cut(turn.answer) } : {}),
     ...(turn.closed ? { closed: turn.closed } : {}),
   };
 }
