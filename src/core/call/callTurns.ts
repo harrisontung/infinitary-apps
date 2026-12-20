@@ -112,9 +112,13 @@ type Reply = {
   turn: string;
   at: number;
   speaksAnswer: boolean;
-  /** Its audio played out; kept until its first second has passed. */
+  /** Its audio played out; kept until its first second has passed and, if held, until its hold ends. */
   ended?: true;
-  /** The captain spoke inside its first second, or as it started; held until a cut or `CUT_WAIT_MS` of quiet. */
+  /**
+   * The captain spoke inside its first second, or as it started. Held until a
+   * cut withdraws it, `CUT_WAIT_MS` of quiet lets it answer, or the captain
+   * starts again after more than `RESUME_GAP_MS` of quiet.
+   */
   held?: true;
 };
 
@@ -176,7 +180,9 @@ export class CallTurns {
         // The captain went on inside the voice's first second: its reply
         // answers nothing until the provider's cut withdraws it, however
         // late and even once played out, or they have been quiet
-        // `CUT_WAIT_MS` with no cut.
+        // `CUT_WAIT_MS` with no cut. Speech starting again past that second
+        // after more than `RESUME_GAP_MS` of quiet is their next exchange:
+        // the reply answers its turn now.
         if (reply && event.on && at - reply.at < SAME_TURN_MS) reply.held = true;
         else if (reply?.held && event.on && at - this.quietAt > RESUME_GAP_MS) {
           delete reply.held;
