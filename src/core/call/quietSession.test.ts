@@ -66,6 +66,8 @@ type Harness = {
   /** Opens still waiting on the provider; `settle` lets the first through. */
   waiting: { settle(ok: boolean): void }[];
   heard: string[];
+  /** Each speaking edge the layer sent, on as true. */
+  spoke: boolean[];
 };
 
 async function harness(
@@ -74,11 +76,13 @@ async function harness(
     times?: QuietTimes;
     manual?: boolean;
     refuse?: (carry: Carry | undefined) => boolean;
+    detector?: SpeechDetector;
   } = {},
 ): Promise<Harness> {
   const sessions: FakeSession[] = [];
   const waiting: Harness["waiting"] = [];
   const heard: string[] = [];
+  const spoke: boolean[] = [];
   let first = true;
   const open: OpenVoice = (carry, events) =>
     new Promise((resolve, reject) => {
@@ -104,15 +108,16 @@ async function harness(
     work: () => {},
     usage: () => {},
     closed: (how) => heard.push(`closed ${how}`),
+    speaking: (on) => spoke.push(on),
   };
   const session = await openQuietVoice({
     open,
     limits: options.limits ?? {},
-    detector,
+    detector: options.detector ?? detector,
     events,
     times: options.times ?? TIMES,
   });
-  return { session, sessions, waiting, heard };
+  return { session, sessions, waiting, heard, spoke };
 }
 
 const audioOf = (session: FakeSession | undefined) =>
@@ -141,6 +146,34 @@ describe("a quiet call", () => {
     expect(sessions).toHaveLength(1);
     expect(audioOf(sessions[0])).toEqual([1]);
     expect(sessions[0]?.late).toBe(false);
+  });
+
+  it("tells each run of speech once as it starts and once as it stops, also while its session is closed", async () => {
+    // A call's turn opens at the captain's first sound (INF-15922, rule 2),
+    // which a closed session's provider has not heard yet.
+    const { session, sessions, spoke } = await harness();
+    session.sendAudio(piece(1, true));
+    session.sendAudio(piece(2, true));
+    session.sendAudio(piece(3, false));
+    session.sendAudio(piece(4, false));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(spoke).toEqual([true, false]);
+    await vi.advanceTimersByTimeAsync(TIMES.quietMs + TICK);
+    expect(sessions[0]?.closed).toBe(true);
+    session.sendAudio(piece(5, true));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(spoke).toEqual([true, false, true]);
+    session.close();
+  });
+
+  it("tells speech for a piece its detector fails on", async () => {
+    const { session, spoke } = await harness({
+      detector: { hears: async () => Promise.reject(new Error("model failed")) },
+    });
+    session.sendAudio(piece(1, false));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(spoke).toEqual([true]);
+    session.close();
   });
 
   it("stays open while the voice speaks", async () => {

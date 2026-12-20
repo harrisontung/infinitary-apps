@@ -94,6 +94,7 @@ const NO_OTHER_ACCOUNTS: Pick<LiveVoiceModelsOptions, "bedrock" | "openAi" | "op
 type Converse = Parameters<CallFirstMate["converse"]>[0];
 
 let standIn: VoiceStandIn;
+let grokUrl: string;
 let settings: SettingsStore;
 let models: LiveVoiceModels;
 let usage: { taskId: string; accountId?: string; model: { provider: string; id: string } }[];
@@ -126,17 +127,9 @@ const listener = {
   },
 };
 
-beforeEach(async () => {
-  standIn = new VoiceStandIn();
-  const url = await standIn.start();
-  settings = new SettingsStore(openInMemoryDatabase());
-  usage = [];
-  listeners = [];
-  asked = [];
-  spokenAnswers = [];
-  heard = [];
-  gone = undefined;
-  models = new LiveVoiceModels({
+/** The call's voices on the Grok stand-in, with `extra` options such as a speech detector. */
+function modelsWith(extra: Partial<ConstructorParameters<typeof LiveVoiceModels>[0]>) {
+  return new LiveVoiceModels({
     settings,
     keys: NO_GEMINI_KEY,
     grokAccounts: () => [{ id: "grok-personal", enabled: true, kind: "subscription_oauth" }],
@@ -144,12 +137,26 @@ beforeEach(async () => {
       isUsingOAuth: () => true,
       getAuth: async () => ({ auth: { apiKey: "grok-sign-in-token" } }),
     }),
-    grokUrl: url,
+    grokUrl,
     ...NO_OTHER_ACCOUNTS,
     geminiUrl: "http://127.0.0.1:9",
     recordUsage: (input) => usage.push(input),
     testCallMs: 2_000,
+    ...extra,
   });
+}
+
+beforeEach(async () => {
+  standIn = new VoiceStandIn();
+  grokUrl = await standIn.start();
+  settings = new SettingsStore(openInMemoryDatabase());
+  usage = [];
+  listeners = [];
+  asked = [];
+  spokenAnswers = [];
+  heard = [];
+  gone = undefined;
+  models = modelsWith({});
   let asks = 0;
   calls = new Calls({
     voices: models,
@@ -1062,6 +1069,39 @@ describe("a call's turns", () => {
     expect(audio[0]?.reply).toBeDefined();
     calls.end(callId);
     expect(turnsHeard().at(-1)).toMatchObject({ key: `${callId}.1`, closed: "answered" });
+  });
+
+  it("opens a turn hearing the captain at their first sound, before the provider writes any words", async () => {
+    // INF-15922, rule 2: a turn opens when the app's own speech detector
+    // hears the captain; the Dec 19 trace's words came 6.2 s after it.
+    const hears = (pcm: Buffer) => Promise.resolve(pcm.readInt16LE(2) === 1);
+    models = modelsWith({ speech: async () => ({ hears }) });
+    calls = new Calls({
+      voices: models,
+      firstMate: { converse: async () => {}, spokenOnCall: () => {} },
+      card: (id) => CARDS.get(id),
+      onEvent: () => () => {},
+      recordUsage: () => {},
+    });
+    pickGrok();
+    const started = await calls.start({}, turnsListener);
+    if (!started.started) throw new Error(`call did not start: ${started.reason}`);
+    const speech = Buffer.alloc(3_200);
+    speech.writeInt16LE(1, 2);
+    calls.audio(started.callId, speech.toString("base64"));
+    const opened = await until(() => turnsHeard()[0], "a turn");
+    expect(opened).toEqual({
+      key: `${started.callId}.1`,
+      words: [],
+      requests: [],
+      presses: [],
+      hearing: true,
+      working: false,
+    });
+    calls.audio(started.callId, Buffer.alloc(3_200).toString("base64"));
+    await until(() => turnsHeard()[1], "the turn after the captain stopped");
+    expect(turnsHeard()[1]).toMatchObject({ key: `${started.callId}.1`, hearing: false });
+    calls.end(started.callId);
   });
 
   it("sends a listener that does not read turns only today's pushes, with no turn and no reply on its audio", async () => {
