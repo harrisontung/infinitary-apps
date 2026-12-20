@@ -577,6 +577,76 @@ describe("a call's turns", () => {
     });
   });
 
+  it("puts the voice's reply after a handed answer in the turn the captain already speaks in, with the press it made there (rules 6, 9)", () => {
+    // The live call replay of Dec 20, GPT-Realtime, its third call: the
+    // voice's first reply answered the captain's question before the request
+    // for it came; the captain asked for the flaky sign-in card while that
+    // request worked, and the voice's next reply, after the answer came,
+    // brought the card up and said the answer too.
+    const turns = play([
+      { at: 0, kind: "taken", item: "i1" },
+      { at: 250, kind: "reply-start", reply: "r2" },
+      { at: 260, kind: "said", text: "Got it, I’ll check what’s waiting on you today." },
+      { at: 580, kind: "heard", item: "i1", text: "Is anything waiting on me today?" },
+      { at: 1_260, kind: "tick" },
+      { at: 1_610, kind: "request", id: "w1", text: "Is anything waiting on me today?" },
+      { at: 1_610, kind: "asked", id: "w1", ask: "a1" },
+      { at: 1_770, kind: "speech", on: true },
+      { at: 1_780, kind: "reply-cut", reply: "r2" },
+      { at: 3_470, kind: "speech", on: false },
+      { at: 3_960, kind: "taken", item: "i2" },
+      {
+        at: 4_110,
+        kind: "answer",
+        ask: "a1",
+        text: "Two cards are waiting on you.",
+        also: [],
+        spoken: true,
+      },
+      { at: 4_230, kind: "reply-start", reply: "r3" },
+      { at: 4_240, kind: "said", text: "Okay, I’ll bring that card up now." },
+      { at: 4_530, kind: "heard", item: "i2", text: "Show me the flaky signin card." },
+      { at: 5_030, kind: "press", id: "p1", move: "cards.go-to" },
+      { at: 5_240, kind: "tick" },
+    ]);
+    expect(
+      turns.map((turn) => [
+        turn.words.map((word) => word.text),
+        turn.answer,
+        turn.voice?.reply,
+        turn.presses.map((press) => press.move),
+        turn.closed,
+      ]),
+    ).toEqual([
+      [["Is anything waiting on me today?"], "Two cards are waiting on you.", "r2", [], "answered"],
+      [["Show me the flaky signin card."], undefined, "r3", ["cards.go-to"], "answered"],
+    ]);
+  });
+
+  it("puts the voice's reply after a press's result in the press's turn, though a first reply already answered it (rule 9)", () => {
+    // The live call replay of Dec 20, Grok Voice through OpenRouter, its
+    // seventh call: the voice said it was showing the next card, pressed
+    // cards.next during that reply and described the card in a second reply.
+    const turns = play([
+      ...speech(0, 1_010),
+      { at: 1_670, kind: "taken", item: "i1" },
+      { at: 1_670, kind: "heard", item: "i1", text: "Show me the next." },
+      { at: 1_720, kind: "reply-start", reply: "r1" },
+      { at: 1_720, kind: "said", text: "Showing the next card." },
+      { at: 1_770, kind: "press", id: "p1", move: "cards.next" },
+      { at: 3_810, kind: "reply-end", reply: "r1" },
+      { at: 3_820, kind: "reply-start", reply: "r2" },
+      { at: 3_820, kind: "said", text: "Here's the next one: the flaky sign-in test card." },
+    ]);
+    expect(turns).toHaveLength(1);
+    expect(turns[0]).toMatchObject({
+      words: [{ text: "Show me the next.", sent: true }],
+      presses: [{ id: "p1", move: "cards.next" }],
+      voice: { reply: "r2", text: "Here's the next one: the flaky sign-in test card." },
+      closed: "answered",
+    });
+  });
+
   it("closes every turn at the call's end", () => {
     const turns = play([
       ...speech(0),

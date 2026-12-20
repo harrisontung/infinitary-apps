@@ -127,11 +127,13 @@ export class CallTurns {
   private pieces = 0;
   private reply: Reply | undefined;
   /**
-   * The turn whose answer the voice was handed to say, until its next reply
-   * starts or the captain speaks in another turn first: the voice then
-   * answers them, and its reply stands in their turn.
+   * The turn the voice's next reply stands in: the one whose answer it was
+   * handed to say (`answer`), or the one it pressed a move in, whose result
+   * it is told and may speak in a reply of its own after the turn closed.
+   * Kept until that reply starts or the captain speaks in another turn
+   * first: the voice then answers them, and its reply stands in their turn.
    */
-  private speaker: string | undefined;
+  private next: { turn: string; answer: boolean } | undefined;
   private hearing = false;
   /** When the detector last stopped hearing the captain. */
   private quietAt = 0;
@@ -211,15 +213,16 @@ export class CallTurns {
         return;
       }
       case "reply-start": {
-        const answering = this.speaker ? this.byKey(this.speaker) : undefined;
-        delete this.speaker;
-        const turn = answering ?? this.openOrNew(at);
+        const next = this.next;
+        const following = next ? this.byKey(next.turn) : undefined;
+        delete this.next;
+        const turn = following ?? this.openOrNew(at);
         turn.voice = { reply: event.reply, text: "" };
         this.reply = {
           id: event.reply,
           turn: turn.key,
           at,
-          speaksAnswer: Boolean(answering),
+          speaksAnswer: Boolean(following && next?.answer),
           // A reply begun while the captain is still speaking is held as one
           // they spoke over inside its first second.
           ...(this.hearing ? { held: true as const } : {}),
@@ -280,6 +283,7 @@ export class CallTurns {
         const turn = this.target(at);
         this.send(turn);
         turn.presses.push({ id: event.id, move: event.move });
+        this.next = { turn: turn.key, answer: false };
         return;
       }
       case "typed": {
@@ -290,7 +294,7 @@ export class CallTurns {
       case "end":
         for (const turn of this.turns) if (!turn.closed) this.close(turn, "ended", at);
         delete this.reply;
-        delete this.speaker;
+        delete this.next;
         return;
       case "tick":
         return;
@@ -336,7 +340,7 @@ export class CallTurns {
   }
 
   private captainIn(turn: Turn): Turn {
-    if (this.speaker !== turn.key) delete this.speaker;
+    if (this.next?.turn !== turn.key) delete this.next;
     return turn;
   }
 
@@ -426,7 +430,11 @@ export class CallTurns {
       if (!turn.working && !turn.closed) this.close(turn, "answered", at);
       saying ??= turn;
     }
-    if (spoken && saying) this.speaker = saying.key;
+    // The captain already speaks in a newer turn: the voice's next reply
+    // answers them, so it stands in theirs.
+    const open = this.open();
+    const newer = open && open !== saying && (open.hearing || open.words.length > 0);
+    if (spoken && saying && !newer) this.next = { turn: saying.key, answer: true };
   }
 
   /**

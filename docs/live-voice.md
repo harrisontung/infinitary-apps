@@ -163,7 +163,8 @@ It reads typed facts alone, never what the words mean:
   A reply the person started speaking over inside that second, or one that began while they were still speaking, is held: it answers nothing until the provider's cut withdraws it, however late and even after its audio played out, and the turn goes on taking words.
   The hold ends once the person has been quiet for `CUT_WAIT_MS` (2.5 seconds, longer than a provider takes to cut; the detector turns off at every pause between words) with no cut, since the sound most likely was the voice's own in the microphone; the reply then answers.
   It also ends when the person starts again, past the reply's first second, after a pause longer than `RESUME_GAP_MS` (0.8 seconds, longer than the pauses between words): that is their next exchange, so the reply answers its turn and their words open a new one.
-- Each reply of the voice starts with its first audio or words and ends once its audio has played out at 24 kHz (`ReplyClock`); the reply after an answer the voice was handed to say stands in that answer's turn, unless the person speaks in another turn first, when it stands in theirs.
+- Each reply of the voice starts with its first audio or words and ends once its audio has played out at 24 kHz (`ReplyClock`).
+  The voice's next reply after an answer it was handed to say, or after a move it pressed and was told the result of, stands in that turn, even once it closed, unless the person speaks in another turn first, before or after the answer came, when it stands in theirs.
 
 `Calls` sends each turn that changed, whole, as the push `turn`, and names the reply of each audio push, only to a window or phone whose connection lists `call-turns`; any other keeps hearing exactly today's pushes, `words` included, so an older phone keeps its captions.
 No window or phone draws turns yet: each keeps its caption until its own part lands.
