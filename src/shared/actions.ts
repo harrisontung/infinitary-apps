@@ -858,7 +858,8 @@ const actionLines = {
       (c as { ok?: boolean }).ok
         ? { requested: true }
         : { ready: (c as { modelReady: boolean }).modelReady },
-    done: (value) => (value.requested ? m.shellVoiceDownloading() : "voice model ready"),
+    done: (value) =>
+      value.requested ? englishOf(said("shellVoiceDownloading")) : "voice model ready",
   },
   "account-sign-in": {
     ...guidance(
