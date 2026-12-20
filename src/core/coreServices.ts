@@ -104,6 +104,7 @@ import type { SomeoneHere } from "./someoneHere";
 import type { SqlService } from "./sql/sqlService";
 import type { SettledBeforeAct } from "./standby/settled";
 import type { ActivityStore } from "./storage/activityStore";
+import type { ComputerDictation } from "./storage/computerDictation";
 import type { AppDatabase } from "./storage/db";
 import type { SettingsStore } from "./storage/settingsStore";
 import type { TailscaleService } from "./tailscale/tailscaleService";
@@ -501,6 +502,7 @@ export type CoreServices = {
    */
   checkModels?: (accountId: string) => Promise<ModelCheck>;
   settings: SettingsStore;
+  dictation: ComputerDictation;
   /** The one writer of the captain's presentation preferences; pushes every write. */
   preferences: ShellPreferencesService;
   /** The two switches (roadmap 1.4): the one writer of `sharing` and the gate on what leaves for us. */

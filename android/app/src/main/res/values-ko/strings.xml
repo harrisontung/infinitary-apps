@@ -6472,6 +6472,7 @@
     <string name="settingsGeneralDictation">받아쓰기</string>
     <string name="settingsGeneralDictationDescription">타이핑 대신 말하려면 키를 누르거나 누르고 있으세요. 받아쓰기는 %1$s에서 처리돼요. 끄면 키와 마이크를 다른 앱이 쓸 수 있어요.</string>
     <string name="settingsGeneralDictationKey">받아쓰기 키</string>
+    <string name="settingsGeneralDictationOnView">키를 누르거나 길게 눌러 받아쓰세요. 음성은 이 컴퓨터 밖으로 나가지 않고 키와 스위치 설정도 이 컴퓨터에만 적용돼요.</string>
     <string name="settingsGeneralDictationPicking">받아쓰기 때 누르고 있을 키로 %1$s 중 하나를 누르세요. Esc를 누르면 %2$s 키를 그대로 써요.</string>
     <string name="settingsGeneralDictationRight">오른쪽</string>
     <string name="settingsGeneralFirstMateModel">일등항해사 모델</string>

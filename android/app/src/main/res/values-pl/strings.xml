@@ -7144,6 +7144,7 @@
     <string name="settingsGeneralDictation">Dyktowanie</string>
     <string name="settingsGeneralDictationDescription">Naciśnij lub przytrzymaj klawisz, aby mówić zamiast pisać; mowę zamienia na tekst %1$s. Po wyłączeniu klawisz i mikrofon zostają dla innych aplikacji.</string>
     <string name="settingsGeneralDictationKey">Klawisz dyktowania</string>
+    <string name="settingsGeneralDictationOnView">Naciśnij lub przytrzymaj klawisz, aby dyktować. Dźwięk nie opuszcza tego komputera, a ustawienia klawisza i przełącznika dotyczą tylko jego.</string>
     <string name="settingsGeneralDictationPicking">Naciśnij %1$s – ten klawisz będzie przytrzymywany do dyktowania. Esc zostawia %2$s.</string>
     <string name="settingsGeneralDictationRight">prawy</string>
     <string name="settingsGeneralFirstMateModel">Model pierwszego oficera</string>

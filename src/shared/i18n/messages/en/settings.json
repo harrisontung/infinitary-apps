@@ -1023,6 +1023,7 @@
   "settingsGeneralDictation": "Dictation",
   "settingsGeneralDictationDescription": "Press or hold the key to talk instead of typing, transcribed on {place}. Off leaves the key and the microphone to other apps.",
   "settingsGeneralDictationKey": "Dictation key",
+  "settingsGeneralDictationOnView": "Press or hold the key to dictate. Your audio, key and switch stay on this computer.",
   "settingsGeneralDictationPicking": "Press {choices} to hold for dictation. Esc keeps {key}.",
   "settingsGeneralDictationRight": "right",
   "settingsGeneralFirstMateModel": "First mate model",

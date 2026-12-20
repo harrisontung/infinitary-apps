@@ -27,7 +27,7 @@ source:
   "#update-checks":
     "dc02838934dd39d1"
   "#dictation":
-    "50cb335e9e7c664b"
+    "84245e87ac590dc1"
   "#calls-with-your-first-mate":
     "7148202abd3cf1c4"
   "#diagnostics-the-one-switch-that-sends-to-us":
@@ -183,6 +183,8 @@ Infinitary は数時間ごとに、リリースが公開されている場所で
 
 音声入力は、あなたの声をコンピューター上で文字に変えます。
 初めて使うときは、音声モデルを 1 回だけダウンロードする前に確認を求めます。
+一等航海士が別のコンピューターで動いていても、音声は話しかけたコンピューターから送信されません。
+音声入力のキー、スイッチ、音声モデルはコンピューターごとに独立しています。
 
 ## 一等航海士との通話 {#calls-with-your-first-mate}
 

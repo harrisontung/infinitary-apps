@@ -27,7 +27,7 @@ source:
   "#update-checks":
     "dc02838934dd39d1"
   "#dictation":
-    "50cb335e9e7c664b"
+    "84245e87ac590dc1"
   "#calls-with-your-first-mate":
     "7148202abd3cf1c4"
   "#diagnostics-the-one-switch-that-sends-to-us":
@@ -174,6 +174,8 @@ Siehe [Infinitary aktualisieren und entfernen](/de/update-and-remove/).
 
 Das Diktat verwandelt deine Stimme auf deinem Computer in Worte.
 Bei der ersten Nutzung fragt es, bevor es einmalig sein Sprachmodell herunterlädt.
+Auch wenn dein erster Offizier auf einem anderen Computer läuft, bleibt der Ton auf dem Computer, in den du sprichst.
+Jeder Computer hat seine eigene Diktattaste, seinen eigenen Schalter und sein eigenes Sprachmodell.
 
 ## Anrufe mit deinem ersten Offizier {#calls-with-your-first-mate}
 

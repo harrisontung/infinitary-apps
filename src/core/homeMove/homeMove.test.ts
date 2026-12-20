@@ -375,7 +375,6 @@ describe("moving the first mate to a computer that runs work", () => {
       sshComputers: () => [{ id: "studio", name: "Mac Studio" }],
       secretsKept: () => true,
       integrationsSignedIn: () => [{ name: "Slack" }],
-      dictationOn: () => true,
       localTasks: async () => [
         {
           id: "task-1",
@@ -396,7 +395,6 @@ describe("moving the first mate to a computer that runs work", () => {
       ["secrets", "notes"],
       ["integrations", "notes"],
       ["uncommitted-r1", "notes"],
-      ["dictation", "notes"],
     ]);
     expect(ready.gaps.find((gap) => gap.id === "integrations")?.text).toBe(
       HOME_MOVE_WORDS.integrations("Mac mini", ["Slack"]),
@@ -404,9 +402,8 @@ describe("moving the first mate to a computer that runs work", () => {
     expect(ready.gaps.find((gap) => gap.id === "uncommitted-r1")?.text).toBe(
       HOME_MOVE_WORDS.uncommitted(old.project),
     );
-    expect(ready.gaps.find((gap) => gap.id === "dictation")?.text).toBe(
-      HOME_MOVE_WORDS.dictation("Mac mini"),
-    );
+    // Dictation stays with the window after a move (docs/view.md).
+    expect(ready.gaps.some((gap) => gap.id === "dictation")).toBe(false);
     expect(ready.gaps.find((gap) => gap.id === "sign-ins")?.text).toBe(
       HOME_MOVE_WORDS.signInAgain("Mac mini", ["Claude", "Codex", "GitHub"]),
     );

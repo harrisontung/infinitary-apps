@@ -7592,6 +7592,7 @@
     <string name="settingsGeneralDictation">الإملاء</string>
     <string name="settingsGeneralDictationDescription">اضغط المفتاح أو اضغط عليه مطولًا لتتحدث بدل الكتابة، ويُحوَّل كلامك إلى نص على %1$s. الإيقاف يترك المفتاح والميكروفون للتطبيقات الأخرى.</string>
     <string name="settingsGeneralDictationKey">مفتاح الإملاء</string>
+    <string name="settingsGeneralDictationOnView">اضغط على المفتاح أو اضغط عليه مطولًا للإملاء. لا يغادر الصوت هذا الحاسوب، ولا يسري إعداد المفتاح وزر التشغيل إلا عليه.</string>
     <string name="settingsGeneralDictationPicking">اضغط %1$s ليصبح المفتاح الذي تضغط عليه مطولًا للإملاء. Esc يُبقي %2$s.</string>
     <string name="settingsGeneralDictationRight">الأيمن</string>
     <string name="settingsGeneralFirstMateModel">نموذج نائب القبطان</string>

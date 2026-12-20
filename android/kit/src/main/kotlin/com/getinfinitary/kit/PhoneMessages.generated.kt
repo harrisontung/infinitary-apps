@@ -6026,6 +6026,7 @@ object PhoneMessages {
     fun `settingsGeneralDictation`(): String = PhoneWords.format("settingsGeneralDictation", listOf())
     fun `settingsGeneralDictationDescription`(`place`: String): String = PhoneWords.format("settingsGeneralDictationDescription", listOf(`place`))
     fun `settingsGeneralDictationKey`(): String = PhoneWords.format("settingsGeneralDictationKey", listOf())
+    fun `settingsGeneralDictationOnView`(): String = PhoneWords.format("settingsGeneralDictationOnView", listOf())
     fun `settingsGeneralDictationPicking`(`choices`: String, `key`: String): String = PhoneWords.format("settingsGeneralDictationPicking", listOf(`choices`, `key`))
     fun `settingsGeneralDictationRight`(): String = PhoneWords.format("settingsGeneralDictationRight", listOf())
     fun `settingsGeneralFirstMateModel`(): String = PhoneWords.format("settingsGeneralFirstMateModel", listOf())

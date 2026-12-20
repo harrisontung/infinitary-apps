@@ -243,7 +243,7 @@
     {
       "name": "storage",
       "path": "src/core/storage",
-      "about": "The SQLite record and its stores",
+      "about": "The SQLite record, its stores and this computer’s dictation settings",
       "group": "Saved state"
     },
     {
@@ -2880,7 +2880,7 @@
     {
       "from": "dispatcher",
       "to": "storage",
-      "why": "reads run counts and the start at login record"
+      "why": "reads run counts and the start at login record, and keeps dictation choices on the speaking computer"
     },
     {
       "from": "dispatcher",

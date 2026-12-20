@@ -184838,6 +184838,39 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Dictation key`;
   }
+  function settingsGeneralDictationOnView() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `اضغط على المفتاح أو اضغط عليه مطولًا للإملاء. لا يغادر الصوت هذا الحاسوب، ولا يسري إعداد المفتاح وزر التشغيل إلا عليه.`;
+      case "de":
+        return `Drück oder halte die Taste zum Diktieren. Deine Stimme, die Taste und der Schalter bleiben auf diesem Computer.`;
+      case "es":
+        return `Presiona la tecla o mantenla presionada para dictar. El audio, la tecla y el interruptor se quedan en esta computadora.`;
+      case "fr":
+        return `Appuyez sur la touche ou maintenez-la pour dicter. Le son, la touche et le réglage restent sur cet ordinateur.`;
+      case "ja":
+        return `キーを押すか押し続けると音声入力できます。音声はこのコンピューターから送信されず、キーとスイッチの設定もここだけに適用されます。`;
+      case "ko":
+        return `키를 누르거나 길게 눌러 받아쓰세요. 음성은 이 컴퓨터 밖으로 나가지 않고 키와 스위치 설정도 이 컴퓨터에만 적용돼요.`;
+      case "pl":
+        return `Naciśnij lub przytrzymaj klawisz, aby dyktować. Dźwięk nie opuszcza tego komputera, a ustawienia klawisza i przełącznika dotyczą tylko jego.`;
+      case "pt-BR":
+        return `Pressione ou segure a tecla para ditar. O áudio, a tecla e o ajuste do botão ficam neste computador.`;
+      case "ru":
+        return `Нажмите или удерживайте клавишу, чтобы диктовать. Звук не покидает этот компьютер, а клавиша и переключатель действуют только на нём.`;
+      case "vi":
+        return `Nhấn hoặc giữ phím để đọc chính tả. Âm thanh không rời khỏi máy tính này, còn phím và công tắc chỉ áp dụng trên máy này.`;
+      case "zh-Hans":
+        return `按下或按住这个键即可听写。音频不会离开这台电脑，按键和开关设置也只对这台电脑生效。`;
+      case "zh-Hant":
+        return `按下或按住這個鍵即可聽寫。音訊不會離開這台電腦，按鍵和開關設定也只對這台電腦生效。`;
+      case "en-XA":
+        return `[Þŕéšš öŕ ĥöļð ţĥé ķéý ţö ðîçţáţé. Ýöûŕ áûðîö, ķéý áñð šŵîţçĥ šţáý öñ ţĥîš çöɱþûţéŕ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Press or hold the key to dictate. Your audio, key and switch stay on this computer.‬`;
+    }
+    return `Press or hold the key to dictate. Your audio, key and switch stay on this computer.`;
+  }
   function settingsGeneralDictationPicking(input2) {
     const choices = input2.choices;
     const key = input2.key;
@@ -294108,6 +294141,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     settingsGeneralDictation,
     settingsGeneralDictationDescription,
     settingsGeneralDictationKey,
+    settingsGeneralDictationOnView,
     settingsGeneralDictationPicking,
     settingsGeneralDictationRight,
     settingsGeneralFirstMateModel,
@@ -301473,6 +301507,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "settingsGeneralDictation": [],
     "settingsGeneralDictationDescription": ["place"],
     "settingsGeneralDictationKey": [],
+    "settingsGeneralDictationOnView": [],
     "settingsGeneralDictationPicking": ["choices", "key"],
     "settingsGeneralDictationRight": [],
     "settingsGeneralFirstMateModel": [],

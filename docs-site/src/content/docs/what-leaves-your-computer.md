@@ -135,6 +135,8 @@ See [Update and remove Infinitary](/update-and-remove/).
 
 Dictation turns your voice into words on your computer.
 The first time you use it, it asks before a one-time download of its speech model.
+Even when your first mate runs on another computer, the computer you speak into keeps the audio to itself.
+Each computer has its own dictation key, switch and speech model.
 
 ## Calls with your first mate
 

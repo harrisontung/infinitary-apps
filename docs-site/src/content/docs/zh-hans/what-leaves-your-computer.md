@@ -27,7 +27,7 @@ source:
   "#update-checks":
     "dc02838934dd39d1"
   "#dictation":
-    "50cb335e9e7c664b"
+    "84245e87ac590dc1"
   "#calls-with-your-first-mate":
     "7148202abd3cf1c4"
   "#diagnostics-the-one-switch-that-sends-to-us":
@@ -175,6 +175,8 @@ Infinitary 每隔几个小时会从发布版本的地方检查是否有新版本
 
 听写在你的电脑上把你的声音转成文字。
 你第一次使用它时，会先询问你，再一次性下载它的语音模型。
+即使大副在另一台电脑上运行，音频也不会离开你用来听写的电脑。
+每台电脑都有自己的听写按键、开关和语音模型。
 
 ## 与大副通话 {#calls-with-your-first-mate}
 

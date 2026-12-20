@@ -5797,6 +5797,7 @@
 "settingsGeneralDictation" = "Ditado";
 "settingsGeneralDictationDescription" = "Pressione ou segure a tecla para falar em vez de digitar, com transcrição em %1$@. Desligado deixa a tecla e o microfone para outros apps.";
 "settingsGeneralDictationKey" = "Tecla de ditado";
+"settingsGeneralDictationOnView" = "Pressione ou segure a tecla para ditar. O áudio, a tecla e o ajuste do botão ficam neste computador.";
 "settingsGeneralDictationPicking" = "Pressione %1$@ para escolher a tecla a segurar no ditado. Esc mantém %2$@.";
 "settingsGeneralDictationRight" = "direita";
 "settingsGeneralFirstMateModel" = "Modelo do imediato";

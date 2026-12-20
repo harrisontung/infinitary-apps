@@ -1039,6 +1039,7 @@
   "settingsGeneralDictation": "Dictée",
   "settingsGeneralDictationDescription": "Appuyez sur la touche ou maintenez-la pour parler au lieu d’écrire, avec une transcription sur {place}. Désactivé, la touche et le micro restent aux autres apps.",
   "settingsGeneralDictationKey": "Touche de dictée",
+  "settingsGeneralDictationOnView": "Appuyez sur la touche ou maintenez-la pour dicter. Le son, la touche et le réglage restent sur cet ordinateur.",
   "settingsGeneralDictationPicking": "Appuyez sur {choices} pour choisir la touche à maintenir pendant la dictée. Esc conserve {key}.",
   "settingsGeneralDictationRight": "droite",
   "settingsGeneralFirstMateModel": "Modèle du second",

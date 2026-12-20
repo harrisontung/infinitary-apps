@@ -14,7 +14,7 @@ An `allowRemoteAccess` list without `computer-windows` does the same for windows
 
 - **The Mac where the first mate lives**: its own core, served to its window and to paired devices.
 - **A view**: no core at all.
-  The window's core requests go to the other Mac through `ViewBackend` (`src/main/view/viewBackend.ts`) and its link to that Mac, `HomeLink` (`src/core/devices/homeLink.ts`).
+  The window asks the other Mac through `ViewBackend` (`src/main/view/viewBackend.ts`) and its link to that Mac, `HomeLink` (`src/core/devices/homeLink.ts`), except for what belongs to the window's own computer, such as its look, keys and dictation.
 
 The window's calls, its pushes, its look, its frames' card pictures, its permissions and its focus and wake hooks all go through the shell, so nothing else in the main process reads a core directly.
 The window asks `inf:devices:this-mac`, a host channel, for what this app is, and follows its push of the same name: `home`, with the Mac it last left, or `view`, with that Mac's name, its address, when this Mac joined, whether it is in reach and since when it was last heard, whether the two copies of Infinitary are too far apart to make changes, how many times it had to read everything again, and whether the pushes a welcome replays are still arriving (`replaying`).
@@ -38,6 +38,7 @@ What a view keeps is `JoinedHome`'s (`src/core/devices/joinedHome.ts`) and the l
 | `first-mates.json` | The first mates this computer keeps and the one its window shows (below, "Several first mates"), which `FirstMates` (`src/core/devices/firstMates.ts`) writes |
 | `kept/<id>/` | Each kept first mate but the top one: its grant, name and addresses, as `home.json` and `home-addresses.json` hold the top one's, and its own `own-list-joined.json` and `own-list.json` ("Your own styles and themes" below) |
 
+The computer keeps its dictation choices in `userData/dictation.json` and speech model under `userData/models/`, outside those grants ("Settings on a view" below).
 It keeps no record of the other Mac's work: a view never opens the app's database, and its cards, tasks, feed and threads live only in the window's memory and the shell's.
 Card pictures and project fonts it has shown are kept in memory for the run, up to 64 MB, by their name.
 
@@ -340,6 +341,7 @@ Design every captain control to work from a view without waiting for a prompt or
   When this Mac's standing changes it shapes the newest cards it heard again: a list read counts as of when it went out, so a push that came while it was out wins (`HeardCards`, `src/main/view/heardCards.ts`).
   Bring into Secrets on a bring that hands kept keys to its program goes the same way (`MacApprover.bring`): it carries this Mac's signed decision in `inf:secrets:bring`, or is refused here with where to set it up, and that bring's card says where while this Mac does not approve; while the home cannot confirm the person, both name the devices that can allow instead, and the card adds nothing when there are none.
 - Reset Infinitary in Settings → General is the window's own `inf:app:reset`, a host channel: once the person confirms here, this Mac's program asks the other Mac `inf:home-reset:start`, a program-only channel the window's page never sends, and resets itself only after the other Mac answered (`docs/reset.md`, "From a computer that controls the first mate").
+- The window asks for dictation and the speech model locally ("Settings on a view" below). It never asks the other Mac for its microphone settings or model.
 - Anything else is refused here, without being sent: "answered only on the computer where your first mate lives".
   That is what stays with the first mate's computer (`reach: "home"`): a Secrets use's rehearsal (`docs/secrets.md`, "Remote decisions"), and what is only ever that computer's own - its look, dictation, voice model, Observe, release notes, Dock and update, and what only the window on that computer may ask (`docs/run.md`, "The window opened beside it").
   Its computers and phones, the addresses they find it at, and its Knowledge are asked there (`reach: "views"`, the `devices-from-a-view` contract change), as the captain at another computer, and so is Settings → Secrets (`secrets-from-a-view`, "Settings on a view", below), answered only to a computer's window whose hello lists that change, never to a phone.
@@ -668,7 +670,7 @@ It follows the move and each copy live, offers Ready and Cancel at the same stag
 When the first mate moves to another computer, its welcome's home number goes up by one and every window hears `inf:home:moved` with the new home's addresses (`docs/devices.md`, "Moving the first mate").
 The window keeps those addresses and the number beside its grant (`JoinedHome.keepHomeNumber`) and dials the new home with no new link; one that heard a higher number refuses a first mate with a lower one.
 The old home's own window starts again as a window of the new home, and a window on the destination starts again as the home itself.
-Dictation runs only in the window on the first mate's own computer, so a computer that becomes a window of another loses it; the Ready list says so before the click.
+Dictation stays available across the move: each computer keeps its own model, microphone, switch and key outside the record that moves.
 
 ## Live, catching up or out of reach
 
@@ -760,9 +762,13 @@ Its words name the computer the first mate lives on where they would say this co
 An account row under a computer that runs work names that computer instead, since the account is on it (`AccountRow`'s `place`, from `ComputerAccountGroups`).
 When the first mate lists `home-settings`, General shows Start at login for the named computer and Your panels, including the removal list after safe mode (`GeneralTab`), in Settings and command search.
 `inf:home-login:get` and `inf:home-login:set` read and change only that computer's startup entry, never its Dock or the controlling computer's login item (`docs/run.md`, "The window starts it").
-A view leaves out Show in Dock and dictation.
+A view leaves out Show in Dock.
 Runbooks offers View and Open folder as read-only lists and file contents from that computer (`docs/runbooks.md`); no path opens on the controlling computer.
 A view of an older first mate leaves out both General rows and the file controls and names the computer that holds the folder.
+Dictation and its key in General belong to the computer showing the window, whoever runs the first mate.
+`Shell.dispatch` keeps the five dictation requests on this computer, including the first microphone check, the model's status and its download.
+The local core answers them when running, through the local door beside a command; otherwise the shell uses the same `dictationHandlers` and sends progress and setting changes directly to its windows.
+The speech helper or worker here warms and transcribes, and only the text goes into the focused field (`docs/composer.md`, "Voice").
 A project's folder is typed as its path on that computer, since a folder picker here shows only this computer's folders: Choose folder on the projects folder's line under Add project, and Folder on Mac mini in Add project (`FOLDER_THERE_WORDS`, `src/renderer/src/settings/addProjectWords.ts`); that computer checks the path and says why one cannot be used.
 Their keyboard commands work there (`src/renderer/src/app/commandRefusals.ts`).
 The Name of a project of several repositories and a project's Tags box change the project there too; a first mate's computer without that change (`paired-project-edits.md`) is not sent them, and the press says to update Infinitary there.

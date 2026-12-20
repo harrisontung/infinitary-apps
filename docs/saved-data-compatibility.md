@@ -61,6 +61,9 @@ The marker is never rewritten on a refusal.
 Compatible additions do not require an increase.
 Database format changes continue to require an embedded migration.
 Do not use app-version comparisons to substitute for either boundary.
+Each desktop keeps `dictation.json` in its data folder, outside the first mate's travelling record and the grants replaced on a move.
+`SettingsStore.openDictation` takes the saved `dictation` and `flag:voice-mic-primed` rows into that file on local core startup, preferring a choice already on this computer, before removing the old rows.
+A missing choice defaults to on with the platform's key; an unreadable file leaves the microphone off.
 The window host keeps `saved-card-files/<card-id-hash>.json` under its profile, one private record per card with saved file IDs, destinations and the latest Save all folder.
 A missing record means nothing has been saved on that computer; the record is not copied to a paired device.
 The installer-owned channel marker is a different file and contract (`update-channel.json`, `docs/alpha.md` "Update channels").

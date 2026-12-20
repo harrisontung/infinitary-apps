@@ -224,8 +224,6 @@ export const HOME_MOVE_WORDS = {
     }),
   uncommitted: (path: string) =>
     `${path} has changes that are not committed. The move carries every commit and branch, and leaves these changes in the folder on ${HERE.this}.`,
-  dictation: (name: string) =>
-    `Dictation stays off in ${HERE.this}'s window once your first mate runs on ${name}. Dictate from ${name}'s own window.`,
   started: (name: string) => `Moving your first mate to ${name}.`,
   cancelling: "Cancelling the move.",
   cancelled: `The move was cancelled. Your first mate stays on ${HERE.this}.`,

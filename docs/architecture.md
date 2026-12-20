@@ -435,9 +435,9 @@ Persistence:
 - **Capture**: `getUserMedia` with browser DSP on (AEC/NS/AGC) → AudioWorklet, 1024-sample mono Float32 chunks transferred zero-copy → 300 ms pre-roll ring buffer → pieces of at most 120 s, each cut at a pause past 100 s and transcribed while capture goes on, under a 20-minute recording guard (`docs/composer.md`, "Talking for a long time") → AnalyserNode waveform → linear resample to 16 kHz and silence check in a separate PCM worker.
   One no-output AudioContext and its worklet module live for the window session; each recording still releases its microphone tracks and graph on stop.
   The PCM worker starts during microphone setup and terminates after transferring the recording's last piece, or on abandon before preparation.
-- **Model lifecycle**: core dispatch requests the host to download the **pinned HF revision** with an explicit file manifest (stream to `.partial`, rename, single-flight, progress) into `userData/models/`; download starts on first voice use with progress + consent, or on a captain-requested catalog action.
+- **Model lifecycle**: the local core, or the desktop shell when it runs no core, requests the local host to download the **pinned HF revision** with an explicit file manifest (stream to `.partial`, rename, single-flight, progress) into `userData/models/`; download starts on first voice use with progress + consent, or on a captain-requested catalog action.
   Progress counts the bytes received against each file's size pinned beside the revision (`VOICE_MODEL_FILE_BYTES`), so it moves with the download whether or not the host sends a content-length; it goes out once per 0.1% of the download and at each file's end.
-  Status and progress are core channels; the host still serves model files.
+  Status and progress are core channels, answered locally in every desktop window; the host still serves model files.
   The voice helper reads them from disk; the window's worker reads them over a privileged `app-model://` protocol, whose scoped direct file response lets Chromium stream the weights without per-chunk Node work on the main thread.
   Whichever holds the recognizer releases it after three idle minutes with no pending request - the helper process exits, the worker terminates - and the next recording starts it again without delaying microphone capture (`RecognizerClient`).
 - **Quality guards**: RMS silence gate (0.006), 0.4 s minimum clip for holds (not toggled or explicitly accepted recordings), whole-transcript stock-hallucination filter (letters of every script count, so a transcript in another script is never read as empty), warm-up inference, capture-before-warm-up ordering.
@@ -449,7 +449,7 @@ Persistence:
   Right ⌘ and right ⌃ also hold shortcuts, so their press records only once it is a tap or a hold on its own; another key pressed with one is that key's shortcut (`docs/composer.md`, "Voice").
   Plain renderer keydown/keyup while the app is focused; **no uiohook, no macOS Input Monitoring permission, ever.**
   Settings → General combines the key picker and Dictation switch in one row.
-  The core stores `{ enabled, key }` under `dictation`, default on.
+  Each computer stores `{ enabled, key }`, default on, with its first microphone check in `dictation.json` outside the record that moves (`docs/composer.md`, "Voice").
   Off passes the key through, blocks capture and main-process media permission checks (read late), suppresses voice notices, and discards capture/pending transcription.
   The model and macOS permission remain; an in-flight download may finish.
 - **Build gotchas** (verified): vendor ORT's asyncify wasm/mjs locally; never inline the capture worklet, which the renderer build's no-inlining rule covers (§4); CSP allowances as in §4.

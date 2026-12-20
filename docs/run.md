@@ -217,8 +217,9 @@ What is left to a command's own first mate is its window's absence:
   Every page such a first mate would open in a browser goes to each computer that controls it as the push `inf:app:open-page` (`startCore`'s `startedByCommand`, `src/core/index.ts`), since nobody sits at its computer; `docs/view.md`, "Pages it would open", says what the view does with it.
   Google's sign-in page goes as `inf:app:sign-in-page` instead, so that computer can pass the browser's return back (`docs/view.md`, "A sign-in that returns to the first mate's computer").
 - **General.**
-  General changes the command's Start at login and the first mate's panels switch, including after safe mode, without a window there; Dock and dictation stay off that view.
+  General changes the command's Start at login and the first mate's panels switch, including after safe mode, without a window there; Show in Dock stays off that view.
   Runbooks lists and reads files in the controlling window without asking the command to open a folder on its desktop.
+  Dictation uses the microphone, model, switch and key of the computer showing the window.
 - **First launch.**
   Its first launch shows the subscription chips under the line `gateRunLine` makes: "Connect one for your first mate on Mac mini.
   It signs in from here."
@@ -334,7 +335,7 @@ The first mate stores each setting once and tells the window, the window applies
 - **Panels.**
   The captain's panels draw in this window as in every window (`docs/view.md`, "Panels in every window").
 - **Pictures and dictation.**
-  Card pictures are read from the first mate's folder on this computer, and dictation follows the first mate's switch, wherever it is turned, with the voice models in the data folder.
+  Card pictures are read from the first mate's folder on this computer, and dictation follows this computer's switch, with the speech model in its data folder, even when the window shows another first mate.
 - **Pages it opens.**
   A first mate started by a command opens no page itself and sends each to the computers that control it, so the window opens each one here, a sign-in's included, whose browser comes back to the command's own port on this computer.
 - **Before the door opens.**

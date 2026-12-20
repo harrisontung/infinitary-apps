@@ -1039,6 +1039,7 @@
   "settingsGeneralDictation": "Dictado",
   "settingsGeneralDictationDescription": "Presiona o mantén la tecla para hablar en lugar de escribir; se transcribe en {place}. Desactivado deja la tecla y el micrófono a otras apps.",
   "settingsGeneralDictationKey": "Tecla de dictado",
+  "settingsGeneralDictationOnView": "Presiona la tecla o mantenla presionada para dictar. El audio, la tecla y el interruptor se quedan en esta computadora.",
   "settingsGeneralDictationPicking": "Presiona {choices} para elegir la tecla que mantendrás para dictar. Esc conserva {key}.",
   "settingsGeneralDictationRight": "derecha",
   "settingsGeneralFirstMateModel": "Modelo del primer oficial",

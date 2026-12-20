@@ -122,7 +122,6 @@ export const SETTINGS_PLACES: readonly SettingsPlace[] = [
     item: "dictation",
     title: m.settingsGeneralDictation,
     words: m.settingsPlaceWordsDictation,
-    drawnOn: "home",
   },
   {
     section: "general",

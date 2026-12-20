@@ -6472,6 +6472,7 @@
     <string name="settingsGeneralDictation">音声入力</string>
     <string name="settingsGeneralDictationDescription">キーを押すか押し続けると、入力する代わりに話せます。文字起こしは %1$s で行われます。オフにすると、キーとマイクはほかのアプリが使えます。</string>
     <string name="settingsGeneralDictationKey">音声入力のキー</string>
+    <string name="settingsGeneralDictationOnView">キーを押すか押し続けると音声入力できます。音声はこのコンピューターから送信されず、キーとスイッチの設定もここだけに適用されます。</string>
     <string name="settingsGeneralDictationPicking">%1$s を押して、音声入力で押し続けるキーにします。Esc で %2$s のままにします。</string>
     <string name="settingsGeneralDictationRight">右</string>
     <string name="settingsGeneralFirstMateModel">一等航海士のモデル</string>

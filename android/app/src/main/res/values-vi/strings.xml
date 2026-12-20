@@ -6472,6 +6472,7 @@
     <string name="settingsGeneralDictation">Đọc chính tả</string>
     <string name="settingsGeneralDictationDescription">Nhấn hoặc giữ phím để nói thay vì gõ, được chuyển thành chữ trên %1$s. Khi tắt, phím và micrô được dành cho các ứng dụng khác.</string>
     <string name="settingsGeneralDictationKey">Phím đọc chính tả</string>
+    <string name="settingsGeneralDictationOnView">Nhấn hoặc giữ phím để đọc chính tả. Âm thanh không rời khỏi máy tính này, còn phím và công tắc chỉ áp dụng trên máy này.</string>
     <string name="settingsGeneralDictationPicking">Nhấn %1$s để giữ khi đọc chính tả. Esc giữ nguyên %2$s.</string>
     <string name="settingsGeneralDictationRight">bên phải</string>
     <string name="settingsGeneralFirstMateModel">Mô hình của thuyền phó</string>

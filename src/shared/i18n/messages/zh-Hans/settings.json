@@ -1007,6 +1007,7 @@
   "settingsGeneralDictation": "听写",
   "settingsGeneralDictationDescription": "按下或按住这个键即可用说话代替打字，在 {place} 上转写。关闭后，这个键和麦克风会留给其他应用。",
   "settingsGeneralDictationKey": "听写键",
+  "settingsGeneralDictationOnView": "按下或按住这个键即可听写。音频不会离开这台电脑，按键和开关设置也只对这台电脑生效。",
   "settingsGeneralDictationPicking": "按 {choices} 设为按住听写的键。按 Esc 保留 {key}。",
   "settingsGeneralDictationRight": "右侧",
   "settingsGeneralFirstMateModel": "大副模型",

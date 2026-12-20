@@ -667,11 +667,9 @@ export function registerIpc(options: IpcOptions): void {
   handleInvoke("inf:frames:focused", rendererSource, (event) => focusedFrameName(event.sender));
 
   // Whether macOS lets this app use the microphone, for the line under the
-  // input (docs/composer.md, "Voice"); reading it never asks. Voice stays
-  // on the Mac that holds Firstmate (docs/view.md), whose first ask with
-  // dictation on records the first hold to talk.
+  // input (docs/composer.md, "Voice"); reading it never asks. Only the
+  // speaking computer remembers the first hold with dictation on.
   handleInvoke("inf:voice:mic-access", rendererSource, () => {
-    // The first mate records it, for its own window and the one opened beside it.
     if (shell.dictationEnabled())
       void shell.dispatch("inf:voice:primed", []).catch(() => {
         // Asked again with the next reading.

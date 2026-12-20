@@ -145,7 +145,7 @@ A window that hangs up while the call still opens gives the microphone back as s
 A window reaches the first mate over a connection that outlives it, through the local door on the first mate's own computer and over the paired link from another (`docs/view.md`), so the first mate hears that connection, never the window, as the call's listener.
 So the window's own program ends the call at the first mate (`inf:call:end`) when the window that started it closes, loads another page, as a reload does, or its page dies, whether or not the app loads that page again (`CallsOverLink.start`, `src/main/callsHere.ts`).
 It does so at once when the call has its name, and otherwise as soon as the first mate names it: in the start's answer, or in the call's first push while that start is the only one on the connection still waiting for an answer.
-The voice's session closes, the microphone is no longer allowed, and the next Call from any window starts rather than finding a call already on.
+The voice's session closes, the call no longer grants microphone access, and the next Call from any window starts rather than finding a call already on.
 `src/main/callsHere.test.ts` checks over every order of up to nine events from two windows on one connection - each window's start, the voice opening, the first mate's next push or answer arriving, a window going, the voice ending the call and the connection closing - that the first mate is asked to end a call only after the window that started it went, and once at most, that no call stays on after its window went, and that the microphone is allowed exactly while a call is on.
 
 ### The look
@@ -379,7 +379,9 @@ A window that works as a view of another computer (`docs/view.md`) starts the sa
 The window's speech, the voice's speech and the card in front travel over the paired connection, encrypted end to end, as the rest of the window's work does (`docs/connection.md`).
 Straight to the provider would save the hop, but it would hand each device a session secret, reach a server the devices otherwise never meet, and build every provider's protocol again on each phone.
 
-The microphone and the loudspeaker are the window's own, and the window's own program allows the microphone only while a call is on there.
+The microphone and loudspeaker are the window's own.
+With dictation off, its program allows the microphone only while a call is on there.
+With dictation on and no call, the window turns speech into text locally and sends no sound to the first mate (`docs/composer.md`, "Voice").
 A call ends when its connection ends, and the first mate's word of that end has no connection left to come by, so the window's side ends it there too with the reason `listener-gone` and the microphone closes (`CallsOverLink`, `src/main/callsHere.ts`).
 A window that goes while the connection stays ends its call there as on the first mate's own computer ("A call").
 The window offers a call only where that computer's build does ("Where calls are offered"), and a first mate from before calls refuses the start as any call it does not know.

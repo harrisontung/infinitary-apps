@@ -1055,6 +1055,7 @@
   "settingsGeneralDictation": "Dyktowanie",
   "settingsGeneralDictationDescription": "Naciśnij lub przytrzymaj klawisz, aby mówić zamiast pisać; mowę zamienia na tekst {place}. Po wyłączeniu klawisz i mikrofon zostają dla innych aplikacji.",
   "settingsGeneralDictationKey": "Klawisz dyktowania",
+  "settingsGeneralDictationOnView": "Naciśnij lub przytrzymaj klawisz, aby dyktować. Dźwięk nie opuszcza tego komputera, a ustawienia klawisza i przełącznika dotyczą tylko jego.",
   "settingsGeneralDictationPicking": "Naciśnij {choices} – ten klawisz będzie przytrzymywany do dyktowania. Esc zostawia {key}.",
   "settingsGeneralDictationRight": "prawy",
   "settingsGeneralFirstMateModel": "Model pierwszego oficera",

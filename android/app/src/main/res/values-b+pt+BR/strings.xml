@@ -6920,6 +6920,7 @@
     <string name="settingsGeneralDictation">Ditado</string>
     <string name="settingsGeneralDictationDescription">Pressione ou segure a tecla para falar em vez de digitar, com transcrição em %1$s. Desligado deixa a tecla e o microfone para outros apps.</string>
     <string name="settingsGeneralDictationKey">Tecla de ditado</string>
+    <string name="settingsGeneralDictationOnView">Pressione ou segure a tecla para ditar. O áudio, a tecla e o ajuste do botão ficam neste computador.</string>
     <string name="settingsGeneralDictationPicking">Pressione %1$s para escolher a tecla a segurar no ditado. Esc mantém %2$s.</string>
     <string name="settingsGeneralDictationRight">direita</string>
     <string name="settingsGeneralFirstMateModel">Modelo do imediato</string>

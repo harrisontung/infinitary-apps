@@ -27,7 +27,7 @@ source:
   "#update-checks":
     "dc02838934dd39d1"
   "#dictation":
-    "50cb335e9e7c664b"
+    "84245e87ac590dc1"
   "#calls-with-your-first-mate":
     "7148202abd3cf1c4"
   "#diagnostics-the-one-switch-that-sends-to-us":
@@ -174,6 +174,8 @@ Xem [Cập nhật và gỡ bỏ Infinitary](/vi/update-and-remove/).
 
 Đọc chính tả chuyển giọng nói của bạn thành chữ ngay trên máy tính của bạn.
 Lần đầu bạn dùng, tính năng này hỏi trước khi tải xuống một lần mô hình giọng nói của nó.
+Ngay cả khi thuyền phó chạy trên máy tính khác, âm thanh vẫn không rời khỏi máy tính bạn dùng để đọc chính tả.
+Mỗi máy tính có phím đọc chính tả, công tắc và mô hình giọng nói riêng.
 
 ## Cuộc gọi với thuyền phó của bạn {#calls-with-your-first-mate}
 

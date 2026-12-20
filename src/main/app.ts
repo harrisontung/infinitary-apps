@@ -1074,6 +1074,12 @@ export async function startApp(
       const shell: Shell = new Shell({
         keyReminders: () => keyReminders,
         keySystem: desktop.keys,
+        speech: {
+          userData: dataDir,
+          key: desktop.dictationKey,
+          packaged: app.isPackaged,
+          voice: voiceModel,
+        },
         policy,
         ...viewTailscale(dataDir, app.isPackaged, process.resourcesPath, remoteAccessDisabled),
         joined: new JoinedHome(join(dataDir, "joined")),

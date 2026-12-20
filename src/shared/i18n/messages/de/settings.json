@@ -1023,6 +1023,7 @@
   "settingsGeneralDictation": "Diktat",
   "settingsGeneralDictationDescription": "Drück oder halte die Taste, um zu sprechen statt zu tippen, transkribiert auf {place}. Aus überlässt die Taste und das Mikrofon anderen Apps.",
   "settingsGeneralDictationKey": "Diktiertaste",
+  "settingsGeneralDictationOnView": "Drück oder halte die Taste zum Diktieren. Deine Stimme, die Taste und der Schalter bleiben auf diesem Computer.",
   "settingsGeneralDictationPicking": "Drück {choices} als Taste, die du fürs Diktat hältst. Esc behält {key}.",
   "settingsGeneralDictationRight": "rechts",
   "settingsGeneralFirstMateModel": "Modell des ersten Offiziers",

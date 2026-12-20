@@ -446,7 +446,6 @@ export function outgoingHomeMove(
           },
         ];
       }),
-    dictationOn: () => services.settings.getDictation().enabled,
     quiesce: () => quiesce(services, stopCopies),
     hold: (why) => services.workDevices.hold(why),
     tellMoved: (moved) => services.workDevices.tellMoved(moved),

@@ -5797,6 +5797,7 @@
 "settingsGeneralDictation" = "Đọc chính tả";
 "settingsGeneralDictationDescription" = "Nhấn hoặc giữ phím để nói thay vì gõ, được chuyển thành chữ trên %1$@. Khi tắt, phím và micrô được dành cho các ứng dụng khác.";
 "settingsGeneralDictationKey" = "Phím đọc chính tả";
+"settingsGeneralDictationOnView" = "Nhấn hoặc giữ phím để đọc chính tả. Âm thanh không rời khỏi máy tính này, còn phím và công tắc chỉ áp dụng trên máy này.";
 "settingsGeneralDictationPicking" = "Nhấn %1$@ để giữ khi đọc chính tả. Esc giữ nguyên %2$@.";
 "settingsGeneralDictationRight" = "bên phải";
 "settingsGeneralFirstMateModel" = "Mô hình của thuyền phó";

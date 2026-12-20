@@ -7144,6 +7144,7 @@
     <string name="settingsGeneralDictation">Диктовка</string>
     <string name="settingsGeneralDictationDescription">Нажмите или удерживайте клавишу, чтобы говорить вместо набора текста; речь распознаёт %1$s. Если выключено, клавиша и микрофон остаются другим приложениям.</string>
     <string name="settingsGeneralDictationKey">Клавиша диктовки</string>
+    <string name="settingsGeneralDictationOnView">Нажмите или удерживайте клавишу, чтобы диктовать. Звук не покидает этот компьютер, а клавиша и переключатель действуют только на нём.</string>
     <string name="settingsGeneralDictationPicking">Нажмите %1$s — эту клавишу вы будете удерживать для диктовки. Esc оставит %2$s.</string>
     <string name="settingsGeneralDictationRight">правый</string>
     <string name="settingsGeneralFirstMateModel">Модель старпома</string>

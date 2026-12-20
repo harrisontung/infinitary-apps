@@ -1087,6 +1087,7 @@
   "settingsGeneralDictation": "الإملاء",
   "settingsGeneralDictationDescription": "اضغط المفتاح أو اضغط عليه مطولًا لتتحدث بدل الكتابة، ويُحوَّل كلامك إلى نص على {place}. الإيقاف يترك المفتاح والميكروفون للتطبيقات الأخرى.",
   "settingsGeneralDictationKey": "مفتاح الإملاء",
+  "settingsGeneralDictationOnView": "اضغط على المفتاح أو اضغط عليه مطولًا للإملاء. لا يغادر الصوت هذا الحاسوب، ولا يسري إعداد المفتاح وزر التشغيل إلا عليه.",
   "settingsGeneralDictationPicking": "اضغط {choices} ليصبح المفتاح الذي تضغط عليه مطولًا للإملاء. Esc يُبقي {key}.",
   "settingsGeneralDictationRight": "الأيمن",
   "settingsGeneralFirstMateModel": "نموذج نائب القبطان",

@@ -1007,6 +1007,7 @@
   "settingsGeneralDictation": "音声入力",
   "settingsGeneralDictationDescription": "キーを押すか押し続けると、入力する代わりに話せます。文字起こしは {place} で行われます。オフにすると、キーとマイクはほかのアプリが使えます。",
   "settingsGeneralDictationKey": "音声入力のキー",
+  "settingsGeneralDictationOnView": "キーを押すか押し続けると音声入力できます。音声はこのコンピューターから送信されず、キーとスイッチの設定もここだけに適用されます。",
   "settingsGeneralDictationPicking": "{choices} を押して、音声入力で押し続けるキーにします。Esc で {key} のままにします。",
   "settingsGeneralDictationRight": "右",
   "settingsGeneralFirstMateModel": "一等航海士のモデル",

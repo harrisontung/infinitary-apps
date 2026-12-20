@@ -232,7 +232,6 @@ export type OutgoingHost = {
    * program its command starts and the search path the command sets, if any.
    */
   localServers?: () => { name: string; program: string; path?: string }[];
-  dictationOn: () => boolean;
   /** Stops everything the first mate does but its connection to its devices. */
   quiesce: () => Promise<void>;
   /** Refuses each change a device asks, with these words, or takes them again with null. */
@@ -538,8 +537,6 @@ export class OutgoingHomeMove {
         level: "notes",
         text: words.uncommitted(project.path),
       });
-    if (this.host.dictationOn())
-      gaps.push({ id: "dictation", level: "notes", text: words.dictation(name) });
     return {
       deviceId,
       name,

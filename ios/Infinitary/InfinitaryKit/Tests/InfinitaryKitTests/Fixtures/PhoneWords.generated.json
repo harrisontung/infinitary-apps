@@ -5065,6 +5065,7 @@
   {"said":{"m":"settingsGeneralDictation"},"words":"Dictation"},
   {"said":{"m":"settingsGeneralDictationDescription","a":{"place":"‹place›"}},"words":"Press or hold the key to talk instead of typing, transcribed on ‹place›. Off leaves the key and the microphone to other apps."},
   {"said":{"m":"settingsGeneralDictationKey"},"words":"Dictation key"},
+  {"said":{"m":"settingsGeneralDictationOnView"},"words":"Press or hold the key to dictate. Your audio, key and switch stay on this computer."},
   {"said":{"m":"settingsGeneralDictationPicking","a":{"choices":"‹choices›","key":"‹key›"}},"words":"Press ‹choices› to hold for dictation. Esc keeps ‹key›."},
   {"said":{"m":"settingsGeneralDictationRight"},"words":"right"},
   {"said":{"m":"settingsGeneralFirstMateModel"},"words":"First mate model"},

@@ -14,8 +14,9 @@ import { upgradeCommandFor } from "@core/update/updateChannels";
 import type { Card } from "@shared/cards";
 import { HERE } from "@shared/deviceNames";
 import type { ThisMac } from "@shared/devices";
+import { dictationKeySchema } from "@shared/dictation";
 import * as m from "@shared/i18n/messages.generated";
-import { PROTOCOL_MAJORS_BEHIND, PROTOCOL_VERSION } from "@shared/ipc";
+import { invokeContract, PROTOCOL_MAJORS_BEHIND, PROTOCOL_VERSION } from "@shared/ipc";
 import { DEFAULT_SAVED_KEYMAP, presetKeymap } from "@shared/keymap";
 import type { PersonalExtensionView } from "@shared/personal/manifest";
 import { DEFAULT_SHELL_PREFERENCES, type ShellPreferences } from "@shared/preferences";
@@ -32,6 +33,7 @@ import { scratchDir } from "../../tests/helpers/scratchDirs";
 import { OFFERED, otherMac, shown, stopEachTest, stops } from "../../tests/helpers/shellStandIns";
 import { viewShell as shell } from "../../tests/helpers/viewShell";
 import { namedHere } from "./view/namedHere";
+import { VoiceModelService } from "./voice/voiceModelService";
 
 /**
  * What this app is, and the switch between holding Firstmate and controlling
@@ -56,6 +58,68 @@ const settingsAsks = (asked: readonly string[]) =>
   );
 
 describe("the app as a view of another Mac", () => {
+  // The approved dictation plan: a window must use the speaking computer for every key and switch choice.
+  it("keeps every dictation choice, microphone check and model operation on the controlling computer", async () => {
+    const pro = await otherMac();
+    const model = new VoiceModelService(scratchDir("speech-model-"), {
+      fetchImpl: async () => new Response("stand-in model file"),
+    });
+    const speech = {
+      userData: scratchDir("dictation-view-"),
+      key: "AltRight" as const,
+      packaged: true,
+      voice: model,
+    };
+    const air = shell(undefined, undefined, { speech });
+    await air.shell.start();
+    await air.shell.join(await pro.link());
+    await air.until(() => air.view().contact === "in-reach");
+    for (const enabled of [false, true]) {
+      for (const key of dictationKeySchema.options) {
+        const choice = { enabled, key };
+        await air.shell.dispatch("inf:settings:dictation:set", [choice]);
+        expect(air.shell.dictationEnabled()).toBe(enabled);
+        expect(await air.shell.dispatch("inf:settings:dictation:get", [])).toEqual(choice);
+        expect(
+          air.pushes.filter((p) => p.channel === "inf:settings:dictation").at(-1)?.payload,
+        ).toEqual(choice);
+        await air.shell.dispatch("inf:voice:primed", []);
+        expect(await air.shell.dispatch("inf:voice:status", [])).toEqual({
+          modelReady: false,
+          firstUse: !enabled,
+        });
+      }
+    }
+    await air.shell.dispatch("inf:voice:ensure-model", []);
+    expect(await model.modelReady()).toBe(true);
+    expect(
+      air.pushes.filter((p) => p.channel === "inf:voice:progress").at(-1)?.payload,
+    ).toMatchObject({ fraction: 1 });
+    await air.shell.dispose();
+    const reopened = shell(air.joined.folder(), undefined, { speech });
+    await reopened.shell.start();
+    expect(await reopened.shell.dispatch("inf:voice:status", [])).toEqual({
+      modelReady: true,
+      firstUse: false,
+    });
+    expect(await reopened.shell.dispatch("inf:settings:dictation:get", [])).toEqual({
+      enabled: true,
+      key: dictationKeySchema.options.at(-1),
+    });
+    expect(
+      pro.asked.filter(
+        (c) => c.startsWith("inf:voice:") || c.startsWith("inf:settings:dictation:"),
+      ),
+    ).toEqual([]);
+    // The recording itself has no connection dispatch, not even through the local door.
+    for (const name of [
+      "inf:voice:recognizer",
+      "inf:voice:warm-up",
+      "inf:voice:transcribe",
+    ] as const)
+      expect(invokeContract[name].surface, name).toBe("host");
+  });
+
   it("joins with a pasted link: stops its own Firstmate and asks the other Mac instead", async () => {
     const pro = await otherMac();
     const air = shell();
@@ -111,7 +175,8 @@ describe("the app as a view of another Mac", () => {
     expect(air.own.unreach).toHaveBeenCalledTimes(1);
     expect(air.own.unfollow).toHaveBeenCalledTimes(1);
     expect(air.shell.core()).toBeNull();
-    expect(air.shell.dictationEnabled()).toBe(false);
+    // A computer that joins keeps its own dictation (docs/view.md).
+    expect(air.shell.dictationEnabled()).toBe(true);
     await air.until(() => air.view().contact === "in-reach");
     expect(air.view()).toMatchObject({ role: "view", name: "MacBook Pro", address: "127.0.0.1" });
     expect(pro.pairing.list().map((device) => device.name)).toEqual(["MacBook Air"]);
@@ -120,9 +185,10 @@ describe("the app as a view of another Mac", () => {
     expect(await air.shell.dispatch("inf:app:healthcheck", [])).toMatchObject({
       platform: "other-os",
     });
-    await expect(air.shell.dispatch("inf:voice:status", [])).rejects.toThrow(
-      "answered only on the computer where your first mate lives",
-    );
+    await expect(air.shell.dispatch("inf:voice:status", [])).resolves.toEqual({
+      modelReady: false,
+      firstUse: true,
+    });
     expect(pro.asked).not.toContain("inf:voice:status");
     // Its computers and phones are asked there (INF-1352's plan, piece 2).
     await expect(air.shell.dispatch("inf:devices:list", [])).rejects.toThrow("malformed request");

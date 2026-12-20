@@ -17,12 +17,7 @@ import {
   decisionsSettingsSchema,
 } from "@shared/decisions";
 import { type DecisionUseSwitches, decisionUseSwitchesSchema } from "@shared/decisionUses";
-import {
-  DEFAULT_DICTATION,
-  type DictationKey,
-  type DictationSettings,
-  dictationSettingsSchema,
-} from "@shared/dictation";
+import { DEFAULT_DICTATION, type DictationKey, dictationSettingsSchema } from "@shared/dictation";
 import { EMPTY_FIRST_RUN, type FirstRunRecord, firstRunRecordSchema } from "@shared/firstRun";
 import { fontChoicesSchema } from "@shared/fonts";
 import {
@@ -113,6 +108,7 @@ import { usageWrappedSavedSchema } from "@shared/wrappedPicture";
 import { z } from "zod";
 import { runbookStateSchema } from "../../shared/runbooks";
 import { type SeatDigestEntry, seatDigestEntrySchema } from "../orchestrator/seatDigest";
+import { ComputerDictation } from "./computerDictation";
 import type { AppDatabase } from "./db";
 import { prepared } from "./statements";
 
@@ -1004,13 +1000,23 @@ export class SettingsStore {
     this.set("first-run", record);
   }
 
-  getDictation(): DictationSettings {
-    const parsed = dictationSettingsSchema.safeParse(this.get("dictation"));
-    return parsed.success ? parsed.data : { ...DEFAULT_DICTATION, key: this.dictationKey };
-  }
-
-  setDictation(setting: DictationSettings): void {
-    this.set("dictation", setting);
+  /** Move the old choices out of the record before it can travel to another computer. */
+  openDictation(userData: string): ComputerDictation {
+    const choice = dictationSettingsSchema.safeParse(this.get("dictation"));
+    const primed = this.getFlag("voice-mic-primed");
+    const local = new ComputerDictation(
+      userData,
+      this.dictationKey,
+      choice.success || primed
+        ? {
+            choice: choice.success ? choice.data : { ...DEFAULT_DICTATION, key: this.dictationKey },
+            primed,
+          }
+        : undefined,
+    );
+    if (this.has("dictation")) this.remove("dictation");
+    if (this.has("flag:voice-mic-primed")) this.remove("flag:voice-mic-primed");
+    return local;
   }
 
   getRunbookStates(): Record<string, boolean> {

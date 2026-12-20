@@ -6472,6 +6472,7 @@
     <string name="settingsGeneralDictation">聽寫</string>
     <string name="settingsGeneralDictationDescription">按下或按住這個鍵，就能用說的代替打字，在 %1$s 上轉成文字。關閉後，這個鍵和麥克風會留給其他 App 使用。</string>
     <string name="settingsGeneralDictationKey">聽寫鍵</string>
+    <string name="settingsGeneralDictationOnView">按下或按住這個鍵即可聽寫。音訊不會離開這台電腦，按鍵和開關設定也只對這台電腦生效。</string>
     <string name="settingsGeneralDictationPicking">按下 %1$s 設為按住聽寫的鍵。按 Esc 保留 %2$s。</string>
     <string name="settingsGeneralDictationRight">右側</string>
     <string name="settingsGeneralFirstMateModel">大副的模型</string>

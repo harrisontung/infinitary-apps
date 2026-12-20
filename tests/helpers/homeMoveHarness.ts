@@ -241,7 +241,6 @@ export function move(
     sshComputers: () => [],
     secretsKept: () => false,
     integrationsSignedIn: () => [],
-    dictationOn: () => false,
     quiesce: async () => {},
     hold: (why) => held.push(why),
     tellMoved: async () => {},

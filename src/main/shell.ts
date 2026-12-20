@@ -2,12 +2,19 @@ import type { BrowserViewer } from "@core/browser/browserViews";
 import { dialHome } from "@core/devices/dial";
 import { FirstMates, OWN, PRIMARY, runsWorkFor } from "@core/devices/firstMates";
 import { reachShown } from "@core/devices/reachAnother";
+import {
+  dictationHandlers,
+  dispatchDictation,
+  isDictationChannel,
+} from "@core/dispatcher/dictationHandlers";
 import { homeDialOptions } from "@core/helper/route";
 import { setUpWork } from "@core/helper/workSetup";
 import type { HostNotifications } from "@core/host";
 import type { Core } from "@core/index";
+import { ComputerDictation } from "@core/storage/computerDictation";
 import { COMPUTER, HERE } from "@shared/deviceNames";
 import type { JoinOutcome, TakeOverOffer, ThisMac } from "@shared/devices";
+import { DEFAULT_DICTATION } from "@shared/dictation";
 import type { FirstMateReach, FirstMatesView, ShowFirstMateAnswer } from "@shared/firstMates";
 import type { CoreInvokeChannel, InvokeResponse, PushChannel } from "@shared/ipc";
 import type { JoinAtAnswer, JoinAtOptions } from "@shared/joinByAddress";
@@ -459,8 +466,22 @@ export class Shell {
   ): Promise<InvokeResponse<C>> {
     const mode = this.mode;
     if (!mode) throw new Error("Infinitary is still starting.");
-    // Another first mate shown: its requests go over its link, but for this
-    // computer's one look and the own list it shows, which its own first mate keeps.
+    // Dictation never follows the shown link. A local core, even one beside a
+    // command, already serves this computer's choice, model and progress.
+    const speech = isDictationChannel(channel);
+    if (speech && mode.kind === "view") {
+      const host = this.options.speech;
+      return dispatchDictation(
+        dictationHandlers(
+          mode.dictation,
+          host?.voice,
+          host?.packaged ?? true,
+          this.options.broadcast,
+        ),
+        channel,
+        rawArgs,
+      ) as Promise<InvokeResponse<C>>;
+    }
     const shown = mode.kind === "view" ? null : mode.shown;
     // A panel reads the look as the window draws it, and asks the shown one only the rest.
     if (shown && channel === "inf:settings:current")
@@ -469,7 +490,8 @@ export class Shell {
         (rest) => shown.view.dispatch("inf:settings:current", [rest], viewer),
         (look) => this.dispatch(look, [], viewer),
       )) as InvokeResponse<C>;
-    if (shown && !WINDOW_LOOK.has(channel)) return shown.view.dispatch(channel, rawArgs, viewer);
+    if (shown && !speech && !WINDOW_LOOK.has(channel))
+      return shown.view.dispatch(channel, rawArgs, viewer);
     if (shown && channel === "inf:shell:preferences")
       return this.preferences.get() as InvokeResponse<C>;
     if (mode.kind === "home")
@@ -810,12 +832,12 @@ export class Shell {
     return mode.view.takeOver();
   }
 
-  /** Whether the window may hear the microphone: voice stays on the Mac where Firstmate lives. */
+  /** Only this computer's switch can grant microphone access for dictation. */
   dictationEnabled(): boolean {
-    if (this.showsAnother()) return false;
-    if (this.mode?.kind === "beside") return this.mode.beside.dictationEnabled();
-    const core = this.core();
-    return core ? core.services.settings.getDictation().enabled : false;
+    const mode = this.mode;
+    if (!mode) return false;
+    if (mode.kind === "beside") return mode.beside.dictationEnabled();
+    return (mode.kind === "view" ? mode.dictation : mode.core.services.dictation).choice.enabled;
   }
 
   /**
@@ -1150,7 +1172,15 @@ export class Shell {
       view = this.makeView(id, { carriedOn });
       this.links.set(id, view);
     } else view = this.linkFor(id);
-    this.mode = { kind: "view", id, view };
+    const speech = this.options.speech;
+    const dictation =
+      this.mode?.kind === "view"
+        ? this.mode.dictation
+        : new ComputerDictation(
+            speech?.userData ?? this.options.joined.folder(),
+            speech?.key ?? DEFAULT_DICTATION.key,
+          );
+    this.mode = { kind: "view", id, view, dictation };
     this.tailscale.startView(this.options.broadcast);
     this.workChecks = {
       view: id === PRIMARY ? view : null,

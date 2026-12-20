@@ -27,7 +27,7 @@ source:
   "#update-checks":
     "dc02838934dd39d1"
   "#dictation":
-    "50cb335e9e7c664b"
+    "84245e87ac590dc1"
   "#calls-with-your-first-mate":
     "7148202abd3cf1c4"
   "#diagnostics-the-one-switch-that-sends-to-us":
@@ -182,6 +182,8 @@ Infinitary는 몇 시간마다 릴리스가 게시되는 곳에서 새 버전이
 
 받아쓰기는 컴퓨터 안에서 목소리를 글로 바꿔요.
 처음 쓸 때 음성 모델을 한 번 내려받기 전에 물어봐요.
+일등항해사가 다른 컴퓨터에서 실행되더라도 음성은 말하는 컴퓨터 밖으로 나가지 않아요.
+받아쓰기 키와 스위치, 음성 모델은 컴퓨터마다 따로 있어요.
 
 ## 일등항해사와의 통화 {#calls-with-your-first-mate}
 

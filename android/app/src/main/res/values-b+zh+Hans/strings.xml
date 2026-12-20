@@ -6472,6 +6472,7 @@
     <string name="settingsGeneralDictation">听写</string>
     <string name="settingsGeneralDictationDescription">按下或按住这个键即可用说话代替打字，在 %1$s 上转写。关闭后，这个键和麦克风会留给其他应用。</string>
     <string name="settingsGeneralDictationKey">听写键</string>
+    <string name="settingsGeneralDictationOnView">按下或按住这个键即可听写。音频不会离开这台电脑，按键和开关设置也只对这台电脑生效。</string>
     <string name="settingsGeneralDictationPicking">按 %1$s 设为按住听写的键。按 Esc 保留 %2$s。</string>
     <string name="settingsGeneralDictationRight">右侧</string>
     <string name="settingsGeneralFirstMateModel">大副模型</string>

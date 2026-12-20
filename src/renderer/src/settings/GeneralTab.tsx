@@ -393,7 +393,7 @@ export function FirstmateModelRow({ account }: { account?: FirstmateAccountSlot 
   );
 }
 
-function DictationRow() {
+function DictationRow({ remote }: { remote: boolean }) {
   const desktop = thisDesktop();
   const key = useShellStore((s) => s.dictation?.key) ?? desktop.dictationKey;
   const dictation = useShellStore((s) => s.dictation);
@@ -448,7 +448,9 @@ function DictationRow() {
               choices: dictationKeyChoices(desktop.keys),
               key: dictationKeyLabel(key, desktop.keys),
             })
-          : m.settingsGeneralDictationDescription({ place: HERE.this })
+          : remote
+            ? m.settingsGeneralDictationOnView()
+            : m.settingsGeneralDictationDescription({ place: HERE.this })
       }
       control={
         <div
@@ -706,7 +708,7 @@ export function GeneralTab() {
         />
         <CrewActionsRow />
         <HooksRow />
-        {!remote && <DictationRow />}
+        <DictationRow remote={remote} />
         {(!remote || thisMac.homeSettings) && <YourPanelsRow />}
         <KeptFilesRow remote={remote} purges={purges} />
         <SettingRow

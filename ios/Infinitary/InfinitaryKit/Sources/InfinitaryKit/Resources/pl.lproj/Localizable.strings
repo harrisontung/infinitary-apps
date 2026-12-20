@@ -5797,6 +5797,7 @@
 "settingsGeneralDictation" = "Dyktowanie";
 "settingsGeneralDictationDescription" = "Naciśnij lub przytrzymaj klawisz, aby mówić zamiast pisać; mowę zamienia na tekst %1$@. Po wyłączeniu klawisz i mikrofon zostają dla innych aplikacji.";
 "settingsGeneralDictationKey" = "Klawisz dyktowania";
+"settingsGeneralDictationOnView" = "Naciśnij lub przytrzymaj klawisz, aby dyktować. Dźwięk nie opuszcza tego komputera, a ustawienia klawisza i przełącznika dotyczą tylko jego.";
 "settingsGeneralDictationPicking" = "Naciśnij %1$@ – ten klawisz będzie przytrzymywany do dyktowania. Esc zostawia %2$@.";
 "settingsGeneralDictationRight" = "prawy";
 "settingsGeneralFirstMateModel" = "Model pierwszego oficera";

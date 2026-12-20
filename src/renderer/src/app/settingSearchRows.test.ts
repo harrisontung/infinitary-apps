@@ -82,7 +82,9 @@ it("lists only the rows this kind of window draws", () => {
   });
 
   const onAView = items("", facts({ thisMac: VIEW }));
-  for (const item of ["start-at-login", "show-in-dock", "dictation", "your-panels"])
+  // The dictation switch belongs to this computer even when it controls another (docs/view.md).
+  expect(onAView).toContain("dictation");
+  for (const item of ["start-at-login", "show-in-dock", "your-panels"])
     expect(onAView).not.toContain(item);
   expect(onAView).toContain("notifications");
   expect(onAView).not.toContain("reset-infinitary");

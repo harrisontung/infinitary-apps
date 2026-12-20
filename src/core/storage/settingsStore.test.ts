@@ -1,6 +1,7 @@
 import { DEFAULT_DICTATION } from "@shared/dictation";
 import { appearanceSchema, DEFAULT_CREW_LABELS } from "@shared/preferences";
 import { describe, expect, it } from "vitest";
+import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { openInMemoryDatabase } from "./db";
 import { SettingsStore } from "./settingsStore";
 
@@ -811,12 +812,40 @@ describe("SettingsStore preferences", () => {
 });
 
 describe("dictation", () => {
+  // A move carries the first mate's database, never the microphone choice (docs/view.md).
+  it("keeps the old switch, key and first hold on the original computer alone", () => {
+    const db = openInMemoryDatabase();
+    const dir = scratchDir("dictation-previous-");
+    const previous = { enabled: false, key: "MetaRight" };
+    db.prepare("INSERT INTO settings (key, value) VALUES (?, ?)").run(
+      "dictation",
+      JSON.stringify(previous),
+    );
+    new SettingsStore(db).setFlag("voice-mic-primed", true);
+    const original = new SettingsStore(db).openDictation(dir);
+    expect(original.choice).toEqual(previous);
+    expect(original.primed).toBe(true);
+    const destination = new SettingsStore(db, "ControlRight").openDictation(
+      scratchDir("dictation-destination-"),
+    );
+    expect(destination.choice).toEqual({ enabled: true, key: "ControlRight" });
+    expect(destination.primed).toBe(false);
+    const reopened = new SettingsStore(db).openDictation(dir);
+    expect(reopened.choice).toEqual(previous);
+    expect(reopened.primed).toBe(true);
+    db.close();
+  });
+
   it("defaults on and retains the selected key while off, including in a fresh store", () => {
     const db = openInMemoryDatabase();
-    const settings = new SettingsStore(db);
-    expect(settings.getDictation()).toEqual(DEFAULT_DICTATION);
-    settings.setDictation({ enabled: false, key: "ControlRight" });
-    expect(new SettingsStore(db).getDictation()).toEqual({ enabled: false, key: "ControlRight" });
+    const dir = scratchDir("dictation-choice-");
+    const settings = new SettingsStore(db).openDictation(dir);
+    expect(settings.choice).toEqual(DEFAULT_DICTATION);
+    settings.set({ enabled: false, key: "ControlRight" });
+    expect(new SettingsStore(db).openDictation(dir).choice).toEqual({
+      enabled: false,
+      key: "ControlRight",
+    });
     db.close();
   });
 });
