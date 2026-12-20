@@ -470,6 +470,52 @@ describe("a call's turns", () => {
     ]);
   });
 
+  it("puts the voice's next reply in the turn the captain spoke in after an answer it was handed, once it already said that answer (rules 6, 7)", () => {
+    // The live call replay of Dec 20, GPT-Realtime, its sixth call: the voice
+    // read the first mate's answer inside the reply already playing, then
+    // answered the captain's next words in a new reply.
+    const turns = play([
+      ...speech(0, 2_800),
+      { at: 3_380, kind: "taken", item: "i1" },
+      { at: 3_720, kind: "reply-start", reply: "r5" },
+      { at: 3_730, kind: "said", text: "Got it, I’ll take that as a new preference to apply." },
+      {
+        at: 3_840,
+        kind: "heard",
+        item: "i1",
+        text: "And I'd like release notes kept to two lines from now on.",
+      },
+      { at: 4_740, kind: "request", id: "w1", text: "Release notes kept to two lines from now on." },
+      { at: 4_740, kind: "asked", id: "w1", ask: "a1" },
+      {
+        at: 7_240,
+        kind: "answer",
+        ask: "a1",
+        text: "From now on, release notes stay at two lines.",
+        also: [],
+        spoken: true,
+      },
+      { at: 7_670, kind: "said", text: "I’ve set that preference." },
+      { at: 13_440, kind: "reply-end", reply: "r5" },
+      ...speech(14_610, 14_990, 15_100, 15_790),
+      { at: 16_280, kind: "taken", item: "i2" },
+      { at: 16_690, kind: "reply-start", reply: "r6" },
+      { at: 16_700, kind: "said", text: "Sounds good, captain." },
+      { at: 16_850, kind: "heard", item: "i2", text: "Great, that's all." },
+    ]);
+    expect(turns.map((turn) => [turn.words.map((word) => word.text), turn.voice])).toEqual([
+      [
+        ["And I'd like release notes kept to two lines from now on."],
+        {
+          reply: "r5",
+          text: "Got it, I’ll take that as a new preference to apply.I’ve set that preference.",
+          ended: "done",
+        },
+      ],
+      [["Great, that's all."], { reply: "r6", text: "Sounds good, captain." }],
+    ]);
+  });
+
   it("cuts a first mate's answer longer than a push carries, so the turn still reaches the device", () => {
     const turns = play([
       { at: 0, kind: "heard", text: "Summarize every open task" },

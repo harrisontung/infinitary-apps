@@ -131,7 +131,11 @@ export class CallTurns {
   private count = 0;
   private pieces = 0;
   private reply: Reply | undefined;
-  /** The turn whose answer the voice was handed to say, until its next reply starts. */
+  /**
+   * The turn whose answer the voice was handed to say, until its next reply
+   * starts or the captain speaks in another turn first: the voice then
+   * answers them, and its reply stands in their turn.
+   */
   private speaker: string | undefined;
   private hearing = false;
   /** When the detector last stopped hearing the captain. */
@@ -189,7 +193,7 @@ export class CallTurns {
           this.pass(at);
         }
         if (event.on) {
-          const turn = this.openOrNew(at);
+          const turn = this.captainIn(this.openOrNew(at));
           turn.hearing = true;
           turn.lastCaptainAt = at;
         } else {
@@ -206,7 +210,7 @@ export class CallTurns {
         return;
       case "taken": {
         if (this.items.has(event.item)) return;
-        const turn = this.openOrNew(at);
+        const turn = this.captainIn(this.openOrNew(at));
         turn.words.push({ id: event.item, text: "", settled: false, sent: false });
         this.items.set(event.item, turn.key);
         return;
@@ -336,6 +340,11 @@ export class CallTurns {
     return !reply.speaksAnswer && !turn.closed && !working(turn);
   }
 
+  private captainIn(turn: Turn): Turn {
+    if (this.speaker !== turn.key) delete this.speaker;
+    return turn;
+  }
+
   private heard(text: string, at: number, item?: string, interim?: true): void {
     if (item !== undefined) {
       const holder = this.items.get(item);
@@ -349,7 +358,7 @@ export class CallTurns {
         if (!turn.closed) turn.lastCaptainAt = at;
         return;
       }
-      const open = this.openOrNew(at);
+      const open = this.captainIn(this.openOrNew(at));
       open.words.push({ id: item, text: text.trim(), settled: !interim, sent: false });
       this.items.set(item, open.key);
       open.lastCaptainAt = at;
@@ -357,6 +366,7 @@ export class CallTurns {
     }
     const open = this.openOrNew(at);
     const last = open.words.at(-1);
+    if (text.trim()) this.captainIn(open);
     if (last?.id.startsWith(PIECE) && !last.sent) last.text = joinHeard(last.text, text);
     else if (!text.trim()) return;
     else
