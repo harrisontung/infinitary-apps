@@ -396,9 +396,6 @@ export class Calls {
       speaking: (on) => {
         if (!call.ended) this.turn(call, [{ at: this.clock(call), kind: "speech", on }]);
       },
-      taken: (item) => {
-        if (!call.ended && item) this.turn(call, [{ at: this.clock(call), kind: "taken", item }]);
-      },
       work: (request) => this.work(call, request),
       press: (press) => this.press(call, press),
       usage: (usage) => {
@@ -412,10 +409,13 @@ export class Calls {
       },
       closed: (how) => this.finish(call, how === "failed" ? "failed" : "provider-closed"),
       taken: (item) => {
-        if (!item || call.taken.has(item)) return;
-        call.taken.set(item, ++call.tick);
-        const oldest = call.taken.keys().next().value;
-        if (call.taken.size > TAKEN_KEPT && oldest !== undefined) call.taken.delete(oldest);
+        if (!item) return;
+        if (!call.taken.has(item)) {
+          call.taken.set(item, ++call.tick);
+          const oldest = call.taken.keys().next().value;
+          if (call.taken.size > TAKEN_KEPT && oldest !== undefined) call.taken.delete(oldest);
+        }
+        if (!call.ended) this.turn(call, [{ at: this.clock(call), kind: "taken", item }]);
       },
       provider: (event) => call.trace.provider(event),
       scored: (score) => call.trace.score(score),

@@ -1104,6 +1104,19 @@ describe("a call's turns", () => {
     calls.end(started.callId);
   });
 
+  it("holds a provider's taken item in its turn before its words arrive (rule 5)", async () => {
+    pickGrok();
+    const started = await calls.start({}, turnsListener);
+    if (!started.started) throw new Error(`call did not start: ${started.reason}`);
+    standIn.takesTurn("item-1");
+    const taken = await until(() => turnsHeard()[0], "a turn holding the taken item");
+    expect(taken).toMatchObject({
+      key: `${started.callId}.1`,
+      words: [{ id: "item-1", text: "", settled: false, sent: false }],
+    });
+    calls.end(started.callId);
+  });
+
   it("sends a listener that does not read turns only today's pushes, with no turn and no reply on its audio", async () => {
     const callId = await spokenRequest(listener);
     calls.end(callId);
