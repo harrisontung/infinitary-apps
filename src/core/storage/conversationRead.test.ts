@@ -3,6 +3,7 @@ import type { ConversationRound } from "@shared/conversation";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { freshDatabase } from "../../../tests/helpers/database";
 import { asTheVoice } from "../askedFromTheCommand";
+import { receiptOf } from "../orchestrator/takeBack";
 import { CardService } from "../orchestrator/cardService";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
@@ -333,5 +334,32 @@ describe("the conversation's read", () => {
       askId: "whole",
       previous: { askId: "older", you: "What is waiting for me?" },
     });
+  });
+
+  // Part call-turns-core of INF-15922's approved plan: "each spoken request's
+  // message carries its turn as an optional field; saved conversations and
+  // older apps keep reading".
+  it("keeps the call's turn a spoken message was said in, and reads a message saved without one", () => {
+    const { db, tasks, tick } = fixture();
+    tasks.capture.openAsk({ id: "before", text: "What is waiting for me?", spoken: true, at: tick() });
+    tasks.capture.openAsk({
+      id: "spoken",
+      text: "Show me the next important card.",
+      spoken: true,
+      callTurn: "6dccc83d.1",
+      at: tick(),
+    });
+    const [spoken, before] = readConversation(db).rounds;
+    expect(spoken).toMatchObject({ you: "Show me the next important card.", spoken: true, callTurn: "6dccc83d.1" });
+    expect(before).toMatchObject({ you: "What is waiting for me?", spoken: true });
+    expect(before).not.toHaveProperty("callTurn");
+    expect(tasks.capture.lastTurn()).toMatchObject({
+      askId: "spoken",
+      callTurn: "6dccc83d.1",
+      previous: { askId: "before" },
+    });
+    expect(tasks.capture.lastTurn()?.previous).not.toHaveProperty("callTurn");
+    const ask = tasks.capture.getAsk("spoken");
+    expect(ask && receiptOf(ask)).toMatchObject({ type: "user_turn", spoken: true, callTurn: "6dccc83d.1" });
   });
 });

@@ -57,6 +57,8 @@ export type OpenTurnAsk = {
   correctionOf?: string | undefined;
   /** Spoken on a call with the first mate (docs/live-voice.md). */
   spoken?: true | undefined;
+  /** The call's turn it was spoken in (docs/live-voice.md, "Turns"). */
+  callTurn?: string | undefined;
 };
 
 export type EndTurnInput = {
@@ -152,6 +154,7 @@ export class AskCapture {
       ...(input.typedUnder ? { typedUnder: input.typedUnder } : {}),
       ...(input.correctionOf ? { correctionOf: input.correctionOf } : {}),
       ...(input.spoken ? { spoken: true as const } : {}),
+      ...(input.callTurn ? { callTurn: input.callTurn } : {}),
     });
     this.currentAskId = record.id;
     return record;

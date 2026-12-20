@@ -78,6 +78,8 @@ export type OpenAskInput = {
   correctionOf?: string;
   /** Spoken on a call with the first mate (docs/live-voice.md). */
   spoken?: true;
+  /** The call's turn it was spoken in (docs/live-voice.md, "Turns"). */
+  callTurn?: string;
 };
 
 /**
@@ -828,6 +830,7 @@ export class TaskCapture {
       ...(through ? { through } : {}),
       // A call's voice answering a card says its words, like a message said on the call.
       ...(input.spoken || throughNow() === THROUGH_THE_VOICE ? { spoken: true as const } : {}),
+      ...(input.callTurn ? { callTurn: input.callTurn } : {}),
       ...(input.typedUnder ? { typedUnder: input.typedUnder } : {}),
       ...(input.correctionOf ? { correctionOf: input.correctionOf } : {}),
     };

@@ -1316,3 +1316,10 @@ A captain's reply on such a row (`thread-reply`) may carry an optional `filesCro
 It lives in the same `payload` JSON, so no migration adds it, and a reply saved before it carries none and reads as before, saying its files did not arrive.
 Naming the files removes it (`reviseFiles`); a launch that finds it still there holds the lane and copies them again (`CrewSteer.resumeCrossing`).
 An older build reads past the key and keeps it when it names the files; a later launch of this build then copies them once more and names them again, which changes nothing the crewmate reads.
+
+## A spoken message's call turn
+
+A migration adds nullable `captain_asks.call_turn`, the key of the call's turn a spoken message was said in (`docs/live-voice.md`, "Turns").
+It is null on every message saved before it, which reads as a message with no turn, and `AskStore` is its only writer; no published view reads it.
+The conversation and the last turn carry it as an optional `callTurn`, which an older view drops.
+An older build refuses the profile at the existing startup boundary, because its migration history names a migration it does not know ("Before services start"); dropping the column reverses it.

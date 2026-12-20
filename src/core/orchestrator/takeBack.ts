@@ -36,6 +36,7 @@ export function receiptOf(ask: AskRecord): FmEvent {
     ...(files && words !== undefined ? { files, words } : {}),
     ...(through ? { through } : {}),
     ...(ask.spoken ? { spoken: true as const } : {}),
+    ...(ask.callTurn ? { callTurn: ask.callTurn } : {}),
     askId: ask.id,
     sentAt: ask.at,
   };

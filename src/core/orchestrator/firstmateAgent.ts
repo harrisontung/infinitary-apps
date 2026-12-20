@@ -143,6 +143,8 @@ type TurnPayload =
       captainPlace?: CaptainInputPlace;
       /** Spoken on a call (docs/live-voice.md); set only by the call's bridge. */
       spoken?: true;
+      /** The call's turn it was spoken in (docs/live-voice.md, "Turns"); set only by the call. */
+      callTurn?: string;
       /** Hears the message's id once it is saved, before anything else runs. */
       onAsk?: (askId: string) => void;
     };
@@ -607,6 +609,7 @@ export class FirstmateAgent {
       ...(typedUnder ? { typedUnder } : {}),
       ...(correctionOf ? { correctionOf } : {}),
       ...(typeof turn !== "string" && turn.spoken ? { spoken: true as const } : {}),
+      ...(typeof turn !== "string" && turn.callTurn ? { callTurn: turn.callTurn } : {}),
     });
     if (typeof turn !== "string") turn.onAsk?.(ask.id);
     // The feed line is the receipt: fire before session work so submit

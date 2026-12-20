@@ -662,6 +662,8 @@ export const fmEventSchema = z.discriminatedUnion("type", [
     through: throughSchema.optional(),
     /** Spoken on a call with the first mate (docs/live-voice.md), not typed. */
     spoken: z.literal(true).optional(),
+    /** The call's turn it was spoken in (docs/live-voice.md, "Turns"). Absent from an older core. */
+    callTurn: z.string().optional(),
     /** The message's id, which a take back names (src/shared/lastTurn.ts). Absent from an older core. */
     askId: z.string().optional(),
     /** When the core accepted the message, in ms since the epoch. Absent from an older core. */

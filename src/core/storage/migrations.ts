@@ -1730,4 +1730,9 @@ export const MIGRATIONS: readonly Migration[] = [
   addCardLinks,
   // What came in from shared cards' links; its own comment says what and how to undo it.
   addCardLinkInput,
+  // The call's turn a spoken message was said in (docs/live-voice.md,
+  // "Turns"): null on every existing row, which reads as no turn, as a
+  // message saved before turns were kept. `AskStore` is the only writer; no
+  // published view reads it. Dropping the column reverses it.
+  (db) => addColumn(db, "captain_asks", "call_turn", "TEXT"),
 ];
