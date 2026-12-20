@@ -16,9 +16,12 @@
  * alone, and `--only 1,7` Calls 1 and 7. `--muted` mutes the caller between
  * requests, as Mute does. `--speech <folder>` keeps the spoken requests
  * between runs. `--url <ws://…>` sends every voice to a stand-in instead. The
- * folder gets one score, one transcript and one protocol log for each voice,
- * none of which holds a key, and the run exits with a failure when a voice
- * does not pass.
+ * folder gets one score, one transcript, one protocol log and one turns log
+ * (each call turn push, and each audio push's reply and base64 length, on the
+ * protocol log's clock) for each voice, none of which holds a key, and the
+ * run exits with a failure when a voice does not pass. Calls hear through the
+ * shipped speech detector, and the first call waits past the quiet stretch
+ * before its first request.
  */
 
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -172,6 +175,16 @@ const { liveVoiceKeys: keysWith, GEMINI_API_URL } = await runner.import<{
 const { MUTE_TAIL_MS } = await runner.import<{ MUTE_TAIL_MS: number }>(
   "/src/renderer/src/call/callAudio.ts",
 );
+const { loadSpeechModel, speechModelPath } = await runner.import<
+  typeof import("../src/core/call/speechDetector.ts")
+>("/src/core/call/speechDetector.ts");
+const { QUIET_MS: SESSION_QUIET_MS } = await runner.import<{ QUIET_MS: number }>(
+  "/src/core/call/quietSession.ts",
+);
+/** The shipped speech detector, as a call in the app opens it, so the replay's calls are quiet calls. */
+const speechModel = loadSpeechModel(
+  speechModelPath({ packaged: false, resourcesDir: "", appDir: process.cwd() }),
+);
 const { cardSchema } = await runner.import<{ cardSchema: typeof CardSchema }>(
   "/src/shared/cards.ts",
 );
@@ -193,7 +206,8 @@ function peak(audio: string): number {
 /** Every protocol message with its audio left out, for reading what a provider really sent. */
 class ProtocolLog {
   readonly lines: string[] = [];
-  private readonly startedAt = Date.now();
+  /** The voice's run starts here; the turns log reads the same clock. */
+  readonly startedAt = Date.now();
 
   note(way: "sent" | "got" | "end", text: string): void {
     const type = /"type":\s*"([^"]+)"/.exec(text)?.[1] ?? "";
@@ -321,6 +335,7 @@ function modelsFor(voice: Voice, log: ProtocolLog, usage: unknown[]): LiveVoiceM
     geminiUrl: args.url ? args.url.replace(/^ws/, "http") : GEMINI_API_URL,
     openSocket: (url, headers) => log.watch(openSocket(url, headers)),
     recordUsage: (used) => usage.push(used.usage),
+    speech: async () => (await speechModel)?.detector(),
   };
   return new Models(options);
 }
@@ -529,6 +544,8 @@ async function holdCall(
   script: SpokenCall,
   transcript: string[],
   usage: unknown[],
+  turnsLog: { lines: string[]; startedAt: number },
+  first: boolean,
 ): Promise<RequestRecord[]> {
   const records: Spoken[] = [];
   const said = new VoiceWords(records);
@@ -648,13 +665,19 @@ async function holdCall(
     },
   });
 
+  turnsLog.lines.push(`== ${script.name} at ${((Date.now() - turnsLog.startedAt) / 1_000).toFixed(2)}`);
   const call = await service.start(
     desk.front ? { cardId: desk.front } : {},
     {
       onGone: () => {},
       moves: true,
       held: true,
+      turns: true,
       hear: (live) => {
+        const t = ((Date.now() - turnsLog.startedAt) / 1_000).toFixed(2);
+        if (live.kind === "turn") turnsLog.lines.push(JSON.stringify({ t, turn: live.turn }));
+        else if (live.kind === "audio")
+          turnsLog.lines.push(JSON.stringify({ t, audio: live.reply ?? null, pcm: live.pcm.length }));
         if (live.kind === "move") {
           const moved = desk.move(live.move, live.card);
           const press = presses.get(live.moveId);
@@ -709,6 +732,12 @@ async function holdCall(
   };
   try {
     await wait(800);
+    // Once a run, the call goes quiet long enough to close its session, so
+    // the first request reopens it from the speech detector.
+    if (first) {
+      line("QUIET", `${(SESSION_QUIET_MS + 2_000) / 1_000}s`);
+      await wait(SESSION_QUIET_MS + 2_000);
+    }
     for (const request of script.requests) {
       if (ended) break;
       const record: Spoken = {
@@ -766,6 +795,7 @@ async function replay(name: string): Promise<void> {
   const log = new ProtocolLog();
   const usage: unknown[] = [];
   const transcript: string[] = [];
+  const turnsLog = { lines: [] as string[], startedAt: log.startedAt };
   const records: RequestRecord[] = [];
   const problems: string[] = [];
   const models = modelsFor(voice, log, usage);
@@ -777,7 +807,7 @@ async function replay(name: string): Promise<void> {
       for (const script of calls) {
         transcript.push(`\n== ${script.name}`);
         try {
-          records.push(...(await holdCall(voice, models, script, transcript, usage)));
+          records.push(...(await holdCall(voice, models, script, transcript, usage, turnsLog, script === calls[0])));
         } catch (error) {
           problems.push(`${script.name}: ${error instanceof Error ? error.message : "failed"}`);
         }
@@ -792,6 +822,7 @@ async function replay(name: string): Promise<void> {
   write("score.json", `${JSON.stringify(score, null, 2)}\n`);
   write("transcript.txt", `${transcript.join("\n")}\n`);
   write("protocol.log", `${log.lines.join("\n")}\n`);
+  write("turns.log", `${turnsLog.lines.join("\n")}\n`);
   console.log(`${name}: test call ${JSON.stringify(testCall)}, ${records.length} requests held`);
   if (args["test-call"]) return;
   // A voice listed for calls must pass: every call held, and the score's bar met.
