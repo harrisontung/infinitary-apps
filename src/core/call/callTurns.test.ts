@@ -623,6 +623,36 @@ describe("a call's turns", () => {
     ]);
   });
 
+  it("puts the voice's reply after a handed answer in the turn the detector hears the captain in, before any words (rules 2, 6)", () => {
+    // GPT-Realtime's third call of the Dec 20 replay, with the answer landing
+    // in the 2.2 s between the detector hearing the captain in a newer turn
+    // and the provider taking their words.
+    const turns = play([
+      { at: 0, kind: "taken", item: "i1" },
+      { at: 250, kind: "reply-start", reply: "r2" },
+      { at: 260, kind: "said", text: "Got it, I’ll check what’s waiting on you today." },
+      { at: 580, kind: "heard", item: "i1", text: "Is anything waiting on me today?" },
+      { at: 1_260, kind: "tick" },
+      { at: 1_610, kind: "request", id: "w1", text: "Is anything waiting on me today?" },
+      { at: 1_610, kind: "asked", id: "w1", ask: "a1" },
+      { at: 1_770, kind: "speech", on: true },
+      { at: 1_780, kind: "reply-cut", reply: "r2" },
+      {
+        at: 2_500,
+        kind: "answer",
+        ask: "a1",
+        text: "Two cards are waiting on you.",
+        also: [],
+        spoken: true,
+      },
+      { at: 2_620, kind: "reply-start", reply: "r3" },
+    ]);
+    expect(turns.map((turn) => [turn.words.length, turn.hearing, turn.voice?.reply])).toEqual([
+      [1, false, "r2"],
+      [0, true, "r3"],
+    ]);
+  });
+
   it("puts the voice's reply after a press's result in the press's turn, though a first reply already answered it (rule 9)", () => {
     // The live call replay of Dec 20, Grok Voice through OpenRouter, its
     // seventh call: the voice said it was showing the next card, pressed

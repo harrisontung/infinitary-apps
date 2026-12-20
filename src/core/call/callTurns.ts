@@ -128,8 +128,9 @@ export class CallTurns {
   private reply: Reply | undefined;
   /**
    * The turn the voice's next reply stands in: the one whose answer it was
-   * handed to say (`answer`), or the one it pressed a move in, whose result
-   * it is told and may speak in a reply of its own after the turn closed.
+   * handed to say (`answer`), or the one it pressed a move or an answer in,
+   * whose result it is told and may speak in a reply of its own after the
+   * turn closed.
    * Kept until that reply starts or the captain speaks in another turn
    * first: the voice then answers them, and its reply stands in their turn.
    */
