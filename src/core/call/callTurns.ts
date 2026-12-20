@@ -29,8 +29,10 @@ export const REPLY_GAP_MS = 500;
 /** The voice's speech is 24 kHz 16-bit mono: bytes a millisecond of playback. */
 export const VOICE_BYTES_MS = 48;
 
-export type CallTurnEvent = { at: number } & (
-  /** The app's own speech detector heard the captain start (`on`) or stop. */
+/** `speech`: the app's own speech detector heard the captain start (`on`) or stop. */
+export type CallTurnEvent = {
+  at: number;
+} & (
   | { kind: "speech"; on: boolean }
   /**
    * Words the provider heard. With `item`, `text` is the whole of that item
@@ -131,9 +133,7 @@ export class CallTurns {
     const before = new Map(this.turns.map((turn) => [turn.key, JSON.stringify(snapshot(turn))]));
     this.pass(event.at);
     this.take(event);
-    return this.turns
-      .map(snapshot)
-      .filter((turn) => before.get(turn.key) !== JSON.stringify(turn));
+    return this.turns.map(snapshot).filter((turn) => before.get(turn.key) !== JSON.stringify(turn));
   }
 
   private take(event: CallTurnEvent): void {
@@ -187,7 +187,8 @@ export class CallTurns {
         if (!turn?.voice || turn.voice.reply !== reply.id) return;
         if (event.kind === "reply-end") {
           turn.voice.ended = "done";
-          if (!reply.speaksAnswer && !turn.closed && !working(turn)) this.close(turn, "answered", true);
+          if (!reply.speaksAnswer && !turn.closed && !working(turn))
+            this.close(turn, "answered", true);
         } else if (!reply.speaksAnswer && at - reply.at < SAME_TURN_MS && !turn.closed)
           // An answer cut inside its first second answered nothing: the
           // captain was still talking, and the turn goes on taking words.
@@ -244,7 +245,8 @@ export class CallTurns {
       if (turn) this.close(turn, "answered", true);
     }
     const open = this.open();
-    if (open && !open.hearing && at - open.lastCaptainAt >= QUIET_TURN_MS) this.close(open, "quiet");
+    if (open && !open.hearing && at - open.lastCaptainAt >= QUIET_TURN_MS)
+      this.close(open, "quiet");
   }
 
   /** Whether the current reply, by running a second uncut, answers its turn. */
@@ -278,7 +280,13 @@ export class CallTurns {
     const open = this.openOrNew(at);
     const last = open.words.at(-1);
     if (last?.id.startsWith(PIECE) && !last.sent) last.text = join(last.text, text);
-    else open.words.push({ id: `${PIECE}${++this.pieces}`, text: text.trimStart(), settled: true, sent: false });
+    else
+      open.words.push({
+        id: `${PIECE}${++this.pieces}`,
+        text: text.trimStart(),
+        settled: true,
+        sent: false,
+      });
     open.lastCaptainAt = at;
   }
 
@@ -310,11 +318,18 @@ export class CallTurns {
     turn.working = true;
   }
 
-  private answer(ask: string, also: readonly string[], text: string | undefined, spoken: boolean): void {
+  private answer(
+    ask: string,
+    also: readonly string[],
+    text: string | undefined,
+    spoken: boolean,
+  ): void {
     const asks = new Set([ask, ...also]);
     let saying: Turn | undefined;
     for (const turn of this.turns) {
-      const answered = turn.requests.filter((request) => request.open && request.ask && asks.has(request.ask));
+      const answered = turn.requests.filter(
+        (request) => request.open && request.ask && asks.has(request.ask),
+      );
       const own = turn.requests.some((request) => request.ask === ask);
       if (answered.length === 0 && !own) continue;
       for (const request of answered) request.open = false;
@@ -435,7 +450,12 @@ function snapshot(turn: Turn): CallTurn {
   return {
     key: turn.key,
     words: turn.words.map((word): CallTurnWord => ({ ...word })),
-    requests: turn.requests.map(({ id, ask, text, open }) => ({ id, ...(ask ? { ask } : {}), text, open })),
+    requests: turn.requests.map(({ id, ask, text, open }) => ({
+      id,
+      ...(ask ? { ask } : {}),
+      text,
+      open,
+    })),
     presses: turn.presses.map((press) => ({ ...press })),
     hearing: turn.hearing,
     working: turn.working,

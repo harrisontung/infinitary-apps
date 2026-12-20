@@ -132,7 +132,7 @@ function heard(call: Attempt, live: CallLive): void {
       session: live.browser.session,
       generation: live.browser.generation,
     });
-  else if (live.state === "ended") finish(call, live.ended ?? "failed");
+  else if (live.kind === "state" && live.state === "ended") finish(call, live.ended ?? "failed");
 }
 
 /**

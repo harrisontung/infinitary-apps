@@ -46,7 +46,9 @@ describe("a call's turns on recorded call starts", () => {
     expect(turns.all).toEqual([
       {
         key: "call.1",
-        words: [{ id: "item-1", text: "Show me what is waiting on me", settled: true, sent: false }],
+        words: [
+          { id: "item-1", text: "Show me what is waiting on me", settled: true, sent: false },
+        ],
         requests: [],
         presses: [],
         hearing: false,
@@ -68,7 +70,9 @@ describe("a call's turns on recorded call starts", () => {
       { at: 12_296, kind: "said", text: "The next card is the release plan." },
       ...speech(12_556, 12_813, 17_041),
     ]);
-    expect(turns.map((turn) => [turn.key, turn.words.map((word) => word.text), turn.closed])).toEqual([
+    expect(
+      turns.map((turn) => [turn.key, turn.words.map((word) => word.text), turn.closed]),
+    ).toEqual([
       ["call.1", [], "quiet"],
       ["call.2", ["Show me the next"], "answered"],
       ["call.3", [], undefined],
@@ -106,9 +110,22 @@ describe("a call's turns", () => {
       { at: 1_200, kind: "asked", id: "w1", ask: "a1" },
       ...speech(1_100 + QUIET_TURN_MS + 1, 7_000),
       { at: 7_100, kind: "heard", text: "and the release plan" },
-      { at: 8_000, kind: "answer", ask: "a1", text: "Two cards are waiting.", also: [], spoken: true },
+      {
+        at: 8_000,
+        kind: "answer",
+        ask: "a1",
+        text: "Two cards are waiting.",
+        also: [],
+        spoken: true,
+      },
     ]);
-    expect(turns.map((turn) => [turn.words.map((word) => [word.text, word.sent]), turn.answer, turn.closed])).toEqual([
+    expect(
+      turns.map((turn) => [
+        turn.words.map((word) => [word.text, word.sent]),
+        turn.answer,
+        turn.closed,
+      ]),
+    ).toEqual([
       [[["What is waiting for me", true]], "Two cards are waiting.", "quiet"],
       [[["and the release plan", false]], undefined, undefined],
     ]);
@@ -120,7 +137,13 @@ describe("a call's turns", () => {
       { at: 100, kind: "request", id: "w1", text: "Show me the next" },
       { at: 100, kind: "asked", id: "w1", ask: "a1" },
       { at: 900, kind: "heard", item: "i2", text: "important card" },
-      { at: 1_000, kind: "request", id: "w2", text: "Show me the next important card", replaces: "a1" },
+      {
+        at: 1_000,
+        kind: "request",
+        id: "w2",
+        text: "Show me the next important card",
+        replaces: "a1",
+      },
       { at: 1_000, kind: "asked", id: "w2", ask: "a2" },
     ]);
     expect(turns).toHaveLength(1);
@@ -139,11 +162,24 @@ describe("a call's turns", () => {
       { at: 100, kind: "request", id: "w1", text: "Show me the next" },
       { at: 100, kind: "asked", id: "w1", ask: "a1" },
       { at: 900, kind: "heard", text: "important card" },
-      { at: 2_000, kind: "answer", ask: "a1", text: "Here is the next card.", also: [], spoken: false },
+      {
+        at: 2_000,
+        kind: "answer",
+        ask: "a1",
+        text: "Here is the next card.",
+        also: [],
+        spoken: false,
+      },
       { at: 3_000, kind: "request", id: "w2", text: "Show me the next important card" },
       { at: 3_000, kind: "asked", id: "w2", ask: "a2" },
     ]);
-    expect(turns.map((turn) => [turn.words.map((word) => word.text), turn.requests.map((r) => r.ask), turn.working])).toEqual([
+    expect(
+      turns.map((turn) => [
+        turn.words.map((word) => word.text),
+        turn.requests.map((r) => r.ask),
+        turn.working,
+      ]),
+    ).toEqual([
       [["Show me the next"], ["a1"], false],
       [["important card"], ["a2"], true],
     ]);
@@ -158,7 +194,10 @@ describe("a call's turns", () => {
       ...speech(2_500),
       { at: 2_600, kind: "heard", item: "i1", text: "Show me what is waiting" },
     ]);
-    expect(turns.map((turn) => turn.words.map((word) => word.text))).toEqual([["Show me what is waiting"], []]);
+    expect(turns.map((turn) => turn.words.map((word) => word.text))).toEqual([
+      ["Show me what is waiting"],
+      [],
+    ]);
   });
 
   it("withdraws a voice answer cut inside its first second and keeps taking words; one a second uncut answers (rule 7)", () => {
@@ -170,7 +209,9 @@ describe("a call's turns", () => {
       { at: 1_600, kind: "heard", text: "the release plan" },
     ]);
     expect(cut).toEqual([
-      expect.objectContaining({ words: [expect.objectContaining({ text: "Show me the release plan" })] }),
+      expect.objectContaining({
+        words: [expect.objectContaining({ text: "Show me the release plan" })],
+      }),
     ]);
     expect(cut[0]).not.toHaveProperty("voice");
     expect(cut[0]).not.toHaveProperty("closed");
@@ -181,7 +222,9 @@ describe("a call's turns", () => {
       { at: 500 + SAME_TURN_MS, kind: "reply-cut", reply: "r1" },
       { at: 1_600, kind: "heard", text: "and one more" },
     ]);
-    expect(uncut.map((turn) => [turn.words.map((word) => word.text), turn.voice?.ended, turn.closed])).toEqual([
+    expect(
+      uncut.map((turn) => [turn.words.map((word) => word.text), turn.voice?.ended, turn.closed]),
+    ).toEqual([
       [["Thanks"], "cut", "answered"],
       [["and one more"], undefined, undefined],
     ]);
@@ -197,7 +240,12 @@ describe("a call's turns", () => {
       { at: 5_100, kind: "reply-start", reply: "r2" },
     ]);
     expect(turns).toEqual([
-      expect.objectContaining({ answer: "Two cards.", working: false, closed: "typed", voice: { reply: "r2", text: "" } }),
+      expect.objectContaining({
+        answer: "Two cards.",
+        working: false,
+        closed: "typed",
+        voice: { reply: "r2", text: "" },
+      }),
     ]);
   });
 
@@ -206,11 +254,18 @@ describe("a call's turns", () => {
       { at: 0, kind: "heard", text: "Next card" },
       { at: 300, kind: "press", id: "p1", move: "cards.next" },
     ]);
-    expect(turns[0]).toMatchObject({ words: [{ sent: true }], presses: [{ id: "p1", move: "cards.next" }] });
+    expect(turns[0]).toMatchObject({
+      words: [{ sent: true }],
+      presses: [{ id: "p1", move: "cards.next" }],
+    });
   });
 
   it("closes every turn at the call's end", () => {
-    const turns = play([...speech(0), { at: 300, kind: "heard", text: "Hello" }, { at: 400, kind: "end" }]);
+    const turns = play([
+      ...speech(0),
+      { at: 300, kind: "heard", text: "Hello" },
+      { at: 400, kind: "end" },
+    ]);
     expect(turns[0]).toMatchObject({ closed: "ended", hearing: false });
   });
 });
@@ -219,12 +274,16 @@ describe("the voice's replies", () => {
   it("start with the first audio, last as long as their audio plays at 24 kHz, and end after it", () => {
     const clock = new ReplyClock("call.");
     // A second of 24 kHz 16-bit mono is 48,000 bytes; it arrives in 100 ms.
-    expect(clock.audio(1_000, 24_000)).toEqual([{ at: 1_000, kind: "reply-start", reply: "call.r1" }]);
+    expect(clock.audio(1_000, 24_000)).toEqual([
+      { at: 1_000, kind: "reply-start", reply: "call.r1" },
+    ]);
     expect(clock.audio(1_100, 24_000)).toEqual([]);
     expect(clock.reply).toBe("call.r1");
     expect(clock.pass(2_000)).toEqual([]);
     expect(clock.pass(2_500)).toEqual([{ at: 2_500, kind: "reply-end", reply: "call.r1" }]);
-    expect(clock.audio(3_000, 4_800)).toEqual([{ at: 3_000, kind: "reply-start", reply: "call.r2" }]);
+    expect(clock.audio(3_000, 4_800)).toEqual([
+      { at: 3_000, kind: "reply-start", reply: "call.r2" },
+    ]);
     expect(clock.cut(3_050)).toEqual([{ at: 3_050, kind: "reply-cut", reply: "call.r2" }]);
     expect(clock.reply).toBeUndefined();
   });

@@ -134,7 +134,13 @@ const ALPHABET: Step[] = [
       const ask = `a${run.n}`;
       run.asks.push(ask);
       return [
-        { at, kind: "request", id, text: "show me the next important card", ...(last ? { replaces: last } : {}) },
+        {
+          at,
+          kind: "request",
+          id,
+          text: "show me the next important card",
+          ...(last ? { replaces: last } : {}),
+        },
         { at, kind: "asked", id, ask },
       ];
     },
@@ -147,10 +153,22 @@ const ALPHABET: Step[] = [
       return ask ? [{ at, kind: "answer", ask, text: "Here it is.", also: [], spoken: true }] : [];
     },
   },
-  { name: "press", after: 100, events: (run, at) => [{ at, kind: "press", id: `p${++run.n}`, move: "cards.next" }] },
+  {
+    name: "press",
+    after: 100,
+    events: (run, at) => [{ at, kind: "press", id: `p${++run.n}`, move: "cards.next" }],
+  },
   { name: "typed", after: 100, events: (_run, at) => [{ at, kind: "typed" }] },
-  { name: "a second passes", after: SAME_TURN_MS + 100, events: (_run, at) => [{ at, kind: "tick" }] },
-  { name: "quiet passes", after: QUIET_TURN_MS + 100, events: (_run, at) => [{ at, kind: "tick" }] },
+  {
+    name: "a second passes",
+    after: SAME_TURN_MS + 100,
+    events: (_run, at) => [{ at, kind: "tick" }],
+  },
+  {
+    name: "quiet passes",
+    after: QUIET_TURN_MS + 100,
+    events: (_run, at) => [{ at, kind: "tick" }],
+  },
 ];
 
 const END: Step = { name: "call ends", after: 100, events: (_run, at) => [{ at, kind: "end" }] };
@@ -162,14 +180,23 @@ function places(turns: CallTurn[]): Map<string, string> {
   return at;
 }
 
-function check(run: Run, before: CallTurn[], after: CallTurn[], step: Step, ended: boolean): string | undefined {
+function check(
+  run: Run,
+  before: CallTurn[],
+  after: CallTurn[],
+  step: Step,
+  ended: boolean,
+): string | undefined {
   const words = after.flatMap((turn) => turn.words);
   for (const [item, text] of run.items) {
     const held = words.filter((word) => word.id === item);
     if (held.length !== 1) return `item ${item} shows ${held.length} times`;
     if (held[0]?.text !== text) return `item ${item} reads "${held[0]?.text}", not "${text}"`;
   }
-  const pieceText = words.filter((word) => word.id.startsWith("piece-")).map((word) => word.text).join(" ");
+  const pieceText = words
+    .filter((word) => word.id.startsWith("piece-"))
+    .map((word) => word.text)
+    .join(" ");
   for (const piece of run.pieces) {
     const shown = pieceText.split(/\s+/).filter((one) => one === piece).length;
     if (shown !== 1) return `${piece} shows ${shown} times`;
@@ -181,7 +208,8 @@ function check(run: Run, before: CallTurn[], after: CallTurn[], step: Step, ende
   const now = places(after);
   const taking = step.name.startsWith("request") || step.name === "press";
   for (const [id, key] of was)
-    if (now.has(id) && now.get(id) !== key && !taking) return `${id} moved from ${key} on ${step.name}`;
+    if (now.has(id) && now.get(id) !== key && !taking)
+      return `${id} moved from ${key} on ${step.name}`;
   if (step.name.startsWith("heard") || step.name === "provider takes an item")
     for (const turn of before.filter((one) => one.closed)) {
       const gained = after
@@ -228,7 +256,10 @@ describe("a call's turns over every order of their events", () => {
     walk([]);
     expect(faults).toEqual([]);
     expect(orders).toBe(
-      Array.from({ length: BOUND }, (_, k) => ALPHABET.length ** (k + 1)).reduce((a, b) => a + b, 0),
+      Array.from({ length: BOUND }, (_, k) => ALPHABET.length ** (k + 1)).reduce(
+        (a, b) => a + b,
+        0,
+      ),
     );
   });
 });

@@ -1030,8 +1030,17 @@ describe("a call's turns", () => {
     await until(() => heard.find((live) => live.kind === "words"), "the captain's words");
     standIn.askForWork("Show me the next important card");
     await until(() => asked[0], "the request reaching the first mate");
-    broadcast({ type: "user_turn", text: "Show me the next important card", spoken: true, askId: "ask-1" });
-    broadcast({ type: "firstmate_reply", text: "The next card is the release plan.", askId: "ask-1" });
+    broadcast({
+      type: "user_turn",
+      text: "Show me the next important card",
+      spoken: true,
+      askId: "ask-1",
+    });
+    broadcast({
+      type: "firstmate_reply",
+      text: "The next card is the release plan.",
+      askId: "ask-1",
+    });
     await until(() => heard.find((live) => live.kind === "audio"), "the voice saying the answer");
     return started.callId;
   }
@@ -1058,7 +1067,12 @@ describe("a call's turns", () => {
   it("sends a listener that does not read turns only today's pushes, with no turn and no reply on its audio", async () => {
     const callId = await spokenRequest(listener);
     calls.end(callId);
-    expect([...new Set(heard.map((live) => live.kind))].sort()).toEqual(["audio", "state", "words", "working"]);
+    expect([...new Set(heard.map((live) => live.kind))].sort()).toEqual([
+      "audio",
+      "state",
+      "words",
+      "working",
+    ]);
     expect(heard.filter((live) => live.kind === "audio" && "reply" in live)).toEqual([]);
     expect(heard.find((live) => live.kind === "words" && live.who === "captain")).toMatchObject({
       text: "Show me the next important card",
