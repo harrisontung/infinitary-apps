@@ -1,6 +1,13 @@
 import { type CallTurn, callTurnSchema } from "@shared/liveVoice";
 import { describe, expect, it } from "vitest";
-import { CUT_WAIT_MS, type CallTurnEvent, CallTurns, QUIET_TURN_MS, ReplyClock } from "./callTurns";
+import {
+  CUT_WAIT_MS,
+  type CallTurnEvent,
+  CallTurns,
+  QUIET_TURN_MS,
+  RESUME_GAP_MS,
+  ReplyClock,
+} from "./callTurns";
 import { SAME_TURN_MS } from "./heardTurns";
 
 /**
@@ -259,9 +266,24 @@ describe("a call's turns", () => {
       ...short,
       ...speech(1_000, 1_400),
       { at: 1_500, kind: "heard", text: " the release plan" },
+      { at: 2_400, kind: "reply-cut", reply: "r1" },
     ]);
-    expect(spokeOn.map((turn) => [turn.words.map((word) => word.text), turn.closed])).toEqual([
-      [["Show me the release plan"], undefined],
+    expect(
+      spokeOn.map((turn) => [turn.words.map((word) => word.text), turn.voice, turn.closed]),
+    ).toEqual([[["Show me the release plan"], undefined, undefined]]);
+    // Both Dec 19 traces: the detector heard the voice's own sound 0.3 s into
+    // its reply. A short reply no cut followed keeps its words and answers.
+    const ownSound = play([
+      { at: 0, kind: "heard", text: "Show me" },
+      { at: 500, kind: "reply-start", reply: "r1" },
+      { at: 500, kind: "said", text: "Mm." },
+      { at: 800, kind: "speech", on: true },
+      { at: 900, kind: "reply-end", reply: "r1" },
+      { at: 1_000, kind: "speech", on: false },
+      { at: 1_000 + CUT_WAIT_MS, kind: "tick" },
+    ]);
+    expect(ownSound.map((turn) => [turn.voice?.text, turn.closed])).toEqual([
+      ["Mm.", "answered"],
     ]);
     const quiet = play([...short, { at: 500 + SAME_TURN_MS, kind: "tick" }]);
     expect(quiet.map((turn) => [turn.voice?.text, turn.closed])).toEqual([["Mm.", "answered"]]);
@@ -324,6 +346,42 @@ describe("a call's turns", () => {
     expect(later.map((turn) => [turn.voice?.text, turn.closed])).toEqual([
       ["Three cards are waiting.", "answered"],
     ]);
+  });
+
+  it("gives a quick answer to a short held reply its own bubble once the captain starts again after a longer pause than between words (rule 7)", () => {
+    // The captain's choice on the review of this rule: end the hold when they
+    // start again after a 0.8 s pause.
+    const asked: CallTurnEvent[] = [
+      { at: 0, kind: "heard", text: "What is waiting" },
+      { at: 500, kind: "reply-start", reply: "r1" },
+      { at: 500, kind: "said", text: "Cards or tasks?" },
+      // The voice's own sound, 0.3 s into its reply.
+      ...speech(800, 1_000),
+      { at: 2_000, kind: "reply-end", reply: "r1" },
+    ];
+    const answered = play([
+      ...asked,
+      { at: 1_000 + RESUME_GAP_MS + 1, kind: "speech", on: true },
+      { at: 2_350, kind: "reply-cut", reply: "r1" },
+      { at: 2_800, kind: "heard", text: "Cards" },
+    ]);
+    expect(
+      answered.map((turn) => [turn.words.map((word) => word.text), turn.voice?.text, turn.closed]),
+    ).toEqual([
+      [["What is waiting"], "Cards or tasks?", "answered"],
+      [["Cards"], undefined, undefined],
+    ]);
+    // Speech again after a pause no longer than between words goes on in the
+    // same turn, and the late cut withdraws the reply.
+    const wentOn = play([
+      ...asked,
+      { at: 1_000 + RESUME_GAP_MS, kind: "speech", on: true },
+      { at: 2_350, kind: "reply-cut", reply: "r1" },
+      { at: 2_800, kind: "heard", text: " now" },
+    ]);
+    expect(
+      wentOn.map((turn) => [turn.words.map((word) => word.text), turn.voice, turn.closed]),
+    ).toEqual([[["What is waiting now"], undefined, undefined]]);
   });
 
   it("joins the captain's pieces as the provider spaced them and the voice's words as they arrive", () => {

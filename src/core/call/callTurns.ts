@@ -40,6 +40,14 @@ export const REPLY_GAP_MS = 500;
  */
 export const CUT_WAIT_MS = 2_500;
 
+/**
+ * A quiet gap longer than the pauses between words (at most 0.64 s in the
+ * Dec 19 traces): speech that starts again after it, past a held reply's
+ * first second, is the captain's next exchange, so the reply answers the
+ * turn before it.
+ */
+export const RESUME_GAP_MS = 800;
+
 /** The voice's speech is 24 kHz 16-bit mono: bytes a millisecond of playback. */
 export const VOICE_BYTES_MS = 48;
 
@@ -167,11 +175,12 @@ export class CallTurns {
         if (!event.on) this.quietAt = at;
         // The captain went on inside the voice's first second: its reply
         // answers nothing until the provider's cut withdraws it, however
-        // late, or they have been quiet `CUT_WAIT_MS` with no cut. A short
-        // one already played out is withdrawn now.
-        if (reply && event.on && at - reply.at < SAME_TURN_MS) {
-          reply.held = true;
-          if (reply.ended) this.withdraw(reply);
+        // late and even once played out, or they have been quiet
+        // `CUT_WAIT_MS` with no cut.
+        if (reply && event.on && at - reply.at < SAME_TURN_MS) reply.held = true;
+        else if (reply?.held && event.on && at - this.quietAt > RESUME_GAP_MS) {
+          delete reply.held;
+          this.pass(at);
         }
         if (event.on) {
           const turn = this.openOrNew(at);
@@ -224,12 +233,9 @@ export class CallTurns {
         const turn = this.byKey(reply.turn);
         if (event.kind === "reply-end") {
           if (turn?.voice?.reply === reply.id) turn.voice.ended = "done";
-          // A reply shorter than a second, or one the captain is speaking
-          // over, answers its turn only once its first second passed with the
-          // captain quiet (`pass`); a short one they went on inside answered
-          // nothing.
-          if (at - reply.at < SAME_TURN_MS && reply.held) this.withdraw(reply);
-          else if (at - reply.at < SAME_TURN_MS || reply.held) reply.ended = true;
+          // A reply shorter than a second, or a held one, stays until `pass`
+          // lets it answer or a cut withdraws it.
+          if (at - reply.at < SAME_TURN_MS || reply.held) reply.ended = true;
           else {
             delete this.reply;
             if (turn?.voice?.reply === reply.id && this.mayAnswer(reply, turn))
