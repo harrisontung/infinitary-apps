@@ -516,6 +516,40 @@ describe("a call's turns", () => {
     ]);
   });
 
+  // Gemini Live, GPT-Live and Nova Sonic send the captain's words as pieces
+  // with no item and no taken, so on them only the detector or a piece tells
+  // that the captain went on before the voice's next reply.
+  const handed: CallTurnEvent[] = [
+    { at: 0, kind: "heard", text: "What is waiting on me?" },
+    { at: 200, kind: "request", id: "w1", text: "What is waiting on me?" },
+    { at: 200, kind: "asked", id: "w1", ask: "a1" },
+    { at: 3_000, kind: "answer", ask: "a1", text: "Two cards.", also: [], spoken: true },
+  ];
+
+  it("puts the voice's next reply in the turn the detector opened after a handed answer, before any words (rules 2, 6)", () => {
+    const turns = play([
+      ...handed,
+      ...speech(4_000, 4_600),
+      { at: 4_700, kind: "reply-start", reply: "r2" },
+    ]);
+    expect(turns.map((turn) => [turn.key, turn.words.length, turn.voice?.reply])).toEqual([
+      ["call.1", 1, undefined],
+      ["call.2", 0, "r2"],
+    ]);
+  });
+
+  it("puts the voice's next reply in the turn a heard piece opened after a handed answer, with no detector (rules 5, 6)", () => {
+    const turns = play([
+      ...handed,
+      { at: 4_000, kind: "heard", text: "And the release notes?" },
+      { at: 4_300, kind: "reply-start", reply: "r2" },
+    ]);
+    expect(turns.map((turn) => [turn.key, turn.words.map((word) => word.text), turn.voice?.reply])).toEqual([
+      ["call.1", ["What is waiting on me?"], undefined],
+      ["call.2", ["And the release notes?"], "r2"],
+    ]);
+  });
+
   it("cuts a first mate's answer longer than a push carries, so the turn still reaches the device", () => {
     const turns = play([
       { at: 0, kind: "heard", text: "Summarize every open task" },
