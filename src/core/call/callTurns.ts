@@ -31,6 +31,15 @@ export const QUIET_TURN_MS = 5_000;
  */
 export const REPLY_GAP_MS = 500;
 
+/**
+ * How long the captain stays quiet before a reply they spoke over may answer
+ * after all: longer than a provider takes to cut its voice (OpenRouter's
+ * relay about 1.9 s), since the speech detector turns off at every pause
+ * between words. A reply no cut followed by then was most likely heard
+ * through the voice's own sound in the microphone.
+ */
+export const CUT_WAIT_MS = 2_500;
+
 /** The voice's speech is 24 kHz 16-bit mono: bytes a millisecond of playback. */
 export const VOICE_BYTES_MS = 48;
 
@@ -97,7 +106,7 @@ type Reply = {
   speaksAnswer: boolean;
   /** Its audio played out; kept until its first second has passed. */
   ended?: true;
-  /** The detector heard the captain start inside its first second. */
+  /** The captain spoke inside its first second, or as it started; held until a cut or `CUT_WAIT_MS` of quiet. */
   held?: true;
 };
 
@@ -113,6 +122,8 @@ export class CallTurns {
   /** The turn whose answer the voice was handed to say, until its next reply starts. */
   private speaker: string | undefined;
   private hearing = false;
+  /** When the detector last stopped hearing the captain. */
+  private quietAt = 0;
 
   /** `prefix` makes every key unique past the call, as the record keeps them. */
   constructor(private readonly prefix: string) {}
@@ -133,6 +144,7 @@ export class CallTurns {
     const open = this.open();
     if (open && !open.hearing) times.push(open.lastCaptainAt + QUIET_TURN_MS);
     const reply = this.reply;
+    if (reply?.held && !this.hearing) times.push(this.quietAt + CUT_WAIT_MS);
     if (reply && !reply.held && (reply.ended || this.voiceMayAnswer()))
       times.push(reply.at + SAME_TURN_MS);
     return times.length > 0 ? Math.min(...times) : undefined;
@@ -152,14 +164,15 @@ export class CallTurns {
       case "speech": {
         this.hearing = event.on;
         const reply = this.reply;
+        if (!event.on) this.quietAt = at;
         // The captain went on inside the voice's first second: its reply
-        // answers nothing while they speak, however late the provider's cut
-        // comes. One already played out is withdrawn now. Once they stop
-        // uncut, the sound was most likely the voice's own in the microphone.
+        // answers nothing until the provider's cut withdraws it, however
+        // late, or they have been quiet `CUT_WAIT_MS` with no cut. A short
+        // one already played out is withdrawn now.
         if (reply && event.on && at - reply.at < SAME_TURN_MS) {
           reply.held = true;
           if (reply.ended) this.withdraw(reply);
-        } else if (reply && !event.on) delete reply.held;
+        }
         if (event.on) {
           const turn = this.openOrNew(at);
           turn.hearing = true;
@@ -188,7 +201,15 @@ export class CallTurns {
         delete this.speaker;
         const turn = answering ?? this.openOrNew(at);
         turn.voice = { reply: event.reply, text: "" };
-        this.reply = { id: event.reply, turn: turn.key, at, speaksAnswer: Boolean(answering) };
+        this.reply = {
+          id: event.reply,
+          turn: turn.key,
+          at,
+          speaksAnswer: Boolean(answering),
+          // A reply begun while the captain is still speaking is held as one
+          // they spoke over inside its first second.
+          ...(this.hearing ? { held: true as const } : {}),
+        };
         return;
       }
       case "said": {
@@ -268,6 +289,7 @@ export class CallTurns {
   /** What time alone did up to `at`: the voice's answer of a second uncut, and the captain's quiet. */
   private pass(at: number): void {
     const reply = this.reply;
+    if (reply?.held && !this.hearing && at - this.quietAt >= CUT_WAIT_MS) delete reply.held;
     if (reply && !reply.held && at - reply.at >= SAME_TURN_MS) {
       const turn = this.byKey(reply.turn);
       if (turn && this.mayAnswer(reply, turn)) this.close(turn, "answered", at, true);
@@ -525,6 +547,11 @@ function snapshot(turn: Turn): CallTurn {
 export class ReplyClock {
   private count = 0;
   private current: { id: string; playsUntil: number } | undefined;
+  /**
+   * The reply that played out last, until the next starts: a provider's cut
+   * can come after the audio it stops ran out here, and still names it.
+   */
+  private last: string | undefined;
 
   constructor(private readonly prefix: string) {}
 
@@ -554,8 +581,10 @@ export class ReplyClock {
 
   cut(at: number): CallTurnEvent[] {
     const events = this.pass(at);
-    if (this.current) events.push({ at, kind: "reply-cut", reply: this.current.id });
+    const reply = this.current?.id ?? this.last;
+    if (reply) events.push({ at, kind: "reply-cut", reply });
     delete this.current;
+    delete this.last;
     return events;
   }
 
@@ -564,6 +593,7 @@ export class ReplyClock {
     const current = this.current;
     if (!current || at < current.playsUntil + REPLY_GAP_MS) return [];
     delete this.current;
+    this.last = current.id;
     return [{ at, kind: "reply-end", reply: current.id }];
   }
 
@@ -571,6 +601,7 @@ export class ReplyClock {
     if (this.current) return this.current;
     const reply = { id: `${this.prefix}r${++this.count}`, playsUntil: at };
     this.current = reply;
+    delete this.last;
     events.push({ at, kind: "reply-start", reply: reply.id });
     return reply;
   }

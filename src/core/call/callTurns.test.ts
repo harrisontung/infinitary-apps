@@ -1,6 +1,6 @@
 import { type CallTurn, callTurnSchema } from "@shared/liveVoice";
 import { describe, expect, it } from "vitest";
-import { type CallTurnEvent, CallTurns, QUIET_TURN_MS, ReplyClock } from "./callTurns";
+import { CUT_WAIT_MS, type CallTurnEvent, CallTurns, QUIET_TURN_MS, ReplyClock } from "./callTurns";
 import { SAME_TURN_MS } from "./heardTurns";
 
 /**
@@ -34,7 +34,9 @@ describe("a call's turns on recorded call starts", () => {
     { at: 9_234, kind: "reply-start", reply: "r1" },
     { at: 9_235, kind: "said", text: "Three cards are waiting. The first is the release plan." },
     ...speech(9_549, 9_804),
-    { at: 10_300, kind: "tick" },
+    // The provider sent no cut: once the captain has been quiet that long,
+    // the voice's reply answers the turn.
+    { at: 9_804 + CUT_WAIT_MS, kind: "tick" },
   ];
 
   it("opens the bubble at the first sound, 6.2 s before the words, and keeps the exchange in it (rules 1, 2)", () => {
@@ -265,6 +267,65 @@ describe("a call's turns", () => {
     expect(quiet.map((turn) => [turn.voice?.text, turn.closed])).toEqual([["Mm.", "answered"]]);
   });
 
+  it("holds a reply the captain spoke over through their pauses and after it played out, until the provider's late cut withdraws it (rule 7)", () => {
+    const withdrawn = (events: CallTurnEvent[]) => {
+      const turns = play([
+        { at: 0, kind: "heard", text: "Show me" },
+        ...events,
+        { at: 2_700, kind: "heard", text: " the release plan" },
+      ]);
+      return turns.map((turn) => [turn.words.map((word) => word.text), turn.voice, turn.closed]);
+    };
+    const open = [[["Show me the release plan"], undefined, undefined]];
+    // Silero turns off at each pause between words, as in the Dec 19 trace.
+    expect(
+      withdrawn([
+        { at: 500, kind: "reply-start", reply: "r1" },
+        ...speech(900, 1_200, 1_300, 2_000),
+        { at: 2_600, kind: "reply-cut", reply: "r1" },
+      ]),
+    ).toEqual(open);
+    expect(
+      withdrawn([
+        { at: 500, kind: "reply-start", reply: "r1" },
+        ...speech(900),
+        { at: 1_800, kind: "reply-end", reply: "r1" },
+        { at: 2_000, kind: "speech", on: false },
+        { at: 2_600, kind: "reply-cut", reply: "r1" },
+      ]),
+    ).toEqual(open);
+    // A reply begun while the captain is still speaking is held the same way.
+    expect(
+      withdrawn([
+        ...speech(100),
+        { at: 500, kind: "reply-start", reply: "r1" },
+        { at: 1_600, kind: "speech", on: false },
+        { at: 2_600, kind: "reply-cut", reply: "r1" },
+      ]),
+    ).toEqual(open);
+  });
+
+  it("lets a reply answer once the captain has been quiet long enough with no cut, as when the detector heard the voice's own sound", () => {
+    const turns = play([
+      { at: 0, kind: "heard", text: "What is waiting" },
+      { at: 500, kind: "reply-start", reply: "r1" },
+      { at: 500, kind: "said", text: "Three cards are waiting." },
+      ...speech(760, 1_000),
+      { at: 1_000 + CUT_WAIT_MS - 1, kind: "tick" },
+    ]);
+    expect(turns[0]).not.toHaveProperty("closed");
+    const later = play([
+      { at: 0, kind: "heard", text: "What is waiting" },
+      { at: 500, kind: "reply-start", reply: "r1" },
+      { at: 500, kind: "said", text: "Three cards are waiting." },
+      ...speech(760, 1_000),
+      { at: 1_000 + CUT_WAIT_MS, kind: "tick" },
+    ]);
+    expect(later.map((turn) => [turn.voice?.text, turn.closed])).toEqual([
+      ["Three cards are waiting.", "answered"],
+    ]);
+  });
+
   it("joins the captain's pieces as the provider spaced them and the voice's words as they arrive", () => {
     const turns = play([
       { at: 0, kind: "heard", text: "Show me the bo" },
@@ -399,5 +460,13 @@ describe("the voice's replies", () => {
     ]);
     expect(clock.cut(3_050)).toEqual([{ at: 3_050, kind: "reply-cut", reply: "call.r2" }]);
     expect(clock.reply).toBeUndefined();
+  });
+
+  it("name the reply that played out last in a provider's cut that comes after its audio ran out, once", () => {
+    const clock = new ReplyClock("call.");
+    clock.audio(1_000, 4_800);
+    expect(clock.pass(1_700)).toEqual([{ at: 1_700, kind: "reply-end", reply: "call.r1" }]);
+    expect(clock.cut(2_600)).toEqual([{ at: 2_600, kind: "reply-cut", reply: "call.r1" }]);
+    expect(clock.cut(2_700)).toEqual([]);
   });
 });

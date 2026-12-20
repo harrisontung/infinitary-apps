@@ -160,8 +160,8 @@ It reads typed facts alone, never what the words mean:
 - A press or move by voice takes its turn's words the same way and stands in that turn.
 - A turn stops taking words once it is answered, once the person was quiet for `QUIET_TURN_MS` (5 seconds), at a typed message or at the call's end; it still takes its answer.
   It is answered when the first mate's answer to each of its requests came, or once `SAME_TURN_MS` (1 second) passed from the start of a voice reply, uncut, with no request open and the person quiet; a reply shorter than that answers only once the second has passed.
-  A voice answer the person cut, or started speaking over, inside that second is withdrawn, however late the provider's cut comes while they speak: the turn goes on taking words.
-  If they stop with no cut, the sound most likely was the voice's own in the microphone, and the reply answers.
+  A reply the person started speaking over inside that second, or one that began while they were still speaking, is held: it answers nothing until the provider's cut withdraws it, however late and even after its audio played out, and the turn goes on taking words.
+  The hold ends once the person has been quiet for `CUT_WAIT_MS` (2.5 seconds, longer than a provider takes to cut; the detector turns off at every pause between words) with no cut, since the sound most likely was the voice's own in the microphone; the reply then answers.
 - Each reply of the voice starts with its first audio or words and ends once its audio has played out at 24 kHz (`ReplyClock`); the reply after an answer the voice was handed to say stands in that answer's turn.
 
 `Calls` sends each turn that changed, whole, as the push `turn`, and names the reply of each audio push, only to a window or phone whose connection lists `call-turns`; any other keeps hearing exactly today's pushes, `words` included, so an older phone keeps its captions.
@@ -169,7 +169,7 @@ No window or phone draws turns yet: each keeps its caption until its own part la
 A spoken request's message keeps its turn's key (`callTurn` on `captain_asks.call_turn`, the `user_turn` event, the last round and the conversation round), so the record can show one turn's spoken messages together; a message saved before reads with none.
 The turns stay in the first mate's computer's memory for the call and go with it.
 
-`scripts/live-voice-replay.ts` listens for turns and keeps each turn push, and each audio push's reply, in a turns log beside its transcript.
+`scripts/live-voice-replay.ts` hears through the shipped speech detector, waits past the quiet stretch once before its first request so a closed session reopens on speech, listens for turns, and keeps each turn push and each audio push's reply in a turns log on its protocol log's clock.
 
 `src/core/call/callTurns.bounded.test.ts` checks over every order of up to five events from speech starting and stopping, words with and without an item, a corrected item, an item taken before its words, the voice speaking, being cut and playing out, a request, one that replaces the last, an answer, a press, a typed message, a second passing and the quiet passing, each followed by the call's end, that every word heard shows in exactly one turn with its newest text, that no turn's key is dropped or given twice and a word changes turn only when a request or press takes it, that a closed turn gains no newly heard word, and that at most one turn takes words, none after the end.
 
