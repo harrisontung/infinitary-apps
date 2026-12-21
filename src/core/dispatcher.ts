@@ -916,7 +916,7 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     "inf:app:first-run": () => services.firstRun.view(),
     "inf:app:first-run:crew-word": (word) => services.firstRun.noteCrewWord(word),
 
-    ...dictationHandlers(services.dictation, host.voice, host.app.packaged, emit),
+    ...dictationHandlers(services.dictation, host.voice, host.app, emit),
     "inf:home-login:get": async () => ({
       startAtLogin: await startAtLogin(),
       platform: host.app.platform,

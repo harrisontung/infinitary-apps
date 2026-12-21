@@ -8,7 +8,7 @@ import {
 import type { VoiceDownloadProgress } from "@shared/voice";
 import { WINDOW_DICTATION_CHANNELS } from "@shared/windowAsks";
 import type { CoreEventSink } from "../events";
-import type { HostCapabilities } from "../host";
+import type { HostAppInfo, HostCapabilities } from "../host";
 import type { ComputerDictation } from "../storage/computerDictation";
 import type { CoreHandlers } from "./catalogDispatch";
 
@@ -28,13 +28,13 @@ export function isDictationChannel(channel: CoreInvokeChannel): channel is Local
 export function dictationHandlers(
   local: ComputerDictation,
   voice: HostCapabilities["voice"],
-  packaged: boolean,
+  app: Pick<HostAppInfo, "packaged">,
   emit: CoreEventSink,
 ): LocalHandlers {
   return {
     "inf:voice:status": async () => ({
       modelReady:
-        (!packaged && settingFrom(process.env, "VOICE_MODEL_READY") === "1") ||
+        (!app.packaged && settingFrom(process.env, "VOICE_MODEL_READY") === "1") ||
         (await voice?.modelReady()) === true,
       firstUse: !local.primed,
     }),

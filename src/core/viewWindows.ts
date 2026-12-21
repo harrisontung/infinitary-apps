@@ -12,7 +12,7 @@ import {
   windowAnswerSchema,
   windowAskSchema,
 } from "@shared/windowAsks";
-import { LOCAL_CLIENT } from "./connection/connection";
+import { LOCAL_CLIENT } from "./connection/connectionTypes";
 import { contractChange } from "./connection/contractChanges";
 import type { CoreActor } from "./dispatcher";
 
