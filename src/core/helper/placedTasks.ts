@@ -1,18 +1,14 @@
 import {
-  closeSync,
   existsSync,
-  fstatSync,
   mkdirSync,
-  openSync,
   readdirSync,
   readFileSync,
-  readSync,
   renameSync,
   rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, relative, sep } from "node:path";
+import { dirname, join } from "node:path";
 import {
   type CardMediaExtension,
   parseCardMediaFileName,
@@ -33,6 +29,7 @@ import {
 import { placedSecretReceiptSchema } from "@shared/workSecrets";
 import { z } from "zod";
 import { isCrewSignIn } from "../antigravity/antigravityHomes";
+import { openFound, plainFiles } from "../files/noFollow";
 import { writePiece } from "../files/pieces";
 import { KeyedTurns } from "../keyedTurns";
 import { rm } from "../plainFs";
@@ -552,56 +549,36 @@ export class PlacedTasks {
 
   /**
    * The conversation's record, from where the home's copy of each file
-   * ends: every file under the task's `sessions` folder by its path there,
-   * at most `PLACED_COPY_CHUNK_BYTES` in all. `withoutStaged` leaves the
-   * staged skills here, never listed: their links led the walk into whole
-   * skill folders, sent home as files, and nothing at the home reads them
-   * (#1997, `record-copy-leaves-staged.md`). The Antigravity folder's
-   * sign-in is never listed, whichever way it is there (`isCrewSignIn`).
+   * ends: every plain file under the task's `sessions` folder by its path
+   * there, at most `PLACED_COPY_CHUNK_BYTES` in all. The walk never follows
+   * a link, so nothing outside the folder goes home (`walk`), and a file
+   * swapped for a link after the walk is left out (`openFound`).
+   * `withoutStaged` leaves the staged skills here, never listed: nothing at
+   * the home reads them (#1997, `record-copy-leaves-staged.md`). The
+   * Antigravity folder's sign-in is never listed, whichever way it is there
+   * (`isCrewSignIn`): a hard link on Windows reads as a plain file, and the
+   * program may write its own token there.
    */
-  copy(
+  async copy(
     task: string,
     from: readonly { name: string; offset: number }[],
     { withoutStaged = false }: { withoutStaged?: boolean } = {},
-  ): WorkOrderResponse<"inf:session:copy"> {
+  ): Promise<WorkOrderResponse<"inf:session:copy">> {
     const dir = this.folders(task).sessions;
     const offsets = new Map(from.map((entry) => [entry.name, entry.offset]));
-    let names: string[];
-    try {
-      names = readdirSync(dir)
-        .filter((top) => !withoutStaged || !isStaging(top))
-        .flatMap((top) => {
-          try {
-            const path = join(dir, top);
-            return statSync(path).isDirectory()
-              ? (readdirSync(path, { recursive: true, encoding: "utf8" }) as string[]).map((name) =>
-                  join(top, name),
-                )
-              : [top];
-          } catch {
-            return [];
-          }
-        })
-        .filter((name) => {
-          try {
-            return statSync(join(dir, name)).isFile();
-          } catch {
-            return false;
-          }
-        })
-        .map((name) => relative(dir, join(dir, name)).split(sep).join("/"))
-        .filter((name) => !isCrewSignIn(name))
-        .sort();
-    } catch {
-      names = [];
-    }
+    const names = (
+      await plainFiles(dir, (name) => withoutStaged && !name.includes("/") && isStaging(name))
+    )
+      .filter((name) => !isCrewSignIn(name))
+      .sort();
     let budget = PLACED_COPY_CHUNK_BYTES;
     let more = false;
     const files: WorkOrderResponse<"inf:session:copy">["files"] = [];
-    for (const name of names) {
-      const fd = openSync(join(dir, name), "r");
+    for (const [index, name] of names.entries()) {
+      const handle = await openFound(dir, name);
+      if (!handle) continue;
       try {
-        const size = fstatSync(fd).size;
+        const size = (await handle.stat()).size;
         const offset = Math.min(offsets.get(name) ?? 0, size);
         if (offset === size && offsets.has(name)) continue;
         const length = Math.min(size - offset, budget);
@@ -609,17 +586,17 @@ export class PlacedTasks {
         const bytes = Buffer.alloc(length);
         let read = 0;
         while (read < length) {
-          const got = readSync(fd, bytes, read, length - read, offset + read);
-          if (got === 0) break;
-          read += got;
+          const { bytesRead } = await handle.read(bytes, read, length - read, offset + read);
+          if (bytesRead === 0) break;
+          read += bytesRead;
         }
         files.push({ name, size, offset, data: bytes.subarray(0, read).toString("base64") });
         budget -= read;
       } finally {
-        closeSync(fd);
+        await handle.close();
       }
       if (budget <= 0) {
-        more = more || names.indexOf(name) < names.length - 1;
+        more = more || index < names.length - 1;
         break;
       }
     }

@@ -161,7 +161,7 @@ export async function handOverWork(
       const folder = join(workDir, "tasks", id);
       const own = join(homeData, "crewmates", id);
       const account = accountOf(folder);
-      bringTaskFolders(folder, own, join(aside, "crewmates", id), journal);
+      await bringTaskFolders(folder, own, join(aside, "crewmates", id), journal);
       carryOutbox(folder, join(own, "placed"), journal);
       // A conversation that keeps no git worktree works in its task folder's own `work`.
       let copy = join(workDir, "worktrees", id);

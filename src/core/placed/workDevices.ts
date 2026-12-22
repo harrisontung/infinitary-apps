@@ -132,12 +132,14 @@ export class WorkDevices {
    */
   askCopy(
     deviceId: string,
-    order: () => WorkOrderRequest<"inf:session:copy">,
+    order: () =>
+      | WorkOrderRequest<"inf:session:copy">
+      | Promise<WorkOrderRequest<"inf:session:copy">>,
   ): Promise<WorkOrderResponse<"inf:session:copy">> {
     const before = this.copyLanes.get(deviceId) ?? Promise.resolve();
     const run = before.then(
-      () =>
-        this.ask(deviceId, "inf:session:copy", order()) as Promise<
+      async () =>
+        this.ask(deviceId, "inf:session:copy", await order()) as Promise<
           WorkOrderResponse<"inf:session:copy">
         >,
     );

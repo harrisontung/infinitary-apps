@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { KEPT_PARTITION_FOLDER } from "../keptProfiles";
 import type { HandOverJournal } from "./handOverJournal";
@@ -76,9 +76,13 @@ function sameAccount(rows: readonly Row[], row: Row): Row | undefined {
   );
 }
 
+// Read with lstat, as the task folders' walk reads (`entriesOf` in
+// src/core/files/noFollow.ts): a link, a Windows junction included, is
+// neither a sign-in's folder nor its file. This listing stays synchronous
+// because a work run takes the sign-ins left to it before anything loads.
 function folders(dir: string): string[] {
   try {
-    return readdirSync(dir).filter((name) => statSync(join(dir, name)).isDirectory());
+    return readdirSync(dir).filter((name) => lstatSync(join(dir, name)).isDirectory());
   } catch {
     return [];
   }
@@ -86,7 +90,7 @@ function folders(dir: string): string[] {
 
 function files(dir: string): string[] {
   try {
-    return readdirSync(dir).filter((name) => statSync(join(dir, name)).isFile());
+    return readdirSync(dir).filter((name) => lstatSync(join(dir, name)).isFile());
   } catch {
     return [];
   }

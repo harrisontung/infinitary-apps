@@ -715,6 +715,14 @@ jobs:
       - name: Keep Windows awake while work runs
         if: ${{ !inputs.tests }}
         run: pnpm exec vitest run src/main/awakeHold.windows.integration.test.ts
+      # A task's folder copied between computers on NTFS (docs/helper.md,
+      # "The home's side"; docs/devices.md): a junction reads as a link and
+      # is never walked or written through, and a hard link is listed as a
+      # plain file and never written into. It writes only throwaway folders
+      # under the runner account's temporary folder.
+      - name: Copy a task's folder past junctions and hard links on Windows
+        if: ${{ !inputs.tests }}
+        run: pnpm exec vitest run src/core/files/noFollow.windows.integration.test.ts
       # A pushed branch's check names the Windows-only tests its change
       # reaches (scripts/unit-repeats.ts --windows), each run alone as the
       # steps above run theirs, and every one runs though another failed.
