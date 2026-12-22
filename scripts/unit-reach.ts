@@ -99,17 +99,17 @@ export function directUnitReach(
   }
   // A deleted module still has direct importers that must run, so it resolves as if it were there.
   const missing = [...subjects].filter((file) => !existsSync(join(root, file)));
-  const { aliasTargets, target, isLocalSpecifier, importerCounts, soleImporter } = resolverFor(
+  const { aliasTargets, target, isLocalSpecifier, importerCounts, inheritedFrom } = resolverFor(
     root,
     missing,
   );
   for (let seed = [...subjects], depth = 0; seed.length > 0 && depth < OWNER_DEPTH; depth++) {
     const next: string[] = [];
     for (const file of seed) {
-      const importer = CODE_FILE.test(file) ? soleImporter(file) : undefined;
-      if (importer !== undefined && !subjects.has(importer)) {
-        subjects.add(importer);
-        next.push(importer);
+      for (const owner of CODE_FILE.test(file) ? (inheritedFrom(file) ?? []) : []) {
+        if (subjects.has(owner)) continue;
+        subjects.add(owner);
+        next.push(owner);
       }
     }
     seed = next;
@@ -229,8 +229,8 @@ type Resolver = {
   isLocalSpecifier: (specifier: string) => boolean;
   /** Direct test importers of each project module, across every test file in the project. */
   importerCounts: () => Map<string, number>;
-  /** The one project module, not a test, that imports `file`, or undefined when none or several do. */
-  soleImporter: (file: string) => string | undefined;
+  /** The modules whose reach an owner split out of them inherits, undefined when no one module owns `file`. */
+  inheritedFrom: (file: string) => string[] | undefined;
 };
 
 /*
@@ -325,22 +325,38 @@ function resolverFor(root: string, missing: readonly string[]): Resolver {
     }
     return counts;
   };
-  const soleImporter = (file: string): string | undefined => {
-    const stem = basename(file).replace(/\.[cm]?[jt]sx?$/, "");
-    const names = [stem, ...(aliasTargets.get(file) ?? [])];
-    let found: string | undefined;
-    for (const candidate of projectModules(root)) {
-      if (candidate === file) continue;
-      const module = moduleFacts(root, candidate);
-      if (!names.some((name) => module.text.includes(name))) continue;
-      const from = join(root, candidate);
-      if (!moduleSpecifiers(module).some((specifier) => target(specifier, from) === file)) continue;
-      if (found !== undefined) return undefined;
-      found = candidate;
+  const importersMemo = new Map<string, string[]>();
+  /** The project modules, not tests, that import `file`. */
+  const importersOf = (file: string): string[] => {
+    let found = importersMemo.get(file);
+    if (found === undefined) {
+      const stem = basename(file).replace(/\.[cm]?[jt]sx?$/, "");
+      const names = [stem, ...(aliasTargets.get(file) ?? [])];
+      found = projectModules(root).filter((candidate) => {
+        if (candidate === file) return false;
+        const module = moduleFacts(root, candidate);
+        if (!names.some((name) => module.text.includes(name))) return false;
+        const from = join(root, candidate);
+        return moduleSpecifiers(module).some((specifier) => target(specifier, from) === file);
+      });
+      importersMemo.set(file, found);
     }
     return found;
   };
-  const resolver = { aliasTargets, target, isLocalSpecifier, importerCounts, soleImporter };
+  /**
+   * The modules whose reach `file` inherits: its one importer, or every importer when each
+   * of them funnels into the same single module in turn, as an owner split out of two
+   * siblings that one file imports. Undefined when no one module owns it.
+   */
+  const inheritedFrom = (file: string, depth = OWNER_DEPTH): string[] | undefined => {
+    const importers = importersOf(file);
+    if (importers.length === 0) return undefined;
+    if (importers.length === 1) return importers;
+    if (depth === 0) return undefined;
+    const tops = new Set(importers.map((importer) => inheritedFrom(importer, depth - 1)?.at(-1) ?? importer));
+    return tops.size === 1 ? [...importers, ...tops] : undefined;
+  };
+  const resolver = { aliasTargets, target, isLocalSpecifier, importerCounts, inheritedFrom };
   resolvers.set(key, resolver);
   return resolver;
 }
