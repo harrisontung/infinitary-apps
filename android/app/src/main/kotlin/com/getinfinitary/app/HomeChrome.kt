@@ -236,7 +236,10 @@ internal fun PagerPlace(shows: Boolean, count: String?, pager: @Composable () ->
         val px = LocalDensity.current.density
         var pagerWidth by remember { mutableIntStateOf(0) }
         var newWidth by remember { mutableIntStateOf(0) }
-        if (chrome != null && shows && pagerWidth > 0) SideEffect { chrome.pillWidth = (pagerWidth + newWidth) / px + 2 * PILL_PADDING }
+        // Both widths are read here, in the composition, so "N new" going away recomposes and shrinks the pill; read only
+        // inside the effect, its width stayed and the row went on not fitting.
+        val measured = (pagerWidth + newWidth) / px + 2 * PILL_PADDING
+        if (chrome != null && shows && pagerWidth > 0) SideEffect { chrome.pillWidth = measured }
         if (shows) Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
             Spacer(Modifier.weight(1f))
             Box(Modifier.onSizeChanged { pagerWidth = it.width }) { pager() }
