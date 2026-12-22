@@ -130,10 +130,12 @@ import XCTest
     XCTAssertEqual(app.buttons.matching(identifier: "photo-chip").count, 1)
 }
 
-/// The native scroll view extends behind translucent navigation chrome; that covered area is not readable.
+/// The native scroll view extends behind translucent navigation chrome; that covered area is not readable. While reading
+/// has stepped the top bar aside there is no navigation bar, and nothing covers the card's top.
 @MainActor func phoneCardReadingBounds(_ card: XCUIElement, app: XCUIApplication) -> CGRect {
     let frame = phoneAccessibilityBounds(card.frame.intersection(app.frame))
-    let top = max(frame.minY, phoneAccessibilityBounds(app.navigationBars.firstMatch.frame).maxY)
+    let bar = app.navigationBars.firstMatch
+    let top = bar.exists ? max(frame.minY, phoneAccessibilityBounds(bar.frame).maxY) : frame.minY
     return CGRect(x: frame.minX, y: top, width: frame.width, height: max(0, frame.maxY - top))
 }
 
