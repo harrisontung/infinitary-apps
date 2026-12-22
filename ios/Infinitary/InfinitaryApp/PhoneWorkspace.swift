@@ -818,11 +818,6 @@ struct PhoneWorkspace<Tasks: View, Composer: View>: View {
         PhoneCards(session: session, sharedFoot: sharedFoot || besideRow) { stage, pager in
             homePages(stage: stage, pager: pager)
         }
-        // Home's top inset, which the top bar's leaving and return move (`PhoneMessageContext.topShift`).
-        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { top in
-            let window = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).first(where: \.isKeyWindow)
-            messageContext.homeTopChanged(top, windowTop: window?.safeAreaInsets.top ?? 0)
-        }
     }
 
     private func homePages(stage: some View, pager: some View) -> some View {
@@ -881,7 +876,15 @@ struct PhoneWorkspace<Tasks: View, Composer: View>: View {
                     .layoutValue(key: PhonePagesRole.self, value: .composer)
             }
         }.phoneReadsRoom($room)
-            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { messageContext.bottomSafe = $0 }.phoneSceneBackdrop().background(PhoneTheme.background)
+            // Home's insets: the bottom one the card's end zone rides over, and the top one the top bar's leaving and return
+            // move (`PhoneMessageContext.topShift`). One reader for both: a second geometry reader around the cards left
+            // an iPad's card body read by assistive tech through a stale transform, at places the body no longer drew.
+            .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { insets in
+                if messageContext.bottomSafe != insets.bottom { messageContext.bottomSafe = insets.bottom }
+                let window = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).first(where: \.isKeyWindow)
+                messageContext.homeTopChanged(insets.top, windowTop: window?.safeAreaInsets.top ?? 0)
+            }
+            .phoneSceneBackdrop().background(PhoneTheme.background)
             // INF-1208's direction C: the crew scene's Open task brings the record to the Tasks panel's place too.
             .environment(\.phoneRecordInPlace, recordInPlace)
     }
