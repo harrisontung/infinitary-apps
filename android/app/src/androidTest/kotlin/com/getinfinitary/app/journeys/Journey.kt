@@ -74,11 +74,14 @@ abstract class Journey {
 
     /** Puts the soft keyboard down with Back where it is up; Back with no keyboard up would leave the screen. */
     protected fun keyboardDownIfUp() {
-        if (device.executeShellCommand("dumpsys input_method").contains("mInputShown=true")) {
+        if (imeUp()) {
             device.pressBack()
             device.waitForIdle()
         }
     }
+
+    /** Whether the soft keyboard is up, as the input method service reads it. */
+    protected fun imeUp(): Boolean = device.executeShellCommand("dumpsys input_method").contains("mInputShown=true")
 
     /**
      * Asks the test home for one of its controls, as the iPhone's `home(_:)` does, and reads its JSON answer. A refused

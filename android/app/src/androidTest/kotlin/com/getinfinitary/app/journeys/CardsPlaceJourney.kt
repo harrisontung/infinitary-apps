@@ -102,7 +102,10 @@ class CardsPlaceJourney : Journey() {
         // focus. Focused before the release, the box grows by the last turn as the fact below means; Back puts the keyboard
         // down and leaves the focus, so the card keeps the room it had while the reply was read.
         focusMessageBox()
-        keyboardDownIfUp()
+        // The keyboard rises a moment after the focus; a Back read before it rises leaves it up over the card.
+        if (!CardNodes.waitUntil(WAIT_MS) { imeUp() }) fail("The keyboard never rose for the focused box\n${dump()}")
+        device.pressBack()
+        if (!CardNodes.waitUntil(WAIT_MS) { !imeUp() }) fail("Back left the keyboard up\n${dump()}")
         home("release-card-action")
         facts.check("The reply and answer stay in view as the message box grows by the last turn") {
             if (!CardNodes.waitUntil(20_000) { device.findObject(By.res("last-turn-reply"))?.text == answer })
