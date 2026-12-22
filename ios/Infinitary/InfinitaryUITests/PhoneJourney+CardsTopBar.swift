@@ -134,7 +134,8 @@ extension PhoneJourney {
         picture("full-screen 2 reading")
         // The foot stands below the card's edge while away, where a tap presses nothing.
         let countBefore = app.staticTexts["card-head-count"].label
-        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: scroll.frame.midX, dy: scroll.frame.maxY + 3)).tap()
+        tapOnPhone(app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: scroll.frame.midX, dy: scroll.frame.maxY + 3)),
+                   steady: scroll)
         if !scroll.exists || app.staticTexts["card-head-count"].label != countBefore || app.sheets.count > 0 || app.alerts.count > 0 {
             say("a tap under the card's edge pressed the hidden foot")
         }
