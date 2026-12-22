@@ -71,15 +71,20 @@ function homeCopy(
   );
 }
 
-/** A work computer holding the task, and the home's copy answered by it. */
+/** A work computer holding the task, the home's copy answered by it, and every file name it sent. */
 function trip(root: string) {
   const tasks = new PlacedTasks(join(root, "work"));
   const sessions = tasks.ensure(TASK).sessions;
   const recordDir = join(root, "home", "sessions");
-  const copy = homeCopy(recordDir, (order) =>
-    tasks.copy(order.task, order.from, { withoutStaged: order.withoutStaged === true }),
-  );
-  return { sessions, recordDir, copy };
+  const sent: string[] = [];
+  const copy = homeCopy(recordDir, async (order) => {
+    const answer = await tasks.copy(order.task, order.from, {
+      withoutStaged: order.withoutStaged === true,
+    });
+    sent.push(...answer.files.map((file) => file.name));
+    return answer;
+  });
+  return { sessions, recordDir, copy, sent };
 }
 
 /** A sent piece of a file whole, as an older work computer's answer carries it. */
@@ -176,7 +181,7 @@ describe("the Antigravity sign-in on a record's way home", () => {
       const account = join(root, "account", "antigravity-cli");
       mkdirSync(account, { recursive: true });
       writeFileSync(join(account, name), "fake-token-not-a-real-sign-in");
-      const { sessions, recordDir, copy } = trip(root);
+      const { sessions, recordDir, copy, sent } = trip(root);
       const program = join(await antigravityCrewHome(sessions), "antigravity-cli");
       applyAntigravityLink({ from: join(program, name), to: join(account, name) }, platform);
       writeFiles(program, ["conversations/c1.pb"]);
@@ -184,6 +189,10 @@ describe("the Antigravity sign-in on a record's way home", () => {
 
       await copy.copy();
 
+      expect(sent.sort()).toEqual([
+        "antigravity/antigravity-cli/conversations/c1.pb",
+        "session-1.jsonl",
+      ]);
       expect(plainFilesUnder(recordDir)).toEqual([
         "antigravity/antigravity-cli/conversations/c1.pb",
         "session-1.jsonl",
@@ -195,7 +204,7 @@ describe("the Antigravity sign-in on a record's way home", () => {
     "never sends %s the program wrote into the task's folder itself",
     async (name) => {
       const root = scratchDir("record-trip-own-");
-      const { sessions, recordDir, copy } = trip(root);
+      const { sessions, recordDir, copy, sent } = trip(root);
       const program = join(await antigravityCrewHome(sessions), "antigravity-cli");
       mkdirSync(program, { recursive: true });
       writeFileSync(join(program, name), "fake-token");
@@ -203,6 +212,7 @@ describe("the Antigravity sign-in on a record's way home", () => {
 
       await copy.copy();
 
+      expect(sent).toEqual(["session-1.jsonl"]);
       expect(plainFilesUnder(recordDir)).toEqual(["session-1.jsonl"]);
     },
   );
