@@ -330,6 +330,17 @@ abstract class Journey {
     }
 
     /**
+     * Puts the caret in Home's message box with a tap, as a person does, which raises the keyboard. Beside a card's pager on
+     * a compact phone the box at rest draws no last turn, which shows above it only while the box is focused (docs/android.md,
+     * "The message box and the Conversation"); words put in through the field's set-text action, a relaunch, a change of
+     * appearance, a tab and a card reply's send all leave the box unfocused.
+     */
+    protected fun focusMessageBox() {
+        tap(By.res("message-input"))
+        assertTrue("The message box never took focus\n${dump()}", device.wait(Until.hasObject(By.res("message-input").focused(true)), WAIT_MS))
+    }
+
+    /**
      * What `use` reads from or does to the node `find` answers, found again whenever the app replaced that node first, as
      * a card the computer sends again or a body that draws in does. A found node is a reference to what the screen held
      * at the find: UiAutomator waits for the app to settle before each read of it, and a node gone by then throws

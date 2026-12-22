@@ -427,6 +427,12 @@ import XCTest
         return fixture
     }
 
+    /// With a card on Home's one column the last turn shows only while the message box is focused (docs/ios.md,
+    /// "Reading a card nearly full screen"); with no card a focused box shows it too, so a step may call this either way.
+    func focusBoxForLastTurn() {
+        focusForPhoneTyping(keyboardInput("message-box"), in: app)
+    }
+
     /// INF-1735: reach and the restored last turn can precede the requested appearance's drawn chrome.
     /// Use the same observed-appearance owner as appearances(), not a raw hero screenshot followed by a press.
     /// Each round is a fresh dark/light relaunch pair with exactly one Tasks press; a miss fails immediately.
@@ -439,7 +445,10 @@ import XCTest
                 _ = try await home(command, budget: displayBudget)
                 app.terminate(); try await launchPhoneApp(app)
                 reach("Live", timeout: 20)
+                focusBoxForLastTurn()
                 XCTAssertTrue(app.staticTexts["last-turn-you"].waitForPresence(timeout: 10))
+                // The hero pictures show the card whole, so the keyboard the last turn needed goes away first.
+                try await dismissKeyboardForProbe()
                 let name = dark ? "talk-hero-dark" : "talk-hero-light"
                 let screenshot = try appearancePicture(name, dark: dark)
                 if pictured && round == 1 { picture(name, screenshot: screenshot) }

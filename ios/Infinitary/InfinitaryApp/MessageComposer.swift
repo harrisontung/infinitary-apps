@@ -91,9 +91,10 @@ struct MessageComposer: View {
     var body: some View {
         VStack(alignment: .leading, spacing: PhoneTheme.space2) {
             // INF-589 item 17: on its side an iPhone gives the card this height; the last turn returns upright.
-            if !compact, !messageContext.replyTucked, !besideRest {
+            // Beside a card's pager the last turn waits for focus, but a live call's words stay, as the call holds the row.
+            if !compact, !messageContext.replyTucked {
                 if let caption = session.call.caption { onCall(caption) }
-                else if !session.stripRounds.isEmpty { lastTurn(session.stripRounds) }
+                else if !besideRest, !session.stripRounds.isEmpty { lastTurn(session.stripRounds) }
             }
             // The Mac's mark on a recalled draft: an Edit put the newest message's words back, and the next send replaces
             // it; the cross drops the mark and keeps the words, so the next send goes as a new message.
@@ -485,7 +486,9 @@ struct MessageComposer: View {
         if let replaces { payload["replaces"] = replaces }
         let args: [Any] = plain ? [words] : [payload]
         replacing = nil
-        focused = false
+        // Beside a card's pager the box keeps the keyboard after a send, so the message stands as the last turn above it
+        // (the last turn shows only while the box is focused there) and the field stays for the next line.
+        if !messageContext.besideRow { focused = false }
         problem = nil
         session.call.dismissProblem()
         text = ""; photos = []

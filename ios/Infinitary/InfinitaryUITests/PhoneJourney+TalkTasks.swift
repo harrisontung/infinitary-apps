@@ -409,6 +409,7 @@ extension PhoneJourney {
         XCTAssertTrue(heading.waitForPresence(timeout: 10))
         XCTAssertTrue(noticed.hasSuffix(": " + heading.label), "The notice \(noticed) opens its own card, not \(heading.label)")
         XCTAssertTrue(app.buttons["tab-home"].isSelected)
+        focusBoxForLastTurn()
         XCTAssertTrue(app.staticTexts["last-turn-you"].waitForPresence(timeout: 10))
     }
 }

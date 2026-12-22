@@ -36,6 +36,8 @@ class TalkComposeJourney : TalkJourney() {
         relaunch()
         val fixture = home("talk-fixture")
         val words = fixture.getString("text")
+        // Beside a card the box at rest draws no Photos button; focus draws it.
+        focusMessageBox()
         choosePhoto(By.res("photos-button"), "photo-chip")
         type(By.res("message-input"), words)
         picture("message-and-photo")
@@ -123,6 +125,7 @@ class TalkComposeJourney : TalkJourney() {
         tap(By.res("photo-chip-remove"))
         requireSoon("The photo's chip stayed after a tap on its cross") { count(By.res("photo-chip")) == 0 }
         fact("Removing the photo keeps the unsent words") { requireWords(By.res("message-input"), words, "The box's words after removing the photo") }
+        focusMessageBox()
         choosePhoto(By.res("photos-button"), "photo-chip")
         // The tabs in their order, Activity last; the message box is Home's alone.
         for (name in listOf("tasks", "activity", "home")) {
@@ -328,7 +331,7 @@ class TalkComposeJourney : TalkJourney() {
         var opened = false
         fact("With a card up the focused box shows the newest round, which opens the Conversation") {
             // With a card up the box rests on one line beside the pager; focused, its newest round shows above it.
-            tap(By.res("message-box"))
+            focusMessageBox()
             requireVisible(By.res("last-turn-you"), "the newest round over the focused box with a card up")
             tap(By.res("last-turn-you"))
             requireVisible(By.res("conversation-sheet"), "the Conversation the newest round opens")
@@ -410,12 +413,14 @@ class TalkComposeJourney : TalkJourney() {
             waitUntilEnabled(By.res("card-send"), "The reply's Send")
             reveal(By.res("card-send"), "the reply's Send").click()
             fact("The line typed under $cardTitle is the newest round") {
+                // The card stays up and the reply's send drops all focus, so the box rests and draws no last turn until focused.
+                focusMessageBox()
                 requireSoon("The line typed under $cardTitle is not the newest round", 15_000) { wordsIn(device.findObject(By.res("last-turn-card"))).contains(cardTitle) }
                 requireWords(By.res("last-turn-you"), words, "The round's typed words")
             }
             if (message) {
                 fact("A line under the first mate's own card keeps its reply line") { requireVisible(By.res("last-turn-reply"), "the reply line") }
-                fact("The typed round keeps its place through a change of appearance") { appearances("strip-typed-under-card", By.res("last-turn-card"), "the newest card round") }
+                fact("The typed round keeps its place through a change of appearance") { appearances("strip-typed-under-card", By.res("last-turn-card"), "the newest card round", focused = true) }
             } else {
                 fact("A line under a crewmate's card is no message and has no reply line") { requireAbsent(By.res("last-turn-reply"), "a reply line") }
                 fact("While the first mate works, the card round starts with its mark, in the logo column") {
@@ -476,6 +481,8 @@ class TalkComposeJourney : TalkJourney() {
         showCard(notice)
         var latest = words
         fact("A long press offers Edit, whose send replaces the message") {
+            // The notice card is up and the words went in by set-text, so the box rests and draws no last turn until focused.
+            focusMessageBox()
             requireVisible(By.res("last-turn-you"), "the newest message").longClick()
             requireVisible(By.res("last-turn-menu-edit"), "Edit in the message's menu")
             requireVisible(By.res("last-turn-menu-revert"), "Revert in the message's menu")
@@ -496,7 +503,7 @@ class TalkComposeJourney : TalkJourney() {
         }
         fact("The revert icon takes the newest message back, once") {
             requireVisible(By.res("last-turn-revert"), "the replacement's revert icon", 15_000)
-            appearances("last-turn-revert", By.res("last-turn-revert"), "the revert icon")
+            appearances("last-turn-revert", By.res("last-turn-revert"), "the revert icon", focused = true)
             tap(By.res("last-turn-revert"))
             requireVisible(By.res("last-turn-reverted"), "Reverted at the tap")
             requireThat(waitForGone(By.res("last-turn-revert")), "Once taken back the icon leaves")

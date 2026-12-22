@@ -399,8 +399,12 @@ extension PhoneJourney {
     // INF-230 review: the card's pager belongs between its scrollable body and the composer,
     // including the iPad's top-tab and landscape layouts, not underneath the overlay.
     let card = app.scrollViews["card-scroll"]
-    if card.exists {
-        let pager = app.descendants(matching: .any).matching(identifier: "card-pager").firstMatch
+    let pager = app.descendants(matching: .any).matching(identifier: "card-pager").firstMatch
+    // On an iPhone with a card up the focused box takes the whole bottom row and the pager's pill steps aside
+    // (docs/ios.md, "Reading a card nearly full screen"), so there is no pager to place.
+    let boxHoldsTheRow = UIDevice.current.userInterfaceIdiom == .phone && app.keyboards.firstMatch.exists
+        && !(pager.waitForPresence(timeout: 2) && pager.isHittable)
+    if card.exists && !boxHoldsTheRow {
         XCTAssertTrue(pager.waitForPresence(timeout: 10))
         waitForSteadyTarget(pager)
         XCTAssertTrue(pager.isHittable, "The card pager is not covered by the composer")
@@ -409,8 +413,13 @@ extension PhoneJourney {
             if !control.exists { continue }
             let frame = phoneAccessibilityBounds(control.frame)
             XCTAssertTrue(phoneAccessibilityBounds(app.frame).contains(frame), "The entire \(id) stays on screen")
-            XCTAssertLessThanOrEqual(frame.maxY, phoneAccessibilityBounds(footer.frame).minY,
-                "\(id) \(control.frame) belongs above the composer \(footer.frame)")
+            let box = phoneAccessibilityBounds(footer.frame)
+            if frame.minY < box.maxY && frame.maxY > box.minY {
+                // The pill beside the box at rest: the same row, before the box.
+                XCTAssertLessThanOrEqual(frame.maxX, box.minX + 0.5, "\(id) \(control.frame) stands before the composer \(footer.frame)")
+            } else {
+                XCTAssertLessThanOrEqual(frame.maxY, box.minY, "\(id) \(control.frame) belongs above the composer \(footer.frame)")
+            }
             XCTAssertLessThanOrEqual(phoneAccessibilityBounds(card.frame).maxY, frame.minY,
                 "The card scroll area stays above \(id), rather than extending behind it")
             if control.isEnabled {

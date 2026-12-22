@@ -196,10 +196,23 @@ abstract class KeyboardJourney : CardBodyJourney() {
      * does. Keeps the field's height with the keyboard down, the height a probe reads it squeezed from.
      */
     protected fun press(tag: String) {
+        if (tag == "message-input") rowBack()
         val look = waitForLook("the $tag field shows") { it.part(tag)?.shown?.isEmpty == false }
         val field = look.part(tag)!!
         if (look.keyTop == null) resting[tag] = field.whole.height()
         device.click(field.shown.centerX(), field.shown.centerY())
+    }
+
+    /**
+     * Reading a card steps Home's bottom row aside, as a person scrolling down sees; a slow scroll back up brings the
+     * message box in, as a person reaching for it does, before a press on it.
+     */
+    private fun rowBack() {
+        if (look()?.part("message-input")?.shown?.isEmpty == false) return
+        val scroller = waitForLook("the card's scroller shows") { it.scroller != null }.scroller!!
+        val x = scroller.centerX()
+        drag(x, scroller.top + scroller.height() * 3 / 10, x, scroller.top + scroller.height() * 6 / 10, millis = 600)
+        waitForLook("the message box is back after a scroll up") { it.part("message-input")?.shown?.isEmpty == false }
     }
 
     /**

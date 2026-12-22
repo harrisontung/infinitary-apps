@@ -11,10 +11,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.requestFocus
 import androidx.test.core.app.ApplicationProvider
 import com.getinfinitary.app.scene.CrewSceneHost
 import com.getinfinitary.kit.JoinedMac
@@ -79,6 +81,12 @@ abstract class PhoneScreenFixture {
 
     protected fun asked(computer: StandInComputer, request: PhoneRequest, from: Int = 0) =
         computer.invokes.drop(from).filter { it["channel"].text == request.raw }
+
+    /**
+     * With a card up the last turn shows only while the message box is focused (`docs/android.md`, "The message box and
+     * the Conversation"), so a test of the last turn on Home's fixture focuses the box first.
+     */
+    protected fun focusTheBox() { compose.onNode(hasTestTag("message-input")).requestFocus() }
 
     protected fun showing(tag: String) = compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
 

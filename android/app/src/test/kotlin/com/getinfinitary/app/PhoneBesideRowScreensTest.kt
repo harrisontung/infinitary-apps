@@ -35,8 +35,9 @@ class PhoneBesideRowScreensTest : PhoneScreenFixture() {
         val pill = bounds("card-pager-pill")
         val box = bounds("message-box")
         assertEquals("The pill keeps the 16 dp gutter", 16f, pill.left.value, 1f)
-        assertEquals("The box starts 8 dp after the pill", pill.right.value + 8f, box.left.value, 1f)
-        assertEquals("The box reaches the 16 dp gutter at the right", 412f - 16f, box.right.value, 1f)
+        // `message-box` names the capsule's content, inside its 8 dp padding.
+        assertEquals("The box starts 8 dp after the pill", pill.right.value + 8f + 8f, box.left.value, 1f)
+        assertEquals("The box reaches the 16 dp gutter at the right", 412f - 16f - 8f, box.right.value, 1f)
         assertTrue("The pill and the box share one row: $pill, $box", pill.top < box.bottom && box.top < pill.bottom)
         // The row's measured room keeps the card's scroller above the box, never over it.
         val card = bounds("card-scroll")
@@ -52,7 +53,7 @@ class PhoneBesideRowScreensTest : PhoneScreenFixture() {
         compose.onNode(hasTestTag("message-input")).requestFocus()
         until { !showing("card-pager-pill") }
         val box = bounds("message-box")
-        assertEquals("The box takes the row from the 16 dp gutter", 16f, box.left.value, 1f)
+        assertEquals("The box takes the row from the 16 dp gutter, its content 8 dp inside", 16f + 8f, box.left.value, 1f)
         compose.onNodeWithText(PhoneMessages.`phoneComposerPlaceholder`()).assertIsDisplayed()
         picture("home-beside-row-focused")
     }

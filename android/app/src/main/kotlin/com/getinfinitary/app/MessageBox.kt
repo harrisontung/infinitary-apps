@@ -69,6 +69,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
@@ -333,14 +335,16 @@ fun MessageBox(
         }
     }
 
-    // Beside the pill the box starts 8 dp after it.
+    // Beside the pill the capsule starts 8 dp after it; the lines above and under the capsule keep the whole row.
     val pill = if (besideRest) beside?.pillWidth ?: 0f else 0f
-    val start = if (pill > 0f) PhoneTheme.space4 + pill.dp + PhoneTheme.space2 else PhoneTheme.space4
+    val besideStart = if (pill > 0f) pill.dp + PhoneTheme.space2 else 0.dp
+    val dpPx = LocalDensity.current.density
     Column(
-        Modifier.fillMaxWidth().widthIn(max = 720.dp).padding(start = start, end = PhoneTheme.space4).padding(bottom = PhoneTheme.space2),
+        Modifier.fillMaxWidth().widthIn(max = 720.dp).padding(horizontal = PhoneTheme.space4).padding(bottom = PhoneTheme.space2),
         verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2),
     ) {
-        if (!onItsSide && !besideRest) {
+        // Beside a card's pager the last turn waits for focus, but a live call's words stay, as the call holds the row.
+        if (!onItsSide) {
             val caption = onCall.caption
             if (caption != null) {
                 // The round recorded before what is being said stands above it, as any older one does.
@@ -351,7 +355,7 @@ fun MessageBox(
                     )
                 }
                 PhoneCallCaptionLines(caption, working = onCall.working || busy)
-            } else LastRounds(
+            } else if (!besideRest) LastRounds(
                 rounds, sending, busy, cardUp || onTop, openConversation, revertible, revert = { ask -> session.launch { takeBack(ask) } }, edit = ::edit,
                 report = { reportingReply = true },
             )
@@ -372,7 +376,12 @@ fun MessageBox(
             }
         }
         Column(
-            Modifier.fillMaxWidth().floating(haze, RoundedCornerShape(24.dp), palette, frosted, over)
+            Modifier.padding(start = besideStart)
+                .then(if (besideRest && beside != null) Modifier.onGloballyPositioned { capsule ->
+                    beside.boxTop = capsule.positionInParent().y / dpPx
+                    beside.boxHeight = capsule.size.height / dpPx
+                } else Modifier)
+                .fillMaxWidth().floating(haze, RoundedCornerShape(24.dp), palette, frosted, over)
                 .then(if (onCall.on) Modifier.border(1.dp, palette.accent.copy(alpha = 0.5f), RoundedCornerShape(24.dp)) else Modifier).padding(PhoneTheme.space2)
                 .testTag(if (aside) "message-box-aside" else "message-box"),
         ) {

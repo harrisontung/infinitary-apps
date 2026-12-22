@@ -179,14 +179,19 @@ extension EnvironmentValues {
     /// window's own, which is all that is left above the stage once the bar and the lines under it have gone.
     @ObservationIgnored private var topLift: Double = 0
     @ObservationIgnored private var homeTop: CGFloat?
+    @ObservationIgnored private var windowTop: CGFloat?
     /// Each move of the stage's top while the bottom row stands, as the top bar leaves or comes back; the shown card
     /// scrolls by as much, so the words being read keep their place on screen while the edges move.
     private(set) var topShift = PhoneTopShift()
 
     /// Home's top inset changed; `windowTop` is the window's own.
     func homeTopChanged(_ top: CGFloat, windowTop: CGFloat) {
-        if let old = homeTop, old != top, besideRow { topShift = PhoneTopShift(count: topShift.count + 1, by: top - old) }
-        homeTop = top
+        // A turn or a new window moves the window's own top too: that is a new layout, not the bar moving, and the card
+        // keeps its offset.
+        if let old = homeTop, old != top, besideRow, self.windowTop == windowTop {
+            topShift = PhoneTopShift(count: topShift.count + 1, by: top - old)
+        }
+        homeTop = top; self.windowTop = windowTop
         if !chromeBarHidden { topLift = Double(max(0, top - windowTop)) }
     }
 

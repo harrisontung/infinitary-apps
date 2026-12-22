@@ -21,6 +21,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -71,6 +72,12 @@ class HomeChrome {
     var bottomSafe by mutableFloatStateOf(0f)
     /** The pager pill's width, which the message box starts after. */
     var pillWidth by mutableFloatStateOf(0f)
+    /**
+     * The message box's capsule at rest, in dp: its top within the bottom row and its height. The pill stands level with
+     * it and as tall, never with the lines above or under it, such as a call's words or its notice.
+     */
+    var boxTop by mutableFloatStateOf(0f)
+    var boxHeight by mutableFloatStateOf(0f)
     /** The shown card's count, which its bar shows while the pill has stepped aside. */
     var count by mutableStateOf<String?>(null)
     /** The workspace's frost, which the pill draws as the message box does. */
@@ -98,11 +105,15 @@ class HomeChrome {
     var topMoved by mutableFloatStateOf(0f)
         private set
     private var stageTop: Float? = null
+    private var stageWidth = 0
 
-    fun stageTopChanged(top: Float) {
+    /** The stage's top in the window, in dp, and its width in pixels. */
+    fun stageTopChanged(top: Float, width: Int) {
         val old = stageTop
-        stageTop = top
-        if (old != null && old != top && beside) topMoved += top - old
+        val turned = width != stageWidth
+        stageTop = top; stageWidth = width
+        // A turn or a resized window is a new layout, not the bar moving, and the card keeps its offset.
+        if (old != null && old != top && beside && !turned) topMoved += top - old
     }
 
     /** The row's room under the card as it folds, 0 to 1, which the workspace animates and every part of the row reads. */
@@ -187,6 +198,15 @@ class RisenCardShape(private val radius: Dp, private val rise: Float) : Shape {
     override fun hashCode() = 31 * radius.hashCode() + rise.hashCode()
 }
 
+/** The pill's own padding at each end, in dp. */
+private const val PILL_PADDING = 4f
+
+/**
+ * The least width the message box keeps beside the pill, in dp: the send button and a few letters of the short hint. Where the pill
+ * leaves less, as on a small phone with "N new", the pager stays under the card above a full-width box.
+ */
+internal const val BOX_LEAST = 120f
+
 /**
  * The pager under Home's card: a row under it, or, while the bottom row stands ([HomeChrome.inRow]), the room the row
  * takes under the card with the pager's pill at its start, beside the message box. That room folds away as the chrome
@@ -200,10 +220,15 @@ internal fun PagerPlace(shows: Boolean, count: String?, pager: @Composable () ->
         if (!shows) chrome?.pillWidth = 0f
     }
     if (chrome == null || !chrome.inRow) {
+        // Under the card the pill's parts are measured too, so the workspace can tell whether the row fits beside them.
+        val px = LocalDensity.current.density
+        var pagerWidth by remember { mutableIntStateOf(0) }
+        var newWidth by remember { mutableIntStateOf(0) }
+        if (chrome != null && shows) SideEffect { chrome.pillWidth = (pagerWidth + newWidth) / px + 2 * PILL_PADDING }
         if (shows) Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
             Spacer(Modifier.weight(1f))
-            pager()
-            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) { new() }
+            Box(Modifier.onSizeChanged { pagerWidth = it.width }) { pager() }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) { Box(Modifier.onSizeChanged { newWidth = it.width }) { new() } }
         }
         return
     }
@@ -217,16 +242,16 @@ internal fun PagerPlace(shows: Boolean, count: String?, pager: @Composable () ->
         val haze = chrome.haze
         if (shows && haze != null) Row(
             Modifier.align(Alignment.TopStart).wrapContentHeight(Alignment.Top, unbounded = true)
-                .offset { IntOffset(0, (-chrome.ride * span * density).roundToInt()) }
+                .offset { IntOffset(0, ((chrome.boxTop - chrome.ride * span) * density).roundToInt()) }
                 .padding(start = PhoneTheme.space4)
                 .graphicsLayer { alpha = if (moves) 1f else 1f - fold * (1f - chrome.ride) }
                 // Keyboard focus moving to the pill, hidden or not, brings the chrome back.
                 .onFocusChanged { if (it.hasFocus) chrome.showAll() }
-                .height((chrome.rowHeight - PhoneTheme.space2.value).coerceAtLeast(48f).dp)
+                .height(chrome.boxHeight.coerceAtLeast(48f).dp)
                 .floating(haze, RoundedCornerShape(24.dp), palette, chrome.frosted)
+                .testTag("card-pager-pill")
                 .onSizeChanged { chrome.pillWidth = it.width / px }
-                .padding(horizontal = 4.dp)
-                .testTag("card-pager-pill"),
+                .padding(horizontal = PILL_PADDING.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             pager()

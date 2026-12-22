@@ -72,6 +72,8 @@ class CallJourney : TalkJourney() {
 
         // A request said aloud becomes a message marked as spoken.
         home("call-ask", body = "Name it North Harbour")
+        // The spoken round takes the caption's place, and beside the other card's pager it shows only over a focused box.
+        focusMessageBox()
         requireWords(By.res("last-turn-you"), "Name it North Harbour", "The spoken request as the last turn", 30_000)
         requireVisible(By.res("spoken-mark").desc(PhoneMessages.`phoneCallSpoken`()), "the mark that it was spoken")
         picture("call-spoken-message")

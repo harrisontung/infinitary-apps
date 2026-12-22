@@ -148,6 +148,8 @@ extension PhoneJourney {
     /// whose sheet names a reply the first mate wrote; this test home's build has no address to send reports to, so Send
     /// stays off with a reason picked and says so, and Cancel closes it.
     private func verifyReplyReport() async throws {
+        // Closing the Conversation took the box's focus, and the hero card is still up.
+        focusBoxForLastTurn()
         let line = app.buttons["last-turn-reply"]
         waitForSteadyTarget(line)
         line.press(forDuration: 1.2)
@@ -399,6 +401,8 @@ extension PhoneJourney {
         XCTAssertEqual(images.count, 2)
         for image in images { XCTAssertGreaterThan(try XCTUnwrap(image["bytes"] as? Int), 0) }
         XCTAssertEqual((sent["lastTurn"] as? [String: Any])?["you"] as? String, words)
+        // The photo paste put the keyboard away before this send, so with the hero card up the box is focused again.
+        focusBoxForLastTurn()
         XCTAssertTrue(app.staticTexts["last-turn-you"].waitForPresence(timeout: 10))
         XCTAssertEqual(app.buttons.matching(identifier: "photo-chip").count, 0)
         verifyPhoneComposerBounds(app: app)
@@ -483,6 +487,9 @@ extension PhoneJourney {
         let first = try XCTUnwrap(sent["lastTurn"] as? [String: Any])
         XCTAssertEqual(first["you"] as? String, words)
         let firstAsk = try XCTUnwrap(first["askId"] as? String)
+        // The send with no card up put the keyboard away, and this message's notice card may come up at any moment,
+        // after which only a focused box shows the last turn; focusing now also settles that layout before the long press.
+        focusBoxForLastTurn()
         XCTAssertTrue(app.buttons["last-turn-revert"].waitForPresence(timeout: 15), "The revert icon stands beside the newest message: \(app.debugDescription)")
         XCTAssertEqual(app.buttons["last-turn-revert"].label, "Revert your last message", "The icon has no words; its label names it")
 
