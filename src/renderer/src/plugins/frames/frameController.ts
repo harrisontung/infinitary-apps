@@ -906,7 +906,8 @@ export class FrameController {
         this.spec.onLink?.(message.href);
         return;
       case "draft":
-        this.spec.onDraft?.(message.text, message.starter);
+        if (message.starter) this.spec.onDraft?.(message.text, message.starter);
+        else this.spec.onDraft?.(message.text);
         return;
       case "task":
         if (message.document !== this.documentId) return;
