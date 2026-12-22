@@ -30,6 +30,7 @@ import { verifyKeptValidationRunsSync } from "../pi/validationEvidence";
 import { tierFor } from "../routing/policy";
 import type { RouteResult } from "../routing/router";
 import { LOCAL_MACHINE_ID } from "../session/session";
+import { declaredChoice } from "../storage/cardRowEnding";
 import { storyLedgerOf } from "../storage/changeProjection";
 import type { MergeRepairAssessment, MergeRepairStep, TaskRecord } from "../storage/taskRecords";
 import { alreadyAllowed } from "../tasks/alreadyAllowed";
@@ -334,8 +335,11 @@ export class Reviews {
     const [raised] = this.options.cardStore.resolvedSince(
       0,
       1,
-      ({ card, offer, action }) =>
-        (offer?.actions ?? card.actions).some((entry) => entry.id === action && entry.care),
+      ({ card, offer, ending }) => {
+        const actions = offer?.actions ?? card.actions;
+        const chosen = declaredChoice(ending, actions, ["captain", "host"]);
+        return actions.some((entry) => entry.id === chosen && entry.care);
+      },
       builder.id,
     );
     if (!raised) return undefined;

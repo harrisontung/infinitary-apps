@@ -384,7 +384,7 @@ export class FirstmateContext {
   }
 
   private cardResolutionLines(
-    { card: stored, offer, action, resolvedAt, answers, through }: CardResolution,
+    { card: stored, offer, ending, resolvedAt, answers, through }: CardResolution,
     now: number,
   ): string[] {
     const card = offer
@@ -395,19 +395,25 @@ export class FirstmateContext {
       ? `on ${task?.key || card.taskId} (task_id: ${card.taskId})`
       : "no task";
     const mark = this.readerMark(card);
-    const label = card.actions.find((entry) => entry.id === action)?.label ?? action;
-    // A captain's "close" is only ever a live note's own button (INF-2794):
-    // Done on a saved answer, which closes its task answered, or Got it on
-    // any other note. Putting a card aside resolves nothing (INF-8358).
-    // Done is read from the line it writes on the task with the note's
-    // resolution, never from the task's close: that is recorded only once the
-    // crewmate has stopped, and a turn built in between heard Got it (INF-11523).
+    // A captain's resolution that chose no action is only ever a live note's
+    // own button (INF-2794): Done on a saved answer, which closes its task
+    // answered, or Got it on any other note; a declared action spelled
+    // `close` is a choice like any other. Putting a card aside resolves
+    // nothing (INF-8358). A row saved before its ending was typed reads
+    // Done from the line it writes on the task with the note's resolution,
+    // never from the task's close: that is recorded only once the crewmate
+    // has stopped, and a turn built in between heard Got it (INF-11523).
     // i18n-exempt: the first mate's context line, never shown to a person
     const what =
-      action !== "close"
-        ? `chose "${mark(label)}"`
-        : card.taskId !== undefined &&
-            this.options.tasks.capture.cardResolvedAs(card.taskId, card.id, ANSWER_DONE_ACTION_ID)
+      ending.how === "chose"
+        ? `chose "${mark(card.actions.find((entry) => entry.id === ending.choice)?.label ?? ending.choice)}"`
+        : ending.how === "answer-done" ||
+            (card.taskId !== undefined &&
+              this.options.tasks.capture.cardResolvedAs(
+                card.taskId,
+                card.id,
+                ANSWER_DONE_ACTION_ID,
+              ))
           ? "marked the answer Done"
           : "read the note (Got it)";
     // A choice the captain's own command made says so, as a panel's click names its panel.

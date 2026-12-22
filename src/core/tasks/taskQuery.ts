@@ -123,7 +123,12 @@ export type TaskQueryReach = {
 
 /** Closing metadata keeps distinct bodies; a body equal to the newest card is not repeated. */
 type ClosingBody<T extends { body: string }> = Omit<T, "body"> & { body?: string };
-export type TaskQueryResolution = Omit<CardResolution, "card" | "offer"> & {
+/**
+ * The served resolution goes without its row's typed `ending`: every
+ * resolution served here is the captain's own, and its card's actions say
+ * whether its `action` is a choice of one.
+ */
+export type TaskQueryResolution = Omit<CardResolution, "card" | "offer" | "ending"> & {
   card: ClosingBody<CardResolution["card"]>;
   offer?: ClosingBody<NonNullable<CardResolution["offer"]>>;
 };
@@ -140,8 +145,9 @@ function queryResolution(resolved: CardResolution, newestBody?: string): TaskQue
     const { body: _body, ...rest } = value;
     return rest;
   };
+  const { ending: _ending, ...served } = resolved;
   return {
-    ...resolved,
+    ...served,
     card: withoutRepeatedBody(resolved.card),
     ...(resolved.offer ? { offer: withoutRepeatedBody(resolved.offer) } : {}),
   };

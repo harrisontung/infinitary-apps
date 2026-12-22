@@ -154,8 +154,11 @@ export const REVERSE_CARD_DRAFTS =
 export const REVERSE_SCHEDULE_NOTES = `${REVERSE_CARD_DRAFTS}DROP TABLE IF EXISTS schedule_notes;\n`;
 /** INF-3108's record of the close controls it gave back, undone: its one table. */
 export const REVERSE_CLOSE_CONTROL_RESTORE = "DROP TABLE IF EXISTS card_close_control_restore;\n";
-/** Undo the revision fields before any earlier migration drops the revision table. */
-export const REVERSE_CARD_WRITER = `ALTER TABLE card_revisions DROP COLUMN model_effort;
+/** How a card's row ended (docs/saved-data-compatibility.md, "How a card's row ended"), the newest card columns, undone first. */
+export const REVERSE_CARD_ROW_ENDINGS =
+  "ALTER TABLE cards DROP COLUMN resolved_by;\nALTER TABLE cards DROP COLUMN resolved_how;\n";
+/** Undo the revision fields before any earlier migration drops the revision table, after the newer card columns. */
+export const REVERSE_CARD_WRITER = `${REVERSE_CARD_ROW_ENDINGS}ALTER TABLE card_revisions DROP COLUMN model_effort;
 ALTER TABLE card_revisions DROP COLUMN model;
 ALTER TABLE cards DROP COLUMN model_effort;
 `;

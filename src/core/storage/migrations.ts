@@ -9,6 +9,7 @@ import {
   addCardLiveReads,
   addCardMessageFiles,
   addCardMessagePictures,
+  addCardRowEndings,
   addCardWriterColumns,
   clearInterimAnswers,
   migrateCardEffects,
@@ -1761,4 +1762,6 @@ export const MIGRATIONS: readonly Migration[] = [
   // older version reads past it. Dropping the column reverses it.
   (db) => addColumn(db, "repos", "forge_account", "TEXT"),
   MERGE_RECEIPTS,
+  // How a card's row ended; its own comment says what and how to undo it.
+  addCardRowEndings,
 ];
