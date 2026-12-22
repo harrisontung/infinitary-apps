@@ -223,6 +223,7 @@ const PAST_CARD_CHANNELS = new Set(["inf:cards:show", "inf:cards:past", "inf:car
 /** A past card's task key for its PAST strip (`past-card-task-key.md`). */
 export const PAST_CARD_TASK_KEY = contractChange("past-card-task-key");
 
+export const CARD_LABEL_FACTS = contractChange("card-label-facts");
 /** A past card's files for the captain (`past-card-files.md`). */
 export const PAST_CARD_FILES = contractChange("past-card-files");
 export const FIRSTMATE_CARD_EFFORT = contractChange("firstmate-card-effort");
@@ -251,7 +252,16 @@ export function pastCardFor(
     ...(listsChange(changes, PAST_CARD_FILES) ? [] : ["files"]),
     ...(readsModelEffort ? [] : ["modelEffort"]),
   ];
-  const asSent = value as Record<string, unknown>;
+  let asSent = value as Record<string, unknown>;
+  if (
+    !listsChange(changes, CARD_LABEL_FACTS) &&
+    asSent.ending &&
+    typeof asSent.ending === "object" &&
+    "labelSaid" in asSent.ending
+  ) {
+    const { labelSaid: _fact, ...ending } = asSent.ending;
+    asSent = { ...asSent, ending };
+  }
   const record =
     typeof asSent.body === "string" && !listsChange(changes, PLAN_STEPS_IN_BODY)
       ? { ...asSent, body: withoutPlanStepsPanel(asSent.body) }

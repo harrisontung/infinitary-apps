@@ -23,7 +23,7 @@ import {
   closeDoneNotStartedRefusal,
 } from "@shared/recordCloseDone";
 import {
-  DROP_REVIEW_STALE,
+  DROP_WORDS,
   dropIneligibleRefusal,
   dropMissingRefusal,
   dropStartedRefusal,
@@ -657,7 +657,7 @@ export class HostOps {
     const record = this.core.options.tasks.get(taskId);
     const key = record?.key || taskId;
     if (!record) return dropMissingRefusal(key);
-    if (!review) return DROP_REVIEW_STALE;
+    if (!review) return DROP_WORDS.stale;
     if (this.starting.has(taskId) || this.pendingStarts.has(taskId) || this.core.tasks.has(taskId))
       return dropStartedRefusal(key);
     if (!isUnstartedWork(record) || record.worktreeDir || record.assignee != null)

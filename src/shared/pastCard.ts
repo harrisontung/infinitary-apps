@@ -1,4 +1,3 @@
-import { savedButtonLabelSaid } from "./cardLeave.ts";
 import { type PastCard, scriptChooser } from "./cards";
 import { SETTLED_BY_REPLY_ACTION_ID } from "./endedCard.ts";
 import {
@@ -63,7 +62,7 @@ export function pastEndingSaid(
 /** The chosen button's label as the ending saved it, the app's own button as the fact it was worded from. */
 function chosenLabel(ending: NamedEnding): string | SaidPart {
   if (ending.label === undefined) return saidPart("pastEndingAnOption");
-  return savedButtonLabelSaid(ending.actionId, ending.label) ?? ending.label;
+  return ending.labelSaid ?? ending.label;
 }
 
 /**
@@ -73,7 +72,10 @@ function chosenLabel(ending: NamedEnding): string | SaidPart {
  */
 export function pastEndingWords(ending: NamedEnding): string {
   const fact = pastEndingSaid(ending);
-  return wordSaid(fact) ?? englishOf(fact);
+  return (
+    wordSaid(fact) ??
+    englishOf(pastEndingSaid(ending, ending.label ?? saidPart("pastEndingAnOption")))
+  );
 }
 
 /** A closed card's ending with a choice its body's own script made credited as its resolution did. */
@@ -100,6 +102,7 @@ export function pastCardEndingWords(past: Pick<PastCard, "ending" | "author">): 
  */
 export function pastCardEndingSaid(past: Pick<PastCard, "ending" | "author" | "body">): Said {
   const ending = namedEnding(past);
+  if (ending.labelSaid) return pastEndingSaid(ending);
   const fact = ending.label === undefined ? undefined : cardTextSaid(ending.label, past.body);
   const part = fact && saidPartSchema.safeParse(fact);
   return pastEndingSaid(ending, part?.success ? part.data : chosenLabel(ending));

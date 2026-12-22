@@ -25,6 +25,7 @@ import { deviceAbilitySchema } from "./deviceAbilities.ts";
 import { deviceMakeSchema } from "./deviceArrival.ts";
 import { cardEndedSchema } from "./endedCard.ts";
 import * as m from "./i18n/messages.generated.ts";
+import { saidPartSchema } from "./i18n/said.ts";
 import { pastCarriedSchema } from "./pastCarried.ts";
 import { putOffUntilSchema } from "./putOff.ts";
 import { reasoningSchema, reasoningWord } from "./reasoning.ts";
@@ -130,6 +131,7 @@ export const MERGE_ANYWAY_ACTION = "merge-anyway";
 export const cardActionSchema = z.object({
   id: z.string(),
   label: z.string(),
+  labelSaid: saidPartSchema.optional(),
   variant: z.enum(["primary", "secondary", "ghost", "danger"]).optional(),
   /**
    * The step the emitter would take (interaction P1, WI-10): a decision
@@ -1057,6 +1059,7 @@ export const pastCardSchema = z.strictObject({
     /** The action the captain (or a script) chose; set when `how` is `chose`. */
     actionId: z.string().optional(),
     label: z.string().optional(),
+    labelSaid: saidPartSchema.optional(),
     by: z.enum(["captain", "firstmate", "crewmate", "host", "frame"]).optional(),
   }),
   answers: cardAnswersSchema,
@@ -1425,6 +1428,7 @@ export const cardActionPayloadSchema = z.strictObject({
   precedingMessageId: z.number().int().nonnegative().optional(),
   recognized: z.boolean(),
   label: z.string().nullable(),
+  labelSaid: saidPartSchema.optional(),
   closes: z.boolean(),
   keepsOpen: z.boolean(),
   effect: cardEffectSchema.nullable(),

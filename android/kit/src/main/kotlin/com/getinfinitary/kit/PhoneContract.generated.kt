@@ -66,6 +66,7 @@ object PhoneContract {
     const val crewmateTabFiles = "crewmate-tab-files"
     const val crewmateTranscriptHeld = "crewmate-transcript-held"
     const val crewmateTranscriptTails = "crewmate-transcript-tails"
+    const val cardLabelFacts = "card-label-facts"
     const val pastCardFiles = "past-card-files"
     const val planStepsInBody = "plan-steps-in-body"
     const val androidSystem = "android-system"
@@ -569,12 +570,7 @@ object PhoneRecordWords {
 object PhonePastEnding {
     /** A past card's ending in words: how it ended, who ended it and the action and label of the choice, as the Mac's pastEndingWords says it; the app's own button saved in English is worded in the phone's language. */
     fun words(ended: String?, endedBy: String?, label: String?, actionId: String?): String {
-        val shown = when {
-            actionId == "note-done" && label == "Got it" -> PhoneMessages.`cardGotIt`()
-            actionId == "note-done" && label == "Done" -> PhoneMessages.`cardAnswerDone`()
-            actionId == "signed-off" && label == "Done" -> PhoneMessages.`cardAnswerDone`()
-            else -> label ?: PhoneMessages.`pastEndingAnOption`()
-        }
+        val shown = label ?: PhoneMessages.`pastEndingAnOption`()
         val how = ended ?: "unknown"
         val by = endedBy ?: "captain"
         return when {

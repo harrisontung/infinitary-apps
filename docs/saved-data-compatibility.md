@@ -1396,3 +1396,10 @@ A task's kept batch check (`queueStatus` on its delivery facts) may carry an opt
 It is saved inside the delivery evidence's JSON, so no migration adds it, and a batch check saved before it reads its kept words as before.
 Its kept words now name that time in the served locale; an older build reads past `startsAt` and shows those words on the merge card's Batch check, so a person there reads the time in the served form until the next check reading.
 The format revision stays at 1.
+
+## Saved button facts
+
+`CardEvidence` records the app's own button label as `labelSaid` beside its English on the action observation.
+The migration in `migrations.ts` adds the fact to closing note and sign-off presses in `card_observations.payload_json` only for the original action and label pairs, excluding actions the author offered.
+It never rewrites the label, a free note, or an offer. Views read no new column.
+The migration history guard refuses an older build. Undoing this change requires restoring the pre-upgrade copy, since new observations can also hold the fact.

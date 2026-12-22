@@ -8,12 +8,15 @@ import { reportSummary } from "@shared/feed";
 import { formatNumber } from "@shared/i18n/format";
 import {
   englishOf,
+  type ReaderLine,
+  retainedLine,
   type Said,
   type SaidPart,
   said,
   saidLine,
   saidPart,
   saidPartSchema,
+  verbatim,
 } from "@shared/i18n/said";
 import {
   CREWMATE_TAB_VIA,
@@ -31,12 +34,7 @@ import {
   type TaskEventKind,
   type TaskEventView,
 } from "@shared/tasks";
-import {
-  type MarkedThrough,
-  markedThroughOf,
-  THROUGH_THE_COMMAND,
-  THROUGH_THE_VOICE,
-} from "@shared/through";
+import { type MarkedThrough, markedThroughOf, THROUGH_THE_VOICE } from "@shared/through";
 import { commitSchema } from "@shared/workIdentity";
 import { INFINITARY_COMMAND } from "../integrations/commandWords";
 import type { TaskConcernRelation } from "../storage/taskEventStore";
@@ -128,6 +126,9 @@ export type ActivityContext = {
   actions?: readonly TaskActionLine[];
 };
 
+type ProducedLine = TaskActivityLine & ReaderLine;
+type ProducedRow = Omit<TaskActivityRow, "folded"> & ProducedLine & { folded?: ProducedLine[] };
+
 /**
  * The record's Activity: every event of the timeline but the evidence, in
  * time order, read in plain words from typed fields only, never from the
@@ -180,16 +181,16 @@ export function condenseActivity(
   events: readonly TaskEventView[],
   modelLabel: (model: string) => string,
   context: ActivityContext = {},
-): TaskActivityRow[] {
+): ProducedRow[] {
   const {
     cardTitle = () => undefined,
     concerned = [],
     keyOf = () => undefined,
     actions = [],
   } = context;
-  const rows: TaskActivityRow[] = [];
+  const rows: ProducedRow[] = [];
   /** Folded lines waiting for the row they led to. */
-  let pending: TaskActivityLine[] = [];
+  let pending: ProducedLine[] = [];
   /** What the crewmate did, waiting for the row it led to. */
   let done: TaskActionLine[] = [];
   let next = 0;
@@ -206,63 +207,53 @@ export function condenseActivity(
     if (activityPlaceOf(event) === "evidence") continue;
     const data = event.data ?? {};
     if ("from" in event) {
-      const { text, said: fact } = concernedLine(event, keyOf);
+      const source = concernedLine(event, keyOf);
       // The pull request the other task opened, or its own change when it merged.
       const named =
         event.kind === "pr_opened"
           ? { label: changeLabelOf(data), url: changeUrlOf(data) }
           : { label: event.from.change, url: event.from.changeUrl };
-      const span = changeSpan(text, named.label, named.url);
-      const line: TaskActivityLine = {
+      const span = changeSpan(source.text, named.label, named.url);
+      const line: ProducedLine = {
         id: event.id,
         at: event.at,
         kind: event.kind,
-        text,
+        ...source,
         from: { id: event.from.id, key: event.from.key },
         ...(span ? { change: span } : {}),
         ...saidHere(event),
-        ...(fact ? { said: fact } : {}),
       };
       if (event.kind === "linked" && event.relation === "origin") pending.push(line);
       else rows.push(line);
       continue;
     }
-    const line = (words: string, fact?: Said): TaskActivityLine => {
+    const line = (source: ReaderLine): ProducedLine => {
       const panel = typeof data.panel === "string" ? data.panel : undefined;
       const through = panel ? undefined : markedThroughOf(data.through);
-      const stop = /[.!?]$/.test(words) ? "" : ".";
-      const text = panel
-        ? `${words} From the ${panel} panel.`
-        : through === THROUGH_THE_COMMAND
-          ? `${words}${stop} From ${INFINITARY_COMMAND}.`
-          : through === THROUGH_THE_VOICE
-            ? `${words}${stop} ${englishOf(said("uiCallSpoken"))}.`
-            : words;
-      const span = changeSpan(text, change, changeUrl);
-      const shown = fact && (panel || through ? fromSaid(fact, words, panel, through) : fact);
+      const shown = panel || through ? fromLine(source, panel, through) : source;
+      const span = changeSpan(shown.text, change, changeUrl);
       return {
         id: event.id,
         at: event.at,
         kind: event.kind,
-        text,
+        ...shown,
         ...(span ? { change: span } : {}),
         ...saidHere(event),
-        ...(shown ? { said: shown } : {}),
       };
     };
-    const show = (text: string, fact?: Said) => {
+    const show = (source: ReaderLine) => {
       rows.push({
-        ...line(text, fact),
+        ...line(source),
         ...(pending.length > 0 ? { folded: pending } : {}),
         ...(done.length > 0 ? { actions: done } : {}),
       });
       pending = [];
       done = [];
     };
-    const fold = (text: string, fact?: Said) => {
-      pending.push(line(text, fact));
+    const fold = (source: ReaderLine) => {
+      pending.push(line(source));
     };
-    const showSaid = (fact: Said) => show(englishOf(fact), fact);
+    const showSaid = (fact: Said) => show(saidLine(fact));
     switch (event.kind) {
       case "note": {
         const moved = modelMoveOf(data);
@@ -277,8 +268,8 @@ export function condenseActivity(
         } else {
           // A note its writer saved as a fact (`data.said`) is worded where it is shown.
           const fact = savedSaid(data.said);
-          if (isNews(event)) show(event.text, fact);
-          else fold(event.text, fact);
+          if (isNews(event)) show(retainedLine(event.text, fact));
+          else fold(retainedLine(event.text, fact));
         }
         break;
       }
@@ -286,8 +277,8 @@ export function condenseActivity(
         if (data.status === "done" || data.status === "dropped") {
           const before = droppedBeforeStart(event);
           if (before) showSaid(before);
-          else show(event.text, savedSaid(data.said));
-        } else fold(event.text, savedSaid(data.said));
+          else show(retainedLine(event.text, savedSaid(data.said)));
+        } else fold(retainedLine(event.text, savedSaid(data.said)));
         break;
       case "ci": {
         const parsed = checkSnapshotSchema.safeParse(data.checks);
@@ -300,14 +291,14 @@ export function condenseActivity(
           : result
             ? checksSaid(result, change, data.ciRounds)
             : undefined;
-        const words = fact ? englishOf(fact) : event.text;
+        const source = fact ? saidLine(fact) : verbatim(event.text);
         const identity = snapshot ? JSON.stringify([snapshot.words]) : result;
         if (!result || result === "no-pr" || identity === lastCi) {
-          fold(words, fact);
+          fold(source);
           break;
         }
         lastCi = identity;
-        show(words, fact);
+        show(source);
         break;
       }
       case "pr_opened": {
@@ -316,7 +307,7 @@ export function condenseActivity(
           change = label;
           changeUrl = changeUrlOf(data);
         }
-        if (!label) show(event.text);
+        if (!label) show(verbatim(event.text));
         else if (typeof data.prNumber === "number")
           showSaid(said("recordOpenedPullRequest", { change: label }));
         else showSaid(said("recordPushedBranch", { change: label }));
@@ -330,7 +321,7 @@ export function condenseActivity(
           changeUrl = changeUrlOf(data);
         }
         if (change?.startsWith("#")) showSaid(said("recordMergedPullRequest", { change }));
-        else show(event.text, savedSaid(data.said));
+        else show(retainedLine(event.text, savedSaid(data.said)));
         break;
       }
       case "dispatched": {
@@ -359,7 +350,7 @@ export function condenseActivity(
               ? (words as string | SaidPart)
               : englishOf(words);
           showSaid(said("recordWaitingDelivery", { words: part }));
-        } else if (typeof words === "string") show(words);
+        } else if (typeof words === "string") show(verbatim(words));
         else showSaid(words);
         break;
       }
@@ -389,15 +380,16 @@ export function condenseActivity(
           pending = [...folded, progress, ...pending];
           done = [...led, ...done];
         }
-        show(reportHeadline(event.text, data.summary));
+        show(verbatim(reportHeadline(event.text, data.summary)));
         break;
       }
       case "created":
-        show(event.text, createdSaid(event.text));
+        show(retainedLine(event.text, createdSaid(event.text)));
         break;
       default:
-        if (ACTIVITY_PLACES[event.kind] === "folded") fold(event.text, savedSaid(data.said));
-        else show(event.text, savedSaid(data.said));
+        if (ACTIVITY_PLACES[event.kind] === "folded")
+          fold(retainedLine(event.text, savedSaid(data.said)));
+        else show(retainedLine(event.text, savedSaid(data.said)));
     }
   }
   // Nothing is dropped: what no row followed yet folds under the newest of
@@ -491,9 +483,9 @@ export function concernedWords(
 function concernedLine(
   event: ConcernedEventView,
   keyOf: (taskId: string) => string | undefined,
-): { text: string; said?: Said } {
+): ReaderLine {
   const fact = concernedSaid(event, keyOf);
-  return fact ? saidLine(fact) : { text: `${event.from.key}: ${event.text}` };
+  return fact ? saidLine(fact) : verbatim(`${event.from.key}: ${event.text}`);
 }
 
 function concernedSaid(
@@ -656,31 +648,27 @@ function createdSaid(text: string): SaidPart | undefined {
   return title === undefined ? undefined : saidPart("recordCreated", { title });
 }
 
-/**
- * A line's fact once it names the panel, the command or the call's voice a
- * change came through: the line's own fact fills the longer sentence's
- * blank, so only one with no message among its fills can (a fill holds one
- * level); the line then reads in English alone.
- */
-function fromSaid(
-  fact: Said,
-  words: string,
+/** A nested fact cannot fill another blank; keep the fully qualified English in that case. */
+function fromLine(
+  source: ReaderLine,
   panel: string | undefined,
   through: MarkedThrough | undefined,
-): Said | undefined {
-  const part = saidPartSchema.safeParse(fact);
-  if (!part.success) return undefined;
-  if (panel) return said("recordFromPanel", { words: part.data, panel });
-  const stopped = /[.!?]$/.test(words);
-  if (through === THROUGH_THE_VOICE)
-    return said(stopped ? "recordFromVoice" : "recordFromVoiceStop", {
-      words: part.data,
-      spoken: saidPart("uiCallSpoken"),
-    });
-  return said(stopped ? "recordFromCommand" : "recordFromCommandStop", {
-    words: part.data,
-    command: INFINITARY_COMMAND,
-  });
+): ReaderLine {
+  const part = saidPartSchema.safeParse(source.said);
+  const words = part.success && englishOf(part.data) ? part.data : source.text;
+  const stopped = /[.!?]$/.test(source.text);
+  const qualified = panel
+    ? said("recordFromPanel", { words, panel })
+    : through === THROUGH_THE_VOICE
+      ? said(stopped ? "recordFromVoice" : "recordFromVoiceStop", {
+          words,
+          spoken: saidPart("uiCallSpoken"),
+        })
+      : said(stopped ? "recordFromCommand" : "recordFromCommandStop", {
+          words,
+          command: INFINITARY_COMMAND,
+        });
+  return typeof words === "string" ? verbatim(englishOf(qualified)) : saidLine(qualified);
 }
 
 /**

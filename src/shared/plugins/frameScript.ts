@@ -827,7 +827,7 @@ ${FRAME_COPY_SCRIPT}  var pressed = { ends: [], x: 0, y: 0, mouse: false, drag: 
     var draft = target && target.closest ? target.closest("[data-inf-draft]") : null;
     if (draft) {
       event.preventDefault();
-      post({ type: "draft", text: draft.getAttribute("data-inf-draft") });
+      post({ type: "draft", text: draft.getAttribute("data-inf-draft"), starter: draft.getAttribute("data-welcome-starter") || undefined });
       return;
     }
     var log = target && target.closest ? target.closest("[data-inf-log]") : null;

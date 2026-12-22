@@ -1144,7 +1144,7 @@ import Observation
                         PhoneContract.crewGrouping, PhoneContract.crewGroupingNone, PhoneContract.automationSeveralTimes, PhoneContract.sentPictures,
                         PhoneContract.sentFiles, PhoneContract.planStepsInBody, PhoneContract.projectFileRules,
                         PhoneContract.integrationUseOn,
-                        PhoneContract.pastCardFiles, PhoneContract.crewmateTranscriptTails,
+                        PhoneContract.cardLabelFacts, PhoneContract.pastCardFiles, PhoneContract.crewmateTranscriptTails,
                         PhoneContract.homeMoveReachPhone,
                         PhoneContract.liveVoiceSources, PhoneContract.callVoiceMoves, PhoneContract.callVoiceHeldPresses]]
         if let epoch { hello["cursor"] = ["epoch": epoch, "seq": sequence] }

@@ -60,6 +60,7 @@ public enum PhoneContract {
     public static let crewmateTabFiles = "crewmate-tab-files"
     public static let crewmateTranscriptHeld = "crewmate-transcript-held"
     public static let crewmateTranscriptTails = "crewmate-transcript-tails"
+    public static let cardLabelFacts = "card-label-facts"
     public static let pastCardFiles = "past-card-files"
     public static let homeMoveReachPhone = "home-move-reach-phone"
     public static let connectionPort = 47623
@@ -469,13 +470,7 @@ public enum PhoneRecordWords {
 
 public enum PhonePastEnding {
     public static func words(_ ending: PhoneJSON) -> String {
-        let label = switch (ending["actionId"].text, ending["label"].text) {
-        case ("note-done"?, "Got it"?): PhoneMessages.`cardGotIt`()
-        case ("note-done"?, "Done"?): PhoneMessages.`cardAnswerDone`()
-        case ("signed-off"?, "Done"?): PhoneMessages.`cardAnswerDone`()
-        case (_, let saved?): saved
-        default: PhoneMessages.`pastEndingAnOption`()
-        }
+        let label = ending["label"].text ?? PhoneMessages.`pastEndingAnOption`()
         return switch (ending["how"].text ?? "unknown", ending["by"].text ?? "captain") {
         case ("chose", _) where ending["actionId"].text == "settled-by-reply": PhoneMessages.`pastEndingSettledByReply`()
         case ("chose", "firstmate"): PhoneMessages.`pastEndingFirstmateChose`(label: label)

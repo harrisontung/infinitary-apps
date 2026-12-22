@@ -139,7 +139,7 @@ public struct PhoneCard: Decodable, Identifiable, Sendable {
     /// `wordedCardText`; nil for a button that has none.
     public func label(of action: PhoneJSON) -> String? {
         if action["confirmDiscard"].flag { return PhoneMessages.cardMergeDiscard() }
-        return action["label"].text.map { PhoneWords.cardText($0, body: value["body"].text) }
+        return action["label"].text.map { Self.worded(PhoneWords.cardText($0, body: value["body"].text), action["labelSaid"]) }
     }
     /// A live note's one button, Done or Got it, and its rest words, in the phone's language from the facts the computer
     /// sent beside them, as the Mac's `wordedNoteDone`; the words as sent by a computer from before those facts. Nil on a
@@ -227,7 +227,7 @@ public struct PhoneCard: Decodable, Identifiable, Sendable {
         guard case .object(var ending) = value["ending"] else { return value["ending"] }
         if ending["by"] == .string("frame") { ending["by"] = .string(author == "crewmate" ? "crewmate" : "firstmate") }
         if let label = value["ending"]["label"].text {
-            ending["label"] = .string(PhoneWords.cardText(label, body: value["body"].text))
+            ending["label"] = .string(Self.worded(PhoneWords.cardText(label, body: value["body"].text), value["ending"]["labelSaid"]))
         }
         return .object(ending)
     }

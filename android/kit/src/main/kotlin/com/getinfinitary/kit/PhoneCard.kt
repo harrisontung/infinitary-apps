@@ -28,7 +28,7 @@ class PhoneCard private constructor(val value: JsonObject) {
      * `wordedCardText` and the iPhone's `label(of:)`; null for a button that has none.
      */
     fun label(action: JsonElement): String? = if (action["confirmDiscard"].flag) PhoneMessages.`cardMergeDiscard`()
-        else action["label"].text?.let { PhoneWords.cardText(it, body) }
+        else action["label"].text?.let { worded(PhoneWords.cardText(it, body), action["labelSaid"]) }
 
     /**
      * A live note's one button, Done or Got it, in the app's language from the fact the computer sent beside its label, as
@@ -95,7 +95,7 @@ class PhoneCard private constructor(val value: JsonObject) {
             val ending = value["ending"] as? JsonObject ?: return value["ending"]
             val words = ending.toMutableMap()
             if (ending["by"].text == "frame") words["by"] = JsonPrimitive(if (author == "crewmate") "crewmate" else "firstmate")
-            ending["label"].text?.let { words["label"] = JsonPrimitive(PhoneWords.cardText(it, body)) }
+            ending["label"].text?.let { words["label"] = JsonPrimitive(worded(PhoneWords.cardText(it, body), ending["labelSaid"])) }
             return JsonObject(words)
         }
 

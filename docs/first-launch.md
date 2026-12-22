@@ -134,6 +134,7 @@ While the gate is closed, `greetingState` is `"stage"`, no captain message has b
   - **Find something out** drafts “Find out ” in the message box.
 - Under the four starters, behind a thin `--line-1` divider, sits the quieter `kunchenguid/firstmate` line from INF-9450: “Used kunchenguid/firstmate in a terminal before?” with **Move my projects over** (`startFirstmateMove`, `src/renderer/src/settings/firstmateMove.ts`), which opens the folder picker on the first mate's computer and drafts “Move my projects over from the kunchenguid/firstmate folder at `<path>`” (or the words alone in a view or on iPhone/iPad).
 
+The saved welcome card draws the folder and migration starters with `data-welcome-starter`; only a welcome body can route that typed draft to the picker.
 Every starter press drafts through `beginDraft`, sends nothing, and is refused while the message box is held (`mainMessageRefusal`).
 Focus stays in the message box; Tab reaches each starter and Enter or Space activates it.
 The greeting fits the smallest window without clipping or overlapping the message box, and leaves immediately at the first accepted message (`markFirstTurn` / `noteCaptainTurn`).

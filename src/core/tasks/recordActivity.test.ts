@@ -9,6 +9,7 @@ import { type TaskActivityLine, type TaskEventView, taskEventKindSchema } from "
 import { CAPTAIN_COMMAND, THROUGH_THE_COMMAND, THROUGH_THE_VOICE } from "@shared/through";
 import { describe, expect, it } from "vitest";
 import { CREWMATE_TAB_STEER_LEAD } from "../orchestrator/captainWakes";
+import { crewmateRenewedNote } from "../orchestrator/crewSession";
 import { renderWake, replyWordsSpan, type TypedWake } from "../orchestrator/wakes";
 import {
   ACTIVITY_PLACES,
@@ -559,138 +560,209 @@ describe("the record's own event lines in the window's language", () => {
       return inLanguage("fr", () => wordedLine(row));
     });
 
-  it("words the task's creation, starts, a model move, replies and its pull request", () => {
-    const tab: TypedWake = {
-      facts: { kind: "crewmate-tab-line", words: "Check the Linux build too." },
-    };
-    const reply: TypedWake = {
-      facts: {
-        kind: "thread-reply",
-        card: { id: "card-7", title: "Keep the queue flush or the retry?" },
-        words: "Which one is faster?",
-      },
-    };
-    const page = "https://github.com/o/r/pull/612";
-    const rows = condenseActivity(
-      [
-        event("created", 'created "Check the practice release on both computers"', {
-          key: "INF-12",
-          kind: "work",
-          status: "queued",
-        }),
-        event("dispatched", "crewmate 12 started on anthropic/claude-opus-5-5", {
-          assignee: "crewmate 12",
-          model: "anthropic/claude-opus-5-5",
-        }),
-        event("dispatched", "started", {}),
-        event(
-          "steered",
-          renderWake(tab),
-          { via: CREWMATE_TAB_VIA, cardId: null, words: replyWordsSpan(tab) },
-          "captain",
-        ),
-        event("note", "Moved from Opus 5.5 to Sonnet 5.5", {
-          servedModel: "anthropic/claude-sonnet-5-5",
-          from: "anthropic/claude-opus-5-5",
-        }),
-        event(
-          "steered",
-          renderWake(reply),
-          { via: "thread", cardId: "card-7", words: replyWordsSpan(reply) },
-          "captain",
-        ),
-        event(
-          "replied",
-          "The flush is faster by a minute on the Mac.",
-          { cardId: "card-7" },
-          "crewmate",
-        ),
-        event("replied", "Merge the flush first.", {}, "firstmate"),
-        event("pr_opened", `PR #612 ${page}`, { prNumber: 612, changeLabel: "#612", prUrl: page }),
-        event("merged", `Merged #612 on GitHub. ${page}`, { status: "done", reason: "merged" }),
-      ],
-      named,
-      {
-        cardTitle: (cardId) =>
-          cardId === "card-7" ? "Keep the queue flush or the retry?" : undefined,
-      },
+  // Saved-line contract: walk the published kinds, including a note from the real restart writer.
+  it("keeps every event kind factual, verbatim or evidence, and words each producer in the reader's language", () => {
+    const line = crewmateRenewedNote({ from: "old", changed: ["instructions"] });
+    expect(line).toEqual({
+      text: "It moved to a new conversation, because the global instructions and skills its earlier one started with changed. The earlier one is kept.",
+      said: { m: "taskRecordRenewedPersonal" },
+    });
+    expect(inLanguage("de", () => wordedLine(line))).toBe(
+      "Sie läuft in einem neuen Gespräch weiter, weil sich die globalen Anweisungen und Skills geändert haben, mit denen das frühere begann. Das frühere bleibt erhalten.",
     );
-    expect(french(rows)).toEqual([
-      `Tâche créée${NBSP}: «${NBSP}Check the practice release on both computers${NBSP}»`,
-      "crewmate 12 a démarré avec Claude Opus 5.5.",
-      "Un équipier a démarré.",
-      `Vous avez dit à l’équipier${NBSP}: Check the Linux build too.`,
-      "Passage de Claude Opus 5.5 à Claude Sonnet 5.5.",
-      `Vous avez répondu sous «${NBSP}Keep the queue flush or the retry?${NBSP}»${NBSP}: Which one is faster?`,
-      `L’équipier a répondu sous «${NBSP}Keep the queue flush or the retry?${NBSP}»${NBSP}: The flush is faster by a minute on the Mac.`,
-      `Le second a répondu sous une carte${NBSP}: Merge the flush first.`,
-      "Demande de tirage #612 ouverte.",
-      "Demande de tirage #612 fusionnée.",
-    ]);
-  });
-
-  it("words a close before start the captain made through the command, the command named after it", () => {
-    const rows = condenseActivity(
-      [
-        event(
-          "status",
-          "dropped - No longer wanted",
-          {
-            status: "dropped",
-            reason: "cancelled",
-            [DROP_BEFORE_START]: true,
-            through: THROUGH_THE_COMMAND,
-          },
-          "captain",
-        ),
+    const fixtures: Record<
+      TaskEventView["kind"],
+      [string, string | null, Record<string, unknown>?]
+    > = {
+      created: ['created "Check the practice release"', "recordCreated"],
+      ask: ["Check the practice release", null],
+      answered: ["Use the full checklist.", null],
+      briefed: ["Check both computers.", null],
+      dispatched: ["started", "recordStartedCrewmate"],
+      steered: [
+        "Check Linux too.",
+        "recordToldCrewmate",
+        { via: CREWMATE_TAB_VIA, words: { from: 0, to: "Check Linux too.".length } },
       ],
-      named,
-    );
-    expect(rows.map((row) => row.text)).toEqual([
-      `${DROPPED_BEFORE_START_ACTIVITY} From ${CAPTAIN_COMMAND}.`,
-    ]);
-    expect(french(rows)).toEqual([
-      `Vous avez fermé cette tâche avant son démarrage. Depuis ${CAPTAIN_COMMAND}.`,
-    ]);
-  });
-
-  it("words a reply a call's voice made under a card, the call named after it", () => {
-    const spoken = (words: string) => {
+      progress: ["Checked the Linux build.", null],
+      report: ["Both builds passed.", null],
+      failed: ["Build failed.", null],
+      card_raised: ["Which build should ship?", null],
+      card_resolved: ["Use the unsigned build", null],
+      status: [
+        "dropped - No longer wanted",
+        "recordClosedBeforeStart",
+        { status: "dropped", [DROP_BEFORE_START]: true },
+      ],
+      linked: ["Waits on INF-12", null],
+      unlinked: ["No longer waits on INF-12", null],
+      moved: ["Moved to the Mac", null],
+      pr_opened: ["PR #612", "recordOpenedPullRequest", { prNumber: 612, changeLabel: "#612" }],
+      ci: ["Checks passed.", "recordChecksPassed", { ci: "green" }],
+      landed: ["Merged #612", null],
+      merged: ["Merged #612", "recordMergedPullRequest", { prNumber: 612, changeLabel: "#612" }],
+      triaged: ["Ready to start.", null],
+      note: [line.text, "taskRecordRenewedPersonal", { said: line.said }],
+      compacted: ["Summarized the conversation.", null],
+      interrupted: ["Stopped the build.", null],
+      decided: ["Use the signed build.", null],
+      escalated: ["The build needs a choice.", null],
+      review: ["No findings.", null],
+      cap_reset: ["The allowance reset.", null],
+      replied: ["Both passed.", "recordCrewmateRepliedUntitled"],
+    };
+    for (const kind of taskEventKindSchema.options) {
+      const [text, message, data] = fixtures[kind];
+      const lines = condenseActivity(
+        [event(kind, text, data, kind === "status" || kind === "steered" ? "captain" : "crewmate")],
+        named,
+      );
+      if (kind === "briefed" || kind === "decided") {
+        expect(lines, kind).toEqual([]);
+        continue;
+      }
+      expect(lines, kind).toHaveLength(1);
+      const [row] = lines;
+      expect(row?.said?.m ?? null, kind).toBe(message);
+      if (row?.said) expect(englishOf(row.said), kind).toBe(row.text);
+      else expect(row?.text, kind).toBe(text);
+      if (kind === "ci") expect(row?.text).toBe("The checks passed.");
+    }
+    {
+      const tab: TypedWake = {
+        facts: { kind: "crewmate-tab-line", words: "Check the Linux build too." },
+      };
       const reply: TypedWake = {
         facts: {
           kind: "thread-reply",
           card: { id: "card-7", title: "Keep the queue flush or the retry?" },
-          words,
+          words: "Which one is faster?",
         },
       };
-      return event(
-        "steered",
-        renderWake(reply),
+      const page = "https://github.com/o/r/pull/612";
+      const rows = condenseActivity(
+        [
+          event("created", 'created "Check the practice release on both computers"', {
+            key: "INF-12",
+            kind: "work",
+            status: "queued",
+          }),
+          event("dispatched", "crewmate 12 started on anthropic/claude-opus-5-5", {
+            assignee: "crewmate 12",
+            model: "anthropic/claude-opus-5-5",
+          }),
+          event("dispatched", "started", {}),
+          event(
+            "steered",
+            renderWake(tab),
+            { via: CREWMATE_TAB_VIA, cardId: null, words: replyWordsSpan(tab) },
+            "captain",
+          ),
+          event("note", "Moved from Opus 5.5 to Sonnet 5.5", {
+            servedModel: "anthropic/claude-sonnet-5-5",
+            from: "anthropic/claude-opus-5-5",
+          }),
+          event(
+            "steered",
+            renderWake(reply),
+            { via: "thread", cardId: "card-7", words: replyWordsSpan(reply) },
+            "captain",
+          ),
+          event(
+            "replied",
+            "The flush is faster by a minute on the Mac.",
+            { cardId: "card-7" },
+            "crewmate",
+          ),
+          event("replied", "Merge the flush first.", {}, "firstmate"),
+          event("pr_opened", `PR #612 ${page}`, {
+            prNumber: 612,
+            changeLabel: "#612",
+            prUrl: page,
+          }),
+          event("merged", `Merged #612 on GitHub. ${page}`, { status: "done", reason: "merged" }),
+        ],
+        named,
         {
-          via: "thread",
-          cardId: "card-7",
-          words: replyWordsSpan(reply),
-          through: THROUGH_THE_VOICE,
+          cardTitle: (cardId) =>
+            cardId === "card-7" ? "Keep the queue flush or the retry?" : undefined,
         },
-        "captain",
       );
-    };
-    const rows = condenseActivity(
-      [spoken("Which one is faster?"), spoken("Merge the flush first")],
-      named,
-      {
-        cardTitle: (cardId) =>
-          cardId === "card-7" ? "Keep the queue flush or the retry?" : undefined,
-      },
-    );
-    expect(rows.map((row) => row.text)).toEqual([
-      'You replied under "Keep the queue flush or the retry?": Which one is faster? Said on a call.',
-      'You replied under "Keep the queue flush or the retry?": Merge the flush first. Said on a call.',
-    ]);
-    expect(french(rows)).toEqual([
-      `Vous avez répondu sous «${NBSP}Keep the queue flush or the retry?${NBSP}»${NBSP}: Which one is faster? Dit pendant un appel.`,
-      `Vous avez répondu sous «${NBSP}Keep the queue flush or the retry?${NBSP}»${NBSP}: Merge the flush first. Dit pendant un appel.`,
-    ]);
+      expect(french(rows)).toEqual([
+        `Tâche créée${NBSP}: «${NBSP}Check the practice release on both computers${NBSP}»`,
+        "crewmate 12 a démarré avec Claude Opus 5.5.",
+        "Un équipier a démarré.",
+        `Vous avez dit à l’équipier${NBSP}: Check the Linux build too.`,
+        "Passage de Claude Opus 5.5 à Claude Sonnet 5.5.",
+        `Vous avez répondu sous «${NBSP}Keep the queue flush or the retry?${NBSP}»${NBSP}: Which one is faster?`,
+        `L’équipier a répondu sous «${NBSP}Keep the queue flush or the retry?${NBSP}»${NBSP}: The flush is faster by a minute on the Mac.`,
+        `Le second a répondu sous une carte${NBSP}: Merge the flush first.`,
+        "Demande de tirage #612 ouverte.",
+        "Demande de tirage #612 fusionnée.",
+      ]);
+    }
+    {
+      const rows = condenseActivity(
+        [
+          event(
+            "status",
+            "dropped - No longer wanted",
+            {
+              status: "dropped",
+              reason: "cancelled",
+              [DROP_BEFORE_START]: true,
+              through: THROUGH_THE_COMMAND,
+            },
+            "captain",
+          ),
+        ],
+        named,
+      );
+      expect(rows.map((row) => row.text)).toEqual([
+        `${DROPPED_BEFORE_START_ACTIVITY} From ${CAPTAIN_COMMAND}.`,
+      ]);
+      expect(french(rows)).toEqual([
+        `Vous avez fermé cette tâche avant son démarrage. Depuis ${CAPTAIN_COMMAND}.`,
+      ]);
+    }
+    {
+      const spoken = (words: string) => {
+        const reply: TypedWake = {
+          facts: {
+            kind: "thread-reply",
+            card: { id: "card-7", title: "Keep the queue flush or the retry?" },
+            words,
+          },
+        };
+        return event(
+          "steered",
+          renderWake(reply),
+          {
+            via: "thread",
+            cardId: "card-7",
+            words: replyWordsSpan(reply),
+            through: THROUGH_THE_VOICE,
+          },
+          "captain",
+        );
+      };
+      const rows = condenseActivity(
+        [spoken("Which one is faster?"), spoken("Merge the flush first")],
+        named,
+        {
+          cardTitle: (cardId) =>
+            cardId === "card-7" ? "Keep the queue flush or the retry?" : undefined,
+        },
+      );
+      expect(rows.map((row) => row.text)).toEqual([
+        'You replied under "Keep the queue flush or the retry?": Which one is faster? Said on a call.',
+        'You replied under "Keep the queue flush or the retry?": Merge the flush first. Said on a call.',
+      ]);
+      expect(french(rows)).toEqual([
+        `Vous avez répondu sous «${NBSP}Keep the queue flush or the retry?${NBSP}»${NBSP}: Which one is faster? Dit pendant un appel.`,
+        `Vous avez répondu sous «${NBSP}Keep the queue flush or the retry?${NBSP}»${NBSP}: Merge the flush first. Dit pendant un appel.`,
+      ]);
+    }
   });
 
   // INF-15287: the checks lines read in the window's language too, a

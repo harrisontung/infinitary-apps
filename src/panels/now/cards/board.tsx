@@ -10,7 +10,7 @@ import type {
 } from "@infinitary/contracts";
 import {
   Button,
-  DROP_TASK_LABEL,
+  DROP_WORDS,
   focusWithRing,
   KeyCap,
   nowGroupOf,
@@ -1612,7 +1612,7 @@ export default function TaskBoardCard({
         </button>
         {dragging && (
           <div className="fm-board-tray" data-board-drop-tray="" {...dropProps("drop")}>
-            {DROP_TASK_LABEL}
+            {DROP_WORDS.task}
           </div>
         )}
         {/* The tiles' keys; By tag draws no tiles, and its rows open with Enter alone. */}

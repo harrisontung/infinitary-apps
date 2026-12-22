@@ -1,7 +1,7 @@
 import type { AttachmentRef } from "@shared/attachments";
 import { cardAnswerLines } from "@shared/cardAnswerLines";
 import { ANYTHING_ELSE_MAX_CHARS, withAnythingElse } from "@shared/cardAnswers";
-import { ANSWER_DONE_LABEL, SIGNED_OFF_ACTION_ID } from "@shared/cardLeave";
+import { ANSWER_DONE, buttonLabel, SIGNED_OFF_ACTION_ID } from "@shared/cardLeave";
 import type { CardNote } from "@shared/cardNotes";
 import { cardPlaceWords, shownToCaptain } from "@shared/cardPlace";
 import {
@@ -368,7 +368,10 @@ export class CardThreads {
     const card = this.stack.cards.get(id);
     if (!card) return false;
     return this.stack.resolve(
-      { ...card, actions: [{ id: SIGNED_OFF_ACTION_ID, label: ANSWER_DONE_LABEL }] },
+      {
+        ...card,
+        actions: [{ id: SIGNED_OFF_ACTION_ID, ...buttonLabel(ANSWER_DONE) }],
+      },
       SIGNED_OFF_ACTION_ID,
       SIGNED_OFF_ACTION_ID,
       undefined,

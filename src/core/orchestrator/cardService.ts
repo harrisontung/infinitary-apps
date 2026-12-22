@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { appDeclineOf, withAppDecline } from "@shared/cardDecline";
 import {
+  ANSWER_DONE,
   ANSWER_DONE_ACTION_ID,
   ANSWER_DONE_LABEL,
+  buttonLabel,
   cardCornerOf,
+  GOT_IT,
   NOTE_DONE_ACTION_ID,
-  NOTE_GOT_IT_LABEL,
   noteDoneOf,
 } from "@shared/cardLeave";
 import type { CardPlace, CardPlaces } from "@shared/cardPlace";
@@ -30,7 +32,7 @@ import {
   onStage,
   type PastCard,
 } from "@shared/cards";
-import { said } from "@shared/i18n/said";
+import { type SaidPart, said } from "@shared/i18n/said";
 import { unknownCloseCardRefusal } from "@shared/refusalList";
 import { SPENT_START_CARD_PREFIX } from "@shared/spentStartAnswer";
 import { shortTaskTitle } from "@shared/taskTitle";
@@ -488,7 +490,7 @@ export class CardService {
       this.finishAnswer(card.taskId, submission);
       return "done";
     }
-    this.readNote(card, NOTE_GOT_IT_LABEL, submission, true);
+    this.readNote(card, GOT_IT, submission, true);
     return "got-it";
   }
 
@@ -497,11 +499,16 @@ export class CardService {
    * captain pressed. Only an ordinary read acknowledges its message; a marked
    * saved answer's acknowledgement belongs to its Done.
    */
-  private readNote(card: Card, label: string, submission: unknown, acknowledge: boolean): void {
+  private readNote(
+    card: Card,
+    labelSaid: SaidPart,
+    submission: unknown,
+    acknowledge: boolean,
+  ): void {
     this.host.cardStore.transaction(() => {
       this.host.cardStore.resolve(card.id, "close");
       this.evidence.noteAction(
-        { ...card, actions: [{ id: NOTE_DONE_ACTION_ID, label }] },
+        { ...card, actions: [{ id: NOTE_DONE_ACTION_ID, ...buttonLabel(labelSaid) }] },
         NOTE_DONE_ACTION_ID,
         { closes: true, by: "captain", evidence: { source: "chrome", submission } },
       );
@@ -515,7 +522,7 @@ export class CardService {
   finishAnswer(taskId: string, submission?: unknown): boolean {
     const card = this.answerNoteForTask(taskId);
     if (!card) return false;
-    if (this.cards.has(card.id)) this.readNote(card, ANSWER_DONE_LABEL, submission, false);
+    if (this.cards.has(card.id)) this.readNote(card, ANSWER_DONE, submission, false);
     this.host.captainResponded?.(card, "close");
     return this.resolutions.record(
       card,

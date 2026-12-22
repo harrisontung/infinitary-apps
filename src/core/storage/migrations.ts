@@ -1761,4 +1761,15 @@ export const MIGRATIONS: readonly Migration[] = [
   // older version reads past it. Dropping the column reverses it.
   (db) => addColumn(db, "repos", "forge_account", "TEXT"),
   MERGE_RECEIPTS,
+  // Only synthetic presses have no matching offered action. An author can reuse
+  // these ids and labels, so a real offered button must keep its own words.
+  `UPDATE card_observations AS press
+   SET payload_json = json_set(payload_json, '$.labelSaid', json_object('m',
+     CASE json_extract(payload_json, '$.label') WHEN 'Got it' THEN 'cardGotIt' ELSE 'cardAnswerDone' END))
+   WHERE kind = 'action' AND json_valid(payload_json) AND json_extract(payload_json, '$.closes') = 1
+     AND json_extract(payload_json, '$.labelSaid') IS NULL
+     AND (json_extract(payload_json, '$.actionId'), json_extract(payload_json, '$.label'))
+       IN (('note-done', 'Got it'), ('note-done', 'Done'), ('signed-off', 'Done'))
+     AND NOT EXISTS (SELECT 1 FROM card_observations AS offer, json_each(CASE WHEN json_valid(offer.payload_json) THEN offer.payload_json END, '$.actions') AS button
+       WHERE offer.id = press.offer_id AND json_extract(button.value, '$.id') = json_extract(press.payload_json, '$.actionId'))`,
 ];

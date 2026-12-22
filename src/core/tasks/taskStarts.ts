@@ -4,7 +4,7 @@ import type { TASK_CARD_VIA } from "@shared/provenance";
 import type { Reasoning } from "@shared/reasoning";
 import {
   DROP_BEFORE_START,
-  DROP_REVIEW_STALE,
+  DROP_WORDS,
   dropIneligibleRefusal,
   dropMissingRefusal,
   dropReviewKeys,
@@ -217,7 +217,7 @@ export class TaskStarts {
       }
       const effects = this.tasks.dropEffects(id);
       if (!sameDropReview(dropReviewKeys(effects), input.review)) {
-        return { ok: false, text: DROP_REVIEW_STALE };
+        return { ok: false, text: DROP_WORDS.stale };
       }
       this.tasks.close(id, {
         status: "dropped",

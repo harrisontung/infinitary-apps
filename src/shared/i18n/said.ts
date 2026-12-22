@@ -201,7 +201,20 @@ export function englishOf(fact: Said): string {
   return inLanguage(SOURCE_LANGUAGE, () => wordSaid(fact)) ?? "";
 }
 
-export function saidLine(fact: Said): { text: string; said: Said } {
+export type SaidLine = { text: string; said: Said };
+export type VerbatimLine = { text: string; said: undefined };
+export type ReaderLine = SaidLine | VerbatimLine;
+
+export function verbatim(text: string): VerbatimLine {
+  return { text, said: undefined };
+}
+
+/** Keep a newer writer's words if this catalog cannot reconstruct them. */
+export function retainedLine(text: string, fact: Said | undefined): ReaderLine {
+  return fact ? { text: englishOf(fact) || text, said: fact } : verbatim(text);
+}
+
+export function saidLine(fact: Said): SaidLine {
   return { text: englishOf(fact), said: fact };
 }
 
@@ -337,7 +350,11 @@ export function cardTextSaid(text: string, body: string | undefined): Said | und
  * body carries the fact it was saved from (`cardTextSaid`); otherwise, or
  * when this catalog cannot word that fact, the words as saved.
  */
-export function wordedCardText(text: string, body: string | undefined): string {
-  const said = cardTextSaid(text, body);
+export function wordedCardText(
+  text: string,
+  body: string | undefined,
+  labelSaid?: SaidPart,
+): string {
+  const said = labelSaid ?? cardTextSaid(text, body);
   return said ? wordedLine({ text, said }) : text;
 }

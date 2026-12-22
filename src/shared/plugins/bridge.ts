@@ -489,6 +489,7 @@ export const frameMessageSchema = z.discriminatedUnion("type", [
   z.object({
     fm: fmMarker,
     type: z.literal("draft"),
+    starter: z.enum(["folder", "firstmate"]).optional(),
     document: z.string(),
     text: z
       .string()

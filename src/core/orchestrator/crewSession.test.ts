@@ -3,9 +3,8 @@ import { writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
-import { inLanguage, setCurrentLanguage } from "@shared/i18n/current";
+import { setCurrentLanguage } from "@shared/i18n/current";
 import { SOURCE_LANGUAGE } from "@shared/i18n/languages";
-import { wordedLine } from "@shared/i18n/said";
 import { expect, it } from "vitest";
 import { WebSocketServer } from "ws";
 import {
@@ -326,17 +325,6 @@ it("names an update only when the builds differ, and otherwise what moved", () =
     undefined,
   ];
   for (const parts of unclaimed) expect(why(parts)).not.toContain("updated");
-});
-
-it("words the Activity line for changed global instructions and skills like the other restarts", () => {
-  const line = crewmateRenewedNote({ from: "old", changed: ["instructions"] });
-  expect(line).toEqual({
-    text: "It moved to a new conversation, because the global instructions and skills its earlier one started with changed. The earlier one is kept.",
-    said: { m: "taskRecordRenewedPersonal" },
-  });
-  expect(inLanguage("de", () => wordedLine(line))).toBe(
-    "Sie läuft in einem neuen Gespräch weiter, weil sich die globalen Anweisungen und Skills geändert haben, mit denen das frühere begann. Das frühere bleibt erhalten.",
-  );
 });
 
 // A user's report: GPT-6.x Sol crew sessions summarized near 483,600 tokens,
