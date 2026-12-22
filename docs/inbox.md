@@ -79,6 +79,7 @@ A task lane has nowhere else to go, exactly as the first mate's lane has none.
   A development or end-to-end run may shorten that grace with `INFINITARY_INBOX_GRACE_MS`, so a journey that quits mid-turn sees its redelivery without waiting 90 s; a packaged build always uses `INBOX_GRACE_MS`.
   The sweep that delivers it runs on the app's tick, which such a run shortens too (`INFINITARY_TICK_PERIOD_MS`, `docs/architecture.md` "One clock").
 - Wakes to the first mate, per outage: one at its first failure, one if it is still failing fifteen minutes in (the captain: "'30 minute still down' is too late. can we make it 15?"), and one when an attempt succeeds after two or more failures.
+  A failure to reach the provider at all is told once for its computer instead ("A computer that cannot reach the provider" below).
   The still-down wake is once per outage even across a restart (its once-identity, "The wake envelope" below).
   A lane whose model has answered since its last failure is not still down, though its outage ends only when that turn does: a retry that is working now, such as one a computer that runs work took up again after it quit, sends no still-down wake (`IdleLadder.checkStillDown` reads the runtime's `answeredAt` against its `failedAt`).
   Each failure is still its own line on the task's timeline, and identical repeats keep deduping as they always have.
@@ -146,6 +147,21 @@ The host does not judge which kind a refusal is: it compares the account that se
 - A turn on the account that goes through ends it, so a later refusal there is heard again.
 - A model's typed refusal of a conversation (its safety filter, "Stuck at its provider" above) belongs to that conversation, never to the account, so it never counts here: each task that meets one is told as its own.
 - The record is in memory: after a restart the next such refusal is told once more.
+
+## A computer that cannot reach the provider
+
+The captain's "Start a task now to build it" on the session audit's third finding: one night's lost network sent the first mate about 250 wakes, one for each crewmate's failure, still-down and recovery.
+A computer that loses its network fails every crewmate's turn there the same way, so the host tells it once per computer (`ComputerOutages`, `src/core/orchestrator/computerOutages.ts`), keyed by the computer the task runs on and the failure's class, both facts it holds.
+The class is a failure to reach the provider at all, read from the failure's words (`isConnectionFailure`, the "could not reach the provider" line of `plainProblem`): no name lookup, no connection or a connection dropped, such as the Claude client's "Can't reach the API server" (ENOTFOUND) and Pi's "fetch failed".
+A sign-in failure, a cut-off, the context limit and a conversation too long keep their own ways back.
+
+- The first such failure on a computer wakes the first mate as before (`outage-failed`, or `turn-failed` for a turn with no guidance), with `sameComputer`: the computer, named when it is a computer that runs work, and the other open tasks on it.
+  Its words say a failure to reach the provider there wakes nobody until a turn there goes through, and that the first one that does wakes it once.
+- A later such failure there wakes nobody, whichever task meets it, and its failure still lands on that task's timeline; the lanes keep the honest retry.
+  Only the lane the first wake named says it is still down (`IdleLadder.checkStillDown`).
+- The first turn on the computer that goes through ends the outage and wakes the first mate once (`connection-back`), naming the other tasks that failed during it: those with guidance kept are due at once and go on (`InboxStore.retryNow`), and those whose failed turn carried no guidance are named as ones nothing goes out to by itself.
+  Their own lanes' recoveries that follow wake nobody (`IdleLadder.endOutage`'s `spokenFor`), and each still says on its timeline that it answers again.
+- The record is in memory: after a restart the next such failure is told once more, and a recovery the lost record spoke for is told on its own.
 
 ## A refusal in a crewmate's report
 

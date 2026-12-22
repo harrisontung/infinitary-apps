@@ -966,6 +966,25 @@ export class InboxStore {
   }
 
   /**
+   * The provider answered on the lane's computer, though not on this lane
+   * yet (docs/inbox.md, "A computer that cannot reach the provider"): every
+   * row still backing off is due now. Its failures stay, so the lane's own
+   * turn that goes through still ends its outage and says so on its
+   * timeline. A lane stuck or held stays as it is.
+   */
+  retryNow(recipient: string): void {
+    const changed = this.db
+      .prepare(
+        // i18n-exempt: SQL, never shown
+        `UPDATE inbox SET next_attempt_at = NULL
+         WHERE recipient = ? AND failures > 0 AND next_attempt_at IS NOT NULL
+           AND delivered_at IS NULL AND escalated_at IS NULL AND stuck_at IS NULL`,
+      )
+      .run(recipient).changes;
+    if (changed > 0) this.changed();
+  }
+
+  /**
    * The lane's task moved to another provider (INF-849): what waits on it
    * is due now, with the attempts and failures the provider it left spent
    * given back, so the new provider gets the whole budget, and a lane stuck

@@ -21,6 +21,7 @@ import {
   refusedReviewStart,
   type UnstartedReview,
 } from "./carefulReview";
+import { ComputerOutages } from "./computerOutages";
 import type { TaskRuntime } from "./crewRuntime";
 import type { HeldMergeFact } from "./heldMergeWake";
 import { crewHoldWays, idleStallWays } from "./holds";
@@ -280,6 +281,9 @@ export class IdleLadder {
   private readonly nextMove: NextMove;
 
   private readonly accountHolds: AccountHolds;
+
+  /** One wake per computer for a lost connection to the provider; the turns record it, the ladder reads it. */
+  readonly computerOutages = new ComputerOutages();
 
   /** The idle clocks the pass under way starts, written together as it ends (`reconcileIdle`). */
   private clocksToStart: string[] | undefined;
@@ -1029,6 +1033,8 @@ export class IdleLadder {
       return;
     // A lane stuck at its provider was told once, with its ways out.
     if (this.host.inbox.stuck(record.id)) return;
+    // A lane waiting on its computer's lost connection: another task's wake speaks for it.
+    if (this.computerOutages.quiet(record.id)) return;
     const outage = this.host.inbox.outage(record.id);
     if (outage.failures === 0 || outage.since === null) return;
     if (now - outage.since < STILL_DOWN_MS) return;
@@ -1054,12 +1060,14 @@ export class IdleLadder {
   /**
    * The provider answered on a lane that was failing: every row still
    * backing off is due now, and after two or more failures the Firstmate
-   * hears that it recovered.
+   * hears that it recovered - unless `spokenFor`, when its computer's
+   * connection-back wake already named it.
    */
   endOutage(
     task: { id: string; title: string; crewmate: string },
     failures: number,
     since: number | null = null,
+    spokenFor = false,
   ): void {
     this.host.inbox.endOutage(task.id);
     if (since !== null)
@@ -1068,7 +1076,7 @@ export class IdleLadder {
         feed: true,
         data: { feedLine: true, feedOnce: providerOutageFold(since) },
       });
-    if (failures < 2) return;
+    if (failures < 2 || spokenFor) return;
     this.host.notifyOp(recoveredWake(task, failures), "agent", task.id);
   }
 

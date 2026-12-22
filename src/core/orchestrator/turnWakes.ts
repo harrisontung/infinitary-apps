@@ -11,7 +11,13 @@ import type { RepetitionNotice, RepetitionOutcome } from "@shared/toolCompletion
 import { updateResumedWords } from "@shared/updateWords";
 import { seatTool } from "../axi/appToolWords";
 import { type CrewmateRestart, crewmateRestartText } from "./crewSession";
-import { keptReportWords, sameAccountWords, serverReasonWords } from "./outageWakes";
+import {
+  keptReportWords,
+  type SameComputer,
+  sameAccountWords,
+  sameComputerWords,
+  serverReasonWords,
+} from "./outageWakes";
 import type { RestartStanding } from "./restartStanding";
 import type { GuidanceUnfit, KindWords, TypedWake, WakeTask } from "./wakes";
 
@@ -51,6 +57,8 @@ export type TurnFacts =
       keptReport?: string;
       /** For a provider refusal: the other open tasks on the same account (`sameAccountWords`). */
       sameAccount?: WakeTask[];
+      /** For a lost connection: the computer and its other open tasks (`sameComputerWords`). */
+      sameComputer?: SameComputer;
       /**
        * Its conversation is over the model's context limit even after one
        * fresh start (`TaskRuntime.contextSpent`), named by the task's key
@@ -355,7 +363,7 @@ export const TURN_WORDS: KindWords<TurnFacts> = {
   "repair-returned": (facts) => repairReturnedText(facts),
   // i18n-exempt: a wake served to the first mate, not shown to a person
   "turn-failed": (facts) =>
-    `[fm-op] ${facts.crewmate}'s turn on task ${facts.task.id} "${facts.task.title}" failed: ${facts.error}.${serverReasonWords(facts.serverReason)}${keptReportWords(facts.keptReport)}${sameAccountWords(facts.sameAccount)}${facts.conversationFull ? ` Its conversation is over the model's context limit, so it has to be replaced: whatever wakes it next, such as ${seatTool("steer_crewmate")}, starts it in a new conversation from its brief; ${seatTool("update_task")} task ${facts.conversationFull} unstick restart starts one now.` : " The crewmate is still steerable; you can retry, steer, or interrupt it."}`,
+    `[fm-op] ${facts.crewmate}'s turn on task ${facts.task.id} "${facts.task.title}" failed: ${facts.error}.${serverReasonWords(facts.serverReason)}${keptReportWords(facts.keptReport)}${sameAccountWords(facts.sameAccount)}${sameComputerWords(facts.sameComputer)}${facts.conversationFull ? ` Its conversation is over the model's context limit, so it has to be replaced: whatever wakes it next, such as ${seatTool("steer_crewmate")}, starts it in a new conversation from its brief; ${seatTool("update_task")} task ${facts.conversationFull} unstick restart starts one now.` : " The crewmate is still steerable; you can retry, steer, or interrupt it."}`,
   "commit-failed": (facts) =>
     `[fm-op] the host could not commit the personal workspace at the end of ${facts.crewmate}'s turn on task ${facts.task.id} "${facts.task.title}", so the task stays open and cannot close as finished. What it changed is saved in the workspace but not committed. Its crewmate's next report tries the commit again: steer it to look into the error and report again, or tell the captain. The error: ${facts.error}`,
   "task-failed": (facts) =>

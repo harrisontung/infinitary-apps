@@ -259,13 +259,7 @@ const RULES: readonly Rule[] = [
       ) || isMessageTooBig(error),
     line: CONVERSATION_FULL_LINE,
   },
-  {
-    test: (error) =>
-      /\b(?:ECONNREFUSED|ECONNRESET|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH)\b|\bconnection error\b|\bfetch failed\b|\bsocket hang up\b|\bnetwork error\b/i.test(
-        error,
-      ),
-    line: "could not reach the provider - try again",
-  },
+  { test: isConnectionFailure, line: "could not reach the provider - try again" },
   {
     test: (error) =>
       /^\s*5\d\d\b|\(5\d\d\)|\b(?:status(?:\s+code)?|code|upstream)["']?\s*[:=]?\s*["']?5\d\d\b|\boverloaded\b|\binternal server error\b|\bservice unavailable\b|\bbad gateway\b/i.test(
@@ -282,6 +276,20 @@ const RULES: readonly Rule[] = [
     line: "it was stopped before it finished",
   },
 ];
+
+/**
+ * A failure to reach the provider at all - no name lookup, no connection,
+ * a connection dropped - rather than an answer it gave: what a computer
+ * that lost its network meets on every turn (docs/inbox.md, "A computer
+ * that cannot reach the provider"). Read from the words both clients
+ * write, such as "API Error: Can't reach the API server — check your
+ * internet or DNS (ENOTFOUND)" and "fetch failed: Connect Timeout Error".
+ */
+export function isConnectionFailure(error: string): boolean {
+  return /\b(?:ECONNREFUSED|ECONNRESET|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH)\b|\bconnection error\b|\bfetch failed\b|\bsocket hang up\b|\bnetwork error\b/i.test(
+    error,
+  );
+}
 
 /**
  * The fold a provider outage's feed lines share (`data.feedOnce`): one

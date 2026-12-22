@@ -6,6 +6,7 @@ import { isRepairAssessment } from "@shared/checkRepair";
 import { reportSummary } from "@shared/feed";
 import { englishOf, said, saidLine } from "@shared/i18n/said";
 import {
+  isConnectionFailure,
   isProviderRefusal,
   refusalWords,
   type TypedFailure,
@@ -44,7 +45,7 @@ import { HeldWords } from "./heldWords";
 import { JOB_BOUND_MS } from "./idleLadder";
 import { type BriefPart, briefText } from "./intentBrief";
 import { checkBackAsk, checkBackAskOnce } from "./jobWakes";
-import { outageFailedWake } from "./outageWakes";
+import { connectionBackWake, outageFailedWake, type SameComputer } from "./outageWakes";
 import { PlanCritiques } from "./planCritiques";
 import {
   BACKLOG_STEER_LINE,
@@ -1106,8 +1107,39 @@ export class CrewTurns {
             ...(stuck ? { stuck: true as const } : {}),
           }
         : undefined;
-    if (!providerError && !paused && !cut && outage.failures > 0)
-      this.core.ladder.endOutage(task, outage.failures, outage.since);
+    // A lost connection is told once per computer (docs/inbox.md, "A
+    // computer that cannot reach the provider"), and so is its end: the
+    // first turn there that goes through.
+    const machine = this.core.facts.machineOf(task.id);
+    const outages = this.core.ladder.computerOutages;
+    const answeredThere = !providerError && !paused && !cut;
+    const connectionBack = answeredThere ? outages.answered(machine, task.id) : undefined;
+    const computerOutage =
+      providerError !== undefined &&
+      !signInFailure &&
+      !cutOff &&
+      !overflowed &&
+      !tooLong &&
+      !recoverContext &&
+      isConnectionFailure(providerError)
+        ? outages.failed(machine, task.id, retrying)
+        : undefined;
+    const computer =
+      machine !== LOCAL_MACHINE_ID ? this.core.moves.computerName(machine) : undefined;
+    const sameComputer: SameComputer | undefined = computerOutage?.first
+      ? {
+          ...(computer ? { computer } : {}),
+          tasks: this.openTasksOn(machine).filter((other) => other.id !== task.id),
+        }
+      : undefined;
+    if (answeredThere && outage.failures > 0)
+      this.core.ladder.endOutage(
+        task,
+        outage.failures,
+        outage.since,
+        connectionBack?.spokenFor === true,
+      );
+    if (connectionBack?.ended) this.tellConnectionBack(task, computer, connectionBack.ended);
     // A refusal is told once per account and words (docs/inbox.md, "The
     // same refusal on one account"); a turn that went through ends that.
     // A model's typed refusal belongs to its conversation, never the
@@ -1278,7 +1310,7 @@ export class CrewTurns {
           deviceId: this.core.options.tasks.get(task.id)?.deviceId ?? null,
         });
       const failedOp: TypedWake = retrying
-        ? outageFailedWake(task, error, keptReport, sameAccount, serverReason)
+        ? outageFailedWake(task, error, keptReport, sameAccount, serverReason, sameComputer)
         : {
             facts: {
               kind: "turn-failed",
@@ -1288,6 +1320,7 @@ export class CrewTurns {
               ...(serverReason ? { serverReason } : {}),
               ...(keptReport ? { keptReport } : {}),
               ...(sameAccount ? { sameAccount } : {}),
+              ...(sameComputer ? { sameComputer } : {}),
               ...(task.contextSpent
                 ? { conversationFull: this.core.options.tasks.get(task.id)?.key || task.id }
                 : {}),
@@ -1319,7 +1352,11 @@ export class CrewTurns {
           released?.refusals ?? 0,
           serverReason,
         );
-      } else if (firstFailure && !accountTells && !toldForAccount) {
+      } else if (
+        (computerOutage ? computerOutage.first : firstFailure) &&
+        !accountTells &&
+        !toldForAccount
+      ) {
         this.core.routeCrewEvent(task.id, failedOp, "agent");
       }
     } else if (options.interrupted) {
@@ -1562,6 +1599,43 @@ export class CrewTurns {
     if (this.core.facts.deliverableRows(task.id, this.core.now()).length > 0)
       this.deliverPendingToTask(task);
     else if (!task.turn.busy && !task.turn.closing) void this.runTurn(task, CONTEXT_CONTINUE_TEXT);
+  }
+
+  /** The open work tasks on one computer, oldest first. */
+  private openTasksOn(machine: string): { id: string; title: string }[] {
+    return this.core.options.tasks
+      .listActive()
+      .filter(
+        (record) => record.kind === "work" && this.core.facts.machineOf(record.id) === machine,
+      )
+      .map((record) => ({ id: record.id, title: record.title }));
+  }
+
+  /**
+   * A turn went through on a computer whose lost connection the first mate
+   * heard about: the other lanes that failed there are due now and go on,
+   * and the first mate hears it once, naming them (docs/inbox.md, "A
+   * computer that cannot reach the provider").
+   */
+  private tellConnectionBack(
+    task: TaskRuntime,
+    computer: string | undefined,
+    ended: readonly { id: string; retrying: boolean }[],
+  ): void {
+    const wentOn: { id: string; title: string }[] = [];
+    const noGuidance: { id: string; title: string }[] = [];
+    for (const { id, retrying } of ended) {
+      const record = this.core.options.tasks.get(id);
+      if (!record || TaskService.isClosed(record)) continue;
+      if (retrying) {
+        this.core.options.inbox.retryNow(id);
+        this.core.watch.deliverLane(id);
+        wentOn.push({ id, title: record.title });
+      } else noGuidance.push({ id, title: record.title });
+    }
+    this.core
+      .hooks()
+      .notifyOp(connectionBackWake(task, computer, wentOn, noGuidance), "agent", task.id);
   }
 
   /**

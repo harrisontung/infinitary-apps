@@ -30,6 +30,8 @@ export type OutageFacts =
       keptReport?: string;
       /** For a provider refusal: the other open tasks on the same account (`sameAccountWords`). */
       sameAccount?: WakeTask[];
+      /** For a lost connection: the computer and its other open tasks (`sameComputerWords`). */
+      sameComputer?: SameComputer;
     }
   | {
       /** The honest retry: the lane is still failing fifteen minutes into its outage. */
@@ -130,6 +132,23 @@ export type OutageFacts =
       moving?: WakeTask[];
     }
   | {
+      /**
+       * A computer's lost connection to the provider is over (docs/inbox.md,
+       * "A computer that cannot reach the provider"): a turn there went
+       * through. Once per outage, for every crewmate that failed during it.
+       */
+      kind: "connection-back";
+      /** The task whose turn went through. */
+      task: WakeTask;
+      crewmate: string;
+      /** The computer that runs work, as the captain names it; absent for the first mate's own. */
+      computer?: string;
+      /** The other tasks that failed during the outage whose kept guidance goes out now. */
+      wentOn: WakeTask[];
+      /** The other tasks that failed during it with no guidance for the host to send again. */
+      noGuidance: WakeTask[];
+    }
+  | {
       /** The cut-off the Firstmate heard about ended: the account serves again. */
       kind: "provider-back";
       provider: string;
@@ -141,12 +160,20 @@ export type OutageFacts =
       tasks: WakeTask[];
     };
 
+/** The computer a lost connection stands on, and the other open tasks there. */
+export type SameComputer = {
+  /** The computer that runs work, as the captain names it; absent for the first mate's own. */
+  computer?: string;
+  tasks: WakeTask[];
+};
+
 export function outageFailedWake(
   task: WakeTask & { crewmate: string },
   error: string,
   keptReport?: string,
   sameAccount?: readonly WakeTask[],
   serverReason?: string,
+  sameComputer?: SameComputer,
 ): TypedWake {
   return {
     facts: {
@@ -157,8 +184,52 @@ export function outageFailedWake(
       ...(serverReason ? { serverReason } : {}),
       ...(keptReport ? { keptReport } : {}),
       ...(sameAccount ? { sameAccount: sameAccount.map(({ id, title }) => ({ id, title })) } : {}),
+      ...(sameComputer ? { sameComputer } : {}),
     },
   };
+}
+
+export function connectionBackWake(
+  task: WakeTask & { crewmate: string },
+  computer: string | undefined,
+  wentOn: readonly WakeTask[],
+  noGuidance: readonly WakeTask[],
+): TypedWake {
+  return {
+    facts: {
+      kind: "connection-back",
+      task: { id: task.id, title: task.title },
+      crewmate: task.crewmate,
+      ...(computer ? { computer } : {}),
+      wentOn: wentOn.map(({ id, title }) => ({ id, title })),
+      noGuidance: noGuidance.map(({ id, title }) => ({ id, title })),
+    },
+  };
+}
+
+/** The computer a lost connection's wakes name: the first mate's own reads as this one. */
+function computerWords(computer: string | undefined): string {
+  return computer ?? "this computer";
+}
+
+/**
+ * What a lost connection's first wake says of its computer (docs/inbox.md,
+ * "A computer that cannot reach the provider"): the other open tasks there,
+ * that a failure to reach the provider there wakes nobody again, and how the
+ * end is heard. Empty for a failure of another class.
+ */
+export function sameComputerWords(sameComputer: SameComputer | undefined): string {
+  if (!sameComputer) return "";
+  const where = computerWords(sameComputer.computer);
+  const others =
+    sameComputer.tasks.length > 0
+      ? `The other open crewmates there wait on it too: ${tasksText(sameComputer.tasks)}.`
+      : "No other open crewmate runs there.";
+  return ` ${capitalized(where)} could not reach the provider. ${others} Until a turn there goes through, a crewmate's turn there that fails to reach the provider wakes you no more, and each failure stays on its task's timeline; the first turn there that goes through wakes you once, naming the crewmates that go on.`;
+}
+
+function capitalized(words: string): string {
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 /**
@@ -465,7 +536,7 @@ export const OUTAGE_WORDS: KindWords<OutageFacts> = {
       ? ` These tasks did not move: ${remaining.join(", ")}. Check which accounts their projects can use.`
       : ""),
   "outage-failed": (facts) =>
-    `[fm-op] ${facts.crewmate}'s turn on task ${facts.task.id} "${facts.task.title}" failed at the provider: ${facts.error}.${serverReasonWords(facts.serverReason)}${keptReportWords(facts.keptReport)}${sameAccountWords(facts.sameAccount)} Nothing was set aside: the host keeps its guidance and retries it on its own, backing off to every 15 minutes, so do not resend it. You will hear when it answers again, and if it is still failing in 15 minutes. You can still steer or interrupt it.`,
+    `[fm-op] ${facts.crewmate}'s turn on task ${facts.task.id} "${facts.task.title}" failed at the provider: ${facts.error}.${serverReasonWords(facts.serverReason)}${keptReportWords(facts.keptReport)}${sameAccountWords(facts.sameAccount)}${sameComputerWords(facts.sameComputer)} Nothing was set aside: the host keeps its guidance and retries it on its own, backing off to every 15 minutes, so do not resend it. You will hear when it answers again, and if it is still failing in 15 minutes. You can still steer or interrupt it.`,
   "outage-still-down": (facts) =>
     `[fm-op] ${facts.crewmate ?? `the crewmate on ${facts.key}`} on task ${facts.task.id} "${facts.task.title}" is still failing at the provider after ${Math.round(facts.downMs / 60_000)} minutes and ${facts.failures} tries. Its guidance is kept and retried every 15 minutes until the provider answers; nothing is lost. You can steer or interrupt it, or wait.`,
   "provider-stuck": (facts) =>
@@ -475,6 +546,16 @@ export const OUTAGE_WORDS: KindWords<OutageFacts> = {
     `[fm-op] ${facts.crewmate ?? `The crewmate on ${facts.key}`} on task ${facts.task.id} "${facts.task.title}" is held: ${facts.computer ?? "the app"} ${CRASH_HELD_WORDS}, so its turn may be what takes it down, such as a build or test that uses up the computer's memory. The host stopped running that turn and keeps its guidance; nothing is lost, and the other crewmates carry on. Answer it one way: ${seatTool("steer_crewmate")} with new words that avoid what brought it down; ${seatTool("update_task")} task ${facts.key} unstick restart, to continue in a fresh conversation from its brief and record${facts.moveTo ? `; or ${seatTool("update_task")} task ${facts.key} unstick move, to move it to ${facts.moveTo}${facts.provider ? ` off ${facts.provider}` : ""}` : ""}. If ${facts.computer ?? "the app"} stops under its turn again before a turn ends, you hear again. Until you answer it counts as idle.`,
   "outage-recovered": (facts) =>
     `[fm-op] ${facts.crewmate} on task ${facts.task.id} "${facts.task.title}" is answering again after ${facts.failures} failed tries at the provider; its guidance went through.`,
+  "connection-back": (facts) =>
+    `[fm-op] ${facts.crewmate} on task ${facts.task.id} "${facts.task.title}" reached the provider again from ${computerWords(facts.computer)}, so its lost connection is over.${
+      facts.wentOn.length > 0
+        ? ` The kept guidance of the other crewmates that failed there goes out now: ${tasksText(facts.wentOn)}.`
+        : ""
+    }${
+      facts.noGuidance.length > 0
+        ? ` These crewmates failed there with no guidance for the host to send again, so nothing goes out to them by itself: ${tasksText(facts.noGuidance)}.`
+        : ""
+    } Their own recoveries wake you no more; a failure to reach the provider there wakes you again.`,
   "provider-cut-off": (facts, _wake, options) =>
     (facts.tasks.length > 0 || !facts.moving?.length
       ? `[fm-op] ${cutOffOpening(facts)}: ${tasksText(facts.tasks)}. Their guidance is kept, and nothing is sent to ${facts.model ?? facts.provider} ${cutOffWayBack(facts, options?.timeZone)}; you will hear when it answers again. Nothing moves a crewmate to another model on its own: to go on sooner, spawn a follow-up on another model.`
