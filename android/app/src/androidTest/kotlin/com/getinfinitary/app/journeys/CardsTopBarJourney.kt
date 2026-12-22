@@ -91,7 +91,7 @@ class CardsTopBarJourney : CardLayoutJourney() {
      * INF-16351's approved plan, the captain: "allow the cards to be more "full screen" and those persistent elements become
      * more floating and can disappear when not needed" (`docs/android.md`, "The message box and the Conversation"). On the
      * long card beside its short neighbour, at rest the pager's pill stands at the left of the bottom row with the message
-     * box 8 dp after it, reading Ask first mate; a slow drag through the words steps the top bar and that row aside and shows
+     * box 8 dp after it (its words, Ask first mate, are `PhoneBesideRowScreensTest`'s); a slow drag through the words steps the top bar and that row aside and shows
      * the count on the card's bar, a Tab press brings them back, and a short drag back after a second read does too. The
      * end of the words brings everything back, and on its side the phone keeps the row. The card is left at its top.
      */
@@ -114,7 +114,6 @@ class CardsTopBarJourney : CardLayoutJourney() {
         if (pill.centerX() >= device.displayWidth / 2) say("the pager's pill is not at the row's left")
         if (box.left < pill.right) say("the message box does not start after the pill")
         if (abs(box.centerY() - pill.centerY()) > dp(8f)) say("the pill and the message box do not share a row")
-        if (device.findObject(By.text("Ask first mate")) == null) say("the message box does not read Ask first mate")
         picture("full-screen 1 at rest")
 
         val area = scroller(frame(card) ?: return problems + "full screen: no frame for ${card.title}\n${dump()}").visibleBounds
