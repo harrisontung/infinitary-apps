@@ -35,6 +35,8 @@ type Pending = {
   listed: Map<string, Set<string>>;
   loads: Map<string, Set<string>>;
   listsTests: boolean;
+  /** The test file whose reads these are, found when the first one came in. */
+  test?: string;
 };
 
 function install(outDir: string): () => void {
@@ -112,12 +114,18 @@ function install(outDir: string): () => void {
       if (modules.length === 0) return;
       // unitFiles lists every test file, so only an added test file reaches the tests that call it.
       if (names && listsTestFiles) {
+        const lister = currentTest();
+        if (lister !== undefined && pending.test !== undefined && pending.test !== lister) flush();
+        if (lister !== undefined) pending.test ??= lister;
         pending.listsTests = true;
         return;
       }
       // The chooser reads the project to choose by it, which is no read of the test that runs it.
       if (modules.includes(CHOOSER)) return;
       const test = currentTest();
+      // A worker that shares its modules across files may not run this file's own end hook for every file.
+      if (test !== undefined && pending.test !== undefined && pending.test !== test) flush();
+      if (test !== undefined) pending.test ??= test;
       if (names) {
         pending.lists.add(path);
         const entries = pending.listed.get(path) ?? new Set<string>();
@@ -204,25 +212,30 @@ function install(outDir: string): () => void {
   };
   syncBuiltinESMExports();
 
-  return () => {
-    const test = currentTest();
+  function flush(): void {
     const taken = pending;
     pending = freshPending();
+    const test = taken.test;
     if (test === undefined) return;
+    const exists = (path: string) => original.existsSync(join(root, path));
     const report: FileReport = {
       test,
-      reads: [...taken.reads].sort(),
+      reads: [...taken.reads].filter(exists).sort(),
       lists: [...taken.lists].sort(),
       listed: Object.fromEntries(
         [...taken.listed].map(([folder, names]) => [folder, [...names].sort()]),
       ),
       loads: Object.fromEntries(
-        [...taken.loads].map(([module, files]) => [module, [...files].sort()]),
+        [...taken.loads]
+          .filter(([module]) => exists(module))
+          .map(([module, files]) => [module, [...files].filter(exists).sort()]),
       ),
       listsTests: taken.listsTests,
     };
     original.mkdirSync(outDir, { recursive: true });
     const name = `${createHash("sha1").update(test).digest("hex").slice(0, 16)}.json`;
     original.writeFileSync(join(outDir, name), JSON.stringify(report));
-  };
+  }
+  process.on("exit", flush);
+  return flush;
 }
