@@ -20,6 +20,28 @@ export const TWO_HOP_IMPORTER_CAP = 25;
 /** How many importers up an owner's reach follows: a split owner inside a split owner is still one chain. */
 const OWNER_DEPTH = 3;
 
+/** The last part of an import path, without its extension or query. */
+const lastSegment = (specifier: string): string =>
+  specifier.replace(/\?.*$/, "").replace(/\.[cm]?[jt]sx?$/, "").split("/").at(-1) ?? "";
+
+const importPathEndsByRoot = new Map<string, Map<string, string[]>>();
+
+/** For each name an import path ends in, the project modules, not tests, with an import path that ends in it. */
+function importPathEnds(root: string): Map<string, string[]> {
+  let found = importPathEndsByRoot.get(root);
+  if (!found) {
+    found = new Map();
+    for (const candidate of projectModules(root)) {
+      const ends = new Set<string>();
+      for (const [, specifier] of moduleFacts(root, candidate).text.matchAll(IMPORT_SPECIFIER))
+        if (specifier) ends.add(lastSegment(specifier));
+      for (const end of ends) found.set(end, [...(found.get(end) ?? []), candidate]);
+    }
+    importPathEndsByRoot.set(root, found);
+  }
+  return found;
+}
+
 const projectModulesByRoot = new Map<string, string[]>();
 
 /** Every project module that is not a test, found once per process. */
@@ -331,13 +353,15 @@ function resolverFor(root: string, missing: readonly string[]): Resolver {
     let found = importersMemo.get(file);
     if (found === undefined) {
       const stem = basename(file).replace(/\.[cm]?[jt]sx?$/, "");
-      const names = [stem, ...(aliasTargets.get(file) ?? [])];
-      found = projectModules(root).filter((candidate) => {
+      const ends = new Set([stem, ...(aliasTargets.get(file) ?? []).map(lastSegment)]);
+      if (stem === "index") ends.add(basename(dirname(file)));
+      const maybe = new Set([...ends].flatMap((end) => importPathEnds(root).get(end) ?? []));
+      found = [...maybe].filter((candidate) => {
         if (candidate === file) return false;
-        const module = moduleFacts(root, candidate);
-        if (!names.some((name) => module.text.includes(name))) return false;
         const from = join(root, candidate);
-        return moduleSpecifiers(module).some((specifier) => target(specifier, from) === file);
+        return moduleSpecifiers(moduleFacts(root, candidate)).some(
+          (specifier) => target(specifier, from) === file,
+        );
       });
       importersMemo.set(file, found);
     }

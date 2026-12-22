@@ -11,7 +11,7 @@
 // newest passed merge batch, beside the measured test times.
 
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { unitFiles, VITEST_FILE } from "./unit-files.ts";
 
@@ -159,7 +159,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.error("usage: node scripts/read-ledger.ts <report-folder>...");
     process.exit(2);
   }
-  const root = fileURLToPath(new URL("..", import.meta.url));
+  const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
   const reports = folders.flatMap((folder) =>
     readdirSync(folder)
       .filter((name) => name.endsWith(".json"))
