@@ -13,6 +13,7 @@ import {
   ledgerFromReports,
   readLedger,
   serializeLedger,
+  WIDE_READER,
 } from "../scripts/read-ledger.ts";
 
 // INF-2394 measure 3: exercise the actual consumers that motivated local
@@ -1181,6 +1182,19 @@ describe("the read ledger", () => {
     expect(
       directUnitReach(["resources/runbooks/index.json"], readers, root, "", ledger),
     ).toEqual(["src/core/pi/crewmateTaskTools.test.ts", "src/core/pi/firstmateSession.instructions.contract.test.ts"]);
+  });
+
+  it("chooses a test that walked the tree by a changed data file, not by a changed code file", () => {
+    const walked = Array.from({ length: WIDE_READER + 1 }, (_, n) => `src/walked/file${n}.ts`);
+    const ledger = ledgerFromReports(
+      [report("tests/tree-walker.test.ts", { reads: [...walked, "docs/contract.json"] })],
+      undefined,
+      () => true,
+      everyTest,
+    );
+    const readers = ["tests/tree-walker.test.ts"];
+    expect(directUnitReach(["docs/contract.json"], readers, root, "", ledger)).toEqual(readers);
+    expect(directUnitReach([walked[0]!], readers, root, "", ledger)).toEqual([]);
   });
 
   it("selects the tests that list the test files for an added test file, and not for an edited one", () => {

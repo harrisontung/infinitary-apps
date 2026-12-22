@@ -13,7 +13,7 @@
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { unitFiles, VITEST_FILE } from "./unit-files.ts";
+import { CODE_FILE, unitFiles, VITEST_FILE } from "./unit-files.ts";
 
 /** What one test file read, as tests/helpers/readRecorder.ts writes it when the file ends. */
 export type FileReport = {
@@ -120,14 +120,25 @@ export function readLedger(root: string): ReadLedger | undefined {
   return ledger;
 }
 
+/**
+ * A test that read more files than this walked the tree (the affected-journeys
+ * test reads every source file to follow imports), so a change to one source
+ * file is not what it depends on. It is chosen by a changed file that is not
+ * code, which it reads as data. Over the last 57 commits on main, choosing it
+ * by code too added 44% to the measured seconds the chooser selected.
+ */
+export const WIDE_READER = 1000;
+
 /** What a set of changed files reaches in the ledger. */
 export function ledgerReach(
   ledger: ReadLedger,
   changed: ReadonlySet<string>,
 ): { tests: Set<string>; modules: Set<string> } {
   const tests = new Set<string>();
-  for (const [test, { reads }] of Object.entries(ledger.tests))
-    if (reads.some((file) => changed.has(file))) tests.add(test);
+  for (const [test, { reads }] of Object.entries(ledger.tests)) {
+    const wide = reads.length > WIDE_READER;
+    if (reads.some((file) => changed.has(file) && !(wide && CODE_FILE.test(file)))) tests.add(test);
+  }
   const modules = new Set<string>();
   for (const [module, files] of Object.entries(ledger.loads))
     if (files.some((file) => changed.has(file))) modules.add(module);
