@@ -713,8 +713,8 @@ describe("the voice's replies", () => {
     expect(clock.cut(2_700)).toEqual([]);
   });
 
-  // The Dec 21 replay at 2d577e05f9, GPT-Realtime call 5: the next response's first words came 270 to
-  // 310 ms after r5's audio played out at 338,580 ms, and its audio 500 ms after, so the words joined r5.
+  // The Dec 20 replay at 2d577e05f9, GPT-Realtime call 5: the next response's first words came 270 to
+  // 310 ms after r5's audio played out at 338,580 ms, and its audio 500 ms after.
   it("put words that come after a reply played out under the reply whose audio follows them", () => {
     const clock = new ReplyClock("call.");
     clock.audio(336_000, (338_580 - 336_000) * 48);

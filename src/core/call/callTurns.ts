@@ -572,7 +572,7 @@ function snapshot(turn: Turn): CallTurn {
  *
  * Words that come after a reply's audio played out, inside that spare, are
  * held: GPT-Realtime sends the next response's first words up to half a
- * second before its audio, which may start after the spare ran out (Dec 21
+ * second before its audio, which may start after the spare ran out (Dec 20
  * replay, 270 to 490 ms after playout). Audio inside the spare puts them in
  * the reply it continues; the spare running out, or a cut, starts a reply
  * of their own, which audio soon after then joins.
