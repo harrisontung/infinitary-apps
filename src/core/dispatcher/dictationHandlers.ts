@@ -36,7 +36,7 @@ export function dictationHandlers(
       modelReady:
         (!app.packaged && settingFrom(process.env, "VOICE_MODEL_READY") === "1") ||
         (await voice?.modelReady()) === true,
-      firstUse: !local.primed,
+      firstUse: !(await local.read()).primed,
     }),
     "inf:voice:ensure-model": async () => {
       if (!voice) throw new Error("Voice download is unavailable on this host.");
@@ -50,15 +50,15 @@ export function dictationHandlers(
       if (complete) emit("inf:voice:progress", complete);
       return { ok: true as const };
     },
-    "inf:voice:primed": () => {
-      local.prime();
+    "inf:voice:primed": async () => {
+      await local.prime();
       return { ok: true as const };
     },
-    "inf:settings:dictation:get": () => local.choice,
-    "inf:settings:dictation:set": (setting) => {
-      local.set(setting);
-      emit("inf:settings:dictation", local.choice);
-      return local.choice;
+    "inf:settings:dictation:get": async () => (await local.read()).choice,
+    "inf:settings:dictation:set": async (setting) => {
+      await local.set(setting);
+      emit("inf:settings:dictation", setting);
+      return setting;
     },
   };
 }

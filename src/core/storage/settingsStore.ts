@@ -1001,10 +1001,10 @@ export class SettingsStore {
   }
 
   /** Move the old choices out of the record before it can travel to another computer. */
-  openDictation(userData: string): ComputerDictation {
+  async openDictation(userData: string): Promise<ComputerDictation> {
     const choice = dictationSettingsSchema.safeParse(this.get("dictation"));
     const primed = this.getFlag("voice-mic-primed");
-    const local = new ComputerDictation(
+    const local = await ComputerDictation.open(
       userData,
       this.dictationKey,
       choice.success || primed

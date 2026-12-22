@@ -247,14 +247,14 @@ export class Shell {
     if (!list.own) {
       const joined = this.options.joined.read();
       if (joined) this.workGrant.follow(joined);
-      this.becomeView(list.shown);
+      await this.becomeView(list.shown);
       this.openLinks();
       return;
     }
     const fromWork = this.options.headless ? null : this.workGrant.open();
     if (fromWork) {
       this.workGrant.follow(fromWork);
-      this.becomeView(PRIMARY);
+      await this.becomeView(PRIMARY);
       this.openLinks();
       return;
     }
@@ -578,7 +578,7 @@ export class Shell {
       await this.switchTo(async () => {
         this.dropLink(id);
         if (next === OWN) await this.tailscale.stopView().then(() => this.home.becomeHomeAgain());
-        else this.becomeView(next);
+        else await this.becomeView(next);
       });
       return;
     }
@@ -631,7 +631,7 @@ export class Shell {
       return this.switchTo(async () => {
         await new Promise<void>((resolve) => setImmediate(resolve));
         const before = mode.view;
-        this.becomeView(id);
+        await this.becomeView(id);
         this.toBackground(before);
       });
     return Promise.resolve();
@@ -1177,7 +1177,18 @@ export class Shell {
   }
 
   /** The window as a view of one kept first mate, on a computer with no first mate of its own. */
-  private becomeView(id: string = PRIMARY, carriedOn?: { at: number; from: ViewBackend }): void {
+  private async becomeView(
+    id: string = PRIMARY,
+    carriedOn?: { at: number; from: ViewBackend },
+  ): Promise<void> {
+    const speech = this.options.speech;
+    const dictation =
+      this.mode?.kind === "view"
+        ? this.mode.dictation
+        : await ComputerDictation.open(
+            speech?.userData ?? this.options.joined.folder(),
+            speech?.key ?? DEFAULT_DICTATION.key,
+          );
     if (this.remoteOff()) {
       void this.home.becomeHomeAgain().catch((error: unknown) => console.warn(String(error)));
       return;
@@ -1187,14 +1198,6 @@ export class Shell {
       view = this.makeView(id, { carriedOn });
       this.links.set(id, view);
     } else view = this.linkFor(id);
-    const speech = this.options.speech;
-    const dictation =
-      this.mode?.kind === "view"
-        ? this.mode.dictation
-        : new ComputerDictation(
-            speech?.userData ?? this.options.joined.folder(),
-            speech?.key ?? DEFAULT_DICTATION.key,
-          );
     this.mode = { kind: "view", id, view, dictation };
     this.tailscale.startView(this.options.broadcast);
     this.workChecks = {
@@ -1305,7 +1308,7 @@ export class Shell {
       // and catch up at the new connection's welcome, which also asks their
       // watches of tasks' browsers again.
       await this.switchTo(async () => {
-        this.becomeView(PRIMARY, { at, from: mode.view });
+        await this.becomeView(PRIMARY, { at, from: mode.view });
         mode.view.dispose();
       }, true);
       return;
@@ -1329,7 +1332,7 @@ export class Shell {
         .catch((error: unknown) =>
           console.warn(`[shell] the first mate here did not stop cleanly: ${String(error)}`),
         );
-      this.becomeView();
+      await this.becomeView();
       this.openLinks();
     });
   }
