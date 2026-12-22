@@ -349,6 +349,8 @@ struct PhoneWorkspace<Tasks: View, Composer: View>: View {
     /// INF-1208's direction C: the workspace's size and the folds in its space, every one and the active ones alone, and
     /// Home's own (`phoneReadsRoom`).
     @State private var window = PhoneLayout.Room()
+    /// Whether the bar stood aside at the last size reading, so a size change the bar's own step made shows nothing.
+    @State private var sizedBarAside = false
     @State private var room = PhoneLayout.Room()
     /// INF-1208's direction C: the sidebar beside Home, or a panel above or below a fold that runs across the window.
     private var pages: PhoneLayout.Pages {
@@ -634,7 +636,14 @@ struct PhoneWorkspace<Tasks: View, Composer: View>: View {
         .onChange(of: messageContext.composerFocused || messageContext.replyFocused || messageContext.keyboardUp) { _, focused in
             if focused { messageContext.chrome { $0.show() } }
         }
-        .onChange(of: viewport) { _, _ in messageContext.chrome { $0.show() }; messageContext.panelsChrome { $0.show() } }
+        // The bar stepping aside or back grows or shrinks the workspace by its own room: that is reading, not a new size, and
+        // showing the chrome for it would bring the bar straight back.
+        .onChange(of: viewport) { old, new in
+            let barMoved = barStepsAside != sizedBarAside
+            sizedBarAside = barStepsAside
+            guard old.width != new.width || !barMoved else { return }
+            messageContext.chrome { $0.show() }; messageContext.panelsChrome { $0.show() }
+        }
         .onChange(of: shown) { _, _ in messageContext.chrome { $0.show() }; messageContext.panelsChrome { $0.show() } }
         .onChange(of: messageContext.restoring) { _, id in if id != nil { selection = .home } }
         .onChange(of: messageContext.showOnHome) { _, id in if id != nil { selection = .home } }
