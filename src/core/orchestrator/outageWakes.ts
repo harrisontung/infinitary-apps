@@ -141,7 +141,7 @@ export type OutageFacts =
       /** The task whose turn went through. */
       task: WakeTask;
       crewmate: string;
-      /** The computer that runs work, as the captain names it; absent for the first mate's own. */
+      /** The computer, as the captain names it; the first mate's own reads "this computer". */
       computer?: string;
       /** The other tasks that failed during the outage whose kept guidance goes out now. */
       wentOn: WakeTask[];
@@ -162,7 +162,7 @@ export type OutageFacts =
 
 /** The computer a lost connection stands on, and the other open tasks there. */
 export type SameComputer = {
-  /** The computer that runs work, as the captain names it; absent for the first mate's own. */
+  /** The computer, as the captain names it; the first mate's own reads "this computer". */
   computer?: string;
   tasks: WakeTask[];
 };
@@ -209,6 +209,7 @@ export function connectionBackWake(
 
 /** The computer a lost connection's wakes name: the first mate's own reads as this one. */
 function computerWords(computer: string | undefined): string {
+  // i18n-exempt: served to the first mate, never shown to a person
   return computer ?? "this computer";
 }
 
@@ -223,8 +224,11 @@ export function sameComputerWords(sameComputer: SameComputer | undefined): strin
   const where = computerWords(sameComputer.computer);
   const others =
     sameComputer.tasks.length > 0
-      ? `The other open crewmates there wait on it too: ${tasksText(sameComputer.tasks)}.`
-      : "No other open crewmate runs there.";
+      ? // i18n-exempt: served to the first mate, never shown to a person
+        `The other open crewmates there wait on it too: ${tasksText(sameComputer.tasks)}.`
+      : // i18n-exempt: served to the first mate, never shown to a person
+        "No other open crewmate runs there.";
+  // i18n-exempt: served to the first mate, never shown to a person
   return ` ${capitalized(where)} could not reach the provider. ${others} Until a turn there goes through, a crewmate's turn there that fails to reach the provider wakes you no more, and each failure stays on its task's timeline; the first turn there that goes through wakes you once, naming the crewmates that go on.`;
 }
 
@@ -546,16 +550,19 @@ export const OUTAGE_WORDS: KindWords<OutageFacts> = {
     `[fm-op] ${facts.crewmate ?? `The crewmate on ${facts.key}`} on task ${facts.task.id} "${facts.task.title}" is held: ${facts.computer ?? "the app"} ${CRASH_HELD_WORDS}, so its turn may be what takes it down, such as a build or test that uses up the computer's memory. The host stopped running that turn and keeps its guidance; nothing is lost, and the other crewmates carry on. Answer it one way: ${seatTool("steer_crewmate")} with new words that avoid what brought it down; ${seatTool("update_task")} task ${facts.key} unstick restart, to continue in a fresh conversation from its brief and record${facts.moveTo ? `; or ${seatTool("update_task")} task ${facts.key} unstick move, to move it to ${facts.moveTo}${facts.provider ? ` off ${facts.provider}` : ""}` : ""}. If ${facts.computer ?? "the app"} stops under its turn again before a turn ends, you hear again. Until you answer it counts as idle.`,
   "outage-recovered": (facts) =>
     `[fm-op] ${facts.crewmate} on task ${facts.task.id} "${facts.task.title}" is answering again after ${facts.failures} failed tries at the provider; its guidance went through.`,
+  // i18n-exempt: served to the first mate, never shown to a person
   "connection-back": (facts) =>
     `[fm-op] ${facts.crewmate} on task ${facts.task.id} "${facts.task.title}" reached the provider again from ${computerWords(facts.computer)}, so its lost connection is over.${
       facts.wentOn.length > 0
-        ? ` The kept guidance of the other crewmates that failed there goes out now: ${tasksText(facts.wentOn)}.`
+        ? // i18n-exempt: served to the first mate, never shown to a person
+          ` The kept guidance of the other crewmates that failed there goes out now: ${tasksText(facts.wentOn)}.`
         : ""
     }${
       facts.noGuidance.length > 0
-        ? ` These crewmates failed there with no guidance for the host to send again, so nothing goes out to them by itself: ${tasksText(facts.noGuidance)}.`
+        ? // i18n-exempt: served to the first mate, never shown to a person
+          ` These crewmates failed there with no guidance for the host to send again, so nothing goes out to them by itself: ${tasksText(facts.noGuidance)}.`
         : ""
-    } Their own recoveries wake you no more; a failure to reach the provider there wakes you again.`,
+    }${facts.wentOn.length + facts.noGuidance.length > 0 ? " Their own recoveries wake you no more." : ""} A failure to reach the provider there wakes you again.`,
   "provider-cut-off": (facts, _wake, options) =>
     (facts.tasks.length > 0 || !facts.moving?.length
       ? `[fm-op] ${cutOffOpening(facts)}: ${tasksText(facts.tasks)}. Their guidance is kept, and nothing is sent to ${facts.model ?? facts.provider} ${cutOffWayBack(facts, options?.timeZone)}; you will hear when it answers again. Nothing moves a crewmate to another model on its own: to go on sooner, spawn a follow-up on another model.`

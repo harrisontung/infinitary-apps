@@ -323425,12 +323425,7 @@ ${startersHtml()}`;
       ) || isMessageTooBig(error2),
       line: CONVERSATION_FULL_LINE
     },
-    {
-      test: (error2) => /\b(?:ECONNREFUSED|ECONNRESET|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH)\b|\bconnection error\b|\bfetch failed\b|\bsocket hang up\b|\bnetwork error\b/i.test(
-        error2
-      ),
-      line: "could not reach the provider - try again"
-    },
+    { test: isConnectionFailure, line: "could not reach the provider - try again" },
     {
       test: (error2) => /^\s*5\d\d\b|\(5\d\d\)|\b(?:status(?:\s+code)?|code|upstream)["']?\s*[:=]?\s*["']?5\d\d\b|\boverloaded\b|\binternal server error\b|\bservice unavailable\b|\bbad gateway\b/i.test(
         error2
@@ -323446,6 +323441,11 @@ ${startersHtml()}`;
       line: "it was stopped before it finished"
     }
   ];
+  function isConnectionFailure(error2) {
+    return /\b(?:ECONNREFUSED|ECONNRESET|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH)\b|\bconnection error\b|\bfetch failed\b|\bsocket hang up\b|\bnetwork error\b/i.test(
+      error2
+    );
+  }
   RULES.filter((rule) => !rule.readsClass);
   const checkStateSchema = _enum([
     "success",

@@ -155,7 +155,7 @@ A computer that loses its network fails every crewmate's turn there the same way
 The class is a failure to reach the provider at all, read from the failure's words (`isConnectionFailure`, the "could not reach the provider" line of `plainProblem`): no name lookup, no connection or a connection dropped, such as the Claude client's "Can't reach the API server" (ENOTFOUND) and Pi's "fetch failed".
 A sign-in failure, a cut-off, the context limit and a conversation too long keep their own ways back.
 
-- The first such failure on a computer wakes the first mate as before (`outage-failed`, or `turn-failed` for a turn with no guidance), with `sameComputer`: the computer, named when it is a computer that runs work, and the other open tasks on it.
+- The first such failure on a computer wakes the first mate as before (`outage-failed`, or `turn-failed` for a turn with no guidance), with `sameComputer`: the computer, by its name, and the other open tasks on it.
   Its words say a failure to reach the provider there wakes nobody until a turn there goes through, and that the first one that does wakes it once.
 - A later such failure there wakes nobody, whichever task meets it, and its failure still lands on that task's timeline; the lanes keep the honest retry.
   Only the lane the first wake named says it is still down (`IdleLadder.checkStillDown`).

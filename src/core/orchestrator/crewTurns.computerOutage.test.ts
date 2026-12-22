@@ -60,9 +60,11 @@ describe("a computer that cannot reach the provider", () => {
   }
 
   const failedWakes = (ops: string[]) => ops.filter((op) => /failed( at the provider)?:/.test(op));
-  const stillDown = (ops: string[]) => ops.filter((op) => op.includes("is still failing at the provider after"));
+  const stillDown = (ops: string[]) =>
+    ops.filter((op) => op.includes("is still failing at the provider after"));
   const recovered = (ops: string[]) => ops.filter((op) => op.includes("is answering again"));
-  const backWakes = (ops: string[]) => ops.filter((op) => op.includes("reached the provider again"));
+  const backWakes = (ops: string[]) =>
+    ops.filter((op) => op.includes("reached the provider again"));
 
   it("wakes the first mate once for the computer, naming each crewmate waiting there", async () => {
     const { crew, ids, ops, tasks } = await threeHere();
@@ -87,7 +89,8 @@ describe("a computer that cannot reach the provider", () => {
     const harness = await threeHere();
     const { crew, ids, ops, inbox } = harness;
     const [one, two, three] = ids as [string, string, string];
-    for (const [index, id] of ids.entries()) await failTurn(crew[index] as FakeCrewmate, id, NO_DNS);
+    for (const [index, id] of ids.entries())
+      await failTurn(crew[index] as FakeCrewmate, id, NO_DNS);
 
     // The retries keep failing past the still-down bound: only the lane the
     // first wake named says it is still down.
@@ -108,7 +111,7 @@ describe("a computer that cannot reach the provider", () => {
     await sweepWhenDue(harness, two);
     await endTurn(crew[1] as FakeCrewmate, two, "Carried on with the audit.");
     expect(backWakes(ops)).toEqual([
-      `[fm-op] crewmate 2 on task ${two} "Test audit" reached the provider again from this computer, so its lost connection is over. The kept guidance of the other crewmates that failed there goes out now: task ${one} "Merge cards", task ${three} "Docs pass". Their own recoveries wake you no more; a failure to reach the provider there wakes you again.`,
+      `[fm-op] crewmate 2 on task ${two} "Test audit" reached the provider again from this computer, so its lost connection is over. The kept guidance of the other crewmates that failed there goes out now: task ${one} "Merge cards", task ${three} "Docs pass". Their own recoveries wake you no more. A failure to reach the provider there wakes you again.`,
     ]);
     for (const id of [one, three])
       expect(inbox.allFor(id).every((row) => row.nextAttemptAt === null)).toBe(true);
@@ -146,7 +149,7 @@ describe("a computer that cannot reach the provider", () => {
 
     await endTurn(crew[1] as FakeCrewmate, two, "Carried on with the audit.");
     expect(backWakes(ops)).toEqual([
-      `[fm-op] crewmate 2 on task ${two} "Test audit" reached the provider again from this computer, so its lost connection is over. The kept guidance of the other crewmates that failed there goes out now: task ${one} "Merge cards". These crewmates failed there with no guidance for the host to send again, so nothing goes out to them by itself: task ${three} "Docs pass". Their own recoveries wake you no more; a failure to reach the provider there wakes you again.`,
+      `[fm-op] crewmate 2 on task ${two} "Test audit" reached the provider again from this computer, so its lost connection is over. The kept guidance of the other crewmates that failed there goes out now: task ${one} "Merge cards". These crewmates failed there with no guidance for the host to send again, so nothing goes out to them by itself: task ${three} "Docs pass". Their own recoveries wake you no more. A failure to reach the provider there wakes you again.`,
     ]);
   });
 
