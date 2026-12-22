@@ -181,9 +181,13 @@ fun MessageBox(
     val loading = adding > 0
     var sending by remember { mutableStateOf<String?>(null) }
     var focused by remember { mutableStateOf(false) }
-    val besideRest = beside != null && !focused
+    // Focus anywhere in the box's column, as on the last turn a keyboard moved to, keeps the box open beside a card;
+    // the field alone would hide the last turn the moment focus reached it.
+    var within by remember { mutableStateOf(false) }
+    val held = focused || within
+    val besideRest = beside != null && !held
     if (beside != null) {
-        SideEffect { beside.composerFocused = focused }
+        SideEffect { beside.composerFocused = held }
         DisposableEffect(beside) { onDispose { beside.composerFocused = false } }
     }
     // Report on the first mate's reply opens its sheet over the box (docs/sharing.md, "A report of a model's words").
@@ -340,7 +344,8 @@ fun MessageBox(
     val besideStart = if (pill > 0f) pill.dp + PhoneTheme.space2 else 0.dp
     val dpPx = LocalDensity.current.density
     Column(
-        Modifier.fillMaxWidth().widthIn(max = 720.dp).padding(horizontal = PhoneTheme.space4).padding(bottom = PhoneTheme.space2),
+        Modifier.fillMaxWidth().widthIn(max = 720.dp).onFocusChanged { within = it.hasFocus }
+            .padding(horizontal = PhoneTheme.space4).padding(bottom = PhoneTheme.space2),
         verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2),
     ) {
         // Beside a card's pager the last turn waits for focus, but a live call's words stay, as the call holds the row.

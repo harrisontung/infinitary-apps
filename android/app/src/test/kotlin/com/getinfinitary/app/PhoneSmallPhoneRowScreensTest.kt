@@ -30,14 +30,21 @@ class PhoneSmallPhoneRowScreensTest : PhoneScreenFixture() {
 
     @After fun back() = RuntimeEnvironment.setFontScale(1f)
 
-    @Test fun theBoxBesideThePillKeepsItsLeastWidth() {
+    @Test fun thePagerKeepsOnePlaceAndTheBoxItsLeastWidth() {
         inReach(StandInComputer())
-        until { showing("card-pager-pill") }
-        val pill = bounds("card-pager-pill")
-        val box = bounds("message-box")
-        // `message-box` names the capsule's content, inside its 8 dp padding on each side.
-        assertTrue("The box keeps $BOX_LEAST dp beside the pill: $pill, $box", box.right.value - box.left.value + 16f >= BOX_LEAST - 0.5f)
-        assertTrue("The pill and the box share one row: $pill, $box", pill.top < box.bottom && box.top < pill.bottom)
+        until { showing("card-pager") }
+        compose.mainClock.autoAdvance = false
+        val inRow = showing("card-pager-pill")
+        repeat(30) { frame ->
+            frames(1) { false }
+            assertEquals("Frame $frame moved the pager between the row and its place under the card", inRow, showing("card-pager-pill"))
+            if (inRow) {
+                // `message-box` names the capsule's content, inside its 8 dp padding on each side.
+                val box = bounds("message-box")
+                assertTrue("The box keeps $BOX_LEAST dp beside the pill: $box", box.right.value - box.left.value + 16f >= BOX_LEAST - 0.5f)
+            }
+        }
+        compose.mainClock.autoAdvance = true
     }
 
     @Test fun aPillTooWideLeavesThePagerUnderTheCard() {

@@ -427,10 +427,14 @@ import XCTest
         return fixture
     }
 
-    /// With a card on Home's one column the last turn shows only while the message box is focused (docs/ios.md,
+    /// With a card on an iPhone's one column the last turn shows only while the message box is focused (docs/ios.md,
     /// "Reading a card nearly full screen"); with no card a focused box shows it too, so a step may call this either way.
-    func focusBoxForLastTurn() {
+    /// The iPad's layout shows it unfocused, and its keyboard would only cover what later steps press, so there the
+    /// box is left as it is. Answers whether it raised the keyboard.
+    @discardableResult func focusBoxForLastTurn() -> Bool {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return false }
         focusForPhoneTyping(keyboardInput("message-box"), in: app)
+        return true
     }
 
     /// INF-1735: reach and the restored last turn can precede the requested appearance's drawn chrome.
@@ -445,10 +449,10 @@ import XCTest
                 _ = try await home(command, budget: displayBudget)
                 app.terminate(); try await launchPhoneApp(app)
                 reach("Live", timeout: 20)
-                focusBoxForLastTurn()
+                let focused = focusBoxForLastTurn()
                 XCTAssertTrue(app.staticTexts["last-turn-you"].waitForPresence(timeout: 10))
                 // The hero pictures show the card whole, so the keyboard the last turn needed goes away first.
-                try await dismissKeyboardForProbe()
+                if focused { try await dismissKeyboardForProbe() }
                 let name = dark ? "talk-hero-dark" : "talk-hero-light"
                 let screenshot = try appearancePicture(name, dark: dark)
                 if pictured && round == 1 { picture(name, screenshot: screenshot) }

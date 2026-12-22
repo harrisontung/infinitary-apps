@@ -56,13 +56,13 @@ extension PhoneJourney {
         // A request said aloud becomes a message marked as spoken.
         _ = try await home("call-ask", body: "Name it North Harbour")
         // The spoken message ends the caption and stands as the last turn, which beside the card waits for focus.
-        focusBoxForLastTurn()
+        let focused = focusBoxForLastTurn()
         let message = app.descendants(matching: .any).matching(identifier: "last-turn-you").firstMatch
         XCTAssertEqual(waitForPhonePredicate(NSPredicate(format: "label CONTAINS %@", "Name it North Harbour"), object: message, timeout: 30), .completed, app.debugDescription)
         XCTAssertTrue(message.label.contains("Said on a call"), "The message says it was spoken: \(message.label)")
         picture("call-spoken-message")
         // The steps after it start with no field focused, as the keys' step needs.
-        try await dismissKeyboardForProbe()
+        if focused { try await dismissKeyboardForProbe() }
 
         // End closes the phone's sound and the voice, and says nothing about it.
         tapOnPhone(app.buttons["call-end"])
