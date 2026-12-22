@@ -3,9 +3,6 @@ import * as m from "@shared/i18n/messages.generated";
 import { UPDATE_SAVE_LIMIT_MS } from "@shared/workUpdate";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HOME_APP, stops, world } from "../../../tests/helpers/computerUpdateWorld";
-import { keepCrewGroupsOff } from "../../../tests/helpers/crewGroupsOff";
-
-keepCrewGroupsOff();
 
 /**
  * The limit on saving a computer's crew's work before its update

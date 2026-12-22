@@ -75,7 +75,6 @@ import { PanelOutsideData } from "./personal/panelOutsideData";
 import { PersonalStore } from "./personal/personalStore";
 import { standInCatalog } from "./pi/modelRuntime";
 import { PiAuthService } from "./pi/piAuth";
-import { standInProviders } from "./pi/providerAddress";
 import { attachComputerNotices } from "./placed/computerNotices";
 import { startHomeAutomaticPlacement } from "./placed/homeAutomaticPlacement";
 import { startHomeAwake } from "./placed/homeAwake";
@@ -207,7 +206,6 @@ export async function createServices(
   // Before the first Pi runtime below, so none of them asks the real pi.dev
   // or, on a made-up sign-in, the provider's real address.
   if (standIns.piCatalogUrl) standInCatalog(standIns.piCatalogUrl);
-  standInProviders(standIns.providerOrigin);
   // The person's shell's search path, asked once (a run asked as its code
   // loaded, main/runCommand.ts): every child the core starts runs on it
   // (hostEnv.ts). Awaited below, before anything that can dispatch work.

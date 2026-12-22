@@ -1,0 +1,112 @@
+import { spawnSync } from "node:child_process";
+import { createServer } from "node:net";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { fenceEnv, LIVE_LANES } from "./closedRun";
+import { scratchDir } from "./scratchDirs";
+
+/**
+ * INF-16544: a test run answers only this computer. The cases are the
+ * services the app asks with a made-up sign-in (the rows of the deleted
+ * tests/e2e-provider-addresses.bounded.test.ts, each provider's own host),
+ * and the starters list and managed policy two journey workers asked for
+ * real. Each runs in a child that takes the fence as every process a run
+ * starts does: through `NODE_OPTIONS`.
+ */
+
+const HOSTS = [
+  "chatgpt.com",
+  "api.x.ai",
+  "grok.com",
+  "api.anthropic.com",
+  "api.kimi.com",
+  "api.individual.githubcopilot.com",
+  "api.github.com",
+  "openrouter.ai",
+  "opencode.ai",
+  "generativelanguage.googleapis.com",
+  "pi.dev",
+  "infinitary.app",
+];
+
+function inChild(script: string, env: NodeJS.ProcessEnv = fenceEnv({})): unknown {
+  const run = spawnSync(process.execPath, ["-e", script], {
+    env: { ...env, PATH: process.env.PATH },
+    encoding: "utf8",
+    timeout: 30_000,
+  });
+  if (run.status !== 0) throw new Error(`child failed: ${run.stderr}`);
+  return JSON.parse(run.stdout);
+}
+
+const settle = (call: string) =>
+  `(async () => { let out; try { out = { ok: await (${call}) }; } catch (e) { out = { code: e.code ?? e.cause?.code, message: String(e.message) + String(e.cause?.message ?? "") }; } console.log(JSON.stringify(out)); })()`;
+
+describe("the network fence", () => {
+  it.each(HOSTS)("fails a fetch to %s as a closed port does", (host) => {
+    const result = inChild(settle(`fetch("https://${host}/")`)) as {
+      code: string;
+      message: string;
+    };
+    expect(result.code).toBe("ECONNREFUSED");
+    expect(result.message).toContain("network fence");
+  });
+
+  it.each(HOSTS)("finds no name for %s", (host) => {
+    const result = inChild(settle(`require("node:dns").promises.lookup("${host}")`)) as {
+      code: string;
+    };
+    expect(result.code).toBe("ENOTFOUND");
+  });
+
+  it("refuses a direct connection to an address that is not this computer's", () => {
+    const result = inChild(
+      settle(
+        `new Promise((resolve, reject) => require("node:net").connect(443, "93.184.216.34").once("connect", resolve).once("error", reject))`,
+      ),
+    ) as { code: string };
+    expect(result.code).toBe("ECONNREFUSED");
+  });
+
+  it("lets a connection to loopback and a local socket through", async () => {
+    const server = createServer((socket) => socket.end("hello"));
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const port = (server.address() as { port: number }).port;
+    const path = join(scratchDir("infinitary-fence-"), "local.sock");
+    const unix = createServer((socket) => socket.end("hello"));
+    await new Promise<void>((resolve) => unix.listen(path, resolve));
+    try {
+      const read = (target: string) =>
+        settle(
+          `new Promise((resolve, reject) => { const s = ${target}; let t = ""; s.on("data", (d) => (t += d)).on("end", () => resolve(t)).on("error", reject); })`,
+        );
+      const net = 'require("node:net")';
+      const byPort = inChild(read(`${net}.connect(${port}, "localhost")`));
+      const byPath = inChild(read(`${net}.connect(${JSON.stringify(path)})`));
+      expect(byPort).toEqual({ ok: "hello" });
+      expect(byPath).toEqual({ ok: "hello" });
+    } finally {
+      server.close();
+      unix.close();
+    }
+  });
+
+  it("sends git's reads of a code host to a proxy nothing answers", () => {
+    const run = spawnSync("git", ["ls-remote", "https://github.com/infinitary/none.git"], {
+      env: { ...process.env, ...fenceEnv({}), GIT_TERMINAL_PROMPT: "0" },
+      encoding: "utf8",
+      timeout: 30_000,
+    });
+    expect(run.status).not.toBe(0);
+    expect(run.stderr).toMatch(/127\.0\.0\.1 port 9|proxy/i);
+  });
+
+  it.each(LIVE_LANES)("leaves a run under %s unfenced", (lane) => {
+    expect(fenceEnv({ [lane]: "1" })).toEqual({});
+  });
+
+  it("keeps the person's own NODE_OPTIONS beside the fence", () => {
+    const env = fenceEnv({ NODE_OPTIONS: "--max-old-space-size=512" });
+    expect(env.NODE_OPTIONS).toMatch(/^--max-old-space-size=512 --require ".*networkFence\.cjs"$/);
+  });
+});

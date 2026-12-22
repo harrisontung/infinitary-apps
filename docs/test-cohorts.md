@@ -436,6 +436,7 @@ A file whose slowest test fits the 5 s default under the rule carries none.
 | `tests/journey-groups.test.ts` | node running the journey groups command with a stand-in pnpm, and playwright --list over one spec | 5 s default; 60 s on the listing |
 | `tests/checks-mode.test.ts` | git with a scratch home's settings, the `test:phone` and `replay:gate` package scripts, the real Playwright runner over one spec, each refusing before setup | 5 s default, 30 s on the runner |
 | `tests/file-sizes-tree.test.ts` | real git: `git ls-files` over the project's own tree, whose tracked paths pass 1 MiB | 5 s default (Mac fastest 0.4 s) |
+| `tests/helpers/networkFence.test.ts` | a Node child started with the network fence and a git read through its dead proxy | 5 s default |
 | `tests/rebase-recheck.test.ts` | real git in scratch repositories: a pass kept, main moved on, and the branch rebased onto it | 5 s default (Mac slowest case 0.7 s) |
 | `tests/unit-repeats-pass.test.ts` | real git in scratch repositories: a `test:repeats` pass kept in the git folder and the difference since it read between two trees | 5 s default |
 | `tests/e2e-contract-lint.test.ts` | Biome, with the repository's plugins, over a fixture spec | 5 s default |
