@@ -664,7 +664,10 @@ export class ReplyClock {
     this.held = [];
   }
 
-  private start(at: number, events: CallTurnEvent[]): { id: string; playsUntil: number; audible?: true } {
+  private start(
+    at: number,
+    events: CallTurnEvent[],
+  ): { id: string; playsUntil: number; audible?: true } {
     if (this.current) return this.current;
     const reply = { id: `${this.prefix}r${++this.count}`, playsUntil: at };
     this.current = reply;
