@@ -168,12 +168,17 @@ extension EnvironmentValues {
         let now = CACurrentMediaTime()
         defer { lastReading = (offset, now) }
         guard besideRow, !keyboardUp, chromeSettling == 0 else { return }
+        // The app's own scrolls are no reader's travel. Even after the bar's scroll reports done, the scroller can read a
+        // last frame far off its target and then the target, which counted as a 130 point upward run that showed the chrome.
+        guard readerScrolls else { chrome { $0.rebase() }; return }
         if !chromeRule.hidden { restOverflow = travel }
         // A reading more than a tenth of a second after the last starts a new move, whose speed is unknown.
         let speed = lastReading.flatMap { now - $0.at > 0 && now - $0.at < 0.1 ? (offset - $0.offset) / (now - $0.at) : nil }
         chrome { $0.scrolled(.init(offset: offset, travel: travel, overflow: restOverflow, zone: zone, speed: speed, lift: topLift)) }
     }
     @ObservationIgnored private var lastReading: (offset: Double, at: CFTimeInterval)?
+    /// The shown card's scroller is under the reader's finger or coasting from it, as its scroll phase says.
+    @ObservationIgnored var readerScrolls = false
 
     /// The card's own scrolls by the room the top bar leaves or takes back that are still under way. They run over the
     /// chrome's animation, one reading a frame, so the rule reads none of them: counted, the 54 or so points of a hide's
