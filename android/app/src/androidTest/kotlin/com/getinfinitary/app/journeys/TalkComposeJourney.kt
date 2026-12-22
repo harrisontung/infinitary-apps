@@ -125,10 +125,11 @@ class TalkComposeJourney : TalkJourney() {
         tap(By.res("photo-chip-remove"))
         requireSoon("The photo's chip stayed after a tap on its cross") { count(By.res("photo-chip")) == 0 }
         fact("Removing the photo keeps the unsent words") { requireWords(By.res("message-input"), words, "The box's words after removing the photo") }
+        // Photos beside a card needs the box's focus, which raises the keyboard; Back takes it down before the picker, as
+        // a trip to the picker with the keyboard up leaves a later Back to a keyboard that is gone (INF-16557).
         focusMessageBox()
+        keyboardDownIfUp()
         choosePhoto(By.res("photos-button"), "photo-chip")
-        // Photos beside a card needs the box's focus, which raises the keyboard; Back takes it down before the tabs. Kept
-        // up, it stayed over the tabs with nothing to type in and took the Back meant for the computer's sheet.
         keyboardDownIfUp()
         // The tabs in their order, Activity last; the message box is Home's alone.
         for (name in listOf("tasks", "activity", "home")) {
