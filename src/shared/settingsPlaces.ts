@@ -25,11 +25,11 @@ export type SettingsPlace = {
   /**
    * The kind of window that draws the row, where not every one does:
    * `home-settings` where the first mate lives and in views of a first
-   * mate that offers them;
-   * `dock` there only on a desktop with a Dock; `command` there only beside
-   * a command that runs it (`ThisMac.byCommand`); `resets` where the first
-   * mate lives or on a computer that may reset it (`homeResets`); `material`
-   * on a desktop whose window can be the system's translucent material;
+   * mate that offers those settings; `dock` only where the first mate lives
+   * and the desktop has a Dock; `command` only in the window beside the
+   * command running the first mate (`ThisMac.byCommand`); `resets` where
+   * the first mate lives or on a computer that may reset it (`homeResets`);
+   * `material` on a desktop whose window can use system translucency;
    * `tmux` only under the tmux preset; `grouping` only where Group crew
    * animation shows (two projects, a second computer that runs work, or a
    * choice other than By computer); `presence` only where this computer
