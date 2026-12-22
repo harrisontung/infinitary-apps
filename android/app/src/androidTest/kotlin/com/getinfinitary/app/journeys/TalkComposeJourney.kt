@@ -127,6 +127,9 @@ class TalkComposeJourney : TalkJourney() {
         fact("Removing the photo keeps the unsent words") { requireWords(By.res("message-input"), words, "The box's words after removing the photo") }
         focusMessageBox()
         choosePhoto(By.res("photos-button"), "photo-chip")
+        // Photos beside a card needs the box's focus, which raises the keyboard; Back takes it down before the tabs. Kept
+        // up, it stayed over the tabs with nothing to type in and took the Back meant for the computer's sheet.
+        keyboardDownIfUp()
         // The tabs in their order, Activity last; the message box is Home's alone.
         for (name in listOf("tasks", "activity", "home")) {
             tab(name)
@@ -182,14 +185,7 @@ class TalkComposeJourney : TalkJourney() {
             composerBounds("upright again")
         }
         picture("draft-returned-to-portrait")
-        // One real press behind a sheet must not send the kept words and photo. The box took focus for Photos beside the
-        // card and keeps it with its keyboard down, which leaves the window's keyboard Back waiting, so the Back below
-        // would go to it and leave the sheet; the keyboard-down button takes the focus off the box first.
-        if (device.hasObject(By.res("message-input").focused(true))) {
-            if (!device.hasObject(By.res("hide-keyboard"))) tap(By.res("message-input"))
-            tap(By.res("hide-keyboard"))
-            requireThat(waitForGone(By.res("message-input").focused(true)), "The keyboard-down button left the box focused")
-        }
+        // One real press behind a sheet must not send the kept words and photo.
         pressCtrl(KeyEvent.KEYCODE_I)
         requireVisible(By.res("computer-row"), "the computer's sheet Ctrl+I opens")
         pressCtrl(KeyEvent.KEYCODE_ENTER)
