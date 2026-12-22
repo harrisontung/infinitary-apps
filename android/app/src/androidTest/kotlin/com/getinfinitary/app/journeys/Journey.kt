@@ -68,7 +68,12 @@ abstract class Journey {
         CardAlerts.isolated = true
         device.pressHome()
         // A class run before this one can leave the soft keyboard up, which squeezes a bottom sheet to a few pixels and
-        // hides its fields from the next class; Back closes the keyboard first.
+        // hides its fields from the next class.
+        keyboardDownIfUp()
+    }
+
+    /** Puts the soft keyboard down with Back where it is up; Back with no keyboard up would leave the screen. */
+    protected fun keyboardDownIfUp() {
         if (device.executeShellCommand("dumpsys input_method").contains("mInputShown=true")) {
             device.pressBack()
             device.waitForIdle()
@@ -330,12 +335,24 @@ abstract class Journey {
     }
 
     /**
-     * Puts the caret in Home's message box with a tap, as a person does, which raises the keyboard. Beside a card's pager on
-     * a compact phone the box at rest draws no last turn, which shows above it only while the box is focused (docs/android.md,
+     * Opens Home's message box with a tap where it rests, as a person does, which raises the keyboard. Beside a card on a
+     * compact phone the box at rest draws no last turn, which shows above it only while the box is focused (docs/android.md,
      * "The message box and the Conversation"); words put in through the field's set-text action, a relaunch, a change of
      * appearance, a tab and a card reply's send all leave the box unfocused.
      */
     protected fun focusMessageBox() {
+        // The box narrows as a card arriving beside it brings the pager's pill, so the tap waits for two readings of its
+        // place to agree; a tap aimed at the wider box landed on the pill.
+        var last: Rect? = null
+        val deadline = SystemClock.uptimeMillis() + WAIT_MS
+        while (SystemClock.uptimeMillis() < deadline) {
+            val now = runCatching { waitFor(By.res("message-input"), 2_000)?.visibleBounds }.getOrNull()
+            if (now != null && now == last) break
+            last = now
+            SystemClock.sleep(300)
+        }
+        // A box that already draws Photos is open, as beside no card or on a wide window, where it draws its last turn too.
+        if (device.hasObject(By.res("photos-button"))) return
         tap(By.res("message-input"))
         assertTrue("The message box never took focus\n${dump()}", device.wait(Until.hasObject(By.res("message-input").focused(true)), WAIT_MS))
     }

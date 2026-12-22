@@ -85,6 +85,14 @@ class HomeChrome {
     var frosted by mutableStateOf(false)
     /** The bottom row stands in place: the pill beside the box rather than the pager row under the card. */
     val inRow: Boolean get() = beside && !composerFocused
+    /** A software keyboard is up or moving. */
+    var keyboardUp by mutableStateOf(false)
+    /**
+     * The stage runs on over the standing row and draws the row's room under the card. Never while a keyboard is up: the
+     * stage then ends above the box, as it always did, and room drawn under the card as well took the row's height twice
+     * out of the little left above the keyboard.
+     */
+    val overRow: Boolean get() = inRow && !keyboardUp
     var panelsReadable by mutableStateOf(false)
     var panelsBarHidden by mutableStateOf(false)
         private set
@@ -210,7 +218,7 @@ private const val PILL_PADDING = 4f
 internal const val BOX_LEAST = 104f
 
 /**
- * The pager under Home's card: a row under it, or, while the bottom row stands ([HomeChrome.inRow]), the room the row
+ * The pager under Home's card: a row under it, or, while the stage runs over the bottom row ([HomeChrome.overRow]), the room the row
  * takes under the card with the pager's pill at its start, beside the message box. That room folds away as the chrome
  * steps aside, which grows the card to the screen's edge, and the pill rides back in with the end of the words.
  */
@@ -221,7 +229,7 @@ internal fun PagerPlace(shows: Boolean, count: String?, pager: @Composable () ->
         chrome?.count = count?.takeIf { shows }
         if (!shows) chrome?.pillWidth = 0f
     }
-    if (chrome == null || !chrome.inRow) {
+    if (chrome == null || !chrome.overRow) {
         // Under the card the pill's parts are measured too, so the workspace can tell whether the row fits beside them.
         // The width is written only once the pager has been measured: the row's first frame reads 0, which would read as
         // fitting, take the row, measure the pill too wide again and come back here, flipping between the two each frame.

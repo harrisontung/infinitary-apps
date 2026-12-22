@@ -1186,7 +1186,7 @@ internal fun CardPage(
             }
         }
     }
-    val endZone = tucked && chrome != null
+    val endZone = tucked && chrome?.overRow == true
     val rise = if (endZone) chrome!!.edgeRise * chrome.span * density else 0f
     val faceShape = if (rise > 0f) RisenCardShape(PhoneTheme.cardRadius, rise) else shape
     val surface = Modifier.padding(vertical = if (snug) 0.dp else PhoneTheme.space2)

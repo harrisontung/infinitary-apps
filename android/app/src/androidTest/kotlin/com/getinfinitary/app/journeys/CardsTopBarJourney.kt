@@ -97,6 +97,15 @@ class CardsTopBarJourney : CardLayoutJourney() {
     private fun readingFullScreenProblems(card: Listed): List<String> {
         val problems = mutableListOf<String>()
         fun say(words: String) { problems += "full screen: $words" }
+        // Beside "1 new" a 320 dp phone leaves the box less than its least width, so the pager stays under the card
+        // (`BOX_LEAST`); showing the new neighbour once and coming back clears it.
+        device.findObject(By.res("card-new"))?.let { new ->
+            new.click()
+            device.wait(Until.gone(By.res("card-new")), 5_000)
+            chevron(next = place()?.startsWith("1 ") == true)
+            if (!restsOn(card.title)) requireVisible(By.res("card-title").text(card.title), "${card.title} again after its new neighbour")
+            waitForBody(card)
+        }
         val pill = requireVisible(By.res("card-pager-pill"), "the pager's pill beside the message box").visibleBounds
         val box = requireVisible(By.res("message-box"), "the message box beside the pill").visibleBounds
         if (pill.centerX() >= device.displayWidth / 2) say("the pager's pill is not at the row's left")

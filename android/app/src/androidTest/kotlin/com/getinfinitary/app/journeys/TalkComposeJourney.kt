@@ -182,7 +182,9 @@ class TalkComposeJourney : TalkJourney() {
             composerBounds("upright again")
         }
         picture("draft-returned-to-portrait")
-        // One real press behind a sheet must not send the kept words and photo.
+        // One real press behind a sheet must not send the kept words and photo. The box took focus for Photos beside the
+        // card, so its keyboard goes down first, or the Back below would close the keyboard and leave the sheet.
+        keyboardDownIfUp()
         pressCtrl(KeyEvent.KEYCODE_I)
         requireVisible(By.res("computer-row"), "the computer's sheet Ctrl+I opens")
         pressCtrl(KeyEvent.KEYCODE_ENTER)
