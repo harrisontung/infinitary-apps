@@ -11,7 +11,10 @@ import android.os.Build
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.UiDevice
@@ -253,11 +256,28 @@ object CardNodes {
         val density = instrumentation.targetContext.resources.displayMetrics.density
         val x = frame.left + (MARGIN_DP * density).toInt()
         val travel = kotlin.math.abs(by) + (SLOP_DP * density).toInt()
-        val (from, to) = if (by > 0) frame.bottom - EDGE to frame.bottom - EDGE - travel else frame.top + EDGE to frame.top + EDGE + travel
+        val foot = minOf(frame.bottom, gestureTop(instrumentation) ?: frame.bottom)
+        val (from, to) = if (by > 0) foot - EDGE to foot - EDGE - travel else frame.top + EDGE to frame.top + EDGE + travel
         val before = layout(instrumentation)
         device.swipe(arrayOf(Point(x, from), Point(x, to), Point(x, to)), DRAG_STEPS)
         device.waitForIdle()
         return layout(instrumentation) != before
+    }
+
+    /**
+     * The screen row where the shown window's bottom system gesture area starts, or null with no window resumed. A card
+     * reading full screen runs under it, and a finger going up from there is the system's swipe to Home or Recents.
+     */
+    fun gestureTop(instrumentation: Instrumentation): Int? {
+        var top: Int? = null
+        instrumentation.runOnMainSync {
+            val view = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).firstOrNull()?.window?.decorView
+                ?: return@runOnMainSync
+            val insets = view.rootWindowInsets ?: return@runOnMainSync
+            val origin = IntArray(2).also { view.getLocationOnScreen(it) }
+            top = origin[1] + view.height - WindowInsetsCompat.toWindowInsetsCompat(insets, view).getInsets(WindowInsetsCompat.Type.systemGestures()).bottom
+        }
+        return top
     }
 
     /** Where every named node stands, which any scroll of the card changes. */

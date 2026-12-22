@@ -228,7 +228,8 @@ class CardsNotesJourney : Journey() {
         val x = frame.left + (THREAD_MARGIN_DP * density).toInt()
         val edge = (DRAG_EDGE_DP * density).toInt()
         val travel = kotlin.math.abs(by) + (SLOP_DP * density).toInt()
-        val (from, to) = if (by > 0) frame.top + edge to frame.top + edge + travel else frame.bottom - edge to frame.bottom - edge - travel
+        val foot = minOf(frame.bottom, CardNodes.gestureTop(instrumentation) ?: frame.bottom)
+        val (from, to) = if (by > 0) frame.top + edge to frame.top + edge + travel else foot - edge to foot - edge - travel
         device.swipe(arrayOf(Point(x, from), Point(x, to), Point(x, to)), DRAG_STEPS)
         device.waitForIdle()
     }
