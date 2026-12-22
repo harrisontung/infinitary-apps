@@ -1141,6 +1141,9 @@ jobs:
           INFINITARY_PERF_BUDGETS: ${{ inputs.perf && '1' || '' }}
           # Also writes each file's time, which the next step keeps (vitest.config.ts).
           INFINITARY_TEST_TIMING_FILE: vitest-timing.json
+          # The unit groups also record the project files each test file read, which
+          # scripts/read-ledger.ts turns into the ledger the unit test chooser reads.
+          INFINITARY_READ_LEDGER_DIR: ${{ matrix.tests == 'Unit tests' && format('{0}/vitest-reads', runner.temp) || '' }}
       # Main's confirm of this group (inputs.confirm_in_group; INF-8458's fix,
       # the captain's pick "Both: rerun less often, and confirm what still
       # reruns"): once the tests failed, the test files the log names as
@@ -1188,6 +1191,14 @@ jobs:
         with:
           name: ${{ format('vitest-timing-{0}-{1}-of-{2}', matrix.tests, matrix.shard, matrix.shards) }}
           path: Application Support/firstmate/vitest-timing.json
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Keep the files each test read
+        if: ${{ always() && matrix.tests == 'Unit tests' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ format('vitest-reads-{0}-{1}-of-{2}', matrix.tests, matrix.shard, matrix.shards) }}
+          path: ${{ runner.temp }}/vitest-reads
           if-no-files-found: ignore
           retention-days: 14
 

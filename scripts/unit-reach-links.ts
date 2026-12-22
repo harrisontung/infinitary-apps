@@ -1,8 +1,7 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import ts from "typescript";
 import { CODE_FILE, VITEST_FILE } from "./unit-files.ts";
-import { SPLIT_OWNER_DEPENDENCIES } from "./unit-reach-split-links.ts";
 
 export const PNPM_LOCKFILE = "pnpm-lock.yaml";
 
@@ -17,7 +16,7 @@ export type ContractDependency = {
  * Explicit indirect contracts that capped two-hop reach does not cover:
  * hub middle modules (> TWO_HOP_IMPORTER_CAP test importers), chains of
  * three or more hops, and non-import readers such as globs or literal paths.
- * The owners split out of a file keep theirs in ./unit-reach-split-links.ts.
+ * Reads made through node:fs come from the read ledger instead (scripts/read-ledger.ts).
  */
 export const CONTRACT_DEPENDENCIES: ReadonlyArray<ContractDependency> = [
   {
@@ -138,21 +137,6 @@ export const CONTRACT_DEPENDENCIES: ReadonlyArray<ContractDependency> = [
       path === "tests/helpers/reachTimings.json" || path === "tests/helpers/shardTimings.json",
     readers: ["tests/unit-repeats.test.ts"],
   },
-  // The split owners' rows, which only this file imports: the tests an edit to
-  // them selected while they lived here, some of which pin a selection they decide.
-  {
-    owns: (path) => path === "scripts/unit-reach-split-links.ts",
-    readers: [
-      "tests/android-lane-paths.test.ts",
-      "tests/release-tailscale-contract.test.ts",
-      "tests/release-workflows-alpha-cut.test.ts",
-      "tests/release-workflows-pr-checks.test.ts",
-      "tests/unit-reach.test.ts",
-      "tests/unit-repeats-pass.test.ts",
-      "tests/unit-repeats.test.ts",
-      "tests/wsl-evidence.test.ts",
-    ],
-  },
   // Tool-surface moves broke the first mate tests whose stand-ins answer these channels (INF-10458, INF-11301).
   {
     owns: (path) => path === "src/core/pi/appTools.ts" || path === "src/shared/crewActionsActions.ts",
@@ -225,15 +209,6 @@ export const CONTRACT_DEPENDENCIES: ReadonlyArray<ContractDependency> = [
       "src/core/orchestrator/wakes.words.firstmate.test.ts",
       "src/core/orchestrator/wakes.words.firstmate.turns.test.ts",
     ],
-  },
-  // The alpha's build-list test walks the desktop build's imports into
-  // scripts/ and refuses a script the build reaches that the alpha's list of
-  // what it builds from leaves out: a new build script missing from that list
-  // passed its pull request check and failed the alpha cut (INF-4500's weekly
-  // audit, addition 6).
-  {
-    owns: (path) => path.startsWith("scripts/"),
-    readers: ["tests/release-workflows-alpha-cut.test.ts"],
   },
   // Failed-turn events reach these tests through the Pi session entry point,
   // a hub over TWO_HOP_IMPORTER_CAP.
@@ -1247,24 +1222,6 @@ export const CONTRACT_DEPENDENCIES: ReadonlyArray<ContractDependency> = [
     owns: (path) => path === "src/core/orchestrator/publicationRepo.ts",
     readers: ["tests/gitlabMergeReview.test.ts"],
   },
-  // The workflow tests read every workflow's job names through
-  // tests/helpers/ciJobNames.ts: a renamed job failed cut-stop.test.ts.
-  {
-    owns: (path) => /^\.github\/workflows\/[^/]+\.ya?ml$/.test(path),
-    readers: [
-      "tests/batch-pull.alpha.test.ts",
-      "tests/batch-pull.confirm.test.ts",
-      "tests/batch-pull.main.test.ts",
-      "tests/batch-pull.test.ts",
-      "tests/ci-job-names.test.ts",
-      "tests/cut-stop.test.ts",
-      "tests/installer-reuse.test.ts",
-      "tests/journey-budget.test.ts",
-      "tests/phone-order.test.ts",
-      "tests/release-workflows-main-check.test.ts",
-      "tests/release-workflows-verification.test.ts",
-    ],
-  },
   // The settings and thread migrations open their database through db.ts
   // (a hub over TWO_HOP_IMPORTER_CAP), which runs migrations and builds indexes.
   {
@@ -1316,32 +1273,9 @@ export const CONTRACT_DEPENDENCIES: ReadonlyArray<ContractDependency> = [
   // The tests that boot the core through src/core/index.ts, less
   // core.capture.test.ts, which the row above already gives every core file.
   // index.ts is a hub over TWO_HOP_IMPORTER_CAP, so what it imports reaches
-  // them only through this row; the owners split out of services.ts
-  // are imported by services.ts alone, three hops away.
+  // them only through this row.
   {
-    owns: (path, root) =>
-      moduleImports(root, CORE_INDEX).has(path) ||
-      [
-        "src/core/services.ts",
-        "src/core/accounts/homeAccountCards.ts",
-        "src/core/accounts/homeAccountUpkeep.ts",
-        "src/core/browser/homeBrowsers.ts",
-        "src/core/computers/homeComputerPort.ts",
-        "src/core/decisions/homeQuestions.ts",
-        "src/core/homeAccountStartup.ts",
-        "src/core/homeProjectGit.ts",
-        "src/core/integrations/homeIntegrations.ts",
-        "src/core/observe/homeObserve.ts",
-        "src/core/personal/homeLaunchWatch.ts",
-        "src/core/placed/homeAutomaticPlacement.ts",
-        "src/core/placed/homePlacedCrew.ts",
-        "src/core/runbooks/homeRunbooks.ts",
-        "src/core/secrets/homeSecrets.ts",
-        "src/core/sharing/homeSharing.ts",
-        "src/core/tailscale/homeTailscale.ts",
-        "src/core/tasks/homeWorkPresentation.ts",
-        "src/core/update/homeUpdateChecker.ts",
-      ].includes(path),
+    owns: (path, root) => moduleImports(root, CORE_INDEX).has(path),
     readers: [
       "src/core/axi/captainCommands.test.ts",
       "src/core/core.boot.projectFiles.test.ts",
@@ -1479,46 +1413,6 @@ export const CONTRACT_DEPENDENCIES: ReadonlyArray<ContractDependency> = [
     owns: (path) => path === "src/core/secrets/vault.ts",
     readers: ["src/core/secrets/settings.test.ts"],
   },
-  // Tests that list a phone app's folder with readdirSync and read every file in
-  // it, so no literal names the file a phone change edits. The phrase test walks
-  // both apps' source and reads Info.plist through the message generator's path:
-  // an Android change that used a phrase the iPhone app did not passed its branch
-  // check and held merge batch #1832 (INF-14057), and an iPhone change's branch
-  // check passed while the test failed on it (INF-14056).
-  {
-    owns: (path) =>
-      path === "ios/Infinitary/Info.plist" ||
-      [
-        "ios/Infinitary/InfinitaryApp/",
-        "ios/Infinitary/InfinitaryKit/Sources/",
-        "ios/Infinitary/InfinitaryNotifications/",
-        "ios/Infinitary/InfinitaryWidget/",
-        "android/app/src/main/",
-        "android/kit/src/main/",
-      ].some((folder) => path.startsWith(folder)),
-    readers: ["tests/phone-phrase-parity.test.ts"],
-  },
-  // The display budget pin and the phone chooser's declaration cases read every
-  // iPhone journey file.
-  {
-    owns: (path) => path.startsWith("ios/Infinitary/InfinitaryUITests/"),
-    readers: ["tests/phone-chooser.test.ts", "tests/phone-keyboard.test.ts"],
-  },
-  // The shared journey helper cases read every Android journey's superclass.
-  {
-    owns: (path) =>
-      path.startsWith("android/app/src/androidTest/kotlin/com/getinfinitary/app/journeys/"),
-    readers: ["tests/affected-android.test.ts"],
-  },
-  // The outside intake replay seat (scripts/evals/intakeScripts.ts) copies the
-  // intake scripts by name from fixed lists, so an import a script gains that
-  // the lists leave out fails only there: owed-items.mjs's new import of
-  // outside.mjs passed its branch check and held a batch (INF-16142's fix 3).
-  // A deleted script still owns the row by its folder.
-  {
-    owns: (path, root) => path.startsWith(INTAKE_SCRIPTS) || intakeSeatModules(root).has(path),
-    readers: ["tests/intake-replay-set.test.ts"],
-  },
   // The Dec 21 audit (INF-16338): late faults in tests the import walk drops. @shared/keyboard
   // has 26 test importers, one over TWO_HOP_IMPORTER_CAP, so the command table's own tests are
   // linked by name (INF-14512, INF-15064).
@@ -1534,35 +1428,7 @@ export const CONTRACT_DEPENDENCIES: ReadonlyArray<ContractDependency> = [
     owns: (path) => path === "src/core/orchestrator/crewmateCards.ts",
     readers: ["src/core/orchestrator/crewmateCards.test.ts"],
   },
-  ...SPLIT_OWNER_DEPENDENCIES,
 ];
-
-const INTAKE_SCRIPTS = "scripts/intake/";
-const intakeSeatCache = new Map<string, ReadonlySet<string>>();
-
-/** Every project module an intake script imports, followed through relative imports to the end. */
-function intakeSeatModules(root: string): ReadonlySet<string> {
-  const known = intakeSeatCache.get(root);
-  if (known) return known;
-  const folder = join(root, INTAKE_SCRIPTS);
-  const pending = existsSync(folder)
-    ? readdirSync(folder)
-        .filter((name) => name.endsWith(".mjs"))
-        .map((name) => `${INTAKE_SCRIPTS}${name}`)
-    : [];
-  const files = new Set<string>();
-  while (pending.length > 0) {
-    const file = pending.pop()!;
-    if (files.has(file) || !existsSync(join(root, file))) continue;
-    files.add(file);
-    for (const [, specifier] of readFileSync(join(root, file), "utf8").matchAll(
-      /(?:from|import)\s*\(?\s*["'](\.{1,2}\/[^"']+)["']/g,
-    ))
-      pending.push(relative(root, resolve(root, dirname(file), specifier!)));
-  }
-  intakeSeatCache.set(root, files);
-  return files;
-}
 
 const MCP_BINDING = "src/core/integrations/providers/mcp/mcpIntegration.ts";
 const ACTION_CATALOG = "src/shared/actions.ts";

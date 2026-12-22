@@ -1,9 +1,9 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join, normalize, relative, resolve } from "node:path";
 import ts from "typescript";
 import { CODE_FILE, unitFiles, VITEST_FILE } from "./unit-files.ts";
+import { ledgerReach, listersOfNewFile, type ReadLedger, readLedger } from "./read-ledger.ts";
 import { CONTRACT_DEPENDENCIES } from "./unit-reach-links.ts";
-import { foldedPaths, HOLE, holeMatcher } from "./unit-reach-paths.ts";
 
 /**
  * INF-9437's audit, the captain's pick "4. Capped two-hop reach, replacing reactive rows":
@@ -16,6 +16,32 @@ import { foldedPaths, HOLE, holeMatcher } from "./unit-reach-paths.ts";
  * A catch whose middle module grows past the cap needs a row in unit-reach-links.ts.
  */
 export const TWO_HOP_IMPORTER_CAP = 25;
+
+/** How many importers up an owner's reach follows: a split owner inside a split owner is still one chain. */
+const OWNER_DEPTH = 3;
+
+const projectModulesByRoot = new Map<string, string[]>();
+
+/** Every project module that is not a test, found once per process. */
+function projectModules(root: string): string[] {
+  let found = projectModulesByRoot.get(root);
+  if (!found) {
+    found = ["src", "scripts", "tests"]
+      .filter((dir) => existsSync(join(root, dir)))
+      .flatMap((dir) =>
+        readdirSync(join(root, dir), { recursive: true, withFileTypes: true })
+          .filter((entry) => entry.isFile())
+          .map((entry) => join(entry.parentPath, entry.name).slice(root.length + 1))
+          .filter(
+            (file) =>
+              CODE_FILE.test(file) && !VITEST_FILE.test(file) && !file.includes("node_modules/"),
+          ),
+      )
+      .sort();
+    projectModulesByRoot.set(root, found);
+  }
+  return found;
+}
 
 /**
  * Served text: words the app serves its agents, which a test reads through
@@ -37,16 +63,29 @@ export function servedText(path: string): boolean {
  * (INF-2426, INF-2925). Any other changed file also reaches tests two hops away
  * when the middle module has at most `TWO_HOP_IMPORTER_CAP` test importers
  * (INF-9437), so non-hub helpers and barrels are covered without reactive rows.
+ *
+ * Every other read comes from the read ledger (scripts/read-ledger.ts): a changed file
+ * selects each test that read it when main's unit groups last ran, and a module that read
+ * it while loading is walked like a changed file. An owner split out of one module that
+ * alone imports it reaches what that module reaches (INF-16544's part reach-from-reads).
  */
 export function directUnitReach(
   changed: readonly string[],
   files: readonly string[],
   root: string,
   lockfilePatch = "",
+  ledger: ReadLedger | undefined = readLedger(root),
 ): string[] {
   if (changed.length === 0) return [];
   const changedSet = new Set(changed);
   const subjects = new Set(changed.filter((file) => !VITEST_FILE.test(file)));
+  const recorded = new Set<string>();
+  if (ledger) {
+    const reached = ledgerReach(ledger, subjects);
+    for (const test of reached.tests) recorded.add(test);
+    for (const file of changed) for (const test of listersOfNewFile(ledger, file)) recorded.add(test);
+    for (const module of reached.modules) subjects.add(module);
+  }
   const matchesContract = (file: string) =>
     CONTRACT_DEPENDENCIES.some(
       ({ owns, readers, includeTests }) =>
@@ -54,11 +93,27 @@ export function directUnitReach(
         (includeTests ? changed : [...subjects]).some((path) => owns(path, root, lockfilePatch)),
     );
   if (subjects.size === 0) {
-    return files.filter((file) => !changedSet.has(file) && matchesContract(file)).sort();
+    return files
+      .filter((file) => !changedSet.has(file) && (recorded.has(file) || matchesContract(file)))
+      .sort();
   }
   // A deleted module still has direct importers that must run, so it resolves as if it were there.
   const missing = [...subjects].filter((file) => !existsSync(join(root, file)));
-  const { aliasTargets, target, isLocalSpecifier, importerCounts } = resolverFor(root, missing);
+  const { aliasTargets, target, isLocalSpecifier, importerCounts, soleImporter } = resolverFor(
+    root,
+    missing,
+  );
+  for (let seed = [...subjects], depth = 0; seed.length > 0 && depth < OWNER_DEPTH; depth++) {
+    const next: string[] = [];
+    for (const file of seed) {
+      const importer = CODE_FILE.test(file) ? soleImporter(file) : undefined;
+      if (importer !== undefined && !subjects.has(importer)) {
+        subjects.add(importer);
+        next.push(importer);
+      }
+    }
+    seed = next;
+  }
   const quickTokens = (file: string): string[] => {
     const stem = basename(file).replace(/\.[cm]?[jt]sx?$/, "");
     const tokens = [stem];
@@ -111,12 +166,11 @@ export function directUnitReach(
   };
   const withinTwoHopCap = (mid: string): boolean =>
     (importerCounts().get(mid) ?? 0) <= TWO_HOP_IMPORTER_CAP;
-  const holeMatches = holeMatcher(root);
   return files
     .filter((file) => {
       if (changedSet.has(file)) return false;
-      if (matchesContract(file)) return true;
-      const facts = testFacts(root, file, target, isLocalSpecifier);
+      if (recorded.has(file) || matchesContract(file)) return true;
+      const facts = testFacts(root, file);
       const directImports: string[] = [];
       const pathMatches = (value: string) => {
         if (!value) return false;
@@ -131,14 +185,6 @@ export function directUnitReach(
               )),
         );
       };
-      if (
-        facts.folded.some((path) =>
-          path.includes(HOLE)
-            ? [...subjects].some((subject) => holeMatches(path, subject))
-            : pathMatches(path),
-        )
-      )
-        return true;
       const from = resolve(root, file);
       for (const specifier of facts.specifiers) {
         const imported = target(specifier, from);
@@ -183,6 +229,8 @@ type Resolver = {
   isLocalSpecifier: (specifier: string) => boolean;
   /** Direct test importers of each project module, across every test file in the project. */
   importerCounts: () => Map<string, number>;
+  /** The one project module, not a test, that imports `file`, or undefined when none or several do. */
+  soleImporter: (file: string) => string | undefined;
 };
 
 /*
@@ -267,7 +315,7 @@ function resolverFor(root: string, missing: readonly string[]): Resolver {
       for (const testFile of unitFiles(root)) {
         const seen = new Set<string>();
         const from = resolve(root, testFile);
-        for (const specifier of testFacts(root, testFile, target, isLocalSpecifier).named) {
+        for (const specifier of testFacts(root, testFile).named) {
           if (!isLocalSpecifier(specifier)) continue;
           const imported = target(specifier, from);
           if (imported && !imported.includes("node_modules/")) seen.add(imported);
@@ -277,7 +325,22 @@ function resolverFor(root: string, missing: readonly string[]): Resolver {
     }
     return counts;
   };
-  const resolver = { aliasTargets, target, isLocalSpecifier, importerCounts };
+  const soleImporter = (file: string): string | undefined => {
+    const stem = basename(file).replace(/\.[cm]?[jt]sx?$/, "");
+    const names = [stem, ...(aliasTargets.get(file) ?? [])];
+    let found: string | undefined;
+    for (const candidate of projectModules(root)) {
+      if (candidate === file) continue;
+      const module = moduleFacts(root, candidate);
+      if (!names.some((name) => module.text.includes(name))) continue;
+      const from = join(root, candidate);
+      if (!moduleSpecifiers(module).some((specifier) => target(specifier, from) === file)) continue;
+      if (found !== undefined) return undefined;
+      found = candidate;
+    }
+    return found;
+  };
+  const resolver = { aliasTargets, target, isLocalSpecifier, importerCounts, soleImporter };
   resolvers.set(key, resolver);
   return resolver;
 }
@@ -291,14 +354,12 @@ type TestFacts = {
   literals: string[];
   /** The leading text of each template that starts with a folder, such as `.github/workflows/`. */
   folders: string[];
-  /** The paths it computes from constants (foldedPaths). */
-  folded: readonly string[];
   /** Specifiers a quick text match finds, which the importer count reads. */
   named: string[];
 };
 
 /** What the chooser reads from the test file `file`, read and parsed once per process. */
-function testFacts(root: string, file: string, target: Resolve, isLocal: (specifier: string) => boolean): TestFacts {
+function testFacts(root: string, file: string): TestFacts {
   const absolute = join(root, file);
   const known = testFactsByFile.get(absolute);
   if (known) return known;
@@ -308,7 +369,6 @@ function testFacts(root: string, file: string, target: Resolve, isLocal: (specif
     specifiers: [],
     literals: [],
     folders: [],
-    folded: foldedPaths(root, file, source, target, isLocal),
     named: [...text.matchAll(IMPORT_SPECIFIER)].map(([, specifier]) => specifier ?? "").filter(Boolean),
   };
   const visit = (node: ts.Node): void => {

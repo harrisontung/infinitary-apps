@@ -13,6 +13,7 @@
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { unitFiles, VITEST_FILE } from "./unit-files.ts";
 
 /** What one test file read, as tests/helpers/readRecorder.ts writes it when the file ends. */
 export type FileReport = {
@@ -25,10 +26,14 @@ export type FileReport = {
   listed: Record<string, string[]>;
   /** The files each module read while it loaded, which only the first test file to load it sees. */
   loads: Record<string, string[]>;
+  /** The test listed every test file (unitFiles), as the unit chooser and the gate tests do. */
+  listsTests?: boolean;
 };
 
 export type ReadLedger = {
-  tests: Record<string, { reads: string[]; lists: string[] }>;
+  /** Every test file the project had when the ledger was built; one not named here is an added file. */
+  testFiles: string[];
+  tests: Record<string, { reads: string[]; lists: string[]; listsTests?: true }>;
   /** The files a module read while it loaded, credited to the module. */
   loads: Record<string, string[]>;
   /** The entries each listed folder had, so a file not among them is new. */
@@ -49,6 +54,7 @@ export function ledgerFromReports(
   reports: readonly FileReport[],
   earlier: ReadLedger | undefined,
   exists: (path: string) => boolean,
+  testFiles: readonly string[],
 ): ReadLedger {
   const tests: ReadLedger["tests"] = {};
   const loads = new Map<string, Set<string>>();
@@ -64,6 +70,7 @@ export function ledgerFromReports(
     tests[report.test] = {
       reads: sorted([...(known?.reads ?? []), ...report.reads]),
       lists: sorted([...(known?.lists ?? []), ...report.lists]),
+      ...(known?.listsTests || report.listsTests ? { listsTests: true as const } : {}),
     };
     for (const [module, files] of Object.entries(report.loads)) addAll(loads, module, files);
     for (const [folder, names] of Object.entries(report.listed)) addAll(listed, folder, names);
@@ -81,6 +88,7 @@ export function ledgerFromReports(
   const ordered = <T>(entries: Iterable<[string, T]>): Record<string, T> =>
     Object.fromEntries([...entries].sort(([a], [b]) => (a < b ? -1 : 1)));
   return {
+    testFiles: [...testFiles].sort(),
     tests: ordered(Object.entries(tests)),
     loads: ordered([...loads].filter(([module]) => exists(module)).map(([k, v]) => [k, sorted(v)])),
     listed: ordered([...listed].map(([k, v]) => [k, sorted(v)])),
@@ -93,7 +101,8 @@ export function serializeLedger(ledger: ReadLedger): string {
     Object.entries(entries)
       .map(([key, value]) => `    ${JSON.stringify(key)}: ${JSON.stringify(value)}`)
       .join(",\n");
-  return `{\n  "tests": {\n${section(ledger.tests)}\n  },\n  "loads": {\n${section(ledger.loads)}\n  },\n  "listed": {\n${section(ledger.listed)}\n  }\n}\n`;
+  const names = ledger.testFiles.map((file) => `    ${JSON.stringify(file)}`).join(",\n");
+  return `{\n  "testFiles": [\n${names}\n  ],\n  "tests": {\n${section(ledger.tests)}\n  },\n  "loads": {\n${section(ledger.loads)}\n  },\n  "listed": {\n${section(ledger.listed)}\n  }\n}\n`;
 }
 
 const cache = new Map<string, { stamp: string; ledger: ReadLedger | undefined }>();
@@ -131,6 +140,11 @@ export function ledgerReach(
  * has never seen, such as an added test file, cannot be in.
  */
 export function listersOfNewFile(ledger: ReadLedger, file: string): string[] {
+  // A test file the ledger has no report for is an added one, which every test that lists the test files reads.
+  if (VITEST_FILE.test(file) && !ledger.testFiles.includes(file))
+    return Object.entries(ledger.tests)
+      .filter(([, { listsTests }]) => listsTests)
+      .map(([test]) => test);
   const slash = file.lastIndexOf("/");
   const folder = slash === -1 ? "" : file.slice(0, slash);
   if ((ledger.listed[folder] ?? []).includes(file.slice(slash + 1))) return [];
@@ -158,6 +172,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const earlier = readLedger(root);
   writeFileSync(
     join(root, READ_LEDGER_FILE),
-    serializeLedger(ledgerFromReports(reports, earlier, (path) => existsSync(join(root, path)))),
+    serializeLedger(
+      ledgerFromReports(reports, earlier, (path) => existsSync(join(root, path)), unitFiles(root)),
+    ),
   );
 }

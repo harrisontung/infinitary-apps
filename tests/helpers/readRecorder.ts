@@ -34,6 +34,7 @@ type Pending = {
   lists: Set<string>;
   listed: Map<string, Set<string>>;
   loads: Map<string, Set<string>>;
+  listsTests: boolean;
 };
 
 function install(outDir: string): () => void {
@@ -41,11 +42,12 @@ function install(outDir: string): () => void {
   const original = { ...fs };
   const originalPromises = { ...fs.promises };
   const here = relative(root, fileURLToPath(import.meta.url));
+  const CHOOSER = "scripts/unit-reach.ts";
   let pending: Pending = freshPending();
   let busy = false;
 
   function freshPending(): Pending {
-    return { reads: new Set(), lists: new Set(), listed: new Map(), loads: new Map() };
+    return { reads: new Set(), lists: new Set(), listed: new Map(), loads: new Map(), listsTests: false };
   }
 
   /** A project-relative path, or undefined for anything outside the project's own files. */
@@ -69,7 +71,7 @@ function install(outDir: string): () => void {
   }
 
   /** The project modules on the stack, and whether a module is being evaluated. */
-  function callers(): { modules: string[]; loading: boolean } {
+  function callers(): { modules: string[]; loading: boolean; listsTestFiles: boolean } {
     const saved = Error.prepareStackTrace;
     const limit = Error.stackTraceLimit;
     const holderOfStack: { stack?: NodeJS.CallSite[] } = {};
@@ -81,13 +83,16 @@ function install(outDir: string): () => void {
     Error.stackTraceLimit = limit;
     const modules = new Set<string>();
     let loading = false;
+    let listsTestFiles = false;
     for (const site of sites) {
-      if (site.getFunctionName() === "_runInlinedModule") loading = true;
-      const name = site.getFileName();
-      const rel = name ? inProject(name) : undefined;
+      const name = site.getFunctionName();
+      if (name === "_runInlinedModule") loading = true;
+      if (name === "unitFiles") listsTestFiles = true;
+      const file = site.getFileName();
+      const rel = file ? inProject(file) : undefined;
       if (rel !== undefined && rel !== here) modules.add(rel);
     }
-    return { modules: [...modules], loading };
+    return { modules: [...modules], loading, listsTestFiles };
   }
 
   function add(map: Map<string, Set<string>>, key: string, value: string): void {
@@ -103,8 +108,15 @@ function install(outDir: string): () => void {
     try {
       const path = inProject(value);
       if (path === undefined) return;
-      const { modules, loading } = callers();
+      const { modules, loading, listsTestFiles } = callers();
       if (modules.length === 0) return;
+      // unitFiles lists every test file, so only an added test file reaches the tests that call it.
+      if (names && listsTestFiles) {
+        pending.listsTests = true;
+        return;
+      }
+      // The chooser reads the project to choose by it, which is no read of the test that runs it.
+      if (modules.includes(CHOOSER)) return;
       const test = currentTest();
       if (names) {
         pending.lists.add(path);
@@ -207,6 +219,7 @@ function install(outDir: string): () => void {
       loads: Object.fromEntries(
         [...taken.loads].map(([module, files]) => [module, [...files].sort()]),
       ),
+      listsTests: taken.listsTests,
     };
     original.mkdirSync(outDir, { recursive: true });
     const name = `${createHash("sha1").update(test).digest("hex").slice(0, 16)}.json`;
