@@ -6,6 +6,7 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.requestFocus
+import com.getinfinitary.kit.PhoneContract
 import com.getinfinitary.kit.PhoneMessages
 import com.getinfinitary.kit.StandInComputer
 import org.junit.Assert.assertEquals
@@ -65,8 +66,9 @@ class PhoneBesideRowScreensTest : PhoneScreenFixture() {
      * field, as on Call, opened the box and sent the pill under the card.
      */
     @Test fun focusOnCallKeepsTheRow() {
-        inReach(StandInComputer())
-        until { showing("card-pager-pill") }
+        val computer = StandInComputer(CallScreensTest.OFFERS)
+        val session = inReach(computer, changes = listOf(PhoneContract.callsOffered))
+        until { computer.answer(); session.homeOffersCalls.value && showing("call-start") && showing("card-pager-pill") }
         compose.onNode(hasTestTag("call-start"), useUnmergedTree = true).requestFocus()
         compose.waitForIdle()
         assertTrue("Focus on Call keeps the pill beside the box", showing("card-pager-pill"))
@@ -75,8 +77,9 @@ class PhoneBesideRowScreensTest : PhoneScreenFixture() {
 
     /** The bug the journey's Tab showed: focus moving from the field to Call beside it hid the box's open row. */
     @Test fun focusMovingOnFromTheFieldKeepsTheBoxOpen() {
-        inReach(StandInComputer())
-        until { showing("card-pager-pill") }
+        val computer = StandInComputer(CallScreensTest.OFFERS)
+        val session = inReach(computer, changes = listOf(PhoneContract.callsOffered))
+        until { computer.answer(); session.homeOffersCalls.value && showing("call-start") && showing("card-pager-pill") }
         compose.onNode(hasTestTag("message-input")).requestFocus()
         until { !showing("card-pager-pill") }
         compose.onNode(hasTestTag("call-start"), useUnmergedTree = true).requestFocus()

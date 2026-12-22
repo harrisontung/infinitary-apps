@@ -201,7 +201,7 @@ class CallScreensTest : PhoneScreenFixture() {
         override val level = 0.0
     }
 
-    private companion object {
+    internal companion object {
         const val CALL = "call-1"
         /** A computer on an alpha build, which offers calls. */
         val OFFERS = mapOf(PhoneRequest.`callShown`.raw to StandInComputer.json(mapOf("shown" to true)))
