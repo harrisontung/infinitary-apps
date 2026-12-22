@@ -1305,7 +1305,10 @@ struct PhoneCardPane: View {
         if bounces != bouncesUntilRest { bouncesUntilRest = bounces }
         // INF-2568, the captain: "scrolling a card should dismiss the keyboard if keyboard is up".
         if phase == .interacting && messageContext.keyboardUp { dismissPhoneKeyboard() }
-        if shown { messageContext.readerScrolls = phase == .tracking || phase == .interacting || phase == .decelerating }
+        if shown {
+            messageContext.readerTouches = phase == .tracking || phase == .interacting
+            messageContext.readerScrolls = messageContext.readerTouches || phase == .decelerating
+        }
     }
 
     /// INF-2737: a scroller only starts a drag when its content overflows or it bounces, so while the keyboard is up a
@@ -1394,7 +1397,10 @@ struct PhoneCardPane: View {
                 // that shows scrolls by as much, so the words being read keep their place while the edges move. A thread
                 // resting at its foot keeps the foot by itself.
                 .onChange(of: messageContext.topShift) { _, shift in
-                    guard tucked else { return }
+                    // Under the finger the scroller sets the offset from where the drag began every frame, so a scroll of
+                    // the app's own fought it, the words flicking between the two each frame; the words ride with the edge
+                    // instead, and the finger's travel stays the reader's.
+                    guard tucked, !messageContext.readerTouches else { return }
                     messageContext.chromeSettles()
                     withAnimation(messageContext.chromeAnimation(hiding: shift.by < 0), completionCriteria: .logicallyComplete) {
                         if !showsBack { voicePosition.scrollTo(y: max(voiceScroll.offset + shift.by, voiceScroll.top)) }
