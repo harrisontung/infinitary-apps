@@ -25,7 +25,8 @@ const holder = globalThis as { [KEY]?: () => void };
 
 if (DIR) {
   // The patches go in once per worker; every test file in it still writes its own report.
-  const recorder = (holder[KEY] ??= install(resolve(DIR)));
+  holder[KEY] ??= install(resolve(DIR));
+  const recorder = holder[KEY];
   afterAll(recorder);
 }
 
@@ -49,7 +50,13 @@ function install(outDir: string): () => void {
   let busy = false;
 
   function freshPending(): Pending {
-    return { reads: new Set(), lists: new Set(), listed: new Map(), loads: new Map(), listsTests: false };
+    return {
+      reads: new Set(),
+      lists: new Set(),
+      listed: new Map(),
+      loads: new Map(),
+      listsTests: false,
+    };
   }
 
   /** A project-relative path, or undefined for anything outside the project's own files. */
@@ -60,7 +67,9 @@ function install(outDir: string): () => void {
     else if (Buffer.isBuffer(value)) path = value.toString();
     else return undefined;
     const bare = path.startsWith("file://") ? fileURLToPath(path) : path.replace(/\?.*$/, "");
-    const rel = relative(root, isAbsolute(bare) ? bare : resolve(root, bare)).split("\\").join("/");
+    const rel = relative(root, isAbsolute(bare) ? bare : resolve(root, bare))
+      .split("\\")
+      .join("/");
     if (rel === "" || rel.startsWith("..") || /(^|\/)(node_modules|\.git)(\/|$)/.test(rel))
       return undefined;
     return rel;
@@ -165,10 +174,8 @@ function install(outDir: string): () => void {
     for (const [folder, names] of byFolder) note(folder, names);
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const target = fs as any;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const promisesTarget = fs.promises as any;
+  const target = fs as unknown as Record<string, unknown>;
+  const promisesTarget = fs.promises as unknown as Record<string, unknown>;
 
   for (const name of [
     "readFileSync",

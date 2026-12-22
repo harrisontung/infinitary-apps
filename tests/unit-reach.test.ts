@@ -3,11 +3,6 @@ import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { CONTRACTS_PATH } from "../scripts/generate-personal-env.ts";
-import { unitFiles } from "../scripts/unit-files.ts";
-import { REACH_TIMINGS_FILE, SHARD_TIMINGS_FILE } from "../scripts/shard-balance.ts";
-import { directUnitReach, TWO_HOP_IMPORTER_CAP } from "../scripts/unit-reach.ts";
-import { PNPM_LOCKFILE } from "../scripts/unit-reach-links.ts";
-import { selectLinuxReach } from "../scripts/unit-repeats.ts";
 import {
   type FileReport,
   ledgerFromReports,
@@ -15,6 +10,11 @@ import {
   serializeLedger,
   WIDE_READER,
 } from "../scripts/read-ledger.ts";
+import { REACH_TIMINGS_FILE, SHARD_TIMINGS_FILE } from "../scripts/shard-balance.ts";
+import { unitFiles } from "../scripts/unit-files.ts";
+import { directUnitReach, TWO_HOP_IMPORTER_CAP } from "../scripts/unit-reach.ts";
+import { PNPM_LOCKFILE } from "../scripts/unit-reach-links.ts";
+import { selectLinuxReach } from "../scripts/unit-repeats.ts";
 
 // INF-2394 measure 3: exercise the actual consumers that motivated local
 // direct reach, without a synthetic graph or a transitive dependency sweep.
@@ -1179,9 +1179,10 @@ describe("the read ledger", () => {
       "src/shared/actions.test.ts",
     ]);
     // The second test imports the module that loaded the file, so it reads it too.
-    expect(
-      directUnitReach(["resources/runbooks/index.json"], readers, root, "", ledger),
-    ).toEqual(["src/core/pi/crewmateTaskTools.test.ts", "src/core/pi/firstmateSession.instructions.contract.test.ts"]);
+    expect(directUnitReach(["resources/runbooks/index.json"], readers, root, "", ledger)).toEqual([
+      "src/core/pi/crewmateTaskTools.test.ts",
+      "src/core/pi/firstmateSession.instructions.contract.test.ts",
+    ]);
   });
 
   it("chooses a test that walked the tree by a changed data file, not by a changed code file", () => {
@@ -1194,15 +1195,15 @@ describe("the read ledger", () => {
     );
     const readers = ["tests/tree-walker.test.ts"];
     expect(directUnitReach(["docs/contract.json"], readers, root, "", ledger)).toEqual(readers);
-    expect(directUnitReach([walked[0]!], readers, root, "", ledger)).toEqual([]);
+    expect(directUnitReach([walked.at(0) ?? ""], readers, root, "", ledger)).toEqual([]);
   });
 
   it("selects the tests that list the test files for an added test file, and not for an edited one", () => {
     const ledger = ledgerFromReports(reports, undefined, () => true, everyTest);
     const listers = ["tests/unit-reach.test.ts", "tests/phone-order.test.ts"];
-    expect(directUnitReach(["tests/added-by-a-change.test.ts"], listers, root, "", ledger)).toEqual([
-      "tests/unit-reach.test.ts",
-    ]);
+    expect(directUnitReach(["tests/added-by-a-change.test.ts"], listers, root, "", ledger)).toEqual(
+      ["tests/unit-reach.test.ts"],
+    );
     expect(directUnitReach(["tests/phone-order.test.ts"], listers, root, "", ledger)).toEqual([]);
   });
 

@@ -17,7 +17,8 @@
       "!.lavish",
       "!src/core/runbooks/parts/map.js",
       "!src/core/runbooks/parts/map.*.js",
-      "!tests/share-page/cards"
+      "!tests/share-page/cards",
+      "!tests/helpers/readLedger.json"
     ]
   },
   "formatter": {
