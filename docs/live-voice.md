@@ -164,6 +164,7 @@ It reads typed facts alone, never what the words mean:
   The hold ends once the person has been quiet for `CUT_WAIT_MS` (2.5 seconds, longer than a provider takes to cut; the detector turns off at every pause between words) with no cut, since the sound most likely was the voice's own in the microphone; the reply then answers.
   It also ends when the person starts again, past the reply's first second, after a pause longer than `RESUME_GAP_MS` (0.8 seconds, longer than the pauses between words): that is their next exchange, so the reply answers its turn and their words open a new one.
 - Each reply of the voice starts with its first audio or words and ends once its audio has played out at 24 kHz (`ReplyClock`).
+  Words that come after a reply's audio played out wait until audio or `REPLY_GAP_MS` (0.5 seconds) decides: audio inside that spare continues the reply and they join it; otherwise, or at a cut, they start the next reply, since GPT-Realtime sends a response's first words before its audio.
   The voice's next reply after an answer it was handed to say, or after a press or move it made and was told the result of, stands in that turn, even once it closed, unless the person speaks in another turn first, before or after the answer came, when it stands in theirs.
 
 `Calls` sends each turn that changed, whole, as the push `turn`, and names the reply of each audio push, only to a window or phone whose connection lists `call-turns`; any other keeps hearing exactly today's pushes, `words` included, so an older phone keeps its captions.

@@ -712,4 +712,65 @@ describe("the voice's replies", () => {
     expect(clock.cut(2_600)).toEqual([{ at: 2_600, kind: "reply-cut", reply: "call.r1" }]);
     expect(clock.cut(2_700)).toEqual([]);
   });
+
+  // The Dec 21 replay at 2d577e05f9, GPT-Realtime call 5: the next response's first words came 270 to
+  // 310 ms after r5's audio played out at 338,580 ms, and its audio 500 ms after, so the words joined r5.
+  it("put words that come after a reply played out under the reply whose audio follows them", () => {
+    const clock = new ReplyClock("call.");
+    clock.audio(336_000, (338_580 - 336_000) * 48);
+    clock.said(336_100, "And then we’ll see the result.");
+    expect(clock.said(338_850, "I")).toEqual([]);
+    expect(clock.said(338_860, "’ve")).toEqual([]);
+    expect(clock.said(338_890, " closed")).toEqual([]);
+    expect(clock.audio(339_080, 4_800)).toEqual([
+      { at: 339_080, kind: "reply-end", reply: "call.r1" },
+      { at: 339_080, kind: "reply-start", reply: "call.r2" },
+      { at: 339_080, kind: "said", text: "I" },
+      { at: 339_080, kind: "said", text: "’ve" },
+      { at: 339_080, kind: "said", text: " closed" },
+    ]);
+    expect(clock.said(339_100, " the settings.")).toEqual([
+      { at: 339_100, kind: "said", text: " the settings." },
+    ]);
+  });
+
+  // The same replay, call 6: r2 played out at 390,050 ms, the next words came at 390,540 and their
+  // audio at 390,710, after the spare ran out.
+  it("start a reply with held words once the spare runs out, which their audio then joins", () => {
+    const clock = new ReplyClock("call.");
+    clock.audio(388_000, (390_050 - 388_000) * 48);
+    expect(clock.said(390_540, "I")).toEqual([]);
+    expect(clock.pass(390_550)).toEqual([
+      { at: 390_550, kind: "reply-end", reply: "call.r1" },
+      { at: 390_550, kind: "reply-start", reply: "call.r2" },
+      { at: 390_550, kind: "said", text: "I" },
+    ]);
+    expect(clock.audio(390_710, 4_800)).toEqual([]);
+    expect(clock.reply).toBe("call.r2");
+  });
+
+  it("cut held words as a reply of their own, never under the reply that played out", () => {
+    const clock = new ReplyClock("call.");
+    clock.audio(1_000, 4_800);
+    clock.said(1_200, "Next");
+    expect(clock.cut(1_300)).toEqual([
+      { at: 1_300, kind: "reply-end", reply: "call.r1" },
+      { at: 1_300, kind: "reply-start", reply: "call.r2" },
+      { at: 1_300, kind: "said", text: "Next" },
+      { at: 1_300, kind: "reply-cut", reply: "call.r2" },
+    ]);
+  });
+
+  it("keep words that come while a reply still plays, and before any audio, in that reply", () => {
+    const clock = new ReplyClock("call.");
+    expect(clock.said(1_000, "On")).toEqual([
+      { at: 1_000, kind: "reply-start", reply: "call.r1" },
+      { at: 1_000, kind: "said", text: "On" },
+    ]);
+    expect(clock.said(1_100, " it")).toEqual([{ at: 1_100, kind: "said", text: " it" }]);
+    clock.audio(1_200, 48_000);
+    expect(clock.said(1_300, ", checking.")).toEqual([
+      { at: 1_300, kind: "said", text: ", checking." },
+    ]);
+  });
 });

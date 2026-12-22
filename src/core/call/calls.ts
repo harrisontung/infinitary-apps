@@ -385,7 +385,7 @@ export class Calls {
         if (arm && arm.readBack === undefined && text.trim()) arm.readBack = ++call.tick;
         if (call.ended) return;
         const at = this.clock(call);
-        this.turn(call, [...call.replies.said(at), { at, kind: "said", text }]);
+        this.turn(call, call.replies.said(at, text));
         call.listener.hear({
           kind: "words",
           callId: call.id,

@@ -569,10 +569,18 @@ function snapshot(turn: Turn): CallTurn {
  * (docs/live-voice.md, "Turns"): a reply starts with the first audio or
  * words after the last one ended, and ends once its audio has played out,
  * at 24 kHz from its first piece, with `REPLY_GAP_MS` to spare.
+ *
+ * Words that come after a reply's audio played out, inside that spare, are
+ * held: GPT-Realtime sends the next response's first words up to half a
+ * second before its audio, which may start after the spare ran out (Dec 21
+ * replay, 270 to 490 ms after playout). Audio inside the spare puts them in
+ * the reply it continues; the spare running out, or a cut, starts a reply
+ * of their own, which audio soon after then joins.
  */
 export class ReplyClock {
   private count = 0;
-  private current: { id: string; playsUntil: number } | undefined;
+  private current: { id: string; playsUntil: number; audible?: true } | undefined;
+  private held: string[] = [];
   /**
    * The reply that played out last, until the next starts: a provider's cut
    * can come after the audio it stops ran out here, and still names it.
@@ -594,19 +602,28 @@ export class ReplyClock {
   audio(at: number, bytes: number): CallTurnEvent[] {
     const events = this.pass(at);
     const started = this.start(at, events);
+    this.release(at, events);
     started.playsUntil = Math.max(started.playsUntil, at) + bytes / VOICE_BYTES_MS;
+    started.audible = true;
     return events;
   }
 
   /** Words of the voice; a reply whose words come before its audio starts with them. */
-  said(at: number): CallTurnEvent[] {
+  said(at: number, text: string): CallTurnEvent[] {
     const events = this.pass(at);
+    const current = this.current;
+    if (current?.audible && at >= current.playsUntil) {
+      this.held.push(text);
+      return events;
+    }
     this.start(at, events);
+    events.push({ at, kind: "said", text });
     return events;
   }
 
   cut(at: number): CallTurnEvent[] {
     const events = this.pass(at);
+    if (this.held.length > 0) this.own(at, events);
     const reply = this.current?.id ?? this.last;
     if (reply) events.push({ at, kind: "reply-cut", reply });
     delete this.current;
@@ -618,12 +635,36 @@ export class ReplyClock {
   pass(at: number): CallTurnEvent[] {
     const current = this.current;
     if (!current || at < current.playsUntil + REPLY_GAP_MS) return [];
-    delete this.current;
-    this.last = current.id;
-    return [{ at, kind: "reply-end", reply: current.id }];
+    const events: CallTurnEvent[] = [];
+    this.end(at, events);
+    if (this.held.length > 0) {
+      this.start(at, events);
+      this.release(at, events);
+    }
+    return events;
   }
 
-  private start(at: number, events: CallTurnEvent[]): { id: string; playsUntil: number } {
+  /** Held words begin a reply of their own after the one that played out. */
+  private own(at: number, events: CallTurnEvent[]): void {
+    this.end(at, events);
+    this.start(at, events);
+    this.release(at, events);
+  }
+
+  private end(at: number, events: CallTurnEvent[]): void {
+    const current = this.current;
+    if (!current) return;
+    delete this.current;
+    this.last = current.id;
+    events.push({ at, kind: "reply-end", reply: current.id });
+  }
+
+  private release(at: number, events: CallTurnEvent[]): void {
+    for (const text of this.held) events.push({ at, kind: "said", text });
+    this.held = [];
+  }
+
+  private start(at: number, events: CallTurnEvent[]): { id: string; playsUntil: number; audible?: true } {
     if (this.current) return this.current;
     const reply = { id: `${this.prefix}r${++this.count}`, playsUntil: at };
     this.current = reply;
