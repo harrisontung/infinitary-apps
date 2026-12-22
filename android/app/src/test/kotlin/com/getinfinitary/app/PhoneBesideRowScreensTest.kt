@@ -59,4 +59,29 @@ class PhoneBesideRowScreensTest : PhoneScreenFixture() {
         compose.onNodeWithText(PhoneMessages.`phoneComposerPlaceholder`()).assertIsDisplayed()
         picture("home-beside-row-focused")
     }
+
+    /**
+     * The bug a compact phone's journey showed: keyboard focus that lands in the box's column without passing through the
+     * field, as on Call, opened the box and sent the pill under the card.
+     */
+    @Test fun focusOnCallKeepsTheRow() {
+        inReach(StandInComputer())
+        until { showing("card-pager-pill") }
+        compose.onNode(hasTestTag("call-start"), useUnmergedTree = true).requestFocus()
+        compose.waitForIdle()
+        assertTrue("Focus on Call keeps the pill beside the box", showing("card-pager-pill"))
+        compose.onNodeWithText(PhoneMessages.`phoneComposerAskPlaceholder`()).assertIsDisplayed()
+    }
+
+    /** The bug the journey's Tab showed: focus moving from the field to Call beside it hid the box's open row. */
+    @Test fun focusMovingOnFromTheFieldKeepsTheBoxOpen() {
+        inReach(StandInComputer())
+        until { showing("card-pager-pill") }
+        compose.onNode(hasTestTag("message-input")).requestFocus()
+        until { !showing("card-pager-pill") }
+        compose.onNode(hasTestTag("call-start"), useUnmergedTree = true).requestFocus()
+        compose.waitForIdle()
+        assertFalse("Focus on Call after the field keeps the box open", showing("card-pager-pill"))
+        compose.onNodeWithText(PhoneMessages.`phoneComposerPlaceholder`()).assertIsDisplayed()
+    }
 }

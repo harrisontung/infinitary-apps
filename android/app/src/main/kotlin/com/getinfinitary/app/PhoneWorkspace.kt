@@ -488,6 +488,7 @@ fun PhoneWorkspace(
         // moves the card, the draft and the panel without making them again (`PhonePages`).
         val onItsSide = maxHeight < PhoneLayout.REGULAR_HEIGHT.dp
         val imeUp = WindowInsets.isImeVisible
+        val ime = WindowInsets.ime
         // A window short of the regular height always lays out one column, so the strip's tab is the one shown there.
         val barAside = onItsSide && tab == PhoneTab.Home && imeUp
         val bars = WindowInsets.safeDrawing.exclude(WindowInsets.ime)
@@ -641,7 +642,7 @@ fun PhoneWorkspace(
             val sizeControl = if (wide && homeStage.isNotEmpty()) CardSizeControl(maximized) { foldPrefs.maximize(!maximized) } else null
             SideEffect { voiceMover.sizeOffered = sizeControl != null }
             CompositionLocalProvider(LocalStylus provides stylus, LocalCrewGrouping provides phoneGrouping, LocalHomeChrome provides chrome) {
-            PhonePagesBox(room, choices, pages, keyboard, Modifier.weight(1f).fillMaxWidth(), stageOverRow = if (chrome.inRow) chrome.bottomSafe else null) {
+            PhonePagesBox(room, choices, pages, keyboard, Modifier.weight(1f).fillMaxWidth(), stageOverRow = if (chrome.inRow && !imeUp) chrome.bottomSafe else null) {
                 if (panelShown) {
                     DisposableEffect(Unit) { onDispose { panelFocused = false } }
                     Column(
@@ -684,7 +685,7 @@ fun PhoneWorkspace(
                     // The stage sits above the message box so the card pager keeps its whole 48dp touch area: Compose widens a
                     // shorter round's touch area up into the pager, and the node drawn on top keeps the overlap.
                     Box(Modifier.layoutId(PagePart.Stage).zIndex(1f).waits(homeWaits)
-                        .onGloballyPositioned { chrome.stageTopChanged(it.positionInWindow().y / density.density, it.size.width) }) {
+                        .onGloballyPositioned { chrome.stageTopChanged(it.positionInWindow().y / density.density, it.size.width, imeUp || ime.getBottom(density) > 0) }) {
                         HomeStage(session, homeStage, bodies, scene, focus.focus, Modifier.fillMaxSize(), panels, pagerKeys, frosted, ::openFromScene, keeper, { pastId = null }, typing, fieldPhotos, pagerAside = cardTyping || (imeUp && onItsSide) || (beside && chrome.composerFocused), snug = imeUp && onItsSide,
                             greetingDraft = { words -> draft.put(words) }, swipe = swipe) { card ->
                             inView = card

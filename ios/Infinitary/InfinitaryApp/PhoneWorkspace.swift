@@ -167,13 +167,24 @@ extension EnvironmentValues {
     func chromeScrolled(offset: Double, travel: Double, zone: Double) {
         let now = CACurrentMediaTime()
         defer { lastReading = (offset, now) }
-        guard besideRow, !keyboardUp else { return }
+        guard besideRow, !keyboardUp, chromeSettling == 0 else { return }
         if !chromeRule.hidden { restOverflow = travel }
         // A reading more than a tenth of a second after the last starts a new move, whose speed is unknown.
         let speed = lastReading.flatMap { now - $0.at > 0 && now - $0.at < 0.1 ? (offset - $0.offset) / (now - $0.at) : nil }
         chrome { $0.scrolled(.init(offset: offset, travel: travel, overflow: restOverflow, zone: zone, speed: speed, lift: topLift)) }
     }
     @ObservationIgnored private var lastReading: (offset: Double, at: CFTimeInterval)?
+
+    /// The card's own scrolls by the room the top bar leaves or takes back that are still under way. They run over the
+    /// chrome's animation, one reading a frame, so the rule reads none of them: counted, the 54 or so points of a hide's
+    /// scroll read as an upward run that showed the chrome again, whose own scroll then hid it, and a flick went nowhere.
+    @ObservationIgnored private var chromeSettling = 0
+    func chromeSettles() { chromeSettling += 1 }
+    /// One of those scrolls ended: the next reading measures travel from where it left the words.
+    func chromeSettled() {
+        chromeSettling = max(0, chromeSettling - 1)
+        if chromeSettling == 0 { chrome { $0.rebase() } }
+    }
 
     /// How far the words' offset drops when the top bar steps aside: Home's top inset while the bar shows, less the
     /// window's own, which is all that is left above the stage once the bar and the lines under it have gone.

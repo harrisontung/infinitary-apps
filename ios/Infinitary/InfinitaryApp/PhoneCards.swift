@@ -1394,11 +1394,11 @@ struct PhoneCardPane: View {
                 // resting at its foot keeps the foot by itself.
                 .onChange(of: messageContext.topShift) { _, shift in
                     guard tucked else { return }
-                    messageContext.chrome { $0.rebase() }
-                    withAnimation(messageContext.chromeAnimation(hiding: shift.by < 0)) {
+                    messageContext.chromeSettles()
+                    withAnimation(messageContext.chromeAnimation(hiding: shift.by < 0), completionCriteria: .logicallyComplete) {
                         if !showsBack { voicePosition.scrollTo(y: max(voiceScroll.offset + shift.by, voiceScroll.top)) }
                         else if backScroll.offset < backScroll.end - 1 { backPosition.scrollTo(y: max(backScroll.offset + shift.by, backScroll.top)) }
-                    }
+                    } completion: { messageContext.chromeSettled() }
                 }
                 // The captain's full-screen cards: each reading of the shown card's words feeds the chrome's rule.
                 .onScrollGeometryChange(for: [Double].self) { geometry in

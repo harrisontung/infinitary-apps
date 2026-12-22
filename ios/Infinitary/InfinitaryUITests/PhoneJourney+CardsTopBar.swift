@@ -112,7 +112,7 @@ extension PhoneJourney {
     private func readingFullScreenProblems() -> [String] {
         let tabs = app.descendants(matching: .any).matching(identifier: "phone-tabs").firstMatch
         let pager = app.buttons["card-pager"]
-        let box = app.textViews["message-box"]
+        let box = app.textFields["message-box"]
         let scroll = app.scrollViews["card-scroll"].firstMatch
         let body = app.webViews.matching(identifier: "card-body").firstMatch
         guard tabs.waitForPresence(timeout: 10), pager.waitForPresence(timeout: 10), box.exists, scroll.exists else {

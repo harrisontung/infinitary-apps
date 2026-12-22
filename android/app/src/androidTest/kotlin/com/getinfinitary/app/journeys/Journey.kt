@@ -440,7 +440,7 @@ abstract class Journey {
         val node = Regex("<node [^>]*>")
         fun attribute(tag: String, name: String) = Regex("""$name="([^"]*)"""").find(tag)?.groupValues?.get(1).orEmpty()
         return node.findAll(xml).map { it.value }.filter { attribute(it, "text").isNotEmpty() || attribute(it, "resource-id").isNotEmpty() || attribute(it, "content-desc").isNotEmpty() }
-            .joinToString("\n") { "${attribute(it, "resource-id")} | ${attribute(it, "text")} | ${attribute(it, "content-desc")} | ${attribute(it, "class").substringAfterLast('.')} | ${attribute(it, "bounds")}" }
+            .joinToString("\n") { "${attribute(it, "resource-id")} | ${attribute(it, "text")} | ${attribute(it, "content-desc")} | ${attribute(it, "class").substringAfterLast('.')} | ${attribute(it, "bounds")}${if (attribute(it, "focused") == "true") " | focused" else ""}" }
             .take(DUMP_LIMIT)
     }
 

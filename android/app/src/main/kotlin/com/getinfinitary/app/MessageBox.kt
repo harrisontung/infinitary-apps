@@ -181,10 +181,13 @@ fun MessageBox(
     val loading = adding > 0
     var sending by remember { mutableStateOf<String?>(null) }
     var focused by remember { mutableStateOf(false) }
-    // Focus anywhere in the box's column, as on the last turn a keyboard moved to, keeps the box open beside a card;
-    // the field alone would hide the last turn the moment focus reached it.
+    // Once the field has opened the box beside a card, focus anywhere in its column, as on the last turn a keyboard moved
+    // to, keeps it open; the field alone would hide the last turn the moment focus reached it. Focus that lands in the
+    // column without passing through the field, as a hardware keyboard's first focus can, leaves the box at rest.
     var within by remember { mutableStateOf(false) }
-    val held = focused || within
+    var opened by remember { mutableStateOf(false) }
+    val held = focused || (within && opened)
+    SideEffect { if (opened != held) opened = held }
     val besideRest = beside != null && !held
     if (beside != null) {
         SideEffect { beside.composerFocused = held }

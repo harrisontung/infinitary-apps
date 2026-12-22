@@ -107,13 +107,15 @@ class HomeChrome {
     private var stageTop: Float? = null
     private var stageWidth = 0
 
-    /** The stage's top in the window, in dp, and its width in pixels. */
-    fun stageTopChanged(top: Float, width: Int) {
+    /** The stage's top in the window, in dp, and its width in pixels; [keyboard] while a software keyboard is up or moving. */
+    fun stageTopChanged(top: Float, width: Int, keyboard: Boolean) {
         val old = stageTop
         val turned = width != stageWidth
         stageTop = top; stageWidth = width
-        // A turn or a resized window is a new layout, not the bar moving, and the card keeps its offset.
-        if (old != null && old != top && beside && !turned) topMoved += top - old
+        // A turn or a resized window is a new layout, not the bar moving, and the card keeps its offset. So is a keyboard's
+        // coming or going, as on its side, where the bar steps aside for the keyboard: the card's own keyboard rule places
+        // the field being typed in, and scrolling by the bar's room as well put the field's top under the screen's edge.
+        if (old != null && old != top && beside && !turned && !keyboard) topMoved += top - old
     }
 
     /** The row's room under the card as it folds, 0 to 1, which the workspace animates and every part of the row reads. */
