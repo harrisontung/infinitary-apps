@@ -205,7 +205,7 @@ private const val PILL_PADDING = 4f
  * The least width the message box keeps beside the pill, in dp: the send button and a few letters of the short hint. Where the pill
  * leaves less, as on a small phone with "N new", the pager stays under the card above a full-width box.
  */
-internal const val BOX_LEAST = 120f
+internal const val BOX_LEAST = 104f
 
 /**
  * The pager under Home's card: a row under it, or, while the bottom row stands ([HomeChrome.inRow]), the room the row
@@ -221,10 +221,12 @@ internal fun PagerPlace(shows: Boolean, count: String?, pager: @Composable () ->
     }
     if (chrome == null || !chrome.inRow) {
         // Under the card the pill's parts are measured too, so the workspace can tell whether the row fits beside them.
+        // The width is written only once the pager has been measured: the row's first frame reads 0, which would read as
+        // fitting, take the row, measure the pill too wide again and come back here, flipping between the two each frame.
         val px = LocalDensity.current.density
         var pagerWidth by remember { mutableIntStateOf(0) }
         var newWidth by remember { mutableIntStateOf(0) }
-        if (chrome != null && shows) SideEffect { chrome.pillWidth = (pagerWidth + newWidth) / px + 2 * PILL_PADDING }
+        if (chrome != null && shows && pagerWidth > 0) SideEffect { chrome.pillWidth = (pagerWidth + newWidth) / px + 2 * PILL_PADDING }
         if (shows) Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
             Spacer(Modifier.weight(1f))
             Box(Modifier.onSizeChanged { pagerWidth = it.width }) { pager() }
