@@ -183,8 +183,13 @@ class TalkComposeJourney : TalkJourney() {
         }
         picture("draft-returned-to-portrait")
         // One real press behind a sheet must not send the kept words and photo. The box took focus for Photos beside the
-        // card, so its keyboard goes down first, or the Back below would close the keyboard and leave the sheet.
-        keyboardDownIfUp()
+        // card and keeps it with its keyboard down, which leaves the window's keyboard Back waiting, so the Back below
+        // would go to it and leave the sheet; the keyboard-down button takes the focus off the box first.
+        if (device.hasObject(By.res("message-input").focused(true))) {
+            if (!device.hasObject(By.res("hide-keyboard"))) tap(By.res("message-input"))
+            tap(By.res("hide-keyboard"))
+            requireThat(waitForGone(By.res("message-input").focused(true)), "The keyboard-down button left the box focused")
+        }
         pressCtrl(KeyEvent.KEYCODE_I)
         requireVisible(By.res("computer-row"), "the computer's sheet Ctrl+I opens")
         pressCtrl(KeyEvent.KEYCODE_ENTER)

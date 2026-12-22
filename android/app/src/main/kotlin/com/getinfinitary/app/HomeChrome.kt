@@ -114,15 +114,21 @@ class HomeChrome {
         private set
     private var stageTop: Float? = null
     private var stageWidth = 0
+    private var stageBarAside = false
 
-    /** The stage's top in the window, in dp, and its width in pixels; [keyboard] while a software keyboard is up or moving. */
-    fun stageTopChanged(top: Float, width: Int, keyboard: Boolean) {
+    /**
+     * The stage's top in the window, in dp, and its width in pixels; [keyboard] while a software keyboard is up or moving,
+     * [barAside] while the top bar stands aside for a field's keyboard on a phone on its side.
+     */
+    fun stageTopChanged(top: Float, width: Int, keyboard: Boolean, barAside: Boolean) {
         val old = stageTop
-        val turned = width != stageWidth
-        stageTop = top; stageWidth = width
-        // A turn or a resized window is a new layout, not the bar moving, and the card keeps its offset. So is a keyboard's
-        // coming or going, as on its side, where the bar steps aside for the keyboard: the card's own keyboard rule places
-        // the field being typed in, and scrolling by the bar's room as well put the field's top under the screen's edge.
+        val turned = width != stageWidth || barAside != stageBarAside
+        stageTop = top; stageWidth = width; stageBarAside = barAside
+        // Only the bar stepping aside for reading moves the words. A turn or a resized window is a new layout and the card
+        // keeps its offset. So is a keyboard's coming or going, where the card's own keyboard rule places the field being
+        // typed in, and the bar's return on a phone on its side once a field's keyboard has gone: it comes back in the
+        // frame after the keyboard, so the keyboard alone does not tell it, and scrolling by its room took a note's
+        // editor out of view.
         if (old != null && old != top && beside && !turned && !keyboard) topMoved += top - old
     }
 

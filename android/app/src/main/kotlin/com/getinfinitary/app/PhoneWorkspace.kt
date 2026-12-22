@@ -687,7 +687,7 @@ fun PhoneWorkspace(
                     // The stage sits above the message box so the card pager keeps its whole 48dp touch area: Compose widens a
                     // shorter round's touch area up into the pager, and the node drawn on top keeps the overlap.
                     Box(Modifier.layoutId(PagePart.Stage).zIndex(1f).waits(homeWaits)
-                        .onGloballyPositioned { chrome.stageTopChanged(it.positionInWindow().y / density.density, it.size.width, keyboardMoving) }) {
+                        .onGloballyPositioned { chrome.stageTopChanged(it.positionInWindow().y / density.density, it.size.width, keyboardMoving, barAside) }) {
                         HomeStage(session, homeStage, bodies, scene, focus.focus, Modifier.fillMaxSize(), panels, pagerKeys, frosted, ::openFromScene, keeper, { pastId = null }, typing, fieldPhotos, pagerAside = cardTyping || (imeUp && onItsSide) || (beside && chrome.composerFocused), snug = imeUp && onItsSide,
                             greetingDraft = { words -> draft.put(words) }, swipe = swipe) { card ->
                             inView = card
