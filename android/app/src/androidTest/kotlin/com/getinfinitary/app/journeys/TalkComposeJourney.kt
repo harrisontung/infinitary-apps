@@ -167,6 +167,14 @@ class TalkComposeJourney : TalkJourney() {
             }
             picture("draft-landscape")
             fact("On its side the card's choice can be read and pressed above the box") {
+                // Scrolling the card to its choice is reading, which can step the box aside short of the card's end; the end
+                // of the words brings it back, and the choice must still show above it there (docs/android.md, "Home").
+                reveal(By.res(Pattern.compile("card-action-.*")), "a choice of the card on its side")
+                for (step in 0 until 3) {
+                    if (waitFor(By.res("message-box"), 1_000) != null) break
+                    cardScroller()?.fling(Direction.DOWN)
+                    device.waitForIdle()
+                }
                 val action = reveal(By.res(Pattern.compile("card-action-.*")), "a choice of the card on its side")
                 val box = requireVisible(By.res("message-box"), "the box on its side").visibleBounds
                 requireThat(action.visibleBounds.bottom <= box.top + 1, "The choice at ${action.visibleBounds} lies under the box at $box")
@@ -477,6 +485,8 @@ class TalkComposeJourney : TalkJourney() {
         requireThat(first.optString("you") == words, "The Mac keeps ${first.optString("you")}")
         val firstAsk = first.getString("askId")
         fact("The revert icon stands beside the newest message, named for what it does") {
+            // Beside a card the box at rest draws no last turn, and the send dropped the box's focus.
+            focusMessageBox()
             val revert = requireVisible(By.res("last-turn-revert"), "the revert icon", 15_000)
             requireThat(revert.contentDescription == "Revert your last message", "The icon reads ${revert.contentDescription}")
         }
