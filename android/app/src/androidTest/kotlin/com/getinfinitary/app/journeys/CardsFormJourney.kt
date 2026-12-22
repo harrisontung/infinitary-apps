@@ -248,8 +248,11 @@ class CardsFormJourney : Journey() {
     private fun dp(value: Int): Int = (value * instrumentation.targetContext.resources.displayMetrics.density).toInt()
 
     /** The pager's "N of M", read fresh. */
-    private fun place(): String? =
-        runCatching { waitFor(By.res("card-pager"), 2_000)?.findObject(By.text(Pattern.compile("\\d+ of \\d+")))?.text }.getOrNull()
+    /** The shown card's place in the row: the pager's count, or the card bar's own while reading stepped the pager aside. */
+    private fun place(): String? = runCatching {
+        device.findObject(By.res("card-head-count"))?.text
+            ?: waitFor(By.res("card-pager"), 2_000)?.findObject(By.text(Pattern.compile("\\d+ of \\d+")))?.text
+    }.getOrNull()
 
     private fun chevron(next: Boolean) {
         val chevrons = requireVisible(By.res("card-pager"), "the pager").children.filter { it.isClickable }
