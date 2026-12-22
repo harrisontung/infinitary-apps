@@ -1,0 +1,215 @@
+import { createHash } from "node:crypto";
+import fs, { type Dirent } from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
+import { isAbsolute, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterAll, expect } from "vitest";
+import type { FileReport } from "../../scripts/read-ledger.ts";
+
+/**
+ * Records which project files each unit test file reads through node:fs, for
+ * the ledger the unit test chooser selects by (scripts/read-ledger.ts,
+ * docs/testing.md, "The read ledger"). It does nothing unless a run names a
+ * folder in INFINITARY_READ_LEDGER_DIR, which only verify.yml's Linux unit
+ * groups do. Each test file writes one report there when it ends.
+ *
+ * The unit groups share a worker's modules between files (`isolate: false`),
+ * so a read a module makes while it loads happens in the first file to load
+ * it and in no later one. A read whose stack passes through Vitest's module
+ * evaluator is a load: the test file's own frames are credited to the test
+ * file, every other project module's frames to that module.
+ */
+const DIR = process.env.INFINITARY_READ_LEDGER_DIR;
+const KEY = Symbol.for("infinitary.tests.readRecorder");
+const holder = globalThis as { [KEY]?: () => void };
+
+if (DIR) {
+  // The patches go in once per worker; every test file in it still writes its own report.
+  const recorder = (holder[KEY] ??= install(resolve(DIR)));
+  afterAll(recorder);
+}
+
+type Pending = {
+  reads: Set<string>;
+  lists: Set<string>;
+  listed: Map<string, Set<string>>;
+  loads: Map<string, Set<string>>;
+};
+
+function install(outDir: string): () => void {
+  const root = process.cwd();
+  const original = { ...fs };
+  const originalPromises = { ...fs.promises };
+  const here = relative(root, fileURLToPath(import.meta.url));
+  let pending: Pending = freshPending();
+  let busy = false;
+
+  function freshPending(): Pending {
+    return { reads: new Set(), lists: new Set(), listed: new Map(), loads: new Map() };
+  }
+
+  /** A project-relative path, or undefined for anything outside the project's own files. */
+  function inProject(value: unknown): string | undefined {
+    let path: string;
+    if (typeof value === "string") path = value;
+    else if (value instanceof URL && value.protocol === "file:") path = fileURLToPath(value);
+    else if (Buffer.isBuffer(value)) path = value.toString();
+    else return undefined;
+    const bare = path.startsWith("file://") ? fileURLToPath(path) : path.replace(/\?.*$/, "");
+    const rel = relative(root, isAbsolute(bare) ? bare : resolve(root, bare)).split("\\").join("/");
+    if (rel === "" || rel.startsWith("..") || /(^|\/)(node_modules|\.git)(\/|$)/.test(rel))
+      return undefined;
+    return rel;
+  }
+
+  function currentTest(): string | undefined {
+    const worker = (globalThis as { __vitest_worker__?: { filepath?: string } }).__vitest_worker__;
+    const file = worker?.filepath ?? expect.getState().testPath;
+    return file === undefined ? undefined : inProject(file);
+  }
+
+  /** The project modules on the stack, and whether a module is being evaluated. */
+  function callers(): { modules: string[]; loading: boolean } {
+    const saved = Error.prepareStackTrace;
+    const limit = Error.stackTraceLimit;
+    const holderOfStack: { stack?: NodeJS.CallSite[] } = {};
+    Error.stackTraceLimit = 100;
+    Error.prepareStackTrace = (_error, sites) => sites;
+    Error.captureStackTrace(holderOfStack);
+    const sites = holderOfStack.stack ?? [];
+    Error.prepareStackTrace = saved;
+    Error.stackTraceLimit = limit;
+    const modules = new Set<string>();
+    let loading = false;
+    for (const site of sites) {
+      if (site.getFunctionName() === "_runInlinedModule") loading = true;
+      const name = site.getFileName();
+      const rel = name ? inProject(name) : undefined;
+      if (rel !== undefined && rel !== here) modules.add(rel);
+    }
+    return { modules: [...modules], loading };
+  }
+
+  function add(map: Map<string, Set<string>>, key: string, value: string): void {
+    const set = map.get(key) ?? new Set<string>();
+    set.add(value);
+    map.set(key, set);
+  }
+
+  /** A read of `value`; `names` are a folder's entries when it was a listing. */
+  function note(value: unknown, names?: readonly string[]): void {
+    if (busy) return;
+    busy = true;
+    try {
+      const path = inProject(value);
+      if (path === undefined) return;
+      const { modules, loading } = callers();
+      if (modules.length === 0) return;
+      const test = currentTest();
+      if (names) {
+        pending.lists.add(path);
+        const entries = pending.listed.get(path) ?? new Set<string>();
+        for (const name of names) entries.add(name);
+        pending.listed.set(path, entries);
+        return;
+      }
+      if (loading) {
+        for (const module of modules) {
+          if (module === test) pending.reads.add(path);
+          else add(pending.loads, module, path);
+        }
+      } else pending.reads.add(path);
+    } finally {
+      busy = false;
+    }
+  }
+
+  /** A folder listing, kept as the folders it and its subfolders hold. */
+  function noteListing(value: unknown, result: unknown): void {
+    if (busy || !Array.isArray(result)) return;
+    const base = inProject(value);
+    if (base === undefined) return;
+    const byFolder = new Map<string, string[]>();
+    for (const entry of result as unknown[]) {
+      const dirent = typeof entry === "string" ? undefined : (entry as Dirent);
+      const text = dirent ? dirent.name : (entry as string);
+      const parent = dirent?.parentPath ? inProject(dirent.parentPath) : undefined;
+      const slash = text.lastIndexOf("/");
+      const folder =
+        parent ?? (slash === -1 ? base : join(base, text.slice(0, slash)).split("\\").join("/"));
+      const list = byFolder.get(folder) ?? [];
+      list.push(slash === -1 || dirent ? text : text.slice(slash + 1));
+      byFolder.set(folder, list);
+    }
+    if (byFolder.size === 0) byFolder.set(base, []);
+    for (const [folder, names] of byFolder) note(folder, names);
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const target = fs as any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const promisesTarget = fs.promises as any;
+
+  for (const name of [
+    "readFileSync",
+    "existsSync",
+    "statSync",
+    "lstatSync",
+    "createReadStream",
+    "copyFileSync",
+  ] as const) {
+    const real = original[name] as (...args: unknown[]) => unknown;
+    target[name] = function (this: unknown, ...args: unknown[]) {
+      note(args[0]);
+      return real.apply(this, args);
+    };
+  }
+  for (const name of ["readFile", "stat", "lstat"] as const) {
+    const real = original[name] as (...args: unknown[]) => unknown;
+    target[name] = function (this: unknown, ...args: unknown[]) {
+      note(args[0]);
+      return real.apply(this, args);
+    };
+  }
+  for (const name of ["readFile", "stat", "lstat"] as const) {
+    const real = originalPromises[name] as (...args: unknown[]) => unknown;
+    promisesTarget[name] = function (this: unknown, ...args: unknown[]) {
+      note(args[0]);
+      return real.apply(this, args);
+    };
+  }
+  const realReaddirSync = original.readdirSync as (...args: unknown[]) => unknown;
+  target.readdirSync = function (this: unknown, ...args: unknown[]) {
+    const result = realReaddirSync.apply(this, args);
+    noteListing(args[0], result);
+    return result;
+  };
+  const realReaddirPromise = originalPromises.readdir as (...args: unknown[]) => Promise<unknown>;
+  promisesTarget.readdir = async function (this: unknown, ...args: unknown[]) {
+    const result = await realReaddirPromise.apply(this, args);
+    noteListing(args[0], result);
+    return result;
+  };
+  syncBuiltinESMExports();
+
+  return () => {
+    const test = currentTest();
+    const taken = pending;
+    pending = freshPending();
+    if (test === undefined) return;
+    const report: FileReport = {
+      test,
+      reads: [...taken.reads].sort(),
+      lists: [...taken.lists].sort(),
+      listed: Object.fromEntries(
+        [...taken.listed].map(([folder, names]) => [folder, [...names].sort()]),
+      ),
+      loads: Object.fromEntries(
+        [...taken.loads].map(([module, files]) => [module, [...files].sort()]),
+      ),
+    };
+    original.mkdirSync(outDir, { recursive: true });
+    const name = `${createHash("sha1").update(test).digest("hex").slice(0, 16)}.json`;
+    original.writeFileSync(join(outDir, name), JSON.stringify(report));
+  };
+}
