@@ -143,6 +143,8 @@ describe("a card row's readers tell the captain's choice from every other ending
         {
           ...crewCard(`card-t${n}-earlier`, `t${n}`, "Which format?", "<p>CSV.</p>"),
           actions: [{ id: "csv", label: "Use CSV", default: true }],
+          // Older than the case card: newestAnswerForTask orders by creation.
+          createdAt: Date.now() - 1000,
         },
         caseCard(n, id),
       ]),

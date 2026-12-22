@@ -409,10 +409,11 @@ export class CardService {
   /**
    * A card was answered: a Chrome choice (`action` is its id, the row's
    * resolution too), a script action (`script:<id>` on the row, not a captain
-   * resolution), the app's automatic choice (`host:<id>`), or the Chrome
-   * close (`close`). The card leaves the stack before any work its choice
-   * starts; returns whether its answer task closed on it. Answers to the
-   * body's questions go on the row and the task's `card_resolved` event.
+   * resolution) or the app's automatic choice (`host:<id>`); a note's Got it
+   * or Done goes through `pressNote`. The card leaves the stack before any
+   * work its choice starts; returns whether its answer task closed on it.
+   * Answers to the body's questions go on the row and the task's
+   * `card_resolved` event.
    */
   resolve(
     card: Card,
