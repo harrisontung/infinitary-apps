@@ -20,6 +20,9 @@ extension PhoneJourney {
     private func verifyPhotoReadinessRecovery() async throws {
         tab("Home")
         let photos = app.buttons["add-photos"]
+        // Beside a card the box at rest draws no Photos, which comes with its focus (docs/ios.md, "Reading a card nearly
+        // full screen").
+        if !photos.waitForPresence(timeout: 2) { focusBoxForLastTurn() }
         XCTAssertTrue(waitForPhonePress(photos)); tapOnPhone(photos)
         let photo = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo, ' OR label BEGINSWITH 'Screenshot, '")).firstMatch
         XCTAssertTrue(photo.waitForPresence(timeout: 10))
