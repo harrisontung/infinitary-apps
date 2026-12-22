@@ -23,9 +23,9 @@ export type SettingsPlace = {
    */
   words?: () => string;
   /**
-   * The kind of window that draws the row, where not every one does: `home`
-   * only where the first mate lives, not on a computer that controls it;
-   * `home-settings` there and in views of a first mate that offers them;
+   * The kind of window that draws the row, where not every one does:
+   * `home-settings` where the first mate lives and in views of a first
+   * mate that offers them;
    * `dock` there only on a desktop with a Dock; `command` there only beside
    * a command that runs it (`ThisMac.byCommand`); `resets` where the first
    * mate lives or on a computer that may reset it (`homeResets`); `material`
@@ -39,7 +39,6 @@ export type SettingsPlace = {
    * it, so never a `state` row.
    */
   drawnOn?:
-    | "home"
     | "dock"
     | "command"
     | "resets"

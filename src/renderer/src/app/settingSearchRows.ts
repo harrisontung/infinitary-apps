@@ -42,8 +42,6 @@ export function drawsPlace(place: SettingsPlace, facts: SettingSearchFacts): boo
   switch (place.drawnOn) {
     case undefined:
       return true;
-    case "home":
-      return home;
     case "dock":
       return home && facts.dock;
     case "command":
