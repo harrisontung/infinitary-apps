@@ -146,6 +146,7 @@ class HomeChrome {
     val endZone: Float get() = if (hidden) 1f else shownRide * fold
 
     private var lastReading: Pair<Double, Long>? = null
+    private var lastTravel: Double? = null
 
     /**
      * One reading of the shown card's scroller, in dp; `zone` is the end zone the row rides over. Its speed is the move
@@ -158,11 +159,19 @@ class HomeChrome {
         if (!beside || composerFocused) return
         // The app's own moves, such as keeping the words' place through a turn, are no reader's travel: counted, a turn
         // back upright stepped the chrome aside again with nobody reading.
-        if (!byReader) { change { rebase() }; return }
+        if (!byReader) { change { rebase() }; lastTravel = travel; return }
+        // The top bar's leaving or return grows or shrinks the words' room, and the face scrolls by as much, both in one
+        // reading: its travel moves with its offset. A finger's reading can land between the step and that scroll, after
+        // the scroll's own rebase, so a reading whose travel changed starts afresh: counted, the hide's own scroll read as
+        // an upward run, and a flick, that showed the chrome again.
+        val relaid = lastTravel != travel
+        if (relaid) rule.rebase()
+        lastTravel = travel
         if (!rule.hidden) restOverflow = travel
-        // A reading more than a tenth of a second after the last starts a new move, whose speed is unknown.
+        // A reading more than a tenth of a second after the last starts a new move, whose speed is unknown; so does one
+        // the room's change moved, whose speed would read as a flick.
         val seconds = last?.let { (now - it.second) / 1e9 }
-        val speed = if (last != null && seconds != null && seconds > 0 && seconds < 0.1) (offset - last.first) / seconds else null
+        val speed = if (!relaid && last != null && seconds != null && seconds > 0 && seconds < 0.1) (offset - last.first) / seconds else null
         change { scrolled(PhoneChrome.Reading(offset, travel, restOverflow, zone, speed, topLift.toDouble())) }
     }
 
