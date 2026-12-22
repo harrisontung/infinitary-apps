@@ -1391,6 +1391,10 @@ struct PhoneCardPane: View {
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
                 }
                 .frame(maxHeight: contentHeight > 0 ? contentHeight : nil)
+                // Clipping draws nothing past the scroller but still hit-tests its content there: while reading has
+                // stepped the chrome aside, a tap on the strip under the card's edge pressed the thread's line scrolled
+                // out of sight below it and turned the card over. Taps reach only what the scroller shows.
+                .contentShape(Rectangle())
                 .contentMargins(.bottom, tucked && messageContext.chromeHidden ? endZone : 0, for: .scrollContent)
                 .scrollPosition($voicePosition)
                 // The captain's full-screen cards: the top bar's leaving or return moves the stage's top, and the side
