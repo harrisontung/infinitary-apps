@@ -12,6 +12,8 @@ source:
     "3a759e701433a8cc"
   "#what-it-shows":
     "d1dac04ffb8c65a6"
+  "#read-a-card-with-more-room":
+    "2f9e0da958f57d78"
   "#swipe-to-decide":
     "e09f1059c2e57852"
   "#open-a-cards-files":
@@ -112,6 +114,16 @@ Cuando tus paneles están activados, una cuarta pestaña, **Paneles**, los muest
 Los botones de un panel también funcionan ahí, como **Empezar ahora** y **Pausar** en el panel **Lotes**, o el botón de un panel que inicia o pone en cola una tarea: tócalo y ocurre en tu computadora.
 Desde tu teléfono, un panel no puede cambiar el aspecto propio de tu computadora, como su tema.
 Mientras **Filtro** centra tu teléfono en un proyecto, un panel que configuraste para mostrarse solo en otros proyectos sale de **Paneles**, y **Todos los proyectos** lo devuelve al mismo lugar; consulta [Mostrar un panel solo en algunos proyectos](/es/panels/#show-a-panel-only-in-some-projects).
+
+## Leer una tarjeta con más espacio {#read-a-card-with-more-room}
+
+En un iPhone en vertical, mientras **Inicio** muestra una tarjeta, el paginador de tarjetas queda abajo a la izquierda, junto a un cuadro de mensaje más corto que dice **Pregunta al primer oficial**.
+Toca el cuadro para escribir: ocupa toda la fila, y vuelven el botón de fotos y tus últimos mensajes.
+Al desplazarte hacia abajo por una tarjeta larga, la barra superior, el paginador y el cuadro de mensaje se apartan, y la tarjeta llena la pantalla.
+Desplázate un poco hacia arriba, toca la fila del título de la tarjeta o llega a su final, y vuelven.
+Mientras no están, la fila del título de la tarjeta muestra en qué tarjeta estás.
+Con VoiceOver o Control por botón activado se quedan en su sitio, y en el iPad siempre.
+**Paneles** aparta su barra superior del mismo modo al desplazarte; **Tareas** y **Actividad** la mantienen.
 
 ## Deslizar para decidir {#swipe-to-decide}
 

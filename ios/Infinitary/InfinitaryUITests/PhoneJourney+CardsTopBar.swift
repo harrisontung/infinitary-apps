@@ -26,6 +26,7 @@ extension PhoneJourney {
         // The release note's hero pair: the card at rest, its bar, title and body's start, in both appearances.
         try await appearances("top-bar-hero", showing: app.buttons["put-aside-card"])
         try await verifyCardReport()
+        problems += readingFullScreenProblems()
 
         // The thread, the crewmate's revision while it shows, then Card back to the face.
         let cue = app.buttons["thread-cue"]
@@ -99,6 +100,73 @@ extension PhoneJourney {
         try await appearances("report-sheet", showing: reason)
         tapOnPhone(app.buttons["report-cancel"])
         XCTAssertTrue(send.waitForAbsence(timeout: 10), app.debugDescription)
+    }
+
+    /// INF-16351's approved plan, the captain: "allow the cards to be more "full screen" and those persistent elements
+    /// become more floating and can disappear when not needed" (`docs/ios.md`, "Reading a card nearly full screen").
+    /// On the long card beside its short neighbour, at rest the pager's pill stands at the left of the bottom row with the
+    /// message box after it, reading Ask first mate; a slow swipe through the words steps the top bar and that row aside and
+    /// shows the count in the card's head, and a short swipe back brings them in. The card is left at its top.
+    private func readingFullScreenProblems() -> [String] {
+        let tabs = app.descendants(matching: .any).matching(identifier: "phone-tabs").firstMatch
+        let pager = app.buttons["card-pager"]
+        let box = app.textViews["message-box"]
+        let scroll = app.scrollViews["card-scroll"].firstMatch
+        let body = app.webViews.matching(identifier: "card-body").firstMatch
+        guard tabs.waitForPresence(timeout: 10), pager.waitForPresence(timeout: 10), box.exists, scroll.exists else {
+            return ["full screen: no tabs, pager, message box or scroller\n\(app.debugDescription)"]
+        }
+        var problems: [String] = []
+        let say = { (words: String) in problems.append("full screen: \(words)") }
+        if pager.frame.midX >= app.frame.midX { say("the pager's pill is not at the row's left") }
+        if box.frame.minX <= pager.frame.maxX { say("the message box does not start after the pill") }
+        if abs(box.frame.midY - pager.frame.midY) > 8 { say("the pill and the message box do not share a row") }
+        if box.placeholderValue != "Ask first mate" { say("the message box reads \(box.placeholderValue ?? "nothing"), not Ask first mate") }
+        picture("full-screen 1 at rest")
+
+        scroll.swipeUp(velocity: .slow)
+        waitForSteadyTarget(scroll)
+        if !tabs.waitForAbsence(timeout: 5) { say("the top bar stayed while the words were read") }
+        if box.isHittable { say("the message box stayed while the words were read") }
+        if !app.staticTexts["card-head-count"].waitForPresence(timeout: 5) { say("the card's head shows no count") }
+        picture("full-screen 2 reading")
+
+        scroll.swipeDown(velocity: .slow)
+        waitForSteadyTarget(scroll)
+        if !tabs.waitForPresence(timeout: 5) { say("the top bar did not come back on a swipe back") }
+        if !box.waitForPresence(timeout: 5) || !box.isHittable { say("the message box did not come back on a swipe back") }
+        picture("full-screen 3 back")
+
+        // A tap on the card's head brings everything back too.
+        scroll.swipeUp(velocity: .slow)
+        waitForSteadyTarget(scroll)
+        let count = app.staticTexts["card-head-count"]
+        if tabs.waitForAbsence(timeout: 5), count.waitForPresence(timeout: 5) {
+            tapOnPhone(count)
+            if !tabs.waitForPresence(timeout: 5) { say("a tap on the card's head did not bring the top bar back") }
+        } else {
+            say("a second read did not step the top bar aside")
+        }
+        settleCardScroll(scroll, body: body, up: false)
+
+        // Focused, the box takes the whole row: the pill steps aside, the full placeholder and the photo glyph come back,
+        // and a draft stays as the keyboard goes.
+        tapOnPhone(box)
+        if !pager.waitForAbsence(timeout: 5) { say("the pill stayed beside the focused box") }
+        if box.placeholderValue == "Ask first mate" { say("the focused box kept the short placeholder") }
+        if !app.buttons["add-photos"].waitForPresence(timeout: 5) { say("the focused box shows no photo glyph") }
+        let draft = "A draft beside the card"
+        box.typeText(draft)
+        picture("full-screen 4 focused")
+        let down = app.buttons["hide-keyboard"]
+        if down.waitForPresence(timeout: 5) { tapOnPhone(down) }
+        if !pager.waitForPresence(timeout: 5) { say("the pill did not come back as the keyboard went") }
+        if (box.value as? String) != draft { say("the draft did not stay as the keyboard went") }
+        tapOnPhone(box)
+        box.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: draft.count))
+        if down.waitForPresence(timeout: 5) { tapOnPhone(down) }
+        _ = pager.waitForPresence(timeout: 5)
+        return problems
     }
 
     /// The shown card's layout after one step: what stays in place, where the minus sits and whether every choice can be

@@ -3563,6 +3563,7 @@ object PhoneMessages {
     fun `phoneCommonSettings`(): String = PhoneWords.format("phoneCommonSettings", listOf())
     fun `phoneCommonTryAgain`(): String = PhoneWords.format("phoneCommonTryAgain", listOf())
     fun `phoneComposerAddingPhotos`(): String = PhoneWords.format("phoneComposerAddingPhotos", listOf())
+    fun `phoneComposerAskPlaceholder`(): String = PhoneWords.format("phoneComposerAskPlaceholder", listOf())
     fun `phoneComposerConversationHint`(): String = PhoneWords.format("phoneComposerConversationHint", listOf())
     fun `phoneComposerEditLast`(): String = PhoneWords.format("phoneComposerEditLast", listOf())
     fun `phoneComposerPhotoFailed`(): String = PhoneWords.format("phoneComposerPhotoFailed", listOf())

@@ -3424,6 +3424,7 @@
 "phoneCommonSettings" = "設定";
 "phoneCommonTryAgain" = "再試一次";
 "phoneComposerAddingPhotos" = "正在加入照片…";
+"phoneComposerAskPlaceholder" = "問大副";
 "phoneComposerConversationHint" = "開啟對話";
 "phoneComposerEditLast" = "編輯你的上一則訊息";
 "phoneComposerPhotoFailed" = "無法加入這張照片。請選擇另一張。";

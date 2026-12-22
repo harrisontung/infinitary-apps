@@ -57,6 +57,8 @@ internal fun CardBar(
     session: PhoneSession, card: PhoneCard, enabled: Boolean, onPutAside: () -> Unit,
     links: PhoneCardLinks.View? = session.cardLinks.collectAsState().value,
     counts: PhoneCardLinks.Counts? = session.cardLinkCounts.collectAsState().value[card.id],
+    /** The captain's full-screen cards: the pager's count, which the bar shows while the pager's pill has stepped aside. */
+    count: String? = null,
 ) {
     val palette = LocalPalette.current
     val board = session.taskBoard.collectAsState()
@@ -97,6 +99,8 @@ internal fun CardBar(
                 )
             }
         }
+        if (count != null) Text(count, style = PhoneFonts.mono, color = palette.secondary, maxLines = 1,
+            modifier = Modifier.padding(horizontal = PhoneTheme.space2).testTag("card-head-count"))
         CardShareControls(session, card, links, counts)
         CardSizeButton()
         CardReportButton(session, card)

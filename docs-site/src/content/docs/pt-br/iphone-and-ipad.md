@@ -12,6 +12,8 @@ source:
     "3a759e701433a8cc"
   "#what-it-shows":
     "d1dac04ffb8c65a6"
+  "#read-a-card-with-more-room":
+    "2f9e0da958f57d78"
   "#swipe-to-decide":
     "e09f1059c2e57852"
   "#open-a-cards-files":
@@ -112,6 +114,16 @@ Quando seus painéis estão ativados, uma quarta aba, **Painéis**, mostra todos
 Os botões de um painel também funcionam ali, como **Começar agora** e **Pausar** no painel **Lotes**, ou o botão de um painel que inicia ou coloca uma tarefa na fila: toque em um e isso acontece no seu computador.
 Pelo celular, um painel não pode mudar a aparência do próprio computador, como o tema.
 Enquanto **Filtro** foca o celular em um projeto, um painel que você configurou para aparecer só em outros projetos sai de **Painéis**, e **Todos os projetos** o traz de volta ao mesmo lugar; veja [Mostrar um painel só em alguns projetos](/pt-br/panels/#show-a-panel-only-in-some-projects).
+
+## Ler um cartão com mais espaço {#read-a-card-with-more-room}
+
+Num iPhone em pé, enquanto **Início** mostra um cartão, o paginador de cartões fica embaixo à esquerda, ao lado de uma caixa de mensagem mais curta que diz **Pergunte ao imediato**.
+Toque na caixa para escrever: ela ocupa a linha inteira, e o botão de fotos e suas últimas mensagens voltam.
+Ao rolar para baixo num cartão longo, a barra superior, o paginador e a caixa de mensagem saem do caminho, e o cartão ocupa a tela.
+Role um pouco para cima, toque na linha do título do cartão ou chegue ao fim dele, e eles voltam.
+Enquanto estão fora, a linha do título do cartão mostra em qual cartão você está.
+Com o VoiceOver ou o Controle Assistivo por botão ligado, eles ficam no lugar, e no iPad sempre.
+**Painéis** tira a barra superior do caminho da mesma forma ao rolar; **Tarefas** e **Atividade** a mantêm.
 
 ## Deslizar para decidir {#swipe-to-decide}
 

@@ -3829,6 +3829,7 @@
     <string name="phoneCommonSettings">설정</string>
     <string name="phoneCommonTryAgain">다시 시도</string>
     <string name="phoneComposerAddingPhotos">사진 추가하는 중…</string>
+    <string name="phoneComposerAskPlaceholder">일등항해사에게 묻기</string>
     <string name="phoneComposerConversationHint">대화를 열어요</string>
     <string name="phoneComposerEditLast">마지막 메시지 편집</string>
     <string name="phoneComposerPhotoFailed">이 사진을 추가할 수 없어요. 다른 사진을 고르세요.</string>

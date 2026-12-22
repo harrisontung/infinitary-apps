@@ -4231,6 +4231,7 @@
     <string name="phoneCommonSettings">Настройки</string>
     <string name="phoneCommonTryAgain">Повторить попытку</string>
     <string name="phoneComposerAddingPhotos">Добавление фото…</string>
+    <string name="phoneComposerAskPlaceholder">Спросите старпома</string>
     <string name="phoneComposerConversationHint">Открывает разговор</string>
     <string name="phoneComposerEditLast">Изменить последнее сообщение</string>
     <string name="phoneComposerPhotoFailed">Не удалось добавить это фото. Выберите другое.</string>

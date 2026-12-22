@@ -40,13 +40,16 @@ if (!surfaceMs || glide?.length !== 4) throw new Error("Missing --dur-med or --e
 /** INF-3110: a card paging in (--dur-page) and the one fade reduced motion keeps (--dur-fade), as seconds. */
 const pageMs = /--dur-page:([\d.]+)ms;/.exec(geometry)?.[1];
 const fadeMs = /--dur-fade:([\d.]+)ms;/.exec(geometry)?.[1];
-if (!pageMs || !fadeMs) throw new Error("Missing --dur-page or --dur-fade");
+/** Chrome coming back over a card the person reads (--dur-quick), faster than it stepped aside. */
+const quickMs = /--dur-quick:([\d.]+)ms;/.exec(geometry)?.[1];
+if (!pageMs || !fadeMs || !quickMs) throw new Error("Missing --dur-page, --dur-fade or --dur-quick");
 const motion = [
   `    static let surfaceMove = Animation.timingCurve(${glide.join(", ")}, duration: ${Number(surfaceMs) / 1000})`,
   `    static let glide: (Double, Double, Double, Double) = (${glide.join(", ")})`,
   `    static let surfaceSeconds: Double = ${Number(surfaceMs) / 1000}`,
   `    static let pageSeconds: Double = ${Number(pageMs) / 1000}`,
   `    static let fadeSeconds: Double = ${Number(fadeMs) / 1000}`,
+  `    static let quickSeconds: Double = ${Number(quickMs) / 1000}`,
 ].join("\n");
 /** The character's wire and halo multipliers, which the light theme raises where thin lines wash out. */
 function scalar(scope: string, token: string): number {
@@ -219,6 +222,7 @@ ${ktMetrics.join("\n")}
     const val surfaceMillis = ${Number(surfaceMs)}
     const val pageMillis = ${Number(pageMs)}
     const val fadeMillis = ${Number(fadeMs)}
+    const val quickMillis = ${Number(quickMs)}
 
 ${Object.entries(scalars).map(([name, token]) => `    fun ${name}(dark: Boolean): Double = if (dark) ${ktDouble(scalar(dark!, token))} else ${ktDouble(scalar(light!, token))}`).join("\n")}
 

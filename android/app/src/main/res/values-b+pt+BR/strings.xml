@@ -4097,6 +4097,7 @@
     <string name="phoneCommonSettings">Ajustes</string>
     <string name="phoneCommonTryAgain">Tentar de novo</string>
     <string name="phoneComposerAddingPhotos">Adicionando fotos…</string>
+    <string name="phoneComposerAskPlaceholder">Pergunte ao imediato</string>
     <string name="phoneComposerConversationHint">Abre a conversa</string>
     <string name="phoneComposerEditLast">Editar sua última mensagem</string>
     <string name="phoneComposerPhotoFailed">Não foi possível adicionar esta foto. Escolha outra.</string>

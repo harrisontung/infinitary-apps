@@ -43,7 +43,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -149,6 +151,12 @@ fun MessageBox(
      */
     onTop: Boolean = false,
     call: () -> Unit = {},
+    /**
+     * The captain's full-screen cards: Home's bottom row, where the box stands beside the pager's pill. Not focused, it is
+     * the row's narrow field, with the short placeholder, no Photos and no last turn; focused, it takes the whole row and
+     * they come back. Null elsewhere.
+     */
+    beside: HomeChrome? = null,
 ) {
     val palette = LocalPalette.current
     val context = LocalContext.current
@@ -171,6 +179,11 @@ fun MessageBox(
     val loading = adding > 0
     var sending by remember { mutableStateOf<String?>(null) }
     var focused by remember { mutableStateOf(false) }
+    val besideRest = beside != null && !focused
+    if (beside != null) {
+        SideEffect { beside.composerFocused = focused }
+        DisposableEffect(beside) { onDispose { beside.composerFocused = false } }
+    }
     // Report on the first mate's reply opens its sheet over the box (docs/sharing.md, "A report of a model's words").
     var reportingReply by rememberSaveable { mutableStateOf(false) }
     val hides = focused && WindowInsets.isImeVisible
@@ -320,11 +333,14 @@ fun MessageBox(
         }
     }
 
+    // Beside the pill the box starts 8 dp after it.
+    val pill = if (besideRest) beside?.pillWidth ?: 0f else 0f
+    val start = if (pill > 0f) PhoneTheme.space4 + pill.dp + PhoneTheme.space2 else PhoneTheme.space4
     Column(
-        Modifier.fillMaxWidth().widthIn(max = 720.dp).padding(horizontal = PhoneTheme.space4).padding(bottom = PhoneTheme.space2),
+        Modifier.fillMaxWidth().widthIn(max = 720.dp).padding(start = start, end = PhoneTheme.space4).padding(bottom = PhoneTheme.space2),
         verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2),
     ) {
-        if (!onItsSide) {
+        if (!onItsSide && !besideRest) {
             val caption = onCall.caption
             if (caption != null) {
                 // The round recorded before what is being said stands above it, as any older one does.
@@ -369,7 +385,7 @@ fun MessageBox(
             val firstLine = with(LocalDensity.current) { PhoneFonts.body.lineHeight.roundToPx() }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val middle = if (onTop) Modifier.alignBy { it.measuredHeight / 2 } else Modifier
-                if (canChange) {
+                if (canChange && !besideRest) {
                     IconButton(
                         onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                         enabled = !loading && PhonePictureBudget.hasRoom(photos.map { it.data.size }, sets),
@@ -381,12 +397,19 @@ fun MessageBox(
                     Modifier.weight(1f).then(if (onTop) Modifier.alignBy { firstLine / 2 } else Modifier).padding(horizontal = PhoneTheme.space2),
                     contentAlignment = if (onTop) Alignment.TopStart else Alignment.CenterStart,
                 ) {
-                    if (text.isEmpty()) Text(if (onCall.on) PhoneMessages.`phoneCallPlaceholder`() else PhoneMessages.`phoneComposerPlaceholder`(), style = PhoneFonts.body, color = palette.muted, maxLines = 1,
+                    if (text.isEmpty()) Text(
+                        when {
+                            onCall.on -> PhoneMessages.`phoneCallPlaceholder`()
+                            besideRest -> PhoneMessages.`phoneComposerAskPlaceholder`()
+                            else -> PhoneMessages.`phoneComposerPlaceholder`()
+                        },
+                        style = PhoneFonts.body, color = palette.muted, maxLines = 1,
                         overflow = TextOverflow.Ellipsis)
                     BasicTextField(
                         state = field,
                         textStyle = PhoneFonts.body.copy(color = palette.text), cursorBrush = SolidColor(palette.accent),
-                        lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = if (onTop) 4 else 1, maxHeightInLines = if (short) 2 else 6),
+                        lineLimits = if (besideRest) TextFieldLineLimits.SingleLine
+                            else TextFieldLineLimits.MultiLine(minHeightInLines = if (onTop) 4 else 1, maxHeightInLines = if (short) 2 else 6),
                         decorator = LinesCentered,
                         // A computer that lets the phone only read takes words alone, so there a copied picture offers no Paste.
                         modifier = (if (canChange) Modifier.contentReceiver { takePictures(it, ::addPhotos) } else Modifier)

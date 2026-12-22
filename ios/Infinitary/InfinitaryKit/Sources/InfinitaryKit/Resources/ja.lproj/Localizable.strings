@@ -3424,6 +3424,7 @@
 "phoneCommonSettings" = "設定";
 "phoneCommonTryAgain" = "もう一度試す";
 "phoneComposerAddingPhotos" = "写真を追加中…";
+"phoneComposerAskPlaceholder" = "一等航海士に聞く";
 "phoneComposerConversationHint" = "会話を開きます";
 "phoneComposerEditLast" = "最後のメッセージを編集";
 "phoneComposerPhotoFailed" = "この写真を追加できませんでした。別の写真を選んでください。";

@@ -3829,6 +3829,7 @@
     <string name="phoneCommonSettings">設定</string>
     <string name="phoneCommonTryAgain">もう一度試す</string>
     <string name="phoneComposerAddingPhotos">写真を追加中…</string>
+    <string name="phoneComposerAskPlaceholder">一等航海士に聞く</string>
     <string name="phoneComposerConversationHint">会話を開きます</string>
     <string name="phoneComposerEditLast">最後のメッセージを編集</string>
     <string name="phoneComposerPhotoFailed">この写真を追加できませんでした。別の写真を選んでください。</string>

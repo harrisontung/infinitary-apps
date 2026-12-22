@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "phone-full-screen-cards",
+      "kind": "feature",
+      "area": "cards",
+      "title": "Cards fill the screen while you read them on iPhone and Android",
+      "body": "On an upright iPhone or Android phone, the card pager now sits at the bottom left beside a shorter message box that reads Ask first mate; tap the box and it takes the whole row with your photos and last messages back. Scroll down a long card and the top bar, the pager and the message box move out of the way so the card fills the screen; scroll up a little, tap the card's title row or reach the end and they come back. While they are away, the card's title row shows which card you are on. Panels moves its top bar out of the way the same way. With VoiceOver, Switch Control or TalkBack on, and on iPad and open foldables, the layout stays as it was.",
+      "noPicture": "A release review takes the phone's Home with a card read full screen if this becomes a highlight.",
+      "docsSite": [
+        "iphone-and-ipad"
+      ],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

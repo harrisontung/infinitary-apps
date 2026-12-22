@@ -12,6 +12,8 @@ source:
     "3a759e701433a8cc"
   "#what-it-shows":
     "d1dac04ffb8c65a6"
+  "#read-a-card-with-more-room":
+    "2f9e0da958f57d78"
   "#swipe-to-decide":
     "e09f1059c2e57852"
   "#open-a-cards-files":
@@ -112,6 +114,16 @@ Khi các bảng của bạn đang bật, thẻ mục thứ tư, **Bảng**, hi�
 Các nút của bảng cũng hoạt động ở đó, chẳng hạn **Bắt đầu ngay** và **Tạm dừng** trong bảng **Lô**, hoặc nút của bảng để bắt đầu hay xếp hàng một tác vụ: chạm vào và việc đó diễn ra trên máy tính của bạn.
 Từ điện thoại, bảng không thể thay đổi giao diện riêng của máy tính, chẳng hạn chủ đề của nó.
 Khi **Lọc** đang giúp điện thoại tập trung vào một dự án, bảng bạn đặt chỉ hiện trong các dự án khác sẽ rời **Bảng**, và **Tất cả dự án** đưa nó về đúng chỗ cũ; xem [Chỉ hiện một bảng trong vài dự án](/vi/panels/#show-a-panel-only-in-some-projects).
+
+## Đọc thẻ với nhiều chỗ hơn {#read-a-card-with-more-room}
+
+Trên iPhone cầm dọc, khi **Trang chủ** hiện một thẻ, nút chuyển thẻ nằm ở góc dưới bên trái, cạnh ô tin nhắn ngắn hơn ghi **Hỏi thuyền phó**.
+Chạm vào ô để gõ: ô chiếm cả hàng, và nút ảnh cùng các tin nhắn gần nhất quay lại.
+Cuộn xuống trong một thẻ dài, thanh trên cùng, nút chuyển thẻ và ô tin nhắn tránh sang một bên, để thẻ lấp đầy màn hình.
+Cuộn lên một chút, chạm vào hàng tiêu đề của thẻ hoặc tới cuối thẻ, và chúng quay lại.
+Khi chúng tránh đi, hàng tiêu đề của thẻ cho biết bạn đang ở thẻ nào.
+Khi bật VoiceOver hoặc Điều khiển bằng công tắc, chúng ở yên chỗ, và trên iPad thì luôn như vậy.
+**Bảng** cũng tránh thanh trên cùng như vậy khi bạn cuộn; **Tác vụ** và **Hoạt động** giữ nguyên thanh.
 
 ## Vuốt để quyết định {#swipe-to-decide}
 

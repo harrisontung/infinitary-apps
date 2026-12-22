@@ -569,7 +569,7 @@ Settings and Filter are the system's 44-point circles for a one-icon button, wit
 Command-1 to Command-4 switch tabs in the strip's order, Command-Comma opens Settings, Command-I opens it at Your computer and Shift-Command-P opens the Filter.
 `PhoneWorkspace` holds the tabs in the system tab controller with its own bar hidden, so each tab keeps its draft, scroll position and search while another is shown, and a tab that is away leaves the view hierarchy: nothing in it is drawn, pressable or read, and a keyboard typing into the message box closes with the tab it leaves.
 Home is one column: the stage, then the last turn and the message box under it, in the layout rather than floating over it; Tasks, Activity and Panels run to the foot with nothing over them, so the last row is whole and pressable after scrolling to the end.
-No bar height is measured or guessed, and nothing recedes on scroll.
+No bar height is guessed; outside Home's reading (below) and Panels' column nothing recedes on scroll.
 No panel sits behind the message box: the last turn is its rounds of lines over the capsule, which is native glass on iOS 26 and the field's fill and hairline on iOS 18.
 The capsule is 48 points tall, with the photo glyph 16 points in, the words 52 points in and send a 32-point filled circle 8 points from its end, each control in a 44-point touch area (INF-1517, following ChatGPT's input).
 With an Apple Pencil in hand the message box and its last turn stand at the top of Home's column, under the bar and the reach line, so the writing hand rests on the card below; the stage takes the room under it and the pager stays at the foot (`PhoneLayout.composerOnTop`, `PhonePagesLayout`).
@@ -742,6 +742,18 @@ The first mate still sits in the middle of the stage, so it moves up with the ke
 A pinch zooms at the fingers between stage fit and full size, and a drag pans without scroll bars.
 On Home the reach line has no band of its own, the message box's glass blurs the crew that pass behind it, and the captain's bubble in the last turn is solid in the colour it always showed, so the crew behind it are hidden.
 With a card up the stage leaves Home, and nothing is drawn.
+### Reading a card nearly full screen
+
+On an upright iPhone (compact width, regular height) showing a card on Home, the bottom row is the pager's glass pill at its left, chevrons and count with "N new", beside a narrower message box (`PhoneMessageContext.besideRow`); an iPad, an open Duo, a window with a fold, the Pencil's box at the top and a maximized card keep the layout above.
+At rest that box shows no photo glyph, no last turn and one line, its placeholder the short "Ask first mate"; a tap focuses it in place, the pill fades, the box takes the whole row, and the glyph, the full placeholder and the last turn come back while the card's pinned foot tucks away, the draft kept.
+Reading steps the chrome aside (`PhoneChrome`, one pure rule the Android app keeps too): 40 points of unbroken downward scroll in the shown card hides the top bar with the focus row and the sample's line, the bottom row and the card's pinned foot, and the card runs from the status bar to 8 points above the screen's edge.
+24 points of upward scroll, a flick upward, reaching the card's top or its end, a tap on the card's head, a card change, the message box or a control taking focus, a window size change and the app coming forward each bring everything back.
+Near the end of the words the card's content runs on by the pinned foot's height and the row's, and the foot and the row ride back in with the scroll, the card's bottom edge rising with them, so the foot's top meets the last line at the end.
+Hiding takes `--dur-med` on `--ease-out` and showing `--dur-quick` (`PhoneTheme.surfaceSeconds`, `PhoneTheme.quickSeconds`); with Reduce Motion each move is a fade.
+Nothing hides for a card overflowing its room by less than 120 points, or while VoiceOver or Switch Control is on, Undo or its not-sent words show, the swipe's reason pill shows or its menu is open; while the reach line shows, the top bar stays and only the bottom row steps aside.
+While the pill is away the card's head shows the pager's count, and a layout's own move of the scroll offset starts a new run rather than counting as travel (`PhoneChrome.rebase`).
+Panels' column steps the top bar aside by the same rule as it is read; Tasks and Activity keep their bar.
+
 ### Grouping the crew
 
 The phone's Settings → Appearance holds Group crew animation, this device's own choice of By computer, By project or No grouping (`docs/crew-orbits.md`, "Grouping the crew"; INF-14053's plan), saved beside its Theme (`PhoneCrewGrouping`, owned by `PhoneAppearance`) and never sent to the computer, so the computer and every other device keep their own.

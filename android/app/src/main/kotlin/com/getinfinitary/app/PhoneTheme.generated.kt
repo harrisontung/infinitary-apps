@@ -20,6 +20,7 @@ object PhoneTheme {
     const val surfaceMillis = 360
     const val pageMillis = 300
     const val fadeMillis = 160
+    const val quickMillis = 200
 
     fun wireBoost(dark: Boolean): Double = if (dark) 1.0 else 1.4
     fun haloBoost(dark: Boolean): Double = if (dark) 1.2 else 1.2

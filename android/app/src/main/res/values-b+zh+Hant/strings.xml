@@ -3829,6 +3829,7 @@
     <string name="phoneCommonSettings">設定</string>
     <string name="phoneCommonTryAgain">再試一次</string>
     <string name="phoneComposerAddingPhotos">正在加入照片…</string>
+    <string name="phoneComposerAskPlaceholder">問大副</string>
     <string name="phoneComposerConversationHint">開啟對話</string>
     <string name="phoneComposerEditLast">編輯你的上一則訊息</string>
     <string name="phoneComposerPhotoFailed">無法加入這張照片。請選擇另一張。</string>

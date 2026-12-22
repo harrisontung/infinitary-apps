@@ -3963,6 +3963,7 @@
     <string name="phoneCommonSettings">Einstellungen</string>
     <string name="phoneCommonTryAgain">Erneut versuchen</string>
     <string name="phoneComposerAddingPhotos">Fotos werden hinzugefügt …</string>
+    <string name="phoneComposerAskPlaceholder">Frag den ersten Offizier</string>
     <string name="phoneComposerConversationHint">Öffnet die Unterhaltung</string>
     <string name="phoneComposerEditLast">Deine letzte Nachricht bearbeiten</string>
     <string name="phoneComposerPhotoFailed">Dieses Foto konnte nicht hinzugefügt werden. Wähl ein anderes.</string>

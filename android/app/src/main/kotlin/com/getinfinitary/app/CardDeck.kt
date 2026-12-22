@@ -87,6 +87,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.getinfinitary.app.scene.CrewSceneHost
 import com.getinfinitary.kit.PhoneCard
 import com.getinfinitary.kit.PhoneCardDeckOrder
+import com.getinfinitary.kit.PhoneChrome
 import com.getinfinitary.kit.PhoneMessages
 import com.getinfinitary.kit.PhoneNewWalk
 import com.getinfinitary.kit.PhoneReach
@@ -602,42 +603,48 @@ internal fun CardDeck(
                 modifier = Modifier.padding(horizontal = PhoneTheme.space4, vertical = 4.dp).testTag("swipe-not-sent"))
         }
         val holding = held.let { hold.current }
-        if ((showable.size > 1 || holding != null) && !pagerAside) {
-            Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.weight(1f))
-                Row(Modifier.fillMaxHeight().testTag("card-pager"), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { turn(-1) }) {
-                        Icon(PhoneIcons.chevronLeft, contentDescription = null, tint = palette.secondary, modifier = Modifier.size(18.dp))
-                    }
-                    if (holding != null) UndoCapsule(holding.label, heldAt, motion, level.rate(view.display?.refreshRate ?: 60f)) { undo() }
-                    else {
-                        var pagerMenu by remember { mutableStateOf(false) }
-                        Box {
-                            Text(
-                                PhoneMessages.`phoneCardsPagerPosition`(`position` = (showable.indexOfFirst { it.id == shownId } + 1).toString(), `total` = showable.size.toString()),
-                                style = PhoneFonts.mono, color = palette.secondary,
-                                modifier = Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { pagerMenu = true }
-                                    .wrapContentHeight().padding(horizontal = PhoneTheme.space2).testTag("card-pager-count"),
-                            )
-                            DropdownMenu(pagerMenu, onDismissRequest = { pagerMenu = false }, containerColor = palette.panel, modifier = Modifier.semantics { testTagsAsResourceId = true }) {
-                                showable.forEach { card ->
-                                    DropdownMenuItem(
-                                        text = { Text(card.title, style = PhoneFonts.callout, color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                        onClick = { pagerMenu = false; show(card.id) },
-                                        modifier = Modifier.testTag("card-pager-pick-${card.id}"),
-                                    )
-                                }
+        // Undo, its not-sent words, the reason pill and the swipe menu each hold the chrome shown while up (`PhoneChrome.Pin`).
+        val chrome = LocalHomeChrome.current
+        val reasonUp = reason != null || drag?.let { it.outcome is PhoneSwipeOutcome.Resist && it.past } == true
+        LaunchedEffect(chrome, holding != null || notSent != null, reasonUp, menu != null) {
+            chrome?.change {
+                pin(PhoneChrome.Pin.Undo, holding != null || notSent != null)
+                pin(PhoneChrome.Pin.Reason, reasonUp)
+                pin(PhoneChrome.Pin.Menu, menu != null)
+            }
+        }
+        PagerPlace((showable.size > 1 || holding != null) && !pagerAside, PhoneMessages.`phoneCardsPagerPosition`(`position` = (showable.indexOfFirst { it.id == shownId } + 1).toString(), `total` = showable.size.toString()), pager = {
+            Row(Modifier.fillMaxHeight().testTag("card-pager"), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { turn(-1) }) {
+                    Icon(PhoneIcons.chevronLeft, contentDescription = null, tint = palette.secondary, modifier = Modifier.size(18.dp))
+                }
+                if (holding != null) UndoCapsule(holding.label, heldAt, motion, level.rate(view.display?.refreshRate ?: 60f)) { undo() }
+                else {
+                    var pagerMenu by remember { mutableStateOf(false) }
+                    Box {
+                        Text(
+                            PhoneMessages.`phoneCardsPagerPosition`(`position` = (showable.indexOfFirst { it.id == shownId } + 1).toString(), `total` = showable.size.toString()),
+                            style = PhoneFonts.mono, color = palette.secondary,
+                            modifier = Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { pagerMenu = true }
+                                .wrapContentHeight().padding(horizontal = PhoneTheme.space2).testTag("card-pager-count"),
+                        )
+                        DropdownMenu(pagerMenu, onDismissRequest = { pagerMenu = false }, containerColor = palette.panel, modifier = Modifier.semantics { testTagsAsResourceId = true }) {
+                            showable.forEach { card ->
+                                DropdownMenuItem(
+                                    text = { Text(card.title, style = PhoneFonts.callout, color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                    onClick = { pagerMenu = false; show(card.id) },
+                                    modifier = Modifier.testTag("card-pager-pick-${card.id}"),
+                                )
                             }
                         }
                     }
-                    IconButton(onClick = { turn(1) }) {
-                        Icon(PhoneIcons.chevronRight, contentDescription = null, tint = palette.secondary, modifier = Modifier.size(18.dp))
-                    }
                 }
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    if (walk.unshown(showable, top, isNew).isNotEmpty()) NewCards(walk.fresh(showable, top, isNew).size, pressNew)
+                IconButton(onClick = { turn(1) }) {
+                    Icon(PhoneIcons.chevronRight, contentDescription = null, tint = palette.secondary, modifier = Modifier.size(18.dp))
                 }
             }
+        }) {
+            if (walk.unshown(showable, top, isNew).isNotEmpty()) NewCards(walk.fresh(showable, top, isNew).size, pressNew)
         }
     }
 }

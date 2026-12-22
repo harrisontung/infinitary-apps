@@ -3829,6 +3829,7 @@
     <string name="phoneCommonSettings">Cài đặt</string>
     <string name="phoneCommonTryAgain">Thử lại</string>
     <string name="phoneComposerAddingPhotos">Đang thêm ảnh…</string>
+    <string name="phoneComposerAskPlaceholder">Hỏi thuyền phó</string>
     <string name="phoneComposerConversationHint">Mở cuộc trò chuyện</string>
     <string name="phoneComposerEditLast">Sửa tin nhắn gần nhất</string>
     <string name="phoneComposerPhotoFailed">Không thể thêm ảnh này. Hãy chọn ảnh khác.</string>

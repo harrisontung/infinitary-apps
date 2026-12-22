@@ -12,6 +12,8 @@ source:
     "3a759e701433a8cc"
   "#what-it-shows":
     "d1dac04ffb8c65a6"
+  "#read-a-card-with-more-room":
+    "2f9e0da958f57d78"
   "#swipe-to-decide":
     "e09f1059c2e57852"
   "#open-a-cards-files":
@@ -111,6 +113,16 @@ Quand vos panneaux sont activés, un quatrième onglet, **Panneaux**, les affich
 Les boutons d'un panneau y fonctionnent aussi, comme **Démarrer maintenant** et **Mettre en pause** dans le panneau **Lots**, ou le bouton d'un panneau qui démarre une tâche ou la met en file : touchez-en un et l'action a lieu sur votre ordinateur.
 Depuis votre téléphone, un panneau ne peut pas changer l'apparence propre de votre ordinateur, comme son thème.
 Tant que **Filtre** concentre votre téléphone sur un projet, un panneau que vous affichez seulement dans d'autres projets quitte **Panneaux**, et **Tous les projets** le remet à la même place ; voir [Afficher un panneau seulement dans certains projets](/fr/panels/#show-a-panel-only-in-some-projects).
+
+## Lire une carte avec plus de place {#read-a-card-with-more-room}
+
+Sur un iPhone tenu droit, quand **Accueil** affiche une carte, le sélecteur de cartes se place en bas à gauche, à côté d’une zone de message plus courte qui indique **Demandez au second**.
+Touchez la zone pour écrire : elle prend toute la ligne, et le bouton des photos et vos derniers messages reviennent.
+Faites défiler une longue carte vers le bas : la barre du haut, le sélecteur et la zone de message s’écartent, et la carte remplit l’écran.
+Remontez un peu, touchez la ligne de titre de la carte ou atteignez sa fin, et ils reviennent.
+Tant qu’ils sont écartés, la ligne de titre de la carte indique la carte où vous êtes.
+Avec VoiceOver ou Contrôle de sélection activé, ils restent en place, et sur iPad toujours.
+**Panneaux** écarte sa barre du haut de la même façon quand vous faites défiler ; **Tâches** et **Activité** gardent la leur.
 
 ## Balayer pour décider {#swipe-to-decide}
 

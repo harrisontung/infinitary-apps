@@ -1,0 +1,56 @@
+package com.getinfinitary.app
+
+import android.app.Application
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.requestFocus
+import com.getinfinitary.kit.PhoneMessages
+import com.getinfinitary.kit.StandInComputer
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * The captain's full-screen cards (`docs/android.md`, "The message box and the Conversation"): on an upright compact
+ * phone showing a card, the pager's pill stands at the left of the bottom row and the message box starts 8 dp after it,
+ * reading "Ask first mate" on one line; focused, the box takes the whole row and the pill steps aside. Drawn at a Pixel
+ * 9 Pro XL's 412 by 915 dp, on the Home fixture whose stage holds two cards.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(application = Application::class, sdk = [35], qualifiers = "w412dp-h915dp-xxhdpi")
+class PhoneBesideRowScreensTest : PhoneScreenFixture() {
+    private fun bounds(tag: String) = compose.onNode(hasTestTag(tag), useUnmergedTree = true).getBoundsInRoot()
+
+    @Test fun thePillStandsBesideANarrowerMessageBox() {
+        inReach(StandInComputer())
+        until { showing("card-pager-pill") }
+        val pill = bounds("card-pager-pill")
+        val box = bounds("message-box")
+        assertEquals("The pill keeps the 16 dp gutter", 16f, pill.left.value, 1f)
+        assertEquals("The box starts 8 dp after the pill", pill.right.value + 8f, box.left.value, 1f)
+        assertEquals("The box reaches the 16 dp gutter at the right", 412f - 16f, box.right.value, 1f)
+        assertTrue("The pill and the box share one row: $pill, $box", pill.top < box.bottom && box.top < pill.bottom)
+        compose.onNodeWithText(PhoneMessages.`phoneComposerAskPlaceholder`()).assertIsDisplayed()
+        assertFalse("At rest the box offers no Photos", showing("photos-button"))
+        picture("home-beside-row")
+    }
+
+    @Test fun aFocusedBoxTakesTheWholeRow() {
+        inReach(StandInComputer())
+        until { showing("card-pager-pill") }
+        compose.onNode(hasTestTag("message-input")).requestFocus()
+        until { !showing("card-pager-pill") }
+        val box = bounds("message-box")
+        assertEquals("The box takes the row from the 16 dp gutter", 16f, box.left.value, 1f)
+        compose.onNodeWithText(PhoneMessages.`phoneComposerPlaceholder`()).assertIsDisplayed()
+        picture("home-beside-row-focused")
+    }
+}

@@ -71,6 +71,16 @@ struct PhoneCards<Content: View>: View {
 
     private var hasPager: Bool {
         (!visibleStack.isEmpty || deck.heldEntry != nil) && !messageContext.composerAside && !(messageContext.keyboardUp && phoneOnItsSide(verticalSize))
+            // The captain's full-screen cards: the message box takes the whole row while it holds the keyboard.
+            && !(messageContext.besideRow && messageContext.composerFocused)
+    }
+
+    /// The pager as the bottom row's pill (`PhoneMessageContext.besideRow`): its chevrons close around the count on the
+    /// message box's glass, 48 points tall as the box is; under Reduce Motion it fades where the row would slide.
+    private var pagerPill: some View {
+        pager.padding(.horizontal, 4).frame(minHeight: 48).phoneInput(floating: true)
+            .opacity(reduceMotion && messageContext.chromeHidden ? messageContext.chromeRide : 1)
+            .accessibilityHidden(messageContext.chromeHidden && messageContext.chromeRide < 1)
     }
 
     private var stage: some View {
@@ -100,7 +110,7 @@ struct PhoneCards<Content: View>: View {
     }
 
     var body: some View {
-        layout(AnyView(stage), AnyView(Group { if hasPager { pager } }))
+        layout(AnyView(stage), AnyView(Group { if hasPager { if messageContext.besideRow { pagerPill } else { pager } } }))
         // INF-3462: no fill of its own, so the crew scene Home draws under the stage shows past the stage's edges.
         // INF-589 item 12: a soft tap once the computer accepts an answer or a reply; never on a page turn.
         .sensoryFeedback(.phone, trigger: sent)
@@ -122,6 +132,11 @@ struct PhoneCards<Content: View>: View {
         }
         .onChange(of: session.canChange) { _, _ in reconcileDeckReach() }
         .onChange(of: swipeReasonShown) { _, shown in messageContext.swipeReason = shown }
+        // Undo, the reason pill and the swipe menu each hold the chrome shown while they are up (`PhoneChrome.Pin`).
+        .onChange(of: deck.heldEntry != nil || deck.notSent != nil, initial: true) { _, up in messageContext.chrome { $0.pin(.undo, up) } }
+        .onChange(of: swipeReasonShown != nil, initial: true) { _, up in messageContext.chrome { $0.pin(.reason, up) } }
+        .onChange(of: deck.menuOpen, initial: true) { _, up in messageContext.chrome { $0.pin(.menu, up) } }
+        .onChange(of: pagerLabel, initial: true) { _, count in messageContext.pagerCount = count }
         .onChange(of: swipeReasonOpacity) { _, opacity in messageContext.swipeReasonOpacity = opacity }
         .onDisappear { messageContext.swipeReason = nil; messageContext.swipeReasonOpacity = 0; session.call.mover = nil }
         .onChange(of: deck.menuOpen) { old, open in
@@ -131,6 +146,7 @@ struct PhoneCards<Content: View>: View {
             // A panel's card is this phone's own: the computer hears no card it does not hold.
             messageContext.card = card?.panelEntryID == nil ? shown : nil
             messageContext.cardShown = card != nil
+            messageContext.chrome { $0.cardChanged() }
             if card == nil { messageContext.replyTucked = false }
             panels?.shownCard = card?.panelEntryID
         }
@@ -1343,7 +1359,7 @@ struct PhoneCardPane: View {
 
     /// The card's face: everything a choice needs, with the thread's latest line at its foot.
     var front: some View {
-        let shape = RoundedRectangle(cornerRadius: PhoneTheme.cardRadius, style: .continuous)
+        let shape = PhoneCardShape(bottomInset: edgeRise)
         // INF-944 items 1 and 2, the Mac's shape, with INF-6136's top bar: the one-line bar stays in the frame, and the
         // rest of the head and the body scroll under it in this one native scroller, the choices at the frame's foot when
         // they fit (shapeFrame). The body's web view never scrolls on its own.
@@ -1368,7 +1384,15 @@ struct PhoneCardPane: View {
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
                 }
                 .frame(maxHeight: contentHeight > 0 ? contentHeight : nil)
+                .contentMargins(.bottom, tucked && messageContext.chromeHidden ? endZone : 0, for: .scrollContent)
                 .scrollPosition($voicePosition)
+                // The captain's full-screen cards: each reading of the shown card's words feeds the chrome's rule.
+                .onScrollGeometryChange(for: [Double].self) { geometry in
+                    [geometry.contentOffset.y + geometry.contentInsets.top,
+                     geometry.contentSize.height + geometry.contentInsets.top + geometry.contentInsets.bottom - geometry.containerSize.height]
+                } action: { _, reading in
+                    if tucked { messageContext.chromeScrolled(offset: reading[0], travel: reading[1], zone: endZone) }
+                }
                 .onScrollGeometryChange(for: PhoneVoiceScroll.self) { geometry in
                     PhoneVoiceScroll(offset: geometry.contentOffset.y, top: -geometry.contentInsets.top,
                                      end: max(geometry.contentSize.height + geometry.contentInsets.bottom - geometry.containerSize.height,
@@ -1407,12 +1431,23 @@ struct PhoneCardPane: View {
                     if !pinsFrame { scroller.scrollTo(restsWithChoices ? Self.contentEnd : Self.replyRest, anchor: .bottom) }
                 }
             }
-            if hasFoot && pinsFrame { measuredFoot }
+            if hasFoot && pinsFrame {
+                // The captain's full-screen cards: while the chrome is hidden, or the message box holds the keyboard,
+                // the foot stands below the card's edge, out of the flow, and rides back in with the end zone's last
+                // lines; it stays in the tree, so a draft in its reply field stays.
+                let away = tucked && (messageContext.chromeHidden || messageContext.composerFocused)
+                measuredFoot
+                    .background(away ? PhoneTheme.surface : .clear)
+                    .frame(height: away ? 0 : nil, alignment: .top)
+                    .offset(y: away && messageContext.chromeHidden ? -messageContext.chromeRide * (footHeight + messageContext.chromeSpan) : 0)
+                    .opacity(away && reduceMotion ? messageContext.chromeRide : 1)
+                    .accessibilityHidden(away && messageContext.chromeRide < 1)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .clipShape(shape)
         // INF-1524 piece 1: the Mac's raised surface, its edge and shadow outside the clipped content.
-        .phoneCardSurface()
+        .phoneCardSurface(bottomInset: edgeRise)
         // card-frame while its choices stay at its foot; else the scroller's name, which journeys read as choices that scroll.
         .accessibilityElement(children: .contain).accessibilityIdentifier(pinsFrame ? "card-frame" : "card-scroll")
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { surfaceHeight = $0 }
@@ -1559,6 +1594,11 @@ struct PhoneCardPane: View {
                     .layoutPriority(-1).accessibilityIdentifier("card-place")
             }
             Spacer(minLength: 0)
+            // The captain's full-screen cards: while the pager's pill has stepped aside, the head says the count.
+            if tucked && messageContext.chromeHidden, let count = messageContext.pagerCount {
+                Text(count).font(PhoneFont.mono).foregroundStyle(PhoneTheme.secondary).lineLimit(1)
+                    .transition(.opacity).accessibilityIdentifier("card-head-count")
+            }
             PhoneCardShareControls(card: card, session: session)
             reportButton(.face)
             PhoneCardSizeButton()
@@ -1568,8 +1608,21 @@ struct PhoneCardPane: View {
         .padding(.horizontal, PhoneTheme.space4)
         .contentShape(Rectangle())
         // INF-3106 direction B: a tap on the card's head puts the keyboard away; the head's own buttons keep their taps.
-        .onTapGesture { if messageContext.keyboardUp { dismissPhoneKeyboard() } }
+        // A tap there also brings back the chrome that reading stepped aside.
+        .onTapGesture {
+            if messageContext.keyboardUp { dismissPhoneKeyboard() }
+            messageContext.chrome { $0.show() }
+        }
     }
+
+    /// The captain's full-screen cards: the shown card on the bottom row's Home, whose foot and edge move with the chrome.
+    var tucked: Bool { shown && messageContext.besideRow }
+    /// While the chrome is hidden the scroller keeps one frame and its words run this much further, so the end zone's
+    /// ride-in, which moves the foot and the card's edge up by as much, leaves the last line meeting the foot's top.
+    var endZone: CGFloat { (hasFoot && pinsFrame ? footHeight : 0) + messageContext.chromeSpan }
+    /// How far the card's bottom edge stands above the stage's foot: none at rest; while hidden, what the end zone's
+    /// ride has brought in.
+    var edgeRise: CGFloat { tucked && messageContext.chromeHidden ? messageContext.chromeRide * messageContext.chromeSpan : 0 }
 
     /// The rest of the head, which scrolls away with the body: the model and risk, the first mate's line, the title, the
     /// revised line and the asked lines.

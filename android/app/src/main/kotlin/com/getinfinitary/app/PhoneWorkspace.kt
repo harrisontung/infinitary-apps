@@ -107,6 +107,7 @@ import com.getinfinitary.kit.PhoneMessages
 import com.getinfinitary.kit.PhoneSettingsPlace
 import com.getinfinitary.kit.PhoneNotice
 import com.getinfinitary.kit.PhoneOwnThemes
+import com.getinfinitary.kit.PhoneChrome
 import com.getinfinitary.kit.PhoneReach
 import com.getinfinitary.kit.PhoneRequest
 import com.getinfinitary.kit.PhoneSession
@@ -179,6 +180,8 @@ fun PhoneWorkspace(
     // The reach line's and the focus row's height under the bar, which the new card's notice sits below.
     var underBar by remember { mutableStateOf(0.dp) }
     val haze = remember { HazeState() }
+    // The captain's full-screen cards: the bottom row and what reading steps aside (`HomeChrome`).
+    val chrome = remember { HomeChrome() }
     // A card's sound clip pauses when the captain leaves the app, as on the iPhone; their next press plays it on.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { CardSound.pause() }
     val call by session.call.shown.collectAsState()
@@ -513,6 +516,35 @@ fun PhoneWorkspace(
             && pages !is PhonePages.Pages.PanelTyping
         val shown = if (wide) PhoneTab.Home else tab
         val onHome = shown == PhoneTab.Home
+        // The captain's full-screen cards: one upright compact column showing a card on Home takes the bottom row, and its
+        // reading steps the chrome aside. A wide window, a phone on its side, the stylus's box at the top and a
+        // maximized card keep their own layouts. Panels' own column steps the top bar aside as it is read.
+        val beside = onHome && !wide && pages is PhonePages.Pages.Column && !onItsSide && homeStage.isNotEmpty() && !maximized
+            && !PhonePages.composerOnTop(pages, room, choices)
+        val assistive = rememberAssistiveOn()
+        SideEffect {
+            chrome.beside = beside
+            chrome.panelsReadable = shown == PhoneTab.Panels && !wide && !onItsSide
+            chrome.haze = haze
+            chrome.frosted = frosted
+            chrome.bottomSafe = inset(bars.getBottom(density))
+        }
+        LaunchedEffect(beside, shown, maxWidth, maxHeight) { chrome.showAll() }
+        LaunchedEffect(imeUp) { if (imeUp) chrome.showAll() }
+        LaunchedEffect(assistive) {
+            chrome.change { pin(PhoneChrome.Pin.Assistive, assistive) }
+            chrome.panels { pin(PhoneChrome.Pin.Assistive, assistive) }
+        }
+        val outOfReach = reach != PhoneReach.InReach
+        LaunchedEffect(outOfReach) {
+            chrome.change { reach(lineShows = outOfReach) }
+            chrome.panels { reach(lineShows = outOfReach) }
+        }
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { chrome.showAll() }
+        val barStepsAside = (onHome && chrome.barHidden) || (shown == PhoneTab.Panels && chrome.panelsBarHidden)
+        val barGone by chromeAside(barStepsAside, "top-bar")
+        val barMoves = chromeMoves()
+        val rowAside by chromeAside(chrome.hidden && chrome.inRow, "home-row")
         LaunchedEffect(homeCard, onHome, conversation.opened) {
             if (conversation.homeShows(homeCard, onHome) && sheet == PhoneSheet.None) sheet = PhoneSheet.Conversation
         }
@@ -572,11 +604,13 @@ fun PhoneWorkspace(
 
         // The keyboard is left to the pages, which place each part above it or under it.
         Column(Modifier.fillMaxSize().hazeSource(haze).windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime))) {
-            Spacer(Modifier.height(if (barAside) 0.dp else TOP_BAR))
+            // Reading steps the bar aside: its room folds as it slides up, or cuts at once where animations are off.
+            Spacer(Modifier.height(if (barAside) 0.dp else TOP_BAR * (1f - if (barMoves) barGone else if (barStepsAside) 1f else 0f)))
             val homeShown = wide || shown == PhoneTab.Home
             val cardTyping = imeUp && typing.card != null
             val homeWaits = pages is PhonePages.Pages.PanelTyping
-            Column(Modifier.fillMaxWidth().stepAside(barAside).onSizeChanged { underBar = with(density) { it.height.toDp() } }) {
+            // The focused project's row and the sample's line belong to the bar and step aside with it.
+            Column(Modifier.fillMaxWidth().stepAside(barAside || barStepsAside).onSizeChanged { underBar = with(density) { it.height.toDp() } }) {
                 // The call's own row is in the message box; wherever that is out of sight, the chip stands for it.
                 if (call.on && (!homeShown || maximized || homeWaits || cardTyping)) {
                     PhoneCallChip(session.call, Modifier.align(Alignment.CenterHorizontally).padding(bottom = PhoneTheme.space2))
@@ -588,8 +622,8 @@ fun PhoneWorkspace(
             val panelShown = if (wide) !folded && !maximized else shown != PhoneTab.Home
             val sizeControl = if (wide && homeStage.isNotEmpty()) CardSizeControl(maximized) { foldPrefs.maximize(!maximized) } else null
             SideEffect { voiceMover.sizeOffered = sizeControl != null }
-            CompositionLocalProvider(LocalStylus provides stylus, LocalCrewGrouping provides phoneGrouping) {
-            PhonePagesBox(room, choices, pages, keyboard, Modifier.weight(1f).fillMaxWidth()) {
+            CompositionLocalProvider(LocalStylus provides stylus, LocalCrewGrouping provides phoneGrouping, LocalHomeChrome provides chrome) {
+            PhonePagesBox(room, choices, pages, keyboard, Modifier.weight(1f).fillMaxWidth(), stageOverRow = if (chrome.inRow) chrome.bottomSafe else null) {
                 if (panelShown) {
                     DisposableEffect(Unit) { onDispose { panelFocused = false } }
                     Column(
@@ -632,23 +666,33 @@ fun PhoneWorkspace(
                     // The stage sits above the message box so the card pager keeps its whole 48dp touch area: Compose widens a
                     // shorter round's touch area up into the pager, and the node drawn on top keeps the overlap.
                     Box(Modifier.layoutId(PagePart.Stage).zIndex(1f).waits(homeWaits)) {
-                        HomeStage(session, homeStage, bodies, scene, focus.focus, Modifier.fillMaxSize(), panels, pagerKeys, frosted, ::openFromScene, keeper, { pastId = null }, typing, fieldPhotos, pagerAside = cardTyping || (imeUp && onItsSide), snug = imeUp && onItsSide,
+                        HomeStage(session, homeStage, bodies, scene, focus.focus, Modifier.fillMaxSize(), panels, pagerKeys, frosted, ::openFromScene, keeper, { pastId = null }, typing, fieldPhotos, pagerAside = cardTyping || (imeUp && onItsSide) || (beside && chrome.composerFocused), snug = imeUp && onItsSide,
                             greetingDraft = { words -> draft.put(words) }, swipe = swipe) { card ->
                             inView = card
                             homeCard = card?.takeIf { it.panelEntryId == null }?.id
                         }
                     }
-                    if (!maximized) Box(Modifier.layoutId(PagePart.Composer).waits(homeWaits).stepAside(cardTyping)) {
-                        MessageBox(session, draft, focus.focus, cardUp = homeStage.isNotEmpty(), { PhoneMessageHint.fields(inView, recordTask) }, haze, frosted, over("message-box", 24.dp), ::openConversation, pastCard = past?.id, onItsSide = onItsSide, short = imeUp && onItsSide, aside = cardTyping, onTop = onTop, call = dial)
+                    if (!maximized) Box(
+                        Modifier.layoutId(PagePart.Composer).waits(homeWaits).stepAside(cardTyping)
+                            // The bottom row's height, which the card's end zone rides over, read while the row stands.
+                            .onSizeChanged { if (chrome.inRow && !chrome.hidden && it.height > 0) chrome.rowHeight = it.height / density.density }
+                            .offset { IntOffset(0, if (chrome.inRow && barMoves) (rowAside * (1f - chrome.ride) * chrome.span.dp.toPx()).roundToInt() else 0) }
+                            .graphicsLayer { alpha = if (chrome.inRow && !barMoves) 1f - rowAside * (1f - chrome.ride) else 1f },
+                    ) {
+                        MessageBox(session, draft, focus.focus, cardUp = homeStage.isNotEmpty(), { PhoneMessageHint.fields(inView, recordTask) }, haze, frosted, over("message-box", 24.dp), ::openConversation, pastCard = past?.id, onItsSide = onItsSide, short = imeUp && onItsSide, aside = cardTyping, onTop = onTop, call = dial,
+                            beside = if (beside) chrome else null)
                     }
                 }
             }
             }
         }
 
-        // The top bar floats over the content, frosted where the phone keeps up.
-        if (!barAside) Row(
-            Modifier.safeDrawingPadding().fillMaxWidth().height(TOP_BAR).padding(horizontal = PhoneTheme.space2),
+        // The top bar floats over the content, frosted where the phone keeps up; reading slides it up past the status
+        // bar, or fades it where animations are off.
+        if (!barAside && !(barStepsAside && barGone >= 1f)) Row(
+            Modifier.graphicsLayer {
+                if (barMoves) translationY = -barGone * (TOP_BAR.toPx() + bars.getTop(this)) else alpha = 1f - barGone
+            }.safeDrawingPadding().fillMaxWidth().height(TOP_BAR).padding(horizontal = PhoneTheme.space2),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(

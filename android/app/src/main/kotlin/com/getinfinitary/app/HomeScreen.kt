@@ -71,6 +71,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.Alignment
@@ -431,41 +433,37 @@ private fun CardRow(
                 )
             }
         }
-        if (stage.size > 1 && !pagerAside) {
-            // "N new" sits beside the chevrons, outside their centred group, so they never move under a finger as it comes and goes.
-            Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.weight(1f))
-                Row(Modifier.fillMaxHeight().testTag("card-pager"), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { turn(-1) }) {
-                        Icon(PhoneIcons.chevronLeft, contentDescription = null, tint = palette.secondary, modifier = Modifier.size(18.dp))
-                    }
-                    // The count opens a menu of the cards' titles, as the iPhone's does; a pick shows that card.
-                    var pagerMenu by remember { mutableStateOf(false) }
-                    Box {
-                        Text(
-                            PhoneMessages.`phoneCardsPagerPosition`(`position` = (pager.currentPage + 1).toString(), `total` = stage.size.toString()),
-                            style = PhoneFonts.mono, color = palette.secondary,
-                            modifier = Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { pagerMenu = true }
-                                .wrapContentHeight().padding(horizontal = PhoneTheme.space2).testTag("card-pager-count"),
-                        )
-                        DropdownMenu(pagerMenu, onDismissRequest = { pagerMenu = false }, containerColor = palette.panel, modifier = Modifier.semantics { testTagsAsResourceId = true }) {
-                            stage.forEachIndexed { index, card ->
-                                DropdownMenuItem(
-                                    text = { Text(card.title, style = PhoneFonts.callout, color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                    onClick = { pagerMenu = false; scope.launch { pager.animateScrollToPage(index) } },
-                                    modifier = Modifier.testTag("card-pager-pick-${card.id}"),
-                                )
-                            }
+        // "N new" sits beside the chevrons, outside their centred group, so they never move under a finger as it comes and goes.
+        PagerPlace(stage.size > 1 && !pagerAside, PhoneMessages.`phoneCardsPagerPosition`(`position` = (pager.currentPage + 1).toString(), `total` = stage.size.toString()), pager = {
+            Row(Modifier.fillMaxHeight().testTag("card-pager"), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { turn(-1) }) {
+                    Icon(PhoneIcons.chevronLeft, contentDescription = null, tint = palette.secondary, modifier = Modifier.size(18.dp))
+                }
+                // The count opens a menu of the cards' titles, as the iPhone's does; a pick shows that card.
+                var pagerMenu by remember { mutableStateOf(false) }
+                Box {
+                    Text(
+                        PhoneMessages.`phoneCardsPagerPosition`(`position` = (pager.currentPage + 1).toString(), `total` = stage.size.toString()),
+                        style = PhoneFonts.mono, color = palette.secondary,
+                        modifier = Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { pagerMenu = true }
+                            .wrapContentHeight().padding(horizontal = PhoneTheme.space2).testTag("card-pager-count"),
+                    )
+                    DropdownMenu(pagerMenu, onDismissRequest = { pagerMenu = false }, containerColor = palette.panel, modifier = Modifier.semantics { testTagsAsResourceId = true }) {
+                        stage.forEachIndexed { index, card ->
+                            DropdownMenuItem(
+                                text = { Text(card.title, style = PhoneFonts.callout, color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                onClick = { pagerMenu = false; scope.launch { pager.animateScrollToPage(index) } },
+                                modifier = Modifier.testTag("card-pager-pick-${card.id}"),
+                            )
                         }
                     }
-                    IconButton(onClick = { turn(1) }) {
-                        Icon(PhoneIcons.chevronRight, contentDescription = null, tint = palette.secondary, modifier = Modifier.size(18.dp))
-                    }
                 }
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    if (walk.unshown(stage, current, isNew).isNotEmpty()) NewCards(walk.fresh(stage, current, isNew).size, pressNew)
+                IconButton(onClick = { turn(1) }) {
+                    Icon(PhoneIcons.chevronRight, contentDescription = null, tint = palette.secondary, modifier = Modifier.size(18.dp))
                 }
             }
+        }) {
+            if (walk.unshown(stage, current, isNew).isNotEmpty()) NewCards(walk.fresh(stage, current, isNew).size, pressNew)
         }
     }
 }
@@ -1164,9 +1162,22 @@ internal fun CardPage(
     LaunchedEffect(scroll, keyboardNow, keyboardDown) {
         scroll.interactionSource.interactions.collect { if (it is DragInteraction.Start && keyboardNow()) keyboardDown() }
     }
+    // The captain's full-screen cards: the shown card on the bottom row's Home feeds the chrome's rule its scroll, and
+    // while the chrome is hidden its words run the end zone further, over which its bottom edge rises with the row.
+    val chrome = LocalHomeChrome.current
+    val tucked = shown && chrome?.beside == true
+    LaunchedEffect(scroll, tucked, chrome) {
+        if (!tucked || chrome == null) return@LaunchedEffect
+        snapshotFlow { scroll.value to scroll.maxValue }.collect { (value, max) ->
+            chrome.scrolled(value / density.toDouble(), max / density.toDouble(), chrome.span.toDouble())
+        }
+    }
+    val endZone = tucked && chrome?.hidden == true
+    val rise = if (endZone) chrome!!.ride * chrome.span * density else 0f
+    val faceShape = if (rise > 0f) RisenCardShape(PhoneTheme.cardRadius, rise) else shape
     val surface = Modifier.padding(vertical = if (snug) 0.dp else PhoneTheme.space2)
-        .shadow(shadow?.blur?.div(2) ?: 8.dp, shape, ambientColor = shadow?.color ?: palette.background, spotColor = shadow?.color ?: palette.background)
-        .clip(shape).background(palette.raised).border(1.dp, palette.line, shape)
+        .shadow(shadow?.blur?.div(2) ?: 8.dp, faceShape, ambientColor = shadow?.color ?: palette.background, spotColor = shadow?.color ?: palette.background)
+        .clip(faceShape).background(palette.raised).border(1.dp, palette.line, faceShape)
     // The turn: the face swings away about its upright middle while the back swings in, each shown only on its own half.
     val angle by animateFloatAsState(
         if (showsBack) 180f else 0f, tween(PhoneTheme.surfaceMillis, easing = PhoneTheme.surfaceMove), label = "card-turn",
@@ -1256,10 +1267,14 @@ internal fun CardPage(
     var cardHeight by remember { mutableIntStateOf(0) }
     val barStays = LocalConfiguration.current.screenHeightDp >= PhoneLayout.REGULAR_HEIGHT &&
         (cardHeight == 0 || cardHeight >= (CARD_BAR * 2).value * density)
-    // A tap on the bar, as on the card's head before, puts the keyboard down; the minus keeps its own tap.
+    // A tap on the bar, as on the card's head before, puts the keyboard down and brings back what reading stepped aside;
+    // the minus keeps its own tap.
     val bar: @Composable () -> Unit = {
-        Box(Modifier.fillMaxWidth().tapPutsKeyboardDown(keyboardNow, keyboardDown)) {
-            CardBar(session, card, enabled = (refusal == null || card.isPast) && !faceAway, onPutAside = ::putAside)
+        Box(Modifier.fillMaxWidth().pointerInput(keyboardNow, keyboardDown, chrome) {
+            detectTapGestures { if (keyboardNow()) keyboardDown(); chrome?.showAll() }
+        }) {
+            CardBar(session, card, enabled = (refusal == null || card.isPast) && !faceAway, onPutAside = ::putAside,
+                count = chrome?.count?.takeIf { tucked && chrome?.hidden == true })
         }
     }
 
@@ -1422,6 +1437,7 @@ internal fun CardPage(
                     }
                 }
                 Spacer(Modifier.height(PhoneTheme.space3 + if (runsFurther) PhoneTheme.space4 else 0.dp))
+                if (endZone) Spacer(Modifier.height(chrome!!.span.dp))
             }
         }
         if (showsBack || angle > 0f) CardBack(

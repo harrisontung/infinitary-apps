@@ -3424,6 +3424,7 @@
 "phoneCommonSettings" = "Settings";
 "phoneCommonTryAgain" = "Try again";
 "phoneComposerAddingPhotos" = "Adding photos…";
+"phoneComposerAskPlaceholder" = "Ask first mate";
 "phoneComposerConversationHint" = "Opens the conversation";
 "phoneComposerEditLast" = "Edit your last message";
 "phoneComposerPhotoFailed" = "Could not add this photo. Choose another.";

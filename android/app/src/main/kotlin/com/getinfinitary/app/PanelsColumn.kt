@@ -46,6 +46,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -71,6 +72,16 @@ import java.time.format.DateTimeParseException
 @Composable
 fun PanelsColumn(model: PanelsModel, modifier: Modifier) {
     val scroll = rememberScrollState()
+    // The captain's full-screen reading: the column's scroll steps the top bar aside (`HomeChrome.panelsScrolled`); its
+    // room changes as the bar moves, which starts a new run rather than counting as travel.
+    val chrome = LocalHomeChrome.current
+    val density = LocalDensity.current.density
+    LaunchedEffect(scroll, chrome) {
+        if (chrome == null) return@LaunchedEffect
+        snapshotFlow { Triple(scroll.value, scroll.maxValue, scroll.viewportSize) }.collect { (value, max, room) ->
+            chrome.panelsScrolled(value / density.toDouble(), max / density.toDouble(), room / density.toDouble())
+        }
+    }
     // The column's scroller moves a panel's whole view with the finger, which its page cannot tell: a press it holds
     // does nothing once the column moves.
     LaunchedEffect(scroll) {

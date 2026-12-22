@@ -16,6 +16,7 @@ enum PhoneTheme {
     static let surfaceSeconds: Double = 0.36
     static let pageSeconds: Double = 0.3
     static let fadeSeconds: Double = 0.16
+    static let quickSeconds: Double = 0.2
     static let background = Color(uiColor: UIColor { PhoneTheme.palette($0).background })
     static let surface = Color(uiColor: UIColor { PhoneTheme.palette($0).surface })
     static let line = Color(uiColor: UIColor { PhoneTheme.palette($0).line })

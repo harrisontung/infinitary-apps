@@ -4499,6 +4499,7 @@
     <string name="phoneCommonSettings">الإعدادات</string>
     <string name="phoneCommonTryAgain">حاول مجددًا</string>
     <string name="phoneComposerAddingPhotos">جارٍ إضافة الصور…</string>
+    <string name="phoneComposerAskPlaceholder">اسأل نائب القبطان</string>
     <string name="phoneComposerConversationHint">يفتح المحادثة</string>
     <string name="phoneComposerEditLast">تعديل آخر رسالة لك</string>
     <string name="phoneComposerPhotoFailed">تعذّرت إضافة هذه الصورة. اختر صورة أخرى.</string>

@@ -4,6 +4,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.Until
 import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,6 +41,7 @@ class CardsTopBarJourney : CardLayoutJourney() {
         waitForBody(tall)
         problems += topBarProblems("1 first shown", tall)
         picture("top-bar-hero")
+        problems += readingFullScreenProblems(tall)
 
         // The thread's latest line on the face, above the card's reply row and choices, the crewmate's revision while it
         // shows, then the card's own words again. The cue is one control with no words of its own to a reader.
@@ -81,6 +83,42 @@ class CardsTopBarJourney : CardLayoutJourney() {
         problems += topBarProblems("5 turned on its side and back", after)
 
         requireNoProblems(problems)
+    }
+
+    /**
+     * INF-16351's approved plan, the captain: "allow the cards to be more "full screen" and those persistent elements become
+     * more floating and can disappear when not needed" (`docs/android.md`, "The message box and the Conversation"). On the
+     * long card beside its short neighbour, at rest the pager's pill stands at the left of the bottom row with the message
+     * box 8 dp after it, reading Ask first mate; a slow drag through the words steps the top bar and that row aside and shows
+     * the count on the card's bar, and a short drag back brings them in. The card is left at its top.
+     */
+    private fun readingFullScreenProblems(card: Listed): List<String> {
+        val problems = mutableListOf<String>()
+        fun say(words: String) { problems += "full screen: $words" }
+        val pill = requireVisible(By.res("card-pager-pill"), "the pager's pill beside the message box").visibleBounds
+        val box = requireVisible(By.res("message-box"), "the message box beside the pill").visibleBounds
+        if (pill.centerX() >= device.displayWidth / 2) say("the pager's pill is not at the row's left")
+        if (box.left < pill.right) say("the message box does not start after the pill")
+        if (abs(box.centerY() - pill.centerY()) > dp(8f)) say("the pill and the message box do not share a row")
+        if (device.findObject(By.text("Ask first mate")) == null) say("the message box does not read Ask first mate")
+        picture("full-screen 1 at rest")
+
+        val area = scroller(frame(card) ?: return problems + "full screen: no frame for ${card.title}\n${dump()}").visibleBounds
+        device.swipe(area.centerX(), area.top + area.height() * 2 / 3, area.centerX(), area.top + area.height() / 3, SLOW_STEPS)
+        steady(area)
+        if (!device.wait(Until.gone(By.res("settings-button")), 5_000)) say("the top bar stayed while the words were read")
+        val left = device.findObject(By.res("message-box"))?.visibleBounds
+        if (left != null && left.top < device.displayHeight && left.height() > 0) say("the message box stayed while the words were read")
+        if (!device.wait(Until.hasObject(By.res("card-head-count")), 5_000)) say("the card's bar shows no count")
+        picture("full-screen 2 reading")
+
+        device.swipe(area.centerX(), area.top + area.height() / 3, area.centerX(), area.top + area.height() / 2, SLOW_STEPS)
+        steady(area)
+        if (!device.wait(Until.hasObject(By.res("settings-button")), 5_000)) say("the top bar did not come back on a drag back")
+        if (!device.wait(Until.hasObject(By.res("message-box")), 5_000)) say("the message box did not come back on a drag back")
+        picture("full-screen 3 back")
+        settle(card, up = false)
+        return problems
     }
 
     /**

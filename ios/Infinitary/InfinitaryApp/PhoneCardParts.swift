@@ -1,11 +1,31 @@
 import InfinitaryKit
 import SwiftUI
 
+/// The card's rounded frame, its bottom edge `bottomInset` above its view's: the captain's full-screen cards raise the
+/// edge as the bottom row rides back in at the end of the words, while the scroller under it keeps its frame.
+struct PhoneCardShape: InsettableShape {
+    var bottomInset: CGFloat = 0
+    var inset: CGFloat = 0
+
+    func path(in rect: CGRect) -> Path {
+        var frame = rect
+        frame.size.height = max(0, rect.height - bottomInset)
+        return RoundedRectangle(cornerRadius: PhoneTheme.cardRadius, style: .continuous).inset(by: inset).path(in: frame)
+    }
+
+    func inset(by amount: CGFloat) -> PhoneCardShape {
+        var shape = self
+        shape.inset += amount
+        return shape
+    }
+}
+
 /// INF-1524 piece 1, the captain's pick: the Mac's raised card. A solid fill, its thin edge, the light line inside its top
 /// and its soft drop shadows, all read from the Mac's tokens through the theme generator, so both follow light and dark.
 struct PhoneCardSurface: ViewModifier {
     @Environment(\.colorScheme) private var scheme
-    private let shape = RoundedRectangle(cornerRadius: PhoneTheme.cardRadius, style: .continuous)
+    var bottomInset: CGFloat = 0
+    private var shape: PhoneCardShape { PhoneCardShape(bottomInset: bottomInset) }
 
     func body(content: Content) -> some View {
         content
@@ -37,7 +57,7 @@ struct PhoneCardSurface: ViewModifier {
 }
 
 extension View {
-    func phoneCardSurface() -> some View { modifier(PhoneCardSurface()) }
+    func phoneCardSurface(bottomInset: CGFloat = 0) -> some View { modifier(PhoneCardSurface(bottomInset: bottomInset)) }
 }
 
 /// INF-1524 piece 3, the captain's C: a merge card's risk as one row of seven dots, one per dimension in the Mac's

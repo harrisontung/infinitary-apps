@@ -1,0 +1,223 @@
+package com.getinfinitary.app
+
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.os.Build
+import android.view.accessibility.AccessibilityManager
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import com.getinfinitary.kit.PhoneChrome
+import dev.chrisbanes.haze.HazeState
+import kotlin.math.roundToInt
+
+/**
+ * The captain's full-screen cards (docs/android.md, "Home"): on an upright compact window showing a card, Home's bottom
+ * row holds the pager's pill beside a narrower message box, and reading the card's words steps the top bar and that row
+ * aside while the card takes their room. One holder per workspace feeds the kit's [PhoneChrome] rule and publishes only
+ * its outputs, so a scroll reading that changes nothing redraws nothing. Panels keeps a second rule for its top bar.
+ */
+@Stable
+class HomeChrome {
+    private val rule = PhoneChrome()
+    private val panelsRule = PhoneChrome()
+    /** Home lays out the bottom row (pill beside the box) and lets reading step the chrome aside. */
+    var beside by mutableStateOf(false)
+    /** The message box holds the focus, so it takes the whole row and the pill steps aside. */
+    var composerFocused by mutableStateOf(false)
+    var hidden by mutableStateOf(false)
+        private set
+    var barHidden by mutableStateOf(false)
+        private set
+    /** At the end of the words, how far the row has ridden back in, 0 to 1; it follows the finger. */
+    var ride by mutableFloatStateOf(0f)
+        private set
+    /** The bottom row's height and the navigation bar's, in dp, which the card's end zone rides over. */
+    var rowHeight by mutableFloatStateOf(0f)
+    var bottomSafe by mutableFloatStateOf(0f)
+    /** The pager pill's width, which the message box starts after. */
+    var pillWidth by mutableFloatStateOf(0f)
+    /** The shown card's count, which its bar shows while the pill has stepped aside. */
+    var count by mutableStateOf<String?>(null)
+    /** The workspace's frost, which the pill draws as the message box does. */
+    var haze by mutableStateOf<HazeState?>(null)
+    var frosted by mutableStateOf(false)
+    /** The bottom row stands in place: the pill beside the box rather than the pager row under the card. */
+    val inRow: Boolean get() = beside && !composerFocused
+    var panelsReadable by mutableStateOf(false)
+    var panelsBarHidden by mutableStateOf(false)
+        private set
+    private var restOverflow = 0.0
+
+    /**
+     * How far the card's bottom edge drops while hidden, and the row with it: the row and the navigation bar. The card's
+     * own 8 dp margin keeps its edge that far above the row at rest and above the screen's edge while hidden.
+     */
+    val span: Float get() = rowHeight + bottomSafe
+
+    /** One reading of the shown card's scroller, in dp; `zone` is the end zone the row rides over. */
+    fun scrolled(offset: Double, travel: Double, zone: Double) {
+        if (!beside || composerFocused) return
+        if (!rule.hidden) restOverflow = travel
+        change { scrolled(PhoneChrome.Reading(offset, travel, restOverflow, zone)) }
+    }
+
+    fun change(block: PhoneChrome.() -> Unit) {
+        rule.block()
+        hidden = beside && rule.hidden
+        barHidden = beside && rule.barHidden
+        ride = if (hidden) rule.ride.toFloat() else 0f
+    }
+
+    private var panelsRoom: Double? = null
+
+    /** One reading of the Panels column; a reading whose room changed is the bar's own move, not the finger's travel. */
+    fun panelsScrolled(offset: Double, travel: Double, room: Double) {
+        if (!panelsReadable) return
+        if (panelsRoom != room) { panelsRoom = room; panelsRule.rebase() }
+        panels { scrolled(PhoneChrome.Reading(offset, travel, travel, 0.0)) }
+    }
+
+    fun panels(block: PhoneChrome.() -> Unit) {
+        panelsRule.block()
+        panelsBarHidden = panelsReadable && panelsRule.barHidden
+    }
+
+    /** Every signal that brings both rules' chrome back. */
+    fun showAll() { change { show() }; panels { show() } }
+}
+
+val LocalHomeChrome = staticCompositionLocalOf<HomeChrome?> { null }
+
+/**
+ * How far a part has stepped aside, 0 to 1: it leaves over `--dur-med` and comes back over `--dur-quick`, both a plain
+ * fade under reduced motion, whose caller reads the fraction as opacity rather than travel.
+ */
+@Composable
+fun chromeAside(aside: Boolean, label: String): State<Float> = animateFloatAsState(
+    if (aside) 1f else 0f,
+    tween(if (!chromeMoves()) PhoneTheme.fadeMillis else if (aside) PhoneTheme.surfaceMillis else PhoneTheme.quickMillis, easing = PhoneTheme.surfaceMove),
+    label = label,
+)
+
+/** Whether the system draws animations; off, every chrome move is a fade (the iPhone's Reduce Motion). */
+fun chromeMoves(): Boolean = android.animation.ValueAnimator.areAnimatorsEnabled()
+
+/** The card's rounded frame with its bottom edge `rise` px above its box's, as the bottom row rides back in. */
+class RisenCardShape(private val radius: Dp, private val rise: Float) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
+        RoundedCornerShape(radius).createOutline(Size(size.width, (size.height - rise).coerceAtLeast(0f)), layoutDirection, density)
+
+    override fun equals(other: Any?) = other is RisenCardShape && other.radius == radius && other.rise == rise
+    override fun hashCode() = 31 * radius.hashCode() + rise.hashCode()
+}
+
+/**
+ * The pager under Home's card: a row under it, or, while the bottom row stands ([HomeChrome.inRow]), the room the row
+ * takes under the card with the pager's pill at its start, beside the message box. That room folds away as the chrome
+ * steps aside, which grows the card to the screen's edge, and the pill rides back in with the end of the words.
+ */
+@Composable
+internal fun PagerPlace(shows: Boolean, count: String?, pager: @Composable () -> Unit, new: @Composable () -> Unit) {
+    val chrome = LocalHomeChrome.current
+    SideEffect {
+        chrome?.count = count?.takeIf { shows }
+        if (!shows) chrome?.pillWidth = 0f
+    }
+    if (chrome == null || !chrome.inRow) {
+        if (shows) Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.weight(1f))
+            pager()
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) { new() }
+        }
+        return
+    }
+    val palette = LocalPalette.current
+    val moves = chromeMoves()
+    val aside by chromeAside(chrome.hidden, "home-row")
+    // Without animations the room cuts to its new size and the pill fades (the iPhone's Reduce Motion).
+    val fold = if (moves) aside else if (chrome.hidden) 1f else 0f
+    val span = chrome.span
+    val px = LocalDensity.current.density
+    Box(Modifier.fillMaxWidth().height((span * (1 - fold)).coerceAtLeast(0f).dp)) {
+        val haze = chrome.haze
+        if (shows && haze != null) Row(
+            Modifier.align(Alignment.TopStart).wrapContentHeight(Alignment.Top, unbounded = true)
+                .offset { IntOffset(0, (-chrome.ride * span * density).roundToInt()) }
+                .padding(start = PhoneTheme.space4)
+                .graphicsLayer { alpha = if (moves) 1f else 1f - aside * (1f - chrome.ride) }
+                .height((chrome.rowHeight - PhoneTheme.space2.value).coerceAtLeast(48f).dp)
+                .floating(haze, RoundedCornerShape(24.dp), palette, chrome.frosted)
+                .onSizeChanged { chrome.pillWidth = it.width / px }
+                .padding(horizontal = 4.dp)
+                .testTag("card-pager-pill"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            pager()
+            new()
+        }
+    }
+}
+
+/**
+ * An assistive service is on, which holds the chrome shown: TalkBack's touch exploration, or from Android 12 any enabled
+ * service that calls itself an accessibility tool, as Switch Access and Voice Access do and a password manager's does
+ * not. Followed as services come and go.
+ */
+@Composable
+fun rememberAssistiveOn(): Boolean {
+    val context = LocalContext.current
+    val manager = remember(context) { context.getSystemService(AccessibilityManager::class.java) }
+    fun reading(): Boolean {
+        manager ?: return false
+        if (manager.isTouchExplorationEnabled) return true
+        if (Build.VERSION.SDK_INT < 31) return false
+        return manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK).any { it.isAccessibilityTool }
+    }
+    var on by remember(manager) { mutableStateOf(reading()) }
+    DisposableEffect(manager) {
+        val listener = AccessibilityManager.AccessibilityStateChangeListener { on = reading() }
+        val touch = AccessibilityManager.TouchExplorationStateChangeListener { on = reading() }
+        manager?.addAccessibilityStateChangeListener(listener)
+        manager?.addTouchExplorationStateChangeListener(touch)
+        on = reading()
+        onDispose {
+            manager?.removeAccessibilityStateChangeListener(listener)
+            manager?.removeTouchExplorationStateChangeListener(touch)
+        }
+    }
+    return on
+}

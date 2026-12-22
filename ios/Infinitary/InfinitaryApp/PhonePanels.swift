@@ -341,6 +341,7 @@ import SwiftUI
 struct PhonePanelsColumn: View {
     let model: PhonePanelsModel
     @State private var room: CGFloat = 600
+    @Environment(PhoneMessageContext.self) private var messageContext: PhoneMessageContext?
 
     var body: some View {
         ScrollView {
@@ -360,6 +361,12 @@ struct PhonePanelsColumn: View {
         .background {
             GeometryReader { geometry in Color.clear.onChange(of: geometry.size.height, initial: true) { _, height in room = height } }
         }
+        // The captain's full-screen reading: the column's scroll steps the top bar aside (`PhoneMessageContext.panelsScrolled`).
+        .onScrollGeometryChange(for: [Double].self) { geometry in
+            [geometry.contentOffset.y + geometry.contentInsets.top,
+             geometry.contentSize.height + geometry.contentInsets.top + geometry.contentInsets.bottom - geometry.containerSize.height,
+             geometry.contentInsets.top]
+        } action: { _, reading in messageContext?.panelsScrolled(offset: reading[0], travel: reading[1], inset: reading[2]) }
         .accessibilityIdentifier("panels-list")
     }
 }
