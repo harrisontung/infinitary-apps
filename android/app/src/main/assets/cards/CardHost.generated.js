@@ -303306,6 +303306,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   const cardActionSchema = object({
     id: string(),
     label: string(),
+    labelSaid: saidPartSchema.optional(),
     variant: _enum(["primary", "secondary", "ghost", "danger"]).optional(),
     /**
      * The step the emitter would take (interaction P1, WI-10): a decision
@@ -303788,6 +303789,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       /** The action the captain (or a script) chose; set when `how` is `chose`. */
       actionId: string().optional(),
       label: string().optional(),
+      labelSaid: saidPartSchema.optional(),
       by: _enum(["captain", "firstmate", "crewmate", "host", "frame"]).optional()
     }),
     answers: cardAnswersSchema,
@@ -303941,6 +303943,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     precedingMessageId: number().int().nonnegative().optional(),
     recognized: boolean(),
     label: string().nullable(),
+    labelSaid: saidPartSchema.optional(),
     closes: boolean(),
     keepsOpen: boolean(),
     effect: cardEffectSchema.nullable(),
@@ -304870,6 +304873,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     object({
       fm: fmMarker,
       type: literal("draft"),
+      starter: _enum(["folder", "firstmate"]).optional(),
       document: string(),
       text: string().min(1).max(FRAME_DRAFT_MAX).regex(/^[^\r\n]*$/)
     }),
@@ -308804,7 +308808,7 @@ ${FRAME_COPY_SCRIPT}  var pressed = { ends: [], x: 0, y: 0, mouse: false, drag: 
     var draft = target && target.closest ? target.closest("[data-inf-draft]") : null;
     if (draft) {
       event.preventDefault();
-      post({ type: "draft", text: draft.getAttribute("data-inf-draft") });
+      post({ type: "draft", text: draft.getAttribute("data-inf-draft"), starter: draft.getAttribute("data-welcome-starter") || undefined });
       return;
     }
     var log = target && target.closest ? target.closest("[data-inf-log]") : null;
@@ -308986,7 +308990,7 @@ ${FRAME_KEYBOARD_SCRIPT}
   window.addEventListener("keydown", framePressed, true);
   post({ type: "ready", reuseReads: true });
 })();`;
-  const FRAME_BRIDGE_SHA256 = "sha256-xolwudy0YCEsCSUsIWEGW6uXN+Wnp3Vc8xZNdEFf5gc=";
+  const FRAME_BRIDGE_SHA256 = "sha256-+Bn4vEwBDIsqPhjyctNGiHYPRJ3oDgYyoZrJ2qmmB+I=";
   const VOTE_QUESTIONS_MAX = 200;
   const VOTE_OPTIONS_MAX = 64;
   const VOTE_WORD_MAX = 200;
@@ -316446,7 +316450,7 @@ ${CARD_MAXIMIZED_STYLE}`;
     return [
       { label: welcomeStarterClone(), words: welcomeStarterCloneWords() },
       { label: welcomeStarterNew(), words: welcomeStarterNewWords() },
-      { label: welcomeStarterFolder(), words: welcomeStarterFolderWords() }
+      { starter: "folder", label: welcomeStarterFolder(), words: welcomeStarterFolderWords() }
     ];
   }
   function firstmateStarter() {
@@ -316648,9 +316652,9 @@ ${words$3(402, 88, 112, 98, said.tasks)}</g>
     const firstmate = firstmateStarter();
     return `<p>${welcomeStartersLead()}</p>
 <div style="display:flex;flex-wrap:wrap;gap:var(--space-2)">${starters().map(
-      (starter) => `<button type="button" data-inf-draft="${starter.words}">${starter.label}</button>`
+      (starter) => `<button type="button" data-inf-draft="${starter.words}"${"starter" in starter ? ` data-welcome-starter="${starter.starter}"` : ""}>${starter.label}</button>`
     ).join("")}</div>
-<div data-welcome-firstmate style="display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-2);margin-top:var(--space-3);padding-top:var(--space-2);border-top:1px solid var(--line-1);color:var(--fg-3);font-size:var(--text-sm)"><span>${firstmate.lead}</span><button type="button" data-inf-draft="${firstmate.words}" style="color:var(--fg-2);border-color:var(--line-1)">${firstmate.label}</button></div>`;
+<div data-welcome-firstmate style="display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-2);margin-top:var(--space-3);padding-top:var(--space-2);border-top:1px solid var(--line-1);color:var(--fg-3);font-size:var(--text-sm)"><span>${firstmate.lead}</span><button type="button" data-inf-draft="${firstmate.words}" data-welcome-starter="firstmate" style="color:var(--fg-2);border-color:var(--line-1)">${firstmate.label}</button></div>`;
   };
   const WELCOME_BODY_MARK = 'data-inf-app-body="welcome"';
   function welcomeBody() {
@@ -325867,6 +325871,10 @@ ${startersHtml()}`;
      * older home.
      */
     summarySaid: saidSchema.optional(),
+    /** Notes retain their paragraphs rather than using the one-line summary. */
+    wholeSummary: literal(true).optional(),
+    /** Literal runs (including separators) and message runs in reading order. */
+    textParts: array(union([string(), saidSchema])).optional(),
     /** Who recorded it, in English; a window words it again from `entry.actor`. */
     actorLabel: string(),
     /** A folded Activity parent, for presentation only, never a claimed cause. */

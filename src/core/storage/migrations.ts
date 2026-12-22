@@ -1763,6 +1763,7 @@ export const MIGRATIONS: readonly Migration[] = [
   MERGE_RECEIPTS,
   // Only synthetic presses have no matching offered action. An author can reuse
   // these ids and labels, so a real offered button must keep its own words.
+  // i18n-exempt: these are the literal labels stored by old versions, independent of today’s catalog.
   `UPDATE card_observations AS press
    SET payload_json = json_set(payload_json, '$.labelSaid', json_object('m',
      CASE json_extract(payload_json, '$.label') WHEN 'Got it' THEN 'cardGotIt' ELSE 'cardAnswerDone' END))
