@@ -1,5 +1,3 @@
-import { type DeviceView, deviceLabel } from "@shared/devices";
-import * as m from "@shared/i18n/messages.generated";
 import { UPDATE_SAVE_LIMIT_MS } from "@shared/workUpdate";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HOME_APP, stops, world } from "../../../tests/helpers/computerUpdateWorld";

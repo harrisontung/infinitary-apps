@@ -9,7 +9,6 @@ import {
   type SystemPackageKind,
   UPDATE_SAVE_LIMIT_MS,
   WORK_PACKAGE_ORDER,
-  WORK_PROGRESS_ORDER,
 } from "@shared/workUpdate";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HOME_APP, stops, world } from "../../../tests/helpers/computerUpdateWorld";
