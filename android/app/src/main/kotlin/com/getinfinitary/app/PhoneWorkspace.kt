@@ -89,9 +89,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -524,7 +522,7 @@ fun PhoneWorkspace(
         // maximized card keep their own layouts. Panels' own column steps the top bar aside as it is read.
         // As on the iPhone, only a compact width or a phone on its side takes it; an upright tablet keeps its layout.
         val compact = maxWidth < PhoneLayout.REGULAR_WIDTH.dp || onItsSide
-        val rowFits = chrome.pillWidth + PhoneTheme.space2.value + BOX_LEAST <= contentWidth - 2 * PhoneTheme.space4.value
+        val rowFits = chrome.pillWidth + PhoneTheme.space2.value + (if (call.on) CALL_BOX_LEAST else BOX_LEAST) <= contentWidth - 2 * PhoneTheme.space4.value
         val beside = onHome && !wide && compact && rowFits && pages is PhonePages.Pages.Column && homeStage.isNotEmpty() && !maximized
             && !PhonePages.composerOnTop(pages, room, choices)
         val assistive = rememberAssistiveOn()
@@ -561,6 +559,10 @@ fun PhoneWorkspace(
         val barStepsAside = (onHome && chrome.barHidden) || (shown == PhoneTab.Panels && chrome.panelsBarHidden)
         val barGone by chromeAside(barStepsAside, "top-bar")
         val barMoves = chromeMoves()
+        val homeReading = onHome && chrome.barHidden
+        SideEffect {
+            chrome.readingBar(homeReading, if (!onHome) 0f else if (barMoves) barGone else if (homeReading) 1f else 0f, TOP_BAR.value)
+        }
         // One fraction for the row's room, the pill and the card's end zone, so they move as one.
         val rowAsideState = chromeAside(chrome.hidden && chrome.inRow, "home-row")
         SideEffect { chrome.rowAside = rowAsideState }
@@ -686,8 +688,7 @@ fun PhoneWorkspace(
                 ) {
                     // The stage sits above the message box so the card pager keeps its whole 48dp touch area: Compose widens a
                     // shorter round's touch area up into the pager, and the node drawn on top keeps the overlap.
-                    Box(Modifier.layoutId(PagePart.Stage).zIndex(1f).waits(homeWaits)
-                        .onGloballyPositioned { chrome.stageTopChanged(it.positionInWindow().y / density.density, it.size.width, keyboardMoving, barAside) }) {
+                    Box(Modifier.layoutId(PagePart.Stage).zIndex(1f).waits(homeWaits)) {
                         HomeStage(session, homeStage, bodies, scene, focus.focus, Modifier.fillMaxSize(), panels, pagerKeys, frosted, ::openFromScene, keeper, { pastId = null }, typing, fieldPhotos, pagerAside = cardTyping || (imeUp && onItsSide) || (beside && chrome.composerFocused), snug = imeUp && onItsSide,
                             greetingDraft = { words -> draft.put(words) }, swipe = swipe) { card ->
                             inView = card

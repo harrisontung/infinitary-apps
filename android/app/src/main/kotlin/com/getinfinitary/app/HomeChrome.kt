@@ -5,6 +5,8 @@ import android.os.Build
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
@@ -25,6 +28,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -107,29 +111,27 @@ class HomeChrome {
     /** The room the top bar and the lines under it take while they show, in dp: the words' offset drops by as much as they leave. */
     var topLift = 0f
     /**
-     * How far the stage's top has moved in all, in dp, down positive: each move while the row stands is the top bar's
-     * leaving or return, which the side of the shown card that shows scrolls by, so the words keep their place.
+     * How far reading has moved the stage's top in all, in dp, down positive ([readingBar]): the top bar's leaving or
+     * return while the row stands, which the side of the shown card that shows scrolls by, so the words keep their place.
      */
     var topMoved by mutableFloatStateOf(0f)
         private set
-    private var stageTop: Float? = null
-    private var stageWidth = 0
-    private var stageBarAside = false
+    private var readingAside = false
+    private var readingFraction = 0f
 
     /**
-     * The stage's top in the window, in dp, and its width in pixels; [keyboard] while a software keyboard is up or moving,
-     * [barAside] while the top bar stands aside for a field's keyboard on a phone on its side.
+     * Home's top bar as reading moves it: [aside] while the rule holds it aside, when the lines under the bar fold at once,
+     * and [fraction] of the bar's own [barHeight] in dp folded so far. Only these moves scroll the words; a turn, a resized
+     * window, a keyboard and the bar's own step aside for a field's keyboard on a phone on its side are new layouts where
+     * the card keeps its offset, and measuring the stage's top could not tell them apart: the system bars come back some
+     * frames after a keyboard on its side, and scrolling by them took a note's editor out of view.
      */
-    fun stageTopChanged(top: Float, width: Int, keyboard: Boolean, barAside: Boolean) {
-        val old = stageTop
-        val turned = width != stageWidth || barAside != stageBarAside
-        stageTop = top; stageWidth = width; stageBarAside = barAside
-        // Only the bar stepping aside for reading moves the words. A turn or a resized window is a new layout and the card
-        // keeps its offset. So is a keyboard's coming or going, where the card's own keyboard rule places the field being
-        // typed in, and the bar's return on a phone on its side once a field's keyboard has gone: it comes back in the
-        // frame after the keyboard, so the keyboard alone does not tell it, and scrolling by its room took a note's
-        // editor out of view.
-        if (old != null && old != top && beside && !turned && !keyboard) topMoved += top - old
+    fun readingBar(aside: Boolean, fraction: Float, barHeight: Float) {
+        var moved = 0f
+        if (aside != readingAside) moved += (topLift - barHeight).coerceAtLeast(0f) * (if (aside) -1f else 1f)
+        moved -= (fraction - readingFraction) * barHeight
+        readingAside = aside; readingFraction = fraction
+        if (beside && moved != 0f) topMoved += moved
     }
 
     /** The row's room under the card as it folds, 0 to 1, which the workspace animates and every part of the row reads. */
@@ -149,11 +151,14 @@ class HomeChrome {
      * One reading of the shown card's scroller, in dp; `zone` is the end zone the row rides over. Its speed is the move
      * since the last reading over the time between them, so an upward flick shows the chrome.
      */
-    fun scrolled(offset: Double, travel: Double, zone: Double) {
+    fun scrolled(offset: Double, travel: Double, zone: Double, byReader: Boolean = true) {
         val now = System.nanoTime()
         val last = lastReading
         lastReading = offset to now
         if (!beside || composerFocused) return
+        // The app's own moves, such as keeping the words' place through a turn, are no reader's travel: counted, a turn
+        // back upright stepped the chrome aside again with nobody reading.
+        if (!byReader) { change { rebase() }; return }
         if (!rule.hidden) restOverflow = travel
         // A reading more than a tenth of a second after the last starts a new move, whose speed is unknown.
         val seconds = last?.let { (now - it.second) / 1e9 }
@@ -222,6 +227,12 @@ private const val PILL_PADDING = 4f
  * leaves less, as on a small phone with "N new", the pager stays under the card above a full-width box.
  */
 internal const val BOX_LEAST = 104f
+
+/**
+ * The least width the box keeps beside the pill during a call, in dp: its row holds End, the time, the call's words such as
+ * Muted and Mute, which [BOX_LEAST] leaves no room to read on a small phone.
+ */
+internal const val CALL_BOX_LEAST = 200f
 
 /**
  * The pager under Home's card: a row under it, or, while the stage runs over the bottom row ([HomeChrome.overRow]), the room the row
@@ -309,4 +320,20 @@ fun rememberAssistiveOn(): Boolean {
         }
     }
     return on
+}
+
+/**
+ * Whether the scroller's current move is the reader's: from a finger's drag until the scroll, its fling included, comes
+ * to rest. Read when each reading arrives, so the chrome's rule counts only the reader's travel.
+ */
+@Composable
+fun rememberReaderMoves(scroll: ScrollState): State<Boolean> {
+    val moves = remember(scroll) { mutableStateOf(false) }
+    LaunchedEffect(scroll) {
+        scroll.interactionSource.interactions.collect { if (it is DragInteraction.Start) moves.value = true }
+    }
+    LaunchedEffect(scroll) {
+        snapshotFlow { scroll.isScrollInProgress }.collect { if (!it) moves.value = false }
+    }
+    return moves
 }

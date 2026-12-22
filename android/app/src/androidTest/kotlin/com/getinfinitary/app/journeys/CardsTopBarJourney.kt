@@ -42,7 +42,6 @@ class CardsTopBarJourney : CardLayoutJourney() {
         waitForBody(tall)
         problems += topBarProblems("1 first shown", tall)
         picture("top-bar-hero")
-        problems += readingFullScreenProblems(tall)
 
         // The thread's latest line on the face, above the card's reply row and choices, the crewmate's revision while it
         // shows, then the card's own words again. The cue is one control with no words of its own to a reader.
@@ -82,6 +81,8 @@ class CardsTopBarJourney : CardLayoutJourney() {
         val after = listed(shown)
         waitForBody(after)
         problems += topBarProblems("5 turned on its side and back", after)
+        // Last, so showing a new neighbour on the way leaves the steps above reading the deck as they always have.
+        problems += readingFullScreenProblems(tall)
 
         requireNoProblems(problems)
     }
@@ -98,14 +99,16 @@ class CardsTopBarJourney : CardLayoutJourney() {
         val problems = mutableListOf<String>()
         fun say(words: String) { problems += "full screen: $words" }
         // Beside "1 new" a 320 dp phone leaves the box less than its least width, so the pager stays under the card
-        // (`BOX_LEAST`); showing the new neighbour once and coming back clears it.
+        // (`BOX_LEAST`); showing the new card once clears it, then the long card is brought back if it is not the one shown.
         device.findObject(By.res("card-new"))?.let { new ->
             new.click()
             device.wait(Until.gone(By.res("card-new")), 5_000)
+        }
+        if (!restsOn(card.title, 2_000)) {
             chevron(next = place()?.startsWith("1 ") == true)
             if (!restsOn(card.title)) requireVisible(By.res("card-title").text(card.title), "${card.title} again after its new neighbour")
-            waitForBody(card)
         }
+        waitForBody(card)
         val pill = requireVisible(By.res("card-pager-pill"), "the pager's pill beside the message box").visibleBounds
         val box = requireVisible(By.res("message-box"), "the message box beside the pill").visibleBounds
         if (pill.centerX() >= device.displayWidth / 2) say("the pager's pill is not at the row's left")

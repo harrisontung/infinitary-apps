@@ -302,11 +302,12 @@ private fun ThreadScroller(
     // leaves or returns the thread scrolls by its move, so the lines keep their place; one held at its foot keeps it.
     val chrome = LocalHomeChrome.current
     val px = LocalDensity.current.density
+    val readerMoves = rememberReaderMoves(scroll)
     LaunchedEffect(scroll, chromeReads, chrome) {
         if (!chromeReads || chrome == null) return@LaunchedEffect
         launch {
             snapshotFlow { scroll.value to scroll.maxValue }.collect { (value, max) ->
-                chrome.scrolled(value / px.toDouble(), max / px.toDouble(), 0.0)
+                chrome.scrolled(value / px.toDouble(), max / px.toDouble(), 0.0, readerMoves.value)
             }
         }
         var seen = chrome.topMoved

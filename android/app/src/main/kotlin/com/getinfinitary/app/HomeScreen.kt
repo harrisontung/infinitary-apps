@@ -1166,10 +1166,11 @@ internal fun CardPage(
     // while the chrome is hidden its words run the end zone further, over which its bottom edge rises with the row.
     val chrome = LocalHomeChrome.current
     val tucked = shown && chrome?.beside == true
+    val readerMoves = rememberReaderMoves(scroll)
     LaunchedEffect(scroll, tucked, chrome, showsBack) {
         if (!tucked || chrome == null || showsBack) return@LaunchedEffect
         snapshotFlow { scroll.value to scroll.maxValue }.collect { (value, max) ->
-            chrome.scrolled(value / density.toDouble(), max / density.toDouble(), chrome.span.toDouble())
+            chrome.scrolled(value / density.toDouble(), max / density.toDouble(), chrome.span.toDouble(), readerMoves.value)
         }
     }
     // The top bar's leaving or return moves the stage's top; the face scrolls by as much, so the words being read keep
