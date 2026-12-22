@@ -1,6 +1,8 @@
 import InfinitaryKit
+import QuartzCore
 import SwiftUI
 import Observation
+import UIKit
 
 extension EnvironmentValues {
     /// Opens the phone's Settings sheet at a place, which the window that presents Settings supplies; with none, nothing opens.
@@ -157,20 +159,47 @@ extension EnvironmentValues {
         change(&panelsRule)
         let hidden = panelsReadable && panelsRule.barHidden
         guard hidden != panelsBarHidden else { return }
-        let seconds = reduceMotion ? PhoneTheme.fadeSeconds : hidden ? PhoneTheme.surfaceSeconds : PhoneTheme.quickSeconds
-        let glide = PhoneTheme.glide
-        withAnimation(.timingCurve(glide.0, glide.1, glide.2, glide.3, duration: seconds)) { panelsBarHidden = hidden }
+        withAnimation(chromeAnimation(hiding: hidden)) { panelsBarHidden = hidden }
     }
 
     /// One reading of the shown card's scroller, in its own points; `zone` is the end zone the foot and row ride over.
+    /// Its speed is the move since the last reading over the time between them, so an upward flick shows the chrome.
     func chromeScrolled(offset: Double, travel: Double, zone: Double) {
+        let now = CACurrentMediaTime()
+        defer { lastReading = (offset, now) }
         guard besideRow, !keyboardUp else { return }
         if !chromeRule.hidden { restOverflow = travel }
-        chrome { $0.scrolled(.init(offset: offset, travel: travel, overflow: restOverflow, zone: zone)) }
+        // A reading more than a tenth of a second after the last starts a new move, whose speed is unknown.
+        let speed = lastReading.flatMap { now - $0.at > 0 && now - $0.at < 0.1 ? (offset - $0.offset) / (now - $0.at) : nil }
+        chrome { $0.scrolled(.init(offset: offset, travel: travel, overflow: restOverflow, zone: zone, speed: speed, lift: topLift)) }
+    }
+    @ObservationIgnored private var lastReading: (offset: Double, at: CFTimeInterval)?
+
+    /// How far the words' offset drops when the top bar steps aside: Home's top inset while the bar shows, less the
+    /// window's own, which is all that is left above the stage once the bar and the lines under it have gone.
+    @ObservationIgnored private var topLift: Double = 0
+    @ObservationIgnored private var homeTop: CGFloat?
+    /// Each move of the stage's top while the bottom row stands, as the top bar leaves or comes back; the shown card
+    /// scrolls by as much, so the words being read keep their place on screen while the edges move.
+    private(set) var topShift = PhoneTopShift()
+
+    /// Home's top inset changed; `windowTop` is the window's own.
+    func homeTopChanged(_ top: CGFloat, windowTop: CGFloat) {
+        if let old = homeTop, old != top, besideRow { topShift = PhoneTopShift(count: topShift.count + 1, by: top - old) }
+        homeTop = top
+        if !chromeBarHidden { topLift = Double(max(0, top - windowTop)) }
+    }
+
+    /// The curve every chrome move takes: stepping aside over `--dur-med`, coming back over `--dur-quick`, both a fade
+    /// under Reduce Motion.
+    func chromeAnimation(hiding: Bool) -> Animation {
+        let glide = PhoneTheme.glide
+        return .timingCurve(glide.0, glide.1, glide.2, glide.3,
+                            duration: reduceMotion ? PhoneTheme.fadeSeconds : hiding ? PhoneTheme.surfaceSeconds : PhoneTheme.quickSeconds)
     }
 
     /// A change to the chrome's rule, drawn as the rule's outputs change: stepping aside over `--dur-med`, coming back
-    /// over `--dur-quick`, both a fade under Reduce Motion; the end zone's ride follows the finger with no animation.
+    /// over `--dur-quick` (`chromeAnimation`); the end zone's ride follows the finger with no animation.
     func chrome(_ change: (inout PhoneChrome) -> Void) {
         change(&chromeRule)
         let hidden = besideRow && chromeRule.hidden
@@ -180,11 +209,7 @@ extension EnvironmentValues {
             if ride != chromeRide { chromeRide = ride }
             return
         }
-        let seconds = reduceMotion ? PhoneTheme.fadeSeconds : hidden ? PhoneTheme.surfaceSeconds : PhoneTheme.quickSeconds
-        let glide = PhoneTheme.glide
-        withAnimation(.timingCurve(glide.0, glide.1, glide.2, glide.3, duration: seconds)) {
-            chromeHidden = hidden; chromeBarHidden = barHidden; chromeRide = ride
-        }
+        withAnimation(chromeAnimation(hiding: hidden)) { chromeHidden = hidden; chromeBarHidden = barHidden; chromeRide = ride }
     }
     /// The captain's Approve and build on comfortable Apple Pencil input: where the Pencil's move rule puts the message
     /// box (`PhonePencilPlacement`), and when a touch last came down and whether it was the Pencil, so a field's focus
@@ -351,11 +376,11 @@ struct PhoneWorkspace<Tasks: View, Composer: View>: View {
             && !messageContext.keyboardUp && !composerSeparate
     }
     private var composerSeparate: Bool { composerUnderPanel && !panelsFolded }
-    /// The captain's full-screen cards: a card on Home's one upright column, an iPhone's or a narrow iPad window's,
-    /// takes the pager beside the message box and lets reading step the chrome aside. A wide window, a Duo, a phone on
-    /// its side, the Pencil's message box at the top and a maximized card keep their own layouts.
+    /// The captain's full-screen cards: a card on Home's one column, an iPhone's upright or on its side or a narrow iPad
+    /// window's, takes the pager beside the message box and lets reading step the chrome aside. A wide window, a Duo,
+    /// the Pencil's message box at the top and a maximized card keep their own layouts.
     private var besideRow: Bool {
-        shown == .home && pages == .column && horizontalSize == .compact && verticalSize == .regular && !composerOnTop
+        shown == .home && pages == .column && (horizontalSize == .compact || phoneOnItsSide(verticalSize)) && !composerOnTop
             && messageContext.cardShown && composer != nil && !maximized
     }
     /// The top bar steps aside: on Home while a card is read, on Panels while a panel is read.
@@ -575,8 +600,18 @@ struct PhoneWorkspace<Tasks: View, Composer: View>: View {
             messageContext.chrome { $0.reach(lineShows: out) }
             messageContext.panelsChrome { $0.reach(lineShows: out) }
         }
-        .onChange(of: shown == .panels && !wideBar && horizontalSize == .compact, initial: true) { _, readable in
+        .onChange(of: shown == .panels && !wideBar && (horizontalSize == .compact || phoneOnItsSide(verticalSize)), initial: true) { _, readable in
             messageContext.panelsReadable = readable
+            messageContext.panelsChrome { $0.show() }
+        }
+        // A live call's row in the box and its chip under the bar say the call is on, so a call holds them (docs/live-voice.md).
+        .onChange(of: session.call.on, initial: true) { _, on in
+            messageContext.chrome { $0.pin(.call, on) }
+            messageContext.panelsChrome { $0.pin(.call, on) }
+        }
+        // Keyboard focus moving to a control, a hidden one included, brings the chrome back before its ring draws.
+        .onReceive(NotificationCenter.default.publisher(for: UIFocusSystem.didUpdateNotification)) { _ in
+            messageContext.chrome { $0.show() }
             messageContext.panelsChrome { $0.show() }
         }
         .onChange(of: reduceMotion, initial: true) { _, reduce in messageContext.reduceMotion = reduce }
@@ -750,6 +785,11 @@ struct PhoneWorkspace<Tasks: View, Composer: View>: View {
     private var home: some View {
         PhoneCards(session: session, sharedFoot: sharedFoot || besideRow) { stage, pager in
             homePages(stage: stage, pager: pager)
+        }
+        // Home's top inset, which the top bar's leaving and return move (`PhoneMessageContext.topShift`).
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { top in
+            let window = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).first(where: \.isKeyWindow)
+            messageContext.homeTopChanged(top, windowTop: window?.safeAreaInsets.top ?? 0)
         }
     }
 
@@ -1207,4 +1247,10 @@ private struct PhoneActivitySummary: View {
             Text(value).font(PhoneFont.callout).foregroundStyle(PhoneTheme.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
+}
+
+/// One move of Home's top while the bottom row stands: `by` points, down positive; `count` tells two equal moves apart.
+struct PhoneTopShift: Equatable {
+    var count = 0
+    var by: CGFloat = 0
 }

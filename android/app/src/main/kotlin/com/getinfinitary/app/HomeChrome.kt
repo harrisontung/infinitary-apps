@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
@@ -88,18 +89,59 @@ class HomeChrome {
      */
     val span: Float get() = rowHeight + bottomSafe
 
-    /** One reading of the shown card's scroller, in dp; `zone` is the end zone the row rides over. */
+    /** The room the top bar and the lines under it take while they show, in dp: the words' offset drops by as much as they leave. */
+    var topLift = 0f
+    /**
+     * How far the stage's top has moved in all, in dp, down positive: each move while the row stands is the top bar's
+     * leaving or return, which the side of the shown card that shows scrolls by, so the words keep their place.
+     */
+    var topMoved by mutableFloatStateOf(0f)
+        private set
+    private var stageTop: Float? = null
+
+    fun stageTopChanged(top: Float) {
+        val old = stageTop
+        stageTop = top
+        if (old != null && old != top && beside) topMoved += top - old
+    }
+
+    /** The row's room under the card as it folds, 0 to 1, which the workspace animates and every part of the row reads. */
+    var rowAside: State<Float>? = null
+    /** Where the row's room stands: animated, or cut where animations are off (the iPhone's Reduce Motion). */
+    val fold: Float get() = if (chromeMoves()) rowAside?.value ?: 0f else if (hidden) 1f else 0f
+    /** How far the row had ridden back in when the chrome last showed; the end zone gives way with the room from there. */
+    private var shownRide = 0f
+    /** How far the card's edge stands up from its box's foot, as a share of [span]: the ride while hidden, then folding with the room. */
+    val edgeRise: Float get() = if (hidden) ride else shownRide * fold
+    /** The room under the words while hidden, as a share of [span], which gives way with the row's room once it shows, so a reader at the end stays there. */
+    val endZone: Float get() = if (hidden) 1f else shownRide * fold
+
+    private var lastReading: Pair<Double, Long>? = null
+
+    /**
+     * One reading of the shown card's scroller, in dp; `zone` is the end zone the row rides over. Its speed is the move
+     * since the last reading over the time between them, so an upward flick shows the chrome.
+     */
     fun scrolled(offset: Double, travel: Double, zone: Double) {
+        val now = System.nanoTime()
+        val last = lastReading
+        lastReading = offset to now
         if (!beside || composerFocused) return
         if (!rule.hidden) restOverflow = travel
-        change { scrolled(PhoneChrome.Reading(offset, travel, restOverflow, zone)) }
+        // A reading more than a tenth of a second after the last starts a new move, whose speed is unknown.
+        val seconds = last?.let { (now - it.second) / 1e9 }
+        val speed = if (last != null && seconds != null && seconds > 0 && seconds < 0.1) (offset - last.first) / seconds else null
+        change { scrolled(PhoneChrome.Reading(offset, travel, restOverflow, zone, speed, topLift.toDouble())) }
     }
 
     fun change(block: PhoneChrome.() -> Unit) {
+        val wasHidden = hidden
+        val wasRide = ride
         rule.block()
         hidden = beside && rule.hidden
         barHidden = beside && rule.barHidden
         ride = if (hidden) rule.ride.toFloat() else 0f
+        if (wasHidden && !hidden) shownRide = wasRide
     }
 
     private var panelsRoom: Double? = null
@@ -167,9 +209,8 @@ internal fun PagerPlace(shows: Boolean, count: String?, pager: @Composable () ->
     }
     val palette = LocalPalette.current
     val moves = chromeMoves()
-    val aside by chromeAside(chrome.hidden, "home-row")
     // Without animations the room cuts to its new size and the pill fades (the iPhone's Reduce Motion).
-    val fold = if (moves) aside else if (chrome.hidden) 1f else 0f
+    val fold = chrome.fold
     val span = chrome.span
     val px = LocalDensity.current.density
     Box(Modifier.fillMaxWidth().height((span * (1 - fold)).coerceAtLeast(0f).dp)) {
@@ -178,7 +219,9 @@ internal fun PagerPlace(shows: Boolean, count: String?, pager: @Composable () ->
             Modifier.align(Alignment.TopStart).wrapContentHeight(Alignment.Top, unbounded = true)
                 .offset { IntOffset(0, (-chrome.ride * span * density).roundToInt()) }
                 .padding(start = PhoneTheme.space4)
-                .graphicsLayer { alpha = if (moves) 1f else 1f - aside * (1f - chrome.ride) }
+                .graphicsLayer { alpha = if (moves) 1f else 1f - fold * (1f - chrome.ride) }
+                // Keyboard focus moving to the pill, hidden or not, brings the chrome back.
+                .onFocusChanged { if (it.hasFocus) chrome.showAll() }
                 .height((chrome.rowHeight - PhoneTheme.space2.value).coerceAtLeast(48f).dp)
                 .floating(haze, RoundedCornerShape(24.dp), palette, chrome.frosted)
                 .onSizeChanged { chrome.pillWidth = it.width / px }

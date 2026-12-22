@@ -1,5 +1,6 @@
 package com.getinfinitary.app.journeys
 
+import android.view.KeyEvent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
@@ -90,7 +91,8 @@ class CardsTopBarJourney : CardLayoutJourney() {
      * more floating and can disappear when not needed" (`docs/android.md`, "The message box and the Conversation"). On the
      * long card beside its short neighbour, at rest the pager's pill stands at the left of the bottom row with the message
      * box 8 dp after it, reading Ask first mate; a slow drag through the words steps the top bar and that row aside and shows
-     * the count on the card's bar, and a short drag back brings them in. The card is left at its top.
+     * the count on the card's bar, a Tab press brings them back, and a short drag back after a second read does too. The
+     * end of the words brings everything back, and on its side the phone keeps the row. The card is left at its top.
      */
     private fun readingFullScreenProblems(card: Listed): List<String> {
         val problems = mutableListOf<String>()
@@ -111,13 +113,35 @@ class CardsTopBarJourney : CardLayoutJourney() {
         if (left != null && left.top < device.displayHeight && left.height() > 0) say("the message box stayed while the words were read")
         if (!device.wait(Until.hasObject(By.res("card-head-count")), 5_000)) say("the card's bar shows no count")
         picture("full-screen 2 reading")
+        // Keyboard focus moving while the chrome is aside brings it back.
+        device.pressKeyCode(KeyEvent.KEYCODE_TAB)
+        if (!device.wait(Until.hasObject(By.res("settings-button")), 5_000)) say("a Tab press while the chrome was aside did not bring it back")
+        device.swipe(area.centerX(), area.top + area.height() * 2 / 3, area.centerX(), area.top + area.height() / 3, SLOW_STEPS)
+        steady(area)
 
         device.swipe(area.centerX(), area.top + area.height() / 3, area.centerX(), area.top + area.height() / 2, SLOW_STEPS)
         steady(area)
         if (!device.wait(Until.hasObject(By.res("settings-button")), 5_000)) say("the top bar did not come back on a drag back")
         if (!device.wait(Until.hasObject(By.res("message-box")), 5_000)) say("the message box did not come back on a drag back")
         picture("full-screen 3 back")
+        // At the end of the words everything is back: the top bar and the row.
+        for (attempt in 0 until 12) {
+            device.swipe(area.centerX(), area.top + area.height() * 4 / 5, area.centerX(), area.top + area.height() / 5, 10)
+            steady(area)
+            if (device.hasObject(By.res("settings-button"))) break
+        }
+        if (!device.hasObject(By.res("settings-button"))) say("the end of the words did not bring the top bar back")
+        picture("full-screen 4 at the end")
         settle(card, up = false)
+        // On its side the phone keeps the same row: the pill at the left, the box after it.
+        device.setOrientationLeft()
+        val sidePill = device.wait(Until.findObject(By.res("card-pager-pill")), 10_000)?.visibleBounds
+        val sideBox = device.findObject(By.res("message-box"))?.visibleBounds
+        if (sidePill == null || sideBox == null) say("on its side the pill or the box went missing")
+        else if (sideBox.left < sidePill.right || abs(sideBox.centerY() - sidePill.centerY()) > dp(8f)) say("on its side the pill and the box do not share the row")
+        picture("full-screen 5 on its side")
+        device.setOrientationNatural()
+        device.wait(Until.hasObject(By.res("card-pager-pill")), 10_000)
         return problems
     }
 

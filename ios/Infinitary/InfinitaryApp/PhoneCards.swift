@@ -869,6 +869,9 @@ struct PhoneCardPane: View {
     /// The scroller a voice move scrolls, and where it stood at its last change.
     @State var voicePosition = ScrollPosition()
     @State var voiceScroll = PhoneVoiceScroll()
+    /// The back's thread, scrolled by the top bar's leaving and return as the face's words are.
+    @State var backPosition = ScrollPosition()
+    @State var backScroll = PhoneVoiceScroll()
     var turned: Bool {
         get { side.turned }
         nonmutating set { side.turned = newValue }
@@ -1386,12 +1389,23 @@ struct PhoneCardPane: View {
                 .frame(maxHeight: contentHeight > 0 ? contentHeight : nil)
                 .contentMargins(.bottom, tucked && messageContext.chromeHidden ? endZone : 0, for: .scrollContent)
                 .scrollPosition($voicePosition)
+                // The captain's full-screen cards: the top bar's leaving or return moves the stage's top, and the side
+                // that shows scrolls by as much, so the words being read keep their place while the edges move. A thread
+                // resting at its foot keeps the foot by itself.
+                .onChange(of: messageContext.topShift) { _, shift in
+                    guard tucked else { return }
+                    messageContext.chrome { $0.rebase() }
+                    withAnimation(messageContext.chromeAnimation(hiding: shift.by < 0)) {
+                        if !showsBack { voicePosition.scrollTo(y: max(voiceScroll.offset + shift.by, voiceScroll.top)) }
+                        else if backScroll.offset < backScroll.end - 1 { backPosition.scrollTo(y: max(backScroll.offset + shift.by, backScroll.top)) }
+                    }
+                }
                 // The captain's full-screen cards: each reading of the shown card's words feeds the chrome's rule.
                 .onScrollGeometryChange(for: [Double].self) { geometry in
                     [geometry.contentOffset.y + geometry.contentInsets.top,
                      geometry.contentSize.height + geometry.contentInsets.top + geometry.contentInsets.bottom - geometry.containerSize.height]
                 } action: { _, reading in
-                    if tucked { messageContext.chromeScrolled(offset: reading[0], travel: reading[1], zone: endZone) }
+                    if tucked && !showsBack { messageContext.chromeScrolled(offset: reading[0], travel: reading[1], zone: endZone) }
                 }
                 .onScrollGeometryChange(for: PhoneVoiceScroll.self) { geometry in
                     PhoneVoiceScroll(offset: geometry.contentOffset.y, top: -geometry.contentInsets.top,
@@ -1442,10 +1456,14 @@ struct PhoneCardPane: View {
                     .offset(y: away && messageContext.chromeHidden ? -messageContext.chromeRide * (footHeight + messageContext.chromeSpan) : 0)
                     .opacity(away && reduceMotion ? messageContext.chromeRide : 1)
                     .accessibilityHidden(away && messageContext.chromeRide < 1)
+                    // Drawn below the card's edge while away, where a tap must press nothing.
+                    .allowsHitTesting(!away || messageContext.chromeRide >= 1)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .clipShape(shape)
+        // Clipping draws nothing past the edge but still hit-tests there; the shape holds taps inside the card too.
+        .contentShape(shape)
         // INF-1524 piece 1: the Mac's raised surface, its edge and shadow outside the clipped content.
         .phoneCardSurface(bottomInset: edgeRise)
         // card-frame while its choices stay at its foot; else the scroller's name, which journeys read as choices that scroll.
@@ -1508,7 +1526,13 @@ struct PhoneCardPane: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { backHeadHeight = $0 }
             PhoneThreadScroller(messages: messages, working: working, bounce: bounce,
                                 onHeight: { threadHeight = $0 }, onPhase: scrolled,
-                                onNote: card.isPast ? nil : { note in await revealNote(note) })
+                                onNote: card.isPast ? nil : { note in await revealNote(note) },
+                                position: $backPosition) { offset, travel, at in
+                // The back's thread feeds the same rule. Its foot is its reply field and stays, so it has no end zone;
+                // a thread resting at its foot is at its end, where the chrome shows.
+                backScroll = at
+                if tucked && showsBack { messageContext.chromeScrolled(offset: offset, travel: travel, zone: 0) }
+            }
                 .frame(maxHeight: threadHeight > 0 ? threadHeight : nil)
             Spacer(minLength: 0)
             backFoot.fixedSize(horizontal: false, vertical: true)

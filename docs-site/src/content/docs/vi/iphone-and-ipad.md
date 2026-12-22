@@ -13,7 +13,7 @@ source:
   "#what-it-shows":
     "d1dac04ffb8c65a6"
   "#read-a-card-with-more-room":
-    "2f9e0da958f57d78"
+    "8c899f8c8807be5b"
   "#swipe-to-decide":
     "e09f1059c2e57852"
   "#open-a-cards-files":
@@ -117,12 +117,13 @@ Khi **Lọc** đang giúp điện thoại tập trung vào một dự án, bản
 
 ## Đọc thẻ với nhiều chỗ hơn {#read-a-card-with-more-room}
 
-Trên iPhone cầm dọc, khi **Trang chủ** hiện một thẻ, nút chuyển thẻ nằm ở góc dưới bên trái, cạnh ô tin nhắn ngắn hơn ghi **Hỏi thuyền phó**.
+Trên iPhone cầm dọc hoặc xoay ngang, khi **Trang chủ** hiện một thẻ, nút chuyển thẻ nằm ở góc dưới bên trái, cạnh ô tin nhắn ngắn hơn ghi **Hỏi thuyền phó**; trên iPad cũng vậy khi cửa sổ Infinitary hẹp.
 Chạm vào ô để gõ: ô chiếm cả hàng, và nút ảnh cùng các tin nhắn gần nhất quay lại.
-Cuộn xuống trong một thẻ dài, thanh trên cùng, nút chuyển thẻ và ô tin nhắn tránh sang một bên, để thẻ lấp đầy màn hình.
-Cuộn lên một chút, chạm vào hàng tiêu đề của thẻ hoặc tới cuối thẻ, và chúng quay lại.
+Cuộn xuống trong một thẻ dài, thanh trên cùng, nút chuyển thẻ, ô tin nhắn và các nút ở chân thẻ tránh sang một bên, để thẻ lấp đầy màn hình trong khi chữ bạn đang đọc vẫn ở nguyên chỗ.
+Gần cuối thẻ, các nút và ô tin nhắn trượt vào lại theo lần cuộn của bạn.
+Cuộn lên một chút, chạm vào hàng tiêu đề của thẻ, di chuyển tiêu điểm bàn phím hoặc tới cuối thẻ, và chúng quay lại.
 Khi chúng tránh đi, hàng tiêu đề của thẻ cho biết bạn đang ở thẻ nào.
-Khi bật VoiceOver hoặc Điều khiển bằng công tắc, chúng ở yên chỗ, và trên iPad thì luôn như vậy.
+Khi bật VoiceOver hoặc Điều khiển bằng công tắc, hoặc trong cuộc gọi, chúng ở yên chỗ.
 **Bảng** cũng tránh thanh trên cùng như vậy khi bạn cuộn; **Tác vụ** và **Hoạt động** giữ nguyên thanh.
 
 ## Vuốt để quyết định {#swipe-to-decide}

@@ -13,7 +13,7 @@ source:
   "#what-it-shows":
     "d1dac04ffb8c65a6"
   "#read-a-card-with-more-room":
-    "2f9e0da958f57d78"
+    "8c899f8c8807be5b"
   "#swipe-to-decide":
     "e09f1059c2e57852"
   "#open-a-cards-files":
@@ -117,12 +117,13 @@ Mientras **Filtro** centra tu teléfono en un proyecto, un panel que configurast
 
 ## Leer una tarjeta con más espacio {#read-a-card-with-more-room}
 
-En un iPhone en vertical, mientras **Inicio** muestra una tarjeta, el paginador de tarjetas queda abajo a la izquierda, junto a un cuadro de mensaje más corto que dice **Pregunta al primer oficial**.
+En un iPhone en vertical o de lado, mientras **Inicio** muestra una tarjeta, el paginador de tarjetas queda abajo a la izquierda, junto a un cuadro de mensaje más corto que dice **Pregunta al primer oficial**; en el iPad también, mientras la ventana de Infinitary es estrecha.
 Toca el cuadro para escribir: ocupa toda la fila, y vuelven el botón de fotos y tus últimos mensajes.
-Al desplazarte hacia abajo por una tarjeta larga, la barra superior, el paginador y el cuadro de mensaje se apartan, y la tarjeta llena la pantalla.
-Desplázate un poco hacia arriba, toca la fila del título de la tarjeta o llega a su final, y vuelven.
+Al desplazarte hacia abajo por una tarjeta larga, la barra superior, el paginador, el cuadro de mensaje y los botones del pie de la tarjeta se apartan, y la tarjeta llena la pantalla mientras las palabras que lees se quedan donde están.
+Cerca del final de la tarjeta, sus botones y el cuadro de mensaje vuelven a entrar con tu desplazamiento.
+Desplázate un poco hacia arriba, toca la fila del título de la tarjeta, mueve el foco del teclado o llega a su final, y vuelven.
 Mientras no están, la fila del título de la tarjeta muestra en qué tarjeta estás.
-Con VoiceOver o Control por botón activado se quedan en su sitio, y en el iPad siempre.
+Con VoiceOver o Control por botón activado, o durante una llamada, se quedan en su sitio.
 **Paneles** aparta su barra superior del mismo modo al desplazarte; **Tareas** y **Actividad** la mantienen.
 
 ## Deslizar para decidir {#swipe-to-decide}

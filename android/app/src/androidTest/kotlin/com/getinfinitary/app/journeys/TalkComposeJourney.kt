@@ -326,8 +326,10 @@ class TalkComposeJourney : TalkJourney() {
         val waitingTitle = waiting.getString("title")
         showCard(waitingTitle)
         var opened = false
-        fact("With a card up the newest round stays, and opens the Conversation") {
-            requireVisible(By.res("last-turn-you"), "the newest round with a card up")
+        fact("With a card up the focused box shows the newest round, which opens the Conversation") {
+            // With a card up the box rests on one line beside the pager; focused, its newest round shows above it.
+            tap(By.res("message-box"))
+            requireVisible(By.res("last-turn-you"), "the newest round over the focused box with a card up")
             tap(By.res("last-turn-you"))
             requireVisible(By.res("conversation-sheet"), "the Conversation the newest round opens")
             opened = true

@@ -13,7 +13,7 @@ source:
   "#what-it-shows":
     "d1dac04ffb8c65a6"
   "#read-a-card-with-more-room":
-    "2f9e0da958f57d78"
+    "8c899f8c8807be5b"
   "#swipe-to-decide":
     "e09f1059c2e57852"
   "#open-a-cards-files":
@@ -117,12 +117,13 @@ Enquanto **Filtro** foca o celular em um projeto, um painel que você configurou
 
 ## Ler um cartão com mais espaço {#read-a-card-with-more-room}
 
-Num iPhone em pé, enquanto **Início** mostra um cartão, o paginador de cartões fica embaixo à esquerda, ao lado de uma caixa de mensagem mais curta que diz **Pergunte ao imediato**.
+Num iPhone em pé ou deitado, enquanto **Início** mostra um cartão, o paginador de cartões fica embaixo à esquerda, ao lado de uma caixa de mensagem mais curta que diz **Pergunte ao imediato**; no iPad também, enquanto a janela do Infinitary estiver estreita.
 Toque na caixa para escrever: ela ocupa a linha inteira, e o botão de fotos e suas últimas mensagens voltam.
-Ao rolar para baixo num cartão longo, a barra superior, o paginador e a caixa de mensagem saem do caminho, e o cartão ocupa a tela.
-Role um pouco para cima, toque na linha do título do cartão ou chegue ao fim dele, e eles voltam.
+Ao rolar para baixo num cartão longo, a barra superior, o paginador, a caixa de mensagem e os botões no pé do cartão saem do caminho, e o cartão ocupa a tela enquanto as palavras que você lê ficam onde estão.
+Perto do fim do cartão, os botões e a caixa de mensagem voltam junto com a rolagem.
+Role um pouco para cima, toque na linha do título do cartão, mova o foco do teclado ou chegue ao fim dele, e eles voltam.
 Enquanto estão fora, a linha do título do cartão mostra em qual cartão você está.
-Com o VoiceOver ou o Controle Assistivo por botão ligado, eles ficam no lugar, e no iPad sempre.
+Com o VoiceOver ou o Controle Assistivo por botão ligado, ou durante uma chamada, eles ficam no lugar.
 **Painéis** tira a barra superior do caminho da mesma forma ao rolar; **Tarefas** e **Atividade** a mantêm.
 
 ## Deslizar para decidir {#swipe-to-decide}

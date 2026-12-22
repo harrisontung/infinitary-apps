@@ -74,12 +74,13 @@ While **Filter** focuses your phone on one project, a panel you set to show only
 
 ## Read a card with more room
 
-On an iPhone held upright, while a card shows on **Home**, the card's pager sits at the bottom left, beside a shorter message box that reads **Ask first mate**.
+On an iPhone, held upright or on its side, while a card shows on **Home**, the card's pager sits at the bottom left, beside a shorter message box that reads **Ask first mate**; on iPad it does too while Infinitary's window is narrow.
 Tap the box to type: it takes the whole row, and your photos button and last messages come back.
-Scroll down through a long card, and the top bar, the pager and the message box move out of the way, so the card fills the screen.
-Scroll up a little, tap the card's title row or reach the end of the card, and they come back.
+Scroll down through a long card, and the top bar, the pager, the message box and the buttons at the card's foot move out of the way, so the card fills the screen while the words you are reading stay where they are.
+Near the end of the card, its buttons and the message box slide back in with your scroll.
+Scroll up a little, tap the card's title row, move the keyboard focus or reach the end of the card, and they come back.
 While they are away, the card's title row shows which card you are on.
-With VoiceOver or Switch Control on, they stay in place, and on iPad they always do.
+With VoiceOver or Switch Control on, or during a call, they stay in place.
 **Panels** moves its top bar out of the way the same way as you scroll; **Tasks** and **Activity** keep theirs.
 
 ## Swipe to decide

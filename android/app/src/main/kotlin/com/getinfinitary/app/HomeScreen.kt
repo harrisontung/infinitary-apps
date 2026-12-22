@@ -1166,14 +1166,28 @@ internal fun CardPage(
     // while the chrome is hidden its words run the end zone further, over which its bottom edge rises with the row.
     val chrome = LocalHomeChrome.current
     val tucked = shown && chrome?.beside == true
-    LaunchedEffect(scroll, tucked, chrome) {
-        if (!tucked || chrome == null) return@LaunchedEffect
+    LaunchedEffect(scroll, tucked, chrome, showsBack) {
+        if (!tucked || chrome == null || showsBack) return@LaunchedEffect
         snapshotFlow { scroll.value to scroll.maxValue }.collect { (value, max) ->
             chrome.scrolled(value / density.toDouble(), max / density.toDouble(), chrome.span.toDouble())
         }
     }
-    val endZone = tucked && chrome?.hidden == true
-    val rise = if (endZone) chrome!!.ride * chrome.span * density else 0f
+    // The top bar's leaving or return moves the stage's top; the face scrolls by as much, so the words being read keep
+    // their place while the edges move.
+    LaunchedEffect(scroll, tucked, chrome, showsBack) {
+        if (!tucked || chrome == null || showsBack) return@LaunchedEffect
+        var seen = chrome.topMoved
+        snapshotFlow { chrome.topMoved }.collect { moved ->
+            val by = moved - seen
+            seen = moved
+            if (by != 0f) {
+                chrome.change { rebase() }
+                scroll.dispatchRawDelta(by * density)
+            }
+        }
+    }
+    val endZone = tucked && chrome != null
+    val rise = if (endZone) chrome!!.edgeRise * chrome.span * density else 0f
     val faceShape = if (rise > 0f) RisenCardShape(PhoneTheme.cardRadius, rise) else shape
     val surface = Modifier.padding(vertical = if (snug) 0.dp else PhoneTheme.space2)
         .shadow(shadow?.blur?.div(2) ?: 8.dp, faceShape, ambientColor = shadow?.color ?: palette.background, spotColor = shadow?.color ?: palette.background)
@@ -1437,7 +1451,7 @@ internal fun CardPage(
                     }
                 }
                 Spacer(Modifier.height(PhoneTheme.space3 + if (runsFurther) PhoneTheme.space4 else 0.dp))
-                if (endZone) Spacer(Modifier.height(chrome!!.span.dp))
+                if (endZone) Spacer(Modifier.height((chrome!!.endZone * chrome.span).dp))
             }
         }
         if (showsBack || angle > 0f) CardBack(
@@ -1451,6 +1465,7 @@ internal fun CardPage(
                 .then(surface)
                 .onFocusChanged { focused.back.any = it.hasFocus },
             card = card,
+            chromeReads = tucked && showsBack,
         ) {
             problem?.let {
                 Text(it, style = PhoneFonts.callout, color = palette.warning,

@@ -22,10 +22,11 @@ import XCTest
     /// 8 points (`PhoneMessageContext.chromeSpan`).
     private var span: CGFloat { boxHeight + bottomSafe - 8 }
 
-    private func drawn(hidden: Bool, ride: CGFloat = 0, slides: Bool = true) async throws -> Frames {
+    private func drawn(hidden: Bool, ride: CGFloat = 0, slides: Bool = true, size: CGSize? = nil, span: CGFloat? = nil) async throws -> Frames {
         let frames = Frames()
+        let width = size?.width ?? self.width, room = size?.height ?? self.room
         let view = PhonePagesLayout(pages: .column, besideRow: true, chromeHidden: hidden, chromeRide: ride,
-                                    chromeSpan: span, slides: slides) {
+                                    chromeSpan: span ?? self.span, slides: slides) {
             Color.clear
                 .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { frames.stage = $0 }
                 .layoutValue(key: PhonePagesRole.self, value: .stage)
@@ -88,5 +89,19 @@ import XCTest
         XCTAssertEqual(still.composer.minY, rest.composer.minY, accuracy: 0.5, "The row fades in place instead")
         XCTAssertEqual(still.pager.minY, rest.pager.minY, accuracy: 0.5)
         XCTAssertEqual(still.stage.maxY, room + bottomSafe - 8, accuracy: 0.5)
+    }
+
+    /// The plan: an iPhone on its side takes the same rule. Drawn at the same phone on its side, 852 by 393 points, its
+    /// room less the 21-point bottom safe area, the pill and the box share the row and hiding runs the card past it.
+    func testOnItsSideThePhoneKeepsTheRow() async throws {
+        let size = CGSize(width: 852 - 2 * 59, height: 393 - 21)
+        let sideSpan = boxHeight + 21 - 8
+        let rest = try await drawn(hidden: false, size: size, span: sideSpan)
+        XCTAssertEqual(rest.pager.minX, 16, accuracy: 0.5, "The pill keeps the 16-point gutter on its side")
+        XCTAssertEqual(rest.composer.minX + 16, rest.pager.maxX + 8, accuracy: 0.5, "The box starts 8 points after the pill")
+        XCTAssertEqual(rest.composer.maxY, size.height, accuracy: 0.5)
+        let hidden = try await drawn(hidden: true, size: size, span: sideSpan)
+        XCTAssertEqual(hidden.stage.maxY, rest.stage.maxY + sideSpan, accuracy: 0.5, "Hidden, the card runs the row's room further")
+        XCTAssertGreaterThanOrEqual(hidden.composer.minY, size.height, "Hidden, the row stands past the room's foot")
     }
 }

@@ -5,13 +5,15 @@ import Testing
 /// INF-16351, the captain: "allow the cards to be more full screen and those persistent elements become more floating
 /// and can disappear when not needed". The approved plan's rule: 40 points of unbroken downward travel hides the top bar,
 /// the bottom row and the card's foot; 24 points up, the top or the end shows them; nothing hides for an overflow under
-/// 120 points or while an assistive setting, Undo, the reason pill or the swipe menu holds the chrome; and at the end
+/// 120 points or while an assistive setting, Undo, the reason pill, the swipe menu or a live call holds the chrome; and at the end
 /// zone the foot rides in so its top edge meets the last line.
 struct PhoneChromeTests {
-    /// The plan's iPhone numbers: the end zone is the foot, the row and the bottom safe area less the gap (171 points),
-    /// and hiding grows the card by the top bar and that zone, which lengthens its travel by as much.
+    /// The plan's iPhone numbers: the top bar's room is 54 points, and the end zone is the foot, the row and the bottom
+    /// safe area less the gap (171 points). Hiding grows the card's frame by the bar at its top and by the row and the
+    /// foot at its foot, while the words gain the end zone under them, so hidden travel is the rest travel less the
+    /// bar; and Home scrolls the words by the bar's room as it leaves or comes back, so they keep their place.
     private static let zone: Double = 171
-    private static let grows: Double = 54 + 171
+    private static let bar: Double = 54
     private static let steps: [Double] = [3, 12, 24, 40, 64].flatMap { [$0, -$0] }
 
     /// Every trace of `length` steps drawn from `steps`.
@@ -19,17 +21,20 @@ struct PhoneChromeTests {
         (0..<length).reduce([[]]) { found, _ in found.flatMap { trace in steps.map { trace + [$0] } } }
     }
 
-    /// The scroller as the app reads it: its travel is longer while the chrome is hidden, and the words never scroll
-    /// past either end.
+    private static func travel(_ overflow: Double, hidden: Bool) -> Double { overflow - (hidden ? bar : 0) }
+
+    /// The scroller as Home reads it, with the bar's room as the lift.
     private static func reading(offset: Double, overflow: Double, hidden: Bool) -> PhoneChrome.Reading {
-        PhoneChrome.Reading(offset: offset, travel: overflow + (hidden ? grows : 0), overflow: overflow, zone: zone)
+        PhoneChrome.Reading(offset: offset, travel: travel(overflow, hidden: hidden), overflow: overflow, zone: zone, lift: bar)
     }
 
     /// Formal verification, bounded check: every trace of 1 to 5 steps of 3 to 64 points up or down, from the top, the
     /// middle and near the end of bodies overflowing by 60, 119, 120, 300 and 2,600 points (four screens), run through
-    /// the rule the app calls. After each step: never hidden within 8 points of the top, within 1 of the end, or for an
-    /// overflow under 120; hidden only once the unbroken downward travel reached 40; shown once the unbroken upward travel
-    /// reaches 24; and while hidden inside the end zone the foot's top edge meets the last line.
+    /// the rule the app calls, with Home's move of the words as the bar leaves and returns. After each step: never
+    /// hidden within 8 points of the top, within 1 of the end, or for an overflow under 120; hidden only once the
+    /// unbroken downward travel reached 40; shown once the unbroken upward travel reaches 24; the words keep their place
+    /// on screen across every hide and show, and the reading after that move changes nothing; and while hidden inside
+    /// the end zone the foot's top edge meets the last line.
     @Test func hidesOnlyWhileReadingAndComesBack() {
         var cases = 0
         for overflow in [60.0, 119, 120, 300, 2_600] {
@@ -43,19 +48,29 @@ struct PhoneChromeTests {
                         var down = 0.0, up = 0.0
                         for step in trace {
                             let wasHidden = chrome.hidden
-                            let travel = overflow + (wasHidden ? Self.grows : 0)
-                            let next = min(max(offset + step, 0), travel)
+                            let next = min(max(offset + step, 0), Self.travel(overflow, hidden: wasHidden))
                             let moved = next - offset
                             if moved > 0 { down += moved; up = 0 } else if moved < 0 { up -= moved; down = 0 }
                             offset = next
                             chrome.scrolled(Self.reading(offset: offset, overflow: overflow, hidden: wasHidden))
                             let name = "overflow \(overflow) from \(start) trace \(trace) at \(offset)"
-                            let distance = travel - offset
                             if overflow < 120 { #expect(!chrome.hidden, "\(name): a short body hid") }
-                            if offset <= 8 { #expect(!chrome.hidden, "\(name): hidden at the top") }
-                            if distance <= 1 { #expect(!chrome.hidden, "\(name): hidden at the end") }
                             if chrome.hidden && !wasHidden { #expect(down >= 40, "\(name): hid after \(down) down") }
                             if wasHidden && up >= 24 { #expect(!chrome.hidden, "\(name): stayed hidden after \(up) up") }
+                            if chrome.hidden != wasHidden {
+                                // Home's move: the bar's room leaves or returns, and the words scroll by as much.
+                                let screen = (wasHidden ? 0 : Self.bar) - offset
+                                offset = min(max(offset + (chrome.hidden ? -Self.bar : Self.bar), 0), Self.travel(overflow, hidden: chrome.hidden))
+                                #expect(abs((chrome.hidden ? 0 : Self.bar) - offset - screen) < 0.001, "\(name): the words moved")
+                                let settled = chrome.hidden
+                                chrome.rebase()
+                                chrome.scrolled(Self.reading(offset: offset, overflow: overflow, hidden: settled))
+                                #expect(chrome.hidden == settled, "\(name): the move flipped the chrome back")
+                                down = 0; up = 0
+                            }
+                            let distance = Self.travel(overflow, hidden: chrome.hidden) - offset
+                            if offset <= 8 { #expect(!chrome.hidden, "\(name): hidden at the top") }
+                            if distance <= 1 { #expect(!chrome.hidden, "\(name): hidden at the end") }
                             if chrome.hidden {
                                 // The scroller keeps the zone under its words while hidden, so the last line stands
                                 // `distance` below the zone's top, and the foot rides up `ride` of the zone.
@@ -72,9 +87,10 @@ struct PhoneChromeTests {
     }
 
     /// Formal verification, bounded check: while any pin holds (an assistive setting, Undo, the reason pill, the swipe
-    /// menu), every trace of 1 to 4 steps from the top and the middle of a four-screen body leaves the chrome shown.
+    /// menu, a live call), every trace of 1 to 4 steps from the top and the middle of a four-screen body leaves the
+    /// chrome shown.
     @Test func aPinHoldsTheChromeShown() {
-        for pin in [PhoneChrome.Pin.assistive, .undo, .reason, .menu] {
+        for pin in [PhoneChrome.Pin.assistive, .undo, .reason, .menu, .call] {
             for start in [0.0, 1_300] {
                 for length in 1...4 {
                     for trace in Self.traces(length) {
@@ -130,6 +146,17 @@ struct PhoneChromeTests {
         #expect(chrome.hidden)
     }
 
+    /// Near the top, hiding waits until scrolling the words by the bar's room still leaves them past the top's slack, so
+    /// the bar never leaves only for the top to bring it straight back.
+    @Test func nearTheTopHidingWaitsForTheBarsRoom() {
+        var chrome = PhoneChrome()
+        chrome.scrolled(Self.reading(offset: 0, overflow: 2_600, hidden: false))
+        chrome.scrolled(Self.reading(offset: 62, overflow: 2_600, hidden: false))
+        #expect(!chrome.hidden)
+        chrome.scrolled(Self.reading(offset: 63, overflow: 2_600, hidden: false))
+        #expect(chrome.hidden)
+    }
+
     /// The reach line keeps the top bar while the bottom row and the foot still step aside.
     @Test func theReachLineHoldsTheTopBarOnly() {
         var chrome = PhoneChrome()
@@ -156,12 +183,12 @@ struct PhoneChromeTests {
         tapped.show()
         #expect(!tapped.hidden)
         var flicked = hiddenChrome()
-        flicked.scrolled(PhoneChrome.Reading(offset: 96, travel: 2_825, overflow: 2_600, zone: 171, speed: -700))
+        flicked.scrolled(PhoneChrome.Reading(offset: 96, travel: 2_546, overflow: 2_600, zone: 171, speed: -700, lift: 54))
         #expect(!flicked.hidden)
     }
 
-    /// The top bar's leaving moves the words 54 points without the finger; after `rebase` that move is not upward
-    /// travel, so the chrome stays aside instead of coming straight back.
+    /// Home scrolls the words 54 points up as the top bar leaves, without the finger; after `rebase` that move is not
+    /// upward travel, so the chrome stays aside instead of coming straight back.
     @Test func aLayoutMoveIsNotTravel() {
         var chrome = PhoneChrome()
         chrome.scrolled(Self.reading(offset: 0, overflow: 2_600, hidden: false))

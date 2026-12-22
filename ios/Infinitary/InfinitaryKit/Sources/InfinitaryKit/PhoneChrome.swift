@@ -20,9 +20,10 @@ public struct PhoneChrome: Equatable, Sendable {
     /// there is text to show, and read as a twitch.
     public static let leastOverflow: Double = 120
 
-    /// What holds the whole chrome shown: an assistive setting (VoiceOver, Switch Control, Voice Control, Full Keyboard
-    /// Access, TalkBack), the Undo capsule, the reason pill, or the swipe menu.
-    public enum Pin: Hashable, Sendable { case assistive, undo, reason, menu }
+    /// What holds the whole chrome shown: an assistive setting (VoiceOver, Switch Control, TalkBack and the other tools
+    /// a phone reports), the Undo capsule, the reason pill, the swipe menu, or a live call, whose row and chip say the
+    /// call is on (docs/live-voice.md).
+    public enum Pin: Hashable, Sendable { case assistive, undo, reason, menu, call }
 
     /// One reading of the card's scroller, in points.
     public struct Reading: Equatable, Sendable {
@@ -36,9 +37,14 @@ public struct PhoneChrome: Equatable, Sendable {
         public var zone: Double
         /// The scroll's speed, points a second, downward positive; nil when unknown.
         public var speed: Double?
+        /// How far the offset drops when the top bar steps aside: the app scrolls the words by the room the bar leaves,
+        /// so they keep their place on screen, and the rule hides only where that drop still leaves the words past the
+        /// top's slack, or the top would bring the bar straight back.
+        public var lift: Double
 
-        public init(offset: Double, travel: Double, overflow: Double, zone: Double, speed: Double? = nil) {
+        public init(offset: Double, travel: Double, overflow: Double, zone: Double, speed: Double? = nil, lift: Double = 0) {
             self.offset = offset; self.travel = travel; self.overflow = overflow; self.zone = zone; self.speed = speed
+            self.lift = lift
         }
     }
 
@@ -72,7 +78,9 @@ public struct PhoneChrome: Equatable, Sendable {
             return
         }
         if !hidden {
-            if run >= Self.hideTravel && distance > reading.zone { hidden = true; ride = 0; run = 0 }
+            if run >= Self.hideTravel && distance > reading.zone && reading.offset - reading.lift > Self.topSlack {
+                hidden = true; ride = 0; run = 0
+            }
             return
         }
         if run <= -Self.showTravel || (reading.speed ?? 0) <= -Self.showFlick {
@@ -92,8 +100,8 @@ public struct PhoneChrome: Equatable, Sendable {
         last = nil
     }
 
-    /// The words moved without the finger, as when the top bar's leaving changes the scroller's inset: the next
-    /// reading measures travel from there, so the chrome's own move never counts as a scroll that undoes it.
+    /// The words moved without the finger, as when the app scrolls them by the room the top bar leaves or takes back:
+    /// the next reading measures travel from there, so the chrome's own move never counts as a scroll that undoes it.
     public mutating func rebase() { last = nil }
 
     /// Holds or releases one pin; holding one shows the chrome until every pin is gone.

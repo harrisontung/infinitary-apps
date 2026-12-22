@@ -300,6 +300,11 @@ struct PhoneCardThread: View {
     let working: Bool
     /// INF-3296's phone piece: a sent note's press lights it in the card's body.
     var onNote: ((PhoneJSON) async -> CardWebHost.NoteReveal)? = nil
+    /// Where the thread stands, which the card scrolls as the top bar leaves and returns (`PhoneTopShift`).
+    var position: Binding<ScrollPosition> = .constant(ScrollPosition())
+    /// Each reading: the offset from the top and the travel, in points, for the full-screen chrome's rule, and the
+    /// scroller's raw offsets for `position`.
+    var onReading: ((Double, Double, PhoneVoiceScroll) -> Void)? = nil
 
     /// The color a message's writer is named in: the captain's own, the author's accent, the app's quiet one.
     static func color(_ who: String) -> Color {
@@ -333,6 +338,11 @@ struct PhoneThreadScroller: View {
     let onHeight: (CGFloat) -> Void
     let onPhase: (ScrollPhase) -> Void
     var onNote: ((PhoneJSON) async -> CardWebHost.NoteReveal)? = nil
+    /// Where the thread stands, which the card scrolls as the top bar leaves and returns (`PhoneTopShift`).
+    var position: Binding<ScrollPosition> = .constant(ScrollPosition())
+    /// Each reading: the offset from the top and the travel, in points, for the full-screen chrome's rule, and the
+    /// scroller's raw offsets for `position`.
+    var onReading: ((Double, Double, PhoneVoiceScroll) -> Void)? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Whether the thread follows: true at its foot, false once the captain leaves it or a long reply opens at its start.
     @State private var follows = true
@@ -374,6 +384,16 @@ struct PhoneThreadScroller: View {
                 follows && messages.count == taken && (opening == nil || atFoot) ? .bottom : nil, for: .sizeChanges)
             .scrollBounceBehavior(bounce)
             .scrollDismissesKeyboard(.interactively)
+            .scrollPosition(position)
+            .onScrollGeometryChange(for: [Double].self) { geometry in
+                [geometry.contentOffset.y + geometry.contentInsets.top,
+                 geometry.contentSize.height + geometry.contentInsets.top + geometry.contentInsets.bottom - geometry.containerSize.height,
+                 geometry.contentOffset.y, -geometry.contentInsets.top,
+                 max(geometry.contentSize.height + geometry.contentInsets.bottom - geometry.containerSize.height, -geometry.contentInsets.top),
+                 geometry.containerSize.height - geometry.contentInsets.top - geometry.contentInsets.bottom]
+            } action: { _, r in
+                onReading?(r[0], r[1], PhoneVoiceScroll(offset: r[2], top: r[3], end: r[4], room: r[5]))
+            }
             // About one line from the foot still counts as at it, the Mac's slack. Read again whenever the content grows
             // too, so new lines that fit, which leave the distance below unchanged, still end an opening.
             .onScrollGeometryChange(for: ThreadFoot.self) { geometry in

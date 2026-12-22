@@ -246,7 +246,9 @@ extension PhoneJourney {
         let waiting = try await home("conversation-waiting")
         let waitingHeading = cardHeading(try XCTUnwrap(waiting["title"] as? String))
         XCTAssertTrue(waitingHeading.waitForPresence(timeout: 10), app.debugDescription)
-        XCTAssertTrue(bubble.waitForPresence(timeout: 10), "With a card up the newest round stays: \(app.debugDescription)")
+        // With a card up the box rests on one line beside the pager; focused, its newest round shows above it.
+        tapOnPhone(app.textViews["message-box"])
+        XCTAssertTrue(bubble.waitForPresence(timeout: 10), "With a card up the focused box shows the newest round: \(app.debugDescription)")
         tapOnPhone(bubble)
         let chose = conversationYou("Chose “\(label)”")
         XCTAssertTrue(chose.waitForPresence(timeout: 10), "The Conversation opens at the card round: \(app.debugDescription)")

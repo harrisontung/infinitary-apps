@@ -164,8 +164,8 @@ The exact local date and time remains available to VoiceOver; an empty Activity 
 Home shows one card at a time in a row of cards, with the previous and next cards' own edges 8 points wide at its sides, 8 points away, and a quiet pager below it: two chevrons around the count; an ordinary arrival never replaces the card being read.
 The count opens a menu of the current titles; the next chevron carries a dot while an unread card lies ahead.
 With no card to page the pager hides; a card put aside waits in Tasks, and its row there brings it back.
-On an upright phone with a card shown, the pager is a glass pill at the bottom left, 8 points from a narrower message capsule whose placeholder is "Ask first mate", with no photo glyph and one line until it is focused; focused, the capsule takes the whole row and the pill fades.
-Reading a long card steps the top bar, the bottom row and the card's pinned foot aside (out over --dur-med on --ease-out, back over --dur-quick, a fade with Reduce Motion), and the card runs from the status bar to 8 points above the screen's edge, its head showing the count; at the end of the words the foot and the row ride back in with the scroll.
+On a phone, upright or on its side, or a narrow tablet window, with a card shown, the pager is a glass pill at the bottom left, 8 points from a narrower message capsule whose placeholder is "Ask first mate", with no photo glyph and one line until it is focused; focused, the capsule takes the whole row and the pill fades.
+Reading a long card steps the top bar, the bottom row and the card's pinned foot aside (out over --dur-med on --ease-out, back over --dur-quick, a fade with Reduce Motion), and the card runs from the status bar to 8 points above the screen's edge, its head showing the count, while the words being read keep their place on screen; at the end of the words the foot and the row ride back in with the scroll.
 Home carries a dot in the strip while a card is not yet read, and VoiceOver hears the count.
 The peek stays within the shorter of the foreground card and its scrolling viewport, never filling the empty space beneath a short card or reaching the pager.
 A sideways swipe anywhere on the card moves the row with the finger, the dragged card leaning up to 3 degrees about its own foot and the others two thirds as far; past 35% of the width or a quick flick it slides to the next card (swiping left brings the one after), and anything less glides back.
@@ -220,7 +220,7 @@ A stopped or lost connection clears that reading; an older home without the scen
 Listening remains a drawing capability, not a live phone state: native keyboard dictation supplies no public listening signal, and focus, typing, tasks and connection traffic never stand in for one.
 
 The conversation owner puts the message box at the foot of Home, with the conversation's last two rounds above it; Tasks and Activity run to the foot with nothing over them.
-One capsule sits in Home's column under the card's pager, or beside its pill on an upright phone with a card shown, and grows with the message, photos, last turn and problems; no panel sits behind it.
+One capsule sits in Home's column under the card's pager, or beside its pill on a phone with a card shown, and grows with the message, photos, last turn and problems; no panel sits behind it.
 On iOS 26 the capsule is native glass; on iOS 18 it is the field's fill and hairline.
 In the landscape sidebar layout it sits at the stage's foot.
 The message box stays mounted once, so its own text and photo drafts survive changing tabs or rotating; no tab or orientation branch owns another copy.

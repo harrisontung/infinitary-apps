@@ -8,15 +8,23 @@ package com.getinfinitary.kit
  * `PhoneChrome.swift`, and both apps' bounded checks hold it.
  */
 class PhoneChrome {
-    /** What holds the whole chrome shown: an assistive service (TalkBack, Switch Access), Undo, the reason pill or the swipe menu. */
-    enum class Pin { Assistive, Undo, Reason, Menu }
+    /**
+     * What holds the whole chrome shown: an assistive service (TalkBack, Switch Access), Undo, the reason pill, the swipe
+     * menu, or a live call, whose row and chip say the call is on (docs/live-voice.md).
+     */
+    enum class Pin { Assistive, Undo, Reason, Menu, Call }
 
     /**
      * One reading of the card's scroller, in dp: how far the words are scrolled from their top, the furthest they scroll in
      * the layout the reading was taken in, how far they overflow the rest layout's room, the end zone over which the
-     * bottom row rides back in, and the scroll's speed in dp a second, downward positive, when known.
+     * bottom row rides back in, and the scroll's speed in dp a second, downward positive, when known. `lift` is how far
+     * the offset drops when the top bar steps aside: the app scrolls the words by the room the bar leaves, so they keep
+     * their place on screen, and the rule hides only where that drop still leaves the words past the top's slack, or the
+     * top would bring the bar straight back.
      */
-    data class Reading(val offset: Double, val travel: Double, val overflow: Double, val zone: Double, val speed: Double? = null)
+    data class Reading(
+        val offset: Double, val travel: Double, val overflow: Double, val zone: Double, val speed: Double? = null, val lift: Double = 0.0,
+    )
 
     /** Whether the chrome has stepped aside for reading. */
     var hidden = false
@@ -47,7 +55,9 @@ class PhoneChrome {
             return
         }
         if (!hidden) {
-            if (run >= HIDE_TRAVEL && distance > reading.zone) { hidden = true; ride = 0.0; run = 0.0 }
+            if (run >= HIDE_TRAVEL && distance > reading.zone && reading.offset - reading.lift > TOP_SLACK) {
+                hidden = true; ride = 0.0; run = 0.0
+            }
             return
         }
         if (run <= -SHOW_TRAVEL || (reading.speed ?: 0.0) <= -SHOW_FLICK) {
@@ -67,7 +77,7 @@ class PhoneChrome {
     }
 
     /**
-     * The words moved without the finger, as when the top bar's leaving changes the scroller's room: the next reading
+     * The words moved without the finger, as when the app scrolls them by the room the top bar leaves or takes back: the next reading
      * measures travel from there, so the chrome's own move never counts as a scroll that undoes it.
      */
     fun rebase() { last = null }

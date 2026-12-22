@@ -106,7 +106,9 @@ extension PhoneJourney {
     /// become more floating and can disappear when not needed" (`docs/ios.md`, "Reading a card nearly full screen").
     /// On the long card beside its short neighbour, at rest the pager's pill stands at the left of the bottom row with the
     /// message box after it, reading Ask first mate; a slow swipe through the words steps the top bar and that row aside and
-    /// shows the count in the card's head, and a short swipe back brings them in. The card is left at its top.
+    /// shows the count in the card's head, a tap just under the card's edge presses nothing of the foot standing there,
+    /// and a short swipe back brings them in. A tap on the head brings them back with a line of the words where it stood,
+    /// the end of the words brings everything back, and on its side the phone keeps the row. The card is left at its top.
     private func readingFullScreenProblems() -> [String] {
         let tabs = app.descendants(matching: .any).matching(identifier: "phone-tabs").firstMatch
         let pager = app.buttons["card-pager"]
@@ -130,6 +132,12 @@ extension PhoneJourney {
         if box.isHittable { say("the message box stayed while the words were read") }
         if !app.staticTexts["card-head-count"].waitForPresence(timeout: 5) { say("the card's head shows no count") }
         picture("full-screen 2 reading")
+        // The foot stands below the card's edge while away, where a tap presses nothing.
+        let countBefore = app.staticTexts["card-head-count"].label
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: scroll.frame.midX, dy: scroll.frame.maxY + 3)).tap()
+        if !scroll.exists || app.staticTexts["card-head-count"].label != countBefore || app.sheets.count > 0 || app.alerts.count > 0 {
+            say("a tap under the card's edge pressed the hidden foot")
+        }
 
         scroll.swipeDown(velocity: .slow)
         waitForSteadyTarget(scroll)
@@ -142,12 +150,36 @@ extension PhoneJourney {
         waitForSteadyTarget(scroll)
         let count = app.staticTexts["card-head-count"]
         if tabs.waitForAbsence(timeout: 5), count.waitForPresence(timeout: 5) {
+            // The words being read keep their place on screen while the top bar comes back.
+            let line = body.staticTexts.allElementsBoundByIndex.first { $0.frame.minY > scroll.frame.minY + 60 && $0.frame.maxY < scroll.frame.maxY }
+            let before = line?.frame.minY
             tapOnPhone(count)
             if !tabs.waitForPresence(timeout: 5) { say("a tap on the card's head did not bring the top bar back") }
+            waitForSteadyTarget(scroll)
+            if let line, let before, abs(line.frame.minY - before) > 2 {
+                say("a line moved from \(before) to \(line.frame.minY) as the top bar came back")
+            } else if line == nil { say("no line of the words stood in view to follow") }
         } else {
             say("a second read did not step the top bar aside")
         }
+        // At the end of the words everything is back: the top bar, the row and the foot.
+        for _ in 0..<12 where !(tabs.exists && box.isHittable) { scroll.swipeUp(velocity: .fast); waitForSteadyTarget(scroll) }
+        if !tabs.exists || !box.isHittable { say("the end of the words did not bring the top bar and the row back") }
+        picture("full-screen 5 at the end")
         settleCardScroll(scroll, body: body, up: false)
+
+        // On its side the phone keeps the same row: the pill at the left, the box after it.
+        XCUIDevice.shared.orientation = .landscapeLeft
+        if pager.waitForPresence(timeout: 10), box.waitForPresence(timeout: 5) {
+            if box.frame.minX <= pager.frame.maxX || abs(box.frame.midY - pager.frame.midY) > 8 {
+                say("on its side the pill and the box do not share the row")
+            }
+            picture("full-screen 6 on its side")
+        } else {
+            say("on its side the pager or the box went missing")
+        }
+        XCUIDevice.shared.orientation = .portrait
+        _ = pager.waitForPresence(timeout: 10)
 
         // Focused, the box takes the whole row: the pill steps aside, the full placeholder and the photo glyph come back,
         // and a draft stays as the keyboard goes.

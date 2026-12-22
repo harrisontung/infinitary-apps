@@ -189,6 +189,8 @@ internal fun CardBack(
     modifier: Modifier,
     /** The card the back turns from, which Report beside the size names. */
     card: PhoneCard? = null,
+    /** The shown card on the bottom row's Home: its thread feeds the full-screen chrome's rule as the face's words do. */
+    chromeReads: Boolean = false,
     foot: @Composable () -> Unit,
 ) {
     val palette = LocalPalette.current
@@ -253,7 +255,7 @@ internal fun CardBack(
                 modifier = Modifier.fillMaxWidth().verticalScroll(whole, reverseScrolling = true),
                 content = {
                     if (headStays) Box(Modifier) else head()
-                    ThreadScroller(session, messages, working, onNote)
+                    ThreadScroller(session, messages, working, onNote, chromeReads)
                     Column(
                         Modifier.fillMaxWidth().drawBehind { drawRect(palette.line, size = size.copy(height = 1.dp.toPx())) }
                             .padding(top = PhoneTheme.space2, bottom = PhoneTheme.space3),
@@ -286,12 +288,37 @@ private val threadFloor = 96.dp
  * left it, and floats the jump down over its foot while the view is above it, counting the lines that came below.
  */
 @Composable
-private fun ThreadScroller(session: PhoneSession, messages: List<JsonElement>, working: Boolean, onNote: (suspend (JsonElement) -> CardBody.NoteReveal)?) {
+private fun ThreadScroller(
+    session: PhoneSession, messages: List<JsonElement>, working: Boolean, onNote: (suspend (JsonElement) -> CardBody.NoteReveal)?,
+    chromeReads: Boolean,
+) {
     val palette = LocalPalette.current
     val slack = with(LocalDensity.current) { PhoneTheme.space5.roundToPx() }
     val place = remember { ThreadPlace(slack) }
     // Opens at its foot from its first frame: the scroll comes down to the content's end once it is measured.
     val scroll = remember { ScrollState(Int.MAX_VALUE) }
+    // The full-screen chrome's rule reads the thread as it reads the face. The back's foot is its reply field and stays,
+    // so there is no end zone, and a thread resting at its foot is at its end, where the chrome shows. As the top bar
+    // leaves or returns the thread scrolls by its move, so the lines keep their place; one held at its foot keeps it.
+    val chrome = LocalHomeChrome.current
+    val px = LocalDensity.current.density
+    LaunchedEffect(scroll, chromeReads, chrome) {
+        if (!chromeReads || chrome == null) return@LaunchedEffect
+        launch {
+            snapshotFlow { scroll.value to scroll.maxValue }.collect { (value, max) ->
+                chrome.scrolled(value / px.toDouble(), max / px.toDouble(), 0.0)
+            }
+        }
+        var seen = chrome.topMoved
+        snapshotFlow { chrome.topMoved }.collect { moved ->
+            val by = moved - seen
+            seen = moved
+            if (by != 0f && scroll.value < scroll.maxValue - 1) {
+                chrome.change { rebase() }
+                scroll.dispatchRawDelta(by * px)
+            }
+        }
+    }
     val scope = rememberCoroutineScope()
     var follows by remember { mutableStateOf(true) }
     var unread by remember { mutableIntStateOf(0) }

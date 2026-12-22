@@ -13,7 +13,7 @@ source:
   "#what-it-shows":
     "d1dac04ffb8c65a6"
   "#read-a-card-with-more-room":
-    "2f9e0da958f57d78"
+    "8c899f8c8807be5b"
   "#swipe-to-decide":
     "e09f1059c2e57852"
   "#open-a-cards-files":
@@ -116,12 +116,13 @@ Tant que **Filtre** concentre votre téléphone sur un projet, un panneau que vo
 
 ## Lire une carte avec plus de place {#read-a-card-with-more-room}
 
-Sur un iPhone tenu droit, quand **Accueil** affiche une carte, le sélecteur de cartes se place en bas à gauche, à côté d’une zone de message plus courte qui indique **Demandez au second**.
+Sur un iPhone tenu droit ou de côté, quand **Accueil** affiche une carte, le sélecteur de cartes se place en bas à gauche, à côté d’une zone de message plus courte qui indique **Demandez au second** ; sur iPad aussi, tant que la fenêtre d’Infinitary est étroite.
 Touchez la zone pour écrire : elle prend toute la ligne, et le bouton des photos et vos derniers messages reviennent.
-Faites défiler une longue carte vers le bas : la barre du haut, le sélecteur et la zone de message s’écartent, et la carte remplit l’écran.
-Remontez un peu, touchez la ligne de titre de la carte ou atteignez sa fin, et ils reviennent.
+Faites défiler une longue carte vers le bas : la barre du haut, le sélecteur, la zone de message et les boutons au pied de la carte s’écartent, et la carte remplit l’écran tandis que les mots que vous lisez restent à leur place.
+Près de la fin de la carte, ses boutons et la zone de message reviennent avec votre défilement.
+Remontez un peu, touchez la ligne de titre de la carte, déplacez le focus du clavier ou atteignez sa fin, et ils reviennent.
 Tant qu’ils sont écartés, la ligne de titre de la carte indique la carte où vous êtes.
-Avec VoiceOver ou Contrôle de sélection activé, ils restent en place, et sur iPad toujours.
+Avec VoiceOver ou Contrôle de sélection activé, ou pendant un appel, ils restent en place.
 **Panneaux** écarte sa barre du haut de la même façon quand vous faites défiler ; **Tâches** et **Activité** gardent la leur.
 
 ## Balayer pour décider {#swipe-to-decide}
