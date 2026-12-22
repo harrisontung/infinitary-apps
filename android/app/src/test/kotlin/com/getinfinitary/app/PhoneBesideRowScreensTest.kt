@@ -40,7 +40,9 @@ class PhoneBesideRowScreensTest : PhoneScreenFixture() {
         assertEquals("The box reaches the 16 dp gutter at the right", 412f - 16f - 8f, box.right.value, 1f)
         assertTrue("The pill and the box share one row: $pill, $box", pill.top < box.bottom && box.top < pill.bottom)
         // The row's measured room keeps the card's scroller above the box, never over it.
-        val card = bounds("card-scroll")
+        // The stage builds its neighbour too, so the shown card's scroller is the leftmost.
+        val scrollers = compose.onAllNodes(hasTestTag("card-scroll"), useUnmergedTree = true)
+        val card = (0 until scrollers.fetchSemanticsNodes().size).map { scrollers[it].getBoundsInRoot() }.minBy { it.left.value }
         assertTrue("The card's words end above the box: $card, $box", card.bottom.value <= box.top.value + 0.5f)
         compose.onNodeWithText(PhoneMessages.`phoneComposerAskPlaceholder`()).assertIsDisplayed()
         assertFalse("At rest the box offers no Photos", showing("photos-button"))
