@@ -565,6 +565,17 @@ export async function openRealtimeVoice(input: {
       case "conversation.item.input_audio_transcription.failed":
       case "conversation.item.input_audio_transcription.completed": {
         const item = itemOf(message);
+        // With grok-transcribe, xAI sends each updated snapshot again as a
+        // completed transcript whose status is still in_progress, before the
+        // turn's own completed transcript, which names no status (seen through
+        // OpenRouter on Dec 22): only that last one ends the turn.
+        if (message.status === "in_progress") {
+          const text = message.transcript;
+          if (!item || typeof text !== "string" || writing.get(item) === text) break;
+          writing.set(item, text);
+          if (text.trim()) input.events.hearing?.(text, item);
+          break;
+        }
         const sofar = item === undefined ? undefined : writing.get(item);
         const wrote = item !== undefined && writing.delete(item);
         // A failed transcription keeps the words written out before it.

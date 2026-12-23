@@ -116,6 +116,58 @@ describe.each([
     ]);
     expect(heard).toEqual([["Show me the next important card", "item-1"]]);
   });
+
+  // The order Grok sent through OpenRouter on the Dec 22 live replay: each
+  // updated snapshot came again as a completed transcript still in_progress.
+  it("reads a completed transcript still in progress as words being written out", async () => {
+    await open(dialect);
+    const item_id = "46485915-85c2-4956-be3b-0903778d78ed";
+    standIn.replays([
+      {
+        type: "conversation.item.input_audio_transcription.updated",
+        item_id,
+        transcript: "Okay.",
+        content_index: 0,
+      },
+      {
+        type: "conversation.item.input_audio_transcription.completed",
+        item_id,
+        transcript: "Okay.",
+        content_index: 0,
+        status: "in_progress",
+      },
+      {
+        type: "conversation.item.input_audio_transcription.updated",
+        item_id,
+        transcript: "Okay, start a fix for",
+        content_index: 0,
+      },
+      {
+        type: "conversation.item.input_audio_transcription.completed",
+        item_id,
+        transcript: "Okay, start a fix for",
+        content_index: 0,
+        status: "in_progress",
+      },
+      {
+        type: "input_audio_buffer.committed",
+        previous_item_id: "4b8af10c-f51b-4b10-bb20-43f53384823a",
+        item_id,
+      },
+      {
+        type: "conversation.item.input_audio_transcription.completed",
+        item_id,
+        transcript: "Okay, start a fix for this one.",
+        content_index: 0,
+      },
+    ]);
+    await settles();
+    expect(hearing).toEqual([
+      ["Okay.", item_id],
+      ["Okay, start a fix for", item_id],
+    ]);
+    expect(heard).toEqual([["Okay, start a fix for this one.", item_id]]);
+  });
 });
 
 describe("GPT-Realtime", () => {
