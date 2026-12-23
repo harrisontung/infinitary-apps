@@ -27,10 +27,9 @@ export async function followCrewWatches(): Promise<{
     exists: () => false,
     run: async () => ({ ok: false, out: "" }),
   });
-  onTestFinished(() => {
-    resetCrewGroups();
-    vi.unstubAllEnvs();
-  });
+  // The test restores the environment itself (`vi.unstubAllEnvs`): the leak check after each
+  // test runs before this hook does.
+  onTestFinished(() => resetCrewGroups());
   const watches: { stopped: boolean }[] = [];
   const start = CrewMemory.prototype.start;
   const spy = vi.spyOn(CrewMemory.prototype, "start").mockImplementation(function (
