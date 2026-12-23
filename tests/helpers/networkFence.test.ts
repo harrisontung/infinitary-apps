@@ -56,12 +56,12 @@ const settle = (call: string) =>
   `(async () => { let out; try { out = { ok: await (${call}) }; } catch (e) { out = { code: e.code ?? e.cause?.code, message: String(e.message) + String(e.cause?.message ?? "") }; } console.log(JSON.stringify(out)); })()`;
 
 describe("the network fence", () => {
-  it.each(HOSTS)("fails a fetch to %s as a closed port does", (host) => {
+  it.each(HOSTS)("fails a fetch to %s as a name that does not exist", (host) => {
     const result = inChild(settle(`fetch("https://${host}/")`)) as {
       code: string;
       message: string;
     };
-    expect(result.code).toBe("ECONNREFUSED");
+    expect(result.code).toBe("ENOTFOUND");
     expect(result.message).toContain("network fence");
   });
 

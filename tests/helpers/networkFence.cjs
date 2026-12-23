@@ -4,7 +4,8 @@
  * The network fence of a test run: Node's `net`, `tls` and `dns` answer
  * only this computer. A connection to loopback or a local socket path goes
  * through; any other address fails as a closed port does (`ECONNREFUSED`),
- * and any other name as one that does not exist (`ENOTFOUND`), so the code
+ * and any other name, which no lookup answers, as one that does not exist
+ * (`ENOTFOUND`), so the code
  * under test takes its own failure path. Only the message says why.
  *
  * It is plain CommonJS because `NODE_OPTIONS=--require` loads it before an
