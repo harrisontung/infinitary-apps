@@ -5,10 +5,11 @@ import {
   readdirSync,
   readFileSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join, sep } from "node:path";
-import type { WorkOrderRequest, WorkOrderResponse } from "@shared/work";
+import { SESSION_COPY_FROM_MAX, type WorkOrderRequest, type WorkOrderResponse } from "@shared/work";
 import { PLACED_COPY_CHUNK_BYTES } from "@shared/workIdentity";
 import { describe, expect, it } from "vitest";
 import {
@@ -167,6 +168,31 @@ describe("a placed task's record copied home", () => {
       expect(snapshot(outsideDir)).toEqual(before);
     },
   );
+
+  // Review of part copies-never-follow-links: refused names pushed an order past what one order may name.
+  it("names no more than one order may once refused names join a copy holding many staged files", async () => {
+    const root = scratchDir("record-trip-refused-many-");
+    const outsideDir = outside(root);
+    const recordDir = join(root, "home", "sessions");
+    writeFiles(recordDir, ["session-1.jsonl"]);
+    for (let index = 0; index < SESSION_COPY_FROM_MAX - 1; index += 1)
+      writeFiles(recordDir, [`staged/s1/skills/file-${index}.md`]);
+    for (const name of ["a.md", "b.md"]) symlinkSync(join(outsideDir, "file.md"), join(recordDir, name));
+    const named: number[] = [];
+    const answers: Answer[] = [
+      { files: [piece("a.md", "first\n"), piece("b.md", "second\n")], more: true },
+      { files: [], more: false },
+    ];
+    const copy = homeCopy(recordDir, async (order) => {
+      named.push(order.from.length);
+      return answers.shift() as Answer;
+    });
+
+    await copy.copy();
+
+    expect(named).toHaveLength(2);
+    expect(named.every((count) => count <= SESSION_COPY_FROM_MAX)).toBe(true);
+  });
 
   it("writes nothing under a folder of the home's copy swapped for a link mid-copy", async () => {
     const root = scratchDir("record-trip-swap-");

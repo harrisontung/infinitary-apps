@@ -441,7 +441,9 @@ class CopyNames {
     held: readonly HeldFile[],
     also: readonly { name: string; offset: number }[] = [],
   ): { name: string; offset: number }[] {
-    this.past ||= held.length + also.length > SESSION_COPY_FROM_MAX;
+    const heldNames = new Set(held.map((file) => file.name));
+    const refusedOnly = [...this.refusals.keys()].filter((name) => !heldNames.has(name)).length;
+    this.past ||= held.length + refusedOnly + also.length > SESSION_COPY_FROM_MAX;
     this.sets = new Set(held.flatMap((file) => (file.set === undefined ? [] : [file.set])));
     const named = this.past
       ? held.filter((file) => file.set === undefined || this.back.has(file.set))
