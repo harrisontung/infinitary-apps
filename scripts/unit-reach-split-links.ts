@@ -565,6 +565,7 @@ export const SPLIT_OWNER_DEPENDENCIES: ReadonlyArray<ContractDependency> = [
       "src/core/orchestrator/crewSessions.reopen.test.ts",
       "src/core/orchestrator/crewSessions.reopenUseOn.test.ts",
       "src/core/orchestrator/crewSessions.useOnWait.test.ts",
+      "src/core/orchestrator/crewToolHooks.test.ts",
       "src/core/orchestrator/crewTurns.workspace.test.ts",
       "src/core/orchestrator/crewmateCards.test.ts",
       "src/core/orchestrator/idleLadder.served.test.ts",
