@@ -144,8 +144,6 @@ const CLOSED_OWNER_READS = (where: Where): Record<string, string> => ({
   INFINITARY_BRAVE_SEARCH_URL: at("/res/v1/web/search"),
   INFINITARY_EXA_SEARCH_URL: at("/search"),
   INFINITARY_GIT_UPSTREAM_URL: CLOSED_ORIGIN,
-  // A seeded Codex sign-in's own model list, read with its allowance.
-  INFINITARY_CODEX_MODELS_URL: at("/backend-api/codex/models"),
   INFINITARY_GITHUB_CLI: "none",
   INFINITARY_TAILSCALE_BIN: "none",
   INFINITARY_RUN_START_ENTRY: join(where.dir, "no-start-entry"),

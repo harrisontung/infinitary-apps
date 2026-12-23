@@ -943,7 +943,7 @@ describe("running work for a home", () => {
   // INF-15013: the crew memory watch a run starts looks every five seconds
   // until it is stopped, so a run that ends stops it.
   it("stops the crew memory watch it started when it stops", async () => {
-    const watches = followCrewWatches();
+    const watches = await followCrewWatches();
     const at = await joined();
     const { started } = start(at.dataDir);
     if (!started.ok) throw new Error(started.reason);

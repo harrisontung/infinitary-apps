@@ -445,7 +445,7 @@ describe("the core's stop", () => {
     vi.stubEnv("PI_OFFLINE", "1");
     const userDataDir = scratchDir("infinitary-core-crew-watch-");
     const quotaDir = quotaFixture("infinitary-core-crew-watch-quota-");
-    const watches = followCrewWatches();
+    const watches = await followCrewWatches();
     const core = await startCore(fakeHost(userDataDir).host);
     try {
       expect(watches.started()).toBe(1);
