@@ -157,6 +157,7 @@ It reads typed facts alone, never what the words mean:
   Only turns get these words: a window or phone that does not read turns hears the completed words alone, and they never count as an answer to a held press nor join what a new session is retold.
   A turn shown as it came whose completed transcript is empty ends empty, and one whose transcription failed keeps the words written out before it.
   A quiet call leaving a session ends each turn that session was still writing out: a turn the provider took keeps its last words, and one whose audio goes on to the next session ends empty, since that session writes it out again under its own item.
+  At the call's end every word settles as last shown, since no provider completes words after it.
 - Words with a provider item go into the turn that holds that item, so words written out after their turn moved on, or a corrected transcript, replace their own text there and are never shown twice; words without one follow the turn's last piece as the provider spaced them, with a space added only after a finished sentence (`joinHeard`, `src/shared/liveVoice.ts`), and the voice's words join exactly as they arrive.
 - A request takes every word of its turn not yet sent; its turn is the one whose words the voice is answering, else the open one.
   Words heard after a request and before its answer join the same turn, unsent, until a request takes them; a request that takes words left in a turn the first mate answered, or one a typed message closed, moves them into a turn of their own.

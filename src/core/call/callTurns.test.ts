@@ -90,6 +90,22 @@ describe("a call's turns on recorded call starts", () => {
 });
 
 describe("a call's turns", () => {
+  it("settles the words still being written out when the call ends (INF-16755's review)", () => {
+    // Part call-interim-words of INF-15922's approved plan: "The call ends
+    // mid-turn: The turn settles", and its last snapshot stays on screen.
+    const turns = play([
+      ...speech(1_000),
+      { at: 1_600, kind: "heard", item: "item-1", text: "Show me what is", interim: true },
+      { at: 1_900, kind: "end" },
+    ]);
+    expect(turns).toMatchObject([
+      {
+        closed: "ended",
+        words: [{ id: "item-1", text: "Show me what is", settled: true, sent: false }],
+      },
+    ]);
+  });
+
   it("settles to the request and keeps words heard before its answer in the same bubble, unsent (rule 5)", () => {
     const turns = play([
       ...speech(0, 1_200),

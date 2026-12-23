@@ -293,7 +293,11 @@ export class CallTurns {
         return;
       }
       case "end":
-        for (const turn of this.turns) if (!turn.closed) this.close(turn, "ended", at);
+        for (const turn of this.turns) {
+          // No provider completes words after the call: what was shown is all it said.
+          for (const word of turn.words) word.settled = true;
+          if (!turn.closed) this.close(turn, "ended", at);
+        }
         delete this.reply;
         delete this.next;
         return;
