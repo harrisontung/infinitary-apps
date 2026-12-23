@@ -2644,6 +2644,8 @@
     <string name="feedComputerLeft">%1$s больше нет среди ваших устройств.</string>
     <string name="feedComputerOtherFirstMate">Компьютер %2$s теперь выполняет работу для другого старпома. Его работа над %3$s остановится, когда вы удалите его %1$s.</string>
     <string name="feedComputerOutOfReach">Компьютер %2$s вне досягаемости. Состояние его работы над %3$s обновится %1$s, когда он вернётся.</string>
+    <string name="feedComputerSchedulerOff">Планировщик системных ресурсов компьютера %1$s выключен: его тяжёлые запуски начинаются сразу.%2$s</string>
+    <string name="feedComputerSchedulerOn">Планировщик системных ресурсов компьютера %1$s включён: его тяжёлые запуски ждут своей очереди.%2$s</string>
     <string name="feedComputerSignedIn">%2$s: выполнен вход в %1$s.</string>
     <string name="feedComputerWorkOff">Компьютер %1$s больше не берёт новые задачи.%2$s</string>
     <string name="feedComputerWorkOn">Компьютер %1$s снова может брать задачи.%2$s</string>
@@ -6904,6 +6906,18 @@
     <string name="settingsDevicesRuns">Выполняет: %1$s</string>
     <string name="settingsDevicesRunsNoProject">Пока не выполняет ни одного проекта</string>
     <string name="settingsDevicesRunsWhileLoggedIn">только выполняет работу, пока пользователь %1$s в системе</string>
+    <string name="settingsDevicesScheduler">Планировщик системных ресурсов</string>
+    <string name="settingsDevicesSchedulerLine">Тяжёлые запуски вашего экипажа ждут своей очереди, чтобы у компьютера %1$s оставалось достаточно процессоров и памяти.</string>
+    <string name="settingsDevicesSchedulerNamed">Планировщик системных ресурсов на компьютере %1$s</string>
+    <string name="settingsDevicesSchedulerOffAsk">Выключить Планировщик системных ресурсов на компьютере %1$s?</string>
+    <string name="settingsDevicesSchedulerOffGoing">Уже идущие запуски продолжатся.</string>
+    <plurals name="settingsDevicesSchedulerOffWaiting">
+        <item quantity="one">%1$s запуск, ожидающий там, начнётся сразу.</item>
+        <item quantity="few">%1$s запуска, ожидающие там, начнутся сразу.</item>
+        <item quantity="many">%1$s запусков, ожидающих там, начнутся сразу.</item>
+        <item quantity="other">%1$s запуска, ожидающих там, начнутся сразу.</item>
+    </plurals>
+    <string name="settingsDevicesSchedulerUnreadable">Сейчас не удаётся прочитать, в каком состоянии Планировщик системных ресурсов каждого компьютера, поэтому ничего не изменилось.</string>
     <string name="settingsDevicesSeenNow">на связи только что</string>
     <string name="settingsDevicesSeenRestarted">нет входа с момента перезапуска этого компьютера</string>
     <string name="settingsDevicesSeenSince">вне досягаемости с</string>
@@ -7040,6 +7054,7 @@
     <string name="settingsDevicesWaysReachedLocal">связь через эту сеть</string>
     <string name="settingsDevicesWaysReachedPrivate">связь через вашу частную сеть</string>
     <string name="settingsDevicesWaysReady">готов</string>
+    <string name="settingsDevicesWhileItWorks">Пока он работает</string>
     <string name="settingsDevicesWindowsFirewallWay">Чтобы впустить их, выполните это один раз в PowerShell от имени администратора:</string>
     <string name="settingsDevicesWorkAppPlace">Его работа не может начаться: Infinitary на компьютере %1$s открывается из образа диска или из папки загрузок. Переместите там приложение в папку «Программы» и откройте его снова.</string>
     <string name="settingsDevicesWorkBackgroundOff">Работа не может начаться: приложению Infinitary на компьютере %1$s не разрешено работать в фоне. На Mac включите это там: Системные настройки › Основные › Объекты входа.</string>

@@ -2190,6 +2190,8 @@ feedComputerJoinedWorkOnlyPrivate	computer,name
 feedComputerLeft	name	
 feedComputerOtherFirstMate	here,name,projects	
 feedComputerOutOfReach	here,name,projects	
+feedComputerSchedulerOff	name,where	
+feedComputerSchedulerOn	name,where	
 feedComputerSignedIn	provider,who	
 feedComputerWorkOff	name,where	
 feedComputerWorkOn	name,where	
@@ -5805,6 +5807,13 @@ settingsDevicesRunningAs	user
 settingsDevicesRuns	projects	
 settingsDevicesRunsNoProject		
 settingsDevicesRunsWhileLoggedIn	user	
+settingsDevicesScheduler		
+settingsDevicesSchedulerLine	device	
+settingsDevicesSchedulerNamed	device	
+settingsDevicesSchedulerOffAsk	device	
+settingsDevicesSchedulerOffGoing		
+settingsDevicesSchedulerOffWaiting	count	count
+settingsDevicesSchedulerUnreadable		
 settingsDevicesSeenNow		
 settingsDevicesSeenRestarted		
 settingsDevicesSeenSince		
@@ -5921,6 +5930,7 @@ settingsDevicesWaysPrivateOffTitle
 settingsDevicesWaysReachedLocal		
 settingsDevicesWaysReachedPrivate		
 settingsDevicesWaysReady		
+settingsDevicesWhileItWorks		
 settingsDevicesWindowsFirewallWay		
 settingsDevicesWorkAppPlace	device	
 settingsDevicesWorkBackgroundOff	device	

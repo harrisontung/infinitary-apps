@@ -2101,6 +2101,8 @@
 "feedComputerLeft" = "%1$@ 컴퓨터가 나갔어요.";
 "feedComputerOtherFirstMate" = "%2$@ 컴퓨터는 이제 다른 일등항해사의 작업을 실행해요. %1$@ 제거하면 %3$@에서 하던 작업이 멈춰요.";
 "feedComputerOutOfReach" = "%2$@ 컴퓨터와 연락이 닿지 않아요. 다시 돌아오면 %3$@에서 하던 작업의 상황이 %1$@ 업데이트돼요.";
+"feedComputerSchedulerOff" = "%1$@ 컴퓨터의 시스템 리소스 스케줄러가 꺼졌어요: 무거운 실행이 바로 시작돼요.%2$@";
+"feedComputerSchedulerOn" = "%1$@ 컴퓨터의 시스템 리소스 스케줄러가 켜졌어요: 무거운 실행이 차례를 기다려요.%2$@";
 "feedComputerSignedIn" = "%2$@: %1$@에 로그인했어요.";
 "feedComputerWorkOff" = "%1$@ 컴퓨터는 새 작업을 맡지 않아요.%2$@";
 "feedComputerWorkOn" = "%1$@ 컴퓨터가 다시 작업을 맡을 수 있어요.%2$@";
@@ -5587,6 +5589,12 @@
 "settingsDevicesRuns" = "%1$@ 실행";
 "settingsDevicesRunsNoProject" = "아직 실행하는 프로젝트 없음";
 "settingsDevicesRunsWhileLoggedIn" = "%1$@이(가) 로그인한 동안 작업만 실행";
+"settingsDevicesScheduler" = "시스템 리소스 스케줄러";
+"settingsDevicesSchedulerLine" = "선원들의 무거운 실행이 차례를 기다려서 %1$@ 컴퓨터에 프로세서와 메모리가 충분히 남아요.";
+"settingsDevicesSchedulerNamed" = "%1$@ 컴퓨터의 시스템 리소스 스케줄러";
+"settingsDevicesSchedulerOffAsk" = "%1$@ 컴퓨터의 시스템 리소스 스케줄러를 끌까요?";
+"settingsDevicesSchedulerOffGoing" = "이미 진행 중인 실행은 계속 진행돼요.";
+"settingsDevicesSchedulerUnreadable" = "지금은 각 컴퓨터의 시스템 리소스 스케줄러 상태를 읽을 수 없어 아무것도 바뀌지 않았어요.";
 "settingsDevicesSeenNow" = "방금 확인됨";
 "settingsDevicesSeenRestarted" = "이 컴퓨터가 다시 시작된 뒤로 로그인하지 않음";
 "settingsDevicesSeenSince" = "연락 닿지 않음 · 마지막 연결";
@@ -5699,6 +5707,7 @@
 "settingsDevicesWaysReachedLocal" = "이 네트워크에서 연결됨";
 "settingsDevicesWaysReachedPrivate" = "개인 네트워크에서 연결됨";
 "settingsDevicesWaysReady" = "준비됨";
+"settingsDevicesWhileItWorks" = "작업 중";
 "settingsDevicesWindowsFirewallWay" = "허용하려면 관리자 권한으로 PowerShell에서 이것을 한 번 실행하세요:";
 "settingsDevicesWorkAppPlace" = "작업을 시작할 수 없어요. %1$@의 Infinitary가 디스크 이미지나 다운로드 폴더에서 열려 있어요. 그쪽에서 응용 프로그램 폴더로 옮기고 다시 여세요.";
 "settingsDevicesWorkBackgroundOff" = "작업을 시작할 수 없어요. %1$@의 Infinitary가 백그라운드에서 실행되도록 허용되지 않았어요. Mac에서는 그쪽의 시스템 설정 › 일반 › 로그인 항목에서 켜세요.";

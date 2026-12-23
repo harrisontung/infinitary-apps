@@ -85,6 +85,8 @@
   "feedComputerLeft": "{name} が離脱しました。",
   "feedComputerOtherFirstMate": "{name} は現在、別の一等航海士の作業を実行しています。{projects} での作業は{here}削除すると停止します。",
   "feedComputerOutOfReach": "{name} と連絡がつきません。戻ってきたら、{projects} での作業の状況が{here}更新されます。",
+  "feedComputerSchedulerOff": "{name} のシステムリソーススケジューラーがオフになりました：重い実行はすぐに始まります。{where}",
+  "feedComputerSchedulerOn": "{name} のシステムリソーススケジューラーがオンになりました：重い実行は順番を待ちます。{where}",
   "feedComputerSignedIn": "{who} は {provider} にサインインしています。",
   "feedComputerWorkOff": "{name} は新しい作業を引き受けません。{where}",
   "feedComputerWorkOn": "{name} が再び作業を引き受けられるようになりました。{where}",

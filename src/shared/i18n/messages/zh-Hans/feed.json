@@ -85,6 +85,8 @@
   "feedComputerLeft": "{name} 已离开。",
   "feedComputerOtherFirstMate": "{name} 现在为另一位大副运行工作。你{here}移除它后，它在 {projects} 上的工作就会停止。",
   "feedComputerOutOfReach": "{name} 无法联系。它回来后，它在 {projects} 上的工作会{here}补上。",
+  "feedComputerSchedulerOff": "{name} 的系统资源调度器已关闭：它的繁重运行会立即开始。{where}",
+  "feedComputerSchedulerOn": "{name} 的系统资源调度器已开启：它的繁重运行会依次排队。{where}",
   "feedComputerSignedIn": "{who} 已登录 {provider}。",
   "feedComputerWorkOff": "{name} 不再接新工作。{where}",
   "feedComputerWorkOn": "{name} 可以重新接工作了。{where}",

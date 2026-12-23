@@ -104,6 +104,12 @@ export const loadSnapshotSchema = z.object({
   crew: z
     .object({ ceilingBytes: crewBytesSchema, events: z.array(crewMemoryEventSchema).max(200) })
     .optional(),
+  /**
+   * The computer's System resource scheduler is off, so its line admits every
+   * run at its claim (`load-scheduler.md`). Absent while it is on, and from an
+   * older computer, whose line is always on.
+   */
+  scheduler: z.literal("off").optional(),
 });
 export type LoadSnapshot = z.infer<typeof loadSnapshotSchema>;
 /**
@@ -236,6 +242,11 @@ export const loadOrders = {
          * empty or not, only to a computer that lists the change.
          */
         places: z.array(loadPlaceSchema).optional(),
+        /**
+         * Whether that computer's System resource scheduler is on
+         * (`load-scheduler.md`); absent keeps its line on, as an older home sends.
+         */
+        scheduler: z.boolean().optional(),
       }),
     ]),
     response: loadSnapshotSchema.extend({
@@ -249,6 +260,12 @@ export const loadOrders = {
        * claim, so the home stops sending them; absent to an order without `places`.
        */
       placed: z.array(z.string().uuid()).optional(),
+      /**
+       * The line holds a run or a place an app restart ended, which the home's
+       * update rule reads in a computer's first answer (`load-scheduler.md`);
+       * absent otherwise, and from an older computer, whose runs alone then decide.
+       */
+      holds: z.literal(true).optional(),
     }),
   },
 } as const;

@@ -182,12 +182,21 @@ Each computer's row in Settings → **Devices** says what it does, such as **Sta
 To change it, tell your first mate, for example "Let my MacBook sleep after 10 PM" or "Keep the Mac mini awake even on battery", and keep that as a standing direction.
 A Linux computer whose desktop offers no way to hold off sleep, and that has no `systemd-inhibit`, cannot be kept awake, and its row says so.
 
+## Let heavy runs wait their turn
+
+Your crew's heavy runs, such as installs, builds and test suites, start at once on every computer unless you turn on that computer's **System resource scheduler**.
+Turn it on in Settings → **Devices**, under **While it works** on that computer's row, and its heavy runs wait their turn so it keeps enough processors and memory.
+The task record then shows a run waiting its turn, and it starts by itself once there is room.
+Turning it off while runs wait asks first and says how many start at once.
+Runs already going keep going either way.
+After the update that added it, a computer whose crew had runs waiting or running kept it on; the others start with it off.
+
 ## Disk space on a computer that runs work
 
 Activity warns once when a disk is filling fast enough to run out within two hours or has less than 20 GiB free, even while the crew is idle.
 Your first mate contacts the crewmate whose task is writing the file, or asks you when the crew cannot handle it.
 A warning does not prevent new tasks from starting.
-While the disk holding a task's work has less than 10 GiB free, its computer runs one heavy run at a time on that disk, such as an install, build or check, so a small disk still gets its work done; runs already going keep going.
+While the disk holding a task's work has less than 10 GiB free, a computer whose System resource scheduler is on runs one heavy run at a time on that disk, such as an install, build or check, so a small disk still gets its work done; runs already going keep going.
 The task record shows a run waiting its turn as waiting for disk space, with the free space, and it starts by itself once the run ahead ends or the disk has more.
 If free space drops below 10 GiB on a Mac, Infinitary can pause one task program whose file keeps growing and would fill the disk within 30 minutes.
 Activity and the task record tell you which program paused. Other tasks keep running, and a disk that is low but steady does not pause anything.

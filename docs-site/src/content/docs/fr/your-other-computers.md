@@ -20,8 +20,10 @@ source:
     "2c18959d14c9e39d"
   "#keep-a-computer-awake-while-it-works":
     "b15bd2620c0aef19"
+  "#let-heavy-runs-wait-their-turn":
+    "9871f47ad8555010"
   "#disk-space-on-a-computer-that-runs-work":
-    "4cc1823a0ed39d32"
+    "375441578b5028e3"
   "#move-a-task-to-another-computer":
     "459a5044ad06307a"
   "#files-on-another-computer":
@@ -223,12 +225,21 @@ La ligne de chaque ordinateur dans Réglages → **Appareils** dit ce qu’il fa
 Pour le changer, dites-le à votre second, par exemple « Laisse mon MacBook se mettre en veille après 22 h » ou « Garde le Mac mini éveillé même sur batterie », et gardez-le comme consigne.
 Un ordinateur Linux dont le bureau n’offre aucun moyen d’empêcher la veille, et qui n’a pas `systemd-inhibit`, ne peut pas être gardé éveillé, et sa ligne le dit.
 
+## Laisser les exécutions lourdes attendre leur tour {#let-heavy-runs-wait-their-turn}
+
+Les exécutions lourdes de votre équipage, comme les installations, les compilations et les suites de tests, démarrent aussitôt sur chaque ordinateur, sauf si vous activez le **Planificateur de ressources système** de cet ordinateur.
+Activez-le dans Réglages → **Appareils**, sous **Pendant qu’il travaille** sur la ligne de cet ordinateur, et ses exécutions lourdes attendent leur tour pour qu’il garde assez de processeurs et de mémoire.
+La fiche de la tâche montre alors une exécution qui attend son tour, et elle démarre d’elle-même dès qu’il y a de la place.
+Le désactiver pendant que des exécutions attendent demande d’abord confirmation et indique combien démarrent aussitôt.
+Les exécutions déjà en cours continuent dans les deux cas.
+Après la mise à jour qui l’a ajouté, un ordinateur dont l’équipage avait des exécutions en attente ou en cours l’a gardé activé ; les autres commencent avec lui désactivé.
+
 ## Espace disque sur un ordinateur qui exécute des tâches {#disk-space-on-a-computer-that-runs-work}
 
 L’activité vous avertit une fois si un disque risque d’être plein dans les deux heures ou s’il reste moins de 20 Gio, même lorsque l’équipage ne travaille pas.
 Votre second contacte le membre d’équipage dont la tâche écrit le fichier, ou s’adresse à vous si l’équipage ne peut pas intervenir.
 Un avertissement n’empêche pas le démarrage de nouvelles tâches.
-Tant que le disque qui contient le travail d’une tâche a moins de 10 Gio libres, son ordinateur lance une seule exécution lourde à la fois sur ce disque, comme une installation, une compilation ou une vérification, pour qu’un petit disque fasse quand même son travail ; celles déjà en cours continuent.
+Tant que le disque qui contient le travail d’une tâche a moins de 10 Gio libres, son ordinateur, si son Planificateur de ressources système est activé, lance une seule exécution lourde à la fois sur ce disque, comme une installation, une compilation ou une vérification, pour qu’un petit disque fasse quand même son travail ; celles déjà en cours continuent.
 La fiche de la tâche montre une exécution qui attend son tour comme en attente d’espace disque, avec l’espace libre, et elle démarre d’elle-même dès que l’exécution précédente se termine ou que le disque en a plus.
 S’il reste moins de 10 Gio sur un Mac, Infinitary peut mettre en pause un programme de tâche dont le fichier continue de grossir et remplirait le disque en 30 minutes.
 L’activité et le dossier de la tâche nomment le programme. Les autres tâches continuent, et un espace libre faible mais stable ne déclenche aucune pause.

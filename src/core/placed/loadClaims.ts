@@ -85,6 +85,8 @@ export type LoadClaimHost = {
   rowsFor: (pid: number) => Promise<ProcessReading[] | null>;
   most: () => number | undefined;
   empty: () => LoadDemand | undefined;
+  /** Whether this computer's System resource scheduler is on (`LoadLine` option `scheduler`). */
+  scheduled: () => boolean;
   jobs: () => LoadJobs | undefined;
   keptPlace: (
     taskId: string,
@@ -245,7 +247,8 @@ export class LoadClaims {
     }
     // Again with the group's birth stamp: the move may have been asked during the read.
     if (this.leavesForMove(taskId, row.pid, row.started)) throw this.moveRefusal();
-    const most = this.host.most();
+    // With the scheduler off the line compares nothing, so no declaration is too big for it.
+    const most = this.host.scheduled() ? this.host.most() : undefined;
     if (most !== undefined && demand.memoryBytes > most && !this.host.options.overridden?.(taskId))
       throw new Error(
         `This run declares ${Math.ceil(demand.memoryBytes / MIB)} MiB of memory, more than this computer can ever give one run. Declare at most ${Math.floor(most / MIB)} MiB, ${most === this.host.options.crewCeiling?.() ? "the memory ceiling every task's programs share here" : "its installed memory less the margin"}; nothing started.`,
@@ -372,7 +375,7 @@ export class LoadClaims {
 
   /** A waiting run's answer, with the empty computer's room when its ask is over half of it. */
   private told(answer: LoadClaimAnswer): LoadClaimAnswer {
-    const empty = this.host.empty();
+    const empty = this.host.scheduled() ? this.host.empty() : undefined;
     if (!answer.id || answer.state !== "waiting" || !empty) return answer;
     const large: LoadLarge = {
       ...(answer.demand.cpu > empty.cpu / 2 ? { cpu: round(empty.cpu) } : {}),

@@ -20,8 +20,10 @@ source:
     "2c18959d14c9e39d"
   "#keep-a-computer-awake-while-it-works":
     "b15bd2620c0aef19"
+  "#let-heavy-runs-wait-their-turn":
+    "9871f47ad8555010"
   "#disk-space-on-a-computer-that-runs-work":
-    "4cc1823a0ed39d32"
+    "375441578b5028e3"
   "#move-a-task-to-another-computer":
     "459a5044ad06307a"
   "#files-on-another-computer":
@@ -223,12 +225,21 @@ Die Zeile jedes Computers unter Einstellungen → **Geräte** sagt, was er tut, 
 Um das zu ändern, sag es deinem ersten Offizier, zum Beispiel „Lass mein MacBook nach 22 Uhr schlafen“ oder „Halte den Mac mini auch im Akkubetrieb wach“, und behalte das als Vorgabe.
 Ein Linux-Computer, dessen Desktop keine Möglichkeit bietet, den Ruhezustand aufzuhalten, und der kein `systemd-inhibit` hat, kann nicht wach gehalten werden, und seine Zeile sagt das.
 
+## Aufwendige Läufe warten lassen, bis sie an der Reihe sind {#let-heavy-runs-wait-their-turn}
+
+Die aufwendigen Läufe deiner Crew, etwa Installationen, Builds und Testsuiten, starten auf jedem Computer sofort, außer du schaltest den **Systemressourcen-Planer** dieses Computers ein.
+Schalte ihn unter Einstellungen → **Geräte** ein, unter **Während er arbeitet** in der Zeile dieses Computers, dann warten seine aufwendigen Läufe, bis sie an der Reihe sind, damit er genug Prozessoren und Arbeitsspeicher behält.
+Der Aufgabeneintrag zeigt dann einen Lauf, der auf seine Reihe wartet, und er startet von selbst, sobald Platz ist.
+Wenn du ihn ausschaltest, während Läufe warten, wirst du zuerst gefragt und erfährst, wie viele sofort starten.
+Läufe, die schon laufen, laufen in beiden Fällen weiter.
+Nach dem Update, das ihn eingeführt hat, blieb er auf jedem Computer an, dessen Crew Läufe wartend oder laufend hatte; die anderen beginnen mit ausgeschaltetem Planer.
+
 ## Speicherplatz auf einem Computer, der Aufgaben ausführt {#disk-space-on-a-computer-that-runs-work}
 
 Die Aktivität warnt einmal, wenn ein Datenträger voraussichtlich innerhalb von zwei Stunden voll ist oder weniger als 20 GiB frei hat, auch wenn die Crew gerade nicht arbeitet.
 Dein Erster Offizier wendet sich an das Crewmitglied, dessen Aufgabe die Datei schreibt, oder fragt dich, wenn die Crew nicht helfen kann.
 Eine Warnung verhindert nicht, dass neue Aufgaben starten.
-Solange das Laufwerk mit der Arbeit einer Aufgabe weniger als 10 GiB frei hat, startet ihr Computer auf diesem Laufwerk nur einen rechenintensiven Lauf nach dem anderen, etwa eine Installation, einen Build oder eine Prüfung, damit auch ein kleines Laufwerk seine Arbeit schafft; laufende Läufe laufen weiter.
+Solange das Laufwerk mit der Arbeit einer Aufgabe weniger als 10 GiB frei hat, startet ihr Computer, wenn sein Systemressourcen-Planer an ist, auf diesem Laufwerk nur einen rechenintensiven Lauf nach dem anderen, etwa eine Installation, einen Build oder eine Prüfung, damit auch ein kleines Laufwerk seine Arbeit schafft; laufende Läufe laufen weiter.
 Der Aufgabeneintrag zeigt einen Lauf, der auf seine Reihe wartet, als wartend auf Speicherplatz, mit dem freien Speicher, und er startet von selbst, sobald der Lauf davor endet oder das Laufwerk mehr frei hat.
 Sinkt der freie Speicher auf einem Mac unter 10 GiB, kann Infinitary genau ein Aufgabenprogramm pausieren, dessen Datei weiter wächst und das Laufwerk innerhalb von 30 Minuten füllen würde.
 Aktivität und Aufgabenprotokoll nennen das Programm. Andere Aufgaben laufen weiter, und dauerhaft knapper, aber unveränderter Speicher löst keine Pause aus.

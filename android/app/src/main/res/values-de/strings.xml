@@ -2464,6 +2464,8 @@
     <string name="feedComputerLeft">%1$s hat deine Geräte verlassen.</string>
     <string name="feedComputerOtherFirstMate">%2$s führt jetzt Arbeit für einen anderen ersten Offizier aus. Seine Arbeit an %3$s endet, wenn du ihn %1$s entfernst.</string>
     <string name="feedComputerOutOfReach">%2$s ist außer Reichweite. Der Stand seiner Arbeit an %3$s wird %1$s aktualisiert, sobald er wieder da ist.</string>
+    <string name="feedComputerSchedulerOff">Der Systemressourcen-Planer von %1$s ist aus: Seine aufwendigen Läufe starten sofort.%2$s</string>
+    <string name="feedComputerSchedulerOn">Der Systemressourcen-Planer von %1$s ist an: Seine aufwendigen Läufe warten, bis sie an der Reihe sind.%2$s</string>
     <string name="feedComputerSignedIn">%2$s ist bei %1$s angemeldet.</string>
     <string name="feedComputerWorkOff">%1$s übernimmt keine neue Arbeit.%2$s</string>
     <string name="feedComputerWorkOn">%1$s kann wieder Arbeit übernehmen.%2$s</string>
@@ -6466,6 +6468,16 @@
     <string name="settingsDevicesRuns">Führt %1$s aus</string>
     <string name="settingsDevicesRunsNoProject">Führt noch kein Projekt aus</string>
     <string name="settingsDevicesRunsWhileLoggedIn">führt nur Arbeit aus, solange %1$s angemeldet ist</string>
+    <string name="settingsDevicesScheduler">Systemressourcen-Planer</string>
+    <string name="settingsDevicesSchedulerLine">Die aufwendigen Läufe deiner Crew warten, bis sie an der Reihe sind, damit %1$s genug Prozessoren und Arbeitsspeicher behält.</string>
+    <string name="settingsDevicesSchedulerNamed">Systemressourcen-Planer auf %1$s</string>
+    <string name="settingsDevicesSchedulerOffAsk">Systemressourcen-Planer auf %1$s ausschalten?</string>
+    <string name="settingsDevicesSchedulerOffGoing">Läufe, die schon laufen, laufen weiter.</string>
+    <plurals name="settingsDevicesSchedulerOffWaiting">
+        <item quantity="one">%1$s Lauf, der dort wartet, startet sofort.</item>
+        <item quantity="other">%1$s Läufe, die dort warten, starten sofort.</item>
+    </plurals>
+    <string name="settingsDevicesSchedulerUnreadable">Wie der Systemressourcen-Planer jedes Computers steht, kann gerade nicht gelesen werden, daher hat sich nichts geändert.</string>
     <string name="settingsDevicesSeenNow">gerade eben gesehen</string>
     <string name="settingsDevicesSeenRestarted">nicht angemeldet, seit dieser Computer neu gestartet wurde</string>
     <string name="settingsDevicesSeenSince">außer Reichweite seit</string>
@@ -6594,6 +6606,7 @@
     <string name="settingsDevicesWaysReachedLocal">in diesem Netzwerk erreicht</string>
     <string name="settingsDevicesWaysReachedPrivate">in deinem privaten Netzwerk erreicht</string>
     <string name="settingsDevicesWaysReady">bereit</string>
+    <string name="settingsDevicesWhileItWorks">Während er arbeitet</string>
     <string name="settingsDevicesWindowsFirewallWay">Um sie hereinzulassen, führe dies einmal in PowerShell als Administrator aus:</string>
     <string name="settingsDevicesWorkAppPlace">Seine Arbeit kann nicht starten: Infinitary auf %1$s startet von einem Disk-Image oder aus seinem Download-Ordner. Bewege es dort in den Ordner „Programme“ und öffne es erneut.</string>
     <string name="settingsDevicesWorkBackgroundOff">Seine Arbeit kann nicht starten: Infinitary auf %1$s darf nicht im Hintergrund laufen. Schalte es auf einem Mac dort in Systemeinstellungen › Allgemein › Anmeldeobjekte ein.</string>

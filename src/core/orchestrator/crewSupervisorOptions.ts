@@ -896,6 +896,11 @@ export type CrewSupervisorOptions = {
   load?: {
     forTask: (taskId: string) => import("../placed/loadLine").TaskLoad;
     available: (machine: string) => boolean;
+    /**
+     * Whether that computer's System resource scheduler is on, so its crewmate
+     * reads the words on declaring a heavy run; absent reads on.
+     */
+    scheduled?: (machine: string) => boolean;
   };
   /**
    * The task channel (docs/axi-commands.md): a task granted its browser gets

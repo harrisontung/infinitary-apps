@@ -46,7 +46,12 @@ import { seedQuotaFixture } from "./quotaFixtures";
 import { expandDock, nowRow, recordBar, recordCard } from "./rails";
 import { readSavedData } from "./savedData";
 import { HELD_MOVE_TURN_MARKER, heldMoveTurn } from "./scenarios/heldMoveTurn";
-import { LOAD_RUN_DEMAND, LOAD_RUN_READY, LOAD_RUN_RELEASE } from "./scenarios/loadRun";
+import {
+  homeSchedulerOn,
+  LOAD_RUN_DEMAND,
+  LOAD_RUN_READY,
+  LOAD_RUN_RELEASE,
+} from "./scenarios/loadRun";
 import {
   MOVED_RUN_HOLD,
   MOVED_RUN_MARKER,
@@ -1050,8 +1055,9 @@ const servedWords = (app: LaunchedApp, words: string): number =>
     return results.length === 0 && user.includes(words);
   }).length;
 
-/** The first mate's own memory reading fails until `restore`, so its line keeps runs waiting. */
+/** With its scheduler on, the first mate's own memory reading fails until `restore`, so its line keeps runs waiting. */
 async function failHomeReading(app: LaunchedApp) {
+  await homeSchedulerOn(app.page);
   await app.app.evaluate(() => {
     const kept = globalThis as typeof globalThis & {
       keptMemory?: typeof process.getSystemMemoryInfo;

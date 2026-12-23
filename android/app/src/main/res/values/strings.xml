@@ -2464,6 +2464,8 @@
     <string name="feedComputerLeft">%1$s left.</string>
     <string name="feedComputerOtherFirstMate">%2$s runs work for another first mate now. Its work on %3$s stops when you remove it %1$s.</string>
     <string name="feedComputerOutOfReach">%2$s is out of reach. Its work on %3$s catches up %1$s when it is back.</string>
+    <string name="feedComputerSchedulerOff">%1$s\'s System resource scheduler is off: its heavy runs start at once.%2$s</string>
+    <string name="feedComputerSchedulerOn">%1$s\'s System resource scheduler is on: its heavy runs wait their turn.%2$s</string>
     <string name="feedComputerSignedIn">%2$s is signed in to %1$s.</string>
     <string name="feedComputerWorkOff">%1$s takes no new work.%2$s</string>
     <string name="feedComputerWorkOn">%1$s can take work again.%2$s</string>
@@ -6466,6 +6468,16 @@
     <string name="settingsDevicesRuns">Runs %1$s</string>
     <string name="settingsDevicesRunsNoProject">Runs no project yet</string>
     <string name="settingsDevicesRunsWhileLoggedIn">runs work only, while %1$s is logged in</string>
+    <string name="settingsDevicesScheduler">System resource scheduler</string>
+    <string name="settingsDevicesSchedulerLine">Your crew\'s heavy runs wait their turn so %1$s keeps enough processors and memory.</string>
+    <string name="settingsDevicesSchedulerNamed">System resource scheduler on %1$s</string>
+    <string name="settingsDevicesSchedulerOffAsk">Turn off the System resource scheduler on %1$s?</string>
+    <string name="settingsDevicesSchedulerOffGoing">Runs already going keep going.</string>
+    <plurals name="settingsDevicesSchedulerOffWaiting">
+        <item quantity="one">%1$s run waiting there starts at once.</item>
+        <item quantity="other">%1$s runs waiting there start at once.</item>
+    </plurals>
+    <string name="settingsDevicesSchedulerUnreadable">Where each computer\'s System resource scheduler stands cannot be read right now, so nothing changed.</string>
     <string name="settingsDevicesSeenNow">seen just now</string>
     <string name="settingsDevicesSeenRestarted">not logged in since this computer restarted</string>
     <string name="settingsDevicesSeenSince">out of reach since</string>
@@ -6594,6 +6606,7 @@
     <string name="settingsDevicesWaysReachedLocal">reached on this network</string>
     <string name="settingsDevicesWaysReachedPrivate">reached on your private network</string>
     <string name="settingsDevicesWaysReady">ready</string>
+    <string name="settingsDevicesWhileItWorks">While it works</string>
     <string name="settingsDevicesWindowsFirewallWay">To let them in, run this once in PowerShell as an administrator:</string>
     <string name="settingsDevicesWorkAppPlace">Its work cannot start: Infinitary on %1$s opens from a disk image or its download folder. Move it to Applications there and open it again.</string>
     <string name="settingsDevicesWorkBackgroundOff">Its work cannot start: Infinitary on %1$s is not allowed to run in the background. On a Mac, turn it on there in System Settings › General › Login Items.</string>

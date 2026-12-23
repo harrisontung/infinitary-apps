@@ -352,6 +352,9 @@ export class Computers {
           !stranded,
         ),
         ...awakeOf(this.options.awake?.(device.id)),
+        ...(this.options.scheduler && deviceRunsWork(device.kind)
+          ? { scheduler: this.options.scheduler(device.id) }
+          : {}),
       };
     });
   }

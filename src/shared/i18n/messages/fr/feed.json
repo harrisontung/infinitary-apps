@@ -91,6 +91,8 @@
   "feedComputerLeft": "{name} est parti.",
   "feedComputerOtherFirstMate": "{name} exécute désormais le travail d’un autre second. Son travail sur {projects} s’arrête quand vous le retirez {here}.",
   "feedComputerOutOfReach": "{name} est hors de portée. L’état de son travail sur {projects} sera mis à jour {here} à son retour.",
+  "feedComputerSchedulerOff": "Le Planificateur de ressources système de {name} est désactivé : ses exécutions lourdes démarrent aussitôt.{where}",
+  "feedComputerSchedulerOn": "Le Planificateur de ressources système de {name} est activé : ses exécutions lourdes attendent leur tour.{where}",
   "feedComputerSignedIn": "{who} est connecté à {provider}.",
   "feedComputerWorkOff": "{name} ne prend plus de nouveau travail.{where}",
   "feedComputerWorkOn": "{name} peut de nouveau prendre du travail.{where}",

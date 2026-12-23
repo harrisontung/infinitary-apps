@@ -115,6 +115,7 @@ Particles after a filled value are avoided by word order, or written in the pair
 | harness (what the first mate and crew run in) | 하네스 | The administrator guide's word, as Claude Code and Codex docs say it in Korean. |
 | header (a request header) | 헤더 | In the custom API form and the usage reporting form, where the person types header names, and in Settings → General's organization rows for the crew's browser and the administrator guide. |
 | heartbeat (a computer's periodic report) | 하트비트 | Plain loanword, as monitoring tools say. |
+| heavy run (a build, a test suite or another heavy command a crewmate declares) | 무거운 실행 | As in 무거운 실행 대기열, the heavy-run line. |
 | held (a batch that stopped) | 보류 | 보류됨, 보류 중; 일시 정지 stays for what a person pauses |
 | held button (a card button held for the captain's click) | 클릭을 기다리는 버튼 | A live voice confirms it by voice or leaves it to the click. |
 | hold (on a task) | 보류 | "once its hold ends" is 보류가 풀리면 |
@@ -243,6 +244,7 @@ Particles after a filled value are avoided by word order, or written in the pair
 | stop | 중지 | Media playback "Stop" is 정지 |
 | story (a change's) | 스토리 | |
 | subscription | 구독 | |
+| System resource scheduler (a computer's switch; heavy runs wait their turn) | 시스템 리소스 스케줄러 | The per-computer switch under 작업 중. |
 | tablet | 태블릿 | An iPad or an Android tablet. |
 | tag (a name a project gives one commit, such as v1.2.0) | 태그 | Git's word, as Korean developer tools say it; the sentence names commits or patterns, which keeps it apart from a task's tag. |
 | tag (a project's name for a kind of task) | 태그 | The app's own word and the usual Korean software loanword, never 라벨; no plural form. "Tag a task" is 작업에 태그를 붙이다, taking one off is 태그를 떼다, "By tag" is 태그별. |

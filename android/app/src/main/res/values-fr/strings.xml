@@ -2554,6 +2554,8 @@
     <string name="feedComputerLeft">%1$s est parti.</string>
     <string name="feedComputerOtherFirstMate">%2$s exécute désormais le travail d’un autre second. Son travail sur %3$s s’arrête quand vous le retirez %1$s.</string>
     <string name="feedComputerOutOfReach">%2$s est hors de portée. L’état de son travail sur %3$s sera mis à jour %1$s à son retour.</string>
+    <string name="feedComputerSchedulerOff">Le Planificateur de ressources système de %1$s est désactivé : ses exécutions lourdes démarrent aussitôt.%2$s</string>
+    <string name="feedComputerSchedulerOn">Le Planificateur de ressources système de %1$s est activé : ses exécutions lourdes attendent leur tour.%2$s</string>
     <string name="feedComputerSignedIn">%2$s est connecté à %1$s.</string>
     <string name="feedComputerWorkOff">%1$s ne prend plus de nouveau travail.%2$s</string>
     <string name="feedComputerWorkOn">%1$s peut de nouveau prendre du travail.%2$s</string>
@@ -6685,6 +6687,17 @@
     <string name="settingsDevicesRuns">Exécute %1$s</string>
     <string name="settingsDevicesRunsNoProject">N’exécute encore aucun projet</string>
     <string name="settingsDevicesRunsWhileLoggedIn">exécute seulement du travail, tant que %1$s a une session ouverte</string>
+    <string name="settingsDevicesScheduler">Planificateur de ressources système</string>
+    <string name="settingsDevicesSchedulerLine">Les exécutions lourdes de votre équipage attendent leur tour pour que %1$s garde assez de processeurs et de mémoire.</string>
+    <string name="settingsDevicesSchedulerNamed">Planificateur de ressources système sur %1$s</string>
+    <string name="settingsDevicesSchedulerOffAsk">Désactiver le Planificateur de ressources système sur %1$s ?</string>
+    <string name="settingsDevicesSchedulerOffGoing">Les exécutions déjà en cours continuent.</string>
+    <plurals name="settingsDevicesSchedulerOffWaiting">
+        <item quantity="one">%1$s exécution en attente là-bas démarre aussitôt.</item>
+        <item quantity="many">%1$s exécutions en attente là-bas démarrent aussitôt.</item>
+        <item quantity="other">%1$s exécutions en attente là-bas démarrent aussitôt.</item>
+    </plurals>
+    <string name="settingsDevicesSchedulerUnreadable">L’état du Planificateur de ressources système de chaque ordinateur ne peut pas être lu pour l’instant, donc rien n’a changé.</string>
     <string name="settingsDevicesSeenNow">vu à l’instant</string>
     <string name="settingsDevicesSeenRestarted">aucune session ouverte depuis le redémarrage de cet ordinateur</string>
     <string name="settingsDevicesSeenSince">hors de portée depuis</string>
@@ -6817,6 +6830,7 @@
     <string name="settingsDevicesWaysReachedLocal">joint sur ce réseau</string>
     <string name="settingsDevicesWaysReachedPrivate">joint sur votre réseau privé</string>
     <string name="settingsDevicesWaysReady">prêt</string>
+    <string name="settingsDevicesWhileItWorks">Pendant qu’il travaille</string>
     <string name="settingsDevicesWindowsFirewallWay">Pour les laisser entrer, exécutez ceci une fois dans PowerShell en tant qu’administrateur :</string>
     <string name="settingsDevicesWorkAppPlace">Son travail ne peut pas démarrer : Infinitary sur %1$s s’ouvre depuis une image disque ou son dossier de téléchargement. Placez-le là-bas dans Applications et rouvrez-le.</string>
     <string name="settingsDevicesWorkBackgroundOff">Son travail ne peut pas démarrer : Infinitary sur %1$s n’est pas autorisé à fonctionner en arrière-plan. Sur un Mac, activez-le là-bas dans Réglages Système › Général › Ouverture.</string>

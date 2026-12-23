@@ -120,6 +120,7 @@ Counts take a measure word after the number (3 个部分, 2 条消息, 1 张卡�
 | harness (what the first mate and crew run in) | 运行环境 | Infinitary itself, as against the programs it runs models through. |
 | header (an extra request header) | 请求头 | Short form of 请求标头, as Chinese developer docs say it. |
 | heartbeat (the metric a computer sends its collector) | 心跳 | The same word as the Heartbeat runbook. |
+| heavy run (a build, a test suite or another heavy command a crewmate declares) | 繁重运行 | As in 繁重运行的排队, the heavy-run line. |
 | held (a batch that stopped) | 暂缓 | The same word as a merge a rule holds (暂缓了它); 暂停 stays for what a person pauses. |
 | held button (a card button held for the captain's click) | 等待你点击的按钮 | A live voice confirms it by voice or leaves it to the click. |
 | hold (on a task) | 暂缓 | 暂缓结束 for a hold ending. |
@@ -245,6 +246,7 @@ Counts take a measure word after the number (3 个部分, 2 条消息, 1 张卡�
 | stop | 停止 | |
 | story (a change's) | 改动说明 | |
 | subscription | 订阅 | |
+| System resource scheduler (a computer's switch; heavy runs wait their turn) | 系统资源调度器 | The per-computer switch under 工作时; 调度器 is the usual word for a scheduler. |
 | tablet | 平板电脑 | An iPad or an Android tablet. |
 | tag (a name a project gives one commit, such as v1.2.0) | 标签 | Git's word in GitHub's Simplified Chinese; the sentence names a pattern or the work it holds, which keeps it apart from a task's tag. |
 | tag (a project's name for a kind of task) | 标签 | The app's own word in Settings → Projects and in Tasks, and GitHub's Simplified Chinese word for a label; counted with 个. A tab is written 标签页 to keep the two apart. |

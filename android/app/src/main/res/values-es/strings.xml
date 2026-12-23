@@ -2554,6 +2554,8 @@
     <string name="feedComputerLeft">%1$s salió.</string>
     <string name="feedComputerOtherFirstMate">%2$s ahora ejecuta trabajo para otro primer oficial. Su trabajo en %3$s se detiene cuando lo quites %1$s.</string>
     <string name="feedComputerOutOfReach">%2$s está fuera de alcance. Su trabajo en %3$s se pone al día %1$s cuando vuelva.</string>
+    <string name="feedComputerSchedulerOff">El Programador de recursos del sistema de %1$s está desactivado: sus ejecuciones pesadas empiezan de inmediato.%2$s</string>
+    <string name="feedComputerSchedulerOn">El Programador de recursos del sistema de %1$s está activado: sus ejecuciones pesadas esperan su turno.%2$s</string>
     <string name="feedComputerSignedIn">%2$s tiene la sesión iniciada en %1$s.</string>
     <string name="feedComputerWorkOff">%1$s no acepta trabajo nuevo.%2$s</string>
     <string name="feedComputerWorkOn">%1$s puede volver a aceptar trabajo.%2$s</string>
@@ -6685,6 +6687,17 @@
     <string name="settingsDevicesRuns">Ejecuta %1$s</string>
     <string name="settingsDevicesRunsNoProject">Todavía no ejecuta ningún proyecto</string>
     <string name="settingsDevicesRunsWhileLoggedIn">solo ejecuta trabajo, mientras %1$s tenga la sesión iniciada</string>
+    <string name="settingsDevicesScheduler">Programador de recursos del sistema</string>
+    <string name="settingsDevicesSchedulerLine">Las ejecuciones pesadas de tu tripulación esperan su turno para que %1$s conserve suficientes procesadores y memoria.</string>
+    <string name="settingsDevicesSchedulerNamed">Programador de recursos del sistema en %1$s</string>
+    <string name="settingsDevicesSchedulerOffAsk">¿Desactivar el Programador de recursos del sistema en %1$s?</string>
+    <string name="settingsDevicesSchedulerOffGoing">Las ejecuciones que ya están en marcha siguen en marcha.</string>
+    <plurals name="settingsDevicesSchedulerOffWaiting">
+        <item quantity="one">%1$s ejecución en espera allí empieza de inmediato.</item>
+        <item quantity="many">%1$s de ejecuciones en espera allí empiezan de inmediato.</item>
+        <item quantity="other">%1$s ejecuciones en espera allí empiezan de inmediato.</item>
+    </plurals>
+    <string name="settingsDevicesSchedulerUnreadable">Ahora no se puede leer cómo está el Programador de recursos del sistema de cada computadora, así que no cambió nada.</string>
     <string name="settingsDevicesSeenNow">visto hace un momento</string>
     <string name="settingsDevicesSeenRestarted">sin sesión iniciada desde que esta computadora se reinició</string>
     <string name="settingsDevicesSeenSince">fuera de alcance desde</string>
@@ -6817,6 +6830,7 @@
     <string name="settingsDevicesWaysReachedLocal">se conecta por esta red</string>
     <string name="settingsDevicesWaysReachedPrivate">se conecta por tu red privada</string>
     <string name="settingsDevicesWaysReady">disponible</string>
+    <string name="settingsDevicesWhileItWorks">Mientras trabaja</string>
     <string name="settingsDevicesWindowsFirewallWay">Para dejarlos entrar, ejecuta esto una vez en PowerShell como administrador:</string>
     <string name="settingsDevicesWorkAppPlace">Su trabajo no puede empezar: Infinitary en %1$s se abre desde una imagen de disco o desde su carpeta de descargas. Muévelo allí a Aplicaciones y vuelve a abrirlo.</string>
     <string name="settingsDevicesWorkBackgroundOff">Su trabajo no puede empezar: Infinitary en %1$s no tiene permiso para funcionar en segundo plano. En una Mac, actívalo allí en Configuración del Sistema › General › Ítems de inicio.</string>

@@ -3945,6 +3945,24 @@
       <string>Sus %1$ld tareas en %2$@ se detienen. Después, Infinitary quita lo que configuró allí, junto con sus inicios de sesión.</string>
     </dict>
   </dict>
+  <key>settingsDevicesSchedulerOffWaiting</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld ejecución en espera allí empieza de inmediato.</string>
+      <key>many</key>
+      <string>%1$ld de ejecuciones en espera allí empiezan de inmediato.</string>
+      <key>other</key>
+      <string>%1$ld ejecuciones en espera allí empiezan de inmediato.</string>
+    </dict>
+  </dict>
   <key>settingsDevicesStandbyCatchingUp</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

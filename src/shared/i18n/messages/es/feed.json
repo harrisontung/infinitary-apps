@@ -91,6 +91,8 @@
   "feedComputerLeft": "{name} salió.",
   "feedComputerOtherFirstMate": "{name} ahora ejecuta trabajo para otro primer oficial. Su trabajo en {projects} se detiene cuando lo quites {here}.",
   "feedComputerOutOfReach": "{name} está fuera de alcance. Su trabajo en {projects} se pone al día {here} cuando vuelva.",
+  "feedComputerSchedulerOff": "El Programador de recursos del sistema de {name} está desactivado: sus ejecuciones pesadas empiezan de inmediato.{where}",
+  "feedComputerSchedulerOn": "El Programador de recursos del sistema de {name} está activado: sus ejecuciones pesadas esperan su turno.{where}",
   "feedComputerSignedIn": "{who} tiene la sesión iniciada en {provider}.",
   "feedComputerWorkOff": "{name} no acepta trabajo nuevo.{where}",
   "feedComputerWorkOn": "{name} puede volver a aceptar trabajo.{where}",

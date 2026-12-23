@@ -29,6 +29,7 @@ import {
   INTEGRATION_RUNS_AT,
   INTEGRATION_USE_ON,
   INTEGRATION_USE_ON_FIELDS,
+  LOAD_SCHEDULER,
   MCP_COMMAND_EDIT,
   MCP_OWN_APP_TOKEN_HOST,
   OWN_COLOR_THEMES,
@@ -153,6 +154,8 @@ export function unreadLook(hello: ViewHello): string[] {
     ...(listsChange(hello.changes, COMPUTER_RESTARTING) ? [] : ["restarting"]),
     // A computer's awake line, which an older view's strict device list and own names cannot read.
     ...(listsChange(hello.changes, COMPUTER_AWAKE) ? [] : ["awake"]),
+    // A computer's scheduler switch, which an older view's strict device list and own names cannot read.
+    ...(listsChange(hello.changes, LOAD_SCHEDULER) ? [] : ["scheduler"]),
     // A work service that could not join its home, which an older view's strict device list cannot read.
     ...(listsChange(hello.changes, WORK_JOINS_HOME) ? [] : ["joinFailed"]),
     // A device's own name under the one the person chose, which an older view's strict device list cannot read.

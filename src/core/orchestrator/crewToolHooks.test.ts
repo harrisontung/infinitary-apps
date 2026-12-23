@@ -5,6 +5,8 @@
  * Each case drives a real CrewSupervisor through the crew harness
  * (tests/helpers/crewHarness.ts) and reads what it answers, the cards and the record.
  */
+
+import { join } from "node:path";
 import type { Card } from "@shared/cards";
 import { forgeRefusedText, forgeSignInTitle, LOCAL_PROJECTS_UNAFFECTED } from "@shared/forges";
 import { fixedHoldWords } from "@shared/holds";
@@ -19,8 +21,12 @@ import {
   setup,
   tick,
 } from "../../../tests/helpers/crewHarness";
+import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { backgroundJobReceipt } from "../pi/bashWords";
+import { LoadLine } from "../placed/loadLine";
 import { UsageStore } from "../storage/usageStore";
 import { seedTask } from "../tasks/seedTask";
+import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
 import { QUEUED_GUIDANCE_LINE } from "./crewTurns";
 
 fakeCrewTimersEachTest();
@@ -203,6 +209,57 @@ describe("the sign-in where a project lives", () => {
     expect(tasks.get(taskId)?.delivery?.ciRepair?.rerun).toEqual({ ...rerun, runId: 40862271620 });
     expect(await spec?.onCheckChange?.({ pull: 4 })).toContain("ships no change");
     expect(checkChange).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * The captain's ask (INF-16387's approved plan, part scheduler-switch): with a computer's
+ * System resource scheduler off, its crewmate keeps the load command for cancel, so its
+ * background jobs' receipts still name how to stop them, and reads none of the line's words.
+ */
+describe("the load command while a computer's System resource scheduler is off", () => {
+  it.each([
+    { scheduler: "off", on: false },
+    { scheduler: "on", on: true },
+  ])("grants the load command with the scheduler $scheduler", async ({ on }) => {
+    const folder = scratchDir("hooks-scheduler-");
+    const line = new LoadLine({
+      stateFile: join(folder, "holds.json"),
+      processes: async () => [],
+      groupExists: () => false,
+    });
+    try {
+      const granted: Parameters<NonNullable<CrewSupervisorOptions["taskCommands"]>["grant"]>[1][] =
+        [];
+      const { supervisor, specs } = setup(fakeCrewmate(), {
+        load: {
+          forTask: (taskId) => line.forTask(taskId),
+          available: () => true,
+          scheduled: () => on,
+        },
+        taskCommands: {
+          grant: (taskId, tools) => {
+            granted.push(tools);
+            return {
+              env: { INFINITARY_AXI_KEY: `/channel/${taskId}.key` },
+              path: ["/app/axi-bin"],
+            };
+          },
+        },
+      });
+      await supervisor.intake.commission({ title: "Build it", intent: intentOf("build it") });
+      await tick();
+      const spec = specs[0];
+      expect(spec?.load).toBe(true);
+      expect(spec?.schedulerOff).toBe(on ? undefined : true);
+      expect(granted.at(-1)?.load).toBeDefined();
+      // The bash tool takes this flag as its receipt's `stoppable` (`createEventBashTool`).
+      expect(backgroundJobReceipt("30d411a0", undefined, spec?.load)).toBe(
+        "Still running as background job 30d411a0; you will receive the result when it exits. To stop it early, run `infinitary-load-axi cancel 30d411a0`.",
+      );
+    } finally {
+      line.dispose();
+    }
   });
 });
 

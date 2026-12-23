@@ -3069,6 +3069,20 @@
       <string>%2$@ の%1$ld件のタスクが停止します。そのあと Infinitary が、そちらで準備したものをサインインとともに削除します。</string>
     </dict>
   </dict>
+  <key>settingsDevicesSchedulerOffWaiting</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>そこで待っている%1$ld件の実行がすぐに始まります。</string>
+    </dict>
+  </dict>
   <key>settingsDevicesStandbyCatchingUp</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

@@ -9,13 +9,23 @@ const SECRETS_USE_START = `Your task can request protected secret access: run \`
  * What a protected run leaves out (docs/secrets.md, "The recipient"), said
  * before the crew writes one: it is not the crewmate's shell, so a task
  * command inside it never reaches its task, and the load line cannot admit it.
+ * Where the computer's System resource scheduler is off the crewmate is never
+ * told to declare runs, so the words name no load wrapper (docs/heavy-runs.md,
+ * "When the scheduler is off").
  */
-// i18n-exempt: served to the asking agent, which reads English
-const SECRETS_USE_RUN = `A protected run starts outside your shell, from private copies with only a few variables, so never put \`infinitary-load-axi\` or another Infinitary command inside it; run a heavy one without the load wrapper. `;
+function secretsUseRun(loadWords: boolean): string {
+  // i18n-exempt: served to the asking agent, which reads English
+  return loadWords
+    ? "A protected run starts outside your shell, from private copies with only a few variables, so never put `infinitary-load-axi` or another Infinitary command inside it; run a heavy one without the load wrapper. "
+    : "A protected run starts outside your shell, from private copies with only a few variables, so never put an Infinitary command inside it. ";
+}
 const SECRETS_USE_END = `A waiting request releases your shell: end the turn, and its result resumes this task through its inbox. After an app restart, read its status before continuing; never repeat an unknown outcome. Listing or naming a reference grants no access, and approval to use a secret authorizes no external action; only the captain's Allow on a use's card also covers the check its request's reason named.`;
 
 /** Served only with the closed command facade, never because a task names a project or secret. */
-export const CREWMATE_SECRETS_LINE = `${SECRETS_USE_START}${SECRETS_USE_RUN}When the work needs a secret the captain has not kept, or one that stopped working, run \`${SECRETS_COMMAND} ask --help\`. ${SECRETS_USE_END}`;
+export function crewmateSecretsLine(loadWords = true): string {
+  return `${SECRETS_USE_START}${secretsUseRun(loadWords)}When the work needs a secret the captain has not kept, or one that stopped working, run \`${SECRETS_COMMAND} ask --help\`. ${SECRETS_USE_END}`;
+}
+export const CREWMATE_SECRETS_LINE = crewmateSecretsLine();
 
 /**
  * Served instead to a task on a computer that runs work whose app takes uses
@@ -23,7 +33,10 @@ export const CREWMATE_SECRETS_LINE = `${SECRETS_USE_START}${SECRETS_USE_RUN}When
  * uses, and no ask to keep a secret, which that computer's command does not
  * offer. One whose app takes asks too reads `CREWMATE_SECRETS_LINE`.
  */
-export const CREWMATE_SECRETS_THERE_LINE = `${SECRETS_USE_START}${SECRETS_USE_RUN}This task runs on another computer, where asking the captain to keep a new secret is not offered: when the work needs one the captain has not kept, name it and its place in your report so the first mate can ask for it. ${SECRETS_USE_END}`;
+export function crewmateSecretsThereLine(loadWords = true): string {
+  return `${SECRETS_USE_START}${secretsUseRun(loadWords)}This task runs on another computer, where asking the captain to keep a new secret is not offered: when the work needs one the captain has not kept, name it and its place in your report so the first mate can ask for it. ${SECRETS_USE_END}`;
+}
+export const CREWMATE_SECRETS_THERE_LINE = crewmateSecretsThereLine();
 
 /**
  * Served instead to a task on another computer, whose command lists the

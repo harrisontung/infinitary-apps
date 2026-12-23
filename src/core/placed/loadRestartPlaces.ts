@@ -56,6 +56,11 @@ export class RestartPlaces {
     if (saved.length) this.save();
   }
 
+  /** Whether any place is kept, as read at this open. */
+  any(): boolean {
+    return this.places.length > 0;
+  }
+
   /**
    * Keeps a place for a hold an app restart ended until a day after this open;
    * a hold already kept is not kept twice.

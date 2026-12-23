@@ -4383,6 +4383,26 @@
       <string>Jego %1$ld zadania (%2$@) zostanie zatrzymane. Infinitary usunie potem to, co tam skonfigurowano, razem z logowaniami.</string>
     </dict>
   </dict>
+  <key>settingsDevicesSchedulerOffWaiting</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld oczekujące tam uruchomienie zacznie się od razu.</string>
+      <key>few</key>
+      <string>%1$ld oczekujące tam uruchomienia zaczną się od razu.</string>
+      <key>many</key>
+      <string>%1$ld oczekujących tam uruchomień zacznie się od razu.</string>
+      <key>other</key>
+      <string>%1$ld oczekującego tam uruchomienia zacznie się od razu.</string>
+    </dict>
+  </dict>
   <key>settingsDevicesStandbyCatchingUp</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

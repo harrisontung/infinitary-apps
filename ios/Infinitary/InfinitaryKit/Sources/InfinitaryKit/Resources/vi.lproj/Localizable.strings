@@ -2101,6 +2101,8 @@
 "feedComputerLeft" = "%1$@ đã rời khỏi.";
 "feedComputerOtherFirstMate" = "%2$@ hiện đang chạy công việc cho một thuyền phó khác. Công việc của nó trên %3$@ sẽ dừng khi bạn gỡ bỏ nó %1$@.";
 "feedComputerOutOfReach" = "%2$@ đang ngoài tầm với. Công việc của nó trên %3$@ sẽ đồng bộ lại %1$@ khi máy tính quay lại.";
+"feedComputerSchedulerOff" = "Bộ điều phối tài nguyên hệ thống của %1$@ đã tắt: các lượt chạy nặng của máy bắt đầu ngay.%2$@";
+"feedComputerSchedulerOn" = "Bộ điều phối tài nguyên hệ thống của %1$@ đã bật: các lượt chạy nặng của máy chờ đến lượt.%2$@";
 "feedComputerSignedIn" = "%2$@ đã đăng nhập vào %1$@.";
 "feedComputerWorkOff" = "%1$@ không nhận công việc mới.%2$@";
 "feedComputerWorkOn" = "%1$@ có thể nhận công việc trở lại.%2$@";
@@ -5587,6 +5589,12 @@
 "settingsDevicesRuns" = "Chạy %1$@";
 "settingsDevicesRunsNoProject" = "Chưa chạy dự án nào";
 "settingsDevicesRunsWhileLoggedIn" = "chỉ chạy công việc khi %1$@ đang đăng nhập";
+"settingsDevicesScheduler" = "Bộ điều phối tài nguyên hệ thống";
+"settingsDevicesSchedulerLine" = "Các lượt chạy nặng của thủy thủ đoàn chờ đến lượt để %1$@ còn đủ bộ xử lý và bộ nhớ.";
+"settingsDevicesSchedulerNamed" = "Bộ điều phối tài nguyên hệ thống trên %1$@";
+"settingsDevicesSchedulerOffAsk" = "Tắt Bộ điều phối tài nguyên hệ thống trên %1$@?";
+"settingsDevicesSchedulerOffGoing" = "Các lượt chạy đang diễn ra vẫn tiếp tục.";
+"settingsDevicesSchedulerUnreadable" = "Hiện không đọc được trạng thái Bộ điều phối tài nguyên hệ thống của mỗi máy tính, nên không có gì thay đổi.";
 "settingsDevicesSeenNow" = "vừa mới thấy";
 "settingsDevicesSeenRestarted" = "chưa đăng nhập kể từ khi máy tính này khởi động lại";
 "settingsDevicesSeenSince" = "ngoài tầm với từ";
@@ -5699,6 +5707,7 @@
 "settingsDevicesWaysReachedLocal" = "đã liên lạc qua mạng này";
 "settingsDevicesWaysReachedPrivate" = "đã liên lạc qua mạng riêng của bạn";
 "settingsDevicesWaysReady" = "sẵn sàng";
+"settingsDevicesWhileItWorks" = "Khi đang làm việc";
 "settingsDevicesWindowsFirewallWay" = "Để cho phép chúng kết nối, hãy chạy lệnh này một lần trong PowerShell với quyền quản trị viên:";
 "settingsDevicesWorkAppPlace" = "Không thể khởi chạy công việc: Infinitary trên %1$@ đang mở từ tệp ảnh đĩa hoặc thư mục tải xuống. Hãy chuyển ứng dụng vào Applications ở đó rồi mở lại.";
 "settingsDevicesWorkBackgroundOff" = "Không thể khởi chạy công việc: Infinitary trên %1$@ chưa được phép chạy nền. Trên máy Mac, hãy bật mục này ở đó trong Cài đặt hệ thống › Cài đặt chung › Mục đăng nhập.";

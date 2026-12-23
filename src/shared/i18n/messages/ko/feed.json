@@ -85,6 +85,8 @@
   "feedComputerLeft": "{name} 컴퓨터가 나갔어요.",
   "feedComputerOtherFirstMate": "{name} 컴퓨터는 이제 다른 일등항해사의 작업을 실행해요. {here} 제거하면 {projects}에서 하던 작업이 멈춰요.",
   "feedComputerOutOfReach": "{name} 컴퓨터와 연락이 닿지 않아요. 다시 돌아오면 {projects}에서 하던 작업의 상황이 {here} 업데이트돼요.",
+  "feedComputerSchedulerOff": "{name} 컴퓨터의 시스템 리소스 스케줄러가 꺼졌어요: 무거운 실행이 바로 시작돼요.{where}",
+  "feedComputerSchedulerOn": "{name} 컴퓨터의 시스템 리소스 스케줄러가 켜졌어요: 무거운 실행이 차례를 기다려요.{where}",
   "feedComputerSignedIn": "{who}: {provider}에 로그인했어요.",
   "feedComputerWorkOff": "{name} 컴퓨터는 새 작업을 맡지 않아요.{where}",
   "feedComputerWorkOn": "{name} 컴퓨터가 다시 작업을 맡을 수 있어요.{where}",

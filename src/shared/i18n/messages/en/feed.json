@@ -88,6 +88,8 @@
   "feedComputerLeft": "{name} left.",
   "feedComputerOtherFirstMate": "{name} runs work for another first mate now. Its work on {projects} stops when you remove it {here}.",
   "feedComputerOutOfReach": "{name} is out of reach. Its work on {projects} catches up {here} when it is back.",
+  "feedComputerSchedulerOff": "{name}'s System resource scheduler is off: its heavy runs start at once.{where}",
+  "feedComputerSchedulerOn": "{name}'s System resource scheduler is on: its heavy runs wait their turn.{where}",
   "feedComputerSignedIn": "{who} is signed in to {provider}.",
   "feedComputerWorkOff": "{name} takes no new work.{where}",
   "feedComputerWorkOn": "{name} can take work again.{where}",

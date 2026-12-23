@@ -88,6 +88,8 @@
   "feedComputerLeft": "{name} hat deine Geräte verlassen.",
   "feedComputerOtherFirstMate": "{name} führt jetzt Arbeit für einen anderen ersten Offizier aus. Seine Arbeit an {projects} endet, wenn du ihn {here} entfernst.",
   "feedComputerOutOfReach": "{name} ist außer Reichweite. Der Stand seiner Arbeit an {projects} wird {here} aktualisiert, sobald er wieder da ist.",
+  "feedComputerSchedulerOff": "Der Systemressourcen-Planer von {name} ist aus: Seine aufwendigen Läufe starten sofort.{where}",
+  "feedComputerSchedulerOn": "Der Systemressourcen-Planer von {name} ist an: Seine aufwendigen Läufe warten, bis sie an der Reihe sind.{where}",
   "feedComputerSignedIn": "{who} ist bei {provider} angemeldet.",
   "feedComputerWorkOff": "{name} übernimmt keine neue Arbeit.{where}",
   "feedComputerWorkOn": "{name} kann wieder Arbeit übernehmen.{where}",

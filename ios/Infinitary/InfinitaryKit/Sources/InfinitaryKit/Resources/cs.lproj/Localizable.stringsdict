@@ -4383,6 +4383,26 @@
       <string>Jeho %1$ld úkolů (%2$@) se zastaví. Aplikace Infinitary pak odstraní vše, co tam nastavila, včetně svých přihlášení.</string>
     </dict>
   </dict>
+  <key>settingsDevicesSchedulerOffWaiting</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld běh, který tam čeká, se spustí hned.</string>
+      <key>few</key>
+      <string>%1$ld běhy, které tam čekají, se spustí hned.</string>
+      <key>many</key>
+      <string>%1$ld běhu, které tam čekají, se spustí hned.</string>
+      <key>other</key>
+      <string>%1$ld běhů, které tam čekají, se spustí hned.</string>
+    </dict>
+  </dict>
   <key>settingsDevicesStandbyCatchingUp</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

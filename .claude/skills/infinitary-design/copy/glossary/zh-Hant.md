@@ -119,6 +119,7 @@ Words the person meets on GitHub follow what Taiwan's developers and Microsoft's
 | harness (what the first mate and crew run in) | 執行環境 | Infinitary itself, as against the programs it runs models through. |
 | header (an extra request header) | 標頭 | Microsoft Taiwan's word. |
 | heartbeat (the metric a computer sends its collector) | 心跳 | The same word as the Heartbeat runbook. |
+| heavy run (a build, a test suite or another heavy command a crewmate declares) | 繁重執行 | As in 繁重執行的排隊, the heavy-run line. |
 | held (a batch that stopped) | 暫緩 | 暫停 stays for what a person pauses. |
 | held button (a card button held for the captain's click) | 等待你點按的按鈕 | A live voice confirms it by voice or leaves it to the click. |
 | hold (on a task) | 暫緩 | 暫緩結束 for a hold ending. |
@@ -252,6 +253,7 @@ Words the person meets on GitHub follow what Taiwan's developers and Microsoft's
 | stop | 停止 | Standard. |
 | story (a change's) | 變更說明 | |
 | subscription | 訂閱方案 | Used on the first-run screen. |
+| System resource scheduler (a computer's switch; heavy runs wait their turn) | 系統資源排程器 | The per-computer switch under 工作時; 排程器 is the Taiwan word for a scheduler. |
 | tab | 分頁 | Taiwan writes 分頁, not 標籤頁. |
 | tablet | 平板電腦 | An iPad or an Android tablet. |
 | tag (a name a project gives one commit, such as v1.2.0) | 標籤 | Git's word in GitHub's Traditional Chinese; the sentence names a pattern or the work it holds, which keeps it apart from a task's tag. |

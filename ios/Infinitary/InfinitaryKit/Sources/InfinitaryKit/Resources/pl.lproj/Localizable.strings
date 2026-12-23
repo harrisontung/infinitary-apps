@@ -2101,6 +2101,8 @@
 "feedComputerLeft" = "Komputera %1$@ nie ma już wśród twoich urządzeń.";
 "feedComputerOtherFirstMate" = "Komputer %2$@ wykonuje teraz pracę dla innego pierwszego oficera. Jego praca (%3$@) zatrzyma się, gdy usuniesz go %1$@.";
 "feedComputerOutOfReach" = "Komputer %2$@ jest poza zasięgiem. Jego praca (%3$@) zaktualizuje się %1$@, gdy wróci.";
+"feedComputerSchedulerOff" = "Planista zasobów systemowych na komputerze %1$@ jest wyłączony: jego ciężkie uruchomienia zaczynają się od razu.%2$@";
+"feedComputerSchedulerOn" = "Planista zasobów systemowych na komputerze %1$@ jest włączony: jego ciężkie uruchomienia czekają na swoją kolej.%2$@";
 "feedComputerSignedIn" = "%2$@: zalogowano do %1$@.";
 "feedComputerWorkOff" = "Komputer %1$@ nie przyjmuje nowej pracy.%2$@";
 "feedComputerWorkOn" = "Komputer %1$@ może znów przyjmować pracę.%2$@";
@@ -5587,6 +5589,12 @@
 "settingsDevicesRuns" = "Obsługuje: %1$@";
 "settingsDevicesRunsNoProject" = "Nie obsługuje jeszcze żadnego projektu";
 "settingsDevicesRunsWhileLoggedIn" = "tylko wykonuje pracę, gdy użytkownik %1$@ jest zalogowany";
+"settingsDevicesScheduler" = "Planista zasobów systemowych";
+"settingsDevicesSchedulerLine" = "Ciężkie uruchomienia twojej załogi czekają na swoją kolej, żeby urządzenie %1$@ miało dość procesorów i pamięci.";
+"settingsDevicesSchedulerNamed" = "Planista zasobów systemowych na urządzeniu %1$@";
+"settingsDevicesSchedulerOffAsk" = "Wyłączyć Planistę zasobów systemowych na urządzeniu %1$@?";
+"settingsDevicesSchedulerOffGoing" = "Uruchomienia, które już trwają, trwają dalej.";
+"settingsDevicesSchedulerUnreadable" = "Nie można teraz odczytać stanu Planisty zasobów systemowych na każdym komputerze, więc nic się nie zmieniło.";
 "settingsDevicesSeenNow" = "widziane przed chwilą";
 "settingsDevicesSeenRestarted" = "bez logowania od ponownego uruchomienia tego komputera";
 "settingsDevicesSeenSince" = "poza zasięgiem od";
@@ -5699,6 +5707,7 @@
 "settingsDevicesWaysReachedLocal" = "połączono w tej sieci";
 "settingsDevicesWaysReachedPrivate" = "połączono w twojej sieci prywatnej";
 "settingsDevicesWaysReady" = "gotowe";
+"settingsDevicesWhileItWorks" = "Gdy pracuje";
 "settingsDevicesWindowsFirewallWay" = "Aby je wpuścić, uruchom to raz w PowerShellu jako administrator:";
 "settingsDevicesWorkAppPlace" = "Jego praca nie może się uruchomić: Infinitary na komputerze %1$@ otwiera się z obrazu dysku lub z folderu pobranych plików. Przenieś tam aplikację do folderu Aplikacje i otwórz ją ponownie.";
 "settingsDevicesWorkBackgroundOff" = "Jego praca nie może się uruchomić: Infinitary na komputerze %1$@ nie ma pozwolenia na działanie w tle. Na Macu włącz je tam w: Ustawienia systemowe › Ogólne › Rzeczy otwierane podczas logowania.";

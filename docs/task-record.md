@@ -226,6 +226,7 @@ Nothing recorded is every moment from created to closed that no other lane cover
 Other lanes may overlap: a review often runs beside the checks.
 Only the newest approval keeps its recorded end, so an older one ends at the merge or the next approval.
 A live heavy run counts only while its task is open, and an ended one counts once the home kept it (`docs/heavy-runs.md`, "A run that ended"); a run on a computer with an older app is never kept, so its stretch reads Nothing recorded.
+A run on a computer whose System resource scheduler is off starts at its first claim, so it reads Checks with no Waiting in line before it (`docs/heavy-runs.md`, "When the scheduler is off").
 The Timeline tab draws it (`docs/task-card-tabs.md`, "The Timeline tab"), and the crew's `tasks` key read carries the same read as `time`; a list read leaves it out.
 
 ### A finished task's time, kept

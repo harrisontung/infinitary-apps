@@ -574,6 +574,7 @@ export async function createServices(
   const {
     work: workDevices,
     loadLine,
+    scheduler: loadScheduler,
     computerResources,
     computerLoads,
     pairing: devices,
@@ -1007,6 +1008,7 @@ export async function createServices(
     feedback: feedbackHost,
     leftBehind,
     loadLine,
+    loadScheduler,
     files,
     availableModels,
     quota,
@@ -1729,6 +1731,7 @@ export async function createServices(
     computerResources,
     computerResourceFeed,
     loadLine,
+    loadScheduler,
     computerLoads,
     automaticPlacement,
     computerDirections,

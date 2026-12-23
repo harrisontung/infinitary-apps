@@ -100,6 +100,8 @@
   "feedComputerLeft": "غادر {name}.",
   "feedComputerOtherFirstMate": "يشغّل {name} الآن عملًا لنائب قبطان آخر. يتوقف عمله في {projects} عند إزالته {here}.",
   "feedComputerOutOfReach": "{name} خارج المتناول. يُحدَّث {here} سجل عمله في {projects} عند عودته.",
+  "feedComputerSchedulerOff": "مجدول موارد النظام على {name} متوقف: تبدأ تشغيلاته الثقيلة فورًا.{where}",
+  "feedComputerSchedulerOn": "مجدول موارد النظام على {name} يعمل: تنتظر تشغيلاته الثقيلة دورها.{where}",
   "feedComputerSignedIn": "{who} مسجّل الدخول إلى {provider}.",
   "feedComputerWorkOff": "لا يأخذ {name} عملًا جديدًا.{where}",
   "feedComputerWorkOn": "يمكن لـ {name} أخذ العمل مجددًا.{where}",

@@ -2374,6 +2374,8 @@
     <string name="feedComputerLeft">%1$s 컴퓨터가 나갔어요.</string>
     <string name="feedComputerOtherFirstMate">%2$s 컴퓨터는 이제 다른 일등항해사의 작업을 실행해요. %1$s 제거하면 %3$s에서 하던 작업이 멈춰요.</string>
     <string name="feedComputerOutOfReach">%2$s 컴퓨터와 연락이 닿지 않아요. 다시 돌아오면 %3$s에서 하던 작업의 상황이 %1$s 업데이트돼요.</string>
+    <string name="feedComputerSchedulerOff">%1$s 컴퓨터의 시스템 리소스 스케줄러가 꺼졌어요: 무거운 실행이 바로 시작돼요.%2$s</string>
+    <string name="feedComputerSchedulerOn">%1$s 컴퓨터의 시스템 리소스 스케줄러가 켜졌어요: 무거운 실행이 차례를 기다려요.%2$s</string>
     <string name="feedComputerSignedIn">%2$s: %1$s에 로그인했어요.</string>
     <string name="feedComputerWorkOff">%1$s 컴퓨터는 새 작업을 맡지 않아요.%2$s</string>
     <string name="feedComputerWorkOn">%1$s 컴퓨터가 다시 작업을 맡을 수 있어요.%2$s</string>
@@ -6247,6 +6249,15 @@
     <string name="settingsDevicesRuns">%1$s 실행</string>
     <string name="settingsDevicesRunsNoProject">아직 실행하는 프로젝트 없음</string>
     <string name="settingsDevicesRunsWhileLoggedIn">%1$s이(가) 로그인한 동안 작업만 실행</string>
+    <string name="settingsDevicesScheduler">시스템 리소스 스케줄러</string>
+    <string name="settingsDevicesSchedulerLine">선원들의 무거운 실행이 차례를 기다려서 %1$s 컴퓨터에 프로세서와 메모리가 충분히 남아요.</string>
+    <string name="settingsDevicesSchedulerNamed">%1$s 컴퓨터의 시스템 리소스 스케줄러</string>
+    <string name="settingsDevicesSchedulerOffAsk">%1$s 컴퓨터의 시스템 리소스 스케줄러를 끌까요?</string>
+    <string name="settingsDevicesSchedulerOffGoing">이미 진행 중인 실행은 계속 진행돼요.</string>
+    <plurals name="settingsDevicesSchedulerOffWaiting">
+        <item quantity="other">그곳에서 기다리던 실행 %1$s개가 바로 시작돼요.</item>
+    </plurals>
+    <string name="settingsDevicesSchedulerUnreadable">지금은 각 컴퓨터의 시스템 리소스 스케줄러 상태를 읽을 수 없어 아무것도 바뀌지 않았어요.</string>
     <string name="settingsDevicesSeenNow">방금 확인됨</string>
     <string name="settingsDevicesSeenRestarted">이 컴퓨터가 다시 시작된 뒤로 로그인하지 않음</string>
     <string name="settingsDevicesSeenSince">연락 닿지 않음 · 마지막 연결</string>
@@ -6371,6 +6382,7 @@
     <string name="settingsDevicesWaysReachedLocal">이 네트워크에서 연결됨</string>
     <string name="settingsDevicesWaysReachedPrivate">개인 네트워크에서 연결됨</string>
     <string name="settingsDevicesWaysReady">준비됨</string>
+    <string name="settingsDevicesWhileItWorks">작업 중</string>
     <string name="settingsDevicesWindowsFirewallWay">허용하려면 관리자 권한으로 PowerShell에서 이것을 한 번 실행하세요:</string>
     <string name="settingsDevicesWorkAppPlace">작업을 시작할 수 없어요. %1$s의 Infinitary가 디스크 이미지나 다운로드 폴더에서 열려 있어요. 그쪽에서 응용 프로그램 폴더로 옮기고 다시 여세요.</string>
     <string name="settingsDevicesWorkBackgroundOff">작업을 시작할 수 없어요. %1$s의 Infinitary가 백그라운드에서 실행되도록 허용되지 않았어요. Mac에서는 그쪽의 시스템 설정 › 일반 › 로그인 항목에서 켜세요.</string>

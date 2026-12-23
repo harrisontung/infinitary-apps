@@ -33,6 +33,8 @@ export type ComputersOptions = Pick<RestartHost, "restartOverSsh" | "onNote"> & 
   stopTasks: (deviceId: string) => Promise<void>;
   /** Whether a computer stays awake while it works, its row's line (`startHomeAwake`). */
   awake?: (deviceId: string) => AwakeLine | undefined;
+  /** Whether a computer's System resource scheduler is on, its row's switch (`SchedulerSwitches`). */
+  scheduler?: (deviceId: string) => boolean;
   /**
    * A task whose computer moved repoints, with its unstarted descendants
    * (`TaskPlacement.runsOnChanged`), as one whose computer was forgotten does.

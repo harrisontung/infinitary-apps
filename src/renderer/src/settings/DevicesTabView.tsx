@@ -47,8 +47,9 @@ import { TakeoverAddresses } from "./TakeoverAddresses";
 import "./devices.css";
 import { AddedAddresses } from "./AddedAddresses";
 import type { DevicesTabViewProps } from "./devicesState";
-import { awakeWords, thisFacts, useOwnComputerNames } from "./ownComputerNames";
+import { thisFacts, useOwnComputerNames } from "./ownComputerNames";
 import { SECTION_GAP, SectionLabel, SettingError } from "./settingRows";
+import { WhileItWorks } from "./WhileItWorks";
 
 /**
  * Settings -> Devices as drawn from its props (design skill
@@ -212,6 +213,15 @@ export function DevicesTabView(
       onReady: () => ask(setStandbyAsking)(device.id),
     };
   };
+  const ownWhile = (
+    <WhileItWorks
+      computerId={null}
+      label={ownNames ? (ownNames.chosen ?? ownNames.name) : home}
+      awake={ownNames?.awake}
+      scheduler={ownNames?.scheduler}
+      onChanged={readOwnNames}
+    />
+  );
   const ownRow =
     renaming === THIS_ROW && ownNames ? (
       <RenameQuestion
@@ -230,15 +240,6 @@ export function DevicesTabView(
           <span className="fm-devices-name">{home}</span>
           <span className="fm-devices-detail">{thisFacts(fromAView, ownNames)}</span>
           <DirectedLine directions={props.directions} computerId={null} />
-          {ownNames?.awake && (
-            <span
-              className="fm-devices-summary"
-              data-device-awake=""
-              title={ownNames.awake.direction}
-            >
-              {awakeWords(ownNames.awake)}
-            </span>
-          )}
         </span>
         {ownNames && (
           <RowMenu
@@ -272,6 +273,7 @@ export function DevicesTabView(
         )}
         <div className="fm-devices-box" data-devices-list="">
           {ownRow}
+          {renaming !== THIS_ROW && ownWhile}
           {devices.map((device) => (
             <div className="fm-devices-row" data-device-row={device.id} key={device.id}>
               <span className="fm-devices-dot" />
@@ -390,6 +392,7 @@ export function DevicesTabView(
                   homeLabel={home}
                 />
               )}
+              {renaming !== THIS_ROW && ownWhile}
               <WaysSection {...props} />
               {firewall && !panelForAnotherComputer(props.panel) && (
                 <FirewallLine firewall={firewall} under="address" />

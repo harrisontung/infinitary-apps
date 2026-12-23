@@ -91,6 +91,8 @@
   "feedComputerLeft": "{name} saiu.",
   "feedComputerOtherFirstMate": "{name} agora roda trabalho para outro imediato. O trabalho dele em {projects} para quando você o remover {here}.",
   "feedComputerOutOfReach": "{name} está fora de alcance. O que ele fez em {projects} se atualiza {here} quando ele voltar.",
+  "feedComputerSchedulerOff": "O Agendador de recursos do sistema de {name} está desativado: as execuções pesadas dele começam na hora.{where}",
+  "feedComputerSchedulerOn": "O Agendador de recursos do sistema de {name} está ativado: as execuções pesadas dele esperam a vez delas.{where}",
   "feedComputerSignedIn": "{who} fez login em {provider}.",
   "feedComputerWorkOff": "{name} não aceita trabalho novo.{where}",
   "feedComputerWorkOn": "{name} pode aceitar trabalho de novo.{where}",

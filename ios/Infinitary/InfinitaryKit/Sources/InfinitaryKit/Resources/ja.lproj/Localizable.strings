@@ -2101,6 +2101,8 @@
 "feedComputerLeft" = "%1$@ が離脱しました。";
 "feedComputerOtherFirstMate" = "%2$@ は現在、別の一等航海士の作業を実行しています。%3$@ での作業は%1$@削除すると停止します。";
 "feedComputerOutOfReach" = "%2$@ と連絡がつきません。戻ってきたら、%3$@ での作業の状況が%1$@更新されます。";
+"feedComputerSchedulerOff" = "%1$@ のシステムリソーススケジューラーがオフになりました：重い実行はすぐに始まります。%2$@";
+"feedComputerSchedulerOn" = "%1$@ のシステムリソーススケジューラーがオンになりました：重い実行は順番を待ちます。%2$@";
 "feedComputerSignedIn" = "%2$@ は %1$@ にサインインしています。";
 "feedComputerWorkOff" = "%1$@ は新しい作業を引き受けません。%2$@";
 "feedComputerWorkOn" = "%1$@ が再び作業を引き受けられるようになりました。%2$@";
@@ -5587,6 +5589,12 @@
 "settingsDevicesRuns" = "%1$@ を実行";
 "settingsDevicesRunsNoProject" = "まだプロジェクトを実行していません";
 "settingsDevicesRunsWhileLoggedIn" = "%1$@ がログインしている間、作業だけを実行";
+"settingsDevicesScheduler" = "システムリソーススケジューラー";
+"settingsDevicesSchedulerLine" = "乗組員の重い実行は順番を待つため、%1$@ には十分なプロセッサとメモリが残ります。";
+"settingsDevicesSchedulerNamed" = "%1$@ のシステムリソーススケジューラー";
+"settingsDevicesSchedulerOffAsk" = "%1$@ のシステムリソーススケジューラーをオフにしますか？";
+"settingsDevicesSchedulerOffGoing" = "すでに進行中の実行はそのまま続きます。";
+"settingsDevicesSchedulerUnreadable" = "各コンピューターのシステムリソーススケジューラーの状態を今は読み取れないため、何も変更されていません。";
 "settingsDevicesSeenNow" = "たった今確認";
 "settingsDevicesSeenRestarted" = "このコンピューターの再起動後、まだログインしていません";
 "settingsDevicesSeenSince" = "連絡がつかなくなった時刻";
@@ -5699,6 +5707,7 @@
 "settingsDevicesWaysReachedLocal" = "このネットワークで接続";
 "settingsDevicesWaysReachedPrivate" = "プライベートネットワークで接続";
 "settingsDevicesWaysReady" = "準備完了";
+"settingsDevicesWhileItWorks" = "作業中";
 "settingsDevicesWindowsFirewallWay" = "許可するには、管理者として PowerShell でこれを一度実行してください:";
 "settingsDevicesWorkAppPlace" = "作業を開始できません。%1$@ の Infinitary がディスクイメージまたはダウンロードフォルダーから開かれています。そちらでアプリケーションフォルダーに移動し、もう一度開いてください。";
 "settingsDevicesWorkBackgroundOff" = "作業を開始できません。%1$@ の Infinitary はバックグラウンドでの実行を許可されていません。Mac では、そちらの システム設定 › 一般 › ログイン項目 でオンにしてください。";

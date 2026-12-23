@@ -51,6 +51,7 @@ import {
   setUpHereSchema,
   setUpReadsSchema,
 } from "../joinByAddress";
+import { schedulerAnswerSchema } from "../loadScheduler";
 import { managedPolicySchema } from "../managedPolicy";
 import { nearbyMacsViewSchema } from "../nearbyMacs";
 import { phonePushAnswerSchema, phonePushRegistrationSchema } from "../phonePush";
@@ -357,6 +358,17 @@ export const deviceChannels = {
     reach: "views",
     request: z.tuple([z.string().min(1).max(64), deviceAbilitySchema, z.boolean()]),
     response: abilityAnswerSchema,
+  },
+  // The captain turning a computer's System resource scheduler on or off
+  // (docs/heavy-runs.md, "When the scheduler is off"): null is the first mate's
+  // own computer. Off while runs wait is refused, naming how many, until the
+  // third argument says to start them.
+  "inf:devices:set-scheduler": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([z.string().min(1).max(64).nullable(), z.boolean(), z.boolean().optional()]),
+    response: schedulerAnswerSchema,
   },
   // This computer's own name and the one chosen for it, which its row in
   // Settings -> Devices renames (docs/devices.md, "A name the person chooses").

@@ -2101,6 +2101,8 @@
 "feedComputerLeft" = "%1$@ left.";
 "feedComputerOtherFirstMate" = "%2$@ runs work for another first mate now. Its work on %3$@ stops when you remove it %1$@.";
 "feedComputerOutOfReach" = "%2$@ is out of reach. Its work on %3$@ catches up %1$@ when it is back.";
+"feedComputerSchedulerOff" = "%1$@'s System resource scheduler is off: its heavy runs start at once.%2$@";
+"feedComputerSchedulerOn" = "%1$@'s System resource scheduler is on: its heavy runs wait their turn.%2$@";
 "feedComputerSignedIn" = "%2$@ is signed in to %1$@.";
 "feedComputerWorkOff" = "%1$@ takes no new work.%2$@";
 "feedComputerWorkOn" = "%1$@ can take work again.%2$@";
@@ -5587,6 +5589,12 @@
 "settingsDevicesRuns" = "Runs %1$@";
 "settingsDevicesRunsNoProject" = "Runs no project yet";
 "settingsDevicesRunsWhileLoggedIn" = "runs work only, while %1$@ is logged in";
+"settingsDevicesScheduler" = "System resource scheduler";
+"settingsDevicesSchedulerLine" = "Your crew's heavy runs wait their turn so %1$@ keeps enough processors and memory.";
+"settingsDevicesSchedulerNamed" = "System resource scheduler on %1$@";
+"settingsDevicesSchedulerOffAsk" = "Turn off the System resource scheduler on %1$@?";
+"settingsDevicesSchedulerOffGoing" = "Runs already going keep going.";
+"settingsDevicesSchedulerUnreadable" = "Where each computer's System resource scheduler stands cannot be read right now, so nothing changed.";
 "settingsDevicesSeenNow" = "seen just now";
 "settingsDevicesSeenRestarted" = "not logged in since this computer restarted";
 "settingsDevicesSeenSince" = "out of reach since";
@@ -5699,6 +5707,7 @@
 "settingsDevicesWaysReachedLocal" = "reached on this network";
 "settingsDevicesWaysReachedPrivate" = "reached on your private network";
 "settingsDevicesWaysReady" = "ready";
+"settingsDevicesWhileItWorks" = "While it works";
 "settingsDevicesWindowsFirewallWay" = "To let them in, run this once in PowerShell as an administrator:";
 "settingsDevicesWorkAppPlace" = "Its work cannot start: Infinitary on %1$@ opens from a disk image or its download folder. Move it to Applications there and open it again.";
 "settingsDevicesWorkBackgroundOff" = "Its work cannot start: Infinitary on %1$@ is not allowed to run in the background. On a Mac, turn it on there in System Settings › General › Login Items.";

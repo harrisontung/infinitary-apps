@@ -415,6 +415,8 @@ export type SetupExtras = {
   browsers?: CrewSupervisorOptions["browsers"];
   /** The task channel; a stand-in that grants a key path when the app has browsers, or this one whenever given. */
   taskCommands?: CrewSupervisorOptions["taskCommands"];
+  /** Each computer's declared-run owner; absent, no crewmate's shell has the load command. */
+  load?: CrewSupervisorOptions["load"];
   /** The host's one clock (the ticker's), for the task record, the inbox and the supervisor. */
   now?: () => number;
   /** An account's binding; absent, every account binds to a Pi runtime. */
@@ -804,6 +806,7 @@ export function setup(crewmate: FakeCrewmate, extras: SetupExtras = {}) {
     ...(extras.readMainChecks ? { readMainChecks: extras.readMainChecks } : {}),
     ...(extras.classifier ? { classifier: extras.classifier } : {}),
     ...(extras.browsers ? { browsers: extras.browsers } : {}),
+    ...(extras.load ? { load: extras.load } : {}),
     ...(extras.browsers || extras.taskCommands
       ? {
           taskCommands: extras.taskCommands ?? {

@@ -1971,6 +1971,7 @@
 "devicesSourceTooOld" = "Počítač %1$@ má příliš starou verzi Infinitary na sestavení kódu tohoto počítače.";
 "devicesSourceTooOldNext" = "Nainstalujte tam nejnovější vydání Infinitary a pak znovu zvolte „Sladit“.";
 "devicesSourceWentBack" = "Počítač %1$@ se vrátil ke kopii, kterou používal předtím, protože se jeho sestavení kódu tohoto počítače včas nepřipojilo k tomuto počítači.";
+"devicesStartupDisk" = "Spouštěcí disk";
 "devicesTakesNoWork" = "Zařízení %1$@ nepřijímá práci. Zapněte u něj „Může přijímat práci“ v Nastavení → Zařízení.";
 "devicesTerminalControlOnly" = "Může ovládat vašeho prvního důstojníka z aplikace Infinitary otevřené na %1$@ a nepřijímá práci.";
 "devicesTerminalJoinNotSaved" = "%1$@ nemohl uložit to, co mu ten příkaz předal, a příkaz je už použitý. Vytvořte nový na počítači %2$@.";
@@ -2101,6 +2102,8 @@
 "feedComputerLeft" = "%1$@ opustil vaše zařízení.";
 "feedComputerOtherFirstMate" = "Počítač %2$@ teď pracuje pro jiného prvního důstojníka. Jeho práce pro %3$@ skončí, až ho %1$@ odeberete.";
 "feedComputerOutOfReach" = "Počítač %2$@ je mimo dosah. Stav jeho práce pro %3$@ se %1$@ doplní, jakmile bude zpět.";
+"feedComputerSchedulerOff" = "Plánovač systémových prostředků na počítači %1$@ je vypnutý: jeho náročné běhy se spouštějí hned.%2$@";
+"feedComputerSchedulerOn" = "Plánovač systémových prostředků na počítači %1$@ je zapnutý: jeho náročné běhy čekají, až na ně přijde řada.%2$@";
 "feedComputerSignedIn" = "%2$@ je přihlášen u poskytovatele %1$@.";
 "feedComputerWorkOff" = "Počítač %1$@ nepřijímá novou práci.%2$@";
 "feedComputerWorkOn" = "Počítač %1$@ může znovu přijímat práci.%2$@";
@@ -5587,6 +5590,12 @@
 "settingsDevicesRuns" = "Spouští: %1$@";
 "settingsDevicesRunsNoProject" = "Zatím nespouští žádný projekt";
 "settingsDevicesRunsWhileLoggedIn" = "spouští práci, jen dokud je přihlášen uživatel %1$@";
+"settingsDevicesScheduler" = "Plánovač systémových prostředků";
+"settingsDevicesSchedulerLine" = "Náročné běhy vaší posádky čekají, až na ně přijde řada, aby počítači %1$@ zůstalo dost procesorů a paměti.";
+"settingsDevicesSchedulerNamed" = "Plánovač systémových prostředků na počítači %1$@";
+"settingsDevicesSchedulerOffAsk" = "Vypnout plánovač systémových prostředků na počítači %1$@?";
+"settingsDevicesSchedulerOffGoing" = "Běhy, které už probíhají, poběží dál.";
+"settingsDevicesSchedulerUnreadable" = "Stav plánovače systémových prostředků jednotlivých počítačů teď nelze načíst, takže se nic nezměnilo.";
 "settingsDevicesSeenNow" = "viděno právě teď";
 "settingsDevicesSeenRestarted" = "od restartu tohoto počítače bez přihlášení";
 "settingsDevicesSeenSince" = "mimo dosah od";
@@ -5699,6 +5708,7 @@
 "settingsDevicesWaysReachedLocal" = "spojeno v této síti";
 "settingsDevicesWaysReachedPrivate" = "spojeno ve vaší soukromé síti";
 "settingsDevicesWaysReady" = "připraveno";
+"settingsDevicesWhileItWorks" = "Během práce";
 "settingsDevicesWindowsFirewallWay" = "Chcete-li je pustit dovnitř, spusťte tento příkaz jednou v prostředí PowerShell jako správce:";
 "settingsDevicesWorkAppPlace" = "Jeho práce se nemůže spustit: aplikace Infinitary se na počítači %1$@ otevírá z obrazu disku nebo ze složky stažených souborů. Přesuňte ji tam do složky Aplikace a otevřete ji znovu.";
 "settingsDevicesWorkBackgroundOff" = "Jeho práce se nemůže spustit: aplikace Infinitary nesmí na počítači %1$@ běžet na pozadí. V systému macOS to tam zapněte v Nastavení systému › Obecné › Přihlašovací položky.";

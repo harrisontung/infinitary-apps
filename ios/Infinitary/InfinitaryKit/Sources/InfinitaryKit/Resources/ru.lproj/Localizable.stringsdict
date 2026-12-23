@@ -4383,6 +4383,26 @@
       <string>Его %1$ld задачи (%2$@) остановятся. Затем Infinitary удалит всё, что было там настроено, вместе со входами.</string>
     </dict>
   </dict>
+  <key>settingsDevicesSchedulerOffWaiting</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld запуск, ожидающий там, начнётся сразу.</string>
+      <key>few</key>
+      <string>%1$ld запуска, ожидающие там, начнутся сразу.</string>
+      <key>many</key>
+      <string>%1$ld запусков, ожидающих там, начнутся сразу.</string>
+      <key>other</key>
+      <string>%1$ld запуска, ожидающих там, начнутся сразу.</string>
+    </dict>
+  </dict>
   <key>settingsDevicesStandbyCatchingUp</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

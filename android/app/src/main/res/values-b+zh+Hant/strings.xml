@@ -2374,6 +2374,8 @@
     <string name="feedComputerLeft">%1$s 已退出。</string>
     <string name="feedComputerOtherFirstMate">%2$s 現在為另一位大副執行工作。你%1$s移除它後，它在 %3$s 上的工作就會停止。</string>
     <string name="feedComputerOutOfReach">%2$s 連絡不上。它回來後，它在 %3$s 上的工作會%1$s補上。</string>
+    <string name="feedComputerSchedulerOff">%1$s 的系統資源排程器已關閉：它的繁重執行會立即開始。%2$s</string>
+    <string name="feedComputerSchedulerOn">%1$s 的系統資源排程器已開啟：它的繁重執行會依次排隊。%2$s</string>
     <string name="feedComputerSignedIn">%2$s 已登入 %1$s。</string>
     <string name="feedComputerWorkOff">%1$s 不再接新工作。%2$s</string>
     <string name="feedComputerWorkOn">%1$s 可以重新接工作了。%2$s</string>
@@ -6247,6 +6249,15 @@
     <string name="settingsDevicesRuns">執行 %1$s</string>
     <string name="settingsDevicesRunsNoProject">還沒有執行任何專案</string>
     <string name="settingsDevicesRunsWhileLoggedIn">只執行工作，在 %1$s 登入期間</string>
+    <string name="settingsDevicesScheduler">系統資源排程器</string>
+    <string name="settingsDevicesSchedulerLine">你的船員的繁重執行會依次排隊，讓 %1$s 保有足夠的處理器和記憶體。</string>
+    <string name="settingsDevicesSchedulerNamed">%1$s 上的系統資源排程器</string>
+    <string name="settingsDevicesSchedulerOffAsk">要關閉 %1$s 上的系統資源排程器嗎？</string>
+    <string name="settingsDevicesSchedulerOffGoing">已在進行的執行會繼續進行。</string>
+    <plurals name="settingsDevicesSchedulerOffWaiting">
+        <item quantity="other">在那裡等候的 %1$s 個執行會立即開始。</item>
+    </plurals>
+    <string name="settingsDevicesSchedulerUnreadable">暫時無法讀取每台電腦的系統資源排程器狀態，所以沒有任何變更。</string>
     <string name="settingsDevicesSeenNow">剛剛還連絡得上</string>
     <string name="settingsDevicesSeenRestarted">這台電腦重新啟動後尚未登入</string>
     <string name="settingsDevicesSeenSince">連絡不上的起始時間</string>
@@ -6371,6 +6382,7 @@
     <string name="settingsDevicesWaysReachedLocal">透過這個網路連絡</string>
     <string name="settingsDevicesWaysReachedPrivate">透過你的私人網路連絡</string>
     <string name="settingsDevicesWaysReady">就緒</string>
+    <string name="settingsDevicesWhileItWorks">工作時</string>
     <string name="settingsDevicesWindowsFirewallWay">要讓它們連入，請以系統管理員身分在 PowerShell 中執行一次：</string>
     <string name="settingsDevicesWorkAppPlace">它的工作無法開始：%1$s 上的 Infinitary 是從磁碟映像檔或下載檔案夾開啟的。請在那邊把它移到「應用程式」，再重新開啟。</string>
     <string name="settingsDevicesWorkBackgroundOff">它的工作無法開始：%1$s 上的 Infinitary 不允許在背景執行。在 Mac 上，請在那邊的「系統設定」›「一般」›「登入項目」中開啟它。</string>

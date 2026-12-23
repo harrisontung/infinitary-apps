@@ -147,6 +147,16 @@ Under the facts of every device's row, This computer's included, the micro label
   Activity says each change, naming the window it was changed on when that was another computer's: "Mac mini can no longer control your first mate.
   Changed on MacBook Air.", "Mac mini takes no new work.", "Mac mini can take work again."
 
+**While it works** (the captain's ask: "make that off by default, and give a per-machine setting to turn it on. call it "system resource scheduler"").
+Under What it can do on the row of every computer that runs work - This computer, another computer and Running as another user - the micro label "While it works" (`--text-xs --fg-3`, What it can do's shape) holds what that computer does while its crew works.
+First its awake line, moved from the facts, in `--text-sm --fg-2`, such as "Stays awake while it works"; then one switch row in What it can do's shape: "System resource scheduler", the line "Your crew's heavy runs wait their turn so Mac mini keeps enough processors and memory.", and the core `Switch`, named for a screen reader "System resource scheduler on Mac mini".
+It is off by default, and a group with neither an awake line nor a switch stands nowhere.
+Turning it on happens at once and asks nothing.
+Turning it off while nothing waits happens at once too; while runs wait there it asks in place, What it can do's question shape: "Turn off the System resource scheduler on Mac mini?", "3 runs waiting there start at once." and "Runs already going keep going.", with a small ghost "Keep it on", focused, and a small danger "Turn off".
+Escape or Keep it on closes the question and gives focus back to the switch.
+A refusal stands under the switch in `--warn`: "Where each computer's System resource scheduler stands cannot be read right now, so nothing changed."
+Activity says each change, naming the window it was changed on when that was another computer's: "Mac mini's System resource scheduler is on: its heavy runs wait their turn." and "Mac mini's System resource scheduler is off: its heavy runs start at once."
+
 **Approving secret uses** (INF-1690 piece 4, captain's pick: "In Devices, as a switch on the paired iPhone"; INF-4207 decision 8 adds a Mac "set up once on the home, like a phone").
 While Secrets are set up and open on this computer, the row of each phone, and of each Mac that controls this computer, adds, under its summary, the core `Switch` with its label "Approves secret uses" after it, then one `--text-sm --fg-2` line that says where it stands.
 A build without protected storage, or storage that is not open, draws no switch.

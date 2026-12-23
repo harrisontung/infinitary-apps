@@ -2374,6 +2374,8 @@
     <string name="feedComputerLeft">%1$s が離脱しました。</string>
     <string name="feedComputerOtherFirstMate">%2$s は現在、別の一等航海士の作業を実行しています。%3$s での作業は%1$s削除すると停止します。</string>
     <string name="feedComputerOutOfReach">%2$s と連絡がつきません。戻ってきたら、%3$s での作業の状況が%1$s更新されます。</string>
+    <string name="feedComputerSchedulerOff">%1$s のシステムリソーススケジューラーがオフになりました：重い実行はすぐに始まります。%2$s</string>
+    <string name="feedComputerSchedulerOn">%1$s のシステムリソーススケジューラーがオンになりました：重い実行は順番を待ちます。%2$s</string>
     <string name="feedComputerSignedIn">%2$s は %1$s にサインインしています。</string>
     <string name="feedComputerWorkOff">%1$s は新しい作業を引き受けません。%2$s</string>
     <string name="feedComputerWorkOn">%1$s が再び作業を引き受けられるようになりました。%2$s</string>
@@ -6247,6 +6249,15 @@
     <string name="settingsDevicesRuns">%1$s を実行</string>
     <string name="settingsDevicesRunsNoProject">まだプロジェクトを実行していません</string>
     <string name="settingsDevicesRunsWhileLoggedIn">%1$s がログインしている間、作業だけを実行</string>
+    <string name="settingsDevicesScheduler">システムリソーススケジューラー</string>
+    <string name="settingsDevicesSchedulerLine">乗組員の重い実行は順番を待つため、%1$s には十分なプロセッサとメモリが残ります。</string>
+    <string name="settingsDevicesSchedulerNamed">%1$s のシステムリソーススケジューラー</string>
+    <string name="settingsDevicesSchedulerOffAsk">%1$s のシステムリソーススケジューラーをオフにしますか？</string>
+    <string name="settingsDevicesSchedulerOffGoing">すでに進行中の実行はそのまま続きます。</string>
+    <plurals name="settingsDevicesSchedulerOffWaiting">
+        <item quantity="other">そこで待っている%1$s件の実行がすぐに始まります。</item>
+    </plurals>
+    <string name="settingsDevicesSchedulerUnreadable">各コンピューターのシステムリソーススケジューラーの状態を今は読み取れないため、何も変更されていません。</string>
     <string name="settingsDevicesSeenNow">たった今確認</string>
     <string name="settingsDevicesSeenRestarted">このコンピューターの再起動後、まだログインしていません</string>
     <string name="settingsDevicesSeenSince">連絡がつかなくなった時刻</string>
@@ -6371,6 +6382,7 @@
     <string name="settingsDevicesWaysReachedLocal">このネットワークで接続</string>
     <string name="settingsDevicesWaysReachedPrivate">プライベートネットワークで接続</string>
     <string name="settingsDevicesWaysReady">準備完了</string>
+    <string name="settingsDevicesWhileItWorks">作業中</string>
     <string name="settingsDevicesWindowsFirewallWay">許可するには、管理者として PowerShell でこれを一度実行してください:</string>
     <string name="settingsDevicesWorkAppPlace">作業を開始できません。%1$s の Infinitary がディスクイメージまたはダウンロードフォルダーから開かれています。そちらでアプリケーションフォルダーに移動し、もう一度開いてください。</string>
     <string name="settingsDevicesWorkBackgroundOff">作業を開始できません。%1$s の Infinitary はバックグラウンドでの実行を許可されていません。Mac では、そちらの システム設定 › 一般 › ログイン項目 でオンにしてください。</string>

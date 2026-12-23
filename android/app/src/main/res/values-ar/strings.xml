@@ -2824,6 +2824,8 @@
     <string name="feedComputerLeft">غادر %1$s.</string>
     <string name="feedComputerOtherFirstMate">يشغّل %2$s الآن عملًا لنائب قبطان آخر. يتوقف عمله في %3$s عند إزالته %1$s.</string>
     <string name="feedComputerOutOfReach">%2$s خارج المتناول. يُحدَّث %1$s سجل عمله في %3$s عند عودته.</string>
+    <string name="feedComputerSchedulerOff">مجدول موارد النظام على %1$s متوقف: تبدأ تشغيلاته الثقيلة فورًا.%2$s</string>
+    <string name="feedComputerSchedulerOn">مجدول موارد النظام على %1$s يعمل: تنتظر تشغيلاته الثقيلة دورها.%2$s</string>
     <string name="feedComputerSignedIn">%2$s مسجّل الدخول إلى %1$s.</string>
     <string name="feedComputerWorkOff">لا يأخذ %1$s عملًا جديدًا.%2$s</string>
     <string name="feedComputerWorkOn">يمكن لـ %1$s أخذ العمل مجددًا.%2$s</string>
@@ -7342,6 +7344,20 @@
     <string name="settingsDevicesRuns">يشغّل %1$s</string>
     <string name="settingsDevicesRunsNoProject">لا يشغّل أي مشروع بعد</string>
     <string name="settingsDevicesRunsWhileLoggedIn">يشغّل العمل فقط، ما دام %1$s مسجّل الدخول</string>
+    <string name="settingsDevicesScheduler">مجدول موارد النظام</string>
+    <string name="settingsDevicesSchedulerLine">تنتظر التشغيلات الثقيلة لطاقمك دورها كي يحتفظ %1$s بما يكفي من المعالجات والذاكرة.</string>
+    <string name="settingsDevicesSchedulerNamed">مجدول موارد النظام على %1$s</string>
+    <string name="settingsDevicesSchedulerOffAsk">إيقاف مجدول موارد النظام على %1$s؟</string>
+    <string name="settingsDevicesSchedulerOffGoing">التشغيلات الجارية بالفعل تستمر.</string>
+    <plurals name="settingsDevicesSchedulerOffWaiting">
+        <item quantity="zero">%1$s تشغيل ينتظر هناك يبدأ فورًا.</item>
+        <item quantity="one">%1$s تشغيل ينتظر هناك يبدأ فورًا.</item>
+        <item quantity="two">%1$s تشغيلان ينتظران هناك يبدآن فورًا.</item>
+        <item quantity="few">%1$s تشغيلات تنتظر هناك تبدأ فورًا.</item>
+        <item quantity="many">%1$s تشغيلًا تنتظر هناك تبدأ فورًا.</item>
+        <item quantity="other">%1$s تشغيل ينتظر هناك يبدأ فورًا.</item>
+    </plurals>
+    <string name="settingsDevicesSchedulerUnreadable">لا يمكن قراءة حالة مجدول موارد النظام لكل حاسوب الآن، لذا لم يتغير شيء.</string>
     <string name="settingsDevicesSeenNow">شوهد للتو</string>
     <string name="settingsDevicesSeenRestarted">لم يُسجَّل الدخول منذ إعادة تشغيل هذا الحاسوب</string>
     <string name="settingsDevicesSeenSince">خارج المتناول منذ</string>
@@ -7486,6 +7502,7 @@
     <string name="settingsDevicesWaysReachedLocal">تم الوصول إليه على هذه الشبكة</string>
     <string name="settingsDevicesWaysReachedPrivate">تم الوصول إليه على شبكتك الخاصة</string>
     <string name="settingsDevicesWaysReady">جاهز</string>
+    <string name="settingsDevicesWhileItWorks">أثناء عمله</string>
     <string name="settingsDevicesWindowsFirewallWay">للسماح لها بالدخول، شغّل هذا مرة واحدة في PowerShell بصفتك مسؤولًا:</string>
     <string name="settingsDevicesWorkAppPlace">لا يمكن أن يبدأ عمله: يُفتح Infinitary على %1$s من صورة قرص أو من مجلد التنزيلات. انقله هناك إلى التطبيقات وافتحه من جديد.</string>
     <string name="settingsDevicesWorkBackgroundOff">لا يمكن أن يبدأ عمله: غير مسموح لـInfinitary على %1$s بالعمل في الخلفية. على حاسوب Mac، فعّله هناك من إعدادات النظام › عام › عناصر تسجيل الدخول.</string>

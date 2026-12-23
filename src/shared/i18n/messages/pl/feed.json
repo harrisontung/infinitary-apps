@@ -94,6 +94,8 @@
   "feedComputerLeft": "Komputera {name} nie ma już wśród twoich urządzeń.",
   "feedComputerOtherFirstMate": "Komputer {name} wykonuje teraz pracę dla innego pierwszego oficera. Jego praca ({projects}) zatrzyma się, gdy usuniesz go {here}.",
   "feedComputerOutOfReach": "Komputer {name} jest poza zasięgiem. Jego praca ({projects}) zaktualizuje się {here}, gdy wróci.",
+  "feedComputerSchedulerOff": "Planista zasobów systemowych na komputerze {name} jest wyłączony: jego ciężkie uruchomienia zaczynają się od razu.{where}",
+  "feedComputerSchedulerOn": "Planista zasobów systemowych na komputerze {name} jest włączony: jego ciężkie uruchomienia czekają na swoją kolej.{where}",
   "feedComputerSignedIn": "{who}: zalogowano do {provider}.",
   "feedComputerWorkOff": "Komputer {name} nie przyjmuje nowej pracy.{where}",
   "feedComputerWorkOn": "Komputer {name} może znów przyjmować pracę.{where}",

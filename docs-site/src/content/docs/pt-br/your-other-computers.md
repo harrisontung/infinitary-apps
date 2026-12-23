@@ -20,8 +20,10 @@ source:
     "2c18959d14c9e39d"
   "#keep-a-computer-awake-while-it-works":
     "b15bd2620c0aef19"
+  "#let-heavy-runs-wait-their-turn":
+    "9871f47ad8555010"
   "#disk-space-on-a-computer-that-runs-work":
-    "4cc1823a0ed39d32"
+    "375441578b5028e3"
   "#move-a-task-to-another-computer":
     "459a5044ad06307a"
   "#files-on-another-computer":
@@ -223,12 +225,21 @@ A linha de cada computador em Ajustes → **Dispositivos** diz o que ele faz, co
 Para mudar, diga ao seu imediato, por exemplo "Deixe meu MacBook dormir depois das 22h" ou "Mantenha o Mac mini acordado mesmo na bateria", e guarde isso como diretriz.
 Um computador Linux cuja área de trabalho não oferece um modo de impedir o sono, e que não tem `systemd-inhibit`, não pode ser mantido acordado, e a linha dele diz isso.
 
+## Deixe as execuções pesadas esperarem a vez {#let-heavy-runs-wait-their-turn}
+
+As execuções pesadas da sua tripulação, como instalações, builds e suítes de testes, começam na hora em todo computador, a menos que você ative o **Agendador de recursos do sistema** desse computador.
+Ative-o em Ajustes → **Dispositivos**, em **Enquanto trabalha** na linha desse computador, e as execuções pesadas dele esperam a vez delas para que ele mantenha processadores e memória suficientes.
+O registro da tarefa então mostra uma execução que aguarda a vez, e ela começa sozinha assim que houver espaço.
+Desativá-lo enquanto há execuções esperando pede confirmação primeiro e diz quantas começam na hora.
+As execuções já em andamento continuam de qualquer forma.
+Depois da atualização que o trouxe, um computador cuja tripulação tinha execuções esperando ou rodando o manteve ativado; os outros começam com ele desativado.
+
 ## Espaço em disco em um computador que executa tarefas {#disk-space-on-a-computer-that-runs-work}
 
 A Atividade avisa uma vez quando o disco pode ficar cheio em até duas horas ou tem menos de 20 GiB livres, mesmo quando a tripulação não está trabalhando.
 Seu imediato avisa o tripulante cuja tarefa está gravando o arquivo ou consulta você se a tripulação não puder agir.
 Um aviso não impede que novas tarefas sejam iniciadas.
-Enquanto o disco que guarda o trabalho de uma tarefa tiver menos de 10 GiB livres, o computador dela roda uma execução pesada por vez nesse disco, como uma instalação, um build ou uma verificação, para que um disco pequeno também conclua seu trabalho; as que já estão rodando continuam.
+Enquanto o disco que guarda o trabalho de uma tarefa tiver menos de 10 GiB livres, o computador dela, se o Agendador de recursos do sistema estiver ativado, roda uma execução pesada por vez nesse disco, como uma instalação, um build ou uma verificação, para que um disco pequeno também conclua seu trabalho; as que já estão rodando continuam.
 O registro da tarefa mostra uma execução que aguarda a vez como aguardando espaço em disco, com o espaço livre, e ela começa sozinha assim que a execução anterior termina ou o disco tiver mais.
 Se o espaço livre em um Mac cair abaixo de 10 GiB, o Infinitary pode pausar um programa de uma tarefa cujo arquivo continua crescendo e ocuparia todo o disco em 30 minutos.
 A atividade e o registro da tarefa mostram qual programa foi pausado. As outras tarefas continuam, e nada é pausado quando o pouco espaço livre permanece estável.

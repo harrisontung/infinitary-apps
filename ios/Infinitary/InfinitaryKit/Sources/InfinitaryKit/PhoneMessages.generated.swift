@@ -2196,6 +2196,8 @@ public enum PhoneMessages {
     public static func `feedComputerLeft`(`name`: String) -> String { PhoneWords.format("feedComputerLeft", [`name`]) }
     public static func `feedComputerOtherFirstMate`(`here`: String, `name`: String, `projects`: String) -> String { PhoneWords.format("feedComputerOtherFirstMate", [`here`, `name`, `projects`]) }
     public static func `feedComputerOutOfReach`(`here`: String, `name`: String, `projects`: String) -> String { PhoneWords.format("feedComputerOutOfReach", [`here`, `name`, `projects`]) }
+    public static func `feedComputerSchedulerOff`(`name`: String, `where`: String) -> String { PhoneWords.format("feedComputerSchedulerOff", [`name`, `where`]) }
+    public static func `feedComputerSchedulerOn`(`name`: String, `where`: String) -> String { PhoneWords.format("feedComputerSchedulerOn", [`name`, `where`]) }
     public static func `feedComputerSignedIn`(`provider`: String, `who`: String) -> String { PhoneWords.format("feedComputerSignedIn", [`provider`, `who`]) }
     public static func `feedComputerWorkOff`(`name`: String, `where`: String) -> String { PhoneWords.format("feedComputerWorkOff", [`name`, `where`]) }
     public static func `feedComputerWorkOn`(`name`: String, `where`: String) -> String { PhoneWords.format("feedComputerWorkOn", [`name`, `where`]) }
@@ -5811,6 +5813,13 @@ public enum PhoneMessages {
     public static func `settingsDevicesRuns`(`projects`: String) -> String { PhoneWords.format("settingsDevicesRuns", [`projects`]) }
     public static func `settingsDevicesRunsNoProject`() -> String { PhoneWords.format("settingsDevicesRunsNoProject", []) }
     public static func `settingsDevicesRunsWhileLoggedIn`(`user`: String) -> String { PhoneWords.format("settingsDevicesRunsWhileLoggedIn", [`user`]) }
+    public static func `settingsDevicesScheduler`() -> String { PhoneWords.format("settingsDevicesScheduler", []) }
+    public static func `settingsDevicesSchedulerLine`(`device`: String) -> String { PhoneWords.format("settingsDevicesSchedulerLine", [`device`]) }
+    public static func `settingsDevicesSchedulerNamed`(`device`: String) -> String { PhoneWords.format("settingsDevicesSchedulerNamed", [`device`]) }
+    public static func `settingsDevicesSchedulerOffAsk`(`device`: String) -> String { PhoneWords.format("settingsDevicesSchedulerOffAsk", [`device`]) }
+    public static func `settingsDevicesSchedulerOffGoing`() -> String { PhoneWords.format("settingsDevicesSchedulerOffGoing", []) }
+    public static func `settingsDevicesSchedulerOffWaiting`(`count`: Int) -> String { PhoneWords.format("settingsDevicesSchedulerOffWaiting", [`count`]) }
+    public static func `settingsDevicesSchedulerUnreadable`() -> String { PhoneWords.format("settingsDevicesSchedulerUnreadable", []) }
     public static func `settingsDevicesSeenNow`() -> String { PhoneWords.format("settingsDevicesSeenNow", []) }
     public static func `settingsDevicesSeenRestarted`() -> String { PhoneWords.format("settingsDevicesSeenRestarted", []) }
     public static func `settingsDevicesSeenSince`() -> String { PhoneWords.format("settingsDevicesSeenSince", []) }
@@ -5927,6 +5936,7 @@ public enum PhoneMessages {
     public static func `settingsDevicesWaysReachedLocal`() -> String { PhoneWords.format("settingsDevicesWaysReachedLocal", []) }
     public static func `settingsDevicesWaysReachedPrivate`() -> String { PhoneWords.format("settingsDevicesWaysReachedPrivate", []) }
     public static func `settingsDevicesWaysReady`() -> String { PhoneWords.format("settingsDevicesWaysReady", []) }
+    public static func `settingsDevicesWhileItWorks`() -> String { PhoneWords.format("settingsDevicesWhileItWorks", []) }
     public static func `settingsDevicesWindowsFirewallWay`() -> String { PhoneWords.format("settingsDevicesWindowsFirewallWay", []) }
     public static func `settingsDevicesWorkAppPlace`(`device`: String) -> String { PhoneWords.format("settingsDevicesWorkAppPlace", [`device`]) }
     public static func `settingsDevicesWorkBackgroundOff`(`device`: String) -> String { PhoneWords.format("settingsDevicesWorkBackgroundOff", [`device`]) }
@@ -10950,6 +10960,8 @@ extension PhoneWords {
         "feedComputerLeft": ["name"],
         "feedComputerOtherFirstMate": ["here", "name", "projects"],
         "feedComputerOutOfReach": ["here", "name", "projects"],
+        "feedComputerSchedulerOff": ["name", "where"],
+        "feedComputerSchedulerOn": ["name", "where"],
         "feedComputerSignedIn": ["provider", "who"],
         "feedComputerWorkOff": ["name", "where"],
         "feedComputerWorkOn": ["name", "where"],
@@ -14565,6 +14577,13 @@ extension PhoneWords {
         "settingsDevicesRuns": ["projects"],
         "settingsDevicesRunsNoProject": [],
         "settingsDevicesRunsWhileLoggedIn": ["user"],
+        "settingsDevicesScheduler": [],
+        "settingsDevicesSchedulerLine": ["device"],
+        "settingsDevicesSchedulerNamed": ["device"],
+        "settingsDevicesSchedulerOffAsk": ["device"],
+        "settingsDevicesSchedulerOffGoing": [],
+        "settingsDevicesSchedulerOffWaiting": ["count"],
+        "settingsDevicesSchedulerUnreadable": [],
         "settingsDevicesSeenNow": [],
         "settingsDevicesSeenRestarted": [],
         "settingsDevicesSeenSince": [],
@@ -14681,6 +14700,7 @@ extension PhoneWords {
         "settingsDevicesWaysReachedLocal": [],
         "settingsDevicesWaysReachedPrivate": [],
         "settingsDevicesWaysReady": [],
+        "settingsDevicesWhileItWorks": [],
         "settingsDevicesWindowsFirewallWay": [],
         "settingsDevicesWorkAppPlace": ["device"],
         "settingsDevicesWorkBackgroundOff": ["device"],
@@ -17730,6 +17750,7 @@ extension PhoneWords {
         "settingsDevicesRemoveRunsAfter": "count",
         "settingsDevicesRemoveTasksStop": "count",
         "settingsDevicesRemoveTasksStopOn": "count",
+        "settingsDevicesSchedulerOffWaiting": "count",
         "settingsDevicesStandbyCatchingUp": "count",
         "settingsDevicesTasks": "count",
         "settingsDevicesTasksWait": "count",

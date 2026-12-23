@@ -85,6 +85,8 @@
   "feedComputerLeft": "{name} đã rời khỏi.",
   "feedComputerOtherFirstMate": "{name} hiện đang chạy công việc cho một thuyền phó khác. Công việc của nó trên {projects} sẽ dừng khi bạn gỡ bỏ nó {here}.",
   "feedComputerOutOfReach": "{name} đang ngoài tầm với. Công việc của nó trên {projects} sẽ đồng bộ lại {here} khi máy tính quay lại.",
+  "feedComputerSchedulerOff": "Bộ điều phối tài nguyên hệ thống của {name} đã tắt: các lượt chạy nặng của máy bắt đầu ngay.{where}",
+  "feedComputerSchedulerOn": "Bộ điều phối tài nguyên hệ thống của {name} đã bật: các lượt chạy nặng của máy chờ đến lượt.{where}",
   "feedComputerSignedIn": "{who} đã đăng nhập vào {provider}.",
   "feedComputerWorkOff": "{name} không nhận công việc mới.{where}",
   "feedComputerWorkOn": "{name} có thể nhận công việc trở lại.{where}",

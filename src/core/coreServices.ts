@@ -44,6 +44,7 @@ import type { CardAdds } from "./devices/cardAdds";
 import type { Computers } from "./devices/computers";
 import type { DeviceSignIns } from "./devices/deviceSignIns";
 import type { FarBuild } from "./devices/farBuilds";
+import type { HomeDevices } from "./devices/homeDevices";
 import type { NearbyMacs } from "./devices/nearby";
 import type { DevicePairing } from "./devices/pairing";
 import type { RemoteLogin } from "./devices/remoteLogin";
@@ -392,6 +393,8 @@ export type CoreServices = {
   computerResources: ComputerResources;
   computerResourceFeed: ComputerResourceFeed;
   loadLine: LoadLine;
+  /** Each computer's System resource scheduler switch (`HomeDevices.scheduler`). */
+  loadScheduler: HomeDevices["scheduler"];
   computerLoads: ComputerLoads;
   automaticPlacement: AutomaticPlacement;
   /** What the standing directions said of each computer, for its Devices row. */

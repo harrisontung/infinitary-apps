@@ -509,6 +509,19 @@ export const fmEventSchema = z.discriminatedUnion("type", [
     changedOn: z.string().optional(),
   }),
   /**
+   * The captain turned a computer's System resource scheduler on or off
+   * (docs/heavy-runs.md, "When the scheduler is off"). `deviceId` is absent
+   * for the first mate's own computer; `changedOn` names the computer whose
+   * window turned it, when that is not the first mate's own.
+   */
+  z.object({
+    type: z.literal("device_scheduler"),
+    deviceId: z.string().optional(),
+    name: z.string(),
+    on: z.boolean(),
+    changedOn: z.string().optional(),
+  }),
+  /**
    * A paired computer out of reach when Infinitary was reset came back and
    * heard it was removed, or stayed out of reach for the 30 days the reset
    * waits (docs/reset.md, "Computers out of reach"). `name` is how the old

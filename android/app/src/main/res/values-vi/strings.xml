@@ -2374,6 +2374,8 @@
     <string name="feedComputerLeft">%1$s đã rời khỏi.</string>
     <string name="feedComputerOtherFirstMate">%2$s hiện đang chạy công việc cho một thuyền phó khác. Công việc của nó trên %3$s sẽ dừng khi bạn gỡ bỏ nó %1$s.</string>
     <string name="feedComputerOutOfReach">%2$s đang ngoài tầm với. Công việc của nó trên %3$s sẽ đồng bộ lại %1$s khi máy tính quay lại.</string>
+    <string name="feedComputerSchedulerOff">Bộ điều phối tài nguyên hệ thống của %1$s đã tắt: các lượt chạy nặng của máy bắt đầu ngay.%2$s</string>
+    <string name="feedComputerSchedulerOn">Bộ điều phối tài nguyên hệ thống của %1$s đã bật: các lượt chạy nặng của máy chờ đến lượt.%2$s</string>
     <string name="feedComputerSignedIn">%2$s đã đăng nhập vào %1$s.</string>
     <string name="feedComputerWorkOff">%1$s không nhận công việc mới.%2$s</string>
     <string name="feedComputerWorkOn">%1$s có thể nhận công việc trở lại.%2$s</string>
@@ -6247,6 +6249,15 @@
     <string name="settingsDevicesRuns">Chạy %1$s</string>
     <string name="settingsDevicesRunsNoProject">Chưa chạy dự án nào</string>
     <string name="settingsDevicesRunsWhileLoggedIn">chỉ chạy công việc khi %1$s đang đăng nhập</string>
+    <string name="settingsDevicesScheduler">Bộ điều phối tài nguyên hệ thống</string>
+    <string name="settingsDevicesSchedulerLine">Các lượt chạy nặng của thủy thủ đoàn chờ đến lượt để %1$s còn đủ bộ xử lý và bộ nhớ.</string>
+    <string name="settingsDevicesSchedulerNamed">Bộ điều phối tài nguyên hệ thống trên %1$s</string>
+    <string name="settingsDevicesSchedulerOffAsk">Tắt Bộ điều phối tài nguyên hệ thống trên %1$s?</string>
+    <string name="settingsDevicesSchedulerOffGoing">Các lượt chạy đang diễn ra vẫn tiếp tục.</string>
+    <plurals name="settingsDevicesSchedulerOffWaiting">
+        <item quantity="other">%1$s lượt chạy đang chờ ở đó sẽ bắt đầu ngay.</item>
+    </plurals>
+    <string name="settingsDevicesSchedulerUnreadable">Hiện không đọc được trạng thái Bộ điều phối tài nguyên hệ thống của mỗi máy tính, nên không có gì thay đổi.</string>
     <string name="settingsDevicesSeenNow">vừa mới thấy</string>
     <string name="settingsDevicesSeenRestarted">chưa đăng nhập kể từ khi máy tính này khởi động lại</string>
     <string name="settingsDevicesSeenSince">ngoài tầm với từ</string>
@@ -6371,6 +6382,7 @@
     <string name="settingsDevicesWaysReachedLocal">đã liên lạc qua mạng này</string>
     <string name="settingsDevicesWaysReachedPrivate">đã liên lạc qua mạng riêng của bạn</string>
     <string name="settingsDevicesWaysReady">sẵn sàng</string>
+    <string name="settingsDevicesWhileItWorks">Khi đang làm việc</string>
     <string name="settingsDevicesWindowsFirewallWay">Để cho phép chúng kết nối, hãy chạy lệnh này một lần trong PowerShell với quyền quản trị viên:</string>
     <string name="settingsDevicesWorkAppPlace">Không thể khởi chạy công việc: Infinitary trên %1$s đang mở từ tệp ảnh đĩa hoặc thư mục tải xuống. Hãy chuyển ứng dụng vào Applications ở đó rồi mở lại.</string>
     <string name="settingsDevicesWorkBackgroundOff">Không thể khởi chạy công việc: Infinitary trên %1$s chưa được phép chạy nền. Trên máy Mac, hãy bật mục này ở đó trong Cài đặt hệ thống › Cài đặt chung › Mục đăng nhập.</string>

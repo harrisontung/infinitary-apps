@@ -726,6 +726,8 @@ describe("the connection serves the core to paired devices", () => {
         inReach: false,
         tasks: 0,
         runs: [],
+        // A computer that joins after the update reads off (docs/heavy-runs.md).
+        scheduler: false,
         // Another user on this computer runs work only: it never controls.
         abilities: { control: { on: false, fixed: "another-user" }, work: { on: true } },
       },

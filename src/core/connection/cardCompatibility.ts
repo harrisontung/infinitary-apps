@@ -86,6 +86,9 @@ export const COMPUTER_RESTARTING = contractChange("computer-restarting");
 
 /** A computer's line about staying awake while it works, on its row and the home's own names (`computer-awake.md`). */
 export const COMPUTER_AWAKE = contractChange("computer-awake");
+
+/** A computer's System resource scheduler switch (`load-scheduler.md`). */
+export const LOAD_SCHEDULER = contractChange("load-scheduler");
 /** Only views listing this change can read `joinFailed` on the strict device list (`work-joins-home.md`). */
 export const WORK_JOINS_HOME = contractChange("work-joins-home");
 /** A device's own name beside the name the person chose for it (`device-saved-names.md`). */
@@ -163,6 +166,7 @@ const POLICY_FIXED_UNREAD = "abilityFixedPolicy";
 
 const DEVICE_FIELDS = [
   "awake",
+  "scheduler",
   "keepsOwnCopy",
   "updateWork",
   "updating",

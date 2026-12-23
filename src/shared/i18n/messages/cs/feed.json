@@ -94,6 +94,8 @@
   "feedComputerLeft": "{name} opustil vaše zařízení.",
   "feedComputerOtherFirstMate": "Počítač {name} teď pracuje pro jiného prvního důstojníka. Jeho práce pro {projects} skončí, až ho {here} odeberete.",
   "feedComputerOutOfReach": "Počítač {name} je mimo dosah. Stav jeho práce pro {projects} se {here} doplní, jakmile bude zpět.",
+  "feedComputerSchedulerOff": "Plánovač systémových prostředků na počítači {name} je vypnutý: jeho náročné běhy se spouštějí hned.{where}",
+  "feedComputerSchedulerOn": "Plánovač systémových prostředků na počítači {name} je zapnutý: jeho náročné běhy čekají, až na ně přijde řada.{where}",
   "feedComputerSignedIn": "{who} je přihlášen u poskytovatele {provider}.",
   "feedComputerWorkOff": "Počítač {name} nepřijímá novou práci.{where}",
   "feedComputerWorkOn": "Počítač {name} může znovu přijímat práci.{where}",

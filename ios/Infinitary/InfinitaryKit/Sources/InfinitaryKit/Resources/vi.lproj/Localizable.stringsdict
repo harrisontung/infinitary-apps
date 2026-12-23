@@ -3069,6 +3069,20 @@
       <string>%1$ld tác vụ của máy trong %2$@ sẽ dừng. Sau đó Infinitary sẽ gỡ bỏ những gì đã thiết lập ở đó, cùng các đăng nhập của máy đó.</string>
     </dict>
   </dict>
+  <key>settingsDevicesSchedulerOffWaiting</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>%1$ld lượt chạy đang chờ ở đó sẽ bắt đầu ngay.</string>
+    </dict>
+  </dict>
   <key>settingsDevicesStandbyCatchingUp</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

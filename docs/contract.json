@@ -16343,6 +16343,10 @@
                         "events"
                       ]
                     },
+                    "scheduler": {
+                      "type": "string",
+                      "const": "off"
+                    },
                     "status": {
                       "type": "string",
                       "enum": [
@@ -16957,6 +16961,9 @@
                 "power",
                 "can"
               ]
+            },
+            "scheduler": {
+              "type": "boolean"
             }
           },
           "required": [
@@ -17669,6 +17676,9 @@
                   "power",
                   "can"
                 ]
+              },
+              "scheduler": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -18850,6 +18860,9 @@
                   "power",
                   "can"
                 ]
+              },
+              "scheduler": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -20179,6 +20192,95 @@
         ]
       }
     },
+    "inf:devices:set-scheduler": {
+      "effect": "change",
+      "reach": "views",
+      "request": {
+        "type": "array",
+        "prefixItems": [
+          {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "boolean"
+          }
+        ],
+        "items": false,
+        "minItems": 2,
+        "maxItems": 3
+      },
+      "response": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "ok": {
+                "type": "boolean",
+                "const": true
+              }
+            },
+            "required": [
+              "ok"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "ok": {
+                "type": "boolean",
+                "const": false
+              },
+              "refused": {
+                "type": "string",
+                "const": "waiting"
+              },
+              "waiting": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "ok",
+              "refused",
+              "waiting"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "ok": {
+                "type": "boolean",
+                "const": false
+              },
+              "refused": {
+                "type": "string",
+                "enum": [
+                  "unknown",
+                  "unreadable"
+                ]
+              }
+            },
+            "required": [
+              "ok",
+              "refused"
+            ]
+          }
+        ]
+      }
+    },
     "inf:devices:own-name": {
       "effect": "read",
       "reach": "views",
@@ -20228,6 +20330,9 @@
               "power",
               "can"
             ]
+          },
+          "scheduler": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -22427,6 +22532,9 @@
               "power",
               "can"
             ]
+          },
+          "scheduler": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -23116,6 +23224,9 @@
               "power",
               "can"
             ]
+          },
+          "scheduler": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -23719,6 +23830,9 @@
               "power",
               "can"
             ]
+          },
+          "scheduler": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -24676,6 +24790,9 @@
                   "power",
                   "can"
                 ]
+              },
+              "scheduler": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -168442,6 +168559,32 @@
                               "properties": {
                                 "type": {
                                   "type": "string",
+                                  "const": "device_scheduler"
+                                },
+                                "deviceId": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "on": {
+                                  "type": "boolean"
+                                },
+                                "changedOn": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "type",
+                                "name",
+                                "on"
+                              ]
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "type": {
+                                  "type": "string",
                                   "const": "device_reset_removal"
                                 },
                                 "deviceId": {
@@ -175618,6 +175761,32 @@
               "deviceId",
               "name",
               "ability",
+              "on"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "device_scheduler"
+              },
+              "deviceId": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "on": {
+                "type": "boolean"
+              },
+              "changedOn": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "name",
               "on"
             ]
           },
@@ -191121,6 +191290,9 @@
                 "power",
                 "can"
               ]
+            },
+            "scheduler": {
+              "type": "boolean"
             }
           },
           "required": [
@@ -192065,6 +192237,10 @@
                         "ceilingBytes",
                         "events"
                       ]
+                    },
+                    "scheduler": {
+                      "type": "string",
+                      "const": "off"
                     },
                     "status": {
                       "type": "string",
@@ -214275,6 +214451,9 @@
                       "waitedMs"
                     ]
                   }
+                },
+                "scheduler": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -214470,6 +214649,10 @@
                 "events"
               ]
             },
+            "scheduler": {
+              "type": "string",
+              "const": "off"
+            },
             "ended": {
               "type": "array",
               "items": {
@@ -214569,6 +214752,10 @@
                 "format": "uuid",
                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
               }
+            },
+            "holds": {
+              "type": "boolean",
+              "const": true
             }
           },
           "required": [

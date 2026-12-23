@@ -2101,6 +2101,8 @@
 "feedComputerLeft" = "%1$@ 已离开。";
 "feedComputerOtherFirstMate" = "%2$@ 现在为另一位大副运行工作。你%1$@移除它后，它在 %3$@ 上的工作就会停止。";
 "feedComputerOutOfReach" = "%2$@ 无法联系。它回来后，它在 %3$@ 上的工作会%1$@补上。";
+"feedComputerSchedulerOff" = "%1$@ 的系统资源调度器已关闭：它的繁重运行会立即开始。%2$@";
+"feedComputerSchedulerOn" = "%1$@ 的系统资源调度器已开启：它的繁重运行会依次排队。%2$@";
 "feedComputerSignedIn" = "%2$@ 已登录 %1$@。";
 "feedComputerWorkOff" = "%1$@ 不再接新工作。%2$@";
 "feedComputerWorkOn" = "%1$@ 可以重新接工作了。%2$@";
@@ -5587,6 +5589,12 @@
 "settingsDevicesRuns" = "运行 %1$@";
 "settingsDevicesRunsNoProject" = "尚未运行任何项目";
 "settingsDevicesRunsWhileLoggedIn" = "仅运行工作，在 %1$@ 登录期间";
+"settingsDevicesScheduler" = "系统资源调度器";
+"settingsDevicesSchedulerLine" = "你的船员们的繁重运行会依次排队，让 %1$@ 留有足够的处理器和内存。";
+"settingsDevicesSchedulerNamed" = "%1$@ 上的系统资源调度器";
+"settingsDevicesSchedulerOffAsk" = "要关闭 %1$@ 上的系统资源调度器吗？";
+"settingsDevicesSchedulerOffGoing" = "已在进行的运行会继续进行。";
+"settingsDevicesSchedulerUnreadable" = "暂时无法读取每台电脑的系统资源调度器状态，所以没有任何更改。";
 "settingsDevicesSeenNow" = "刚刚还能联系";
 "settingsDevicesSeenRestarted" = "这台电脑重启后尚未登录";
 "settingsDevicesSeenSince" = "无法联系的起始时间";
@@ -5699,6 +5707,7 @@
 "settingsDevicesWaysReachedLocal" = "通过此网络连接";
 "settingsDevicesWaysReachedPrivate" = "通过你的私有网络连接";
 "settingsDevicesWaysReady" = "就绪";
+"settingsDevicesWhileItWorks" = "工作时";
 "settingsDevicesWindowsFirewallWay" = "要让它们连入，请以管理员身份在 PowerShell 中运行一次：";
 "settingsDevicesWorkAppPlace" = "它的工作无法开始：%1$@ 上的 Infinitary 是从磁盘映像或下载文件夹打开的。请在那边把它移到“应用程序”，再重新打开。";
 "settingsDevicesWorkBackgroundOff" = "它的工作无法开始：%1$@ 上的 Infinitary 不允许在后台运行。在 Mac 上，请在那边的“系统设置” › “通用” › “登录项”中打开它。";

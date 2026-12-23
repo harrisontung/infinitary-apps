@@ -2101,6 +2101,8 @@
 "feedComputerLeft" = "غادر %1$@.";
 "feedComputerOtherFirstMate" = "يشغّل %2$@ الآن عملًا لنائب قبطان آخر. يتوقف عمله في %3$@ عند إزالته %1$@.";
 "feedComputerOutOfReach" = "%2$@ خارج المتناول. يُحدَّث %1$@ سجل عمله في %3$@ عند عودته.";
+"feedComputerSchedulerOff" = "مجدول موارد النظام على %1$@ متوقف: تبدأ تشغيلاته الثقيلة فورًا.%2$@";
+"feedComputerSchedulerOn" = "مجدول موارد النظام على %1$@ يعمل: تنتظر تشغيلاته الثقيلة دورها.%2$@";
 "feedComputerSignedIn" = "%2$@ مسجّل الدخول إلى %1$@.";
 "feedComputerWorkOff" = "لا يأخذ %1$@ عملًا جديدًا.%2$@";
 "feedComputerWorkOn" = "يمكن لـ %1$@ أخذ العمل مجددًا.%2$@";
@@ -5587,6 +5589,12 @@
 "settingsDevicesRuns" = "يشغّل %1$@";
 "settingsDevicesRunsNoProject" = "لا يشغّل أي مشروع بعد";
 "settingsDevicesRunsWhileLoggedIn" = "يشغّل العمل فقط، ما دام %1$@ مسجّل الدخول";
+"settingsDevicesScheduler" = "مجدول موارد النظام";
+"settingsDevicesSchedulerLine" = "تنتظر التشغيلات الثقيلة لطاقمك دورها كي يحتفظ %1$@ بما يكفي من المعالجات والذاكرة.";
+"settingsDevicesSchedulerNamed" = "مجدول موارد النظام على %1$@";
+"settingsDevicesSchedulerOffAsk" = "إيقاف مجدول موارد النظام على %1$@؟";
+"settingsDevicesSchedulerOffGoing" = "التشغيلات الجارية بالفعل تستمر.";
+"settingsDevicesSchedulerUnreadable" = "لا يمكن قراءة حالة مجدول موارد النظام لكل حاسوب الآن، لذا لم يتغير شيء.";
 "settingsDevicesSeenNow" = "شوهد للتو";
 "settingsDevicesSeenRestarted" = "لم يُسجَّل الدخول منذ إعادة تشغيل هذا الحاسوب";
 "settingsDevicesSeenSince" = "خارج المتناول منذ";
@@ -5699,6 +5707,7 @@
 "settingsDevicesWaysReachedLocal" = "تم الوصول إليه على هذه الشبكة";
 "settingsDevicesWaysReachedPrivate" = "تم الوصول إليه على شبكتك الخاصة";
 "settingsDevicesWaysReady" = "جاهز";
+"settingsDevicesWhileItWorks" = "أثناء عمله";
 "settingsDevicesWindowsFirewallWay" = "للسماح لها بالدخول، شغّل هذا مرة واحدة في PowerShell بصفتك مسؤولًا:";
 "settingsDevicesWorkAppPlace" = "لا يمكن أن يبدأ عمله: يُفتح Infinitary على %1$@ من صورة قرص أو من مجلد التنزيلات. انقله هناك إلى التطبيقات وافتحه من جديد.";
 "settingsDevicesWorkBackgroundOff" = "لا يمكن أن يبدأ عمله: غير مسموح لـInfinitary على %1$@ بالعمل في الخلفية. على حاسوب Mac، فعّله هناك من إعدادات النظام › عام › عناصر تسجيل الدخول.";

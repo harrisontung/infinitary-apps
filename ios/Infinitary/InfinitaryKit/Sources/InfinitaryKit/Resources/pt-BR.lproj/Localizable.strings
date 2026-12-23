@@ -2101,6 +2101,8 @@
 "feedComputerLeft" = "%1$@ saiu.";
 "feedComputerOtherFirstMate" = "%2$@ agora roda trabalho para outro imediato. O trabalho dele em %3$@ para quando você o remover %1$@.";
 "feedComputerOutOfReach" = "%2$@ está fora de alcance. O que ele fez em %3$@ se atualiza %1$@ quando ele voltar.";
+"feedComputerSchedulerOff" = "O Agendador de recursos do sistema de %1$@ está desativado: as execuções pesadas dele começam na hora.%2$@";
+"feedComputerSchedulerOn" = "O Agendador de recursos do sistema de %1$@ está ativado: as execuções pesadas dele esperam a vez delas.%2$@";
 "feedComputerSignedIn" = "%2$@ fez login em %1$@.";
 "feedComputerWorkOff" = "%1$@ não aceita trabalho novo.%2$@";
 "feedComputerWorkOn" = "%1$@ pode aceitar trabalho de novo.%2$@";
@@ -5587,6 +5589,12 @@
 "settingsDevicesRuns" = "Roda %1$@";
 "settingsDevicesRunsNoProject" = "Ainda não roda nenhum projeto";
 "settingsDevicesRunsWhileLoggedIn" = "só roda trabalho, enquanto %1$@ estiver com login feito";
+"settingsDevicesScheduler" = "Agendador de recursos do sistema";
+"settingsDevicesSchedulerLine" = "As execuções pesadas da sua tripulação esperam a vez delas para que %1$@ mantenha processadores e memória suficientes.";
+"settingsDevicesSchedulerNamed" = "Agendador de recursos do sistema em %1$@";
+"settingsDevicesSchedulerOffAsk" = "Desativar o Agendador de recursos do sistema em %1$@?";
+"settingsDevicesSchedulerOffGoing" = "As execuções já em andamento continuam.";
+"settingsDevicesSchedulerUnreadable" = "Não é possível ler agora como está o Agendador de recursos do sistema de cada computador, então nada mudou.";
 "settingsDevicesSeenNow" = "visto agora mesmo";
 "settingsDevicesSeenRestarted" = "sem login desde que este computador reiniciou";
 "settingsDevicesSeenSince" = "fora de alcance desde";
@@ -5699,6 +5707,7 @@
 "settingsDevicesWaysReachedLocal" = "alcançado nesta rede";
 "settingsDevicesWaysReachedPrivate" = "alcançado na sua rede privada";
 "settingsDevicesWaysReady" = "pronto";
+"settingsDevicesWhileItWorks" = "Enquanto trabalha";
 "settingsDevicesWindowsFirewallWay" = "Para deixá-los entrar, rode isto uma vez no PowerShell como administrador:";
 "settingsDevicesWorkAppPlace" = "O trabalho dele não pode começar: o Infinitary em %1$@ abre de uma imagem de disco ou da pasta de downloads. Mova-o lá para Aplicativos e abra de novo.";
 "settingsDevicesWorkBackgroundOff" = "O trabalho dele não pode começar: o Infinitary em %1$@ não tem permissão para rodar em segundo plano. Em um Mac, ative lá em Ajustes do Sistema › Geral › Itens de Início.";

@@ -135,6 +135,7 @@ The plural forms are "one", "few", "many" and "other": "one" for 1, 21, 31, "few
 | harness (the program the crew runs in, which enforces its rules) | среда выполнения | "Infinitary — собственная среда выполнения". |
 | header (a request header) | заголовок | In the custom API form, the usage reporting form, Settings → General's organization rows for the crew's browser and the administrator guide. |
 | heartbeat (a computer's regular report to the collector) | пульс | As Azure Monitor's Russian names it. |
+| heavy run (a build, a test suite or another heavy command a crewmate declares) | тяжёлый запуск | As in «очередь тяжёлых запусков», the heavy-run line. |
 | held (a batch that stopped) | приостановлен | "Пакет приостановлен", "Приостановлен с {since}"; "на паузе" stays for what a person pauses. |
 | held button (a card button held for the captain's click) | кнопка, которая ждёт вашего нажатия | A live voice confirms it by voice or leaves it to a manual press. |
 | hold (on a task) | задерживать, задержка | "как только её перестанут задерживать". |
@@ -269,6 +270,7 @@ The plural forms are "one", "few", "many" and "other": "one" for 1, 21, 31, "few
 | stop | остановить | |
 | story (a change's) | история | |
 | subscription | подписка | |
+| System resource scheduler (a computer's switch; heavy runs wait their turn) | Планировщик системных ресурсов | The per-computer switch under «Пока он работает»; a name, so it keeps its capital mid-sentence. |
 | tablet | планшет | An iPad or an Android tablet. |
 | tag (a name a project gives one commit, such as v1.2.0) | тег | Git's own word, as Russian developer tools say it; "тег достигнут" for work a tag holds. |
 | tag (a project's name for a kind of task) | метка | As GitHub's Russian docs name labels; tagging a task is "пометить меткой", and a task "носит" its tags. |

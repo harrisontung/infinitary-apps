@@ -910,6 +910,12 @@ export const deviceViewSchema = z.strictObject({
    * the change.
    */
   awake: awakeLineSchema.optional(),
+  /**
+   * Whether its System resource scheduler is on, the switch its row shows
+   * (`load-scheduler.md`); only on a computer that runs work, and absent from a
+   * home without the change.
+   */
+  scheduler: z.boolean().optional(),
 });
 export type DeviceView = z.infer<typeof deviceViewSchema>;
 
@@ -1168,6 +1174,8 @@ export const ownComputerNamesSchema = z.strictObject({
   chosen: deviceNameSchema.optional(),
   /** Whether this computer stays awake while its crew works (`computer-awake.md`). */
   awake: awakeLineSchema.optional(),
+  /** Whether the first mate's computer's System resource scheduler is on (`load-scheduler.md`). */
+  scheduler: z.boolean().optional(),
 });
 export type OwnComputerNames = z.infer<typeof ownComputerNamesSchema>;
 

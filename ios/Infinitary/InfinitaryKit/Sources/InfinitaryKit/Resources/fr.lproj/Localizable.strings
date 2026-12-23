@@ -2101,6 +2101,8 @@
 "feedComputerLeft" = "%1$@ est parti.";
 "feedComputerOtherFirstMate" = "%2$@ exécute désormais le travail d’un autre second. Son travail sur %3$@ s’arrête quand vous le retirez %1$@.";
 "feedComputerOutOfReach" = "%2$@ est hors de portée. L’état de son travail sur %3$@ sera mis à jour %1$@ à son retour.";
+"feedComputerSchedulerOff" = "Le Planificateur de ressources système de %1$@ est désactivé : ses exécutions lourdes démarrent aussitôt.%2$@";
+"feedComputerSchedulerOn" = "Le Planificateur de ressources système de %1$@ est activé : ses exécutions lourdes attendent leur tour.%2$@";
 "feedComputerSignedIn" = "%2$@ est connecté à %1$@.";
 "feedComputerWorkOff" = "%1$@ ne prend plus de nouveau travail.%2$@";
 "feedComputerWorkOn" = "%1$@ peut de nouveau prendre du travail.%2$@";
@@ -5587,6 +5589,12 @@
 "settingsDevicesRuns" = "Exécute %1$@";
 "settingsDevicesRunsNoProject" = "N’exécute encore aucun projet";
 "settingsDevicesRunsWhileLoggedIn" = "exécute seulement du travail, tant que %1$@ a une session ouverte";
+"settingsDevicesScheduler" = "Planificateur de ressources système";
+"settingsDevicesSchedulerLine" = "Les exécutions lourdes de votre équipage attendent leur tour pour que %1$@ garde assez de processeurs et de mémoire.";
+"settingsDevicesSchedulerNamed" = "Planificateur de ressources système sur %1$@";
+"settingsDevicesSchedulerOffAsk" = "Désactiver le Planificateur de ressources système sur %1$@ ?";
+"settingsDevicesSchedulerOffGoing" = "Les exécutions déjà en cours continuent.";
+"settingsDevicesSchedulerUnreadable" = "L’état du Planificateur de ressources système de chaque ordinateur ne peut pas être lu pour l’instant, donc rien n’a changé.";
 "settingsDevicesSeenNow" = "vu à l’instant";
 "settingsDevicesSeenRestarted" = "aucune session ouverte depuis le redémarrage de cet ordinateur";
 "settingsDevicesSeenSince" = "hors de portée depuis";
@@ -5699,6 +5707,7 @@
 "settingsDevicesWaysReachedLocal" = "joint sur ce réseau";
 "settingsDevicesWaysReachedPrivate" = "joint sur votre réseau privé";
 "settingsDevicesWaysReady" = "prêt";
+"settingsDevicesWhileItWorks" = "Pendant qu’il travaille";
 "settingsDevicesWindowsFirewallWay" = "Pour les laisser entrer, exécutez ceci une fois dans PowerShell en tant qu’administrateur :";
 "settingsDevicesWorkAppPlace" = "Son travail ne peut pas démarrer : Infinitary sur %1$@ s’ouvre depuis une image disque ou son dossier de téléchargement. Placez-le là-bas dans Applications et rouvrez-le.";
 "settingsDevicesWorkBackgroundOff" = "Son travail ne peut pas démarrer : Infinitary sur %1$@ n’est pas autorisé à fonctionner en arrière-plan. Sur un Mac, activez-le là-bas dans Réglages Système › Général › Ouverture.";

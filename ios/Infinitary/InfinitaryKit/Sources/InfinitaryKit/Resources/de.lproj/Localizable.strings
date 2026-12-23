@@ -2101,6 +2101,8 @@
 "feedComputerLeft" = "%1$@ hat deine Geräte verlassen.";
 "feedComputerOtherFirstMate" = "%2$@ führt jetzt Arbeit für einen anderen ersten Offizier aus. Seine Arbeit an %3$@ endet, wenn du ihn %1$@ entfernst.";
 "feedComputerOutOfReach" = "%2$@ ist außer Reichweite. Der Stand seiner Arbeit an %3$@ wird %1$@ aktualisiert, sobald er wieder da ist.";
+"feedComputerSchedulerOff" = "Der Systemressourcen-Planer von %1$@ ist aus: Seine aufwendigen Läufe starten sofort.%2$@";
+"feedComputerSchedulerOn" = "Der Systemressourcen-Planer von %1$@ ist an: Seine aufwendigen Läufe warten, bis sie an der Reihe sind.%2$@";
 "feedComputerSignedIn" = "%2$@ ist bei %1$@ angemeldet.";
 "feedComputerWorkOff" = "%1$@ übernimmt keine neue Arbeit.%2$@";
 "feedComputerWorkOn" = "%1$@ kann wieder Arbeit übernehmen.%2$@";
@@ -5587,6 +5589,12 @@
 "settingsDevicesRuns" = "Führt %1$@ aus";
 "settingsDevicesRunsNoProject" = "Führt noch kein Projekt aus";
 "settingsDevicesRunsWhileLoggedIn" = "führt nur Arbeit aus, solange %1$@ angemeldet ist";
+"settingsDevicesScheduler" = "Systemressourcen-Planer";
+"settingsDevicesSchedulerLine" = "Die aufwendigen Läufe deiner Crew warten, bis sie an der Reihe sind, damit %1$@ genug Prozessoren und Arbeitsspeicher behält.";
+"settingsDevicesSchedulerNamed" = "Systemressourcen-Planer auf %1$@";
+"settingsDevicesSchedulerOffAsk" = "Systemressourcen-Planer auf %1$@ ausschalten?";
+"settingsDevicesSchedulerOffGoing" = "Läufe, die schon laufen, laufen weiter.";
+"settingsDevicesSchedulerUnreadable" = "Wie der Systemressourcen-Planer jedes Computers steht, kann gerade nicht gelesen werden, daher hat sich nichts geändert.";
 "settingsDevicesSeenNow" = "gerade eben gesehen";
 "settingsDevicesSeenRestarted" = "nicht angemeldet, seit dieser Computer neu gestartet wurde";
 "settingsDevicesSeenSince" = "außer Reichweite seit";
@@ -5699,6 +5707,7 @@
 "settingsDevicesWaysReachedLocal" = "in diesem Netzwerk erreicht";
 "settingsDevicesWaysReachedPrivate" = "in deinem privaten Netzwerk erreicht";
 "settingsDevicesWaysReady" = "bereit";
+"settingsDevicesWhileItWorks" = "Während er arbeitet";
 "settingsDevicesWindowsFirewallWay" = "Um sie hereinzulassen, führe dies einmal in PowerShell als Administrator aus:";
 "settingsDevicesWorkAppPlace" = "Seine Arbeit kann nicht starten: Infinitary auf %1$@ startet von einem Disk-Image oder aus seinem Download-Ordner. Bewege es dort in den Ordner „Programme“ und öffne es erneut.";
 "settingsDevicesWorkBackgroundOff" = "Seine Arbeit kann nicht starten: Infinitary auf %1$@ darf nicht im Hintergrund laufen. Schalte es auf einem Mac dort in Systemeinstellungen › Allgemein › Anmeldeobjekte ein.";

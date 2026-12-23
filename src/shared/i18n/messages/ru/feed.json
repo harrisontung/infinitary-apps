@@ -94,6 +94,8 @@
   "feedComputerLeft": "{name} больше нет среди ваших устройств.",
   "feedComputerOtherFirstMate": "Компьютер {name} теперь выполняет работу для другого старпома. Его работа над {projects} остановится, когда вы удалите его {here}.",
   "feedComputerOutOfReach": "Компьютер {name} вне досягаемости. Состояние его работы над {projects} обновится {here}, когда он вернётся.",
+  "feedComputerSchedulerOff": "Планировщик системных ресурсов компьютера {name} выключен: его тяжёлые запуски начинаются сразу.{where}",
+  "feedComputerSchedulerOn": "Планировщик системных ресурсов компьютера {name} включён: его тяжёлые запуски ждут своей очереди.{where}",
   "feedComputerSignedIn": "{who}: выполнен вход в {provider}.",
   "feedComputerWorkOff": "Компьютер {name} больше не берёт новые задачи.{where}",
   "feedComputerWorkOn": "Компьютер {name} снова может брать задачи.{where}",

@@ -169,6 +169,12 @@ export type CrewmateSpec = CrewmateToolDelegate & {
   appHome?: HeldCommands["home"];
   /** This computer supports the declared heavy-run command. */
   load?: boolean;
+  /**
+   * Its computer's System resource scheduler is off: the load command stays
+   * for cancel, but it reads no words on declaring a run (docs/heavy-runs.md,
+   * "When the scheduler is off").
+   */
+  schedulerOff?: boolean;
   /** Its shell has `infinitary-stops-axi`, here or on the computer it runs on (docs/leftover-programs.md). */
   stops?: boolean;
   /** A local protected owner granted the closed Secrets command; not secret authority. */
@@ -589,7 +595,7 @@ function servedCrewmateSpec(
       // Its integrations' command rides the same channel, here or there.
       spec.integrations !== undefined &&
         (spec.shell !== undefined || spec.machineId !== LOCAL_MACHINE_ID),
-      spec.load,
+      spec.load ? (spec.schedulerOff ? "off" : true) : undefined,
       spec.runbookText,
       // Secrets uses run here, or there when the home decides them for that
       // computer (docs/secrets.md, "On a computer that runs work"); a computer

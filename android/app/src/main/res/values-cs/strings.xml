@@ -2496,6 +2496,7 @@
     <string name="devicesSourceTooOld">Počítač %1$s má příliš starou verzi Infinitary na sestavení kódu tohoto počítače.</string>
     <string name="devicesSourceTooOldNext">Nainstalujte tam nejnovější vydání Infinitary a pak znovu zvolte „Sladit“.</string>
     <string name="devicesSourceWentBack">Počítač %1$s se vrátil ke kopii, kterou používal předtím, protože se jeho sestavení kódu tohoto počítače včas nepřipojilo k tomuto počítači.</string>
+    <string name="devicesStartupDisk">Spouštěcí disk</string>
     <string name="devicesTakesNoWork">Zařízení %1$s nepřijímá práci. Zapněte u něj „Může přijímat práci“ v Nastavení → Zařízení.</string>
     <string name="devicesTerminalControlOnly">Může ovládat vašeho prvního důstojníka z aplikace Infinitary otevřené na %1$s a nepřijímá práci.</string>
     <string name="devicesTerminalJoinNotSaved">%1$s nemohl uložit to, co mu ten příkaz předal, a příkaz je už použitý. Vytvořte nový na počítači %2$s.</string>
@@ -2644,6 +2645,8 @@
     <string name="feedComputerLeft">%1$s opustil vaše zařízení.</string>
     <string name="feedComputerOtherFirstMate">Počítač %2$s teď pracuje pro jiného prvního důstojníka. Jeho práce pro %3$s skončí, až ho %1$s odeberete.</string>
     <string name="feedComputerOutOfReach">Počítač %2$s je mimo dosah. Stav jeho práce pro %3$s se %1$s doplní, jakmile bude zpět.</string>
+    <string name="feedComputerSchedulerOff">Plánovač systémových prostředků na počítači %1$s je vypnutý: jeho náročné běhy se spouštějí hned.%2$s</string>
+    <string name="feedComputerSchedulerOn">Plánovač systémových prostředků na počítači %1$s je zapnutý: jeho náročné běhy čekají, až na ně přijde řada.%2$s</string>
     <string name="feedComputerSignedIn">%2$s je přihlášen u poskytovatele %1$s.</string>
     <string name="feedComputerWorkOff">Počítač %1$s nepřijímá novou práci.%2$s</string>
     <string name="feedComputerWorkOn">Počítač %1$s může znovu přijímat práci.%2$s</string>
@@ -6904,6 +6907,18 @@
     <string name="settingsDevicesRuns">Spouští: %1$s</string>
     <string name="settingsDevicesRunsNoProject">Zatím nespouští žádný projekt</string>
     <string name="settingsDevicesRunsWhileLoggedIn">spouští práci, jen dokud je přihlášen uživatel %1$s</string>
+    <string name="settingsDevicesScheduler">Plánovač systémových prostředků</string>
+    <string name="settingsDevicesSchedulerLine">Náročné běhy vaší posádky čekají, až na ně přijde řada, aby počítači %1$s zůstalo dost procesorů a paměti.</string>
+    <string name="settingsDevicesSchedulerNamed">Plánovač systémových prostředků na počítači %1$s</string>
+    <string name="settingsDevicesSchedulerOffAsk">Vypnout plánovač systémových prostředků na počítači %1$s?</string>
+    <string name="settingsDevicesSchedulerOffGoing">Běhy, které už probíhají, poběží dál.</string>
+    <plurals name="settingsDevicesSchedulerOffWaiting">
+        <item quantity="one">%1$s běh, který tam čeká, se spustí hned.</item>
+        <item quantity="few">%1$s běhy, které tam čekají, se spustí hned.</item>
+        <item quantity="many">%1$s běhu, které tam čekají, se spustí hned.</item>
+        <item quantity="other">%1$s běhů, které tam čekají, se spustí hned.</item>
+    </plurals>
+    <string name="settingsDevicesSchedulerUnreadable">Stav plánovače systémových prostředků jednotlivých počítačů teď nelze načíst, takže se nic nezměnilo.</string>
     <string name="settingsDevicesSeenNow">viděno právě teď</string>
     <string name="settingsDevicesSeenRestarted">od restartu tohoto počítače bez přihlášení</string>
     <string name="settingsDevicesSeenSince">mimo dosah od</string>
@@ -7040,6 +7055,7 @@
     <string name="settingsDevicesWaysReachedLocal">spojeno v této síti</string>
     <string name="settingsDevicesWaysReachedPrivate">spojeno ve vaší soukromé síti</string>
     <string name="settingsDevicesWaysReady">připraveno</string>
+    <string name="settingsDevicesWhileItWorks">Během práce</string>
     <string name="settingsDevicesWindowsFirewallWay">Chcete-li je pustit dovnitř, spusťte tento příkaz jednou v prostředí PowerShell jako správce:</string>
     <string name="settingsDevicesWorkAppPlace">Jeho práce se nemůže spustit: aplikace Infinitary se na počítači %1$s otevírá z obrazu disku nebo ze složky stažených souborů. Přesuňte ji tam do složky Aplikace a otevřete ji znovu.</string>
     <string name="settingsDevicesWorkBackgroundOff">Jeho práce se nemůže spustit: aplikace Infinitary nesmí na počítači %1$s běžet na pozadí. V systému macOS to tam zapněte v Nastavení systému › Obecné › Přihlašovací položky.</string>

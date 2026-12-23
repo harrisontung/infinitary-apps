@@ -91,7 +91,8 @@ It never calls a hook installer and never writes provider settings.
 ## The load command
 
 `infinitary-load-axi` reaches this computer's declared heavy-run line, through an optional `load` grant on the same task channel.
-The home grants it to local tasks with a command process and to every computer that runs work; the work computer owns the actual line.
+The home grants it to local tasks with a command process and to every computer that runs work, except an older one whose System resource scheduler switch reads off; the work computer owns the actual line.
+With that computer's scheduler off, every run starts at its first claim, the bare invocation says so in its help, and the crewmate is not served the line's instruction, though the command stays for cancel ([Declared heavy runs](heavy-runs.md), "When the scheduler is off").
 Its bare invocation goes to the native Bash wrapper too, which prints the task's declarations and then each run's command and folder, read in the shell from the groups its `groups` command names as this task's; `cancel <id>` stops one of the task's own runs, or one of its own background jobs by its id ([Declared heavy runs](heavy-runs.md), "Cancelling a run").
 Its `run --processors <number> --memory-mib <number> -- <program> [arguments]` path dispatches to the native Bash wrapper before the generic request path, so the program retains the caller's streams and environment.
 The wrapper's `claim` requests carry only its process identity, demand and optional outer hold.

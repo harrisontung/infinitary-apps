@@ -44,8 +44,8 @@ import {
 } from "../runbooks/fallback.generated";
 import {
   CREWMATE_SECRETS_CATALOG_LINE,
-  CREWMATE_SECRETS_LINE,
-  CREWMATE_SECRETS_THERE_LINE,
+  crewmateSecretsLine,
+  crewmateSecretsThereLine,
 } from "../secrets/commandWords";
 import { READ_MORE_TOOL_NAME } from "../session/answerPages";
 import { CLAUDE_SEAT_TOOL_PREFIX, CLAUDE_SEAT_TOOL_SERVER } from "../storage/sessionReader";
@@ -427,7 +427,13 @@ export function buildCrewmateSystemPrompt(
   tempDir?: string,
   computers?: CrewmateComputers,
   integrations?: boolean,
-  load?: boolean,
+  /**
+   * Its shell has the load command: `true` reads how to declare a heavy run,
+   * and `"off"`, where its computer's System resource scheduler is off, keeps
+   * the command only for cancel and serves none of the line's words
+   * (docs/heavy-runs.md, "When the scheduler is off").
+   */
+  load?: boolean | "off",
   runbookText?: string,
   /**
    * The Secrets command it was granted: requests and asks, here or on a
@@ -516,10 +522,10 @@ The user sees cards and their threads, never a chat of your own. Follow ${appToo
     ...(search !== undefined ? [crewmateSearchLine(search, browser === true)] : []),
     ...(browser ? [CREWMATE_BROWSER_LINE] : []),
     ...(integrations ? [CREWMATE_INTEGRATIONS_LINE] : []),
-    ...(load ? [CREWMATE_LOAD_LINE] : []),
+    ...(load === true ? [CREWMATE_LOAD_LINE] : []),
     ...(stops ? [CREWMATE_STOPS_LINE] : []),
-    ...(secrets === "use" ? [CREWMATE_SECRETS_LINE] : []),
-    ...(secrets === "use-there" ? [CREWMATE_SECRETS_THERE_LINE] : []),
+    ...(secrets === "use" ? [crewmateSecretsLine(load !== "off")] : []),
+    ...(secrets === "use-there" ? [crewmateSecretsThereLine(load !== "off")] : []),
     ...(secrets === "list" ? [CREWMATE_SECRETS_CATALOG_LINE] : []),
   ].join("\n\n");
 }

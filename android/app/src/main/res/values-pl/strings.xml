@@ -2644,6 +2644,8 @@
     <string name="feedComputerLeft">Komputera %1$s nie ma już wśród twoich urządzeń.</string>
     <string name="feedComputerOtherFirstMate">Komputer %2$s wykonuje teraz pracę dla innego pierwszego oficera. Jego praca (%3$s) zatrzyma się, gdy usuniesz go %1$s.</string>
     <string name="feedComputerOutOfReach">Komputer %2$s jest poza zasięgiem. Jego praca (%3$s) zaktualizuje się %1$s, gdy wróci.</string>
+    <string name="feedComputerSchedulerOff">Planista zasobów systemowych na komputerze %1$s jest wyłączony: jego ciężkie uruchomienia zaczynają się od razu.%2$s</string>
+    <string name="feedComputerSchedulerOn">Planista zasobów systemowych na komputerze %1$s jest włączony: jego ciężkie uruchomienia czekają na swoją kolej.%2$s</string>
     <string name="feedComputerSignedIn">%2$s: zalogowano do %1$s.</string>
     <string name="feedComputerWorkOff">Komputer %1$s nie przyjmuje nowej pracy.%2$s</string>
     <string name="feedComputerWorkOn">Komputer %1$s może znów przyjmować pracę.%2$s</string>
@@ -6904,6 +6906,18 @@
     <string name="settingsDevicesRuns">Obsługuje: %1$s</string>
     <string name="settingsDevicesRunsNoProject">Nie obsługuje jeszcze żadnego projektu</string>
     <string name="settingsDevicesRunsWhileLoggedIn">tylko wykonuje pracę, gdy użytkownik %1$s jest zalogowany</string>
+    <string name="settingsDevicesScheduler">Planista zasobów systemowych</string>
+    <string name="settingsDevicesSchedulerLine">Ciężkie uruchomienia twojej załogi czekają na swoją kolej, żeby urządzenie %1$s miało dość procesorów i pamięci.</string>
+    <string name="settingsDevicesSchedulerNamed">Planista zasobów systemowych na urządzeniu %1$s</string>
+    <string name="settingsDevicesSchedulerOffAsk">Wyłączyć Planistę zasobów systemowych na urządzeniu %1$s?</string>
+    <string name="settingsDevicesSchedulerOffGoing">Uruchomienia, które już trwają, trwają dalej.</string>
+    <plurals name="settingsDevicesSchedulerOffWaiting">
+        <item quantity="one">%1$s oczekujące tam uruchomienie zacznie się od razu.</item>
+        <item quantity="few">%1$s oczekujące tam uruchomienia zaczną się od razu.</item>
+        <item quantity="many">%1$s oczekujących tam uruchomień zacznie się od razu.</item>
+        <item quantity="other">%1$s oczekującego tam uruchomienia zacznie się od razu.</item>
+    </plurals>
+    <string name="settingsDevicesSchedulerUnreadable">Nie można teraz odczytać stanu Planisty zasobów systemowych na każdym komputerze, więc nic się nie zmieniło.</string>
     <string name="settingsDevicesSeenNow">widziane przed chwilą</string>
     <string name="settingsDevicesSeenRestarted">bez logowania od ponownego uruchomienia tego komputera</string>
     <string name="settingsDevicesSeenSince">poza zasięgiem od</string>
@@ -7040,6 +7054,7 @@
     <string name="settingsDevicesWaysReachedLocal">połączono w tej sieci</string>
     <string name="settingsDevicesWaysReachedPrivate">połączono w twojej sieci prywatnej</string>
     <string name="settingsDevicesWaysReady">gotowe</string>
+    <string name="settingsDevicesWhileItWorks">Gdy pracuje</string>
     <string name="settingsDevicesWindowsFirewallWay">Aby je wpuścić, uruchom to raz w PowerShellu jako administrator:</string>
     <string name="settingsDevicesWorkAppPlace">Jego praca nie może się uruchomić: Infinitary na komputerze %1$s otwiera się z obrazu dysku lub z folderu pobranych plików. Przenieś tam aplikację do folderu Aplikacje i otwórz ją ponownie.</string>
     <string name="settingsDevicesWorkBackgroundOff">Jego praca nie może się uruchomić: Infinitary na komputerze %1$s nie ma pozwolenia na działanie w tle. Na Macu włącz je tam w: Ustawienia systemowe › Ogólne › Rzeczy otwierane podczas logowania.</string>
