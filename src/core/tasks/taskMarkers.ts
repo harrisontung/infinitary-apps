@@ -11,7 +11,7 @@ import type { TaskWriter } from "./taskWriter";
  */
 
 export const MARKER_MAX_CHARS = 64;
-export const MARKERS_PER_TASK = 20;
+export const MARKERS_MAX = 20;
 
 /** Printable ASCII with no space, so a prefix find seeks one range of the marker index. */
 const MARKER_CHARS = /^[\x21-\x7e]+$/;
@@ -35,9 +35,9 @@ export function markerRefusal(marker: string, label = "marker"): string | undefi
 /** Why a task's list of markers cannot be kept, or undefined; a marker named twice counts once. */
 export function markersRefusal(markers: readonly string[]): string | undefined {
   const distinct = new Set(markers);
-  if (distinct.size > MARKERS_PER_TASK)
+  if (distinct.size > MARKERS_MAX)
     // i18n-exempt: served to the model as a tool answer
-    return `A task carries at most ${MARKERS_PER_TASK} markers; ${distinct.size} were given.`;
+    return `A task carries at most ${MARKERS_MAX} markers; ${distinct.size} were given.`;
   for (const marker of distinct) {
     const refused = markerRefusal(marker);
     if (refused) return refused;

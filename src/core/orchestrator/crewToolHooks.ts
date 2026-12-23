@@ -301,10 +301,17 @@ export class CrewToolHooks {
         this.core.closeCard(input.cardId, { kind: "crewmate", taskId: task.id }, input.reason),
       // A reader's follow-up naming an issue is an offer row the captain files
       // (docs/agents-reach.md, "A reader's offer rows"); any other is filed now.
-      onFollowup: (input) =>
-        input.issue !== undefined || input.offer !== undefined || input.startAs !== undefined
+      // A reader's markers would reach agents unmarked (docs/agents-reach.md), so it files none.
+      onFollowup: (input) => {
+        if (reader && input.markers !== undefined)
+          // i18n-exempt: served to the crewmate as a tool answer
+          throw new Error(
+            "Nothing was filed. An unsafe data reader files follow-ups without markers; file it again without them.",
+          );
+        return input.issue !== undefined || input.offer !== undefined || input.startAs !== undefined
           ? this.core.buildRows.keep(task.id, input)
-          : this.core.reportIntake.fileFollowup(task, input),
+          : this.core.reportIntake.fileFollowup(task, input);
+      },
       // Served only where a program can run (docs/programs.md, "Starting a program").
       ...(!reader && this.programs.servedTo(task.id)
         ? { onStartProgram: (input) => this.programs.start(task, input) }

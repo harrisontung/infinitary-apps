@@ -1,14 +1,44 @@
 import { describe, expect, it } from "vitest";
 import { freshDatabase } from "../../../tests/helpers/database";
+import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
+import { DATABASE_VERSION, openDatabase } from "./db";
 
 /**
  * The task_markers table (INF-16593's approved plan, part task-markers): one
- * row per task and marker, an index that seeks a marker to its tasks, and
- * nothing left behind when a task's row goes.
+ * migration adds it to an existing record, one row per task and marker, an
+ * index that seeks a marker to its tasks, and nothing left behind when a
+ * task's row goes.
  */
 describe("the task markers table", () => {
+  it("is added to a record saved before it, whose tasks carry no markers until one is set", () => {
+    const dir = scratchDir("infinitary-task-markers-migration-");
+    const old = openDatabase(dir, DATABASE_VERSION - 1);
+    const before = new TaskService({ db: old, strict: true });
+    seedTask(before, { id: "aaaa0001", title: "Count long presses once", status: "queued" });
+    expect(before.markersOf("aaaa0001")).toEqual([]);
+    old.close();
+
+    const db = openDatabase(dir);
+    try {
+      const tasks = new TaskService({ db, strict: true });
+      expect(tasks.get("aaaa0001")?.title).toBe("Count long presses once");
+      expect(tasks.markersOf("aaaa0001")).toEqual([]);
+      tasks.replaceMarkers("aaaa0001", ["item:2065"], "crewmate");
+      expect(tasks.markersOf("aaaa0001")).toEqual(["item:2065"]);
+      expect(
+        db
+          .prepare(
+            "SELECT name FROM sqlite_master WHERE tbl_name = 'task_markers' AND type = 'index' AND name NOT LIKE 'sqlite_%'",
+          )
+          .all(),
+      ).toEqual([{ name: "task_markers_marker" }]);
+    } finally {
+      db.close();
+    }
+  });
+
   it("keeps one row per task and marker, seeking a marker through its own index", () => {
     const db = freshDatabase();
     const tasks = new TaskService({ db, strict: true });

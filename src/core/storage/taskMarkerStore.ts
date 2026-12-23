@@ -26,6 +26,11 @@ export type CarriedMarker = { marker: string; fromId?: string };
  */
 const PAST_LAST = "\x7f";
 
+/** A find's parameters: the whole marker, or the range every marker under the prefix sorts in. */
+function matchParams(match: MarkerMatch): string[] {
+  return "prefix" in match ? [match.prefix, `${match.prefix}${PAST_LAST}`] : [match.marker];
+}
+
 /**
  * Every task a marker finds, with the marker and the task that carries it:
  * a task carrying it itself, and the task a closed task's `replaced-by` link
@@ -45,13 +50,13 @@ function carriedSql(match: MarkerMatch): { sql: string; params: string[] } {
       JOIN tasks s ON s.id = c.task_id AND s.status IN ('done', 'dropped')
       JOIN task_links l ON l.from_id = c.task_id AND l.type = 'replaced-by'
     )`,
-    params: prefix ? [match.prefix, `${match.prefix}${PAST_LAST}`] : [match.marker],
+    params: matchParams(match),
   };
 }
 
 /**
  * The selection's clause for tasks a marker finds (`selectTasks`), with its
- * parameters, so the list and each row's matching markers read one rule.
+ * parameters; `carriedInto` reads the same rule for a page's rows.
  */
 export function markerSelectionClause(match: MarkerMatch): { sql: string; params: string[] } {
   const carried = carriedSql(match);
@@ -93,19 +98,31 @@ export class TaskMarkerStore {
   /**
    * The markers that find each of these tasks under `match`, by task id:
    * each its own first, then those carried in, each naming the task it
-   * came from, in marker order.
+   * came from, in marker order. It walks back from the page's own tasks
+   * through `replaced-by` links out of closed tasks (the `task_links_to`
+   * index), the same rule `carriedSql` walks forward from the markers, so
+   * its cost follows the page rather than the record (`taskMarkers.bounded.test.ts`
+   * checks the two agree).
    */
   carriedInto(taskIds: readonly string[], match: MarkerMatch): Map<string, CarriedMarker[]> {
     const found = new Map<string, CarriedMarker[]>();
     if (!this.exists() || taskIds.length === 0) return found;
-    const carried = carriedSql(match);
+    const prefix = "prefix" in match;
     const rows = prepared(
       this.db,
       // i18n-exempt: SQL, never shown to a person
-      `${carried.sql} SELECT task_id, marker, from_id FROM carried
-       WHERE task_id IN (SELECT value FROM json_each(?))
-       ORDER BY task_id, from_id <> task_id, marker, from_id`,
-    ).all(...carried.params, JSON.stringify(taskIds)) as {
+      `WITH RECURSIVE origins(task_id, from_id) AS (
+         SELECT value, value FROM json_each(?)
+         UNION
+         SELECT o.task_id, l.from_id FROM origins o
+         JOIN task_links l ON l.to_id = o.from_id AND l.type = 'replaced-by'
+         JOIN tasks s ON s.id = l.from_id AND s.status IN ('done', 'dropped')
+       )
+       SELECT o.task_id, m.marker, o.from_id FROM origins o
+       JOIN task_markers m ON m.task_id = o.from_id
+       WHERE ${prefix ? "m.marker >= ? AND m.marker < ?" : "m.marker = ?"}
+       ORDER BY o.task_id, o.from_id <> o.task_id, m.marker, o.from_id`,
+    ).all(JSON.stringify(taskIds), ...matchParams(match)) as {
       task_id: string;
       marker: string;
       from_id: string;

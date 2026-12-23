@@ -29,7 +29,7 @@ import type { TaskStartPolicy, TaskStatus } from "../storage/taskRecords";
 import { parsePlanChanges } from "../tasks/planChain";
 import {
   MARKER_MAX_CHARS,
-  MARKERS_PER_TASK,
+  MARKERS_MAX,
   markerRefusal,
   markersRefusal,
 } from "../tasks/taskMarkers";
@@ -248,7 +248,7 @@ const TAGS_PARAM = Type.Array(Type.String(), {
 export const SHORT_TITLE_DESCRIPTION = `Its name in at most ${SHORT_TITLE_WORDS} words and ${SHORT_TITLE_MAX} chars, in the title's language, where a label holds only a few words, such as "Bridge alpha". Write one with every title.`;
 
 /** A task's markers as every tool that sets them asks for them (docs/task-record.md, "A task's markers"). */
-export const TASK_MARKERS_DESCRIPTION = `Short strings later work finds this task by, as your instructions name them, such as item:2065: 1 to ${MARKER_MAX_CHARS} printable ASCII characters each, no spaces, at most ${MARKERS_PER_TASK}.`;
+export const TASK_MARKERS_DESCRIPTION = `Short strings later work finds this task by, as your instructions name them, such as item:2065: 1 to ${MARKER_MAX_CHARS} printable ASCII characters each, no spaces, at most ${MARKERS_MAX}.`;
 
 export function createTaskTools(delegate: TaskToolsDelegate) {
   const tagsOf = (task: string, names: string[]): string =>
@@ -1196,8 +1196,9 @@ export function renderProjectsResult(projects: readonly TaskQueryProject[]): str
 }
 
 /**
- * A list as tool text: each row's key, status, title, waiting line, hold
- * and closing reason (`taskListRow`), so a page of the largest limit still fits.
+ * A list as tool text: each row's key, status, title, waiting line, hold,
+ * closing reason and, on a marker list, the markers that found it
+ * (`taskListRow`), so a page of the largest limit still fits.
  */
 export function renderTasksList(result: { rows: TaskQueryRow[]; total: number }): string {
   if (result.rows.length === 0) return "No tasks match.";

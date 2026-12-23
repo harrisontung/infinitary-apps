@@ -6,6 +6,7 @@ import type { CaptainAction } from "@shared/requiredActions";
 import { foldForSearch } from "@shared/searchText";
 import { tagExpressionRefusal } from "@shared/tagExpression";
 import { taskChangeOf } from "@shared/taskFacts";
+import type { TaskListRowKey } from "@shared/taskListRow";
 import type { EffectiveTaskPolicies } from "@shared/taskPolicies";
 import type { TaskTime } from "@shared/taskTime";
 import { attachmentPath } from "../attachments";
@@ -385,10 +386,7 @@ export function builtOnRows(tasks: TaskService, id: string): TaskQueryBuiltOn[] 
  * 15-row list and dropped the middle rows, so a search for every waiting
  * task missed most of them (INF-9156). Everything else is one by-key read away.
  */
-export type TaskListRow = Pick<
-  TaskQueryRow,
-  "key" | "status" | "title" | "waiting" | "hold" | "closed_reason" | "matching_markers"
->;
+export type TaskListRow = Pick<TaskQueryRow, TaskListRowKey>;
 
 export function taskListRow(row: TaskQueryRow): TaskListRow {
   return {

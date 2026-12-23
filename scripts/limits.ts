@@ -1000,13 +1000,6 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
   "src/core/tasks/taskGraph.ts": {
     MAX_HIERARCHY_WALK: physical("none yet: the ancestor walk stops silently at 64"),
   },
-  "src/core/tasks/taskMarkers.ts": {
-    // INF-16593's approved plan, part task-markers, bounds a marker's length and count.
-    MARKER_MAX_CHARS: {
-      rests: "consent",
-      way: "the filer is refused naming what passes, 1 to 64 printable ASCII characters, and files a shorter marker",
-    },
-  },
   "src/core/tasks/taskQuery.ts": {
     TASK_QUERY_DEFAULT_LIMIT: physical("the answer says N of total; pass a larger limit, up to 100"),
     TASK_QUERY_MAX_LIMIT: physical("the answer says N of total; narrow by project, status, text, parent"),
@@ -1526,6 +1519,13 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
 
 /** Each limit that rests on a number the app made up, by file, with its way out ("none yet" when it has none). */
 export const BASELINE: Record<string, Record<string, string>> = {
+  // A marker's bounds are this change's own numbers, not the plan's: 64 characters holds a short
+  // name with its number, such as item:2065, and 20 keeps a task's markers a short list; the plan
+  // asked only for short strings.
+  "src/core/tasks/taskMarkers.ts": {
+    MARKER_MAX_CHARS: "the filer is refused naming what passes and files a shorter marker",
+    MARKERS_MAX: "the filer is refused naming the count and files fewer markers",
+  },
   "src/core/accounts/credentialHealth.ts": {
     CREDENTIAL_RENEW_MAX_ATTEMPTS: "proactive renewal stops; a vendor rejection or a remedy still renews",
   },

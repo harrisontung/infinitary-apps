@@ -60,3 +60,52 @@ export function taskMarkers(heard: string[][]): Scenario {
       return { text: "Filed the follow-up and found it by its markers." };
     };
 }
+
+/**
+ * The same, on the commands surface a release build serves a Pi crewmate
+ * (docs/axi-commands.md, "The switch"): the crewmate of the task with this
+ * title files through `infinitary-task-axi followup --markers` in its shell,
+ * then lists by `--marker`, whose page is one row, and by `--marker-prefix`,
+ * and reads the follow-up by `--key`.
+ */
+export const MARKERS_COMMANDS_TITLE = "Sweep the hatch's open issues through its shell";
+
+export function taskMarkerCommands(heard: string[][]): Scenario {
+  return () =>
+    ({ body, isFirstmate, wantsStream, hasToolResults, anthropicMessages }) => {
+      if (!wantsStream || isFirstmate || anthropicMessages) return undefined;
+      if (!isTaskRequest(body, MARKERS_COMMANDS_TITLE)) return undefined;
+      const shells = providerToolCalls(body).filter((call) => call.name === "bash").length;
+      if (shells === 0)
+        return {
+          calls: [
+            {
+              name: "bash",
+              args: {
+                command:
+                  "infinitary-task-axi followup --title 'Grease the hatch hinges' --goal 'Every hinge turns freely.' --why 'Issue 2090 reports a stiff hinge.' --markers item:2090 --markers item:2091",
+              },
+            },
+          ],
+        };
+      if (!hasToolResults) return undefined;
+      const { results } = sinceLastUser(body);
+      if (shells === 1) {
+        heard.push(results.slice(-1));
+        const key =
+          /Filed follow-up ([A-Z][A-Z0-9]*-\d+)/.exec(results.join("\n"))?.[1] ?? "missing";
+        return {
+          calls: [
+            { name: "bash", args: { command: "infinitary-task-axi tasks --marker item:2090" } },
+            {
+              name: "bash",
+              args: { command: "infinitary-task-axi tasks --marker-prefix item:209" },
+            },
+            { name: "bash", args: { command: `infinitary-task-axi tasks --key ${key}` } },
+          ],
+        };
+      }
+      if (shells === 4 && heard.length === 1) heard.push(results.slice(-3));
+      return { text: "Filed the follow-up through the shell and found it by its markers." };
+    };
+}

@@ -9,7 +9,12 @@ import { type LaunchedApp, launchApp } from "./launch";
 import { seedProject } from "./projectSeed";
 import { promptInput } from "./prompt";
 import { served } from "./providerRequest";
-import { MARKERS_FOLLOWUP_TITLE, MARKERS_TASK_TITLE, taskMarkers } from "./scenarios/taskMarkers";
+import {
+  MARKERS_COMMANDS_TITLE,
+  MARKERS_TASK_TITLE,
+  taskMarkerCommands,
+  taskMarkers,
+} from "./scenarios/taskMarkers";
 import { pressWindowKey, typeInto } from "./windowKeys";
 
 /**
@@ -23,13 +28,18 @@ import { pressWindowKey, typeInto } from "./windowKeys";
  * data is one disposable project in the launcher's private home.
  */
 
-type Row = { key: string; status: string; matching_markers?: { marker: string; from?: string }[] };
+type Row = {
+  key: string;
+  status: string;
+  markers?: string[];
+  matching_markers?: { marker: string; from?: string }[];
+};
 
-/** A tasks list answer's rows: a heading line, then the rows as JSON. */
+/** A tasks answer's rows, a list's or a by-key read's: its heading, then the rows as JSON. */
 function rowsOf(answer: string | undefined): Row[] {
-  const start = answer?.indexOf("[") ?? -1;
-  if (!answer || start < 0) throw new Error(`Not a task list: ${answer}`);
-  return JSON.parse(answer.slice(start)) as Row[];
+  const start = answer?.indexOf("\n[") ?? -1;
+  if (!answer || start < 0) throw new Error(`Not a tasks answer: ${answer}`);
+  return JSON.parse(answer.slice(start + 1)) as Row[];
 }
 
 async function ask(app: LaunchedApp, words: string, calls: ScriptedCall[]): Promise<string[]> {
@@ -96,8 +106,9 @@ test("a crewmate's and the first mate's markers find their tasks, carried on thr
           matching_markers: [{ marker: "item:2065" }, { marker: "item:2071" }],
         }),
       ]);
-      expect(byKey).toContain(MARKERS_FOLLOWUP_TITLE);
-      expect(byKey).toMatch(/markers[^\n]*item:2065[^\n]*item:2071/);
+      expect(rowsOf(byKey)).toEqual([
+        expect.objectContaining({ key: followupKey, markers: ["item:2065", "item:2071"] }),
+      ]);
     });
 
     await test.step("the first mate's exact list and a drop through replaced_by carry the follow-up's markers on", async () => {
@@ -152,6 +163,53 @@ test("a crewmate's and the first mate's markers find their tasks, carried on thr
       ).toEqual([followupKey, key].sort());
       expect(swept).toBe("No tasks match.");
     });
+  } finally {
+    await launched.close();
+  }
+});
+
+test("a crewmate's markers file and find through its shell commands, a one-row marker list kept as a list", async () => {
+  test.setTimeout(240_000);
+  const userDataDir = scratchDir("infinitary-task-marker-commands-");
+  const { repoDir } = seedRepo(userDataDir);
+  const db = openDatabase(userDataDir);
+  seedProject(db, { id: "repo-hatch", path: repoDir, name: "hatch", key: "HAT", runsOn: null });
+  db.close();
+
+  const heard: string[][] = [];
+  // The empty setting replaces the hermetic start's `none`, so the crewmate is served commands.
+  const launched = await launchApp({
+    withMockProvider: true,
+    userDataDir,
+    env: { INFINITARY_APP_TOOL_COMMANDS: "" },
+    scenarios: [taskMarkerCommands(heard)],
+  });
+  try {
+    await ask(launched, `Start ${MARKERS_COMMANDS_TITLE}.`, [
+      {
+        name: "spawn_crewmate",
+        args: {
+          title: MARKERS_COMMANDS_TITLE,
+          goal: "File a task for each open issue on the hatch.",
+          user_words: "sweep the hatch's open issues",
+          repo_id: "repo-hatch",
+        },
+      },
+    ]);
+    await expect.poll(() => heard.length, { timeout: 90_000 }).toBe(2);
+    const [filed] = heard[0] ?? [];
+    const key = /Filed follow-up (HAT-\d+)/.exec(filed ?? "")?.[1] ?? "";
+    expect(key, filed).not.toBe("");
+
+    const [byMarker, byPrefix, byKey] = heard[1] ?? [];
+    // A one-row page keeps the list's own fields, as a longer page does.
+    expect(byMarker).toContain("shown: 1");
+    expect(byMarker).toContain(key);
+    expect(byMarker).toContain("item:2090");
+    expect(byPrefix).toContain("shown: 1");
+    expect(byPrefix).toContain("item:2091");
+    expect(byKey).toContain("item:2090");
+    expect(byKey).toContain("item:2091");
   } finally {
     await launched.close();
   }

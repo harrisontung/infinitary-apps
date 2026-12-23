@@ -8,6 +8,8 @@
  * Each case drives the tools as a model calls them and reads their answers.
  */
 
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
   fakeCrewmate,
@@ -20,6 +22,7 @@ import { firstmateSeat } from "../../../tests/helpers/firstmateTools";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { fileFollowupToolFor } from "../pi/crewmateTaskTools";
 import { TASKS_QUERY_TOOL } from "../pi/taskTools";
+import type { CrewMachines } from "../placed/crewMachines";
 import { bindTool } from "../session/tools";
 import { seedProject } from "../workspace/seedProject";
 import type { CrewmateSpec } from "./crewSession";
@@ -95,6 +98,58 @@ describe("a task's markers", () => {
     ).rejects.toThrow(
       'Nothing was filed. The marker "item 2065" holds a space or a character outside printable ASCII. A marker is 1 to 64 printable ASCII characters with no spaces, such as item:2065.',
     );
+    expect(h.tasks.list().length).toBe(before);
+  });
+
+  // INF-16786, the careful review of markers: a reader's words reach agents only between marks
+  // (docs/agents-reach.md), and a marker is served as written, so a reader files none.
+  it("refuses an unsafe data reader's follow-up with markers, a plain one or an offer row, and files nothing", async () => {
+    // The reader's setup follows intake.test.ts's unsafe data reader case.
+    const machines = {
+      computers: () => ["mini-device"],
+      ready: () => false,
+      nameOf: () => "Mac mini",
+      placeOf: () => ({ label: "Mac mini", where: "on the Mac mini" }),
+      signInWait: () => undefined,
+    } as unknown as CrewMachines;
+    const personal = {
+      enabled: () => true,
+      version: () => ({ version: "a".repeat(64), since: 1, files: 1 }),
+    };
+    const h = setup(fakeCrewmate(), {
+      machines,
+      personal,
+      webRead: vi.fn(async () => "page part"),
+    });
+    const folder = join(h.paths.fleetDir, "meter");
+    mkdirSync(join(folder, ".git"), { recursive: true });
+    seedProject(h.db, { id: "meter", name: "meter", path: folder, setupKind: "init" });
+    h.repos.configure("meter", { origin: "https://github.com/octo/meter.git" });
+    await h.supervisor.intake.commission({
+      title: "Read the waiting issues",
+      intent: {
+        ...intentOf("read the waiting issues and say which are real"),
+        constraints: [{ kind: "read-only" as const }],
+      },
+      repoId: "meter",
+      shape: { unsafe_data_reader: true },
+    });
+    await tick();
+    const spec = h.specs.at(-1) as CrewmateSpec;
+    const before = h.tasks.list().length;
+    const refusal =
+      "Nothing was filed. An unsafe data reader files follow-ups without markers; file it again without them.";
+    const row = {
+      title: "Count the meter's long presses",
+      goal: "A long press counts once.",
+      why: "Issue 2065 reports long presses counted twice.",
+      markers: ["item:2065"],
+    };
+    const followup = bindTool(fileFollowupToolFor(), spec);
+    await expect(followup.run(row as never)).rejects.toThrow(refusal);
+    await expect(
+      followup.run({ ...row, issue: 2065, start_as: "reproduce" } as never),
+    ).rejects.toThrow(refusal);
     expect(h.tasks.list().length).toBe(before);
   });
 

@@ -96,7 +96,7 @@ The record keeps one `task_markers` row per task and marker with who set it, a c
 A by-key `tasks` read carries the task's own markers as `markers`.
 `tasks` with `marker` lists the tasks a whole marker finds, and with `marker_prefix` those any marker starting with the prefix finds, under the usual status, project and parent filters; each row then carries `matching_markers`, the markers that found it.
 A task closed with a `replaced-by` link carries its markers on into the task that replaced it, through chains of closed tasks, so a marker finds the live task now doing the work; such a marker names the key of the task it came from (`from`).
-The list and each row's markers read one rule (`markerSelectionClause`, `TaskMarkerStore.carriedInto`, `src/core/storage/taskMarkerStore.ts`), and `src/core/tasks/taskMarkers.bounded.test.ts` checks it on every record of three tasks.
+The list walks the rule forward from the markers in the record reader (`markerSelectionClause`), and each page's rows walk it back from the page's own tasks, so their cost follows the page (`TaskMarkerStore.carriedInto`, `src/core/storage/taskMarkerStore.ts`); `src/core/tasks/taskMarkers.bounded.test.ts` checks both against the rule on every record of three tasks.
 A computer that runs work refuses markers, and a list by marker, when its home has no `task-markers` change, since an older home would drop them (`src/shared/contract-changes/task-markers.md`).
 The task export carries no markers, so an imported task carries none.
 
@@ -915,7 +915,7 @@ It does not compress and does not cut unique content.
 It also carries `card_words`, the newest card's words without its markup (`cardWords`), beside `card`, its markup; for an unsafe data reader the words are taken from the saved body before its marks go around them (`servedNewestWords`).
 Read one named field from a 1-based character offset.
 The answer's nextOffset continues that field, and none ends it.
-A list never pages by field: its rows carry only key, status, title, waiting line, hold (a time the first mate set, `docs/task-graph.md`, "Context block") and closing reason (`taskListRow`, INF-9156).
+A list never pages by field: its rows carry only key, status, title, waiting line, hold (a time the first mate set, `docs/task-graph.md`, "Context block"), closing reason and, on a list by marker, the markers that found it (`matching_markers`) (`taskListRow`, `src/shared/taskListRow.ts`, INF-9156).
 Each page fits the same 50,000-character band, in characters and in UTF-8 bytes, so the client does not replace it with a saved file.
 The first mate's 100,000-token cap stays the outer limit and is not this band.
 Distinct historical reports and differing closing card and offer bodies remain whole, alongside every event id, answer, action and other metadata.
