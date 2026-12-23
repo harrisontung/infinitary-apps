@@ -5797,6 +5797,7 @@
 "settingsGeneralDictation" = "Diktování";
 "settingsGeneralDictationDescription" = "Stiskněte nebo podržte klávesu a mluvte místo psaní; přepis zajišťuje %1$@. Vypnutím přenecháte klávesu i mikrofon jiným aplikacím.";
 "settingsGeneralDictationKey" = "Klávesa pro diktování";
+"settingsGeneralDictationOnView" = "Stiskněte nebo podržte klávesu a diktujte. Zvuk, zvolená klávesa i stav přepínače zůstávají na tomto počítači.";
 "settingsGeneralDictationPicking" = "Stiskněte klávesu, kterou budete při diktování držet: %1$@. Esc ponechá %2$@.";
 "settingsGeneralDictationRight" = "pravý";
 "settingsGeneralFirstMateModel" = "Model prvního důstojníka";

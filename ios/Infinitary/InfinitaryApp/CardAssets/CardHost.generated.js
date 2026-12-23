@@ -184842,6 +184842,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `اضغط على المفتاح أو اضغط عليه مطولًا للإملاء. لا يغادر الصوت هذا الحاسوب، ولا يسري إعداد المفتاح وزر التشغيل إلا عليه.`;
+      case "cs":
+        return `Stiskněte nebo podržte klávesu a diktujte. Zvuk, zvolená klávesa i stav přepínače zůstávají na tomto počítači.`;
       case "de":
         return `Drück oder halte die Taste zum Diktieren. Deine Stimme, die Taste und der Schalter bleiben auf diesem Computer.`;
       case "es":

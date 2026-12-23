@@ -7144,6 +7144,7 @@
     <string name="settingsGeneralDictation">Diktování</string>
     <string name="settingsGeneralDictationDescription">Stiskněte nebo podržte klávesu a mluvte místo psaní; přepis zajišťuje %1$s. Vypnutím přenecháte klávesu i mikrofon jiným aplikacím.</string>
     <string name="settingsGeneralDictationKey">Klávesa pro diktování</string>
+    <string name="settingsGeneralDictationOnView">Stiskněte nebo podržte klávesu a diktujte. Zvuk, zvolená klávesa i stav přepínače zůstávají na tomto počítači.</string>
     <string name="settingsGeneralDictationPicking">Stiskněte klávesu, kterou budete při diktování držet: %1$s. Esc ponechá %2$s.</string>
     <string name="settingsGeneralDictationRight">pravý</string>
     <string name="settingsGeneralFirstMateModel">Model prvního důstojníka</string>
