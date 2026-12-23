@@ -177,7 +177,8 @@ describe("a placed task's record copied home", () => {
     writeFiles(recordDir, ["session-1.jsonl"]);
     for (let index = 0; index < SESSION_COPY_FROM_MAX - 1; index += 1)
       writeFiles(recordDir, [`staged/s1/skills/file-${index}.md`]);
-    for (const name of ["a.md", "b.md"]) symlinkSync(join(outsideDir, "file.md"), join(recordDir, name));
+    for (const name of ["a.md", "b.md"])
+      symlinkSync(join(outsideDir, "file.md"), join(recordDir, name));
     const named: number[] = [];
     const answers: Answer[] = [
       { files: [piece("a.md", "first\n"), piece("b.md", "second\n")], more: true },
