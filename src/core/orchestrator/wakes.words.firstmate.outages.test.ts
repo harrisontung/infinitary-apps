@@ -105,19 +105,21 @@ const CASES: WordsCases<FirstmateOutageWakeKind> = {
   ],
   "connection-back": [
     {
-      name: "on a computer that runs work, with crewmates of both kinds",
+      name: "on a computer that runs work, with another crewmate that failed there",
       wake: {
         facts: {
           kind: "connection-back",
           task: TASK,
           crewmate: "crewmate 61",
           computer: "Studio laptop",
-          wentOn: [{ id: "5b1e07aa", title: "Merge cards" }],
-          noGuidance: [{ id: "9c4d2f10", title: "Test audit" }],
+          wentOn: [
+            { id: "5b1e07aa", title: "Merge cards" },
+            { id: "9c4d2f10", title: "Test audit" },
+          ],
         },
       },
       words:
-        '[fm-op] crewmate 61 on task 479823ee "Restructure the wakes file" reached the provider again from Studio laptop, so its lost connection is over. The kept guidance of the other crewmates that failed there goes out now: task 5b1e07aa "Merge cards". These crewmates failed there with no guidance for the host to send again, so nothing goes out to them by itself: task 9c4d2f10 "Test audit". Their own recoveries wake you no more. A failure to reach the provider there wakes you again.',
+        '[fm-op] crewmate 61 on task 479823ee "Restructure the wakes file" reached the provider again from Studio laptop, so its lost connection is over. The kept guidance of the other crewmates that failed there goes out now: task 5b1e07aa "Merge cards", task 9c4d2f10 "Test audit". Their own recoveries wake you no more. A failure to reach the provider there wakes you again.',
     },
     {
       name: "on the first mate's own computer, with no other crewmate",
@@ -127,7 +129,6 @@ const CASES: WordsCases<FirstmateOutageWakeKind> = {
           task: TASK,
           crewmate: "crewmate 61",
           wentOn: [],
-          noGuidance: [],
         },
       },
       words:

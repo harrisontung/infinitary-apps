@@ -1115,15 +1115,11 @@ export class CrewTurns {
     const outages = this.core.ladder.computerOutages;
     const answeredThere = !providerError && !paused && !cut;
     const connectionBack = answeredThere ? outages.answered(machine, task.id) : undefined;
+    // Only a lane the host retries joins the computer's outage: its back
+    // wake sends every failed crewmate's guidance again.
     const computerOutage =
-      providerError !== undefined &&
-      !signInFailure &&
-      !cutOff &&
-      !overflowed &&
-      !tooLong &&
-      !recoverContext &&
-      isConnectionFailure(providerError)
-        ? outages.failed(machine, task.id, retrying)
+      retrying && !cutOff && !recoverContext && isConnectionFailure(providerError)
+        ? outages.failed(machine, task.id)
         : undefined;
     const computer = this.core.moves.computerName(machine);
     const sameComputer: SameComputer | undefined = computerOutage?.first
@@ -1320,7 +1316,6 @@ export class CrewTurns {
               ...(serverReason ? { serverReason } : {}),
               ...(keptReport ? { keptReport } : {}),
               ...(sameAccount ? { sameAccount } : {}),
-              ...(sameComputer ? { sameComputer } : {}),
               ...(task.contextSpent
                 ? { conversationFull: this.core.options.tasks.get(task.id)?.key || task.id }
                 : {}),
@@ -1624,23 +1619,19 @@ export class CrewTurns {
   private tellConnectionBack(
     task: TaskRuntime,
     computer: string | undefined,
-    ended: readonly { id: string; retrying: boolean }[],
+    ended: readonly string[],
   ): void {
     const wentOn: { id: string; title: string }[] = [];
-    const noGuidance: { id: string; title: string }[] = [];
-    for (const { id, retrying } of ended) {
+    for (const id of ended) {
       const record = this.core.options.tasks.get(id);
       if (!record || TaskService.isClosed(record)) continue;
-      if (retrying) {
-        this.core.options.inbox.retryNow(id);
-        this.core.watch.deliverLane(id);
-        wentOn.push({ id, title: record.title });
-      } else noGuidance.push({ id, title: record.title });
+      this.core.options.inbox.retryNow(id);
+      this.core.watch.deliverLane(id);
+      wentOn.push({ id, title: record.title });
     }
-    this.core
-      .hooks()
-      .notifyOp(connectionBackWake(task, computer, wentOn, noGuidance), "agent", task.id);
+    this.core.hooks().notifyOp(connectionBackWake(task, computer, wentOn), "agent", task.id);
   }
+
 
   /**
    * Deliver the task lane's due rows as the crewmate's next turn: the

@@ -20,27 +20,22 @@
  */
 export class ComputerOutages {
   /** The outage standing on each computer: who it was told for, and who failed during it. */
-  private readonly outages = new Map<
-    string,
-    { teller: string; failed: Map<string, { retrying: boolean }> }
-  >();
+  private readonly outages = new Map<string, { teller: string; failed: Set<string> }>();
   /** Tasks whose recovery a back wake already named: their own lane's end wakes nobody. */
   private readonly spokenFor = new Set<string>();
 
   /**
-   * A turn on the computer failed to reach the provider. `retrying` says
-   * whether the host keeps guidance to send again (the honest retry). Answers
-   * whether this is the outage's first failure there, which alone is told.
+   * A turn on the computer failed to reach the provider. Answers whether this
+   * is the outage's first failure there, which alone is told.
    */
-  failed(computer: string, taskId: string, retrying: boolean): { first: boolean } {
+  failed(computer: string, taskId: string): { first: boolean } {
     this.spokenFor.delete(taskId);
     const outage = this.outages.get(computer);
     if (outage) {
-      const earlier = outage.failed.get(taskId);
-      outage.failed.set(taskId, { retrying: retrying || earlier?.retrying === true });
+      outage.failed.add(taskId);
       return { first: false };
     }
-    this.outages.set(computer, { teller: taskId, failed: new Map([[taskId, { retrying }]]) });
+    this.outages.set(computer, { teller: taskId, failed: new Set([taskId]) });
     return { first: true };
   }
 
@@ -56,22 +51,17 @@ export class ComputerOutages {
 
   /**
    * A turn on the computer went through. Answers the outage it ends, if one
-   * stood there - the other tasks that failed during it, each with whether
-   * guidance waits to go again - and whether this task's own recovery is
-   * spoken for, by that outage's back wake or an earlier one.
+   * stood there - the other tasks that failed during it - and whether this
+   * task's own recovery is spoken for, by that outage's back wake or an
+   * earlier one.
    */
-  answered(
-    computer: string,
-    taskId: string,
-  ): { ended?: { id: string; retrying: boolean }[]; spokenFor: boolean } {
+  answered(computer: string, taskId: string): { ended?: string[]; spokenFor: boolean } {
     const outage = this.outages.get(computer);
     if (!outage) return { spokenFor: this.spokenFor.delete(taskId) };
     this.outages.delete(computer);
     this.spokenFor.delete(taskId);
-    const ended = [...outage.failed]
-      .filter(([id]) => id !== taskId)
-      .map(([id, { retrying }]) => ({ id, retrying }));
-    for (const { id } of ended) this.spokenFor.add(id);
+    const ended = [...outage.failed].filter((id) => id !== taskId);
+    for (const id of ended) this.spokenFor.add(id);
     return { ended, spokenFor: true };
   }
 }

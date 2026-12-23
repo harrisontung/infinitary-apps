@@ -133,12 +133,12 @@ describe("a computer that cannot reach the provider", () => {
     expect(failedWakes(ops)[1]).toContain(`task ${three} "Docs pass" failed at the provider`);
   });
 
-  it("names a crewmate whose failed turn carried no guidance as one nothing goes out to", async () => {
+  it("sends again the carry-on of a crewmate whose own turn failed there", async () => {
     const { crew, ids, ops } = await threeHere();
     const [one, two, three] = ids as [string, string, string];
     // The third crewmate's guidance went through before the outage; a turn
     // its client began on its own, such as after a background command
-    // ended, fails with nothing for the host to retry.
+    // ended, then fails, and the host keeps a carry-on for it.
     await endTurn(crew[2] as FakeCrewmate, three, "Carried on.");
     await failTurn(crew[0] as FakeCrewmate, one, NO_DNS);
     (crew[2] as FakeCrewmate).emit({ type: "continuation_started" });
@@ -146,11 +146,15 @@ describe("a computer that cannot reach the provider", () => {
     (crew[2] as FakeCrewmate).emit({ type: "continuation_ended", error: NO_DNS });
     await settle();
     expect(failedWakes(ops)).toHaveLength(1);
+    const prompts = (crew[2] as FakeCrewmate).promptCalls.length;
 
     await endTurn(crew[1] as FakeCrewmate, two, "Carried on with the audit.");
     expect(backWakes(ops)).toEqual([
-      `[fm-op] crewmate 2 on task ${two} "Test audit" reached the provider again from this computer, so its lost connection is over. The kept guidance of the other crewmates that failed there goes out now: task ${one} "Merge cards". These crewmates failed there with no guidance for the host to send again, so nothing goes out to them by itself: task ${three} "Docs pass". Their own recoveries wake you no more. A failure to reach the provider there wakes you again.`,
+      `[fm-op] crewmate 2 on task ${two} "Test audit" reached the provider again from this computer, so its lost connection is over. The kept guidance of the other crewmates that failed there goes out now: task ${one} "Merge cards", task ${three} "Docs pass". Their own recoveries wake you no more. A failure to reach the provider there wakes you again.`,
     ]);
+    await settle();
+    expect((crew[2] as FakeCrewmate).promptCalls).toHaveLength(prompts + 1);
+    expect((crew[2] as FakeCrewmate).promptCalls.at(-1)).toContain("this turn is the app's retry");
   });
 
   it("keeps each crewmate's own wake for a failure the provider answered", async () => {

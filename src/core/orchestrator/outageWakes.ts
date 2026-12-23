@@ -145,8 +145,6 @@ export type OutageFacts =
       computer?: string;
       /** The other tasks that failed during the outage whose kept guidance goes out now. */
       wentOn: WakeTask[];
-      /** The other tasks that failed during it with no guidance for the host to send again. */
-      noGuidance: WakeTask[];
     }
   | {
       /** The cut-off the Firstmate heard about ended: the account serves again. */
@@ -193,7 +191,6 @@ export function connectionBackWake(
   task: WakeTask & { crewmate: string },
   computer: string | undefined,
   wentOn: readonly WakeTask[],
-  noGuidance: readonly WakeTask[],
 ): TypedWake {
   return {
     facts: {
@@ -202,7 +199,6 @@ export function connectionBackWake(
       crewmate: task.crewmate,
       ...(computer ? { computer } : {}),
       wentOn: wentOn.map(({ id, title }) => ({ id, title })),
-      noGuidance: noGuidance.map(({ id, title }) => ({ id, title })),
     },
   };
 }
@@ -557,12 +553,7 @@ export const OUTAGE_WORDS: KindWords<OutageFacts> = {
         ? // i18n-exempt: served to the first mate, never shown to a person
           ` The kept guidance of the other crewmates that failed there goes out now: ${tasksText(facts.wentOn)}.`
         : ""
-    }${
-      facts.noGuidance.length > 0
-        ? // i18n-exempt: served to the first mate, never shown to a person
-          ` These crewmates failed there with no guidance for the host to send again, so nothing goes out to them by itself: ${tasksText(facts.noGuidance)}.`
-        : ""
-    }${facts.wentOn.length + facts.noGuidance.length > 0 ? " Their own recoveries wake you no more." : ""} A failure to reach the provider there wakes you again.`,
+    }${facts.wentOn.length > 0 ? " Their own recoveries wake you no more." : ""} A failure to reach the provider there wakes you again.`,
   "provider-cut-off": (facts, _wake, options) =>
     (facts.tasks.length > 0 || !facts.moving?.length
       ? `[fm-op] ${cutOffOpening(facts)}: ${tasksText(facts.tasks)}. Their guidance is kept, and nothing is sent to ${facts.model ?? facts.provider} ${cutOffWayBack(facts, options?.timeZone)}; you will hear when it answers again. Nothing moves a crewmate to another model on its own: to go on sooner, spawn a follow-up on another model.`
