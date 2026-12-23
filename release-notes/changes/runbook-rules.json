@@ -9,10 +9,15 @@
       "picture": {
         "dark": "runbook-rules-dark.webp",
         "light": "runbook-rules-light.webp",
-        "alt": "Settings, Automation showing the Heartbeat rule, its row saying Comes with Heartbeat and its page saying it comes with the Heartbeat runbook"
+        "alt": "Settings, Automation with the Heartbeat automation selected, running every 55 minutes, its page saying it comes with the Heartbeat runbook and that turning the runbook off in Settings, Runbooks changes or removes it"
       },
-      "docsSite": ["runbooks"],
-      "provenance": { "origin": "change" }
+      "docsSite": [
+        "runbooks",
+        "automation"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
     }
   ],
   "exclusions": []

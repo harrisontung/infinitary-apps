@@ -493,6 +493,11 @@ export class Scheduler {
     return this.runbookKeeper.name(record);
   }
 
+  /** Whether the runbook a rule comes with is the built-in itself (`RunbookRuleKeeper.builtin`). */
+  runbookIsBuiltin(record: Pick<ScheduleRecord, "runbook">): boolean {
+    return this.runbookKeeper.builtin(record);
+  }
+
   /**
    * A run's delivery, inside its transaction: a rule that names a card
    * raises it and its run is handled at once, naming the card; one that

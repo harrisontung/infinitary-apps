@@ -68,13 +68,21 @@ export function automationRuleOf(
 }
 
 /** The runbook a rule comes with, and the older field the Heartbeat runbook's rule keeps. */
-function runbookOf(scheduler: Pick<Scheduler, "runbookName">, record: ScheduleRecord) {
+function runbookOf(
+  scheduler: Pick<Scheduler, "runbookName" | "runbookIsBuiltin">,
+  record: ScheduleRecord,
+) {
   const runbook = record.runbook;
   if (!runbook) return {};
   const brought = runbook.key !== undefined;
   return {
     ...(brought && record.id === HEARTBEAT_RULE_ID ? { brought: "heartbeat" as const } : {}),
-    runbook: { id: runbook.id, name: scheduler.runbookName(record) ?? runbook.id, brought },
+    runbook: {
+      id: runbook.id,
+      name: scheduler.runbookName(record) ?? runbook.id,
+      brought,
+      ...(scheduler.runbookIsBuiltin(record) ? { builtin: true } : {}),
+    },
   };
 }
 

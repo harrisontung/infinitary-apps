@@ -24,6 +24,7 @@ import { AutomationSetup } from "./AutomationSetup";
 import { messageOf } from "./automationParts";
 import {
   AUTOMATION_SHEET_WORDS,
+  automationRunbookName,
   automationRunbookNote,
   automationStoppedNote,
   automationStoppedWhen,
@@ -191,8 +192,9 @@ export function AutomationTab() {
                   }
                   {...(rule.runbook
                     ? {
-                        rest: m.settingsAutomationComesWith({ runbook: rule.runbook.name }),
-                        ariaLabel: `${automationRuleTitle(rule)}, ${m.settingsAutomationComesWith({ runbook: rule.runbook.name })}`,
+                        rest: m.settingsAutomationComesWith({
+                          runbook: automationRunbookName(rule.runbook),
+                        }),
                       }
                     : {})}
                   selected={selected === rule.id}

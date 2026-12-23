@@ -1404,4 +1404,5 @@ The same migration marks a saved `heartbeat` rule as the Heartbeat runbook's own
 The Scheduler is the columns' only writer.
 An older build refuses the profile, because its migration history names a migration it does not know ("Before services start").
 An older side reading the automation list still sees the heartbeat rule as brought through `brought`, and the new `runbook` field is optional, so it shows every other runbook rule as an ordinary rule whose edit the home refuses.
+A runbook folder on disk is read in a new way too: a `rules` folder in a personal runbook must now hold valid `<key>.json` and `<key>.md` pairs, or that runbook reads as unreadable until it is repaired, and an added or project runbook holding one reads as unreadable (`docs/runbooks.md`, "Rules a runbook brings"); no file is rewritten, and an older build ignores the folder.
 No published view reads the columns; undoing it drops both columns and removes the migration's history row.

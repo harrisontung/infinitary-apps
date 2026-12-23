@@ -141693,6 +141693,10 @@
                         },
                         "brought": {
                           "type": "boolean"
+                        },
+                        "builtin": {
+                          "type": "boolean",
+                          "const": true
                         }
                       },
                       "required": [
@@ -142579,6 +142583,10 @@
                         },
                         "brought": {
                           "type": "boolean"
+                        },
+                        "builtin": {
+                          "type": "boolean",
+                          "const": true
                         }
                       },
                       "required": [
@@ -144103,6 +144111,10 @@
               },
               "brought": {
                 "type": "boolean"
+              },
+              "builtin": {
+                "type": "boolean",
+                "const": true
               }
             },
             "required": [
@@ -144704,6 +144716,10 @@
                   },
                   "brought": {
                     "type": "boolean"
+                  },
+                  "builtin": {
+                    "type": "boolean",
+                    "const": true
                   }
                 },
                 "required": [
@@ -145311,6 +145327,10 @@
               },
               "brought": {
                 "type": "boolean"
+              },
+              "builtin": {
+                "type": "boolean",
+                "const": true
               }
             },
             "required": [

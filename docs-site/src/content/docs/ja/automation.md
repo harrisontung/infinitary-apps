@@ -11,7 +11,7 @@ source:
   "#turn-it-on":
     "daad71929ed133a3"
   "#pause-change-or-delete":
-    "efd7220e4a5e77e2"
+    "2bb971b7ffeb666a"
   "#automations-from-a-projects-files":
     "b5be092a38a745e0"
   "#when-infinitary-is-closed":
@@ -108,6 +108,9 @@ description: スケジュールどおり、または何かが起きたときに�
   コマンド検索で **すべての自動化を一時停止** を探すこともできます。
 - **削除** を押し、続けて **完全に削除** を押すと、履歴ごと削除されます。
   その自動化から生まれたタスクやカードは残ります。
+
+Heartbeat のように、ランブックが持ち込む自動化は、一時停止と再開はできますが、変更や削除はできません。
+**設定** の **ランブック** でそのランブックをオフにすると、自動化もなくなります。
 
 ## プロジェクトのファイルからの自動化 {#automations-from-a-projects-files}
 

@@ -11,7 +11,7 @@ source:
   "#turn-it-on":
     "daad71929ed133a3"
   "#pause-change-or-delete":
-    "efd7220e4a5e77e2"
+    "2bb971b7ffeb666a"
   "#automations-from-a-projects-files":
     "b5be092a38a745e0"
   "#when-infinitary-is-closed":
@@ -108,6 +108,9 @@ description: 给你的大副一条按计划或在某事发生时运行的提示�
   你也可以在命令搜索中搜索“**暂停所有自动化**”。
 - 先“**删除**”，再“**永久删除**”，会连同历史一起移除它。
   由它带来的任务和卡片会保留。
+
+操作手册带来的自动化（比如 Heartbeat 的）可以暂停和恢复，但不能更改或删除。
+在 **设置** 的 **操作手册** 中关闭它的操作手册后，它就会消失。
 
 ## 来自项目文件的自动化 {#automations-from-a-projects-files}
 

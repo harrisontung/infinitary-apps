@@ -82,6 +82,9 @@ A repeating automation your first mate makes on its own waits as a draft until y
 - **Delete**, then **Delete for good**, removes it with its history.
   The tasks and cards it led to stay.
 
+An automation a runbook brings, such as Heartbeat's, can be paused and resumed but not changed or deleted.
+It goes when you turn its runbook off in **Settings**, then **Runbooks**.
+
 ## Automations from a project's files
 
 A project can keep automations beside its code, in a `.infinitary` folder at the top of its repository.

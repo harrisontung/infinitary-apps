@@ -213,6 +213,72 @@ describe("rules a runbook brings", () => {
     });
   });
 
+  // Review finding follow-completed-once-reschedule: a rule whose file names
+  // a new schedule starts as a rule brought with that schedule would.
+  it("runs a finished once rule again once its file names a schedule still ahead", () => {
+    const f = fixture();
+    f.own(REVIEW, REVIEW_RULES);
+    f.books.set("weekly-review", true);
+    f.clock.now = T0 + MINUTE;
+    f.scheduler.tick(f.clock.now);
+    expect(f.store.get("weekly-review/plan")?.state).toBe("completed");
+    f.own(REVIEW, {
+      ...REVIEW_RULES,
+      plan: {
+        ...REVIEW_RULES.plan,
+        json: { ...REVIEW_RULES.plan.json, when: { kind: "every", minutes: 60 } },
+      },
+    });
+    f.clock.now = T0 + 2 * MINUTE;
+    f.scheduler.tick(f.clock.now);
+    expect(f.store.get("weekly-review/plan")?.state).toBe("enabled");
+    f.clock.now = T0 + 2 * MINUTE + 60 * MINUTE;
+    f.scheduler.tick(f.clock.now);
+    // History reads newest first.
+    expect(f.scheduler.history("weekly-review/plan").map((run) => run.firedAt)).toEqual([
+      T0 + 62 * MINUTE,
+      T0 + MINUTE,
+    ]);
+  });
+
+  it("never fires a rule whose file moves it to a once time already past", () => {
+    const f = fixture();
+    f.own(REVIEW, REVIEW_RULES);
+    f.books.set("weekly-review", true);
+    f.clock.now = T0 + 10 * MINUTE;
+    f.own(REVIEW, {
+      ...REVIEW_RULES,
+      review: {
+        ...REVIEW_RULES.review,
+        json: { name: "Weekly review", when: { kind: "once", at: "2026-12-21T16:05:00Z" } },
+      },
+    });
+    f.scheduler.tick(f.clock.now);
+    f.scheduler.tick(f.clock.now + MINUTE);
+    expect(f.store.get("weekly-review/review")?.state).toBe("completed");
+    expect(f.scheduler.history("weekly-review/review")).toEqual([]);
+  });
+
+  // The approved plan: "Turning it on again brings the fixed rules and the planning card back".
+  it("runs a once rule with no time again when its runbook is turned off and on", () => {
+    const f = fixture();
+    f.own(REVIEW, REVIEW_RULES);
+    f.books.set("weekly-review", true);
+    f.clock.now = T0 + MINUTE;
+    f.scheduler.tick(f.clock.now);
+    f.books.set("weekly-review", false);
+    expect(f.ids()).toEqual([]);
+    f.clock.now = T0 + 10 * MINUTE;
+    f.books.set("weekly-review", true);
+    expect(f.store.get("weekly-review/review")?.state).toBe("enabled");
+    f.clock.now = T0 + 11 * MINUTE;
+    f.scheduler.tick(f.clock.now);
+    expect(f.scheduler.history("weekly-review/plan").map((run) => run.firedAt)).toEqual([
+      T0 + 11 * MINUTE,
+      T0 + MINUTE,
+    ]);
+  });
+
   it("keeps a built-in's rule under its id through a personal copy, and removes it once the copy drops it", () => {
     const f = fixture();
     f.books.set("heartbeat", true);

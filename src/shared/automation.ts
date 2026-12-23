@@ -196,9 +196,18 @@ export const automationRuleSchema = z.strictObject({
    * brings"), by the id it serves under and its name: it goes when that
    * runbook stops serving. `brought`: the runbook's folder brings it, so
    * nobody edits or deletes it; Pause and Resume still work. Otherwise the
-   * first mate tied a rule it made to the runbook.
+   * first mate tied a rule it made to the runbook. `builtin`: the runbook is
+   * the built-in itself, not a copy, so a side shows its name in the app's
+   * words as Settings, Runbooks does; `name` stays its manifest's English.
    */
-  runbook: z.strictObject({ id: z.string(), name: z.string(), brought: z.boolean() }).optional(),
+  runbook: z
+    .strictObject({
+      id: z.string(),
+      name: z.string(),
+      brought: z.boolean(),
+      builtin: z.literal(true).optional(),
+    })
+    .optional(),
   /**
    * The project file that declares the rule (docs/project-files.md): its
    * repository by id and name, the rule's two files, and the default-branch

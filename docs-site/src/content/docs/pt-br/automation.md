@@ -11,7 +11,7 @@ source:
   "#turn-it-on":
     "daad71929ed133a3"
   "#pause-change-or-delete":
-    "efd7220e4a5e77e2"
+    "2bb971b7ffeb666a"
   "#automations-from-a-projects-files":
     "b5be092a38a745e0"
   "#when-infinitary-is-closed":
@@ -108,6 +108,9 @@ Uma automação que se repete e que o seu imediato cria por conta própria esper
   Você também pode buscar **Pausar todas as automações** na busca de comandos.
 - **Excluir** e depois **Excluir de vez** a remove junto com o histórico.
   As tarefas e os cartões que ela gerou ficam.
+
+Uma automação que um manual traz, como a do Heartbeat, pode ser pausada e retomada, mas não alterada nem excluída.
+Ela some quando você desativa o manual dela em **Ajustes** e depois **Manuais**.
 
 ## Automações dos arquivos de um projeto {#automations-from-a-projects-files}
 

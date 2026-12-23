@@ -91,7 +91,7 @@ Its row in Settings > Runbooks reads Blocked by your organization, with Remove i
 Built-in runbooks and the person's own runbooks are never blocked by this key.
 
 An installed manifest uses the bundle's schema and additionally names `author` and `version`.
-An added runbook may hold no `rules` folder ("Rules a runbook brings").
+An added runbook may hold no `rules` folder: one that does reads as unreadable, also when it was added before runbooks brought rules ("Rules a runbook brings").
 The admission reader, `checkRunbookFiles`, accepts Markdown, text, JSON, HTML, CSS and pictures as plain files, not symlinks or executable source.
 Section paths stay inside the folder and name plain text; skills and parts name folders.
 Crew sections and Markdown files under `skills` may use `{{tool:<name>}}` placeholders to refer to any bridged crewmate app tool (`src/core/axi/appToolWords.ts`); the host expands them for the session's active mode when serving or staging, and `checkRunbookFiles` refuses an unknown tool name so a typo surfaces as an unreadable runbook instead of failing at crewmate start.
@@ -169,6 +169,7 @@ A built-in or personal runbook may hold a `rules` folder whose `<key>.json` and 
 While the runbook serves, the host keeps each rule in Automation as the captain's, under an id made of the runbook's lineage and the key, and removes it when the runbook stops serving (`docs/automation.md`, "Rules a runbook brings").
 A guide whose rule needs the person's own repository or choices asks the first mate to plan it with them and tie the rule it makes to the runbook through `schedule_prompt`'s `runbook`.
 An added runbook or a project's runbook may bring no rules: a folder holding `rules` reads as unreadable with that reason, since a rule runs turns on its own and only a runbook the app ships or the person wrote may start them.
+A personal runbook whose `rules` folder already held files before runbooks brought rules now reads as unreadable until each file there is a valid pair, and an added or project runbook that held one is refused the same way; nothing in the folder is changed.
 
 ## Card sections
 

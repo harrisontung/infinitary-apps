@@ -11,7 +11,7 @@ source:
   "#turn-it-on":
     "daad71929ed133a3"
   "#pause-change-or-delete":
-    "efd7220e4a5e77e2"
+    "2bb971b7ffeb666a"
   "#automations-from-a-projects-files":
     "b5be092a38a745e0"
   "#when-infinitary-is-closed":
@@ -108,6 +108,9 @@ Một tự động hóa lặp lại do thuyền phó tự tạo sẽ chờ dư�
   Bạn cũng có thể tìm **Tạm dừng mọi tự động hóa** trong tìm kiếm lệnh.
 - **Xóa**, rồi **Xóa vĩnh viễn**, xóa nó cùng lịch sử của nó.
   Các tác vụ và thẻ nó đã dẫn đến vẫn được giữ.
+
+Một tự động hóa do quy trình mang đến, như tự động hóa của Heartbeat, có thể tạm dừng và tiếp tục, nhưng không thể thay đổi hay xóa.
+Nó biến mất khi bạn tắt quy trình của nó trong **Cài đặt**, rồi **Quy trình**.
 
 ## Tự động hóa từ các tệp của một dự án {#automations-from-a-projects-files}
 

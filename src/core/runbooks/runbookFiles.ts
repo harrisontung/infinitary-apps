@@ -78,13 +78,14 @@ function readText(path: string): string {
 /** Admission and every subsequent read share the guidance-only boundary. A panel folder holds
  * panel source, which the panel service checks and compiles as an added panel's while the runbook
  * is on (docs/runbooks.md, "Panels"). A project's runbook takes its author and version from its
- * repository and commit, `identity`, in place of what its manifest says. Only a personal runbook,
- * `bringsRules`, may hold a `rules` folder, which is read here too. */
+ * repository and commit, `identity`, in place of what its manifest says. Only a personal runbook
+ * may hold a `rules` folder: given `rulesZone`, the zone its rules' times read in, the folder is
+ * read here and its rules returned, so one read serves both the check and the rules. */
 export function checkRunbookFiles(
   root: string,
   identity?: { author: string; version: string },
-  options: { bringsRules?: boolean } = {},
-): RunbookManifest & { author: string; version: string } {
+  options: { rulesZone?: string } = {},
+): RunbookManifest & { author: string; version: string; rules?: RunbookRule[] } {
   if (!lstatSync(root).isDirectory() || lstatSync(root).isSymbolicLink())
     throw new Error("A runbook must be a plain folder.");
   if (
@@ -169,7 +170,13 @@ export function checkRunbookFiles(
   }
   readCardSections(root, manifest);
   readReaderOffers(root, manifest);
-  if (options.bringsRules) runbookRulesOf(root, "UTC");
-  else if (holdsRules) throw new Error(RUNBOOK_RULES_REFUSAL);
+  if (options.rulesZone !== undefined)
+    return {
+      ...manifest,
+      author: manifest.author,
+      version: manifest.version,
+      rules: runbookRulesOf(root, options.rulesZone),
+    };
+  if (holdsRules) throw new Error(RUNBOOK_RULES_REFUSAL);
   return { ...manifest, author: manifest.author, version: manifest.version };
 }

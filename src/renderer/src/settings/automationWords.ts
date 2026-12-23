@@ -15,6 +15,7 @@ import {
   automationZoneWords,
 } from "@shared/automationWords";
 import * as m from "@shared/i18n/messages.generated";
+import { runbookName } from "@shared/runbookWords";
 
 /**
  * The form conversions and the sheet's own words of Settings → Automation
@@ -404,9 +405,20 @@ export const AUTOMATION_SHEET_WORDS = {
  * goes when the runbook is turned off.
  */
 export function automationRunbookNote(runbook: NonNullable<AutomationRule["runbook"]>): string {
+  const name = automationRunbookName(runbook);
   return runbook.brought
-    ? m.settingsAutomationBroughtNote({ runbook: runbook.name })
-    : m.settingsAutomationTiedNote({ runbook: runbook.name });
+    ? m.settingsAutomationBroughtNote({ runbook: name })
+    : m.settingsAutomationTiedNote({ runbook: name });
+}
+
+/** The name of the runbook a rule comes with as Settings, Runbooks shows it: a built-in's in the app's words. */
+export function automationRunbookName(runbook: NonNullable<AutomationRule["runbook"]>): string {
+  return runbookName({
+    id: runbook.id,
+    name: runbook.name,
+    description: "",
+    source: runbook.builtin ? "builtin" : "personal",
+  });
 }
 
 /** A stopped event rule's note: why, then what saving it does, which only a lost connection's save changes. */

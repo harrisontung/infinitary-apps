@@ -11,7 +11,7 @@ source:
   "#turn-it-on":
     "daad71929ed133a3"
   "#pause-change-or-delete":
-    "efd7220e4a5e77e2"
+    "2bb971b7ffeb666a"
   "#automations-from-a-projects-files":
     "b5be092a38a745e0"
   "#when-infinitary-is-closed":
@@ -108,6 +108,9 @@ Una automatización que se repite y que tu primer oficial crea por su cuenta esp
   También puedes buscar **Pausar todas las automatizaciones** en la búsqueda de comandos.
 - **Eliminar**, y luego **Eliminar para siempre**, la quita con su historial.
   Las tareas y tarjetas a las que dio lugar se quedan.
+
+Una automatización que trae un manual, como la de Heartbeat, se puede pausar y reanudar, pero no cambiar ni eliminar.
+Desaparece cuando desactivas su manual en **Configuración** y luego **Manuales**.
 
 ## Automatizaciones desde los archivos de un proyecto {#automations-from-a-projects-files}
 

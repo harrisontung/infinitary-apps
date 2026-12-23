@@ -11,7 +11,7 @@ source:
   "#turn-it-on":
     "daad71929ed133a3"
   "#pause-change-or-delete":
-    "efd7220e4a5e77e2"
+    "2bb971b7ffeb666a"
   "#automations-from-a-projects-files":
     "b5be092a38a745e0"
   "#when-infinitary-is-closed":
@@ -108,6 +108,9 @@ Une automatisation récurrente que votre second crée de lui-même attend comme 
   Vous pouvez aussi chercher **Mettre en pause toutes les automatisations** dans la recherche de commandes.
 - **Supprimer**, puis **Supprimer définitivement**, la retire avec son historique.
   Les tâches et les cartes auxquelles elle a mené restent.
+
+Une automatisation qu’apporte une procédure, comme celle de Heartbeat, peut être mise en pause et reprise, mais pas modifiée ni supprimée.
+Elle disparaît quand vous désactivez sa procédure dans les **Réglages**, puis **Procédures**.
 
 ## Automatisations issues des fichiers d'un projet {#automations-from-a-projects-files}
 

@@ -19,11 +19,13 @@ export function broughtRuleRefusal(runbook: string): string {
 /**
  * What the runbooks bring at one read (docs/automation.md, "Rules a runbook
  * brings"): each built-in or personal runbook that serves, by the id it
- * serves under (the built-in a copy replaces, or its own), with its name;
+ * serves under (the built-in a copy replaces, or its own), with the name its
+ * manifest gives and whether it is that built-in itself, whose name Settings
+ * shows in the app's words;
  * and each rule their folders bring, by the id it keeps (`runbookRuleId`).
  */
 export type RunbookRuleSet = {
-  serving: ReadonlyMap<string, string>;
+  serving: ReadonlyMap<string, { name: string; builtin: boolean }>;
   rules: readonly { id: string; runbook: string; rule: RunbookRule }[];
 };
 
@@ -44,10 +46,21 @@ export type RunbookRuleKeeperHost = {
   };
 };
 
+/**
+ * A brought rule's state once its file names a new schedule, as a rule
+ * brought with that schedule would start: a once time already past is done
+ * and never fires, and a schedule still ahead runs again although its old one
+ * finished. A paused rule stays paused.
+ */
+function rescheduledState(state: RuleState, spec: ScheduleSpec, now: number): RuleState {
+  if (state === "paused") return state;
+  return spec.kind === "once" && spec.at < now ? "completed" : "enabled";
+}
+
 /** The Scheduler's part that keeps the rules runbooks bring and tie. */
 export class RunbookRuleKeeper {
   /** The serving runbooks' names by the id they serve under, from the last keep. */
-  private names = new Map<string, string>();
+  private names = new Map<string, { name: string; builtin: boolean }>();
 
   constructor(private readonly host: RunbookRuleKeeperHost) {}
 
@@ -55,8 +68,9 @@ export class RunbookRuleKeeper {
    * Keep the rules the runbooks bring and tie (docs/automation.md, "Rules a
    * runbook brings"), at start, on every switch and on each tick: each rule
    * a serving runbook's folder brings is there, turned on and stamped as the
-   * captain's when it arrives, since turning the runbook on is their click,
-   * and follows its file after; a rule already there keeps its state, so a
+   * captain's when it arrives, since a runbook serves only once they turned
+   * it on and a personal one holds only what was written on their ask
+   * (docs/runbooks.md, "Making a new runbook"), and follows its file after; a rule already there keeps its state, so a
    * paused one stays paused. A rule whose runbook no longer serves or no
    * longer brings it, and a tied rule whose runbook no longer serves, goes:
    * its unsent deliveries are taken back and its runs stay under the 30-day
@@ -120,10 +134,7 @@ export class RunbookRuleKeeper {
     if (!rescheduled && rule.prompt === record.prompt && rule.name === record.name) return;
     this.host.recall(record.id);
     const due = spec.kind === "once" ? spec.at : computeNextFire(spec, now);
-    const state: RuleState =
-      rescheduled && record.state === "completed" && spec.kind === "once" && spec.at >= now
-        ? "enabled"
-        : record.state;
+    const state: RuleState = rescheduled ? rescheduledState(record.state, spec, now) : record.state;
     this.host.store.save({
       ...record,
       spec,
@@ -142,11 +153,11 @@ export class RunbookRuleKeeper {
    * that serve.
    */
   serving(given: string): string {
-    const serving = this.host.rules?.().serving ?? new Map<string, string>();
+    const serving = this.host.rules?.().serving ?? new Map<string, { name: string }>();
     const wanted = given.trim().toLowerCase();
-    for (const [id, name] of serving)
+    for (const [id, { name }] of serving)
       if (id === given.trim() || name.toLowerCase() === wanted) return id;
-    const names = [...serving].map(([id, name]) => `${name} (${id})`).join(", ");
+    const names = [...serving].map(([id, { name }]) => `${name} (${id})`).join(", ");
     throw new Error(
       // i18n-exempt: served to the first mate's schedule tools in English
       `No runbook "${given}" is on to tie this automation to. Runbooks that are on and may keep automations: ${names || "none"}.`,
@@ -155,6 +166,13 @@ export class RunbookRuleKeeper {
 
   /** The name of the runbook a rule comes with, as the last keep read it. */
   name(record: Pick<ScheduleRecord, "runbook">): string | undefined {
-    return record.runbook ? (this.names.get(record.runbook.id) ?? record.runbook.id) : undefined;
+    return record.runbook
+      ? (this.names.get(record.runbook.id)?.name ?? record.runbook.id)
+      : undefined;
+  }
+
+  /** Whether the runbook a rule comes with is the built-in itself, as the last keep read it. */
+  builtin(record: Pick<ScheduleRecord, "runbook">): boolean {
+    return record.runbook ? this.names.get(record.runbook.id)?.builtin === true : false;
   }
 }

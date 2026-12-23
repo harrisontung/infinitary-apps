@@ -11,7 +11,7 @@ source:
   "#turn-it-on":
     "daad71929ed133a3"
   "#pause-change-or-delete":
-    "efd7220e4a5e77e2"
+    "2bb971b7ffeb666a"
   "#automations-from-a-projects-files":
     "b5be092a38a745e0"
   "#when-infinitary-is-closed":
@@ -108,6 +108,9 @@ description: 給大副一段會依排程或在某件事發生時執行的提示�
   你也可以在指令搜尋裡搜尋 **暫停所有自動化**。
 - **刪除**，再按 **永久刪除**，會連同它的歷史紀錄一起移除。
   它帶來的任務和卡片會保留。
+
+作業手冊帶來的自動化（例如 Heartbeat 的）可以暫停和繼續，但不能變更或刪除。
+在 **設定** 的 **作業手冊** 中關閉它的作業手冊後，它就會消失。
 
 ## 來自專案檔案的自動化 {#automations-from-a-projects-files}
 

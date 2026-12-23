@@ -11,7 +11,7 @@ source:
   "#turn-it-on":
     "daad71929ed133a3"
   "#pause-change-or-delete":
-    "efd7220e4a5e77e2"
+    "2bb971b7ffeb666a"
   "#automations-from-a-projects-files":
     "b5be092a38a745e0"
   "#when-infinitary-is-closed":
@@ -108,6 +108,9 @@ Eine sich wiederholende Automatisierung, die dein erster Offizier von sich aus e
   Du kannst in der Befehlssuche auch nach **Alle Automatisierungen pausieren** suchen.
 - **Löschen** und dann **Endgültig löschen** entfernt sie samt ihrem Verlauf.
   Die Aufgaben und Karten, zu denen sie geführt hat, bleiben.
+
+Eine Automatisierung, die ein Leitfaden mitbringt, etwa die von Heartbeat, kannst du pausieren und fortsetzen, aber nicht ändern oder löschen.
+Sie verschwindet, wenn du ihren Leitfaden unter **Einstellungen** und dann **Leitfäden** ausschaltest.
 
 ## Automatisierungen aus den Dateien eines Projekts {#automations-from-a-projects-files}
 

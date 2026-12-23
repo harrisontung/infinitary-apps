@@ -40,7 +40,18 @@ test("a runbook's rule comes with its switch, stays paused across a restart and 
       m.settingsAutomationBroughtNote({ runbook: "Heartbeat" }),
     );
     const comesWith = m.settingsAutomationComesWith({ runbook: "Heartbeat" });
-    await expect(row.getByRole("button")).toHaveAccessibleName(`Heartbeat, ${comesWith}`);
+    await expect(row.getByRole("button")).toHaveAccessibleDescription(comesWith);
+    // Its runbook owns it: the page offers no Setup and no Delete.
+    const sheet = at.page.locator('[data-automation-sheet="heartbeat"]');
+    await expect(
+      sheet.getByRole("tab", { name: m.settingsAutomationHistory(), exact: true }),
+    ).toBeVisible();
+    await expect(
+      sheet.getByRole("tab", { name: m.settingsAutomationSetup(), exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      sheet.getByRole("button", { name: m.settingsAutomationDelete(), exact: true }),
+    ).toHaveCount(0);
     const evidence =
       test.info().repeatEachIndex === 0 ? process.env.INFINITARY_TASK_EVIDENCE_DIR : undefined;
     if (evidence) {
@@ -53,7 +64,15 @@ test("a runbook's rule comes with its switch, stays paused across a restart and 
       };
       await rest();
       await regionShot(tab, join(evidence, "automation-heartbeat-after.png"));
-      await heroShot(at.app, at.page, { region: tab, name: "runbook-rules", ready: rest });
+      await at.page.mouse.move(0, 0);
+      await expect(at.page.locator("[data-icon-label]")).toBeHidden();
+      // A narrower window draws the section near the hero's landscape shape, so its crop stays dense.
+      const wide = await at.page.evaluate(() => window.innerWidth);
+      await at.app.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows()[0]?.setContentSize(860, 640),
+      );
+      await at.page.waitForFunction((before) => window.innerWidth !== before, wide);
+      await heroShot(at.app, at.page, { region: tab, name: "runbook-rules" });
     }
     const rules = await at.page.evaluate(() => window.infinitary.automation.list());
     const heartbeat = rules.rules.find((rule) => rule.id === "heartbeat");

@@ -191,6 +191,7 @@ function world() {
         } else expect(tie).toThrow(/No runbook "heartbeat" is on/);
         break;
       case "restart":
+        app.books.close();
         app = open();
         app.scheduler.tick(clock.now);
         break;
@@ -198,6 +199,7 @@ function world() {
     if (!lineageServes("heartbeat")) tied = 0;
   };
   const close = () => {
+    app.books.close();
     db.close();
     rmSync(scratch, { recursive: true, force: true });
   };
@@ -212,18 +214,25 @@ function* orders(length: number): Generator<Step[]> {
   for (const head of STEPS) for (const rest of orders(length - 1)) yield [head, ...rest];
 }
 
-describe("a runbook's rules exist exactly while it serves", () => {
-  it(`holds after every step of every order of ${LENGTH} of the ${STEPS.length} steps`, () => {
-    let cases = 0;
-    for (const order of orders(LENGTH)) {
-      const w = world();
-      order.forEach((one, after) => {
-        w.step(one);
-        expect({ order, after, ...w.actual() }).toEqual({ order, after, ...w.expected() });
-      });
-      w.close();
-      cases += 1;
-    }
-    expect(cases).toBe(STEPS.length ** LENGTH);
-  }, 280_000);
+// One test per first step keeps each within the runner's time and memory;
+// together they run every order of LENGTH steps.
+describe(`a runbook's rules exist exactly while it serves, after every step of every order of ${LENGTH} of the ${STEPS.length} steps`, () => {
+  for (const head of STEPS)
+    it(`holds for every order starting with ${head}`, () => {
+      let cases = 0;
+      for (const rest of orders(LENGTH - 1)) {
+        const order = [head, ...rest];
+        const w = world();
+        try {
+          order.forEach((one, after) => {
+            w.step(one);
+            expect({ order, after, ...w.actual() }).toEqual({ order, after, ...w.expected() });
+          });
+        } finally {
+          w.close();
+        }
+        cases += 1;
+      }
+      expect(cases).toBe(STEPS.length ** (LENGTH - 1));
+    }, 60_000);
 });

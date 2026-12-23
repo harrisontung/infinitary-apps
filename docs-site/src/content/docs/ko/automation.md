@@ -11,7 +11,7 @@ source:
   "#turn-it-on":
     "daad71929ed133a3"
   "#pause-change-or-delete":
-    "efd7220e4a5e77e2"
+    "2bb971b7ffeb666a"
   "#automations-from-a-projects-files":
     "b5be092a38a745e0"
   "#when-infinitary-is-closed":
@@ -108,6 +108,9 @@ description: 정해진 일정에, 또는 무언가 일어날 때 실행되는 �
   명령 검색에서 **모든 자동화 일시 정지**를 찾아도 돼요.
 - **삭제**를 누른 다음 **영구 삭제**를 누르면 기록과 함께 제거돼요.
   그 자동화로 생긴 작업과 카드는 남아요.
+
+Heartbeat의 자동화처럼 런북이 가져오는 자동화는 일시 정지하고 다시 시작할 수 있지만, 바꾸거나 삭제할 수는 없어요.
+**설정**의 **런북**에서 그 런북을 끄면 자동화도 사라져요.
 
 ## 프로젝트 파일에서 온 자동화 {#automations-from-a-projects-files}
 

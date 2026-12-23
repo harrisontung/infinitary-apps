@@ -342,6 +342,12 @@ export class Runbooks {
     if (!architecture) return undefined;
     return readFile(join(architecture.dir, MAP_PART_FILE), "utf8").catch(() => undefined);
   }
+  /** Stops watching the personal folder, so a reader that is done holds no watch open. */
+  close(): void {
+    this.personalWatch?.watcher.close();
+    this.personalWatch = undefined;
+    this.scanned = undefined;
+  }
   /** Reads the added and personal folders again at the next read, as after an added runbook's files are replaced. */
   reread(): void {
     this.scanned = undefined;
@@ -408,7 +414,11 @@ export class Runbooks {
     ];
     for (const { dir, source } of folders) {
       try {
-        const manifest = checkRunbookFiles(dir, undefined, { bringsRules: source === "personal" });
+        const { rules, ...manifest } = checkRunbookFiles(
+          dir,
+          undefined,
+          source === "personal" ? { rulesZone: zone() } : {},
+        );
         // An added runbook is its record's, whose folder bears its id: files
         // changed to name another never borrow that one's grants or data.
         if (source === "installed" && manifest.id !== basename(dir))
@@ -418,7 +428,7 @@ export class Runbooks {
           manifest,
           dir,
           source,
-          ...(source === "personal" ? { rules: runbookRulesOf(dir, zone()) } : {}),
+          ...(rules ? { rules } : {}),
         });
       } catch (error) {
         unreadable.push({
@@ -549,7 +559,7 @@ export class Runbooks {
     try {
       cpSync(source.dir, dir, { recursive: true });
       writeFileSync(join(dir, "runbook.json"), `${JSON.stringify(manifest, null, 2)}\n`);
-      checkRunbookFiles(dir, undefined, { bringsRules: true });
+      checkRunbookFiles(dir, undefined, { rulesZone: zone() });
       this.settings.setRunbookStates({ ...this.settings.getRunbookStates(), [copyId]: false });
     } catch (error) {
       rmSync(dir, { recursive: true, force: true });
@@ -996,16 +1006,17 @@ export class Runbooks {
    * gives it. Answered from the last walk, since every tick asks.
    */
   rules(): {
-    serving: Map<string, string>;
+    serving: Map<string, { name: string; builtin: boolean }>;
     rules: { id: string; runbook: string; rule: RunbookRule }[];
   } {
-    const serving = new Map<string, string>();
+    const serving = new Map<string, { name: string; builtin: boolean }>();
     const rules = new Map<string, { id: string; runbook: string; rule: RunbookRule }>();
     const heartbeat = this.bundled.find(({ manifest }) => manifest.id === HEARTBEAT_RULE_ID);
     for (const entry of this.enabled(true)) {
       if (entry.source !== "builtin" && entry.source !== "personal") continue;
       const lineage = entry.manifest.replaces ?? entry.manifest.id;
-      if (!serving.has(lineage)) serving.set(lineage, entry.manifest.name);
+      if (!serving.has(lineage))
+        serving.set(lineage, { name: entry.manifest.name, builtin: entry.source === "builtin" });
       const own = entry.rules ?? [];
       const older =
         entry.source === "personal" &&
@@ -1146,12 +1157,12 @@ export function offerInUse(offer: RunbookOffer, projects: string[]): string {
   return `${names} still ${projects.length === 1 ? "uses" : "use"} ${OFFER_NAMES[offer]}. Choose another way for changes to go in Settings, under Projects, then turn this runbook off.`;
 }
 
-/** A runbook panel's title as its manifest names it, or its folder's name. */
 /** The zone of the computer that reads a rule file, which a daily or weekly rule naming none takes. */
 function zone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
 
+/** A runbook panel's title as its manifest names it, or its folder's name. */
 function panelTitle(dir: string, folder: string): string {
   try {
     const raw = JSON.parse(readFileSync(join(contained(dir, folder), "manifest.json"), "utf8")) as {

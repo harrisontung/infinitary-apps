@@ -23590,9 +23590,16 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
      * brings"), by the id it serves under and its name: it goes when that
      * runbook stops serving. `brought`: the runbook's folder brings it, so
      * nobody edits or deletes it; Pause and Resume still work. Otherwise the
-     * first mate tied a rule it made to the runbook.
+     * first mate tied a rule it made to the runbook. `builtin`: the runbook is
+     * the built-in itself, not a copy, so a side shows its name in the app's
+     * words as Settings, Runbooks does; `name` stays its manifest's English.
      */
-    runbook: strictObject({ id: string(), name: string(), brought: boolean() }).optional(),
+    runbook: strictObject({
+      id: string(),
+      name: string(),
+      brought: boolean(),
+      builtin: literal(true).optional()
+    }).optional(),
     /**
      * The project file that declares the rule (docs/project-files.md): its
      * repository by id and name, the rule's two files, and the default-branch
@@ -31305,7 +31312,15 @@ ${events}` : prompt;
     }
   };
   function automationRunbookNote(runbook) {
-    return runbook.brought ? settingsAutomationBroughtNote({ runbook: runbook.name }) : settingsAutomationTiedNote({ runbook: runbook.name });
+    const name = automationRunbookName(runbook);
+    return runbook.brought ? settingsAutomationBroughtNote({ runbook: name }) : settingsAutomationTiedNote({ runbook: name });
+  }
+  function automationRunbookName(runbook) {
+    return runbookName({
+      id: runbook.id,
+      name: runbook.name,
+      source: runbook.builtin ? "builtin" : "personal"
+    });
   }
   function automationStoppedWhen(rule) {
     return rule.stoppedBy === "use-on" ? AUTOMATION_SHEET_WORDS.useOnWhen : AUTOMATION_SHEET_WORDS.stoppedWhen;
