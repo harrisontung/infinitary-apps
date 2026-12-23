@@ -116,7 +116,7 @@ export type ProjectRunbookSource = Pick<
   "serving" | "views" | "set" | "folderOf" | "subscribe" | "projectOf"
 >;
 const entryName = ({ manifest, source }: Entry): string =>
-  runbookName({ id: manifest.id, name: manifest.name, description: manifest.description, source });
+  runbookName({ id: manifest.id, name: manifest.name, source });
 /** The list field naming the runbook a policy lock keeps in this built-in's place, if any. */
 const replacedBy = (replaced: Map<string, Entry>, id: string): { policyReplacedBy?: string } => {
   const entry = replaced.get(id);
