@@ -85106,6 +85106,80 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `${name} is out of reach. Its work on ${projects} catches up ${here} when it is back.`;
   }
+  function feedComputerSchedulerOff(input2) {
+    const name = input2.name;
+    const where = input2.where;
+    switch (currentLanguage()) {
+      case "ar":
+        return `مجدول موارد النظام على ${name} متوقف: تبدأ تشغيلاته الثقيلة فورًا.${where}`;
+      case "cs":
+        return `Plánovač systémových prostředků na počítači ${name} je vypnutý: jeho náročné běhy se spouštějí hned.${where}`;
+      case "de":
+        return `Der Systemressourcen-Planer von ${name} ist aus: Seine aufwendigen Läufe starten sofort.${where}`;
+      case "es":
+        return `El Programador de recursos del sistema de ${name} está desactivado: sus ejecuciones pesadas empiezan de inmediato.${where}`;
+      case "fr":
+        return `Le Planificateur de ressources système de ${name} est désactivé : ses exécutions lourdes démarrent aussitôt.${where}`;
+      case "ja":
+        return `${name} のシステムリソーススケジューラーがオフになりました：重い実行はすぐに始まります。${where}`;
+      case "ko":
+        return `${name} 컴퓨터의 시스템 리소스 스케줄러가 꺼졌어요: 무거운 실행이 바로 시작돼요.${where}`;
+      case "pl":
+        return `Planista zasobów systemowych na komputerze ${name} jest wyłączony: jego ciężkie uruchomienia zaczynają się od razu.${where}`;
+      case "pt-BR":
+        return `O Agendador de recursos do sistema de ${name} está desativado: as execuções pesadas dele começam na hora.${where}`;
+      case "ru":
+        return `Планировщик системных ресурсов компьютера ${name} выключен: его тяжёлые запуски начинаются сразу.${where}`;
+      case "vi":
+        return `Bộ điều phối tài nguyên hệ thống của ${name} đã tắt: các lượt chạy nặng của máy bắt đầu ngay.${where}`;
+      case "zh-Hans":
+        return `${name} 的系统资源调度器已关闭：它的繁重运行会立即开始。${where}`;
+      case "zh-Hant":
+        return `${name} 的系統資源排程器已關閉：它的繁重執行會立即開始。${where}`;
+      case "en-XA":
+        return `[${name}'š Šýšţéɱ ŕéšöûŕçé šçĥéðûļéŕ îš öƒƒ: îţš ĥéáṽý ŕûñš šţáŕţ áţ öñçé.${where} ~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `${name}‮'s System resource scheduler is off: its heavy runs start at once.‬${where}`;
+    }
+    return `${name}'s System resource scheduler is off: its heavy runs start at once.${where}`;
+  }
+  function feedComputerSchedulerOn(input2) {
+    const name = input2.name;
+    const where = input2.where;
+    switch (currentLanguage()) {
+      case "ar":
+        return `مجدول موارد النظام على ${name} يعمل: تنتظر تشغيلاته الثقيلة دورها.${where}`;
+      case "cs":
+        return `Plánovač systémových prostředků na počítači ${name} je zapnutý: jeho náročné běhy čekají, až na ně přijde řada.${where}`;
+      case "de":
+        return `Der Systemressourcen-Planer von ${name} ist an: Seine aufwendigen Läufe warten, bis sie an der Reihe sind.${where}`;
+      case "es":
+        return `El Programador de recursos del sistema de ${name} está activado: sus ejecuciones pesadas esperan su turno.${where}`;
+      case "fr":
+        return `Le Planificateur de ressources système de ${name} est activé : ses exécutions lourdes attendent leur tour.${where}`;
+      case "ja":
+        return `${name} のシステムリソーススケジューラーがオンになりました：重い実行は順番を待ちます。${where}`;
+      case "ko":
+        return `${name} 컴퓨터의 시스템 리소스 스케줄러가 켜졌어요: 무거운 실행이 차례를 기다려요.${where}`;
+      case "pl":
+        return `Planista zasobów systemowych na komputerze ${name} jest włączony: jego ciężkie uruchomienia czekają na swoją kolej.${where}`;
+      case "pt-BR":
+        return `O Agendador de recursos do sistema de ${name} está ativado: as execuções pesadas dele esperam a vez delas.${where}`;
+      case "ru":
+        return `Планировщик системных ресурсов компьютера ${name} включён: его тяжёлые запуски ждут своей очереди.${where}`;
+      case "vi":
+        return `Bộ điều phối tài nguyên hệ thống của ${name} đã bật: các lượt chạy nặng của máy chờ đến lượt.${where}`;
+      case "zh-Hans":
+        return `${name} 的系统资源调度器已开启：它的繁重运行会依次排队。${where}`;
+      case "zh-Hant":
+        return `${name} 的系統資源排程器已開啟：它的繁重執行會依次排隊。${where}`;
+      case "en-XA":
+        return `[${name}'š Šýšţéɱ ŕéšöûŕçé šçĥéðûļéŕ îš öñ: îţš ĥéáṽý ŕûñš ŵáîţ ţĥéîŕ ţûŕñ.${where} ~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `${name}‮'s System resource scheduler is on: its heavy runs wait their turn.‬${where}`;
+    }
+    return `${name}'s System resource scheduler is on: its heavy runs wait their turn.${where}`;
+  }
   function feedComputerSignedIn(input2) {
     const provider = input2.provider;
     const who = input2.who;
@@ -176716,6 +176790,351 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `runs work only, while ${user} is logged in`;
   }
+  function settingsDevicesScheduler() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `مجدول موارد النظام`;
+      case "cs":
+        return `Plánovač systémových prostředků`;
+      case "de":
+        return `Systemressourcen-Planer`;
+      case "es":
+        return `Programador de recursos del sistema`;
+      case "fr":
+        return `Planificateur de ressources système`;
+      case "ja":
+        return `システムリソーススケジューラー`;
+      case "ko":
+        return `시스템 리소스 스케줄러`;
+      case "pl":
+        return `Planista zasobów systemowych`;
+      case "pt-BR":
+        return `Agendador de recursos do sistema`;
+      case "ru":
+        return `Планировщик системных ресурсов`;
+      case "vi":
+        return `Bộ điều phối tài nguyên hệ thống`;
+      case "zh-Hans":
+        return `系统资源调度器`;
+      case "zh-Hant":
+        return `系統資源排程器`;
+      case "en-XA":
+        return `[Šýšţéɱ ŕéšöûŕçé šçĥéðûļéŕ ~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮System resource scheduler‬`;
+    }
+    return `System resource scheduler`;
+  }
+  function settingsDevicesSchedulerLine(input2) {
+    const device = input2.device;
+    switch (currentLanguage()) {
+      case "ar":
+        return `تنتظر التشغيلات الثقيلة لطاقمك دورها كي يحتفظ ${device} بما يكفي من المعالجات والذاكرة.`;
+      case "cs":
+        return `Náročné běhy vaší posádky čekají, až na ně přijde řada, aby počítači ${device} zůstalo dost procesorů a paměti.`;
+      case "de":
+        return `Die aufwendigen Läufe deiner Crew warten, bis sie an der Reihe sind, damit ${device} genug Prozessoren und Arbeitsspeicher behält.`;
+      case "es":
+        return `Las ejecuciones pesadas de tu tripulación esperan su turno para que ${device} conserve suficientes procesadores y memoria.`;
+      case "fr":
+        return `Les exécutions lourdes de votre équipage attendent leur tour pour que ${device} garde assez de processeurs et de mémoire.`;
+      case "ja":
+        return `乗組員の重い実行は順番を待つため、${device} には十分なプロセッサとメモリが残ります。`;
+      case "ko":
+        return `선원들의 무거운 실행이 차례를 기다려서 ${device} 컴퓨터에 프로세서와 메모리가 충분히 남아요.`;
+      case "pl":
+        return `Ciężkie uruchomienia twojej załogi czekają na swoją kolej, żeby urządzenie ${device} miało dość procesorów i pamięci.`;
+      case "pt-BR":
+        return `As execuções pesadas da sua tripulação esperam a vez delas para que ${device} mantenha processadores e memória suficientes.`;
+      case "ru":
+        return `Тяжёлые запуски вашего экипажа ждут своей очереди, чтобы у компьютера ${device} оставалось достаточно процессоров и памяти.`;
+      case "vi":
+        return `Các lượt chạy nặng của thủy thủ đoàn chờ đến lượt để ${device} còn đủ bộ xử lý và bộ nhớ.`;
+      case "zh-Hans":
+        return `你的船员们的繁重运行会依次排队，让 ${device} 留有足够的处理器和内存。`;
+      case "zh-Hant":
+        return `你的船員的繁重執行會依次排隊，讓 ${device} 保有足夠的處理器和記憶體。`;
+      case "en-XA":
+        return `[Ýöûŕ çŕéŵ'š ĥéáṽý ŕûñš ŵáîţ ţĥéîŕ ţûŕñ šö ${device} ķééþš éñöûĝĥ þŕöçéššöŕš áñð ɱéɱöŕý. ~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Your crew's heavy runs wait their turn so ‬${device}‮ keeps enough processors and memory.‬`;
+    }
+    return `Your crew's heavy runs wait their turn so ${device} keeps enough processors and memory.`;
+  }
+  function settingsDevicesSchedulerNamed(input2) {
+    const device = input2.device;
+    switch (currentLanguage()) {
+      case "ar":
+        return `مجدول موارد النظام على ${device}`;
+      case "cs":
+        return `Plánovač systémových prostředků na počítači ${device}`;
+      case "de":
+        return `Systemressourcen-Planer auf ${device}`;
+      case "es":
+        return `Programador de recursos del sistema en ${device}`;
+      case "fr":
+        return `Planificateur de ressources système sur ${device}`;
+      case "ja":
+        return `${device} のシステムリソーススケジューラー`;
+      case "ko":
+        return `${device} 컴퓨터의 시스템 리소스 스케줄러`;
+      case "pl":
+        return `Planista zasobów systemowych na urządzeniu ${device}`;
+      case "pt-BR":
+        return `Agendador de recursos do sistema em ${device}`;
+      case "ru":
+        return `Планировщик системных ресурсов на компьютере ${device}`;
+      case "vi":
+        return `Bộ điều phối tài nguyên hệ thống trên ${device}`;
+      case "zh-Hans":
+        return `${device} 上的系统资源调度器`;
+      case "zh-Hant":
+        return `${device} 上的系統資源排程器`;
+      case "en-XA":
+        return `[Šýšţéɱ ŕéšöûŕçé šçĥéðûļéŕ öñ ${device} ~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮System resource scheduler on ‬${device}`;
+    }
+    return `System resource scheduler on ${device}`;
+  }
+  function settingsDevicesSchedulerOffAsk(input2) {
+    const device = input2.device;
+    switch (currentLanguage()) {
+      case "ar":
+        return `إيقاف مجدول موارد النظام على ${device}؟`;
+      case "cs":
+        return `Vypnout plánovač systémových prostředků na počítači ${device}?`;
+      case "de":
+        return `Systemressourcen-Planer auf ${device} ausschalten?`;
+      case "es":
+        return `¿Desactivar el Programador de recursos del sistema en ${device}?`;
+      case "fr":
+        return `Désactiver le Planificateur de ressources système sur ${device} ?`;
+      case "ja":
+        return `${device} のシステムリソーススケジューラーをオフにしますか？`;
+      case "ko":
+        return `${device} 컴퓨터의 시스템 리소스 스케줄러를 끌까요?`;
+      case "pl":
+        return `Wyłączyć Planistę zasobów systemowych na urządzeniu ${device}?`;
+      case "pt-BR":
+        return `Desativar o Agendador de recursos do sistema em ${device}?`;
+      case "ru":
+        return `Выключить Планировщик системных ресурсов на компьютере ${device}?`;
+      case "vi":
+        return `Tắt Bộ điều phối tài nguyên hệ thống trên ${device}?`;
+      case "zh-Hans":
+        return `要关闭 ${device} 上的系统资源调度器吗？`;
+      case "zh-Hant":
+        return `要關閉 ${device} 上的系統資源排程器嗎？`;
+      case "en-XA":
+        return `[Ţûŕñ öƒƒ ţĥé Šýšţéɱ ŕéšöûŕçé šçĥéðûļéŕ öñ ${device}? ~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Turn off the System resource scheduler on ‬${device}‮?‬`;
+    }
+    return `Turn off the System resource scheduler on ${device}?`;
+  }
+  function settingsDevicesSchedulerOffGoing() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `التشغيلات الجارية بالفعل تستمر.`;
+      case "cs":
+        return `Běhy, které už probíhají, poběží dál.`;
+      case "de":
+        return `Läufe, die schon laufen, laufen weiter.`;
+      case "es":
+        return `Las ejecuciones que ya están en marcha siguen en marcha.`;
+      case "fr":
+        return `Les exécutions déjà en cours continuent.`;
+      case "ja":
+        return `すでに進行中の実行はそのまま続きます。`;
+      case "ko":
+        return `이미 진행 중인 실행은 계속 진행돼요.`;
+      case "pl":
+        return `Uruchomienia, które już trwają, trwają dalej.`;
+      case "pt-BR":
+        return `As execuções já em andamento continuam.`;
+      case "ru":
+        return `Уже идущие запуски продолжатся.`;
+      case "vi":
+        return `Các lượt chạy đang diễn ra vẫn tiếp tục.`;
+      case "zh-Hans":
+        return `已在进行的运行会继续进行。`;
+      case "zh-Hant":
+        return `已在進行的執行會繼續進行。`;
+      case "en-XA":
+        return `[Ŕûñš áļŕéáðý ĝöîñĝ ķééþ ĝöîñĝ. ~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Runs already going keep going.‬`;
+    }
+    return `Runs already going keep going.`;
+  }
+  function settingsDevicesSchedulerOffWaiting(input2) {
+    const count = formatNumber(input2.count);
+    switch (currentLanguage()) {
+      case "ar":
+        switch (pluralCategory(input2.count)) {
+          case "zero":
+            return `${count} تشغيل ينتظر هناك يبدأ فورًا.`;
+          case "one":
+            return `${count} تشغيل ينتظر هناك يبدأ فورًا.`;
+          case "two":
+            return `${count} تشغيلان ينتظران هناك يبدآن فورًا.`;
+          case "few":
+            return `${count} تشغيلات تنتظر هناك تبدأ فورًا.`;
+          case "many":
+            return `${count} تشغيلًا تنتظر هناك تبدأ فورًا.`;
+          default:
+            return `${count} تشغيل ينتظر هناك يبدأ فورًا.`;
+        }
+      case "cs":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} běh, který tam čeká, se spustí hned.`;
+          case "few":
+            return `${count} běhy, které tam čekají, se spustí hned.`;
+          case "many":
+            return `${count} běhu, které tam čekají, se spustí hned.`;
+          default:
+            return `${count} běhů, které tam čekají, se spustí hned.`;
+        }
+      case "de":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} Lauf, der dort wartet, startet sofort.`;
+          default:
+            return `${count} Läufe, die dort warten, starten sofort.`;
+        }
+      case "es":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} ejecución en espera allí empieza de inmediato.`;
+          case "many":
+            return `${count} de ejecuciones en espera allí empiezan de inmediato.`;
+          default:
+            return `${count} ejecuciones en espera allí empiezan de inmediato.`;
+        }
+      case "fr":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} exécution en attente là-bas démarre aussitôt.`;
+          case "many":
+            return `${count} exécutions en attente là-bas démarrent aussitôt.`;
+          default:
+            return `${count} exécutions en attente là-bas démarrent aussitôt.`;
+        }
+      case "ja":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `そこで待っている${count}件の実行がすぐに始まります。`;
+        }
+      case "ko":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `그곳에서 기다리던 실행 ${count}개가 바로 시작돼요.`;
+        }
+      case "pl":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} oczekujące tam uruchomienie zacznie się od razu.`;
+          case "few":
+            return `${count} oczekujące tam uruchomienia zaczną się od razu.`;
+          case "many":
+            return `${count} oczekujących tam uruchomień zacznie się od razu.`;
+          default:
+            return `${count} oczekującego tam uruchomienia zacznie się od razu.`;
+        }
+      case "pt-BR":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} execução esperando lá começa na hora.`;
+          case "many":
+            return `${count} execuções esperando lá começam na hora.`;
+          default:
+            return `${count} execuções esperando lá começam na hora.`;
+        }
+      case "ru":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} запуск, ожидающий там, начнётся сразу.`;
+          case "few":
+            return `${count} запуска, ожидающие там, начнутся сразу.`;
+          case "many":
+            return `${count} запусков, ожидающих там, начнутся сразу.`;
+          default:
+            return `${count} запуска, ожидающих там, начнутся сразу.`;
+        }
+      case "vi":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `${count} lượt chạy đang chờ ở đó sẽ bắt đầu ngay.`;
+        }
+      case "zh-Hans":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `在那里等候的 ${count} 个运行会立即开始。`;
+        }
+      case "zh-Hant":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `在那裡等候的 ${count} 個執行會立即開始。`;
+        }
+      case "en-XA":
+        switch (pluralCategory(input2.count, "en")) {
+          case "one":
+            return `[${count} ŕûñ ŵáîţîñĝ ţĥéŕé šţáŕţš áţ öñçé. ~~~~~~~~~~~~]`;
+          default:
+            return `[${count} ŕûñš ŵáîţîñĝ ţĥéŕé šţáŕţ áţ öñçé. ~~~~~~~~~~~~]`;
+        }
+      case "ar-XB":
+        switch (pluralCategory(input2.count, "en")) {
+          case "one":
+            return `${count}‮ run waiting there starts at once.‬`;
+          default:
+            return `${count}‮ runs waiting there start at once.‬`;
+        }
+    }
+    switch (pluralCategory(input2.count)) {
+      case "one":
+        return `${count} run waiting there starts at once.`;
+      default:
+        return `${count} runs waiting there start at once.`;
+    }
+  }
+  function settingsDevicesSchedulerUnreadable() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `لا يمكن قراءة حالة مجدول موارد النظام لكل حاسوب الآن، لذا لم يتغير شيء.`;
+      case "cs":
+        return `Stav plánovače systémových prostředků jednotlivých počítačů teď nelze načíst, takže se nic nezměnilo.`;
+      case "de":
+        return `Wie der Systemressourcen-Planer jedes Computers steht, kann gerade nicht gelesen werden, daher hat sich nichts geändert.`;
+      case "es":
+        return `Ahora no se puede leer cómo está el Programador de recursos del sistema de cada computadora, así que no cambió nada.`;
+      case "fr":
+        return `L’état du Planificateur de ressources système de chaque ordinateur ne peut pas être lu pour l’instant, donc rien n’a changé.`;
+      case "ja":
+        return `各コンピューターのシステムリソーススケジューラーの状態を今は読み取れないため、何も変更されていません。`;
+      case "ko":
+        return `지금은 각 컴퓨터의 시스템 리소스 스케줄러 상태를 읽을 수 없어 아무것도 바뀌지 않았어요.`;
+      case "pl":
+        return `Nie można teraz odczytać stanu Planisty zasobów systemowych na każdym komputerze, więc nic się nie zmieniło.`;
+      case "pt-BR":
+        return `Não é possível ler agora como está o Agendador de recursos do sistema de cada computador, então nada mudou.`;
+      case "ru":
+        return `Сейчас не удаётся прочитать, в каком состоянии Планировщик системных ресурсов каждого компьютера, поэтому ничего не изменилось.`;
+      case "vi":
+        return `Hiện không đọc được trạng thái Bộ điều phối tài nguyên hệ thống của mỗi máy tính, nên không có gì thay đổi.`;
+      case "zh-Hans":
+        return `暂时无法读取每台电脑的系统资源调度器状态，所以没有任何更改。`;
+      case "zh-Hant":
+        return `暫時無法讀取每台電腦的系統資源排程器狀態，所以沒有任何變更。`;
+      case "en-XA":
+        return `[Ŵĥéŕé éáçĥ çöɱþûţéŕ'š Šýšţéɱ ŕéšöûŕçé šçĥéðûļéŕ šţáñðš çáññöţ ƀé ŕéáð ŕîĝĥţ ñöŵ, šö ñöţĥîñĝ çĥáñĝéð. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Where each computer's System resource scheduler stands cannot be read right now, so nothing changed.‬`;
+    }
+    return `Where each computer's System resource scheduler stands cannot be read right now, so nothing changed.`;
+  }
   function settingsDevicesSeenNow() {
     switch (currentLanguage()) {
       case "ar":
@@ -181218,6 +181637,41 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `‮ready‬`;
     }
     return `ready`;
+  }
+  function settingsDevicesWhileItWorks() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `أثناء عمله`;
+      case "cs":
+        return `Během práce`;
+      case "de":
+        return `Während er arbeitet`;
+      case "es":
+        return `Mientras trabaja`;
+      case "fr":
+        return `Pendant qu’il travaille`;
+      case "ja":
+        return `作業中`;
+      case "ko":
+        return `작업 중`;
+      case "pl":
+        return `Gdy pracuje`;
+      case "pt-BR":
+        return `Enquanto trabalha`;
+      case "ru":
+        return `Пока он работает`;
+      case "vi":
+        return `Khi đang làm việc`;
+      case "zh-Hans":
+        return `工作时`;
+      case "zh-Hant":
+        return `工作時`;
+      case "en-XA":
+        return `[Ŵĥîļé îţ ŵöŕķš ~~~~~]`;
+      case "ar-XB":
+        return `‮While it works‬`;
+    }
+    return `While it works`;
   }
   function settingsDevicesWindowsFirewallWay() {
     switch (currentLanguage()) {
@@ -291018,6 +291472,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     feedComputerLeft,
     feedComputerOtherFirstMate,
     feedComputerOutOfReach,
+    feedComputerSchedulerOff,
+    feedComputerSchedulerOn,
     feedComputerSignedIn,
     feedComputerWorkOff,
     feedComputerWorkOn,
@@ -293404,6 +293860,13 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     settingsDevicesRuns,
     settingsDevicesRunsNoProject,
     settingsDevicesRunsWhileLoggedIn,
+    settingsDevicesScheduler,
+    settingsDevicesSchedulerLine,
+    settingsDevicesSchedulerNamed,
+    settingsDevicesSchedulerOffAsk,
+    settingsDevicesSchedulerOffGoing,
+    settingsDevicesSchedulerOffWaiting,
+    settingsDevicesSchedulerUnreadable,
     settingsDevicesSeenNow,
     settingsDevicesSeenRestarted,
     settingsDevicesSeenSince,
@@ -293520,6 +293983,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     settingsDevicesWaysReachedLocal,
     settingsDevicesWaysReachedPrivate,
     settingsDevicesWaysReady,
+    settingsDevicesWhileItWorks,
     settingsDevicesWindowsFirewallWay,
     settingsDevicesWorkAppPlace,
     settingsDevicesWorkBackgroundOff,
@@ -298372,6 +298836,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "feedComputerLeft": ["name"],
     "feedComputerOtherFirstMate": ["here", "name", "projects"],
     "feedComputerOutOfReach": ["here", "name", "projects"],
+    "feedComputerSchedulerOff": ["name", "where"],
+    "feedComputerSchedulerOn": ["name", "where"],
     "feedComputerSignedIn": ["provider", "who"],
     "feedComputerWorkOff": ["name", "where"],
     "feedComputerWorkOn": ["name", "where"],
@@ -300758,6 +301224,13 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "settingsDevicesRuns": ["projects"],
     "settingsDevicesRunsNoProject": [],
     "settingsDevicesRunsWhileLoggedIn": ["user"],
+    "settingsDevicesScheduler": [],
+    "settingsDevicesSchedulerLine": ["device"],
+    "settingsDevicesSchedulerNamed": ["device"],
+    "settingsDevicesSchedulerOffAsk": ["device"],
+    "settingsDevicesSchedulerOffGoing": [],
+    "settingsDevicesSchedulerOffWaiting": ["count"],
+    "settingsDevicesSchedulerUnreadable": [],
     "settingsDevicesSeenNow": [],
     "settingsDevicesSeenRestarted": [],
     "settingsDevicesSeenSince": [],
@@ -300874,6 +301347,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "settingsDevicesWaysReachedLocal": [],
     "settingsDevicesWaysReachedPrivate": [],
     "settingsDevicesWaysReady": [],
+    "settingsDevicesWhileItWorks": [],
     "settingsDevicesWindowsFirewallWay": [],
     "settingsDevicesWorkAppPlace": ["device"],
     "settingsDevicesWorkBackgroundOff": ["device"],
@@ -319484,7 +319958,13 @@ ${startersHtml()}`;
      * it (`computer-awake.md`); absent before then, and on a computer without
      * the change.
      */
-    awake: awakeLineSchema.optional()
+    awake: awakeLineSchema.optional(),
+    /**
+     * Whether its System resource scheduler is on, the switch its row shows
+     * (`load-scheduler.md`); only on a computer that runs work, and absent from a
+     * home without the change.
+     */
+    scheduler: boolean().optional()
   });
   strictObject({
     moving: number().int().nonnegative(),
@@ -319563,7 +320043,9 @@ ${startersHtml()}`;
     name: string().min(1).max(256),
     chosen: deviceNameSchema.optional(),
     /** Whether this computer stays awake while its crew works (`computer-awake.md`). */
-    awake: awakeLineSchema.optional()
+    awake: awakeLineSchema.optional(),
+    /** Whether the first mate's computer's System resource scheduler is on (`load-scheduler.md`). */
+    scheduler: boolean().optional()
   });
   const USE_ON_MAX = 200;
   const useOnSchema = array(string().min(1).max(128)).min(1).max(USE_ON_MAX);
@@ -320971,7 +321453,13 @@ ${startersHtml()}`;
      * the ceiling and what its kernel did there in the last ten minutes. Absent
      * elsewhere and from an older computer.
      */
-    crew: object({ ceilingBytes: crewBytesSchema, events: array(crewMemoryEventSchema).max(200) }).optional()
+    crew: object({ ceilingBytes: crewBytesSchema, events: array(crewMemoryEventSchema).max(200) }).optional(),
+    /**
+     * The computer's System resource scheduler is off, so its line admits every
+     * run at its claim (`load-scheduler.md`). Absent while it is on, and from an
+     * older computer, whose line is always on.
+     */
+    scheduler: literal("off").optional()
   });
   const computerLoadReadingSchema = loadSnapshotSchema.extend({
     status: _enum(["fresh", "unknown"])
@@ -321035,7 +321523,12 @@ ${startersHtml()}`;
            * ended with the task on this computer (`load-moved-places.md`); sent,
            * empty or not, only to a computer that lists the change.
            */
-          places: array(loadPlaceSchema).optional()
+          places: array(loadPlaceSchema).optional(),
+          /**
+           * Whether that computer's System resource scheduler is on
+           * (`load-scheduler.md`); absent keeps its line on, as an older home sends.
+           */
+          scheduler: boolean().optional()
         })
       ]),
       response: loadSnapshotSchema.extend({
@@ -321048,7 +321541,13 @@ ${startersHtml()}`;
          * The ids of the order's `places` this line holds or already gave to a
          * claim, so the home stops sending them; absent to an order without `places`.
          */
-        placed: array(string().uuid()).optional()
+        placed: array(string().uuid()).optional(),
+        /**
+         * The line holds a run or a place an app restart ended, which the home's
+         * update rule reads in a computer's first answer (`load-scheduler.md`);
+         * absent otherwise, and from an older computer, whose runs alone then decide.
+         */
+        holds: literal(true).optional()
       })
     }
   });
@@ -324429,6 +324928,19 @@ ${startersHtml()}`;
       deviceId: string(),
       name: string(),
       ability: deviceAbilitySchema,
+      on: boolean(),
+      changedOn: string().optional()
+    }),
+    /**
+     * The captain turned a computer's System resource scheduler on or off
+     * (docs/heavy-runs.md, "When the scheduler is off"). `deviceId` is absent
+     * for the first mate's own computer; `changedOn` names the computer whose
+     * window turned it, when that is not the first mate's own.
+     */
+    object({
+      type: literal("device_scheduler"),
+      deviceId: string().optional(),
+      name: string(),
       on: boolean(),
       changedOn: string().optional()
     }),
@@ -328471,6 +328983,7 @@ ${startersHtml()}`;
     "device_connection",
     "device_left",
     "device_ability",
+    "device_scheduler",
     "device_reset_removal",
     "device_signed_in",
     "device_signed_out",

@@ -1971,7 +1971,6 @@
 "devicesSourceTooOld" = "Počítač %1$@ má příliš starou verzi Infinitary na sestavení kódu tohoto počítače.";
 "devicesSourceTooOldNext" = "Nainstalujte tam nejnovější vydání Infinitary a pak znovu zvolte „Sladit“.";
 "devicesSourceWentBack" = "Počítač %1$@ se vrátil ke kopii, kterou používal předtím, protože se jeho sestavení kódu tohoto počítače včas nepřipojilo k tomuto počítači.";
-"devicesStartupDisk" = "Spouštěcí disk";
 "devicesTakesNoWork" = "Zařízení %1$@ nepřijímá práci. Zapněte u něj „Může přijímat práci“ v Nastavení → Zařízení.";
 "devicesTerminalControlOnly" = "Může ovládat vašeho prvního důstojníka z aplikace Infinitary otevřené na %1$@ a nepřijímá práci.";
 "devicesTerminalJoinNotSaved" = "%1$@ nemohl uložit to, co mu ten příkaz předal, a příkaz je už použitý. Vytvořte nový na počítači %2$@.";
