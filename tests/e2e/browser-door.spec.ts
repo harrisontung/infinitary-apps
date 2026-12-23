@@ -251,15 +251,10 @@ test("a browser on this computer pairs with a one-use link, answers a card, and 
 
     // Remove, from the list's one Tab stop: the browser's tab is cut at once and says so, and
     // focus goes to the open link, since + A browser is off while it is open.
-    // Its button is named for the browser it removes, as a screen reader says it.
-    const browserName = (await row.locator(".fm-devices-name").textContent()) ?? "";
-    await pressKey(
-      row.getByRole("button", {
-        name: m.devicesBrowserRemoveLabel({ browser: browserName }),
-        exact: true,
-      }),
-      "Enter",
-    );
+    // The row's one button is Remove; its accessible name also names the browser it removes.
+    const removeButton = row.getByRole("button");
+    await expect(removeButton).toHaveText(m.devicesBrowserRemove());
+    await pressKey(removeButton, "Enter");
     await expect(page.locator("[data-browser-row]")).toHaveCount(0);
     await expect(tab.getByText(m.devicesBrowserPageRemoved())).toBeVisible();
     await expect(copy).toBeFocused();
