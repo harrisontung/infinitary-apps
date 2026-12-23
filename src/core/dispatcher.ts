@@ -39,8 +39,9 @@ import { seatTool } from "./axi/appToolWords";
 import { batchesViewOf } from "./batches/viewSources";
 import { browserPolicyResult, withoutBrowserAttachment } from "./browser/browserPolicy";
 import { type BrowserViewer, BrowserViews } from "./browser/browserViews";
+import { callListenerReads } from "./call/calls";
 import { prepareComposerTurn } from "./composerTurn";
-import { CONTRACT_CHANGES, contractChange, listsChange } from "./connection/contractChanges";
+import { CONTRACT_CHANGES, contractChange } from "./connection/contractChanges";
 import type { CoreServices } from "./coreServices";
 import { setDeviceAbility } from "./devices/abilityChanges";
 import { isCaptainInput } from "./devices/captainPlaces";
@@ -120,12 +121,6 @@ export type CoreActor = ActionActor | { kind: "device"; deviceId: string };
 
 /** A Crewmate tab read answered with the lines from the first one that moved (`crewmate-transcript-tails.md`). */
 const CREWMATE_TRANSCRIPT_TAILS = contractChange("crewmate-transcript-tails");
-/** A call's voice moving through its window's cards (`call-voice-moves.md`). */
-const CALL_VOICE_MOVES = contractChange("call-voice-moves");
-/** A call's voice pressing a button held for the click, lit in its window (`call-voice-held-presses.md`). */
-const CALL_VOICE_HELD_PRESSES = contractChange("call-voice-held-presses");
-/** A call's turns, and the reply each piece of its audio belongs to (`call-turns.md`). */
-const CALL_TURNS = contractChange("call-turns");
 
 /**
  * Remote Login refusals always carry their typed kind and lines; other failures reject.
@@ -1635,10 +1630,8 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
       return services.calls.start(input, {
         hear,
         onGone: (listener) => viewer.onGone(listener),
-        moves: listsChange(viewer.changes, CALL_VOICE_MOVES),
-        held: listsChange(viewer.changes, CALL_VOICE_HELD_PRESSES),
+        ...callListenerReads(viewer.changes),
         phone: viewer.phone === true,
-        turns: listsChange(viewer.changes, CALL_TURNS),
       });
     }
     if (channel === "inf:call:audio") {

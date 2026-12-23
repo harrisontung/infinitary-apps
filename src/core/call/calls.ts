@@ -4,6 +4,7 @@ import type { FmEvent } from "@shared/events";
 import type { CallEnd, CallLive, CallMoved, CallOutput, CallStarted } from "@shared/liveVoice";
 import { isVoiceCardAct, isVoiceMove, type VoiceCardAct, type VoiceMove } from "@shared/voiceMoves";
 import { asTheVoice } from "../askedFromTheCommand";
+import { contractChange, listsChange } from "../connection/contractChanges";
 import {
   CALL_SETUP,
   CARD_ACT_REFUSALS,
@@ -62,6 +63,24 @@ export type CallListener = {
   /** It reads the call's turns and the reply each piece of audio belongs to (`call-turns`). */
   turns?: boolean;
 };
+
+/** A call's voice moving through its window's cards (`call-voice-moves.md`). */
+const CALL_VOICE_MOVES = contractChange("call-voice-moves");
+/** A call's voice pressing a button held for the click, lit in its window (`call-voice-held-presses.md`). */
+const CALL_VOICE_HELD_PRESSES = contractChange("call-voice-held-presses");
+/** A call's turns, and the reply each piece of its audio belongs to (`call-turns.md`). */
+const CALL_TURNS = contractChange("call-turns");
+
+/** What a window that started a call reads of it, from the changes its hello listed. */
+export function callListenerReads(
+  changes: readonly string[] | null | undefined,
+): Pick<CallListener, "moves" | "held" | "turns"> {
+  return {
+    moves: listsChange(changes, CALL_VOICE_MOVES),
+    held: listsChange(changes, CALL_VOICE_HELD_PRESSES),
+    turns: listsChange(changes, CALL_TURNS),
+  };
+}
 
 /** What a call asks of the first mate. */
 export type CallFirstMate = {
