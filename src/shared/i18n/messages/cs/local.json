@@ -1,5 +1,6 @@
 {
   "localYesAllow": "Povolit",
+  "localYesAllowHelp": "Povolí čekajícímu počítači ovládání, pokud se vyžaduje místní souhlas.",
   "localYesAsksTo": "Chce",
   "localYesCliAllowed": "Povoleno: {devices}. Souhlas platí 8 hodin, nebo dokud ho neukončíte; aktualizace se ptá pokaždé znovu.",
   "localYesCliAsks": "Zařízení {device} tu žádá o souhlas: {asksTo}. Povolte to příkazem allow, nebo odpovězte v okně aplikace Infinitary.",

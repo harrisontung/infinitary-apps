@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import type { SetupClient } from "@shared/clientSetup";
 import * as m from "@shared/i18n/messages.generated";
+import { said } from "@shared/i18n/said";
 import { checkClaudeClient } from "../claude/claudeCli";
 import { checkCodexCli } from "../codex/codexCli";
 import type { Computer, ComputerSignInsSide } from "../computers/computers";
@@ -143,7 +144,7 @@ export function clientSetup(services: {
             actor: "host",
             status: ok ? "done" : "dropped",
             reason: ok ? "settled" : "failed",
-            text: ok ? m.accountsClientReady() : m.accountsInstallFailed(),
+            said: said(ok ? "accountsClientReady" : "accountsInstallFailed"),
           });
         return ok;
       })().finally(() => running.delete(key));

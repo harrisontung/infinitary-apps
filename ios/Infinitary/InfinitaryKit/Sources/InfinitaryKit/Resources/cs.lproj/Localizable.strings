@@ -55,6 +55,7 @@
 "accountsClaudeLoginUnreadable" = "Aplikace Infinitary nemohla přečíst přihlášení Claude, které má %1$@ uložené, a proto přes něj nespustila nové přihlášení. Zkuste to znovu – pokud se to bude opakovat, ukončete aplikaci Infinitary a otevřete ji z Docku.";
 "accountsClaudeLoginUnreadableReopen" = "Aplikace Infinitary nemohla přečíst přihlášení Claude, které má %1$@ uložené, a proto přes něj nespustila nové přihlášení. Zkuste to znovu – pokud se to bude opakovat, ukončete aplikaci Infinitary a otevřete ji znovu.";
 "accountsClaudeNotThisAccount" = "Toto je jiný účet Claude než ten, ke kterému patřilo toto předplatné. Přihlaste se ke stejnému účtu, nebo toto předplatné odpojte a přidejte druhý účet.";
+"accountsClientReady" = "Klient je připravený.";
 "accountsCodeStepCopyAndOpen" = "Zkopírovat kód a otevřít web %1$@";
 "accountsCodeStepEnter" = "Zadejte tento kód na webu %1$@:";
 "accountsCodeStepWaiting" = "Čeká se na web %1$@...";
@@ -365,7 +366,16 @@
 "accountsCustomApiUseProfileSizes" = "Použít tyto velikosti";
 "accountsCustomApiUseProfileSizesFor" = "Použít tyto velikosti pro model %1$@";
 "accountsCustomApiUseTitle" = "Použít připojení %1$@ %2$@";
+"accountsInstallClaude" = "Nainstalovat Claude Code";
+"accountsInstallCodex" = "Nainstalovat Codex CLI";
+"accountsInstallFailed" = "Aplikaci Infinitary se nepodařilo ověřit instalaci. Zkuste to znovu.";
+"accountsInstalling" = "Probíhá instalace…";
+"accountsLocalNetworkOn" = "Počítač %1$@ potřebuje přístup k místní síti. Povolte ho aplikaci Infinitary v Nastavení systému › Soukromí a zabezpečení › Místní síť.";
+"accountsMacPromptFailed" = "Zkontrolujte dotaz na počítači %1$@ a zkuste to znovu.";
+"accountsOpenScreenSharing" = "Otevřít Sdílení obrazovky";
 "accountsPanelPlace" = "Účet %1$@";
+"accountsPrivacyOn" = "Na počítači %1$@ čeká macOS na vaši odpověď. Povolte tam přístup k datům ostatních aplikací, nebo tento příkaz zastavte.";
+"accountsPrivacyStopped" = "Příkaz se zastavil bez udělení přístupu k datům ostatních aplikací.";
 "accountsQuotaOpenCodeGoNoPlan" = "OpenCode Go pro tento klíč nenašel žádný aktivní tarif Go.";
 "accountsSavedResetBusy" = "Aplikace Infinitary už uplatňuje uložený reset u účtu %1$@. Počkejte, až skončí.";
 "accountsSavedResetCodexStopped" = "Codex přestal odpovídat dřív, než cokoli uplatnil, takže žádný uložený reset nebyl uplatněn. Zkuste to znovu.";
@@ -386,6 +396,7 @@
 "accountsSavedResetUsedAutoChecking" = "Aplikace Infinitary uplatnila uložený reset u účtu %1$@, aby čekající práce mohla pokračovat. Teď znovu ověřuje jeho limit.";
 "accountsSavedResetUsedChecking" = "U účtu %1$@ byl uplatněn uložený reset. Aplikace Infinitary znovu ověřuje jeho limit.";
 "accountsSignInNoAnswer" = "Poskytovatel %1$@ do minuty neodpověděl, a proto se jeho přihlášení vůbec nespustilo. Zkuste to znovu.";
+"accountsStopCommand" = "Zastavit příkaz";
 "accountsUseSavedResetsSignInFirst" = "Codex ještě není přihlášen k účtu %1$@, takže volba „Uplatňovat uložené resety automaticky“ zůstává vypnutá. Zapnutím na řádku účtu v Nastavení Codex přihlásíte.";
 "activityMadeAPicture" = "Vytvořil obrázek";
 "activityMadePicture" = "Vytvořil obrázek: %1$@";
@@ -2784,6 +2795,7 @@
 "knowledgePanelZoomOut" = "Oddálit";
 "knowledgePanelZoomSaid" = "Přiblížení %1$@ %%.";
 "localYesAllow" = "Povolit";
+"localYesAllowHelp" = "Povolí čekajícímu počítači ovládání, pokud se vyžaduje místní souhlas.";
 "localYesAsksTo" = "Chce";
 "localYesCliAllowed" = "Povoleno: %1$@. Souhlas platí 8 hodin, nebo dokud ho neukončíte; aktualizace se ptá pokaždé znovu.";
 "localYesCliAsks" = "Zařízení %2$@ tu žádá o souhlas: %1$@. Povolte to příkazem allow, nebo odpovězte v okně aplikace Infinitary.";

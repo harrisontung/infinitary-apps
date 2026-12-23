@@ -2,7 +2,7 @@ import { execFile, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { realpath } from "node:fs/promises";
 import { resolve, sep } from "node:path";
-import * as m from "@shared/i18n/messages.generated";
+import { said, saidLine } from "@shared/i18n/said";
 import { hostEnv } from "../hostEnv";
 import type { readReceiptProcess } from "../placed/processResources";
 
@@ -280,9 +280,11 @@ export class AppDataWatch {
       open?.delete(key);
     }
     if (!open?.size) this.waiting.delete(taskId);
-    this.options.note(taskId, open?.size ? PRIVACY_WORDS.waiting : m.accountsPrivacyStopped(), {
-      macosPrivacy: open?.size ? "waiting" : "stopped",
+    const stopped = open?.size ? undefined : saidLine(said("accountsPrivacyStopped"));
+    this.options.note(taskId, stopped?.text ?? PRIVACY_WORDS.waiting, {
+      macosPrivacy: stopped ? "stopped" : "waiting",
       service: APP_DATA_SERVICE,
+      ...(stopped ? { said: stopped.said } : {}),
     });
     return true;
   }

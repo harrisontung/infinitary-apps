@@ -58,6 +58,7 @@
     <string name="accountsClaudeLoginUnreadable">Aplikace Infinitary nemohla přečíst přihlášení Claude, které má %1$s uložené, a proto přes něj nespustila nové přihlášení. Zkuste to znovu – pokud se to bude opakovat, ukončete aplikaci Infinitary a otevřete ji z Docku.</string>
     <string name="accountsClaudeLoginUnreadableReopen">Aplikace Infinitary nemohla přečíst přihlášení Claude, které má %1$s uložené, a proto přes něj nespustila nové přihlášení. Zkuste to znovu – pokud se to bude opakovat, ukončete aplikaci Infinitary a otevřete ji znovu.</string>
     <string name="accountsClaudeNotThisAccount">Toto je jiný účet Claude než ten, ke kterému patřilo toto předplatné. Přihlaste se ke stejnému účtu, nebo toto předplatné odpojte a přidejte druhý účet.</string>
+    <string name="accountsClientReady">Klient je připravený.</string>
     <string name="accountsCodeStepCopyAndOpen">Zkopírovat kód a otevřít web %1$s</string>
     <string name="accountsCodeStepEnter">Zadejte tento kód na webu %1$s:</string>
     <string name="accountsCodeStepWaiting">Čeká se na web %1$s...</string>
@@ -404,7 +405,16 @@
     <string name="accountsCustomApiUseProfileSizes">Použít tyto velikosti</string>
     <string name="accountsCustomApiUseProfileSizesFor">Použít tyto velikosti pro model %1$s</string>
     <string name="accountsCustomApiUseTitle">Použít připojení %1$s %2$s</string>
+    <string name="accountsInstallClaude">Nainstalovat Claude Code</string>
+    <string name="accountsInstallCodex">Nainstalovat Codex CLI</string>
+    <string name="accountsInstallFailed">Aplikaci Infinitary se nepodařilo ověřit instalaci. Zkuste to znovu.</string>
+    <string name="accountsInstalling">Probíhá instalace…</string>
+    <string name="accountsLocalNetworkOn">Počítač %1$s potřebuje přístup k místní síti. Povolte ho aplikaci Infinitary v Nastavení systému › Soukromí a zabezpečení › Místní síť.</string>
+    <string name="accountsMacPromptFailed">Zkontrolujte dotaz na počítači %1$s a zkuste to znovu.</string>
+    <string name="accountsOpenScreenSharing">Otevřít Sdílení obrazovky</string>
     <string name="accountsPanelPlace">Účet %1$s</string>
+    <string name="accountsPrivacyOn">Na počítači %1$s čeká macOS na vaši odpověď. Povolte tam přístup k datům ostatních aplikací, nebo tento příkaz zastavte.</string>
+    <string name="accountsPrivacyStopped">Příkaz se zastavil bez udělení přístupu k datům ostatních aplikací.</string>
     <string name="accountsQuotaOpenCodeGoNoPlan">OpenCode Go pro tento klíč nenašel žádný aktivní tarif Go.</string>
     <string name="accountsSavedResetBusy">Aplikace Infinitary už uplatňuje uložený reset u účtu %1$s. Počkejte, až skončí.</string>
     <string name="accountsSavedResetCodexStopped">Codex přestal odpovídat dřív, než cokoli uplatnil, takže žádný uložený reset nebyl uplatněn. Zkuste to znovu.</string>
@@ -437,6 +447,7 @@
     <string name="accountsSavedResetUsedAutoChecking">Aplikace Infinitary uplatnila uložený reset u účtu %1$s, aby čekající práce mohla pokračovat. Teď znovu ověřuje jeho limit.</string>
     <string name="accountsSavedResetUsedChecking">U účtu %1$s byl uplatněn uložený reset. Aplikace Infinitary znovu ověřuje jeho limit.</string>
     <string name="accountsSignInNoAnswer">Poskytovatel %1$s do minuty neodpověděl, a proto se jeho přihlášení vůbec nespustilo. Zkuste to znovu.</string>
+    <string name="accountsStopCommand">Zastavit příkaz</string>
     <string name="accountsUseSavedResetsSignInFirst">Codex ještě není přihlášen k účtu %1$s, takže volba „Uplatňovat uložené resety automaticky“ zůstává vypnutá. Zapnutím na řádku účtu v Nastavení Codex přihlásíte.</string>
     <string name="activityMadeAPicture">Vytvořil obrázek</string>
     <string name="activityMadePicture">Vytvořil obrázek: %1$s</string>
@@ -3477,6 +3488,7 @@
     <string name="knowledgePanelZoomOut">Oddálit</string>
     <string name="knowledgePanelZoomSaid">Přiblížení %1$s %%.</string>
     <string name="localYesAllow">Povolit</string>
+    <string name="localYesAllowHelp">Povolí čekajícímu počítači ovládání, pokud se vyžaduje místní souhlas.</string>
     <string name="localYesAsksTo">Chce</string>
     <string name="localYesCliAllowed">Povoleno: %1$s. Souhlas platí 8 hodin, nebo dokud ho neukončíte; aktualizace se ptá pokaždé znovu.</string>
     <string name="localYesCliAsks">Zařízení %2$s tu žádá o souhlas: %1$s. Povolte to příkazem allow, nebo odpovězte v okně aplikace Infinitary.</string>
