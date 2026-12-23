@@ -706,7 +706,7 @@ export function GeneralTab() {
         />
         <CrewActionsRow />
         <HooksRow />
-        {!remote && <DictationRow />}
+        <DictationRow />
         {(!remote || thisMac.homeSettings) && <YourPanelsRow />}
         <KeptFilesRow remote={remote} purges={purges} />
         <SettingRow
