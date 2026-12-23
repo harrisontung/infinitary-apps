@@ -246,9 +246,10 @@ class CardsSwipeJourney : CardBodyJourney() {
         throwCard(main = false, title = menuCard)
         requireVisible(By.res("swipe-menu-row-defer"), "the menu of the last card")
         home("swipe-held-arrival")
-        // UiAutomator searches only the menu's window. Read the pager from the window underneath it too.
+        waitFor("the arrival on the computer") { "held-arrival" in swipeState().open }
+        // The menu owns the accessible window. The activity's Compose tree still holds the pager behind it.
         waitFor("the phone counting the arrival while the menu stays open") {
-            CardNodes.read(instrumentation).any { it.id == "card-pager-count" && it.label.endsWith(" 4") }
+            CardNodes.layout(instrumentation, "card-pager-count")?.text?.endsWith(" 4") == true
         }
         requireVisible(By.res("swipe-menu-row-defer"), "the menu still open after the arrival", 1_000)
         tap(By.res("swipe-menu-row-defer"))

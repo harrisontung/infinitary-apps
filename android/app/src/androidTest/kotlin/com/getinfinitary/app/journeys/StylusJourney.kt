@@ -49,7 +49,7 @@ class StylusJourney {
     private val photo = hasTestTag("card-sample-photo")
 
     @Test fun aStylusMovesTheMessageBoxAndWrites() {
-        compose.onNodeWithTag("open-sample").tapWhenStill()
+        compose.onNodeWithTag("open-sample").tapWhenStill(compose)
         waitFor("the sample's photo card") { exists(photo) }
         assertTrue("At first the message box sits under the card", boxTop() > cardTop())
         assertTrue("Before a stylus, Appearance has no stylus switch", !switchShown())
@@ -77,15 +77,15 @@ class StylusJourney {
         assertTrue("Written in by a stylus, the box stays at the top", boxTop() < cardTop())
 
         // A finger on the message box puts it back at the foot.
-        compose.onNodeWithTag("message-input").tapWhenStill()
+        compose.onNodeWithTag("message-input").tapWhenStill(compose)
         waitFor("a finger puts the message box back under the card") { boxTop() > cardTop() }
 
         // The steer box of the sample's started task, in its record's Crewmate tab.
         key(KeyEvent.KEYCODE_2, KeyEvent.META_CTRL_ON)
         waitFor("Tasks with the newsletter task") { exists(hasTestTag("task-sample-3")) }
-        compose.onNodeWithTag("task-sample-3").tapWhenStill()
+        compose.onNodeWithTag("task-sample-3").tapWhenStill(compose)
         waitFor("the newsletter task's record") { exists(hasTestTag("record-tab-crewmate")) }
-        compose.onNodeWithTag("record-tab-crewmate").tapWhenStill()
+        compose.onNodeWithTag("record-tab-crewmate").tapWhenStill(compose)
         waitFor("the steer box") { exists(hasTestTag("steer-box")) }
         stroke(bounds(hasTestTag("steer-box")))
         waitFor("a stylus stroke takes the steer box") { focused(hasTestTag("steer-box")) }
@@ -99,11 +99,11 @@ class StylusJourney {
         compose.onNodeWithTag("phone-stylus-top").performScrollTo()
         assertEquals("The switch starts on", true, toggled())
         picture("stylus-switch")
-        compose.onNodeWithTag("phone-stylus-top").tapWhenStill()
+        compose.onNodeWithTag("phone-stylus-top").tapWhenStill(compose)
         waitFor("a tap turns the switch off") { toggled() == false }
         closeSettings()
         hover(window().center.x, window().center.y)
-        CardNodes.awaitSettled()
+        CardNodes.awaitSettled(compose)
         CardNodes.staysTrue(STILL_MS, "Off, a stylus moved the message box") { boxTop() > cardTop() }
         assertTrue("Off, a stylus leaves the message box under the card", boxTop() > cardTop())
     }
@@ -113,9 +113,9 @@ class StylusJourney {
         key(KeyEvent.KEYCODE_COMMA, KeyEvent.META_CTRL_ON)
         // Settings opens on its First mate side; Appearance is on the This phone side (INF-14041).
         waitFor("Settings' side switch") { exists(hasTestTag("settings-side-phone")) }
-        compose.onNodeWithTag("settings-side-phone").tapWhenStill()
+        compose.onNodeWithTag("settings-side-phone").tapWhenStill(compose)
         waitFor("Settings' Appearance row") { exists(hasTestTag("settings-appearance")) }
-        compose.onNodeWithTag("settings-appearance").tapWhenStill()
+        compose.onNodeWithTag("settings-appearance").tapWhenStill(compose)
     }
 
     /** Whether Appearance shows the stylus switch, read by opening it and closing Settings again. */
@@ -223,7 +223,7 @@ class StylusJourney {
         for ((index, action) in listOf(MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE, MotionEvent.ACTION_HOVER_EXIT).withIndex()) {
             inject(stylusEvent(start, start + index * 16L, action, left + x + index * 4, top + y))
         }
-        CardNodes.awaitSettled()
+        CardNodes.awaitSettled(compose)
     }
 
     /** A stylus stroke across the left half of a field, past the slop that starts handwriting. */
@@ -238,7 +238,7 @@ class StylusJourney {
             inject(stylusEvent(start, start + step * 16L, MotionEvent.ACTION_MOVE, from + step * field.width * 0.3f / STROKE_STEPS, y))
         }
         inject(stylusEvent(start, start + (STROKE_STEPS + 1) * 16L, MotionEvent.ACTION_UP, from + field.width * 0.3f, y))
-        CardNodes.awaitSettled()
+        CardNodes.awaitSettled(compose)
         closeStylusLesson(at)
     }
 
@@ -297,7 +297,7 @@ class StylusJourney {
         val now = SystemClock.uptimeMillis()
         instrumentation.sendKeySync(KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0, meta))
         instrumentation.sendKeySync(KeyEvent(now, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, code, 0, meta))
-        CardNodes.awaitSettled()
+        CardNodes.awaitSettled(compose)
     }
 
     private fun picture(name: String) {

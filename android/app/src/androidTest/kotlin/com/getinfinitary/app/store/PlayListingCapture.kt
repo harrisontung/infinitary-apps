@@ -44,7 +44,7 @@ class PlayListingCapture {
         assertEquals(args.getString("catalogLanguage"), compose.activity.getString(R.string.catalog_language))
         val shape = requireNotNull(args.getString("listingShape"))
         front()
-        shown("open-sample").tapWhenStill()
+        shown("open-sample").tapWhenStill(compose)
         shown("card-sample-photo")
         when (shape) {
             "phone" -> {
@@ -55,27 +55,27 @@ class PlayListingCapture {
                 photo("03-update", "card-sample-swap", Words.`phoneSampleCardSwapTitle`())
                 key(KeyEvent.KEYCODE_2)
                 photo("04-tasks", "task-sample-3", Words.`phoneTabTasks`())
-                shown("task-sample-3").tapWhenStill()
+                shown("task-sample-3").tapWhenStill(compose)
                 photo("05-task-record", "record-tabs", Words.`phoneSampleTaskNewsletter`())
                 openActivity("tab-activity")
                 photo("06-activity", "activity-text", Words.`phoneTabActivity`())
                 key(KeyEvent.KEYCODE_I)
                 photo("07-computer", "home-name", Words.`phoneAppYourComputer`())
                 key(KeyEvent.KEYCODE_ESCAPE, 0)
-                shown("settings-button").tapWhenStill()
+                shown("settings-button").tapWhenStill(compose)
                 // Settings opens on its First mate side; Appearance is on the This phone side.
-                shown("settings-side-phone").tapWhenStill()
-                shown("settings-appearance").tapWhenStill()
+                shown("settings-side-phone").tapWhenStill(compose)
+                shown("settings-appearance").tapWhenStill(compose)
                 photo("08-settings", "phone-theme", Words.`phoneSettingsAppearance`())
             }
             "tablet" -> {
                 if (compose.onAllNodesWithTag("phone-sidebar").fetchSemanticsNodes().isNotEmpty()) {
-                    shown("toggle-phone-panels").tapWhenStill()
+                    shown("toggle-phone-panels").tapWhenStill(compose)
                 }
                 photo("01-choice", "card-sample-photo", Words.`phoneSampleCardPhotoTitle`())
                 showTasksWithCard()
                 photo("02-tasks", "task-sample-3", Words.`phoneTabTasks`())
-                shown("task-sample-3").tapWhenStill()
+                shown("task-sample-3").tapWhenStill(compose)
                 photo("03-task-record", "record-tabs", Words.`phoneSampleTaskNewsletter`())
                 openActivity("sidebar-tab-activity")
                 photo("04-activity", "activity-text", Words.`phoneTabActivity`())
@@ -92,14 +92,14 @@ class PlayListingCapture {
 
     private fun openActivity(tab: String) {
         front()
-        shown("record-back").tapWhenStill()
-        shown(tab).tapWhenStill()
+        shown("record-back").tapWhenStill(compose)
+        shown(tab).tapWhenStill(compose)
     }
 
     private fun showTasksWithCard() {
         key(KeyEvent.KEYCODE_2)
         if (compose.onAllNodesWithTag("phone-sidebar").fetchSemanticsNodes().isEmpty()) {
-            shown("toggle-phone-panels").tapWhenStill()
+            shown("toggle-phone-panels").tapWhenStill(compose)
         }
         shown("task-sample-3")
     }
@@ -131,11 +131,11 @@ class PlayListingCapture {
         if (body != null) {
             assertTrue("The sample card body is visible: $name", device.wait(Until.hasObject(By.text(body)), 15_000))
             // Accessibility can see the text before Compose applies the height reported by the WebView.
-            CardNodes.waitForDrawn(15_000) { marker ->
+            CardNodes.waitForDrawn(15_000, compose) { marker ->
                 compose.onNode(hasTestTag(tag) and hasAnyAncestor(hasTestTag(marker)), useUnmergedTree = true).isDisplayed()
             }
         }
-        CardNodes.awaitSettled()
+        CardNodes.awaitSettled(compose)
         front()
         val display = args.getString("captureDisplay")?.takeUnless { it == "none" }?.let {
             require(it.all(Char::isDigit) && it.isNotEmpty())
@@ -199,6 +199,6 @@ class PlayListingCapture {
         for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
             instrumentation.sendKeySync(KeyEvent(now, SystemClock.uptimeMillis(), action, code, 0, meta))
         }
-        CardNodes.awaitSettled()
+        CardNodes.awaitSettled(compose)
     }
 }

@@ -10,9 +10,18 @@ import android.graphics.Rect
 import android.os.Build
 import android.os.SystemClock
 import android.view.Choreographer
+import android.view.View
+import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
+import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.UiDevice
@@ -160,6 +169,39 @@ object CardNodes {
         return column.actionList.any { it.id == action }
     }
 
+    data class Layout(val bounds: Rect, val text: String?)
+
+    // The activity still lays out controls below the fold or behind a popup that hides it from accessibility.
+    fun layout(instrumentation: Instrumentation, tag: String): Layout? {
+        var found: Layout? = null
+        instrumentation.runOnMainSync {
+            val activity = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).firstOrNull() ?: return@runOnMainSync
+            val width = activity.window.decorView.width
+            composeRoots(activity.window.decorView).forEach { root ->
+                val origin = IntArray(2).also { root.view.getLocationOnScreen(it) }
+                semantics(root.semanticsOwner.unmergedRootSemanticsNode)
+                    .filter { it.config.getOrNull(SemanticsProperties.TestTag) == tag }
+                    .map { node ->
+                        val x = origin[0] + node.positionInRoot.x.toInt()
+                        val y = origin[1] + node.positionInRoot.y.toInt()
+                        val bounds = Rect(x, y, x + node.size.width, y + node.size.height)
+                        Layout(bounds, node.config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text })
+                    }
+                    // The pager composes its neighbours beside the shown card, at its sides.
+                    .firstOrNull { it.bounds.centerX() in 0 until width && it.bounds.left >= 0 && it.bounds.right <= width }
+                    ?.let { found = it }
+            }
+        }
+        return found
+    }
+
+    private fun composeRoots(view: View): List<ViewRootForTest> = buildList {
+        if (view is ViewRootForTest) add(view)
+        if (view is ViewGroup) for (index in 0 until view.childCount) addAll(composeRoots(view.getChildAt(index)))
+    }
+
+    private fun semantics(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::semantics)
+
     /** The nodes of the app's window drawn on top: a cover or sheet while one shows, Home otherwise. */
     fun topmost(instrumentation: Instrumentation): List<CardNode> {
         val nodes = read(instrumentation).filter { it.window == AccessibilityWindowInfo.TYPE_APPLICATION }
@@ -276,13 +318,20 @@ object CardNodes {
 
     // A scroll accessibility action returns before Compose starts it. Cross the frame that consumes the input
     // before sampling its scroll state, even when no accessibility change event follows the lift.
-    fun awaitSettled() {
+    fun awaitSettled(compose: ComposeTestRule? = null) {
         val frame = CountDownLatch(1)
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             val clock = Choreographer.getInstance()
             clock.postFrameCallback { clock.postFrameCallback { frame.countDown() } }
         }
-        check(frame.await(10, TimeUnit.SECONDS) && waitUntil(10_000) { settled() }) {
+        check(frame.await(10, TimeUnit.SECONDS)) { "The phone never drew the input frames" }
+        // A Compose rule owns the pager's animation clock. Real display frames alone cannot finish a page turn.
+        if (compose != null) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.waitUntil(10_000) { settled() }
+            return
+        }
+        check(waitUntil(10_000) { settled() }) {
             "The app did not finish scrolling, moving the keyboard or opening the sheet"
         }
     }
@@ -300,8 +349,8 @@ object CardNodes {
     }
 
     // The same marker belongs to a shown page or to the preview in its own sheet. Read it in the requested scope.
-    fun waitForDrawn(timeout: Long, shows: (String) -> Boolean) {
-        awaitSettled()
+    fun waitForDrawn(timeout: Long, compose: ComposeTestRule? = null, shows: (String) -> Boolean) {
+        awaitSettled(compose)
         if (!waitUntil(timeout) { shows("frame-drawn") && settled() }) {
             fail("The current card never settled with frame-drawn\n${tree(InstrumentationRegistry.getInstrumentation())}")
         }

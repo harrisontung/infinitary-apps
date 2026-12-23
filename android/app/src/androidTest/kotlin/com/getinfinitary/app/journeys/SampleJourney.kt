@@ -95,22 +95,22 @@ class SampleJourney {
 
         // Report sits in the top bar of a card a model wrote (docs/sharing.md, "A report of a model's words"): Send waits for
         // a reason, and the sample's Send says it sent nothing, then points to /feedback; the head's Done closes the sheet.
-        compose.onNode(hasTestTag("card-report") and hasAnyAncestor(photo)).tapWhenStill()
+        compose.onNode(hasTestTag("card-report") and hasAnyAncestor(photo)).tapWhenStill(compose)
         waitFor("the Report sheet") { exists(hasTestTag("report-sheet")) }
         compose.onNodeWithTag("report-send").assertIsNotEnabled()
-        compose.onNodeWithTag("report-reason-offensive").performScrollTo().tapWhenStill()
-        compose.onNodeWithTag("report-send").performScrollTo().assertIsEnabled().tapWhenStill()
+        compose.onNodeWithTag("report-reason-offensive").performScrollTo().tapWhenStill(compose)
+        compose.onNodeWithTag("report-send").performScrollTo().assertIsEnabled().tapWhenStill(compose)
         waitFor("the sample's line under Send") {
             exists(hasTestTag("report-line") and hasText("This is the sample, so nothing was sent."))
         }
         compose.onNodeWithTag("report-more").assertExists()
         compose.onNodeWithTag("report-send").assertDoesNotExist()
-        compose.onNodeWithTag("viewer-done").tapWhenStill()
+        compose.onNodeWithTag("viewer-done").tapWhenStill(compose)
         waitFor("the Report sheet to close") { !exists(hasTestTag("report-sheet")) }
 
         // A message to the first mate gets the sample's one fixed reply, and stays on this phone.
         compose.onNodeWithTag("message-input").performTextInput("When is the plant swap?")
-        compose.onNodeWithTag("send-button").tapWhenStill()
+        compose.onNodeWithTag("send-button").tapWhenStill(compose)
         waitFor("the sample's reply to the message") {
             exists(hasTestTag("last-turn-reply") and hasText("This is a sample, so your message stayed on this phone.", substring = true))
         }
@@ -123,9 +123,9 @@ class SampleJourney {
         compose.onNode(hasTestTag("card-reply") and hasAnyAncestor(photo)).performTextInput("Which is brighter?")
         val send = hasTestTag("card-send") and hasAnyAncestor(photo)
         keyboardUp()
-        CardNodes.awaitSettled()
+        CardNodes.awaitSettled(compose)
         compose.onNode(send).performScrollTo()
-        compose.onNode(send).tapWhenStill()
+        compose.onNode(send).tapWhenStill(compose)
         val back = hasTestTag("card-back")
         waitFor("the reply in the photo card's thread") {
             exists(hasAnyAncestor(back) and hasText("This is a sample, so your message stayed on this phone.", substring = true))
@@ -136,7 +136,7 @@ class SampleJourney {
         // while it moves can land beside the choice and answer nothing: the choice is pressed only once it holds still.
         val sunflowers = hasTestTag("card-action-sunflowers") and hasAnyAncestor(back)
         hideKeyboard()
-        compose.onNode(sunflowers).tapWhenStill()
+        compose.onNode(sunflowers).tapWhenStill(compose)
         waitFor("the answered card to leave") { !exists(back) && !exists(photo) }
         key(KeyEvent.KEYCODE_2, KeyEvent.META_CTRL_ON)
         waitFor("Tasks with the newsletter task") { exists(hasTestTag("task-sample-3")) }
@@ -144,15 +144,15 @@ class SampleJourney {
         assertFalse("Nothing waits on you once the photo card is answered", exists(hasTestTag("group-waiting")))
 
         // A move the sample cannot make, such as pinning a task from its row's long press, is refused in its words.
-        compose.onNodeWithTag("task-sample-3").holdWhenStill()
+        compose.onNodeWithTag("task-sample-3").holdWhenStill(compose)
         waitFor("the row's moves") { exists(hasTestTag("row-move-pin")) }
-        compose.onNodeWithTag("row-move-pin").tapWhenStill()
+        compose.onNodeWithTag("row-move-pin").tapWhenStill(compose)
         waitFor("the sample's refusal") { exists(hasText("The sample can’t do this. Join your own computer to try it.")) }
 
         // A started task's record reads its Crewmate tab with no fault line.
-        compose.onNodeWithTag("task-sample-3").tapWhenStill()
+        compose.onNodeWithTag("task-sample-3").tapWhenStill(compose)
         waitFor("the newsletter task's record") { exists(hasTestTag("record-tab-crewmate")) }
-        compose.onNodeWithTag("record-tab-crewmate").tapWhenStill()
+        compose.onNodeWithTag("record-tab-crewmate").tapWhenStill(compose)
         waitFor("the empty transcript") { exists(hasText("No session lines to show yet.")) }
         assertFalse(exists(hasText("This crewmate's session could not be read.")))
         key(KeyEvent.KEYCODE_ESCAPE)
@@ -168,10 +168,10 @@ class SampleJourney {
         // The sheet's window takes focus a moment after the sheet composes; a key sent before then reaches the workspace.
         waitFor("the Settings sheet to hold focus") { exists(isFocused() and hasAnyDescendant(hasTestTag("settings-computer"))) }
         // The sample sets up no notifications, so This phone's side has no Notifications row (INF-14041).
-        compose.onNodeWithTag("settings-side-phone").tapWhenStill()
+        compose.onNodeWithTag("settings-side-phone").tapWhenStill(compose)
         waitFor("This phone's side") { exists(hasTestTag("settings-about")) }
         assertFalse("The sample offers no Notifications", exists(hasTestTag("settings-notifications")))
-        compose.onNodeWithTag("settings-side-computer").tapWhenStill()
+        compose.onNodeWithTag("settings-side-computer").tapWhenStill(compose)
         waitFor("the First mate side") { exists(hasTestTag("settings-computer")) }
         key(KeyEvent.KEYCODE_ESCAPE)
         waitFor("Settings to close") { !exists(hasTestTag("settings-computer")) }
@@ -195,7 +195,7 @@ class SampleJourney {
         // After a tap the phone is in touch mode, which Ctrl+I keeps, so no button takes focus as Your computer opens:
         // Enter still leaves, through the sheet, and a sample opened again starts over. A tap the test injects does not
         // reach Android's touch mode, so the journey sets it.
-        compose.onNodeWithTag("open-sample").tapWhenStill()
+        compose.onNodeWithTag("open-sample").tapWhenStill(compose)
         waitFor("the photo card back in a new sample") { exists(photo) }
         instrumentation.setInTouchMode(true)
         key(KeyEvent.KEYCODE_I, KeyEvent.META_CTRL_ON)
@@ -205,9 +205,9 @@ class SampleJourney {
         waitFor("the first screen after leaving by Enter") { exists(hasTestTag("join-paste")) }
 
         // The line under the bar leaves too.
-        compose.onNodeWithTag("open-sample").tapWhenStill()
+        compose.onNodeWithTag("open-sample").tapWhenStill(compose)
         waitFor("the photo card back again") { exists(photo) }
-        compose.onNodeWithTag("leave-sample").tapWhenStill()
+        compose.onNodeWithTag("leave-sample").tapWhenStill(compose)
         waitFor("the first screen after leaving") { exists(hasTestTag("join-paste")) }
 
         // The sample kept no computer and made no key: a relaunch shows the first screen.
@@ -255,7 +255,7 @@ class SampleJourney {
         val now = SystemClock.uptimeMillis()
         instrumentation.sendKeySync(KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0, meta))
         instrumentation.sendKeySync(KeyEvent(now, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, code, 0, meta))
-        CardNodes.awaitSettled()
+        CardNodes.awaitSettled(compose)
     }
 
     private companion object {

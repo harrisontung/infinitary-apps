@@ -3,15 +3,8 @@ package com.getinfinitary.app.journeys
 import android.graphics.Rect
 import android.os.SystemClock
 import android.util.Log
-import android.view.View
-import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
-import androidx.compose.ui.platform.ViewRootForTest
-import androidx.compose.ui.semantics.SemanticsNode
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
-import androidx.test.runner.lifecycle.Stage
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Configurator
@@ -158,34 +151,7 @@ abstract class SecretsJourney : Journey() {
      * accessibility tree holds only what shows, so a node below the fold gives the scroll nothing to place it by; the
      * layout says which way to scroll and how far.
      */
-    private fun laidOut(tag: String): Rect? {
-        var found: Rect? = null
-        instrumentation.runOnMainSync {
-            val activity = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).firstOrNull() ?: return@runOnMainSync
-            val width = activity.window.decorView.width
-            composeRoots(activity.window.decorView).forEach { root ->
-                val origin = IntArray(2).also { root.view.getLocationOnScreen(it) }
-                semantics(root.semanticsOwner.unmergedRootSemanticsNode)
-                    .filter { it.config.getOrElseNullable(SemanticsProperties.TestTag) { null } == tag }
-                    .map { node ->
-                        val x = origin[0] + node.positionInRoot.x.toInt()
-                        val y = origin[1] + node.positionInRoot.y.toInt()
-                        Rect(x, y, x + node.size.width, y + node.size.height)
-                    }
-                    // The pager composes its neighbours beside the shown card, at its sides.
-                    .firstOrNull { it.centerX() in 0 until width && it.left >= 0 && it.right <= width }
-                    ?.let { found = it }
-            }
-        }
-        return found
-    }
-
-    private fun composeRoots(view: View): List<ViewRootForTest> = buildList {
-        if (view is ViewRootForTest) add(view)
-        if (view is ViewGroup) for (index in 0 until view.childCount) addAll(composeRoots(view.getChildAt(index)))
-    }
-
-    private fun semantics(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::semantics)
+    private fun laidOut(tag: String): Rect? = CardNodes.layout(instrumentation, tag)?.bounds
 
     private fun tagOf(node: UiObject2): String? = node.resourceName?.takeIf { it.isNotEmpty() }
 
