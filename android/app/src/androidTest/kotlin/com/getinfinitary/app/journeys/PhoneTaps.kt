@@ -45,8 +45,9 @@ private fun stablePixels(area: () -> Rect) {
     }
 }
 
-internal fun UiObject2.whenStill(pixels: Boolean = false): UiObject2 = apply {
-    if (pixels) stablePixels { visibleBounds } else stableTarget { visibleBounds.takeUnless { it.isEmpty } }
+internal fun UiObject2.whenStill(pixels: Boolean = false): UiObject2 {
+    if (pixels) stablePixels { visibleBounds } else stableTarget<Rect> { visibleBounds.takeUnless { it.isEmpty } }
+    return this
 }
 
 internal fun UiObject2.tapWhenStill(duration: Long? = null, before: () -> Unit = {}) {
