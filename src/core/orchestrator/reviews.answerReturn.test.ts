@@ -59,12 +59,26 @@ const HAND_OVER =
   "F1 needs the other repair steered, which only the first mate can do; nothing to commit here.";
 const AGAIN = "Still waiting on the code pass before the live proof; nothing new to commit.";
 
+// The scenario a builder's validation plan names and its effect proves.
+const SCENARIO: ValidationScenario = {
+  id: "held-batch-repair",
+  source: "Repair the held batch",
+  importance: "required",
+  action: "Push the repair set to a temporary branch and read its checks.",
+  expected: "The batch's checks pass with the repair set.",
+  adverse: "A fix left out of the set fails the batch again.",
+  environment: "The project's own checks on a temporary branch.",
+  signal: "Every check on the temporary branch passed.",
+  boundary: "The project's CI",
+};
+
 type Event =
   | "call"
   | "ask"
   | "closing"
   | "checkBack"
   | "checkBackAsk"
+  | "validationCheckBack"
   | "newFinding"
   | "sameFinding";
 type Verdict = Extract<Event, "newFinding" | "sameFinding">;
@@ -137,6 +151,16 @@ async function reviewedBuilder(options: { card?: boolean; ask?: boolean } = {}) 
       await specs[0]?.onReport?.(text, undefined, {
         checkBack: { minutes: 20, waitingFor: "the other repair's checks" },
         ...(kind === "checkBackAsk" ? { needsFirstmate: text } : {}),
+      });
+    if (kind === "validationCheckBack")
+      await specs[0]?.onReport?.(text, undefined, {
+        validation: {
+          kind: "plan",
+          previousRevision: tasks.get(taskId)?.delivery?.liveValidation?.scenarioRevision ?? 0,
+          reason: "The repair set is proved on the project's checks.",
+          scenarios: [SCENARIO],
+        },
+        checkBack: { minutes: 20, waitingFor: "the batch's checks on the temporary branch" },
       });
     await reportTurn(builder, taskId, text);
     await tick();
@@ -652,6 +676,33 @@ describe("a builder's report while its work still runs returns nothing to its re
     }
   });
 
+  // INF-16745: in a Mac journey a Careful builder recorded its validation
+  // plan with a check-back while its card waited. The report kept no
+  // check-back, so the turn's closing words went to the reviewer as a plain
+  // report and its review landed before the captain's click, against
+  // docs/delivery-rigor.md: "A report naming a check-back ... returns
+  // nothing to the reviewer".
+  it("keeps the check-back of a validation report at a new head, so neither it nor its turn's closing words return, and the next report does", async () => {
+    const env = await reviewedBuilder();
+    try {
+      const fixed = await commit(env, "fix: hand F1 over");
+      await env.builderReports(
+        "validationCheckBack",
+        "Planned the temporary branch's checks; they start once F1's fix is read.",
+      );
+      expect(env.rereads()).toHaveLength(0);
+      expect(env.tasks.get(env.taskId)?.delivery?.checkBack?.waitingFor).toBe(
+        "the batch's checks on the temporary branch",
+      );
+
+      await env.builderReports("call", "F1 is fixed at the newest head.");
+      expect(env.rereads()).toHaveLength(1);
+      expect(env.rereads()[0]).toContain(`at ${fixed}: F1 is fixed at the newest head.`);
+    } finally {
+      env.repo.dispose();
+    }
+  });
+
   // A held-back report that still wakes the first mate (needs_firstmate
   // beside its check-back) must not invite a steer of the reviewer: a first
   // mate steer records no once name, so the version would be read twice.
@@ -737,18 +788,7 @@ describe("a builder's report while its work still runs returns nothing to its re
     }
   }, 240_000);
 
-  // The scenario the effect proves, and one persistent effect it needs.
-  const SCENARIO: ValidationScenario = {
-    id: "held-batch-repair",
-    source: "Repair the held batch",
-    importance: "required",
-    action: "Push the repair set to a temporary branch and read its checks.",
-    expected: "The batch's checks pass with the repair set.",
-    adverse: "A fix left out of the set fails the batch again.",
-    environment: "The project's own checks on a temporary branch.",
-    signal: "Every check on the temporary branch passed.",
-    boundary: "The project's CI",
-  };
+  // One persistent effect the scenario needs.
   const effect = (head: string) => ({
     kind: "effect" as const,
     id: "temporary-branch",

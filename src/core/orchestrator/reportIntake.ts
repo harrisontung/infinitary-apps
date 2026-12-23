@@ -510,6 +510,9 @@ export class ReportIntake {
       input.kind === "plan"
         ? `scenario revision ${scenarioRevision} (evidence revision ${revision})${retired}`
         : `evidence revision ${revision}`;
+    // A check-back makes the report the turn's own (INF-16745): without it,
+    // the turn's closing words stand in as a plain report and hand the
+    // version to the reviewer while the builder's work still runs.
     if (
       input.kind !== "run" &&
       input.kind !== "review" &&
@@ -517,7 +520,8 @@ export class ReportIntake {
       !declaration.responses?.length &&
       !declaration.wait &&
       !declaration.finished &&
-      !declaration.stop
+      !declaration.stop &&
+      !declaration.checkBack
     )
       return `Validation ${input.kind} recorded at ${recordedAt}.${approvedFrom || " This records facts, not a finished-work report or permission."} Continue the task; report when the first mate must act.`;
     // INF-11899 part F: a run no read could judge past inconclusive says so
