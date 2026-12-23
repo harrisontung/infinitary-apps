@@ -400,7 +400,8 @@ const ANSWERS: Record<string, Answer> = {
   // Dictation stays with the app: no recognizer here, so the microphone never shows.
   "inf:voice:mic-access": () => ({ access: "unknown" }),
   "inf:voice:open-mic-settings": () => ok,
-  "inf:voice:recognizer": () => ({ where: "none" }),
+  "inf:voice:recognizer": () => ({ where: "helper" }),
+  "inf:settings:dictation:get": () => ({ enabled: true, key: "ControlRight" }),
 
   "inf:cards:take-notified": () => ({ cardId: null }),
   "inf:cards:saved-files": () => ({ files: [], batch: null }),
