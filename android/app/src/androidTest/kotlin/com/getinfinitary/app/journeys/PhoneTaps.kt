@@ -13,21 +13,23 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 
 /** A node can move again as the computer answers, even after Compose reports no scroll or inset animation. */
-private fun <T : Any> stableTarget(
+internal fun <T : Any> stableTarget(
     interval: Long = 100,
+    timeout: Long = 10_000,
     compose: ComposeTestRule? = null,
     same: (T, T) -> Boolean = { before, after -> before == after },
     read: () -> T?,
-) {
+): T {
     CardNodes.awaitSettled(compose)
     var last: T? = null
     // Let a stale node escape to withLatest, which can find it again. No tap is sent in this loop.
-    check(CardNodes.waitUntil(10_000, interval) {
+    check(CardNodes.waitUntil(timeout, interval) {
         val before = last
         val now = read()
         last = now
         before != null && now != null && same(before, now) && CardNodes.settled()
     }) { "Tap target never stood still: $last" }
+    return checkNotNull(last)
 }
 
 /** Stretch at a scroll end moves the pixels without changing accessibility bounds. */

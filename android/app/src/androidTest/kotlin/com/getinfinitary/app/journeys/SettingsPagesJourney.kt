@@ -202,7 +202,7 @@ class SettingsPagesJourney : TalkJourney() {
             requireThat(!device.hasObject(group), "Another computer's accounts show before it is picked")
         }
         fact("Picking another computer shows its accounts alone") {
-            device.findObject(By.res("intelligence-computers-dev_phone_builder")).click()
+            device.findObject(By.res("intelligence-computers-dev_phone_builder")).tapWhenStill()
             settingsReveal(group, "Builder Mac's accounts")
             requireSoon("The first mate's computer's accounts still show") { !device.hasObject(first) }
             val away = settingsReveal(By.res("intelligence-away-dev_phone_builder"), "Builder Mac's away note").text
