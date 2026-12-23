@@ -6,6 +6,7 @@ import type { ScriptedCall } from "../helpers/scriptedCalls";
 import { waitForFirstmateIdle } from "./crew";
 import { seedRepo } from "./githubStub";
 import { type LaunchedApp, launchApp } from "./launch";
+import { mockSpawnGoal } from "./mockProvider";
 import { seedProject } from "./projectSeed";
 import { promptInput } from "./prompt";
 import { served } from "./providerRequest";
@@ -82,7 +83,7 @@ test("a crewmate's and the first mate's markers find their tasks, carried on thr
           name: "spawn_crewmate",
           args: {
             title: MARKERS_TASK_TITLE,
-            goal: "File a task for each open issue on the meter.",
+            goal: mockSpawnGoal(MARKERS_TASK_TITLE),
             user_words: "sweep the meter's open issues",
             repo_id: "repo-harbour",
           },
@@ -190,7 +191,7 @@ test("a crewmate's markers file and find through its shell commands, a one-row m
         name: "spawn_crewmate",
         args: {
           title: MARKERS_COMMANDS_TITLE,
-          goal: "File a task for each open issue on the hatch.",
+          goal: mockSpawnGoal(MARKERS_COMMANDS_TITLE),
           user_words: "sweep the hatch's open issues",
           repo_id: "repo-hatch",
         },
