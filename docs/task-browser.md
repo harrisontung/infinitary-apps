@@ -415,6 +415,7 @@ What the crewmate just did chooses the window:
   A page that fits that smaller bound whole shows whole, so nothing above the words is missed.
 - A scroll shows the lines the page's window shows now, and says which lines between them it skipped (`outline: lines 5-74 of 446, those on screen`).
   The host reads where each element sits from the page's layout (`screenFromSnapshot`, `src/core/browser/reading.ts`); a line it cannot place reads as where its parent is, and with no places at all a scroll shows the top.
+  The browser measures that layout in the display's own pixels, so the host divides it by the display's scale (`snapshotScale`) and a scaled display reads the same lines and places as one at 1x.
 
 Within one answer, a passage of 200 characters or more that the answer already showed folds into a pointer to its first copy: `text (same as line 87, 885 characters)`.
 An answer that leaves lines out ends with a map of the page - its landmarks, named regions and forms, and top two heading levels, each with the line it starts on - listing up to 60 parts.
@@ -1542,7 +1543,7 @@ It walks one order of each pair of the engine's moves that commute, a run and a 
 `tests/e2e/task-browser-asks.spec.ts` drives the real guard and Electron host while the captain holds the page: Allow once lets its notifications through, Not now ends its clipboard read as not allowed, its passkey request ends at once with the row saying why, and Return control takes the permission back.
 `tests/e2e/task-browser-frames.spec.ts` drives the real core and Electron host on a page whose form sits in a frame from another site: the frame reads under its site's line, the crewmate types into its field and sends it with Enter, the page believes it is in front, and a passkey request in the frame ends as not allowed before a second passes on the frame's own clock, with its notice.
 `wheelScroll.test.ts` holds that a wheel does not return until that scroller's scroll has ended, and that a page already at that edge does not wait.
-`tests/e2e/task-browser-actions.spec.ts` exercises the real core delegate and Electron host in the hermetic launcher: hover reveals a menu, two fields hold their values, real pointer input drops an item, edge scrolls reach their content, and a crop photographs one element.
+`tests/e2e/task-browser-actions.spec.ts` exercises the real core delegate and Electron host in the hermetic launcher: hover reveals a menu, two fields hold their values, real pointer input drops an item, edge scrolls reach the page's end with only the lines on screen and Point at's box where the page draws it, and a crop photographs one element, each at 1x and at 2x.
 On Linux it also waits until the browser has slowed the hidden page.
 It then drags in a list on the page and in one inside a frame from another site.
 Each item lands, and the drag waits for no frame at each move.
@@ -1562,7 +1563,7 @@ Without the stream picture it fails there at the first picture.
 `window.test.ts` holds the windows: a page that fits whole with no map, a repeated passage folded at its depth, a cut within its bound with its map and next lines, reading on from a line and past the end, a search past the cut within the smaller bound and stepping to the next match, a search reading a whole cut passage, the lines on screen with the skipped lines named, the top when nothing could be placed, the part around a passage, and a small page shown whole around its words.
 It also holds a cut passage naming a ref, a wait reading past that cut, a time element's `datetime` and a title tooltip, and a full read that still hides what the captain typed.
 `reading.test.ts` holds the snapshot's marks,
-which elements the window shows,
+which elements the window shows, on a 2x display and a zoomed page too,
 where each document lays its text out,
 the whole-page picture's width and the navigation-payload error left out of an answer.
 `taskBrowsers.reading.test.ts` holds a click on a link, and a button click, whose address changes after the click, answering with the new page, a full read of a cut line, a long page read from its top, from a line, around words and on screen after a scroll, and a wait answered with the part that holds its words.

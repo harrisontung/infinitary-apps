@@ -9,9 +9,11 @@ import {
   drawnText,
   fullPageClip,
   marksFromSnapshot,
+  type PageLayout,
   type PageSnapshot,
   SNAPSHOT_STYLES,
   screenFromSnapshot,
+  snapshotScale,
   unreadTyped,
 } from "@core/browser/reading";
 import {
@@ -1102,7 +1104,9 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
             drawnText: drawnText(snapshot, placed ? nodes : []),
           });
           const marked = applyMarks(applyTextLayout(drawn, snapshot), marksFromSnapshot(snapshot));
-          return sessionId ? marked : applyScreen(marked, screenFromSnapshot(snapshot, state.size));
+          if (sessionId) return marked;
+          const scale = snapshotScale(await send<PageLayout>("Page.getLayoutMetrics"));
+          return applyScreen(marked, screenFromSnapshot(snapshot, state.size, scale));
         } catch {
           return applyDrawn(applyTyped(nodes, undefined), { drawnTyped: ["unknown"] });
         }
@@ -1205,14 +1209,16 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
         }>("DOM.getDocument", { depth: 1 });
         const document = root.children?.find((node) => node.nodeName === "HTML");
         if (!document) throw new Error("The page has no document to scroll.");
-        const { cssContentSize } = await send<{
-          cssContentSize: { width: number; height: number };
+        // The scroll reads its rect in the display's own pixels, as
+        // `contentSize` is: `cssContentSize` stops partway down at 2x.
+        const { contentSize } = await send<{
+          contentSize: { width: number; height: number };
         }>("Page.getLayoutMetrics");
         await send("DOM.scrollIntoViewIfNeeded", {
           backendNodeId: document.backendNodeId,
           rect: {
             x: 0,
-            y: direction === "top" ? 0 : Math.max(0, cssContentSize.height - 1),
+            y: direction === "top" ? 0 : Math.max(0, contentSize.height - 1),
             width: 1,
             height: 1,
           },

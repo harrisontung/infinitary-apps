@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "browser-scroll-on-scaled-displays",
+      "kind": "fix",
+      "title": "A crewmate's browser reads scrolled pages correctly on high-resolution displays",
+      "body": "On a display that draws at more than 1x, such as a Retina screen, a crewmate that scrolled to the bottom of a page could stop partway and be told about parts of the page that were not on screen. It now reaches the bottom and reads what the page shows. Point at also names the right part of a page on those displays.",
+      "area": "crewmates",
+      "noPicture": "No control or layout changes: the crewmate reads the right part of the page, and Point at finds the right place on it.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

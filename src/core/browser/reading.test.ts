@@ -8,6 +8,7 @@ import {
   isPageNoise,
   marksFromSnapshot,
   screenFromSnapshot,
+  snapshotScale,
 } from "./reading";
 
 const strings = [
@@ -185,6 +186,52 @@ describe("which elements the window shows", () => {
     );
     expect(shown?.box).toEqual({ x: 8, y: 200, width: 600, height: 40 });
     expect(above?.box).toBeUndefined();
+  });
+
+  // Intent: a crewmate reading a scrolled page on a 2x display was given the wrong lines.
+  // Readings taken from Electron 43 at 2x: a page scrolled to its end, with a
+  // button at each end, in a window of 1280x800.
+  it.each([
+    {
+      page: "at its own size",
+      layout: {
+        layoutViewport: { clientWidth: 2560 },
+        cssLayoutViewport: { clientWidth: 1280 },
+        cssVisualViewport: { zoom: 1 },
+      },
+      top: [48, 55, 74.984375, 43],
+      end: [48, 3725, 79.4375, 43],
+      scrolled: 2216,
+      shown: { x: 24, y: 754.5, width: 39.71875, height: 21.5 },
+    },
+    {
+      page: "zoomed to 125%",
+      layout: {
+        layoutViewport: { clientWidth: 2560 },
+        cssLayoutViewport: { clientWidth: 1024 },
+        cssVisualViewport: { zoom: 1.25 },
+      },
+      top: [60, 69.5, 93.75, 53],
+      end: [60, 4657, 99.3125, 53],
+      scrolled: 3170,
+      shown: { x: 30, y: 743.5, width: 49.65625, height: 26.5 },
+    },
+  ])("places a page $page in window pixels on a 2x display", (read) => {
+    const screen = screenFromSnapshot(
+      {
+        documents: [
+          {
+            nodes: { backendNodeId: [30, 31] },
+            layout: { nodeIndex: [0, 1], bounds: [read.top, read.end] },
+            scrollOffsetY: read.scrolled,
+          },
+        ],
+      },
+      viewport,
+      snapshotScale(read.layout),
+    );
+    expect([...screen.onScreen]).toEqual([31]);
+    expect(screen.boxes?.get(31)).toEqual(read.shown);
   });
 });
 

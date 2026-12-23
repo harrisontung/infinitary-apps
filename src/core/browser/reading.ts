@@ -59,7 +59,7 @@ export type PageSnapshot = {
     };
     /** The laid-out nodes: each one's index in `nodes`, its box on the page, its `SNAPSHOT_STYLES` and a text's words as drawn, a masked one's as bullets. */
     layout?: { nodeIndex?: number[]; bounds?: number[][]; styles?: number[][]; text?: number[] };
-    /** How far the document is scrolled, in the page's own pixels. */
+    /** How far the document is scrolled, in the same unit as the boxes (`snapshotScale`). */
     scrollOffsetX?: number;
     scrollOffsetY?: number;
   }[];
@@ -75,13 +75,39 @@ export type PageScreen = {
   boxes?: Map<number, { x: number; y: number; width: number; height: number }>;
 };
 
+/** The page's layout (`Page.getLayoutMetrics`), read for the unit its snapshot is in. */
+export type PageLayout = {
+  layoutViewport?: { clientWidth: number };
+  cssLayoutViewport?: { clientWidth: number };
+  cssVisualViewport?: { zoom?: number };
+};
+
+/**
+ * How many of a snapshot's units one pixel of the page's window takes. A
+ * snapshot is measured in the display's own pixels, so on a display that
+ * draws at 2x its boxes and its scroll are doubled, even on a page laid out
+ * at one pixel per point. A zoomed page's CSS pixels are larger than its
+ * window's, so the zoom is taken off.
+ */
+export function snapshotScale(layout: PageLayout): number {
+  const own = layout.layoutViewport?.clientWidth ?? 0;
+  const css = layout.cssLayoutViewport?.clientWidth ?? 0;
+  const zoom = layout.cssVisualViewport?.zoom ?? 1;
+  return own > 0 && css > 0 && zoom > 0 ? own / (css * zoom) : 1;
+}
+
 /**
  * Which elements of the page's own document the window shows, from a page
- * snapshot: a laid-out element whose box meets the viewport once the
- * document's scroll is taken off. A frame's document is left out, since
- * the outline does not read it.
+ * snapshot whose units are `scale` to a window pixel (`snapshotScale`): a
+ * laid-out element whose box meets the viewport once the document's scroll
+ * is taken off. A frame's document is left out, since the outline does not
+ * read it.
  */
-export function screenFromSnapshot(snapshot: PageSnapshot, viewport: PageSize): PageScreen {
+export function screenFromSnapshot(
+  snapshot: PageSnapshot,
+  viewport: PageSize,
+  scale = 1,
+): PageScreen {
   const laidOut = new Set<number>();
   const onScreen = new Set<number>();
   const boxes = new Map<number, { x: number; y: number; width: number; height: number }>();
@@ -89,24 +115,24 @@ export function screenFromSnapshot(snapshot: PageSnapshot, viewport: PageSize): 
   const ids = document?.nodes?.backendNodeId ?? [];
   const indexes = document?.layout?.nodeIndex ?? [];
   const bounds = document?.layout?.bounds ?? [];
-  const left = document?.scrollOffsetX ?? 0;
-  const top = document?.scrollOffsetY ?? 0;
+  const scrolledX = document?.scrollOffsetX ?? 0;
+  const scrolledY = document?.scrollOffsetY ?? 0;
   for (let at = 0; at < indexes.length; at += 1) {
     const id = ids[indexes[at] ?? -1];
     const box = bounds[at];
     if (id === undefined || !box || box.length < 4) continue;
     laidOut.add(id);
-    const [x = 0, y = 0, width = 0, height = 0] = box;
-    const meets =
-      x - left < viewport.width &&
-      x - left + width > 0 &&
-      y - top < viewport.height &&
-      y - top + height > 0;
+    const [left = 0, top = 0, wide = 0, high = 0] = box;
+    const x = (left - scrolledX) / scale;
+    const y = (top - scrolledY) / scale;
+    const width = wide / scale;
+    const height = high / scale;
+    const meets = x < viewport.width && x + width > 0 && y < viewport.height && y + height > 0;
     // An empty box meets the window only where it sits inside it.
-    if (meets || (width === 0 && height === 0 && y - top >= 0 && y - top < viewport.height)) {
+    if (meets || (width === 0 && height === 0 && y >= 0 && y < viewport.height)) {
       onScreen.add(id);
     }
-    if (meets && width > 0 && height > 0) boxes.set(id, { x: x - left, y: y - top, width, height });
+    if (meets && width > 0 && height > 0) boxes.set(id, { x, y, width, height });
   }
   return { laidOut, onScreen, boxes };
 }
