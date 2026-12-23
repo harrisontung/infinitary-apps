@@ -4231,6 +4231,7 @@
     <string name="phoneCommonSettings">Nastavení</string>
     <string name="phoneCommonTryAgain">Zkusit znovu</string>
     <string name="phoneComposerAddingPhotos">Přidávání fotek…</string>
+    <string name="phoneComposerAskPlaceholder">Zeptat se prvního důstojníka</string>
     <string name="phoneComposerConversationHint">Otevře konverzaci</string>
     <string name="phoneComposerEditLast">Upravit poslední zprávu</string>
     <string name="phoneComposerPhotoFailed">Tuto fotku se nepodařilo přidat. Vyberte jinou.</string>

@@ -3424,6 +3424,7 @@
 "phoneCommonSettings" = "Nastavení";
 "phoneCommonTryAgain" = "Zkusit znovu";
 "phoneComposerAddingPhotos" = "Přidávání fotek…";
+"phoneComposerAskPlaceholder" = "Zeptat se prvního důstojníka";
 "phoneComposerConversationHint" = "Otevře konverzaci";
 "phoneComposerEditLast" = "Upravit poslední zprávu";
 "phoneComposerPhotoFailed" = "Tuto fotku se nepodařilo přidat. Vyberte jinou.";
