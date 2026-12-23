@@ -374,7 +374,7 @@ A captain reply on the first mate's own card is a captain TURN about that card, 
 `cardTakesReplies` is true for a first mate author; `CardActions.replyToCard` files the captain's message and calls `converseAboutCard` (`FirstmateAgent.converse` with `aboutCardId`).
 The about line replaces the maybe-hint:
 
-`about: card <id> (<presentation>) "<title>" - the captain replied in its thread as message <n>; answer it with an emit_card reply on this id naming answers_message <n>, since your closing words alone leave it open`
+`about: card <id> (<presentation>) "<title>" - the captain replied in its thread as message <n>; answer it with an emit_card reply on this id naming answers_message <n>, since your closing words alone leave it open; when your reads leave its question open, start the read that settles it first (a steer's response_context names this card and message), and that reply says what you started`
 
 The first mate answers through the same `CARD_REPLY` shape: `emit_card` under the same id with `reply` and `answers_message` (on a revision the host writes its revision line, then the answer).
 Its `body` and `title` are optional: with the body left out, the call writes `reply` alone through `CardService.replyAs` and the card stays as it is, title included (`onReplyAlone`, `firstmateTools.ts`).

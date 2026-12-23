@@ -972,7 +972,7 @@ describe("FirstmateAgent", () => {
     const turn = session.prompts[0] as string;
     const asked = supervisor.cards.thread(card?.id ?? "").messages[0]?.id;
     expect(decodeContext(turn).about).toBe(
-      `about: card ${card?.id} (decision) "Pick one" - the captain replied in its thread as message ${asked}; answer it with an emit_card reply on this id naming answers_message ${asked}, since your closing words alone leave it open; when their words, however put, say they need nothing more from this card and ask, correct or approve nothing, pass signs_off true with that reply instead of close_card; when their words decide what this decision asks, however put, pass settles with that reply, naming what they decided: its choices go and their message is its answer`,
+      `about: card ${card?.id} (decision) "Pick one" - the captain replied in its thread as message ${asked}; answer it with an emit_card reply on this id naming answers_message ${asked}, since your closing words alone leave it open; when your reads leave its question open, start the read that settles it first (a steer's response_context names this card and message), and that reply says what you started; when their words, however put, say they need nothing more from this card and ask, correct or approve nothing, pass signs_off true with that reply instead of close_card; when their words decide what this decision asks, however put, pass settles with that reply, naming what they decided: its choices go and their message is its answer`,
     );
     expect(turn).not.toContain("maybe on screen");
     expect(turn).toContain("[user]\nthe second option is wrong");
