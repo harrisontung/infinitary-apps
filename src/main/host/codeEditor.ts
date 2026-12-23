@@ -31,11 +31,13 @@ const EDITOR_KEYS = `function () {
   return /Mac/.test(navigator.platform) ? "meta" : "control";
 }`;
 
+// i18n-exempt: a script the page runs, never words a person reads
 const EDITOR_ROOT = `function () {
   if (!this.matches || !this.matches(${JSON.stringify(EDITOR_INPUTS)})) return null;
   return this.closest(".monaco-editor, .CodeMirror, .ace_editor");
 }`;
 
+// i18n-exempt: a script the page runs, never words a person reads
 const HOLDS_FOCUS = `function () {
   return this.isConnected && this.getRootNode().activeElement === this;
 }`;
