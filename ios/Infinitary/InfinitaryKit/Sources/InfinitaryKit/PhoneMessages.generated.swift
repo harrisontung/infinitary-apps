@@ -7416,8 +7416,12 @@ public enum PhoneMessages {
     public static func `settingsSubscriptionsModelCheckChatGpt`(`models`: String) -> String { PhoneWords.format("settingsSubscriptionsModelCheckChatGpt", [`models`]) }
     public static func `settingsSubscriptionsModelCheckDone`() -> String { PhoneWords.format("settingsSubscriptionsModelCheckDone", []) }
     public static func `settingsSubscriptionsModelCheckDoneAsked`(`version`: String) -> String { PhoneWords.format("settingsSubscriptionsModelCheckDoneAsked", [`version`]) }
+    public static func `settingsSubscriptionsModelCheckDoneClaude`(`version`: String) -> String { PhoneWords.format("settingsSubscriptionsModelCheckDoneClaude", [`version`]) }
     public static func `settingsSubscriptionsModelCheckFailed`() -> String { PhoneWords.format("settingsSubscriptionsModelCheckFailed", []) }
     public static func `settingsSubscriptionsModelCheckMissing`(`provider`: String) -> String { PhoneWords.format("settingsSubscriptionsModelCheckMissing", [`provider`]) }
+    public static func `settingsSubscriptionsModelCheckNewNotInUse`(`model`: String) -> String { PhoneWords.format("settingsSubscriptionsModelCheckNewNotInUse", [`model`]) }
+    public static func `settingsSubscriptionsModelCheckNewUsedAt`(`levels`: String, `model`: String) -> String { PhoneWords.format("settingsSubscriptionsModelCheckNewUsedAt", [`levels`, `model`]) }
+    public static func `settingsSubscriptionsModelCheckNoNew`() -> String { PhoneWords.format("settingsSubscriptionsModelCheckNoNew", []) }
     public static func `settingsSubscriptionsModelCheckNone`() -> String { PhoneWords.format("settingsSubscriptionsModelCheckNone", []) }
     public static func `settingsSubscriptionsModelCheckRunning`() -> String { PhoneWords.format("settingsSubscriptionsModelCheckRunning", []) }
     public static func `settingsSubscriptionsModelCheckSignedOut`() -> String { PhoneWords.format("settingsSubscriptionsModelCheckSignedOut", []) }
@@ -16127,8 +16131,12 @@ extension PhoneWords {
         "settingsSubscriptionsModelCheckChatGpt": ["models"],
         "settingsSubscriptionsModelCheckDone": [],
         "settingsSubscriptionsModelCheckDoneAsked": ["version"],
+        "settingsSubscriptionsModelCheckDoneClaude": ["version"],
         "settingsSubscriptionsModelCheckFailed": [],
         "settingsSubscriptionsModelCheckMissing": ["provider"],
+        "settingsSubscriptionsModelCheckNewNotInUse": ["model"],
+        "settingsSubscriptionsModelCheckNewUsedAt": ["levels", "model"],
+        "settingsSubscriptionsModelCheckNoNew": [],
         "settingsSubscriptionsModelCheckNone": [],
         "settingsSubscriptionsModelCheckRunning": [],
         "settingsSubscriptionsModelCheckSignedOut": [],

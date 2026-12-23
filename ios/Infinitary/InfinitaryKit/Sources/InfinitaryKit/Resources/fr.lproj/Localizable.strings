@@ -7151,8 +7151,12 @@
 "settingsSubscriptionsModelCheckChatGpt" = "Ce compte propose aussi des modèles qui ne fonctionnent jamais avec un compte ChatGPT : %1$@.";
 "settingsSubscriptionsModelCheckDone" = "Vérifié à l’instant";
 "settingsSubscriptionsModelCheckDoneAsked" = "Vérifié à l’instant en tant que Codex %1$@";
+"settingsSubscriptionsModelCheckDoneClaude" = "Vérifié à l’instant en tant que Claude Code %1$@";
 "settingsSubscriptionsModelCheckFailed" = "La vérification a échoué. Elle sera relancée automatiquement plus tard.";
 "settingsSubscriptionsModelCheckMissing" = "Non vérifié : %1$@ n’est pas installé sur cet ordinateur.";
+"settingsSubscriptionsModelCheckNewNotInUse" = "Nouveau : %1$@ – inutilisé tant que vous ne lui donnez pas de niveau.";
+"settingsSubscriptionsModelCheckNewUsedAt" = "Nouveau : %2$@ – prend en charge %1$@.";
+"settingsSubscriptionsModelCheckNoNew" = "Aucun nouveau modèle.";
 "settingsSubscriptionsModelCheckNone" = "Rien à vérifier pour ce compte.";
 "settingsSubscriptionsModelCheckRunning" = "Recherche de nouveaux modèles…";
 "settingsSubscriptionsModelCheckSignedOut" = "Non vérifié : reconnectez-vous d’abord.";

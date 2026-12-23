@@ -8454,8 +8454,12 @@
     <string name="settingsSubscriptionsModelCheckChatGpt">Ce compte propose aussi des modèles qui ne fonctionnent jamais avec un compte ChatGPT : %1$s.</string>
     <string name="settingsSubscriptionsModelCheckDone">Vérifié à l’instant</string>
     <string name="settingsSubscriptionsModelCheckDoneAsked">Vérifié à l’instant en tant que Codex %1$s</string>
+    <string name="settingsSubscriptionsModelCheckDoneClaude">Vérifié à l’instant en tant que Claude Code %1$s</string>
     <string name="settingsSubscriptionsModelCheckFailed">La vérification a échoué. Elle sera relancée automatiquement plus tard.</string>
     <string name="settingsSubscriptionsModelCheckMissing">Non vérifié : %1$s n’est pas installé sur cet ordinateur.</string>
+    <string name="settingsSubscriptionsModelCheckNewNotInUse">Nouveau : %1$s – inutilisé tant que vous ne lui donnez pas de niveau.</string>
+    <string name="settingsSubscriptionsModelCheckNewUsedAt">Nouveau : %2$s – prend en charge %1$s.</string>
+    <string name="settingsSubscriptionsModelCheckNoNew">Aucun nouveau modèle.</string>
     <string name="settingsSubscriptionsModelCheckNone">Rien à vérifier pour ce compte.</string>
     <string name="settingsSubscriptionsModelCheckRunning">Recherche de nouveaux modèles…</string>
     <string name="settingsSubscriptionsModelCheckSignedOut">Non vérifié : reconnectez-vous d’abord.</string>

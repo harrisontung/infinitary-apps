@@ -19,7 +19,7 @@ source:
   "#choose-which-account-does-what":
     "1a1ef5874691e74d"
   "#new-models":
-    "817eb34a2b146387"
+    "95d9ac45c6582d55"
   "#crew-speed":
     "5ecb43eed8fed359"
   "#when-an-allowance-runs-out":
@@ -238,6 +238,8 @@ Amazon Bedrock과 사용자 지정 API 연결은 이렇게 확인하지 않아�
 일등항해사나 선원들이 그 계정으로 일하는 중에도 확인해요. 계정의 로그인을 업데이트하는 동안에만 기다렸다가, 그 뒤에 자동으로 다시 확인해요.
 Codex나 Grok 계정이라면 Infinitary가 실행할 수 있는 모델 목록의 날짜도 행에 표시돼요.
 Codex 계정이라면 Infinitary가 어떤 Codex 버전으로 물었는지, 계정이 제공하지만 Infinitary가 아직 실행할 수 없는 모델, 그리고 GPT-5.5처럼 ChatGPT 계정으로는 실행되지 않는 모델도 표시돼요.
+Claude 계정이라면 응답한 Claude Code 버전이 표시돼요.
+어떤 계정이든 모델 보드에 새로 들어온 모델과 그 위치를 알려 주고, 없으면 새 모델이 없다고 알려 줘요.
 
 ## 선원 속도 {#crew-speed}
 

@@ -19,7 +19,7 @@ source:
   "#choose-which-account-does-what":
     "1a1ef5874691e74d"
   "#new-models":
-    "817eb34a2b146387"
+    "95d9ac45c6582d55"
   "#crew-speed":
     "5ecb43eed8fed359"
   "#when-an-allowance-runs-out":
@@ -237,6 +237,8 @@ No usa asignación, y la fila dice después **Comprobado ahora mismo** o por qu�
 Comprueba incluso mientras tu primer oficial o tu tripulación trabajan con esa cuenta; solo espera mientras se actualiza el inicio de sesión de la cuenta, y después vuelve a comprobar por sí solo.
 En una cuenta de Codex o Grok, la fila también da la fecha de la lista de modelos que Infinitary puede usar.
 En una cuenta de Codex, dice la versión de Codex con la que preguntó Infinitary, cualquier modelo que tu cuenta ofrece y que Infinitary aún no puede usar, y cualquiera que nunca funciona con una cuenta de ChatGPT, como GPT-5.5.
+En una cuenta de Claude, dice la versión de Claude Code que respondió.
+En cualquier cuenta, nombra cada modelo nuevo en el tablero de modelos y dónde está, o dice que no hay modelos nuevos.
 
 ## Velocidad de la tripulación {#crew-speed}
 

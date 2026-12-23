@@ -29,7 +29,9 @@ afterEach(() => resetStoreLeasesForTest());
 describe("the Claude read", () => {
   const claude = { accountId: "acct-claude", providerId: "anthropic-claude" };
 
-  it("reads the client's catalog as one row per model", async () => {
+  // INF-16348's approved plan, part 2: a check names the Claude Code version
+  // whose list it read.
+  it("reads the client's catalog as one row per model, with the version it was asked as", async () => {
     const reader = claudeListReader({
       configDir: () => "/claude-home",
       clientVersion: async () => "2.1.293",
@@ -49,6 +51,7 @@ describe("the Claude read", () => {
         { id: "claude-opus-5-5", name: "Claude Opus 5.5" },
         { id: "claude-opus-4-8", name: "Claude Opus 4.8" },
       ],
+      clientVersion: "2.1.293",
     });
   });
 
@@ -72,6 +75,7 @@ describe("the Claude read", () => {
     expect(await reader(claude)).toEqual({
       status: "ok",
       models: [{ id: "claude-haiku-4-5", name: "Claude Haiku 4.5" }],
+      clientVersion: "2.1.293",
     });
   });
 
@@ -115,6 +119,7 @@ describe("the Claude read", () => {
     expect(await reader(claude)).toEqual({
       status: "ok",
       models: [{ id: "claude-opus-4-8", name: "Claude Opus 4.8" }],
+      clientVersion: "2.1.293",
     });
     release();
 

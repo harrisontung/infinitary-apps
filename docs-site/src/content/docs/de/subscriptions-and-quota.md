@@ -19,7 +19,7 @@ source:
   "#choose-which-account-does-what":
     "1a1ef5874691e74d"
   "#new-models":
-    "817eb34a2b146387"
+    "95d9ac45c6582d55"
   "#crew-speed":
     "5ecb43eed8fed359"
   "#when-an-allowance-runs-out":
@@ -237,6 +237,8 @@ Das verbraucht kein Kontingent, und die Zeile sagt danach **Gerade geprüft** od
 Die Prüfung läuft auch, während dein erster Offizier oder deine Crew mit diesem Konto arbeiten; nur während die Anmeldung des Kontos aktualisiert wird, wartet sie und prüft danach von selbst erneut.
 Bei einem Codex- oder Grok-Konto nennt die Zeile außerdem das Datum von Infinitarys Liste der Modelle, die es ausführen kann.
 Bei einem Codex-Konto nennt sie die Codex-Version, als die Infinitary gefragt hat, jedes Modell, das dein Konto anbietet und Infinitary noch nicht ausführen kann, und jedes, das mit einem ChatGPT-Konto nie läuft, etwa GPT-5.5.
+Bei einem Claude-Konto nennt sie die Claude-Code-Version, die geantwortet hat.
+Bei jedem Konto nennt sie jedes Modell, das auf der Modelltafel neu ist, und wo es steht, oder sagt, dass es keine neuen Modelle gibt.
 
 ## Crew-Tempo {#crew-speed}
 

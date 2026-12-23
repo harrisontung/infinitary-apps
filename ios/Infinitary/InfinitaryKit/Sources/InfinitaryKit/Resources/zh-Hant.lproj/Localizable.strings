@@ -7151,8 +7151,12 @@
 "settingsSubscriptionsModelCheckChatGpt" = "此帳號還提供使用 ChatGPT 帳號時無法執行的模型：%1$@。";
 "settingsSubscriptionsModelCheckDone" = "剛剛已檢查";
 "settingsSubscriptionsModelCheckDoneAsked" = "剛剛以 Codex %1$@ 檢查";
+"settingsSubscriptionsModelCheckDoneClaude" = "剛剛以 Claude Code %1$@ 檢查";
 "settingsSubscriptionsModelCheckFailed" = "檢查失敗。稍後會自動重試。";
 "settingsSubscriptionsModelCheckMissing" = "未檢查：這台電腦上未安裝 %1$@。";
+"settingsSubscriptionsModelCheckNewNotInUse" = "新加入：%1$@ - 在你為它指定等級之前不會使用。";
+"settingsSubscriptionsModelCheckNewUsedAt" = "新加入：%2$@ - 處理%1$@。";
+"settingsSubscriptionsModelCheckNoNew" = "沒有新模型。";
 "settingsSubscriptionsModelCheckNone" = "此帳號沒有可檢查的內容。";
 "settingsSubscriptionsModelCheckRunning" = "正在檢查新模型…";
 "settingsSubscriptionsModelCheckSignedOut" = "未檢查：請先重新登入。";

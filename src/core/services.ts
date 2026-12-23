@@ -218,6 +218,8 @@ export async function createServices(
   const auth = await PiAuthService.create(paths);
   // Settled reads move the lists and the news; wired once the feed exists.
   let onCatalogSettled: () => void = () => {};
+  // Late-bound like the settled reads: the news is wired once the feed exists.
+  let modelNews: () => Promise<void> = async () => {};
   // A sign-in or sign-out first holds the Firstmate's seat off the account
   // it rewrites (W1 S9); late-bound because the agent is built below.
   let holdSeat: ((accountId: string) => Promise<() => void>) | undefined;
@@ -230,6 +232,12 @@ export async function createServices(
     protectedIds: (providerId) => slots.protectedIds(providerId),
     holdSeat: (accountId) => holdSeat?.(accountId),
     onCatalogSettled: () => onCatalogSettled(),
+    // A check answers only once the news has taken its read in, so it names
+    // the models the board marks new by then.
+    newModels: async (providerId) => {
+      await modelNews();
+      return slots.newModels(providerId);
+    },
   });
   const { vault, served, checkAccount, readStale, antigravity } = own;
   startTimings.mark("pi-accounts");
@@ -1531,6 +1539,7 @@ export async function createServices(
   onCreditsAt = credits.onCreditsAt;
   savedResetsSpent = credits.savedResetsSpent;
   onDeviceCredits = credits.onDeviceCredits;
+  modelNews = accountUpkeep.modelNews;
   const sweeps = accountUpkeep.startSweeps(credits);
   onQuotaRefreshed = sweeps.onQuotaRefreshed;
   onCatalogSettled = sweeps.onCatalogSettled;
@@ -1752,7 +1761,7 @@ export async function createServices(
       void readStale(SETTINGS_READ_GAP_TICKS * ticker.periodMs);
       return antigravity.opened();
     },
-    checkModels: (accountId) => antigravity.checkModels(accountId, checkAccount),
+    checkModels: checkAccount,
     settings,
     runbooks,
     preferences,

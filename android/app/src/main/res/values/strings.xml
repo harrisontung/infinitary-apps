@@ -8194,8 +8194,12 @@
     <string name="settingsSubscriptionsModelCheckChatGpt">This account also offers models that never run with a ChatGPT account: %1$s.</string>
     <string name="settingsSubscriptionsModelCheckDone">Checked just now</string>
     <string name="settingsSubscriptionsModelCheckDoneAsked">Checked just now as Codex %1$s</string>
+    <string name="settingsSubscriptionsModelCheckDoneClaude">Checked just now as Claude Code %1$s</string>
     <string name="settingsSubscriptionsModelCheckFailed">The check failed. It tries again on its own later.</string>
     <string name="settingsSubscriptionsModelCheckMissing">Not checked: %1$s isn\'t installed on this computer.</string>
+    <string name="settingsSubscriptionsModelCheckNewNotInUse">New: %1$s - not in use until you give it a level.</string>
+    <string name="settingsSubscriptionsModelCheckNewUsedAt">New: %2$s - it takes %1$s.</string>
+    <string name="settingsSubscriptionsModelCheckNoNew">No new models.</string>
     <string name="settingsSubscriptionsModelCheckNone">Nothing to check for this account.</string>
     <string name="settingsSubscriptionsModelCheckRunning">Checking for new models…</string>
     <string name="settingsSubscriptionsModelCheckSignedOut">Not checked: sign in again first.</string>

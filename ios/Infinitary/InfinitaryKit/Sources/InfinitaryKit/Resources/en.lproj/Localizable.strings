@@ -7151,8 +7151,12 @@
 "settingsSubscriptionsModelCheckChatGpt" = "This account also offers models that never run with a ChatGPT account: %1$@.";
 "settingsSubscriptionsModelCheckDone" = "Checked just now";
 "settingsSubscriptionsModelCheckDoneAsked" = "Checked just now as Codex %1$@";
+"settingsSubscriptionsModelCheckDoneClaude" = "Checked just now as Claude Code %1$@";
 "settingsSubscriptionsModelCheckFailed" = "The check failed. It tries again on its own later.";
 "settingsSubscriptionsModelCheckMissing" = "Not checked: %1$@ isn't installed on this computer.";
+"settingsSubscriptionsModelCheckNewNotInUse" = "New: %1$@ - not in use until you give it a level.";
+"settingsSubscriptionsModelCheckNewUsedAt" = "New: %2$@ - it takes %1$@.";
+"settingsSubscriptionsModelCheckNoNew" = "No new models.";
 "settingsSubscriptionsModelCheckNone" = "Nothing to check for this account.";
 "settingsSubscriptionsModelCheckRunning" = "Checking for new models…";
 "settingsSubscriptionsModelCheckSignedOut" = "Not checked: sign in again first.";

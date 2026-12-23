@@ -84,6 +84,10 @@ export function claudeListReader(options: {
         detail: "client answered with aliases only, the shape of its built-in picker",
       };
     }
-    return { status: "ok", models: claudeServedModels(outcome.rows) };
+    return {
+      status: "ok",
+      models: claudeServedModels(outcome.rows),
+      ...(outcome.version ? { clientVersion: outcome.version } : {}),
+    };
   };
 }

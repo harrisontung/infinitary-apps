@@ -8714,8 +8714,12 @@
     <string name="settingsSubscriptionsModelCheckChatGpt">Этот аккаунт также предлагает модели, которые никогда не работают с аккаунтом ChatGPT: %1$s.</string>
     <string name="settingsSubscriptionsModelCheckDone">Проверено только что</string>
     <string name="settingsSubscriptionsModelCheckDoneAsked">Проверено только что как Codex %1$s</string>
+    <string name="settingsSubscriptionsModelCheckDoneClaude">Проверено только что как Claude Code %1$s</string>
     <string name="settingsSubscriptionsModelCheckFailed">Проверка не удалась. Позже она повторится сама.</string>
     <string name="settingsSubscriptionsModelCheckMissing">Не проверено: провайдер %1$s не установлен на этом компьютере.</string>
+    <string name="settingsSubscriptionsModelCheckNewNotInUse">Новая: %1$s — не используется, пока вы не дадите ей уровень.</string>
+    <string name="settingsSubscriptionsModelCheckNewUsedAt">Новая: %2$s — берёт %1$s.</string>
+    <string name="settingsSubscriptionsModelCheckNoNew">Новых моделей нет.</string>
     <string name="settingsSubscriptionsModelCheckNone">Для этого аккаунта нечего проверять.</string>
     <string name="settingsSubscriptionsModelCheckRunning">Проверка новых моделей…</string>
     <string name="settingsSubscriptionsModelCheckSignedOut">Не проверено: сначала войдите снова.</string>

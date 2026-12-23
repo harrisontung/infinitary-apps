@@ -7151,8 +7151,12 @@
 "settingsSubscriptionsModelCheckChatGpt" = "يقدّم هذا الحساب أيضًا نماذج لا تعمل أبدًا مع حساب ChatGPT: %1$@.";
 "settingsSubscriptionsModelCheckDone" = "تم التحقق الآن";
 "settingsSubscriptionsModelCheckDoneAsked" = "تم التحقق الآن بصفته Codex %1$@";
+"settingsSubscriptionsModelCheckDoneClaude" = "تم التحقق الآن بصفته Claude Code %1$@";
 "settingsSubscriptionsModelCheckFailed" = "فشل التحقق. سيُعاد تلقائيًا لاحقًا.";
 "settingsSubscriptionsModelCheckMissing" = "لم يتم التحقق: %1$@ غير مثبّت على هذا الكمبيوتر.";
+"settingsSubscriptionsModelCheckNewNotInUse" = "جديد: %1$@ - لا يُستخدم حتى تمنحه مستوى.";
+"settingsSubscriptionsModelCheckNewUsedAt" = "جديد: %2$@ - يتولى %1$@.";
+"settingsSubscriptionsModelCheckNoNew" = "لا توجد نماذج جديدة.";
 "settingsSubscriptionsModelCheckNone" = "لا يوجد ما يمكن التحقق منه في هذا الحساب.";
 "settingsSubscriptionsModelCheckRunning" = "جارٍ التحقق من نماذج جديدة…";
 "settingsSubscriptionsModelCheckSignedOut" = "لم يتم التحقق: سجّل الدخول مرة أخرى أولًا.";

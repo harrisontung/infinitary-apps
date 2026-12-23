@@ -17,6 +17,9 @@ import {
 import { catalogRefreshesSettled, standInCatalog } from "../pi/modelRuntime";
 import { PiAccountBackend } from "../pi/piAccountBackend";
 import type { QuotaHttp } from "../quota/http";
+import { ModelSlots } from "../routing/modelSlots";
+import { openInMemoryDatabase } from "../storage/db";
+import { SettingsStore } from "../storage/settingsStore";
 import { createAccountStore, SETTINGS_READ_GAP_TICKS } from "./accountStore";
 
 /**
@@ -148,7 +151,9 @@ const SONNET_5_6: ClaudeModelRow = {
 };
 
 /** A Claude account whose stand-in client lists `rows` and counts each list it was asked for. */
-async function countedClaudeStore() {
+async function countedClaudeStore(
+  extra: Pick<Parameters<typeof createAccountStore>[1], "onSettled" | "newModels"> = {},
+) {
   const dir = scratchDir("infinitary-account-store-");
   const configDir = join(dir, "claude-config");
   const client = {
@@ -185,6 +190,7 @@ async function countedClaudeStore() {
       },
       rail: { protectedIds: () => [] },
       now: () => clock,
+      ...extra,
     },
   );
   const account = await store.vault.add(CLAUDE_PROVIDER_ID, "oauth", bridge);
@@ -371,6 +377,82 @@ describe("Check for new models on one account", () => {
     await store.vault.setEnabled(store.accountId, false);
     expect((await store.checkAccount(store.accountId)).outcome).toBe("none");
     expect(store.client.reads).toHaveLength(0);
+  });
+});
+
+const OPUS_5_6: ClaudeModelRow = {
+  value: "claude-opus-5-6",
+  resolvedModel: "claude-opus-5-6",
+  displayName: "Opus 5.6",
+};
+
+/**
+ * A Claude store with this Mac's Models board beside it, wired as the app
+ * wires it: every settled read is taken into the board's news, and a check
+ * asks the board for its new marks once the news has taken the read in.
+ * The account's first list is read before the board first looks, so the
+ * board starts from it and marks only what a later read gains.
+ */
+async function boardedClaudeStore() {
+  let slots: ModelSlots | undefined;
+  const store = await countedClaudeStore({
+    onSettled: () => slots?.reconcile(),
+    newModels: async (providerId) => {
+      slots?.reconcile();
+      return slots?.newModels(providerId) ?? [];
+    },
+  });
+  const board = new ModelSlots({
+    settings: new SettingsStore(openInMemoryDatabase()),
+    accounts: () =>
+      store.vault.availableModelsByAccount().map((row) => ({
+        accountId: row.accountId,
+        accountLabel: row.accountLabel,
+        providerId: row.providerId,
+        models: row.models,
+      })),
+    quotaModels: () => undefined,
+    canAnnounce: (accountId) => store.served.read(accountId) !== undefined,
+    now: store.now,
+  });
+  await store.served.refresh(store.accountId);
+  slots = board;
+  board.reconcile();
+  return store;
+}
+
+/**
+ * INF-16348's approved plan, part 2: "every check names the program version
+ * that decides its list where one does (Codex today, Claude Code added),
+ * names models carrying the board's new mark and where they sit, or says no
+ * new models".
+ */
+describe("what Check for new models on a Claude account found", () => {
+  it("answers the Claude Code version asked as and names a model the account gained as not in use", async () => {
+    const store = await boardedClaudeStore();
+    store.client.rows = [OPUS_5_6, ...CLIENT_ROWS];
+
+    expect(await store.checkAccount(store.accountId)).toEqual({
+      outcome: "checked",
+      list: {
+        client: "claude-code",
+        clientVersion: CLAUDE_HAIKU_CATALOG_VERSION,
+        newModels: [{ id: "claude-opus-5-6", name: "Claude Opus 5.6", slots: [] }],
+      },
+    });
+  });
+
+  it("answers no new models when the account gained none", async () => {
+    const store = await boardedClaudeStore();
+
+    expect(await store.checkAccount(store.accountId)).toEqual({
+      outcome: "checked",
+      list: {
+        client: "claude-code",
+        clientVersion: CLAUDE_HAIKU_CATALOG_VERSION,
+        newModels: [],
+      },
+    });
   });
 });
 

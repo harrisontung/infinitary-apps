@@ -8714,8 +8714,12 @@
     <string name="settingsSubscriptionsModelCheckChatGpt">Tento účet nabízí i modely, které s účtem ChatGPT nikdy nepoběží: %1$s.</string>
     <string name="settingsSubscriptionsModelCheckDone">Zkontrolováno právě teď</string>
     <string name="settingsSubscriptionsModelCheckDoneAsked">Zkontrolováno právě teď jako Codex %1$s</string>
+    <string name="settingsSubscriptionsModelCheckDoneClaude">Zkontrolováno právě teď jako Claude Code %1$s</string>
     <string name="settingsSubscriptionsModelCheckFailed">Kontrola selhala. Později proběhne znovu sama.</string>
     <string name="settingsSubscriptionsModelCheckMissing">Nezkontrolováno: %1$s není na tomto počítači nainstalovaný.</string>
+    <string name="settingsSubscriptionsModelCheckNewNotInUse">Nový: %1$s – nepoužívá se, dokud mu nepřiřadíte úroveň.</string>
+    <string name="settingsSubscriptionsModelCheckNewUsedAt">Nový: %2$s – zpracovává %1$s.</string>
+    <string name="settingsSubscriptionsModelCheckNoNew">Žádné nové modely.</string>
     <string name="settingsSubscriptionsModelCheckNone">U tohoto účtu není co kontrolovat.</string>
     <string name="settingsSubscriptionsModelCheckRunning">Kontrola nových modelů…</string>
     <string name="settingsSubscriptionsModelCheckSignedOut">Nezkontrolováno: nejdřív se znovu přihlaste.</string>

@@ -7934,8 +7934,12 @@
     <string name="settingsSubscriptionsModelCheckChatGpt">此帳號還提供使用 ChatGPT 帳號時無法執行的模型：%1$s。</string>
     <string name="settingsSubscriptionsModelCheckDone">剛剛已檢查</string>
     <string name="settingsSubscriptionsModelCheckDoneAsked">剛剛以 Codex %1$s 檢查</string>
+    <string name="settingsSubscriptionsModelCheckDoneClaude">剛剛以 Claude Code %1$s 檢查</string>
     <string name="settingsSubscriptionsModelCheckFailed">檢查失敗。稍後會自動重試。</string>
     <string name="settingsSubscriptionsModelCheckMissing">未檢查：這台電腦上未安裝 %1$s。</string>
+    <string name="settingsSubscriptionsModelCheckNewNotInUse">新加入：%1$s - 在你為它指定等級之前不會使用。</string>
+    <string name="settingsSubscriptionsModelCheckNewUsedAt">新加入：%2$s - 處理%1$s。</string>
+    <string name="settingsSubscriptionsModelCheckNoNew">沒有新模型。</string>
     <string name="settingsSubscriptionsModelCheckNone">此帳號沒有可檢查的內容。</string>
     <string name="settingsSubscriptionsModelCheckRunning">正在檢查新模型…</string>
     <string name="settingsSubscriptionsModelCheckSignedOut">未檢查：請先重新登入。</string>

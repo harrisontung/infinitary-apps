@@ -19,7 +19,7 @@ source:
   "#choose-which-account-does-what":
     "1a1ef5874691e74d"
   "#new-models":
-    "817eb34a2b146387"
+    "95d9ac45c6582d55"
   "#crew-speed":
     "5ecb43eed8fed359"
   "#when-an-allowance-runs-out":
@@ -237,6 +237,8 @@ Việc này không dùng hạn mức, và sau đó hàng sẽ ghi **Vừa kiểm
 Việc kiểm tra vẫn chạy ngay cả khi thuyền phó hay thủy thủ đoàn của bạn đang làm việc trên tài khoản đó; nó chỉ chờ trong lúc thông tin đăng nhập của tài khoản đang được cập nhật, rồi tự kiểm tra lại.
 Với tài khoản Codex hoặc Grok, hàng còn cho biết ngày của danh sách mô hình Infinitary có thể chạy.
 Với tài khoản Codex, hàng cho biết phiên bản Codex mà Infinitary đã dùng để hỏi, mọi mô hình tài khoản của bạn cung cấp mà Infinitary chưa chạy được, và mọi mô hình không bao giờ chạy được với tài khoản ChatGPT, chẳng hạn GPT-5.5.
+Với tài khoản Claude, hàng cho biết phiên bản Claude Code đã trả lời.
+Với mọi tài khoản, hàng nêu từng mô hình mới trên bảng Mô hình và vị trí của nó, hoặc cho biết không có mô hình mới.
 
 ## Tốc độ thủy thủ đoàn {#crew-speed}
 

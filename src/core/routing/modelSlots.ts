@@ -1,6 +1,7 @@
 import { ANTIGRAVITY_PROVIDER_ID } from "@shared/antigravity";
 import type { CrewSpeed } from "@shared/crewSpeed";
 import { isCustomApiProvider } from "@shared/customApi";
+import type { ModelCheckList } from "@shared/modelCheck";
 import { modelDisplayName } from "@shared/modelDisplayName";
 import { isTrackedProvider, listedIds } from "@shared/modelListing";
 import {
@@ -609,6 +610,17 @@ export class ModelSlots {
       byName: rows.filter((row) => !listed.has(offeringKey(row))),
       usingDefaults: this.assignedInPool().size === 0,
     };
+  }
+
+  /**
+   * One provider's models that carry the board's "new" mark, as the board
+   * lists them: name and levels. A model reachable by name only shows no
+   * mark, so it is left out.
+   */
+  newModels(providerId: string): NonNullable<ModelCheckList["newModels"]> {
+    return this.view()
+      .models.filter((row) => row.isNew && row.provider === providerId)
+      .map((row) => ({ id: row.id, name: row.label, slots: [...row.slots] }));
   }
 
   /**

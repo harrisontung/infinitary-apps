@@ -7934,8 +7934,12 @@
     <string name="settingsSubscriptionsModelCheckChatGpt">このアカウントは、ChatGPT アカウントでは実行できないモデルも提供しています: %1$s。</string>
     <string name="settingsSubscriptionsModelCheckDone">たった今確認しました</string>
     <string name="settingsSubscriptionsModelCheckDoneAsked">たった今 Codex %1$s として確認しました</string>
+    <string name="settingsSubscriptionsModelCheckDoneClaude">たった今 Claude Code %1$s として確認しました</string>
     <string name="settingsSubscriptionsModelCheckFailed">確認に失敗しました。後で自動的にもう一度確認します。</string>
     <string name="settingsSubscriptionsModelCheckMissing">確認できませんでした: このコンピュータに %1$s がインストールされていません。</string>
+    <string name="settingsSubscriptionsModelCheckNewNotInUse">新規: %1$s - レベルを割り当てるまで使われません。</string>
+    <string name="settingsSubscriptionsModelCheckNewUsedAt">新規: %2$s - %1$sを担当します。</string>
+    <string name="settingsSubscriptionsModelCheckNoNew">新しいモデルはありません。</string>
     <string name="settingsSubscriptionsModelCheckNone">このアカウントには確認するものがありません。</string>
     <string name="settingsSubscriptionsModelCheckRunning">新しいモデルを確認しています…</string>
     <string name="settingsSubscriptionsModelCheckSignedOut">確認できませんでした: 先にもう一度サインインしてください。</string>

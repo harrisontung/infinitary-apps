@@ -7934,8 +7934,12 @@
     <string name="settingsSubscriptionsModelCheckChatGpt">此账户还提供使用 ChatGPT 账户时无法运行的模型：%1$s。</string>
     <string name="settingsSubscriptionsModelCheckDone">刚刚已检查</string>
     <string name="settingsSubscriptionsModelCheckDoneAsked">刚刚以 Codex %1$s 检查</string>
+    <string name="settingsSubscriptionsModelCheckDoneClaude">刚刚以 Claude Code %1$s 检查</string>
     <string name="settingsSubscriptionsModelCheckFailed">检查失败。稍后会自动重试。</string>
     <string name="settingsSubscriptionsModelCheckMissing">未检查：此电脑上未安装 %1$s。</string>
+    <string name="settingsSubscriptionsModelCheckNewNotInUse">新加入：%1$s - 在你为它指定级别之前不会使用。</string>
+    <string name="settingsSubscriptionsModelCheckNewUsedAt">新加入：%2$s - 处理%1$s。</string>
+    <string name="settingsSubscriptionsModelCheckNoNew">没有新模型。</string>
     <string name="settingsSubscriptionsModelCheckNone">此账户没有可检查的内容。</string>
     <string name="settingsSubscriptionsModelCheckRunning">正在检查新模型…</string>
     <string name="settingsSubscriptionsModelCheckSignedOut">未检查：请先重新登录。</string>

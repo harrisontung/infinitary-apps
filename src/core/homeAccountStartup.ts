@@ -18,6 +18,7 @@ export function startHomeAccounts({
   protectedIds,
   holdSeat,
   onCatalogSettled,
+  newModels,
 }: {
   host: Pick<HostCapabilities, "app" | "keychain">;
   paths: AppPaths;
@@ -27,6 +28,7 @@ export function startHomeAccounts({
   protectedIds: ModelSlots["protectedIds"];
   holdSeat: (accountId: string) => Promise<() => void> | undefined;
   onCatalogSettled: () => void;
+  newModels: NonNullable<OwnAccountsOptions["store"]["newModels"]>;
 }) {
   // The registered account backends (broker phase 7). Pi serves everything
   // it can reach; a subscription it cannot reach gets its own first-party
@@ -60,6 +62,7 @@ export function startHomeAccounts({
       claudeConfigDir: () => defaultClaudeConfigDir(),
       rail: { protectedIds },
       onSettled: onCatalogSettled,
+      newModels,
       log: (line) => console.warn(`[models] ${line}`),
       info: (line) => console.info(`[models] ${line}`),
     },

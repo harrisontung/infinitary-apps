@@ -7151,8 +7151,12 @@
 "settingsSubscriptionsModelCheckChatGpt" = "Tài khoản này còn cung cấp các mô hình không bao giờ chạy được với tài khoản ChatGPT: %1$@.";
 "settingsSubscriptionsModelCheckDone" = "Vừa kiểm tra xong";
 "settingsSubscriptionsModelCheckDoneAsked" = "Vừa kiểm tra xong với tư cách Codex %1$@";
+"settingsSubscriptionsModelCheckDoneClaude" = "Vừa kiểm tra xong với tư cách Claude Code %1$@";
 "settingsSubscriptionsModelCheckFailed" = "Kiểm tra không thành công. Ứng dụng sẽ tự thử lại sau.";
 "settingsSubscriptionsModelCheckMissing" = "Chưa kiểm tra: %1$@ chưa được cài trên máy tính này.";
+"settingsSubscriptionsModelCheckNewNotInUse" = "Mới: %1$@ — chưa được dùng cho đến khi bạn xếp vào một mức.";
+"settingsSubscriptionsModelCheckNewUsedAt" = "Mới: %2$@ — đang dùng cho %1$@.";
+"settingsSubscriptionsModelCheckNoNew" = "Không có mô hình mới.";
 "settingsSubscriptionsModelCheckNone" = "Không có gì để kiểm tra cho tài khoản này.";
 "settingsSubscriptionsModelCheckRunning" = "Đang kiểm tra mô hình mới…";
 "settingsSubscriptionsModelCheckSignedOut" = "Chưa kiểm tra: hãy đăng nhập lại trước.";

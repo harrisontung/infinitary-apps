@@ -152,11 +152,16 @@ It reads that one account's list now through `inf:models:check` (`AccountStore.c
 No read sends a model turn, and a newly offered model lands as any read's does ("The news").
 The answer is one of a closed set (`ModelCheckOutcome`, `src/shared/modelCheck.ts`), and the row says it for a minute under its name (`modelChecks.ts`): "Checked just now", or why not - busy (the account's sign-in is being updated: a Claude sign-in, sign-out or renewal rewrites its store, or Antigravity's sign-in runs), said as "Not checked: this account's sign-in is being updated.
 It checks again on its own later.", signed out, too slow, the provider's program missing, or any other failure.
-A checked Pi account's answer also says what can hold a model back (`ModelCheck.list`, INF-12506's finding 1), and the row says each on a line of its own:
-- the Codex client version Codex's list was asked as, on the main line: "Checked just now as Codex 0.178.0";
-- when the catalog Infinitary runs from was published: the pi.dev overlay's Last-Modified where it is newer than the data Pi ships, else that data's date (`PiAccountBackend.catalogDate`, which reads Pi's catalog store for the account);
+Every checked answer also says what the read found (`ModelCheck.list`, INF-12506's finding 1 and INF-16348's approved plan, part 2), and the row says each on a line of its own, in this order:
+- on the main line, the program whose version decides the list, where one does: "Checked just now as Codex 0.178.0" for the Codex client version Codex's list was asked as, and "Checked just now as Claude Code 2.1.330" for the installed Claude Code that answered a Claude read (`CatalogReadResult.clientVersion`); every other provider says "Checked just now";
+- each model of the account's provider that carries the Models board's "new" mark, by its board name, and where it sits, in the board's words: "New: Claude Opus 5.6 - not in use until you give it a level." or "New: Claude Sonnet 5.6 - it takes normal tasks."; with none, "No new models.";
+- for a Pi account, when the catalog Infinitary runs from was published: the pi.dev overlay's Last-Modified where it is newer than the data Pi ships, else that data's date (`PiAccountBackend.catalogDate`, which reads Pi's catalog store for the account);
 - for a Codex account, each model its list offers that the catalog does not define, by its name; a row whose `visibility` is not `list`, such as an internal review model, is never named (`ServedModel.hidden`);
 - apart from those, each offered model Pi's Codex catalog leaves out on purpose because it always fails for a ChatGPT account (`CODEX_CHATGPT_UNSUPPORTED` in `src/core/models/piAccountLists.ts`, the two models named under "Where "served" comes from"), said as never running with a ChatGPT account, since no newer catalog brings it.
+
+The new models are read after the read is in the lists: the check awaits the model news (`reconcileModelNews`), which marks each arrival, and only then asks the board for its marks (`ModelSlots.newModels`), so the answer never names less than the board shows once it redraws.
+A mark lasts as long as the board's ("The news"), so a model that arrived from an earlier read is still named until its levels change or its week ends.
+An older home's answer carries no new models and names Codex alone, and the row then leaves the new-models line out.
 
 A Grok check names no offered model: xAI's list holds every model a key may use, image and video models included, so a model it names that Pi's chat catalog lacks is not one Infinitary is missing.
 
@@ -168,7 +173,7 @@ A computer that runs work's rows share this computer's row menu (`AccountRow`) b
 Command search's `models.check`, Check for new models, checks every row that offers the item and opens Subscriptions on the first row, so each row says how its check ended (`docs/keyboard.md`).
 A window controlling a home without the `model-check` change sends nothing and says that home needs an update.
 It is the asked catalog line `models-check` (`src/shared/settingsActs.ts`), an act like Recheck allowance, so the first mate checks an account when the captain asks, and each check that found an account to read leaves one Activity line.
-`accountStore.test.ts` and `antigravityOffers.integration.test.ts` own the outcomes, `modelChecks.test.ts` the row's line and which rows offer it, and `tests/e2e/model-lists.spec.ts` drives it by keys and from command search.
+`accountStore.test.ts` and `antigravityOffers.integration.test.ts` own the outcomes and what a check found, `modelChecks.test.ts` each provider's lines and which rows offer it, and `tests/e2e/model-lists.spec.ts` drives it by keys and from command search.
 
 ## Crew speed
 

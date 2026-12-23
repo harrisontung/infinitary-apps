@@ -7151,8 +7151,12 @@
 "settingsSubscriptionsModelCheckChatGpt" = "Tento účet nabízí i modely, které s účtem ChatGPT nikdy nepoběží: %1$@.";
 "settingsSubscriptionsModelCheckDone" = "Zkontrolováno právě teď";
 "settingsSubscriptionsModelCheckDoneAsked" = "Zkontrolováno právě teď jako Codex %1$@";
+"settingsSubscriptionsModelCheckDoneClaude" = "Zkontrolováno právě teď jako Claude Code %1$@";
 "settingsSubscriptionsModelCheckFailed" = "Kontrola selhala. Později proběhne znovu sama.";
 "settingsSubscriptionsModelCheckMissing" = "Nezkontrolováno: %1$@ není na tomto počítači nainstalovaný.";
+"settingsSubscriptionsModelCheckNewNotInUse" = "Nový: %1$@ – nepoužívá se, dokud mu nepřiřadíte úroveň.";
+"settingsSubscriptionsModelCheckNewUsedAt" = "Nový: %2$@ – zpracovává %1$@.";
+"settingsSubscriptionsModelCheckNoNew" = "Žádné nové modely.";
 "settingsSubscriptionsModelCheckNone" = "U tohoto účtu není co kontrolovat.";
 "settingsSubscriptionsModelCheckRunning" = "Kontrola nových modelů…";
 "settingsSubscriptionsModelCheckSignedOut" = "Nezkontrolováno: nejdřív se znovu přihlaste.";

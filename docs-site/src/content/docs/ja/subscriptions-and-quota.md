@@ -19,7 +19,7 @@ source:
   "#choose-which-account-does-what":
     "1a1ef5874691e74d"
   "#new-models":
-    "817eb34a2b146387"
+    "95d9ac45c6582d55"
   "#crew-speed":
     "5ecb43eed8fed359"
   "#when-an-allowance-runs-out":
@@ -238,6 +238,8 @@ Amazon Bedrock とカスタム API の接続は、この方法では確認しま
 一等航海士や乗組員がそのアカウントで作業中でも確認します。待つのはアカウントのサインインを更新している間だけで、その後は自動的にもう一度確認します。
 Codex または Grok のアカウントでは、Infinitary が実行できるモデルの一覧の日付も行に表示されます。
 Codex のアカウントでは、Infinitary が問い合わせた Codex のバージョン、アカウントが提供していても Infinitary がまだ実行できないモデル、ChatGPT アカウントでは実行できないモデル（GPT-5.5 など）も表示されます。
+Claude のアカウントでは、応答した Claude Code のバージョンが表示されます。
+どのアカウントでも、モデルボードで新しいモデルとその位置が表示され、ない場合は新しいモデルがないと表示されます。
 
 ## 乗組員の速度 {#crew-speed}
 

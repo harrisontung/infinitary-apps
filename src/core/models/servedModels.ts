@@ -45,7 +45,8 @@ export type CatalogReadFailure =
   | "error";
 
 export type CatalogReadResult =
-  | { status: "ok"; models: ServedModel[] }
+  /** `clientVersion`: the version of the program whose own list this is, when one answered. */
+  | { status: "ok"; models: ServedModel[]; clientVersion?: string }
   | { status: "failed"; reason: CatalogReadFailure; detail?: string }
   | { status: "deferred" }
   /** Nothing to read here (Pi offline, a provider with no own list): no log. */
@@ -89,7 +90,10 @@ export type ServedModelsOptions = {
 export const CATALOG_READ_CEILING_MS = 120_000;
 
 export class ServedModels {
-  private readonly latest = new Map<string, { models: ServedModel[]; at: number }>();
+  private readonly latest = new Map<
+    string,
+    { models: ServedModel[]; at: number; clientVersion?: string }
+  >();
   private readonly speedMetadata = new Map<string, { models: ServedModel[]; at: number }>();
   /** Each account and model's last served faster-request tier, keyed `account\nmodel`. */
   private readonly servedSpeeds = new Map<string, { speed: CrewSpeed; at: number }>();
@@ -164,7 +168,9 @@ export class ServedModels {
   }
 
   /** The account's last successful read this session, if one is in hand. */
-  read(accountId: string): { models: readonly ServedModel[]; at: number } | undefined {
+  read(
+    accountId: string,
+  ): { models: readonly ServedModel[]; at: number; clientVersion?: string } | undefined {
     return this.latest.get(accountId);
   }
 
@@ -252,7 +258,11 @@ export class ServedModels {
       this.fail(account, "unrecognised", verdict.detail, true);
       return "failed";
     }
-    this.latest.set(account.accountId, { models, at: this.now() });
+    this.latest.set(account.accountId, {
+      models,
+      at: this.now(),
+      ...(result.clientVersion ? { clientVersion: result.clientVersion } : {}),
+    });
     this.logged.delete(account.accountId);
     this.failures.delete(account.accountId);
     const line = `${account.providerId} model list read: ${models.length} model${models.length === 1 ? "" : "s"}`;

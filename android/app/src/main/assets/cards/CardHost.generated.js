@@ -237467,6 +237467,42 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Checked just now as Codex ${version2}`;
   }
+  function settingsSubscriptionsModelCheckDoneClaude(input2) {
+    const version2 = input2.version;
+    switch (currentLanguage()) {
+      case "ar":
+        return `تم التحقق الآن بصفته Claude Code ${version2}`;
+      case "cs":
+        return `Zkontrolováno právě teď jako Claude Code ${version2}`;
+      case "de":
+        return `Gerade als Claude Code ${version2} geprüft`;
+      case "es":
+        return `Comprobado ahora mismo como Claude Code ${version2}`;
+      case "fr":
+        return `Vérifié à l’instant en tant que Claude Code ${version2}`;
+      case "ja":
+        return `たった今 Claude Code ${version2} として確認しました`;
+      case "ko":
+        return `방금 Claude Code ${version2}(으)로 확인함`;
+      case "pl":
+        return `Sprawdzono przed chwilą jako Claude Code ${version2}`;
+      case "pt-BR":
+        return `Verificado agora mesmo como Claude Code ${version2}`;
+      case "ru":
+        return `Проверено только что как Claude Code ${version2}`;
+      case "vi":
+        return `Vừa kiểm tra xong với tư cách Claude Code ${version2}`;
+      case "zh-Hans":
+        return `刚刚以 Claude Code ${version2} 检查`;
+      case "zh-Hant":
+        return `剛剛以 Claude Code ${version2} 檢查`;
+      case "en-XA":
+        return `[Çĥéçķéð ĵûšţ ñöŵ áš Çļáûðé Çöðé ${version2} ~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Checked just now as Claude Code ‬${version2}`;
+    }
+    return `Checked just now as Claude Code ${version2}`;
+  }
   function settingsSubscriptionsModelCheckFailed() {
     switch (currentLanguage()) {
       case "ar":
@@ -237537,6 +237573,114 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `‮Not checked: ‬${provider}‮ isn't installed on this computer.‬`;
     }
     return `Not checked: ${provider} isn't installed on this computer.`;
+  }
+  function settingsSubscriptionsModelCheckNewNotInUse(input2) {
+    const model = input2.model;
+    switch (currentLanguage()) {
+      case "ar":
+        return `جديد: ${model} - لا يُستخدم حتى تمنحه مستوى.`;
+      case "cs":
+        return `Nový: ${model} – nepoužívá se, dokud mu nepřiřadíte úroveň.`;
+      case "de":
+        return `Neu: ${model} – nicht in Gebrauch, bis du ihm eine Stufe gibst.`;
+      case "es":
+        return `Nuevo: ${model}: no se usa hasta que le asignes un nivel.`;
+      case "fr":
+        return `Nouveau : ${model} – inutilisé tant que vous ne lui donnez pas de niveau.`;
+      case "ja":
+        return `新規: ${model} - レベルを割り当てるまで使われません。`;
+      case "ko":
+        return `새 모델: ${model} - 수준을 정해 주기 전까지는 사용되지 않아요.`;
+      case "pl":
+        return `Nowy: ${model} – nie jest używany, dopóki nie przydzielisz mu poziomu.`;
+      case "pt-BR":
+        return `Novo: ${model} - não é usado até você dar um nível a ele.`;
+      case "ru":
+        return `Новая: ${model} — не используется, пока вы не дадите ей уровень.`;
+      case "vi":
+        return `Mới: ${model} — chưa được dùng cho đến khi bạn xếp vào một mức.`;
+      case "zh-Hans":
+        return `新加入：${model} - 在你为它指定级别之前不会使用。`;
+      case "zh-Hant":
+        return `新加入：${model} - 在你為它指定等級之前不會使用。`;
+      case "en-XA":
+        return `[Ñéŵ: ${model} - ñöţ îñ ûšé ûñţîļ ýöû ĝîṽé îţ á ļéṽéļ. ~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮New: ‬${model}‮ - not in use until you give it a level.‬`;
+    }
+    return `New: ${model} - not in use until you give it a level.`;
+  }
+  function settingsSubscriptionsModelCheckNewUsedAt(input2) {
+    const levels = input2.levels;
+    const model = input2.model;
+    switch (currentLanguage()) {
+      case "ar":
+        return `جديد: ${model} - يتولى ${levels}.`;
+      case "cs":
+        return `Nový: ${model} – zpracovává ${levels}.`;
+      case "de":
+        return `Neu: ${model} – übernimmt ${levels}.`;
+      case "es":
+        return `Nuevo: ${model}: realiza ${levels}.`;
+      case "fr":
+        return `Nouveau : ${model} – prend en charge ${levels}.`;
+      case "ja":
+        return `新規: ${model} - ${levels}を担当します。`;
+      case "ko":
+        return `새 모델: ${model} - ${levels}을 담당합니다.`;
+      case "pl":
+        return `Nowy: ${model} – obsługuje: ${levels}.`;
+      case "pt-BR":
+        return `Novo: ${model} - executa ${levels}.`;
+      case "ru":
+        return `Новая: ${model} — берёт ${levels}.`;
+      case "vi":
+        return `Mới: ${model} — đang dùng cho ${levels}.`;
+      case "zh-Hans":
+        return `新加入：${model} - 处理${levels}。`;
+      case "zh-Hant":
+        return `新加入：${model} - 處理${levels}。`;
+      case "en-XA":
+        return `[Ñéŵ: ${model} - îţ ţáķéš ${levels}. ~~~~~~]`;
+      case "ar-XB":
+        return `‮New: ‬${model}‮ - it takes ‬${levels}‮.‬`;
+    }
+    return `New: ${model} - it takes ${levels}.`;
+  }
+  function settingsSubscriptionsModelCheckNoNew() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `لا توجد نماذج جديدة.`;
+      case "cs":
+        return `Žádné nové modely.`;
+      case "de":
+        return `Keine neuen Modelle.`;
+      case "es":
+        return `No hay modelos nuevos.`;
+      case "fr":
+        return `Aucun nouveau modèle.`;
+      case "ja":
+        return `新しいモデルはありません。`;
+      case "ko":
+        return `새 모델이 없습니다.`;
+      case "pl":
+        return `Brak nowych modeli.`;
+      case "pt-BR":
+        return `Nenhum modelo novo.`;
+      case "ru":
+        return `Новых моделей нет.`;
+      case "vi":
+        return `Không có mô hình mới.`;
+      case "zh-Hans":
+        return `没有新模型。`;
+      case "zh-Hant":
+        return `沒有新模型。`;
+      case "en-XA":
+        return `[Ñö ñéŵ ɱöðéļš. ~~~~~]`;
+      case "ar-XB":
+        return `‮No new models.‬`;
+    }
+    return `No new models.`;
   }
   function settingsSubscriptionsModelCheckNone() {
     switch (currentLanguage()) {
@@ -293496,8 +293640,12 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     settingsSubscriptionsModelCheckChatGpt,
     settingsSubscriptionsModelCheckDone,
     settingsSubscriptionsModelCheckDoneAsked,
+    settingsSubscriptionsModelCheckDoneClaude,
     settingsSubscriptionsModelCheckFailed,
     settingsSubscriptionsModelCheckMissing,
+    settingsSubscriptionsModelCheckNewNotInUse,
+    settingsSubscriptionsModelCheckNewUsedAt,
+    settingsSubscriptionsModelCheckNoNew,
     settingsSubscriptionsModelCheckNone,
     settingsSubscriptionsModelCheckRunning,
     settingsSubscriptionsModelCheckSignedOut,
@@ -300807,8 +300955,12 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "settingsSubscriptionsModelCheckChatGpt": ["models"],
     "settingsSubscriptionsModelCheckDone": [],
     "settingsSubscriptionsModelCheckDoneAsked": ["version"],
+    "settingsSubscriptionsModelCheckDoneClaude": ["version"],
     "settingsSubscriptionsModelCheckFailed": [],
     "settingsSubscriptionsModelCheckMissing": ["provider"],
+    "settingsSubscriptionsModelCheckNewNotInUse": ["model"],
+    "settingsSubscriptionsModelCheckNewUsedAt": ["levels", "model"],
+    "settingsSubscriptionsModelCheckNoNew": [],
     "settingsSubscriptionsModelCheckNone": [],
     "settingsSubscriptionsModelCheckRunning": [],
     "settingsSubscriptionsModelCheckSignedOut": [],

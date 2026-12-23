@@ -7151,8 +7151,12 @@
 "settingsSubscriptionsModelCheckChatGpt" = "このアカウントは、ChatGPT アカウントでは実行できないモデルも提供しています: %1$@。";
 "settingsSubscriptionsModelCheckDone" = "たった今確認しました";
 "settingsSubscriptionsModelCheckDoneAsked" = "たった今 Codex %1$@ として確認しました";
+"settingsSubscriptionsModelCheckDoneClaude" = "たった今 Claude Code %1$@ として確認しました";
 "settingsSubscriptionsModelCheckFailed" = "確認に失敗しました。後で自動的にもう一度確認します。";
 "settingsSubscriptionsModelCheckMissing" = "確認できませんでした: このコンピュータに %1$@ がインストールされていません。";
+"settingsSubscriptionsModelCheckNewNotInUse" = "新規: %1$@ - レベルを割り当てるまで使われません。";
+"settingsSubscriptionsModelCheckNewUsedAt" = "新規: %2$@ - %1$@を担当します。";
+"settingsSubscriptionsModelCheckNoNew" = "新しいモデルはありません。";
 "settingsSubscriptionsModelCheckNone" = "このアカウントには確認するものがありません。";
 "settingsSubscriptionsModelCheckRunning" = "新しいモデルを確認しています…";
 "settingsSubscriptionsModelCheckSignedOut" = "確認できませんでした: 先にもう一度サインインしてください。";

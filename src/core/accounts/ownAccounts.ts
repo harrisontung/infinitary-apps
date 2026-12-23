@@ -241,6 +241,7 @@ export function createOwnAccounts(options: OwnAccountsOptions): OwnAccounts {
     ...options.store,
     backends: [...(options.store.backends ?? []), antigravity.backend],
     antigravityOffers: antigravity.offers,
+    routeCheck: (accountId, read) => antigravity.checkModels(accountId, read),
     now,
   });
   const { vault } = store;

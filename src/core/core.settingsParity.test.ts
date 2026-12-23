@@ -541,12 +541,15 @@ describe("the first mate's Settings actions, driven through the whole core", () 
       const checked = await asked("models-check", { accountId: account.id });
       // INF-12506's finding 1: a checked answer also names when the catalog
       // Infinitary runs from was published; this account has no pi.dev
-      // overlay, so that is the date of the data Pi ships.
+      // overlay, so that is the date of the data Pi ships. INF-16348's
+      // approved plan, part 2: it also says no new models when the board
+      // marks none of Grok's as new.
       const shipped = getBuiltinModelDataGeneratedAt();
       expect(shipped).toEqual(expect.any(Number));
       expect(checked.reply.answer).toEqual({
         outcome: "checked",
         catalogAt: new Date(shipped ?? 0).toISOString(),
+        newModels: [],
       });
       expect(checked.lines).toEqual(["checked Grok work for new models: checked"]);
 
@@ -584,6 +587,41 @@ describe("the first mate's Settings actions, driven through the whole core", () 
         cannotRun: ["gpt-6.3-astra"],
         failsWithChatGpt: ["gpt-5.5"],
       });
+    } finally {
+      check.mockRestore();
+    }
+  });
+
+  // INF-16348's approved plan, part 2: the first mate's models-check carries
+  // what the row says - the Claude Code version asked as and each model the
+  // board marks new with the levels it takes, or an empty list.
+  it("answers a Claude check with the Claude Code version asked as and each new model's levels", async () => {
+    const claudeCheck: ModelCheck = {
+      outcome: "checked",
+      list: {
+        client: "claude-code",
+        clientVersion: "2.1.330",
+        newModels: [
+          { id: "claude-opus-5-6", name: "Claude Opus 5.6", slots: [] },
+          { id: "claude-sonnet-5-6", slots: ["medium", "low"] },
+        ],
+      },
+    };
+    const check = vi.spyOn(core.services, "checkModels").mockResolvedValue(claudeCheck);
+    try {
+      const checked = await asked("models-check", { accountId: "claude-max" });
+      expect(checked.reply.answer).toEqual({
+        outcome: "checked",
+        newModels: [
+          { id: "claude-opus-5-6", name: "Claude Opus 5.6", levels: [] },
+          { id: "claude-sonnet-5-6", levels: ["medium", "low"] },
+        ],
+        client: "claude-code",
+        clientVersion: "2.1.330",
+      });
+      check.mockResolvedValue({ outcome: "checked", list: { newModels: [] } });
+      const nothingNew = await asked("models-check", { accountId: "claude-max" });
+      expect(nothingNew.reply.answer).toEqual({ outcome: "checked", newModels: [] });
     } finally {
       check.mockRestore();
     }

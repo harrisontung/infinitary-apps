@@ -7153,8 +7153,12 @@
 "settingsSubscriptionsModelCheckChatGpt" = "이 계정은 ChatGPT 계정으로는 실행되지 않는 모델도 제공합니다: %1$@.";
 "settingsSubscriptionsModelCheckDone" = "방금 확인함";
 "settingsSubscriptionsModelCheckDoneAsked" = "방금 Codex %1$@(으)로 확인함";
+"settingsSubscriptionsModelCheckDoneClaude" = "방금 Claude Code %1$@(으)로 확인함";
 "settingsSubscriptionsModelCheckFailed" = "확인에 실패했습니다. 나중에 자동으로 다시 확인합니다.";
 "settingsSubscriptionsModelCheckMissing" = "확인하지 못함: 이 컴퓨터에 %1$@이(가) 설치되어 있지 않습니다.";
+"settingsSubscriptionsModelCheckNewNotInUse" = "새 모델: %1$@ - 수준을 정해 주기 전까지는 사용되지 않아요.";
+"settingsSubscriptionsModelCheckNewUsedAt" = "새 모델: %2$@ - %1$@을 담당합니다.";
+"settingsSubscriptionsModelCheckNoNew" = "새 모델이 없습니다.";
 "settingsSubscriptionsModelCheckNone" = "이 계정에는 확인할 것이 없습니다.";
 "settingsSubscriptionsModelCheckRunning" = "새 모델을 확인하는 중…";
 "settingsSubscriptionsModelCheckSignedOut" = "확인하지 못함: 먼저 다시 로그인하세요.";

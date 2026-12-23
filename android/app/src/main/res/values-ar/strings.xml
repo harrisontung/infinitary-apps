@@ -9234,8 +9234,12 @@
     <string name="settingsSubscriptionsModelCheckChatGpt">يقدّم هذا الحساب أيضًا نماذج لا تعمل أبدًا مع حساب ChatGPT: %1$s.</string>
     <string name="settingsSubscriptionsModelCheckDone">تم التحقق الآن</string>
     <string name="settingsSubscriptionsModelCheckDoneAsked">تم التحقق الآن بصفته Codex %1$s</string>
+    <string name="settingsSubscriptionsModelCheckDoneClaude">تم التحقق الآن بصفته Claude Code %1$s</string>
     <string name="settingsSubscriptionsModelCheckFailed">فشل التحقق. سيُعاد تلقائيًا لاحقًا.</string>
     <string name="settingsSubscriptionsModelCheckMissing">لم يتم التحقق: %1$s غير مثبّت على هذا الكمبيوتر.</string>
+    <string name="settingsSubscriptionsModelCheckNewNotInUse">جديد: %1$s - لا يُستخدم حتى تمنحه مستوى.</string>
+    <string name="settingsSubscriptionsModelCheckNewUsedAt">جديد: %2$s - يتولى %1$s.</string>
+    <string name="settingsSubscriptionsModelCheckNoNew">لا توجد نماذج جديدة.</string>
     <string name="settingsSubscriptionsModelCheckNone">لا يوجد ما يمكن التحقق منه في هذا الحساب.</string>
     <string name="settingsSubscriptionsModelCheckRunning">جارٍ التحقق من نماذج جديدة…</string>
     <string name="settingsSubscriptionsModelCheckSignedOut">لم يتم التحقق: سجّل الدخول مرة أخرى أولًا.</string>

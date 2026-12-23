@@ -7151,8 +7151,12 @@
 "settingsSubscriptionsModelCheckChatGpt" = "Esta cuenta también ofrece modelos que nunca funcionan con una cuenta de ChatGPT: %1$@.";
 "settingsSubscriptionsModelCheckDone" = "Comprobado ahora mismo";
 "settingsSubscriptionsModelCheckDoneAsked" = "Comprobado ahora mismo como Codex %1$@";
+"settingsSubscriptionsModelCheckDoneClaude" = "Comprobado ahora mismo como Claude Code %1$@";
 "settingsSubscriptionsModelCheckFailed" = "La comprobación falló. Se repetirá sola más tarde.";
 "settingsSubscriptionsModelCheckMissing" = "No comprobado: %1$@ no está instalado en este ordenador.";
+"settingsSubscriptionsModelCheckNewNotInUse" = "Nuevo: %1$@: no se usa hasta que le asignes un nivel.";
+"settingsSubscriptionsModelCheckNewUsedAt" = "Nuevo: %2$@: realiza %1$@.";
+"settingsSubscriptionsModelCheckNoNew" = "No hay modelos nuevos.";
 "settingsSubscriptionsModelCheckNone" = "No hay nada que comprobar en esta cuenta.";
 "settingsSubscriptionsModelCheckRunning" = "Buscando modelos nuevos…";
 "settingsSubscriptionsModelCheckSignedOut" = "No comprobado: primero vuelve a iniciar sesión.";

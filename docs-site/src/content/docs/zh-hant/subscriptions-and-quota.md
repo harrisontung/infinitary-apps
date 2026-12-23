@@ -19,7 +19,7 @@ source:
   "#choose-which-account-does-what":
     "1a1ef5874691e74d"
   "#new-models":
-    "817eb34a2b146387"
+    "95d9ac45c6582d55"
   "#crew-speed":
     "5ecb43eed8fed359"
   "#when-an-allowance-runs-out":
@@ -237,6 +237,8 @@ Amazon Bedrock 與自訂 API 連線不會這樣檢查。
 即使你的大副或船員正在使用該帳號工作，也會檢查；只有在該帳號的登入正在更新時才會等待，之後會自動重新檢查。
 對於 Codex 或 Grok 帳號，該列還會顯示 Infinitary 可執行的模型列表的日期。
 對於 Codex 帳號，它會顯示 Infinitary 詢問時使用的 Codex 版本，列出你的帳號提供但 Infinitary 暫時無法執行的模型，以及使用 ChatGPT 帳號時始終無法執行的模型，例如 GPT-5.5。
+對於 Claude 帳號，它會顯示作答的 Claude Code 版本。
+對於任何帳號，它會列出模型面板上每個新模型及其所在位置，沒有時則說明沒有新模型。
 
 ## 船員速度 {#crew-speed}
 

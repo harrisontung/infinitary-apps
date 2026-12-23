@@ -8714,8 +8714,12 @@
     <string name="settingsSubscriptionsModelCheckChatGpt">To konto oferuje też modele, które nigdy nie działają z kontem ChatGPT: %1$s.</string>
     <string name="settingsSubscriptionsModelCheckDone">Sprawdzono przed chwilą</string>
     <string name="settingsSubscriptionsModelCheckDoneAsked">Sprawdzono przed chwilą jako Codex %1$s</string>
+    <string name="settingsSubscriptionsModelCheckDoneClaude">Sprawdzono przed chwilą jako Claude Code %1$s</string>
     <string name="settingsSubscriptionsModelCheckFailed">Sprawdzanie się nie powiodło. Ponowi się samo, później.</string>
     <string name="settingsSubscriptionsModelCheckMissing">Nie sprawdzono: %1$s nie jest zainstalowany na tym komputerze.</string>
+    <string name="settingsSubscriptionsModelCheckNewNotInUse">Nowy: %1$s – nie jest używany, dopóki nie przydzielisz mu poziomu.</string>
+    <string name="settingsSubscriptionsModelCheckNewUsedAt">Nowy: %2$s – obsługuje: %1$s.</string>
+    <string name="settingsSubscriptionsModelCheckNoNew">Brak nowych modeli.</string>
     <string name="settingsSubscriptionsModelCheckNone">Dla tego konta nie ma nic do sprawdzenia.</string>
     <string name="settingsSubscriptionsModelCheckRunning">Sprawdzanie nowych modeli…</string>
     <string name="settingsSubscriptionsModelCheckSignedOut">Nie sprawdzono: najpierw zaloguj się ponownie.</string>
