@@ -378,6 +378,30 @@ export class AskStore {
     return result.changes > 0;
   }
 
+  /**
+   * An erased task leaves no message naming it as its first task: each such
+   * message takes the earliest other task its `ask` events still attach it
+   * to, or none, so a later attachment or its turn's end can file it and the
+   * record's export imports. Returns the tasks that became a message's first.
+   */
+  releaseTask(taskId: string): string[] {
+    const rows = this.db
+      .prepare(
+        // i18n-exempt: SQL, never shown to a person
+        `UPDATE captain_asks SET (task_id, attached_via, attached_at) = (
+           SELECT events.task_id,
+             CASE WHEN json_valid(events.data_json) THEN json_extract(events.data_json, '$.via') END,
+             events.at
+           FROM task_events AS events
+           WHERE events.kind = 'ask' AND events.ref = captain_asks.id AND events.task_id <> ?
+           ORDER BY events.id LIMIT 1)
+         WHERE task_id = ?
+         RETURNING task_id`,
+      )
+      .all(taskId, taskId) as { task_id: string | null }[];
+    return [...new Set(rows.flatMap((row) => (row.task_id === null ? [] : [row.task_id])))];
+  }
+
   setTurnState(id: string, turnState: AskTurnState): void {
     this.db.prepare("UPDATE captain_asks SET turn_state = ? WHERE id = ?").run(turnState, id);
   }
