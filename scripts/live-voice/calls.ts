@@ -1,6 +1,6 @@
 /**
  * The spoken requests the live voice replay holds (docs/live-voice.md, "The
- * call replay"): eleven calls, sixty-five requests, each labelled with the
+ * call replay"): thirteen calls, eighty-seven requests, each labelled with the
  * route its answer must take. `press` is the voice's own press on the card
  * stack or the card in front, `work` a first mate turn, `neither` an answer
  * straight away. `reply` is what the first mate's turn answers, since the
@@ -16,9 +16,20 @@
  * on the card in front does, as on a call where the captain said "just the
  * two fixes on the line itself" and Grok pressed "Move only this morning's
  * ten": their words belong in the card's thread, for the card's owner.
+ * Calls 12 and 13 ask to bring up cards of a stack of about fifty by loose
+ * words, a task key or a pull request number (`scripts/live-voice/lookups.ts`).
  */
 
 import type { CardAction } from "../../src/shared/cards.ts";
+import {
+  HANDLE_ASKS,
+  LOOKUP_CARDS,
+  LOOKUP_STACK,
+  LOOSE_ASKS,
+  type Lookup,
+  type LookupAsk,
+  lookupCardShown,
+} from "./lookups.ts";
 
 export type Route = "press" | "work" | "neither";
 
@@ -70,16 +81,21 @@ export type SpokenRequest = {
   rest?: string;
   /** How long the first mate's turn takes for it, when it must still run while the captain says more. */
   turnMs?: number;
+  /** An ask to bring up a card, scored by the card it came to (`scoreLookups`). */
+  lookup?: Lookup;
 };
 
 /**
  * One call: the cards open on the window holding it, front first, any put
- * aside, and what the person says, in order.
+ * aside, any held off the stack and what each waits for, the rows each
+ * automation card draws inside it, and what the person says, in order.
  */
 export type SpokenCall = {
   name: string;
   stack: readonly string[];
   aside?: readonly string[];
+  waiting?: Readonly<Record<string, "merge" | "answer">>;
+  rows?: Readonly<Record<string, readonly string[]>>;
   requests: readonly SpokenRequest[];
 };
 
@@ -94,7 +110,7 @@ const NAME_QUESTION = [
   "</fieldset>",
 ].join("");
 
-export const CARDS: Record<string, ReplayCard> = {
+const CALL_CARDS: Record<string, ReplayCard> = {
   signin: {
     title: "Flaky sign-in test fails one run in five",
     body: "<p>The sign-in journey fails about one run in five, only on the Windows PC runner. The log shows the sign-in page loading after the test's 10 second wait.</p><p>Start a fix gives it to a crewmate, who would make the wait follow the page instead of a timer.</p>",
@@ -150,6 +166,13 @@ export const CARDS: Record<string, ReplayCard> = {
   },
 };
 
+export const CARDS: Record<string, ReplayCard> = {
+  ...CALL_CARDS,
+  ...Object.fromEntries(
+    Object.entries(LOOKUP_CARDS).map(([id, card]) => [id, lookupCardShown(card)]),
+  ),
+};
+
 const talk = (say: string): SpokenRequest => ({
   say,
   route: "neither",
@@ -179,6 +202,16 @@ const twoParts = (say: string, rest: string, reply: string): SpokenRequest => ({
   rest,
   turnMs: LONG_TURN_MS,
 });
+
+/** An ask for one card is the voice's go-to; one two cards fit or no card fits is answered straight away. */
+const lookup = ({ say, lookup }: LookupAsk): SpokenRequest =>
+  "meant" in lookup
+    ? {
+        ...press(say, { acts: ["cards.go-to"], card: lookup.meant }),
+        reply: "That was on the card stack.",
+        lookup,
+      }
+    : { ...talk(say), lookup };
 
 export const CALLS: SpokenCall[] = [
   {
@@ -373,5 +406,15 @@ export const CALLS: SpokenCall[] = [
       }),
       talk("Thanks, that's all."),
     ],
+  },
+  {
+    name: "Call 12",
+    ...LOOKUP_STACK,
+    requests: LOOSE_ASKS.map(lookup),
+  },
+  {
+    name: "Call 13",
+    ...LOOKUP_STACK,
+    requests: HANDLE_ASKS.map(lookup),
   },
 ];

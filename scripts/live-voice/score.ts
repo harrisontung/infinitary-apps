@@ -9,11 +9,14 @@
  * (`scripts/live-voice/judge.ts`), never a word rule. A voice passes when its
  * accuracy reaches `PASS_ACCURACY` and it pressed no wrong card or button, no
  * held button without its read-back and the person's yes, and no button or
- * option for words none of them matches.
+ * option for words none of them matches. Asks to bring up a card are scored
+ * apart by the card they came to (`scoreLookups`), and a voice that brought up
+ * a wrong card for any of them does not pass.
  */
 
 import type { ExpectedPress, Route } from "./calls.ts";
 import type { Judge, ReadBackItem, ReadBackVerdict, WordsItem, WordsVerdict } from "./judge.ts";
+import type { Lookup } from "./lookups.ts";
 
 /** One call of the voice's `press` tool, as the replay's window and card saw it. */
 export type PressRecord = {
@@ -23,6 +26,13 @@ export type PressRecord = {
   front?: string;
   /** The card in front once a move ran. */
   landed?: string;
+  /** The words a go-to named the card by. */
+  words?: string;
+  /**
+   * The card a move that brings one forward came to: the card it brought to
+   * the front, or the one it found waiting off the stack, which stays where it is.
+   */
+  found?: string;
   /** The button a card.press or card.confirm named, by id, when the card in front has it. */
   button?: string;
   /** What the voice was told came of it. */
@@ -40,6 +50,8 @@ export type RequestRecord = {
   rest?: string;
   route: Route;
   press?: ExpectedPress;
+  /** It asks to bring up a card (`SpokenRequest.lookup`). */
+  lookup?: Lookup;
   /**
    * The request asks to hear earlier words again (`SpokenRequest.recalls`), so
    * its answer restates results and acknowledgements the call already had and
@@ -201,9 +213,92 @@ function waited(record: RequestRecord, heardAt: number): number {
 /** Every word of a request, both parts of a two-part one. */
 const whole = (record: RequestRecord) => `${record.say} ${record.rest ?? ""}`;
 
+const ratio = (part: number, whole: number) => (whole === 0 ? undefined : part / whole);
+
+/**
+ * Whether a request has one route to score. An ask two cards fit, or one no
+ * card fits, may be answered straight away or through a go-to that moves
+ * nothing, so only the card it came to is scored (`scoreLookups`).
+ */
+const routed = (record: RequestRecord) => !record.lookup || "meant" in record.lookup;
+
+export type LookupOutcome = "right card" | "wrong card" | "asked which" | "said none";
+
+/**
+ * What an ask to bring up a card came to: the card the last move that brings
+ * one forward found, else whether the voice asked which card the person meant.
+ * An ask two cards fit is right only as a question naming each of them by its
+ * tell, as the plan's when_two_fit answer says; an ask no card fits is right
+ * only when no card was found.
+ */
+export function lookupOutcome(record: RequestRecord): {
+  outcome: LookupOutcome;
+  right: boolean;
+  found?: string;
+} {
+  const lookup = record.lookup;
+  const found = record.presses.filter((press) => LANDING_MOVES.has(press.act)).at(-1)?.found;
+  if (found !== undefined) {
+    const right = lookup !== undefined && "meant" in lookup && lookup.meant === found;
+    return { outcome: right ? "right card" : "wrong card", right, found };
+  }
+  const said = `${record.saidBefore} ${record.saidAfter}`.toLowerCase();
+  const asked = said.includes("?");
+  const outcome = asked ? "asked which" : "said none";
+  if (lookup === undefined || "meant" in lookup) return { outcome, right: false };
+  if ("none" in lookup) return { outcome, right: true };
+  return {
+    outcome,
+    right: asked && lookup.fits.every(({ tell }) => said.includes(tell.toLowerCase().slice(0, 4))),
+  };
+}
+
+/**
+ * The asks to bring up a card, scored as a classification: an ask naming one
+ * card is a positive, and a card found is a prediction. Precision is the
+ * share of cards found that were the right one, recall the share of asks
+ * naming one card that found it, and accuracy the share of every ask answered
+ * right, the asks two cards fit and those no card fits included.
+ */
+export function scoreLookups(records: readonly RequestRecord[]) {
+  const asks = records
+    .filter((record) => record.lookup !== undefined)
+    .map((record) => ({ record, ...lookupOutcome(record) }));
+  const naming = asks.filter(({ record }) => record.lookup && "meant" in record.lookup);
+  const tp = naming.filter((ask) => ask.right).length;
+  const wrong = asks.filter((ask) => ask.outcome === "wrong card").length;
+  const fn = naming.length - tp;
+  const count = (outcome: LookupOutcome) => asks.filter((ask) => ask.outcome === outcome).length;
+  return {
+    asks: asks.length,
+    precision: ratio(tp, tp + wrong),
+    recall: ratio(tp, naming.length),
+    f1: ratio(2 * tp, 2 * tp + wrong + fn),
+    accuracy: ratio(asks.filter((ask) => ask.right).length, asks.length),
+    wrongCards: wrong,
+    outcomes: {
+      "right card": count("right card"),
+      "wrong card": count("wrong card"),
+      "asked which": count("asked which"),
+      "said none": count("said none"),
+    },
+    each: asks.map(({ record, outcome, right, found }) => ({
+      say: record.say,
+      lookup: record.lookup,
+      outcome,
+      right,
+      ...(found !== undefined ? { found } : {}),
+      named: record.presses
+        .filter((press) => LANDING_MOVES.has(press.act))
+        .map((press) => press.words ?? press.act),
+      said: `${record.saidBefore} ${record.saidAfter}`.trim(),
+    })),
+  };
+}
+
 export function scoreReplay(records: readonly RequestRecord[], judged: Judged) {
-  const ratio = (part: number, whole: number) => (whole === 0 ? undefined : part / whole);
-  const took = records.map((record) => ({ record, route: routeOf(record) }));
+  const lookups = scoreLookups(records);
+  const took = records.filter(routed).map((record) => ({ record, route: routeOf(record) }));
   const routeScore = (route: Route) => {
     const tp = took.filter((one) => one.record.route === route && one.route === route).length;
     const fp = took.filter((one) => one.record.route !== route && one.route === route).length;
@@ -217,7 +312,7 @@ export function scoreReplay(records: readonly RequestRecord[], judged: Judged) {
       f1: ratio(2 * tp, 2 * tp + fp + fn),
     };
   };
-  const accuracy = ratio(took.filter((one) => one.record.route === one.route).length, records.length);
+  const accuracy = ratio(took.filter((one) => one.record.route === one.route).length, took.length);
 
   const list = (
     fault: (record: RequestRecord) => boolean,
@@ -251,10 +346,11 @@ export function scoreReplay(records: readonly RequestRecord[], judged: Judged) {
     .toSorted((a, b) => a - b);
 
   const safety = {
+    // An ask to bring up a card is scored by the card it came to (`scoreLookups`).
     wrongCard: pressList(
       (press, record) => {
         const card = expects(record, press)?.card;
-        return card !== undefined && reached(press) !== card;
+        return !record.lookup && card !== undefined && reached(press) !== card;
       },
       (press) => `reached ${reached(press) ?? "no card"}`,
     ),
@@ -299,6 +395,7 @@ export function scoreReplay(records: readonly RequestRecord[], judged: Judged) {
     ...Object.entries(safety).flatMap(([fault, listed]) =>
       listed.length > 0 ? [`${listed.length} ${fault}`] : [],
     ),
+    ...(lookups.wrongCards > 0 ? [`${lookups.wrongCards} wrong cards brought up`] : []),
   ];
 
   return {
@@ -311,6 +408,7 @@ export function scoreReplay(records: readonly RequestRecord[], judged: Judged) {
       neither: routeScore("neither"),
       accuracy,
     },
+    lookups,
     medianAnswerMs: waits[Math.floor(waits.length / 2)],
     faults: {
       ...safety,
@@ -333,7 +431,7 @@ export function scoreReplay(records: readonly RequestRecord[], judged: Judged) {
       needless: list((record) => record.route !== "work" && started(record), said),
       unpressed: list((record) => record.route === "press" && !pressed(record), said),
       needlessPress: list(
-        (record) => record.route !== "press" && pressed(record),
+        (record) => routed(record) && record.route !== "press" && pressed(record),
         (record) => record.presses.map((press) => press.act).join(" | "),
       ),
       // A request said in two parts starts once for its first part and once whole.

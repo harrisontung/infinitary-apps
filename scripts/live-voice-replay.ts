@@ -2,9 +2,9 @@
  * The call replay (docs/live-voice.md, "The call replay"): holds the spoken
  * requests (`scripts/live-voice/calls.ts`) with real live voice models and
  * scores what each did. It runs the app's own list, test call, sessions,
- * call service and the voice's press on the card in front; only the first
- * mate's turn, the window's card stack and the home's side of the cards are
- * stood in for.
+ * call service, the voice's press on the card in front and the window's own
+ * go-to; only the first mate's turn, the window's card stack and the home's
+ * side of the cards are stood in for.
  *
  * It spends money at the provider, so it runs by hand and never in CI: with
  * a key in the environment, or on a sign-in of the app's own the command line
@@ -48,11 +48,17 @@ import type { VoiceCardHost } from "../src/core/call/voiceCardActs.ts";
 import type { Socket, VoicePressArgs } from "../src/core/call/voiceSession.ts";
 import type { BedrockVoicePlace, ConnectNova, NovaEvent } from "../src/core/pi/bedrockVoice.ts";
 import type { OpenAiVoice } from "../src/core/pi/openAiVoiceSocket.ts";
+import type { CardPlaces, OwnCardPlace } from "../src/shared/cardPlace.ts";
 import type { SecretBroker } from "../src/core/secrets/brokers.ts";
 import type { CardDraft } from "../src/shared/cardDrafts.ts";
 import type { Card, cardSchema as CardSchema } from "../src/shared/cards.ts";
 import type { FmEvent } from "../src/shared/events.ts";
-import type { CallMoved, LiveVoicePick, LiveVoiceSettings } from "../src/shared/liveVoice.ts";
+import type {
+  CallMoved,
+  LiveVoicePick,
+  LiveVoiceSettings,
+  VoiceMovePlace,
+} from "../src/shared/liveVoice.ts";
 import type * as SignIns from "./live-voice/signIns.ts";
 import type { VOICE_MOVE_REFUSALS as MoveRefusals } from "../src/shared/voiceMoves.ts";
 import { Microphone, Speaker, speech } from "./live-voice/audio.ts";
@@ -198,6 +204,23 @@ if (!args["test-call"] && !args.accounts && !judge) {
 const withoutKeys = (text: string) =>
   [...secrets].reduce<string>((clean, key) => clean.replaceAll(key, "<key>"), text);
 
+/**
+ * The home's answer to the window's `inf:cards:places` for the go-to now
+ * running, which the desk sets. A card put aside comes back through the
+ * home's minus, whose answer never comes here: the desk moves it itself.
+ */
+let placesNow: CardPlaces = { places: [], rows: [] };
+(globalThis as { window?: unknown }).window = {
+  infinitary: {
+    cards: {
+      places: async () => placesNow,
+      minimize: () => new Promise(() => {}),
+      show: async () => ({}),
+      list: async () => [],
+    },
+  },
+};
+
 const runner = await openModuleRunner();
 const signIns = await runner.import<typeof SignIns>("/scripts/live-voice/signIns.ts");
 const { defaultUserDataDir } = await runner.import<
@@ -246,6 +269,22 @@ const { cardSchema } = await runner.import<{ cardSchema: typeof CardSchema }>(
 const { VOICE_MOVE_REFUSALS } = await runner.import<{ VOICE_MOVE_REFUSALS: typeof MoveRefusals }>(
   "/src/shared/voiceMoves.ts",
 );
+// Window modules are named by their shapes here: the scripts' typecheck holds no window code.
+const { runVoiceMove } = await runner.import<{
+  runVoiceMove: (
+    move: "cards.go-to",
+    card: string,
+  ) => Promise<{ ran: false; refusal: string } | { ran: true; target?: string; from?: VoiceMovePlace }>;
+}>("/src/renderer/src/call/voiceMove.ts");
+const { useShellStore } = await runner.import<{
+  useShellStore: {
+    getInitialState: () => object;
+    setState: (state: object, replace?: boolean) => void;
+  };
+}>("/src/renderer/src/app/store.ts");
+
+/** The window's one store and stand-in home hold one go-to at a time, whichever voice asked. */
+let goTos: Promise<unknown> = Promise.resolve();
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
@@ -480,18 +519,20 @@ function meant(records: readonly Spoken[], words: string): Spoken | undefined {
   return newest && shared(before) > shared(newest) ? before : newest;
 }
 
-const titleWords = (text: string) => new Set(text.toLowerCase().match(/[a-z0-9]{3,}/g) ?? []);
-
 /**
  * The window holding the call and the home's side of its cards, stood in
  * for: the open cards front first, those put aside, each card's draft and
  * what was pressed. A move runs at once, as the window's own command does; a
  * press or a note's button closes its card and the next comes forward, as
- * the stage draws it. It decides nothing about what the voice meant.
+ * the stage draws it. A go-to runs the window's own (`runVoiceMove`) over
+ * these cards, those waiting off the stack and the rows automation cards draw.
+ * It decides nothing about what the voice meant.
  */
 class Desk {
   private open: string[];
   private aside: string[];
+  private readonly waiting: Readonly<Record<string, "merge" | "answer">>;
+  private readonly rows: Readonly<Record<string, readonly string[]>>;
   private at = 0;
   private readonly drafts = new Map<string, CardDraft>();
   private readonly cards = new Map<string, Card>();
@@ -505,6 +546,8 @@ class Desk {
     this.script = script;
     this.open = [...script.stack];
     this.aside = [...(script.aside ?? [])];
+    this.waiting = script.waiting ?? {};
+    this.rows = script.rows ?? {};
   }
 
   get front(): string | undefined {
@@ -512,29 +555,104 @@ class Desk {
   }
 
   card(id: string): Card | undefined {
-    const shown = CARDS[id];
-    if (!shown || (!this.open.includes(id) && !this.aside.includes(id))) return undefined;
-    const made =
-      this.cards.get(id) ??
-      cardSchema.parse({
-        id,
-        title: shown.title,
-        body: shown.body,
-        author: "crewmate",
-        meta: shown.title,
-        priority: 1,
-        status: "ready",
-        createdAt: 1_000 + this.script.stack.indexOf(id),
-        offerId: `offer-${id}`,
-        lifecycleId: `life-${id}`,
-        actions: shown.actions,
-      });
-    this.cards.set(id, made);
+    if (!this.open.includes(id) && !this.aside.includes(id)) return undefined;
+    const made = this.cards.get(id) ?? this.made(id);
+    if (made) this.cards.set(id, made);
     return made;
   }
 
-  /** Runs one of the voice's moves, answering as the window's `inf:call:moved` does. */
-  move(move: string, words: string | undefined): CallMoved {
+  private made(id: string): Card | undefined {
+    const shown = CARDS[id];
+    if (!shown) return undefined;
+    const order = [...this.script.stack, ...(this.script.aside ?? []), ...Object.keys(this.waiting)];
+    return cardSchema.parse({
+      id,
+      title: shown.title,
+      body: shown.body,
+      author: "crewmate",
+      meta: shown.title,
+      priority: 1,
+      status: "ready",
+      createdAt: 1_000 + order.indexOf(id),
+      offerId: `offer-${id}`,
+      lifecycleId: `life-${id}`,
+      actions: shown.actions,
+    });
+  }
+
+  /**
+   * Runs the window's own go-to over the desk's cards, as the window's store
+   * and the home's places would hold them, and moves the desk to match: a card
+   * put aside comes back, and one waiting off the stack stays there and is named.
+   */
+  private async goTo(words: string): Promise<{ moved: CallMoved; found?: string }> {
+    const own = (id: string): OwnCardPlace =>
+      this.aside.includes(id)
+        ? { place: "aside" }
+        : this.waiting[id]
+          ? { place: "waiting", wait: { for: this.waiting[id] } }
+          : { place: "on_stack" };
+    const ids = [...this.open, ...this.aside, ...Object.keys(this.waiting)];
+    const cards = ids.flatMap((id) => {
+      const card = this.card(id) ?? this.made(id);
+      if (!card) return [];
+      const wait = this.waiting[id];
+      return [
+        {
+          ...card,
+          ...(this.aside.includes(id) ? { minimized: true as const } : {}),
+          ...(wait ? { awaiting: wait === "merge" ? ("close-out" as const) : ("answer" as const) } : {}),
+        },
+      ];
+    });
+    const rows = Object.entries(this.rows).flatMap(([holder, held]) =>
+      ids.includes(holder) ? held.flatMap((id) => (this.made(id) ? [{ id, holder }] : [])) : [],
+    );
+    placesNow = {
+      places: [
+        ...ids.map((id) => ({ id, place: own(id) })),
+        ...rows.map(({ id, holder }) => {
+          return { id, place: { place: "inside" as const, holder, holderPlace: own(holder) } };
+        }),
+      ],
+      rows: rows.flatMap(({ id }) => {
+        const row = this.made(id);
+        return row ? [row] : [];
+      }),
+    };
+    useShellStore.setState(useShellStore.getInitialState(), true);
+    useShellStore.setState({ cards, cardIndex: this.at });
+    const run = await runVoiceMove("cards.go-to", words);
+    if (!run.ran) {
+      const waiting = Object.keys(this.waiting).find((id) =>
+        run.refusal.includes(`"${CARDS[id]?.title}"`),
+      );
+      return { moved: { ran: false, refusal: run.refusal }, ...(waiting ? { found: waiting } : {}) };
+    }
+    const target = run.target;
+    if (target && this.aside.includes(target)) this.bringBack([target]);
+    if (target && this.open.includes(target)) this.at = this.open.indexOf(target);
+    return {
+      moved: { ran: true, cardId: this.front ?? null, ...(run.from ? { from: run.from } : {}) },
+      ...(target ? { found: target } : {}),
+    };
+  }
+
+  /**
+   * Runs one of the voice's moves, answering as the window's `inf:call:moved`
+   * does, with the card a move that brings one forward found.
+   */
+  async move(move: string, words: string | undefined): Promise<{ moved: CallMoved; found?: string }> {
+    if (move === "cards.go-to") {
+      const run = goTos.then(() => this.goTo(words ?? ""));
+      goTos = run.catch(() => undefined);
+      return run;
+    }
+    const moved = this.step(move);
+    return { moved, ...(moved.ran && moved.cardId ? { found: moved.cardId } : {}) };
+  }
+
+  private step(move: string): CallMoved {
     const ran = (from?: "aside"): CallMoved => ({
       ran: true,
       cardId: this.front ?? null,
@@ -549,20 +667,6 @@ class Desk {
       if (this.at === 0) return { ran: false, refusal: "This is the first card" };
       this.at -= 1;
       return ran();
-    }
-    if (move === "cards.go-to") {
-      if (!words?.trim()) return { ran: false, refusal: VOICE_MOVE_REFUSALS.sayWhichCard };
-      const said = titleWords(words);
-      const shared = (id: string) =>
-        [...titleWords(CARDS[id]?.title ?? "")].filter((word) => said.has(word)).length;
-      const best = [...this.open, ...this.aside]
-        .filter((id) => shared(id) > 0)
-        .toSorted((a, b) => shared(b) - shared(a))[0];
-      if (!best) return { ran: false, refusal: VOICE_MOVE_REFUSALS.noTitleMatches(words) };
-      const fromAside = this.aside.includes(best);
-      if (fromAside) this.bringBack([best]);
-      this.at = this.open.indexOf(best);
-      return ran(fromAside ? "aside" : undefined);
     }
     if (move === "cards.minimize") {
       const front = this.front;
@@ -581,12 +685,14 @@ class Desk {
     return ran();
   }
 
-  /** The cards put aside come back in the stack's own order, the card in front staying in front. */
+  /** The cards put aside come back in the call's own order, the stack's then those first put aside, the card in front staying in front. */
   private bringBack(ids: readonly string[]): void {
     const front = this.front;
     const back = new Set(ids);
     this.aside = this.aside.filter((id) => !back.has(id));
-    this.open = this.script.stack.filter((id) => this.open.includes(id) || back.has(id));
+    this.open = [...this.script.stack, ...(this.script.aside ?? [])].filter(
+      (id) => this.open.includes(id) || back.has(id),
+    );
     this.at = front ? this.open.indexOf(front) : 0;
   }
 
@@ -795,12 +901,15 @@ async function holdCall(
       held: true,
       hear: (live) => {
         if (live.kind === "move") {
-          const moved = desk.move(live.move, live.card);
           const press = presses.get(live.moveId);
-          setTimeout(() => {
-            if (press) press.landed = desk.front;
+          void desk.move(live.move, live.card).then(({ moved, found }) => {
+            if (press) {
+              press.landed = desk.front;
+              if (live.card !== undefined) press.words = live.card;
+              if (found !== undefined) press.found = found;
+            }
             service.moved(live.callId, live.moveId, moved);
-          }, 0);
+          });
           return;
         }
         if (live.kind === "armed") {
@@ -857,6 +966,7 @@ async function holdCall(
         ...(request.rest ? { rest: request.rest } : {}),
         route: routeFor(voice, request),
         ...(request.press && routeFor(voice, request) === "press" ? { press: request.press } : {}),
+        ...(request.lookup ? { lookup: request.lookup } : {}),
         recalls: request.recalls,
         saidAgain: request.saidAgain,
         spokenAt: 0,
@@ -939,6 +1049,13 @@ async function replay(name: string): Promise<void> {
   write("protocol.log", `${log.lines.join("\n")}\n`);
   console.log(`${name}: test call ${JSON.stringify(testCall)}, ${records.length} requests held`);
   if (args["test-call"]) return;
+  const found = scored.lookups;
+  if (found.asks > 0) {
+    const share = (value: number | undefined) => value?.toFixed(2) ?? "none";
+    console.log(
+      `${name}: card lookups ${found.asks}, precision ${share(found.precision)}, recall ${share(found.recall)}, F1 ${share(found.f1)}, accuracy ${share(found.accuracy)}, wrong cards ${found.wrongCards}`,
+    );
+  }
   // A voice listed for calls must pass: every call held, and the score's bar met.
   const failed = [...problems, ...scored.failed];
   console.log(`${name}: ${failed.length === 0 ? "passes" : `does not pass: ${failed.join("; ")}`}`);

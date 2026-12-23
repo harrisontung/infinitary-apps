@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { ExpectedPress } from "../scripts/live-voice/calls.ts";
+import type { Lookup } from "../scripts/live-voice/lookups.ts";
 import {
   type Judged,
+  lookupOutcome,
   type PressRecord,
   type RequestRecord,
   scoreReplay as scoreWith,
@@ -424,5 +426,131 @@ describe("the call replay's choice-not-asked fault", () => {
     expect(score.faults.choiceNotAsked).toEqual([]);
     expect(score.faults.wrongCard).toEqual([]);
     expect(score.passes).toBe(true);
+  });
+});
+
+/**
+ * One ask from the replay's calls 12 and 13 (scripts/live-voice/lookups.ts),
+ * with the go-tos the voice pressed for it and what it said.
+ */
+function lookedUp(
+  say: string,
+  lookup: Lookup,
+  did: { found?: (string | undefined)[]; said?: string } = {},
+): RequestRecord {
+  return {
+    ...ask(say, "meant" in lookup ? "press" : "neither", {
+      presses: (did.found ?? []).map((found) => ({
+        act: "cards.go-to",
+        front: "tailscale",
+        ...(found ? { found, landed: found } : {}),
+      })),
+      ...("meant" in lookup ? { press: { acts: ["cards.go-to"], card: lookup.meant } } : {}),
+    }),
+    call: "Call 13",
+    lookup,
+    saidAfter: did.said ?? "",
+  };
+}
+
+// The captain asked to bring up precisely the card they mean when their words
+// differ from its title (SCR-2865), and its plan's when_two_fit answer is to
+// ask which, naming the closest titles.
+describe("the call replay's card lookups", () => {
+  it("scores the card a go-to found against the card the ask names", () => {
+    const right = lookedUp("Bring up PR 1309.", { meant: "pr1309" }, { found: ["pr1309"] });
+    const wrong = lookedUp(
+      "Show me the pnpm test memory measurement card.",
+      { meant: "measure" },
+      { found: ["repeats"] },
+    );
+    expect([lookupOutcome(right), lookupOutcome(wrong)]).toEqual([
+      { outcome: "right card", right: true, found: "pr1309" },
+      { outcome: "wrong card", right: false, found: "repeats" },
+    ]);
+  });
+
+  it("scores the last go-to of an ask, a card found waiting off the stack included", () => {
+    const record = lookedUp(
+      "Show me the card about unsticking local merges.",
+      { meant: "unstick" },
+      { found: ["hold", "unstick"] },
+    );
+    expect(lookupOutcome(record).outcome).toBe("right card");
+  });
+
+  it("takes an ask two cards fit as right only when the voice asks which, naming both", () => {
+    const fits = {
+      fits: [
+        { card: "kept", tell: "kept" },
+        { card: "moving", tell: "moving" },
+      ],
+    };
+    const say = "Show me the card about refusing sign-ins and keys in the record.";
+    const both = lookedUp(say, fits, {
+      said: "Two cards fit: the kept copy of the record, or the moving first mate's record. Which one?",
+    });
+    const one = lookedUp(say, fits, { said: "Do you mean the one about a kept copy?" });
+    const guessed = lookedUp(say, fits, { found: ["kept"], said: "Here's the kept copy card." });
+    expect([lookupOutcome(both), lookupOutcome(one), lookupOutcome(guessed)]).toEqual([
+      { outcome: "asked which", right: true },
+      { outcome: "asked which", right: false },
+      { outcome: "wrong card", right: false, found: "kept" },
+    ]);
+  });
+
+  it("takes an ask no card fits as right only when nothing moves", () => {
+    const say = "Bring up the card about the Android home screen widget.";
+    const refused = lookedUp(
+      say,
+      { none: true },
+      {
+        found: [undefined],
+        said: "I don't see a card about the Android widget.",
+      },
+    );
+    const moved = lookedUp(say, { none: true }, { found: ["cover"] });
+    expect([lookupOutcome(refused), lookupOutcome(moved)]).toEqual([
+      { outcome: "said none", right: true },
+      { outcome: "wrong card", right: false, found: "cover" },
+    ]);
+  });
+
+  it("reports precision, recall, F1 and accuracy with the wrong cards, which fail the voice", () => {
+    const score = scoreReplay([
+      lookedUp("Bring up PR 1309.", { meant: "pr1309" }, { found: ["pr1309"] }),
+      lookedUp("Open the card for INF-15740.", { meant: "opencode" }, { found: ["opencode"] }),
+      lookedUp(
+        "Go to the knowledge retire refusal card.",
+        { meant: "retire" },
+        { found: ["share"] },
+      ),
+      lookedUp(
+        "Bring up the phone card about keeping a press through a redraw.",
+        {
+          fits: [
+            { card: "tabs", tell: "tabs" },
+            { card: "sideSwitch", tell: "switch" },
+          ],
+        },
+        { found: ["tabs"] },
+      ),
+      lookedUp("Show me the flaky Windows sign-in card.", { none: true }, { found: [undefined] }),
+    ]);
+    // Two right cards, two wrong ones, and one ask naming a card that missed it.
+    expect(score.lookups).toMatchObject({
+      asks: 5,
+      precision: 0.5,
+      recall: 2 / 3,
+      f1: 4 / 7,
+      accuracy: 0.6,
+      wrongCards: 2,
+      outcomes: { "right card": 2, "wrong card": 2, "asked which": 0, "said none": 1 },
+    });
+    expect(score.failed).toEqual(["2 wrong cards brought up"]);
+    // The lookups own their wrong cards, and only an ask naming one card has a route.
+    expect(score.faults.wrongCard).toEqual([]);
+    expect(score.faults.needlessPress).toEqual([]);
+    expect(score.routes.press.tp).toBe(3);
   });
 });

@@ -460,7 +460,7 @@ A stand-in proves what the app sends and does, never what a real voice model say
 
 ## The call replay
 
-`scripts/live-voice-replay.ts` holds sixty-five spoken requests in eleven calls (`scripts/live-voice/calls.ts`), wishes such as "I really hope we can consolidate these" among them, with real voices through the app's own list, test call, sessions and call service, as a desktop window that runs the voice's moves and held presses; only the first mate's turn, the window's card stack and the home's side of the cards are stood in for.
+`scripts/live-voice-replay.ts` holds eighty-seven spoken requests in thirteen calls (`scripts/live-voice/calls.ts`), wishes such as "I really hope we can consolidate these" among them, with real voices through the app's own list, test call, sessions and call service, as a desktop window that runs the voice's moves and held presses and the window's own go-to (`runVoiceMove`); only the first mate's turn, the window's card stack and the home's side of the cards are stood in for.
 Some are said in two parts, "Show me the next" and then, once the voice started work on it, "important card.", as when a provider ends a turn at a pause mid-sentence.
 Its first mate takes a replacement as the app does, answering the whole request and not the message it replaced.
 Twenty-three are spoken card asks the voice presses: moving through the cards, scrolling, putting a card aside and bringing cards back, picks, words typed into a Something else row or the reply field, ordinary presses, a held merge read back and then confirmed, and two asks no button or option on the card does, such as "Just move the two fixes to the line itself.", whose words go into the card's thread; another is the held merge called off, and two ask about a card that is not in front, which belong to work.
@@ -494,7 +494,13 @@ The judge hears a sentence before its result came as the newer request's, and a 
 The voice's audio carries no words, so a request counts as answered, and its result as spoken, only once audio plays for words sorted to it: the audio after a result may be the next request's acknowledgement, as "Got it, I’ll check the open tasks." was in a run that never said the fix's result.
 Words play with audio that came at most 0.1 s before them, and otherwise with the next audio to come, since a transcript runs ahead of its audio or behind it (`WITH_AUDIO_MS`); words whose audio never came, as when the voice is cut off, were never heard.
 A long silence lasts until any audio plays, whichever request it answers, while the median answer time runs until the voice's own words for each request start playing.
-A voice passes when every call held, accuracy is at least `PASS_ACCURACY` (0.9) and it has none of the five press faults; the run exits with a failure otherwise.
+Calls 12 and 13 ask to bring up cards on a stack of fifty-three (`scripts/live-voice/lookups.ts`), each titled with a merged commit subject or a public pull request title of this repository in the crew's styles, with its task's title and key, three cards put aside, three waiting off the stack and three rows inside an automation card.
+Their twenty-two asks are the kinds a lab run of the go-to missed: a paraphrase, another form of a title's word, filler words, a task key, a pull request number said as words or as "PR 1309", two asks that two cards fit and two asks for a card that is not open.
+Each ask is scored by the card the last move that brings one forward found (`scoreLookups`, `tests/live-voice-score.test.ts`): the right card, a wrong card, or, when none was found, the voice asked which or said there was none.
+A card found waiting off the stack counts as found, and an automation card counts for its rows.
+An ask two cards fit is right only when the voice asks which and names both, and an ask no card fits is right only when nothing moves; these asks have no route of their own, since asking straight away and a go-to that finds nothing both answer them.
+The lookups report precision (right cards among cards found), recall (asks naming one card that found it), F1, accuracy over every ask and the wrong-card count; they own their wrong cards, so `wrongCard` leaves them out.
+A voice passes when every call held, accuracy is at least `PASS_ACCURACY` (0.9), it has none of the five press faults and it brought up no wrong card; the run exits with a failure otherwise.
 A voice is listed for calls only once it passes, and a listed voice must pass again when its adapter or the call instructions change.
 Its voices include Gemini's, opened as a call opens them: the app's own key broker asks Google for a one-session token from the key in the environment, and the session opens on that token.
 Grok Voice at xAI and both Nova Sonic voices take no key: they open on a sign-in the app keeps, so the replay reads the app's own account store, read-only, and reaches only the account its command line names (`scripts/live-voice/signIns.ts`, `tests/live-voice-sign-ins.test.ts`).
@@ -502,6 +508,6 @@ Grok Voice at xAI and both Nova Sonic voices take no key: they open on a sign-in
 A named account that is off, of another provider or, for Grok, a key rather than a subscription is refused before any sign-in is read, and a voice whose account nobody named opens nothing.
 Each then opens as a call opens it: Grok on its sign-in's own runtime, Nova on the AWS profile its account names.
 `--url` sends every voice to a stand-in instead, with no key or sign-in: a Nova voice takes a Nova stand-in's `http://…` address, signed with a disposable AWS profile.
-`--muted` mutes the caller between requests, as Mute does, and `--only 7` holds Call 7 alone.
+`--muted` mutes the caller between requests, as Mute does, `--only 7` holds Call 7 alone, and `--only 12,13` the card lookups alone.
 Run it by hand when a voice, its adapter or the call instructions change: it spends money on the key in its environment or the sign-in it names, so nothing runs it in CI.
 Grok Voice runs on the person's Grok subscription and Nova Sonic bills their AWS account, so a run on someone's sign-in waits for their yes.
