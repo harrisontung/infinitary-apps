@@ -142,8 +142,10 @@ async function stillPlain(handle: FileHandle, dir: string, segments: readonly st
 }
 
 /**
- * Opens a plain file a walk of `dir` found, to read; undefined when a link,
- * or nothing, stands at its path or a folder above it now.
+ * Opens a plain file a walk of `dir` found, to read; undefined when a link
+ * stands at its path or a folder above it now. Any other failure to open,
+ * such as a file this account cannot read, throws, so the copy that asked is
+ * refused and asked again rather than going home short of that file.
  */
 export async function openFound(dir: string, name: string): Promise<FileHandle | undefined> {
   const segments = segmentsOf(name);
@@ -151,8 +153,10 @@ export async function openFound(dir: string, name: string): Promise<FileHandle |
   let handle: FileHandle;
   try {
     handle = await open(join(dir, ...segments), constants.O_RDONLY | NO_FOLLOW);
-  } catch {
-    return undefined;
+  } catch (error) {
+    // O_NOFOLLOW's answer for a link at the name itself.
+    if ((error as NodeJS.ErrnoException).code === "ELOOP") return undefined;
+    throw error;
   }
   if (await stillPlain(handle, dir, segments).catch(() => false)) return handle;
   await handle.close();
