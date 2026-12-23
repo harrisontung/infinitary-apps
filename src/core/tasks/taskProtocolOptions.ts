@@ -164,6 +164,12 @@ export type TaskProtocolOptions = {
    * turn (`setImmediate` by default) and answers how to call it off.
    */
   nextTurn?: (run: () => void) => () => void;
+  /**
+   * Sends a board a push built on a later turn of the main thread, one
+   * past the next due timers (a timer by default), and answers how to call
+   * it off (`TaskProtocol.push`).
+   */
+  sendTurn?: (run: () => void) => () => void;
   /** How many rows a board from nothing reads or views on one turn (`BOARD_PAGE_ROWS` by default). */
   boardPage?: number;
 };

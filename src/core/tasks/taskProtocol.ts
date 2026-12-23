@@ -95,6 +95,8 @@ export { withMoves } from "./taskView";
  * exactly as a written one does and applying it reproduces the fresh
  * snapshot by construction (`taskProtocol.push.test.ts`). The first push after
  * a purge, and the first push ever, are snapshots: a delta needs a base.
+ * A push builds its board on one turn of the main thread and writes and
+ * sends it on a later one (`push`).
  *
  * Its parts live beside it: what the host hands it (`taskProtocolOptions.ts`),
  * a row's view, the graph it reads and the project index (`taskView.ts`),
@@ -156,6 +158,18 @@ function onNextTurn(run: () => void): () => void {
   return () => clearImmediate(handle);
 }
 
+/**
+ * A timer, not an immediate: an immediate set from the push's own timer
+ * runs before that turn ends, between the same two of the freeze
+ * recorder's heartbeats (`docs/freeze-recorder.md`, "How it notices a
+ * freeze"), and a build that took longer than a beat leaves the next
+ * heartbeat due before this timer.
+ */
+function onTimerTurn(run: () => void): () => void {
+  const handle = setTimeout(run, 0);
+  return () => clearTimeout(handle);
+}
+
 /** The tasks whose cards are minimized: the board shows them however old. */
 function minimizedOf(cards: readonly Card[]): Set<string> {
   const minimized = new Set<string>();
@@ -173,8 +187,10 @@ export class TaskProtocol {
   private readonly detach: () => void;
   /** The board as last pushed: the base a delta applies to. */
   private lastPushed: TaskBoard | undefined;
-  /** Rows vanished since the last push: the next push is a snapshot. */
+  /** Rows vanished since the last push was built: the next push is a snapshot. */
   private rebase = false;
+  /** A push's board built and waiting for its turn to be sent (`push`). */
+  private sending: { send: () => void; cancel: () => void } | undefined;
   private disposed = false;
   /** Each live row's live facts as the last presentation pass read them (`factsKey`): a move counts the crew again. */
   private readonly postures = new Map<string, string>();
@@ -209,6 +225,7 @@ export class TaskProtocol {
    */
   private warming: Warming | undefined;
   private readonly nextTurn: (run: () => void) => () => void;
+  private readonly sendTurn: (run: () => void) => () => void;
   /** What the row cache reads from this protocol (`boardCache.ts`). */
   private readonly reads: BoardReads;
 
@@ -216,6 +233,7 @@ export class TaskProtocol {
     this.now = options.now ?? (() => Date.now());
     this.coalesceMs = options.coalesceMs ?? BOARD_PUSH_COALESCE_MS;
     this.nextTurn = options.nextTurn ?? onNextTurn;
+    this.sendTurn = options.sendTurn ?? onTimerTurn;
     this.reads = {
       options,
       touched: this.touched,
@@ -350,6 +368,8 @@ export class TaskProtocol {
     this.disposed = true;
     this.detach();
     this.stopWarming();
+    this.sending?.cancel();
+    this.sending = undefined;
     if (this.pushTimer) {
       clearTimeout(this.pushTimer);
       this.pushTimer = undefined;
@@ -715,6 +735,14 @@ export class TaskProtocol {
     }, this.coalesceMs);
   }
 
+  /**
+   * Build the board now and send it on a turn of its own (`sendTurn`). On a
+   * record the captain's size, building the start's first push and writing
+   * it whole for the connection's journal held the main thread about 180 ms
+   * on one turn on hosted Linux, about 70 ms of it the build (INF-16804). A
+   * push that comes while a built board waits sends that one first, so each
+   * delta applies to the board before it.
+   */
   private push(): void {
     // A board from nothing pushes when its last part is in.
     if (this.warming) {
@@ -725,18 +753,39 @@ export class TaskProtocol {
       this.warm(true);
       return;
     }
+    this.sendBuilt();
     this.options.beforePush?.();
     const board = this.board();
-    const base = this.lastPushed;
-    // What changed, at any size (`taskBoardDeltaSchema`); rows that vanished
-    // push the board whole again.
-    if (base && !this.rebase) {
-      this.options.emit("inf:tasks:delta", diffTaskBoards(base, board));
-    } else {
-      this.options.emit("inf:tasks", board);
-    }
-    this.lastPushed = board;
+    // Rows that vanish after this build leave the next push whole as well.
+    const whole = this.rebase;
     this.rebase = false;
+    const send = () => {
+      this.sending = undefined;
+      const base = this.lastPushed;
+      // What changed, at any size (`taskBoardDeltaSchema`); rows that vanished
+      // push the board whole again.
+      if (base && !whole) {
+        this.options.emit("inf:tasks:delta", diffTaskBoards(base, board));
+      } else {
+        this.options.emit("inf:tasks", board);
+      }
+      this.lastPushed = board;
+    };
+    const sending = { send, cancel: () => {} };
+    this.sending = sending;
+    sending.cancel = this.sendTurn(() => {
+      if (this.sending !== sending) return;
+      if (this.options.step) this.options.step("board-send", send);
+      else send();
+    });
+  }
+
+  /** The board a push built and has not sent yet, sent now. */
+  private sendBuilt(): void {
+    const sending = this.sending;
+    if (!sending) return;
+    sending.cancel();
+    sending.send();
   }
 
   // ---- the row cache (INF-2078; boardCache.ts) ----------------------------

@@ -511,6 +511,90 @@ describe("the delta carrier (task-system P5)", () => {
       closedReason: "failed",
     });
   });
+
+  // INF-16804: on a record the captain's size, the start's first push built
+  // its board and wrote it whole for the connection on one turn of the main
+  // thread, about 180 ms of processor time on hosted Linux.
+  describe("a push sent on a turn after its build", () => {
+    /** A fixture whose built boards wait for the test to send them. */
+    const sentByHand = () => {
+      const sends: (() => void)[] = [];
+      const f = taskProtocolFixture({
+        sendTurn: (run) => {
+          sends.push(run);
+          return () => {
+            const at = sends.indexOf(run);
+            if (at >= 0) sends.splice(at, 1);
+          };
+        },
+      });
+      const sendAll = () => {
+        for (let run = sends.shift(); run; run = sends.shift()) run();
+      };
+      return { ...f, sends, sendAll };
+    };
+
+    it("sends nothing on the turn it builds the board, and the board it built on the next", async () => {
+      const f = sentByHand();
+      f.tasks.create({ id: "notes", title: "Draft the notes", prompt: "Draft them", repoId: "r1" });
+      await f.settle();
+      expect(f.carried()).toEqual([]);
+      expect(f.sends).toHaveLength(1);
+      f.sendAll();
+      expect(f.boards()).toEqual([f.fresh()]);
+      f.protocol.dispose();
+      f.db.close();
+    });
+
+    it("sends a built board still waiting before the next push's, so each delta applies", async () => {
+      const f = sentByHand();
+      f.tasks.create({ id: "notes", title: "Draft the notes", prompt: "Draft them", repoId: "r1" });
+      await f.settle();
+      f.tasks.create({ id: "changes", title: "List the changes", prompt: "List them", repoId: "r1" });
+      await f.settle();
+      expect(f.carried().map((push) => push.channel)).toEqual(["inf:tasks"]);
+      expect(f.sends).toHaveLength(1);
+      f.sendAll();
+      expect(f.carried().map((push) => push.channel)).toEqual(["inf:tasks", "inf:tasks:delta"]);
+      const client = followed(f.carried());
+      expect(client.gaps).toBe(0);
+      expect(client.board).toEqual(f.fresh());
+      f.protocol.dispose();
+      f.db.close();
+    });
+
+    // #356's rebase: rows that vanished push the board whole again.
+    it("sends the board whole after rows vanish while a built board waits", async () => {
+      const f = sentByHand();
+      f.tasks.create({ id: "notes", title: "Draft the notes", prompt: "Draft them", repoId: "r1" });
+      await f.settle();
+      f.sendAll();
+      f.tasks.create({ id: "changes", title: "List the changes", prompt: "List them", repoId: "r1" });
+      await f.settle();
+      f.tasks.archive.purge();
+      await f.settle();
+      f.sendAll();
+      expect(f.carried().map((push) => push.channel)).toEqual([
+        "inf:tasks",
+        "inf:tasks:delta",
+        "inf:tasks",
+      ]);
+      expect(f.boards().at(-1)?.tasks).toEqual([]);
+      expect(followed(f.carried()).board).toEqual(f.fresh());
+      f.protocol.dispose();
+      f.db.close();
+    });
+
+    it("sends no built board once disposed", async () => {
+      const f = sentByHand();
+      f.tasks.create({ id: "notes", title: "Draft the notes", prompt: "Draft them", repoId: "r1" });
+      await f.settle();
+      f.protocol.dispose();
+      expect(f.sends).toEqual([]);
+      expect(f.carried()).toEqual([]);
+      f.db.close();
+    });
+  });
 });
 
 // INF-3453: the first board push read and viewed every row the board shows
