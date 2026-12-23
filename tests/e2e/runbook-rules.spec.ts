@@ -39,13 +39,21 @@ test("a runbook's rule comes with its switch, stays paused across a restart and 
     await expect(at.page.locator("[data-automation-brought]")).toHaveText(
       m.settingsAutomationBroughtNote({ runbook: "Heartbeat" }),
     );
-    await expect(row).toContainText(m.settingsAutomationComesWith({ runbook: "Heartbeat" }));
+    const comesWith = m.settingsAutomationComesWith({ runbook: "Heartbeat" });
+    await expect(row.getByRole("button")).toHaveAccessibleName(`Heartbeat, ${comesWith}`);
     const evidence =
       test.info().repeatEachIndex === 0 ? process.env.INFINITARY_TASK_EVIDENCE_DIR : undefined;
     if (evidence) {
-      const tab = at.page.getByRole("tabpanel");
+      const tab = at.page.locator('[data-settings-section="automation"]');
+      // The row says which runbook it comes with while the pointer rests on it.
+      const rest = async () => {
+        await at.page.mouse.move(0, 0);
+        await row.getByRole("button").hover();
+        await expect(at.page.locator("[data-icon-label]")).toContainText(comesWith);
+      };
+      await rest();
       await regionShot(tab, join(evidence, "automation-heartbeat-after.png"));
-      await heroShot(at.app, at.page, { region: tab, name: "runbook-rules" });
+      await heroShot(at.app, at.page, { region: tab, name: "runbook-rules", ready: rest });
     }
     const rules = await at.page.evaluate(() => window.infinitary.automation.list());
     const heartbeat = rules.rules.find((rule) => rule.id === "heartbeat");
