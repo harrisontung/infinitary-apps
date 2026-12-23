@@ -53,6 +53,11 @@ struct MessageComposer: View {
         session.offersCall && !session.call.on && !loading && photos.isEmpty && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    /// At rest beside the pill with nothing to send, Send would only take the short placeholder's room.
+    private var restsEmpty: Bool {
+        besideRest && !loading && photos.isEmpty && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     private func dial() { session.call.dial(card: messageContext.cardInFront) }
 
     private struct TurnReading: Equatable {
@@ -150,7 +155,7 @@ struct MessageComposer: View {
                         .tabReachesPhotos(photos, $look) { focused = false }
                     if callInSendsPlace {
                         PhoneCallButton(press: dial).hidesKeyboardBefore(focused && messageContext.keyboardUp, diameter: 32, height: 48)
-                    } else {
+                    } else if !restsEmpty {
                     Button { send() } label: {
                         Image(systemName: "arrow.up").font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(PhoneTheme.onAccent)

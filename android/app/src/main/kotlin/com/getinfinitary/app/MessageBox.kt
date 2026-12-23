@@ -402,6 +402,10 @@ fun MessageBox(
             val firstLine = with(LocalDensity.current) { PhoneFonts.body.lineHeight.roundToPx() }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val middle = if (onTop) Modifier.alignBy { it.measuredHeight / 2 } else Modifier
+                // At rest beside the pill with nothing to send, Send and the field's own end gap would only take the short
+                // hint's room, which beside a pill reading "1 new" on a 412 dp phone then held only "Ask fir…"; the capsule's
+                // 8 dp still keeps the words off its edge.
+                val restsEmpty = besideRest && text.isBlank() && photos.isEmpty() && !loading
                 if (canChange && !besideRest) {
                     IconButton(
                         onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
@@ -411,7 +415,8 @@ fun MessageBox(
                     ) { Icon(PhoneIcons.image, contentDescription = null, tint = palette.secondary, modifier = Modifier.size(20.dp)) }
                 }
                 Box(
-                    Modifier.weight(1f).then(if (onTop) Modifier.alignBy { firstLine / 2 } else Modifier).padding(horizontal = PhoneTheme.space2),
+                    Modifier.weight(1f).then(if (onTop) Modifier.alignBy { firstLine / 2 } else Modifier)
+                        .padding(start = PhoneTheme.space2, end = if (restsEmpty) 0.dp else PhoneTheme.space2),
                     contentAlignment = if (onTop) Alignment.TopStart else Alignment.CenterStart,
                 ) {
                     if (text.isEmpty()) Text(
@@ -442,7 +447,7 @@ fun MessageBox(
                 // Send's circle is drawn 48 dp wide, Material's minimum touch size, 4 dp past each side of its 40 dp box, so 12 dp
                 // of room beside this circle leaves 8 dp between the two circles.
                 if (hides) Box(middle) { HideKeyboardButton(circle = 40.dp, width = 40.dp + PhoneTheme.space3 * 2, height = 40.dp) }
-                if (callInSendsPlace) Box(middle) { PhoneCallButton(call) } else IconButton(
+                if (callInSendsPlace) Box(middle) { PhoneCallButton(call) } else if (!restsEmpty) IconButton(
                     onClick = ::send, enabled = canSend,
                     modifier = middle.size(40.dp).background(if (canSend) palette.accent else palette.raised, CircleShape)
                         .testTag("send-button").semantics { contentDescription = PhoneMessages.`phoneCommonSend`() },

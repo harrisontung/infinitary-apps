@@ -46,6 +46,8 @@ class PhoneBesideRowScreensTest : PhoneScreenFixture() {
         val card = (0 until scrollers.fetchSemanticsNodes().size).map { scrollers[it].getBoundsInRoot() }.minBy { it.left.value }
         assertTrue("The card's words end above the box: $card, $box", card.bottom.value <= box.top.value + 0.5f)
         compose.onNodeWithText(PhoneMessages.`phoneComposerAskPlaceholder`()).assertIsDisplayed()
+        // The after picture of the first build drew "Ask fir…" here, beside a pill reading "1 new".
+        assertFalse("The box reads its hint whole", cut(PhoneMessages.`phoneComposerAskPlaceholder`()))
         assertFalse("At rest the box offers no Photos", showing("photos-button"))
         picture("home-beside-row")
     }

@@ -363,6 +363,7 @@ Hiding takes `--dur-med` and showing `--dur-quick` (`PhoneTheme.surfaceMillis`, 
 Nothing hides for an overflow under 120 dp, or while TalkBack or another accessibility tool (Switch Access, Voice Access) is on, a live call is on (its row and chip say so, `docs/live-voice.md`), Undo or its not-sent words show, the swipe's reason pill shows or its menu is open; while the reach line shows only the bottom row steps aside, and while the pill is away the card's bar shows the count.
 TalkBack and the other tools still get the rest row, the pill beside the short box.
 Where the pill would leave the box under 104 dp, as on a 320 dp phone with "N new", the pager stays under the card above a whole-width box (`BOX_LEAST`).
+At rest with nothing typed the box draws no Send and the field no gap after its words, so the short hint reads whole beside a pill with "N new" on a 412 dp phone; on narrower phones, or beside Call, the hint ends in an ellipsis and the row keeps the reading room.
 During a call the box keeps 200 dp, room for End, the time, the call's words and Mute (`CALL_BOX_LEAST`).
 A turn of the phone moves no words, and a wide window, an open foldable, the stylus's box at the top and a maximized card keep the layout above; Panels' column steps the top bar aside by the same rule, and Tasks and Activity keep it.
 On a phone on its side the message box draws no rounds, as an iPhone on its side shows none, so the card keeps the little height there is.
