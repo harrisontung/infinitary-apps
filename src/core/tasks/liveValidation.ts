@@ -2,6 +2,7 @@ import type { CaptainAllowance } from "@shared/captainAllowances";
 import { STANDING_WORDS_FROM } from "@shared/holds";
 import {
   acceptedGap,
+  carriedWrite,
   changedShownCheck,
   checkApproval,
   checkValidationRun,
@@ -24,6 +25,7 @@ import {
   type ValidationReview,
   type ValidationRun,
   type ValidationScenario,
+  validationEffectActsAt,
   validationRevision,
   validationScenarioSchema,
   validationStateRevision,
@@ -403,6 +405,30 @@ export function recordValidation(
         fail(
           "An earlier identical write has an unknown outcome; reconcile it before asking again.",
         );
+      if (carriedWrite(request)) {
+        // INF-16179: the same write asked again would only put up another card.
+        // A request that would start on a yes whose snapshot went stale, such
+        // as a direction's newer revision, cannot start; asking again takes
+        // the current snapshot and needs no card.
+        const covering = state.permissions.findLast(
+          (other) =>
+            carriedWrite(other.request) &&
+            (other.state === "approved" ||
+              (other.state === "requested" &&
+                (other.request.allowance === undefined ||
+                  other.decision !== undefined ||
+                  currentAllowance(other) !== undefined))) &&
+            sameScenario(other.scenario, scenario) &&
+            sameWriteRequest(other.request, request),
+        );
+        if (covering)
+          // i18n-exempt: served only to the crewmate as its report tool's refusal
+          fail(
+            covering.state === "approved"
+              ? `The captain already approved ${covering.request.id}, this same write for this same scenario, and that yes carries to every later version while its request and scenario are unchanged. Send it with validationEffect ${covering.request.id} once a review of this version clears the code and names ${covering.request.id}; ask for no new request or card.`
+              : `${covering.request.id} already asks about this same write for this same scenario, and its clearance and the captain's answer carry to every later version while its request and scenario are unchanged. Keep asking with ${covering.request.id}, binding its card again if none still offers it; record a new request only for a changed write.`,
+          );
+      }
       const source = request.kind !== "gap" ? request.allowance : undefined;
       const yes =
         source === undefined
@@ -485,10 +511,20 @@ export function recordValidation(
       if (
         !permission ||
         permission.state !== "requested" ||
-        (permission.request.kind !== "gap" && permission.request.head !== context.head) ||
+        (permission.request.kind !== "gap" &&
+          !carriedWrite(permission.request) &&
+          permission.request.head !== context.head) ||
         !context.decision
       )
         fail("Bind an open decision to a current unanswered request.");
+      if (carriedWrite(permission.request)) {
+        const scenario = state.scenarios.find((item) => item.id === permission.request.scenario);
+        if (!scenario || !sameScenario(permission.scenario, scenario))
+          // i18n-exempt: served only to the crewmate as its card tool's refusal
+          fail(
+            `The scenario ${permission.request.scenario} changed since ${permission.request.id} was asked; record a new request for the scenario as it reads now.`,
+          );
+      }
       // INF-1824: gaps of one version share one checklist card; any other
       // request keeps its own decision.
       const shared = state.permissions.filter(
@@ -556,9 +592,10 @@ export function recordValidation(
           permission.state === "requested" && !permission.decision
             ? permission.request.allowance
             : undefined;
+        const carried = carriedWrite(permission.request);
         if (
           (permission.state !== "approved" && named === undefined) ||
-          permission.request.head !== context.head
+          (!carried && permission.request.head !== context.head)
         )
           fail(
             "Only the current version's approved action may start, once. Reconcile unknown outcomes instead of repeating them.",
@@ -567,16 +604,29 @@ export function recordValidation(
           fail(
             "An earlier identical write has an unknown outcome; reconcile it instead of repeating it.",
           );
+        const scenario = state.scenarios.find((item) => item.id === permission.request.scenario);
+        if (carried && (!scenario || !sameScenario(permission.scenario, scenario)))
+          // i18n-exempt: served only to the crewmate as its report tool's refusal
+          fail("The scenario changed; ask again.");
         if (
           (named !== undefined || !permission.request.preChange) &&
           !validationEffectClearance(state, context.head, permission.request)
         )
           fail(
-            `The reviewer must clear this exact action ${permission.request.id} ("${permission.request.action}") at version ${context.head} before it starts. Without coverage, record a new request without the allowance for review and a card.`,
+            carried
+              ? // i18n-exempt: served only to the crewmate as its report tool's refusal
+                `The reviewer must clear this exact action ${permission.request.id} ("${permission.request.action}") before it starts: the newest review must clear the code and name it. Hand this version to review and ask for no new request or card; only when the reviewer left it out because its allowance does not cover it, record a new request without the allowance for review and a card.`
+              : `The reviewer must clear this exact action ${permission.request.id} ("${permission.request.action}") at version ${context.head} before it starts. Without coverage, record a new request without the allowance for review and a card.`,
           );
-        const scenario = state.scenarios.find((item) => item.id === permission.request.scenario);
+        if (carried && !codeReviewAt(state, context.head))
+          // i18n-exempt: served only to the crewmate as its report tool's refusal
+          fail(
+            `The reviewer must clear the code at the current version ${context.head} before ${permission.request.id} starts there. Its clearance and the captain's yes carry to this version while its request and scenario are unchanged, so ask for no new request or card: hand this version to review and send the write once the code is cleared.`,
+          );
         if (!scenario || !sameScenario(permission.scenario, scenario))
           fail("The scenario changed; ask again.");
+        if (carried && context.head !== permission.request.head)
+          permission.startHead = context.head;
         if (named !== undefined) {
           const yes = currentAllowance(permission);
           if (!yes) fail(missingAllowance(named));
@@ -598,7 +648,7 @@ export function recordValidation(
   return state;
 }
 
-/** An exact action asked for this check at this version; a prerequisite publication's yes is to publishing, not to the check. */
+/** An exact action for this check that acts at this version (`validationEffectActsAt`); a prerequisite publication's yes is to publishing, not to the check. */
 function checkEffects(
   state: LiveValidation,
   scenario: ValidationScenario,
@@ -609,7 +659,7 @@ function checkEffects(
       permission.request.kind === "effect" &&
       !permission.request.prerequisitePublication &&
       permission.request.scenario === scenario.id &&
-      permission.request.head === head,
+      validationEffectActsAt(permission, head),
   );
 }
 
@@ -756,8 +806,15 @@ export function decideValidation(
       // or from a run, counts the same way while the gap it showed still
       // stands (`standingGap`), since an accepted gap holds for every later
       // version anyway (INF-11899 part G). An effect stays bound to one
-      // exact version: an effect others can see is reviewed at it.
-      if (permission.request.kind === "effect" && permission.request.head !== input.head)
+      // exact version: an effect others can see is reviewed at it. A
+      // validation write is the exception (INF-16179): what it sends is
+      // its exact call, so its clearance and this click carry while its
+      // scenario reads the same, and its start waits on code review there.
+      if (
+        permission.request.kind === "effect" &&
+        !carriedWrite(permission.request) &&
+        permission.request.head !== input.head
+      )
         throw new StaleValidationDecisionError(
           "The validation request's version changed; ask again.",
         );
@@ -950,6 +1007,53 @@ function holdsOpen(review: ValidationReview | undefined, finding: string): boole
   return (review?.findings ?? []).some((item) => item.id === finding && findingsBlock([item]));
 }
 
+type EffectRequest = Extract<ValidationRequest, { kind: "effect" }>;
+
+/** Whether two write requests ask the same thing: every field but the id and the version asked at. */
+function sameWriteRequest(a: EffectRequest, b: EffectRequest): boolean {
+  const { id: _a, head: _aHead, ...aRest } = a;
+  const { id: _b, head: _bHead, ...bRest } = b;
+  // The schema's parse gives every request its fields in one order, as the
+  // check that a request id names unchanged contents relies on.
+  return JSON.stringify(aRest) === JSON.stringify(bRest);
+}
+
+/**
+ * The newest review, whatever version, evidence or plan it read, when it
+ * cleared the code and this write while the write's scenario read as it was
+ * asked. The reviewer's newest verdict decides: a later review that holds
+ * code findings or leaves the write out takes its clearance back, as one at
+ * the same version always did, while a commit, run or plan revision with no
+ * review leaves it standing.
+ */
+function writeClearance(
+  state: LiveValidation,
+  permission: ValidationPermission,
+): ValidationReview | undefined {
+  const review = state.reviews.at(-1);
+  if (review?.code !== "clear" || !review.effects.includes(permission.request.id)) return undefined;
+  const asked = permission.scenario;
+  const read = state.plans
+    .find((plan) => plan.revision === review.scenarioRevision)
+    ?.scenarios.find((item) => item.id === asked.id);
+  return read !== undefined && sameScenario(read, asked) ? review : undefined;
+}
+
+/**
+ * INF-16179: the newest review of this version, whatever evidence or plan
+ * it read, when it cleared the code. A carried write starts at a version
+ * only after it: a write such as a workflow dispatch runs the branch's code
+ * at that version, so the version it starts at is reviewed, as a later
+ * version of a published branch is (`branchPublicationRefusal`).
+ */
+function codeReviewAt(
+  state: LiveValidation | undefined,
+  head: string,
+): ValidationReview | undefined {
+  const review = state?.reviews.findLast((item) => item.head === head);
+  return review?.code === "clear" ? review : undefined;
+}
+
 /**
  * INF-8125: the review that clears this exact effect at this version. A
  * review that clears the code clears every effect it names. A review with
@@ -957,13 +1061,18 @@ function holdsOpen(review: ValidationReview | undefined, finding: string): boole
  * holds as one that blocks, so the evidence that answers a finding can be
  * gathered while the finding, and with it the code, stays uncleared:
  * nothing that reads code clearance, such as accepted proof, publication
- * or the merge, changes.
+ * or the merge, changes. A carried write's clearance is not tied to one
+ * version (`writeClearance`).
  */
 export function validationEffectClearance(
   state: LiveValidation | undefined,
   head: string,
-  request: Extract<ValidationPermission["request"], { kind: "effect" }>,
+  request: EffectRequest,
 ): ValidationReview | undefined {
+  if (carriedWrite(request)) {
+    const permission = state?.permissions.find((item) => item.request.id === request.id);
+    return state && permission ? writeClearance(state, permission) : undefined;
+  }
   const review = currentReview(state, head);
   if (!review?.effects.includes(request.id)) return undefined;
   if (review.code === "clear") return review;
@@ -982,6 +1091,12 @@ export function validationEffectClearance(
  * version (`reviewCoversHead`) records no review at `head`, so it clears
  * none of them, and the host routes a review there instead of answering
  * with that pass. Any other state has no next step the gate holds.
+ *
+ * INF-16179: a carried write asked at any version waits the same way while
+ * no review cleared it, and, once its start is all that is left, while no
+ * review of `head` cleared the code there (`codeReviewAt`). One whose own
+ * scenario changed waits for a new request, and one behind an identical
+ * write with no known outcome waits for that outcome, not a review.
  */
 export function effectsAwaitingClearance(
   state: LiveValidation | undefined,
@@ -990,6 +1105,19 @@ export function effectsAwaitingClearance(
   if (!state || !head) return [];
   return state.permissions.filter((permission) => {
     const { request } = permission;
+    if (carriedWrite(request)) {
+      if (permission.state !== "approved" && permission.state !== "requested") return false;
+      const scenario = state.scenarios.find((item) => item.id === request.scenario);
+      if (!scenario || !sameScenario(permission.scenario, scenario)) return false;
+      const cleared = writeClearance(state, permission) !== undefined;
+      // Binding its card and the captain's click wait on the clearance alone.
+      if (permission.state === "requested" && !cleared) return true;
+      const starts =
+        permission.state === "approved" ||
+        (request.allowance !== undefined && !permission.decision);
+      if (!starts || unresolvedWrite(state, request)) return false;
+      return !cleared || !codeReviewAt(state, head);
+    }
     if (request.kind !== "effect" || request.head !== head) return false;
     const held =
       permission.state === "approved"

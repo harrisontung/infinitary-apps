@@ -11,6 +11,7 @@ import {
   type KeptValidationInput,
   proofReadHold,
   runWithCarried,
+  validationEffectActsAt,
   validationRevision,
   validationStateRevision,
 } from "@shared/liveValidation";
@@ -1319,12 +1320,13 @@ export class Reviews {
     // INF-11899 part F: a new run at the version already read, which a read
     // could only judge inconclusive, waits for the builder's observation or
     // gap request; the report's receipt told the builder what passes. An
-    // effect asked at this version still goes: only the reviewer clears it,
-    // and the builder may need it to observe the held scenario.
+    // effect waiting at this version still goes, a write approved at an
+    // earlier version included: only the reviewer clears it, and the builder
+    // may need it to observe the held scenario.
     const effectToClear = validation?.permissions.some(
       (permission) =>
         permission.request.kind === "effect" &&
-        permission.request.head === facts.headSha &&
+        validationEffectActsAt(permission, facts.headSha) &&
         (permission.state === "requested" || permission.state === "approved"),
     );
     if (

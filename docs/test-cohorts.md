@@ -424,6 +424,7 @@ A file whose slowest test fits the 5 s default under the rule carries none.
 | `src/core/orchestrator/reviews.handoffLine.test.ts` | real git in a scratch project for a change's two review rounds, at the run's own priority | 5 s default (Mac whole file 1.0 s of tests) |
 | `src/core/orchestrator/reviews.quiet.test.ts` | real git in a scratch project for a review that goes quiet, at the run's own priority | 5 s default |
 | `src/core/orchestrator/reviews.carried.test.ts` | real git in a scratch project for a reviewer's brief on a run that carries observations, at the run's own priority | 5 s default (Mac whole file 0.9 s of tests) |
+| `src/core/orchestrator/reviews.carriedWrite.test.ts` | real git in a scratch project for an approved write's review at a later commit, at the run's own priority | 5 s default (Mac whole file 1.0 s of tests) |
 | `src/core/orchestrator/crewBrief.test.ts` | real git in scratch projects for some rigor and picture cases, at the run's own priority | 5 s default (Mac slowest case 0.6 s) |
 | `tests/e2e-lanes.test.ts` | playwright --list over every spec, and the real runner over fixture specs | 60 s; 180 s on the listing (Linux fastest 35.7 s; it grows with the suite) |
 | `tests/failure-annotations.test.ts` | the real Playwright and Vitest configurations over one failing fixture test each, a generator's check in a scratch tree and the merge batch's stop steps in bash, as a check inside GitHub Actions runs them | 15 s (a Mac fastest 0.6 s a case; not yet measured on Linux) |

@@ -335,6 +335,12 @@ export const validationPermissionSchema = z.object({
     .optional(),
   answer: z.object({ at: z.number(), action: z.string(), label: z.string() }).optional(),
   outcome: words.optional(),
+  /**
+   * INF-16179: the version a validation write started at when it is not the
+   * one it was asked at, since its yes carries to later versions; the one
+   * run of a check it started is observed there.
+   */
+  startHead: head.optional(),
   /** Source of the approval, once granted: a kept card, standing override, or a direction the task's crew is served. */
   yes: z.string().min(1).max(200).optional(),
   /** The named source as of the request, never rebound to later words under the same id. */
@@ -343,6 +349,48 @@ export const validationPermissionSchema = z.object({
     .optional(),
 });
 export type ValidationPermission = z.infer<typeof validationPermissionSchema>;
+
+type EffectRequest = Extract<ValidationRequest, { kind: "effect" }>;
+// The guard names forgeWrite as present so that, where it answers false, an
+// effect request stays an effect request instead of narrowing to never.
+type CarriedWriteRequest = EffectRequest & {
+  forgeWrite: NonNullable<EffectRequest["forgeWrite"]>;
+};
+
+/**
+ * INF-16179: a validation write, bound to the exact call the forge gateway
+ * checks when it sends (host, method, path and body digest), that is not a
+ * prerequisite publication, a pre-change reproduction or a diagnostic,
+ * which keep their own versions. What it sends cannot change with the
+ * code, so the reviewer's clearance and the captain's yes stay with it at
+ * later versions, runs and plan revisions while its scenario reads as it
+ * was asked; a request id never names changed contents (`recordValidation`).
+ * On INF-16040 a commit and then another check's rewording each voided the
+ * same two environment writes, and the captain approved them four times.
+ */
+export function carriedWrite(request: ValidationRequest): request is CarriedWriteRequest {
+  return (
+    request.kind === "effect" &&
+    request.forgeWrite !== undefined &&
+    !request.prerequisitePublication &&
+    !request.preChange &&
+    request.diagnosticFor === undefined
+  );
+}
+
+/**
+ * Whether an effect acts at this version: a version-bound one only at the
+ * version it was asked at; a carried write once started where it started,
+ * and before that at whichever version it starts.
+ */
+export function validationEffectActsAt(permission: ValidationPermission, head: string): boolean {
+  const { request } = permission;
+  if (!carriedWrite(request) || ["declined", "expired"].includes(permission.state))
+    return request.head === head;
+  if (permission.state === "requested" || permission.state === "approved") return true;
+  return (permission.startHead ?? request.head) === head;
+}
+
 /** Private audit words; the allowance id remains in the typed record. */
 export function validationConsentWords(permission: ValidationPermission): string | undefined {
   const { yes, answer } = permission;

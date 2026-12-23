@@ -320583,6 +320583,12 @@ ${FRAME_KEYBOARD_SCRIPT}
     }).optional(),
     answer: object({ at: number(), action: string(), label: string() }).optional(),
     outcome: words$1.optional(),
+    /**
+     * INF-16179: the version a validation write started at when it is not the
+     * one it was asked at, since its yes carries to later versions; the one
+     * run of a check it started is observed there.
+     */
+    startHead: head.optional(),
     /** Source of the approval, once granted: a kept card, standing override, or a direction the task's crew is served. */
     yes: string().min(1).max(200).optional(),
     /** The named source as of the request, never rebound to later words under the same id. */
