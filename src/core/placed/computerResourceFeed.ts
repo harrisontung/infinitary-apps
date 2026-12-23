@@ -20,7 +20,8 @@ const IDLE_DISK_INTERVAL_MS = 5_000;
 export class ComputerResourceFeed {
   private demandedUntil = 0;
   private stopIdle?: () => void;
-  private timer: ReturnType<typeof setTimeout> | undefined;
+  /** Cancels the one waiting round. */
+  private timer: (() => void) | undefined;
   private readonly refreshing = new Map<string | null, Promise<void>>();
   private readonly started = new Map<string | null, number>();
   private readonly sampling = new Set<() => void>();
@@ -59,6 +60,12 @@ export class ComputerResourceFeed {
       now?: () => number;
       /** Times its rounds and their pushes for the freeze recorder (`PassSteps.run`), tallied. */
       step?: StepRunner;
+      /**
+       * Sets the waiting round's timer and returns its cancel; Node's own
+       * unless told, so a check can count this feed's rounds apart from the
+       * other timers its process holds.
+       */
+      setTimer?: (run: () => void, ms: number) => () => void;
     },
   ) {
     const changed = () => {
@@ -159,7 +166,7 @@ export class ComputerResourceFeed {
 
   dispose(): void {
     this.stopped = true;
-    if (this.timer) clearTimeout(this.timer);
+    this.timer?.();
     this.stopIdle?.();
     this.timer = undefined;
     this.started.clear();
@@ -176,11 +183,10 @@ export class ComputerResourceFeed {
     // keeps, reaches `worked` at once, and with a round already waiting it
     // joins this one. Set after, that change started a second loop that
     // nothing ever cleared, one more for every such note (INF-13791).
-    this.timer = setTimeout(
+    this.timer = (this.options.setTimer ?? unrefTimer)(
       () => this.step("resource-feed", () => this.tick(), { tally: true }),
       RESOURCE_REFRESH_MS,
     );
-    this.timer.unref();
     // Re-publish ages even when a silent peer's request is still held single-flight.
     this.publish();
     this.refresh(true);
@@ -259,6 +265,12 @@ export class ComputerResourceFeed {
   private now(): number {
     return (this.options.now ?? (() => performance.now()))();
   }
+}
+
+function unrefTimer(run: () => void, ms: number): () => void {
+  const timer = setTimeout(run, ms);
+  timer.unref();
+  return () => clearTimeout(timer);
 }
 
 /**

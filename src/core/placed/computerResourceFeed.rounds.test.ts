@@ -20,9 +20,15 @@ import { ComputerResourceFeed, crewAtWork } from "./computerResourceFeed";
 // record, whose change listeners run inside its write, and the real
 // `ComputerLoads`, which keeps this computer's ended runs on their tasks when
 // the feed refreshes it. This computer's line is stood in by its ended runs
-// alone, since the real line keeps a timer of its own that would count among
-// the feed's. The ended run is one this computer's line measured: a unit test
-// run declaring 1 processor and 2 GiB that peaked at 4,476 MiB over 8 readings.
+// and no waiting run, since no step here queues one. The ended run is one this
+// computer's line measured: a unit test run declaring 1 processor and 2 GiB
+// that peaked at 4,476 MiB over 8 readings.
+//
+// The rounds counted are the timers the feed sets, never the fake clock's
+// count: the unit cohort shares a worker across files, so that count also
+// holds any timer other files' leftover work sets while this file's fake clock
+// is installed, and in one branch check it read two after a round in an order
+// whose feed holds one.
 //
 // The clocks are Node's: the feed reads `performance.now()`, to fractions of a
 // millisecond, while a timer counts whole milliseconds from when it was set,
@@ -74,6 +80,7 @@ function home() {
   let writeInPush = false;
   let sends = 0;
   const asked: (string | null)[] = [];
+  const rounds = new Set<() => void>();
   const listed = () => [
     { computerId: null, label: "This computer" },
     { computerId: "mbp", label: "MacBook Pro" },
@@ -102,6 +109,18 @@ function home() {
       crewAtWork({ workDevices: () => tasks.workingDevices() }, { active: false }, loads),
     load: (computerId) => loads.read(computerId),
     refreshLoad: (computerId) => loads.refresh(computerId),
+    setTimer: (run, ms) => {
+      const timer = setTimeout(() => {
+        rounds.delete(cancel);
+        run();
+      }, ms);
+      const cancel = () => {
+        rounds.delete(cancel);
+        clearTimeout(timer);
+      };
+      rounds.add(cancel);
+      return cancel;
+    },
     emit: () => {
       sends++;
       vi.advanceTimersByTime(PUSH_MS);
@@ -119,6 +138,7 @@ function home() {
     first,
     listed: () => listed().map(({ computerId }) => computerId),
     asked: () => asked.length,
+    roundsWaiting: () => rounds.size,
     askedSince: (count: number) => asked.slice(count),
     runEnds: () => {
       ended = [
@@ -174,7 +194,7 @@ describe("a task change heard inside a resource round", () => {
       expect(h.kept()).toBe(1);
       const before = h.sends();
       await vi.advanceTimersByTimeAsync(RESOURCE_REFRESH_MS);
-      expect(vi.getTimerCount()).toBe(1);
+      expect(h.roundsWaiting()).toBe(1);
       // The round's own push, then one for each of the three computers' readings.
       expect(h.sends() - before).toBe(4);
     } finally {
@@ -230,7 +250,7 @@ async function check(sequence: readonly Step[]): Promise<void> {
   let windowLeaseEnds = Number.NEGATIVE_INFINITY;
   const where = (after: string) => `after ${after} in: ${sequence.join(", ") || "nothing"}`;
   const holds = (after: string) => {
-    const waiting = vi.getTimerCount();
+    const waiting = h.roundsWaiting();
     expect(waiting, `rounds waiting ${where(after)}`).toBeLessThanOrEqual(1);
     if (h.working() || Date.now() < windowLeaseEnds)
       expect(waiting, `no round waiting while asked for ${where(after)}`).toBe(1);
@@ -239,7 +259,7 @@ async function check(sequence: readonly Step[]): Promise<void> {
     holds("the feed began");
     for (const [index, step] of sequence.entries()) {
       if (step === "round") {
-        const starts = vi.getTimerCount() === 1 && (h.working() || Date.now() < windowLeaseEnds);
+        const starts = h.roundsWaiting() === 1 && (h.working() || Date.now() < windowLeaseEnds);
         const listed = h.listed();
         const before = h.asked();
         await vi.advanceTimersByTimeAsync(RESOURCE_REFRESH_MS);
