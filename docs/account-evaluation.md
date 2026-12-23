@@ -135,6 +135,14 @@ The stand-in seat answers the served turn at once without ending it, so the modu
 `tests/firstmate-reads-eval.test.ts` checks that a read reaches the case's project in the commands arm, that the tools arm serves none and that each case serves the same turn on every build; it shows host behavior, never a model choosing to read.
 The same run-sheet approval and Claude-client requirements apply, with the unused builder selection named explicitly.
 
+## First mate thread read evaluation
+
+Use `--module scripts/evals/firstmateThreadRead.ts` for five copies of one first mate case, the turn INF-16764 traced: under the first mate's own note on when the next alpha publishes, the captain asks "is it indeed including it though?", and the case serves the production turn that line produces, `about:` line included.
+The fix the note names is a task in a disposable `infinitary` project with an inert owner session to steer, holding the last report its record held and waiting for a merge batch; the note names it by its fresh key.
+The expected turn starts a read that can settle the question, such as a steer to the fix's task, and answers saying what it started; a reply that says it has not checked with nothing started is the non-answer the case counts.
+Each case's recorded `state` lists the tasks the turn steered (`steered`) and started (`started`) beside the note's thread; read the recorded calls for what it looked up first.
+The same run-sheet approval and Claude-client requirements apply, with the unused builder selection named explicitly.
+
 ## Heartbeat guide evaluation
 
 Use `--module scripts/evals/heartbeat.ts` for the Heartbeat runbook's four first mate cases: each serves the beat the production scheduler delivers, from the rule the runbook brings, with the runbook switched on so its guide is named in the served instructions and answers its read; every case, the quiet one too, allows one request for that read.
