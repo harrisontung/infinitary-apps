@@ -1,9 +1,9 @@
 import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { fenceEnv, LIVE_LANES } from "./closedRun";
-import { scratchDir } from "./scratchDirs";
 
 /**
  * INF-16544: a test run answers only this computer. The cases are the
@@ -68,11 +68,13 @@ describe("the network fence", () => {
     expect(result.code).toBe("ECONNREFUSED");
   });
 
-  it("lets a connection to loopback and a local socket through", async () => {
+  it.skipIf(process.platform === "win32")("lets a connection to loopback and a local socket through", async () => {
     const server = createServer((socket) => socket.end("hello"));
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     const port = (server.address() as { port: number }).port;
-    const path = join(scratchDir("infinitary-fence-"), "local.sock");
+    // A Mac's socket path holds 103 characters, which the run's own temporary folder can exceed.
+    const folder = mkdtempSync(join("/tmp", "fence-"));
+    const path = join(folder, "l.sock");
     const unix = createServer((socket) => socket.end("hello"));
     await new Promise<void>((resolve) => unix.listen(path, resolve));
     try {
@@ -88,6 +90,7 @@ describe("the network fence", () => {
     } finally {
       server.close();
       unix.close();
+      rmSync(folder, { recursive: true, force: true });
     }
   });
 

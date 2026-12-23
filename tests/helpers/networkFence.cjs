@@ -35,7 +35,8 @@ function isLoopback(host) {
 
 /** Where a `Socket.connect` call goes: a path, or a host and port. */
 function destination(args) {
-  const [first, second] = args;
+  // net.connect hands Socket.connect its already-normalized `[options, callback]`.
+  const [first, second] = Array.isArray(args[0]) ? args[0] : args;
   if (first !== null && typeof first === "object") {
     return first.path ? { path: first.path } : { host: first.host, port: first.port };
   }

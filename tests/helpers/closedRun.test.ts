@@ -78,14 +78,16 @@ describe("one owner for every run", () => {
 
   describe("a journey worker", () => {
     const before = { ...process.env };
+    let teardown: () => Promise<void>;
     beforeAll(async () => {
       for (const name of Object.keys(closedRunEnv(where, {}))) delete process.env[name];
-      await globalSetup({
+      teardown = await globalSetup({
         configFile: `${scratchDir("infinitary-closed-run-config-")}/playwright.config.ts`,
         workers: 1,
       } as FullConfig);
     });
-    afterAll(() => {
+    afterAll(async () => {
+      await teardown();
       for (const name of Object.keys(process.env)) if (!(name in before)) delete process.env[name];
       Object.assign(process.env, before);
     });

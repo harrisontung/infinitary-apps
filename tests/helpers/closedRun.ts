@@ -100,7 +100,7 @@ export const CLOSED_STAND_INS: { [K in keyof StandIns]-?: Closed } = {
   liveVoiceGrokUrl: setting("LIVE_VOICE_GROK_URL", "ws://127.0.0.1:9/v1/realtime"),
   liveVoiceOpenAiUrl: setting("LIVE_VOICE_OPENAI_URL", "ws://127.0.0.1:9/v1"),
   // Macs nearby listen through a stand-in that finds none (docs/devices.md, "Macs nearby").
-  dnsSd: { env: () => ({ INFINITARY_DNS_SD: standInDnsSd([]) }) },
+  dnsSd: { env: ({ dir }) => ({ INFINITARY_DNS_SD: standInDnsSd([], { inDir: dir }) }) },
   privacyLog: setting("PRIVACY_LOG", "/usr/bin/true"),
   terminalOpener: setting("TERMINAL_OPENER", "/usr/bin/true"),
   inboxLinkDir: { env: ({ dir }) => ({ INFINITARY_INBOX_LINK_DIR: join(dir, "inbox-link") }) },
