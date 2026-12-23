@@ -165,7 +165,8 @@ async function actionsJourney(deviceScaleFactor: number, info: TestInfo): Promis
     const box = button ? [button.x, button.y, button.width, button.height] : [];
     expect(box).toHaveLength(4);
     for (const [at, side] of box.entries()) {
-      expect(side).toBeCloseTo(end.box[at] ?? Number.NaN, 0);
+      // Point at rounds both edges independently, so the size can differ by a pixel.
+      expect(Math.abs(side - (end.box[at] ?? Number.NaN))).toBeLessThanOrEqual(1);
     }
     await call("capture", { name: "bottom-after" });
     const top = (await call("act", { action: "scroll", direction: "top" })).text;
