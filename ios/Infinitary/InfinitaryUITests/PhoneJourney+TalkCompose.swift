@@ -248,9 +248,10 @@ extension PhoneJourney {
         let waiting = try await home("conversation-waiting")
         let waitingHeading = cardHeading(try XCTUnwrap(waiting["title"] as? String))
         XCTAssertTrue(waitingHeading.waitForPresence(timeout: 10), app.debugDescription)
-        // With a card up the box rests on one line beside the pager; focused, its newest round shows above it.
-        tapOnPhone(app.textViews["message-box"])
-        XCTAssertTrue(bubble.waitForPresence(timeout: 10), "With a card up the focused box shows the newest round: \(app.debugDescription)")
+        // With a card up the phone's box rests on one line beside the pager; focused, its newest round shows above it.
+        // The iPad keeps its own layout, where the round stays without focus and the resting box is a one-line field.
+        focusBoxForLastTurn()
+        XCTAssertTrue(bubble.waitForPresence(timeout: 10), "With a card up the newest round shows: \(app.debugDescription)")
         tapOnPhone(bubble)
         let chose = conversationYou("Chose “\(label)”")
         XCTAssertTrue(chose.waitForPresence(timeout: 10), "The Conversation opens at the card round: \(app.debugDescription)")
