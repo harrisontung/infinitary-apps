@@ -99,7 +99,7 @@ function build() {
         title: `Task ${g}.${i}`,
         repoId: "infinitary",
         status: "queued",
-        ...(named ? { shape: { escalate_from: named } } : {}),
+        ...(named ? { shape: { kind: "implement", escalate_from: named } } : {}),
       });
       const markers = [0, 1, 2, 3, 4, 5, 6, 7].map(
         (c) => `g${g}c${c}/${carries(c, i) ? "item" : "other"}:1`,
