@@ -4,6 +4,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { PHONE_MESSAGES_PATH } from "./generate-messages.ts";
+import { HOST_MODULES, hostCodeReach } from "./phone-card-modules.ts";
 import { PART_OWNERS, phoneFileOwners } from "./phone-part-owners.ts";
 import {
   dealPhonePasses, devicePartNames, PHONE_DEVICES, PHONE_JOURNEY, PHONE_PART_TIMES, PHONE_PARTS, type PhoneDealtJob, type PhoneDevice,
@@ -302,12 +303,13 @@ function hostCalls(text: string, messages: ReadonlySet<string>): boolean {
 /**
  * The parts a change to a phone words file reaches: the owners of each Swift file calling a changed message through
  * `PhoneMessages`, and for a host, its owners when its own code calls one. `diff` is the file's zero-context diff,
- * `after` the file as the change leaves it and `sources` every other Swift file's text. Undefined when the change
- * cannot be placed, so every part keeps the file: an unreadable diff, a line naming no message, or a reader nobody
- * owns.
+ * `after` the file as the change leaves it and `sources` every other Swift file's text. A host's line naming no
+ * message reaches `codeReach` (hostCodeReach) when it is given. Undefined when the change cannot be placed, so every
+ * part keeps the file: an unreadable diff, any other line naming no message, or a reader nobody owns.
  */
 export function wordsReach(
   diff: string | undefined, after: string | undefined, sources: ReadonlyMap<string, string>, path: string,
+  codeReach?: readonly string[],
 ): string[] | undefined {
   const hunks = diff === undefined ? undefined : diffHunks(diff).get(path);
   if (!hunks || after === undefined) return undefined;
@@ -316,13 +318,16 @@ export function wordsReach(
     { text: before(after, hunks), lines: hunks.flatMap((hunk) => hunk.removed.map((_, at) => hunk.oldStart + at)) },
   ];
   const messages = new Set<string>();
+  let code = false;
   for (const side of sides) for (const message of wordsLines(path, side.text, side.lines)) {
-    if (message === undefined) return undefined;
-    if (message) messages.add(message);
+    if (message === undefined && !(codeReach && PHONE_HOSTS.test(path))) return undefined;
+    if (message === undefined) code = true;
+    else if (message) messages.add(message);
   }
-  if (!messages.size) return [];
+  const outside = code ? [...codeReach!] : [];
+  if (!messages.size) return outside;
   if (PHONE_HOSTS.test(path)) {
-    if (!sides.some((side) => hostCalls(side.text, messages))) return [];
+    if (!sides.some((side) => hostCalls(side.text, messages))) return outside;
     const owners = phoneFileOwners(path);
     return owners.length ? owners : undefined;
   }
@@ -1327,6 +1332,10 @@ function main(): void {
     const changedGenerated = decision.reasons.filter((path) =>
       (GENERATED_ENTRIES as readonly string[]).includes(path) || phoneWordsFile(path));
     if (changedGenerated.length) {
+      let hostModules: Record<string, string[]> | undefined;
+      try {
+        hostModules = JSON.parse(readFile(join(root, HOST_MODULES)) ?? "null") ?? undefined;
+      } catch { /* With no record read, a host's own code keeps every owner. */ }
       const sources = new Map<string, string>();
       try {
         for (const path of git(["ls-files", "-z", "--", "ios/"]).split("\0").filter((each) => each.endsWith(".swift"))) {
@@ -1337,8 +1346,10 @@ function main(): void {
       for (const path of changedGenerated) {
         let diff: string | undefined;
         try { diff = changeDiff([path]); } catch { /* Every part keeps it. */ }
-        const reach = phoneWordsFile(path) ? wordsReach : generatedReach;
-        generated.set(path, sources.size ? reach(diff, readFile(join(root, path)), sources, path) : undefined);
+        const after = readFile(join(root, path));
+        generated.set(path, !sources.size ? undefined : phoneWordsFile(path)
+          ? wordsReach(diff, after, sources, path, hostCodeReach(path, paths ?? [], hostModules))
+          : generatedReach(diff, after, sources, path));
       }
     }
     // The working tree is the change's head.

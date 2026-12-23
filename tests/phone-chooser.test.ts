@@ -37,6 +37,7 @@ import {
   wordsReach,
 } from "../scripts/affected-phone";
 import { PHONE_MESSAGES_PATH as GENERATED_WORDS } from "../scripts/generate-messages";
+import { hostCodeReach } from "../scripts/phone-card-modules";
 import { PHONE_JOB_BUDGET_MS } from "../scripts/phone-deadlines";
 import { phoneFileOwners, unownedPhoneFiles } from "../scripts/phone-part-owners";
 import {
@@ -1378,6 +1379,53 @@ describe("the phone's generated words", () => {
     expect(
       wordsReach(undefined, texts[each.generated![host]!.after], new Map(), host),
     ).toBeUndefined();
+  });
+});
+
+// INF-16773's fix 1 (the captain's pick: "the card bundle reaches the card and panel parts only when card code
+// changed"). Each case is a real change to main, its edited files read by git, beside the modules each host carried
+// as scripts/generate-phone-cards.ts recorded them.
+describe("a card or panel host's own code", () => {
+  const { modules, cases } = JSON.parse(
+    readFileSync("tests/fixtures/phone-changes/inf-16773-host-modules.json", "utf8"),
+  ) as { modules: Record<string, string[]>; cases: Record<string, { paths: string[] }> };
+  const card = "ios/Infinitary/InfinitaryApp/CardAssets/CardHost.generated.js";
+  const panel = "ios/Infinitary/InfinitaryApp/CardAssets/PanelHost.generated.js";
+
+  it("reaches no part when the change edits only carried modules that are not card code", () => {
+    // 4fedcdf7cbd worded Activity's card lines in src/shared/timeline.ts, which both hosts carry through the shared
+    // reads; the chooser used to send it to 25 card and panel parts.
+    const { paths } = cases["4fedcdf7cbd"]!;
+    expect(hostCodeReach(card, paths, modules)).toEqual([]);
+    expect(hostCodeReach(panel, paths, modules)).toEqual([]);
+  });
+
+  it("keeps every owner when the change edits card code a host carries", () => {
+    // abc79d10773 changed src/shared/cards.ts, which a card's face is built from.
+    const { paths } = cases["abc79d10773"]!;
+    expect(hostCodeReach(card, paths, modules)).toBeUndefined();
+    expect(hostCodeReach(panel, paths, modules)).toBeUndefined();
+  });
+
+  it("keeps every owner when the change edits no carried module, or the record names no host", () => {
+    // a4392007bca changed both hosts only through the catalog's words.
+    expect(hostCodeReach(card, cases["a4392007bca"]!.paths, modules)).toBeUndefined();
+    expect(hostCodeReach(card, cases["4fedcdf7cbd"]!.paths, {})).toBeUndefined();
+    expect(hostCodeReach(card, cases["4fedcdf7cbd"]!.paths, undefined)).toBeUndefined();
+  });
+
+  it("places a host's lines outside the catalog by what the change edited, and its words as before", () => {
+    // One hunk of 6b3f5ff11, which added the build identity's schema (src/shared/buildIdentity.ts, devices.ts and
+    // connection.ts, none of them card code) to the card host: the hunk names no message the host's own code calls.
+    const { cases: words, texts, text } = recorded("words", "inf-6223");
+    const each = words["6b3f5ff11"]!;
+    const { diff, after } = each.generated![card]!;
+    const codeReach = hostCodeReach(card, cases["6b3f5ff11"]!.paths, modules);
+    expect(codeReach).toEqual([]);
+    expect(wordsReach(diff, texts[after], text(each.sources), card, codeReach)).toEqual([]);
+    expect(wordsReach(diff, texts[after], text(each.sources), card, phoneFileOwners(card))).toEqual(
+      phoneFileOwners(card),
+    );
   });
 });
 

@@ -111,11 +111,13 @@ function write(cwd: string, path: string, text: string): void {
 /**
  * What the phone's card generator reads and writes besides the catalogs: the
  * generator and its module loader, the code it bundles, the TypeScript
- * settings that decide how that code compiles, and the hosts and fonts it
- * writes, as the project keeps them.
+ * settings that decide how that code compiles, and the hosts, fonts and
+ * record of the hosts' modules it writes, as the project keeps them.
  */
 const PHONE_CARD_FILES = [
   "scripts/generate-phone-cards.ts",
+  "scripts/phone-card-modules.ts",
+  "scripts/phone-card-modules.generated.json",
   "tsconfig*.json",
   "src",
   "ios/Infinitary/CardRuntime",
