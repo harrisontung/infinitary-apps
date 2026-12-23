@@ -33,7 +33,7 @@ function unconfirmed(browser: Browser, entry: RefEntry, stopped = ""): BrowserAn
   browser.did = `could not confirm the text in ${nameOf(entry)}`;
   // i18n-exempt: a command answer served to the crewmate, not shown to a person
   return refused(
-    `${stopped}Could not confirm the text in ${labelOf(entry)}: this code editor did not read back as exactly what was asked, so it may hold the old text, the new text or a mix. Check what the page shows, and save or send nothing from it until it is right.`,
+    `${stopped}Could not confirm the text in ${labelOf(entry)}: this code editor did not read back as exactly what was asked, so it may hold the old text, the new text or a mix. Clearing it or entering a single line first enters 0 on two lines as a test, and those may be left in it too. Check what the page shows, and save or send nothing from it until it is right.`,
   );
 }
 

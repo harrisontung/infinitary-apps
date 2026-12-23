@@ -141,10 +141,6 @@ describe("piece 4 browser actions", () => {
   });
 });
 
-// The captain's words (INF-1454): "shouldn't task browser be invisible on my
-// desktop?" A page's file request goes to no picker on the page's hidden
-// window: the captain's own pick when they hold it, and otherwise, by their
-// choice, a file the crewmate attaches from its own working copy.
 /**
  * GitHub issue 2575: a fill that could not be confirmed must say so. How the
  * page's editor is replaced and read back is the host's, driven end to end in
@@ -181,6 +177,8 @@ describe('a code editor (docs/task-browser.md, "A code editor")', () => {
     expect(failed.refused).toBe("refused");
     expect(failed.text).toContain('Could not confirm the text in textbox "Name"');
     expect(failed.text).toContain("Enter was not pressed");
+    // The host's own stand-in for an empty or one-line text, which may be left behind.
+    expect(failed.text).toContain("0 on two lines");
     expect(page.effects).not.toContain("press Enter");
     expect(did()).toBe('could not confirm the text in "Name"');
   });
@@ -221,6 +219,10 @@ describe('a code editor (docs/task-browser.md, "A code editor")', () => {
   });
 });
 
+// The captain's words (INF-1454): "shouldn't task browser be invisible on my
+// desktop?" A page's file request goes to no picker on the page's hidden
+// window: the captain's own pick when they hold it, and otherwise, by their
+// choice, a file the crewmate attaches from its own working copy.
 describe('a frame on the page (docs/task-browser.md, "Frames")', () => {
   /**
    * The stand-in sign-up form with a sign-in check from Cloudflare in a

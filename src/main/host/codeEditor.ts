@@ -120,8 +120,10 @@ export async function editorAround(
 
 /**
  * Replace everything the editor holds with `text`, then read it back.
- * `drawn` waits for the page's next frames, since a page that answers a
- * change by setting the editor's text does it after the change's own event.
+ * `drawn` waits for the next frames of the document that holds the editor,
+ * since a page that answers a change by setting the editor's text does it
+ * after the change's own event, and a frame from another site draws in no
+ * order with the page around it.
  */
 export async function replaceInEditor(
   page: {

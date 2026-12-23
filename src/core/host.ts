@@ -464,7 +464,8 @@ export type HostDownloadOutcome = {
 /**
  * How a code editor's replacement ended: `replaced` once the editor read back
  * as exactly the text, `unverified` when it did not or could not be read, so
- * it may hold the old text, the new or both.
+ * it may hold the old text, the new or both, and the host's own stand-in of
+ * two lines holding `0` when the text was empty or a single line.
  */
 export type HostEditorReplace = "not-an-editor" | "replaced" | "unverified";
 

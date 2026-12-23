@@ -1216,7 +1216,8 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
     replaceEditor: async (target, text) => {
       const element = await elementOf(target);
       if (!element) return "not-an-editor";
-      return replaceInEditor({ send, sendTo, press, drawn: () => pageDrawn(send) }, element, text);
+      const drawn = () => pageDrawn((method, params) => sendTo(method, params, element.sessionId));
+      return replaceInEditor({ send, sendTo, press, drawn }, element, text);
     },
     press,
     scroll: async (direction) => {
