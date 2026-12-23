@@ -408,6 +408,9 @@ test("diagnostic: where the nine-start burst spends its busiest turns on a capta
             speed: line.speed,
             taskWrites: line.taskWrites,
             cpuShare: line.scheduling?.cpuShare,
+            paging: line.paging,
+            waits: line.waits,
+            window: line.window,
           })}`,
         );
         for (const out of spawnsIn(live, fromUs - 2_000, toUs + 2_000)) console.log(out);

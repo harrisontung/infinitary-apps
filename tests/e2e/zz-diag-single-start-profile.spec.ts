@@ -341,6 +341,9 @@ test("diagnostic: where a single crewmate's start spends its busiest turns on a 
             speed: line.speed,
             taskWrites: line.taskWrites,
             cpuShare: line.scheduling?.cpuShare,
+            paging: line.paging,
+            waits: line.waits,
+            window: line.window,
           })}`,
         );
         for (const out of spawnsIn(saved, fromUs - 2_000, toUs + 2_000)) console.log(out);
