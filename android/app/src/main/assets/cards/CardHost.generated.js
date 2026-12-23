@@ -327730,6 +327730,7 @@ ${startersHtml()}`;
       let inFlight = false;
       let inFlightLesser = false;
       let dirty = false;
+      let welcome;
       let failed = false;
       let retry = false;
       let timer;
@@ -327759,7 +327760,12 @@ ${startersHtml()}`;
         const started = epoch;
         const held = entry2.held && hasValue && !heldUnfit ? entry2.held.of(current) : void 0;
         heldUnfit = false;
-        this.api.read(readName, readArgs(), grant, ...held === void 0 ? [] : [held]).then((value) => {
+        const input2 = readArgs();
+        const round2 = welcome;
+        const read = () => round2 ? this.api.read(readName, input2, grant, held, round2) : this.api.read(readName, input2, grant, ...held === void 0 ? [] : [held]);
+        welcome = void 0;
+        const result = round2 ? round2.ask(entry2.channel, entry2.toRequest(input2, grant, held), read) : read();
+        result.then((value) => {
           if (disposed) return;
           if (started !== epoch) {
             if (failed || wantsWhole()) dirty = true;
@@ -327799,6 +327805,10 @@ ${startersHtml()}`;
         if (disposed || timer !== void 0) return;
         timer = setTimeout(run, COALESCE_MS);
       };
+      const refresh = () => {
+        welcome = void 0;
+        schedule();
+      };
       const wantsWhole = () => narrows !== void 0 && wholeReaders.size > 0 && hasValue && narrows.lesser(current);
       const detach = [];
       const { invalidate } = entry2;
@@ -327816,17 +327826,17 @@ ${startersHtml()}`;
         const accepts = invalidate.events;
         detach.push(
           this.api.onEvent((event) => {
-            if (accepts(event, args, hasValue ? current : void 0)) schedule();
+            if (accepts(event, args, hasValue ? current : void 0)) refresh();
           })
         );
       }
       for (const channel of invalidate.pushes ?? []) {
-        detach.push(this.api.onPush(channel, schedule));
+        detach.push(this.api.onPush(channel, refresh));
       }
       for (const { channel, moves } of invalidate.pushesWhen ?? []) {
         detach.push(
           this.api.onPush(channel, (payload) => {
-            if (moves(payload, args, hasValue ? current : void 0)) schedule();
+            if (moves(payload, args, hasValue ? current : void 0)) refresh();
           })
         );
       }
@@ -327834,6 +327844,7 @@ ${startersHtml()}`;
         detach.push(
           this.api.onPush(invalidate.valueFromPush, (payload) => {
             if (disposed || hasValue && sameValue?.(current, payload)) return;
+            welcome = void 0;
             deliver(payload);
           })
         );
@@ -327845,23 +327856,35 @@ ${startersHtml()}`;
             if (disposed) return;
             const next2 = hasValue ? apply(current, payload) : null;
             if (next2 === null) {
-              schedule();
+              refresh();
               return;
             }
-            if (next2 !== current) deliver(next2);
+            if (next2 !== current) {
+              welcome = void 0;
+              deliver(next2);
+            }
           })
         );
       }
       if (invalidate.pollMs) {
-        const poll = setInterval(schedule, invalidate.pollMs);
+        const poll = setInterval(refresh, invalidate.pollMs);
         detach.push(() => clearInterval(poll));
       }
-      if (this.api.onResync) detach.push(this.api.onResync(schedule));
+      if (this.api.onResync)
+        detach.push(
+          this.api.onResync((round2) => {
+            welcome = round2;
+            schedule();
+          })
+        );
       if (this.api.onRetryFailed) {
         detach.push(
-          this.api.onRetryFailed(() => {
+          this.api.onRetryFailed((round2) => {
             if (inFlight) retry = true;
-            else if (failed) schedule();
+            else if (failed) {
+              welcome = round2;
+              schedule();
+            }
           })
         );
       }
@@ -327883,7 +327906,7 @@ ${startersHtml()}`;
           if (narrows && !asksLess) {
             wholeReaders.add(listener);
             if (!first && inFlight && inFlightLesser) dirty = true;
-            else if (wantsWhole()) schedule();
+            else if (wantsWhole()) refresh();
           }
           if (first) {
             run();
@@ -327894,7 +327917,7 @@ ${startersHtml()}`;
               listener.onValue(this.api.present?.(readName, current, grant) ?? current);
             });
           } else if (!inFlight) {
-            schedule();
+            refresh();
           }
           return () => {
             wholeReaders.delete(listener);

@@ -58,7 +58,6 @@ import com.getinfinitary.kit.PhoneError
 import com.getinfinitary.kit.PhoneFormats
 import com.getinfinitary.kit.PhoneLastTurn
 import com.getinfinitary.kit.PhoneMessages
-import com.getinfinitary.kit.PhoneReach
 import com.getinfinitary.kit.PhoneRequest
 import com.getinfinitary.kit.PhoneSession
 import kotlinx.coroutines.CoroutineScope
@@ -159,7 +158,6 @@ fun ConversationSheet(session: PhoneSession, focus: ProjectFocus, frosted: Boole
     val scope = rememberCoroutineScope()
     val lastTurnJson by session.lastTurn.collectAsState()
     val busy by session.firstmateBusy.collectAsState()
-    val reach by session.reach.collectAsState()
     val cards by session.cards.collectAsState()
     val revision by session.conversationRevision.collectAsState()
     val turn = remember(lastTurnJson) { lastTurnJson?.let { runCatching { PhoneLastTurn.read(it) }.getOrNull() } }
@@ -183,25 +181,26 @@ fun ConversationSheet(session: PhoneSession, focus: ProjectFocus, frosted: Boole
 
     // Read on opening, again whenever the last turn moved, the strip read a newest page unlike the one it held (a card
     // answered or a line under a card) or the focus moved, and once the computer is back in reach.
-    LaunchedEffect(lastTurnJson, revision, focus.focus, reach) {
-        if (reach != PhoneReach.InReach) return@LaunchedEffect
-        val project = focus.focus
-        val asked = turn
-        try {
-            val newest = page(null, project)
-            // A page read across a message sent meanwhile cannot say which messages it holds; the turn's move reads again.
-            if (PhoneConversation.sentSince(asked, turn) != 0) return@LaunchedEffect
-            readAt = turn
-            val kept = read && !partial && readFor == project
-            val deeper = kept && rounds.size > newest.rounds.size
-            rounds = if (kept) PhoneConversation.merged(rounds, newest.rounds) else newest.rounds
-            if (!deeper) more = newest.more
-            read = true; partial = false; readFor = project
-        } catch (refused: PhoneError.Refused) {
-            if (!read || partial) { read = true; partial = true; rounds = emptyList(); more = false }
-        } catch (invalid: PhoneError.InvalidReply) {
-            if (!read || partial) { read = true; partial = true; rounds = emptyList(); more = false }
-        } catch (error: kotlinx.coroutines.CancellationException) { throw error } catch (_: Exception) {}
+    LaunchedEffect(session, lastTurnJson, revision, focus.focus) {
+        session.follow {
+            val project = focus.focus
+            val asked = turn
+            try {
+                val newest = page(null, project)
+                // A page read across a message sent meanwhile cannot say which messages it holds; the turn's move reads again.
+                if (PhoneConversation.sentSince(asked, turn) != 0) return@follow
+                readAt = turn
+                val kept = read && !partial && readFor == project
+                val deeper = kept && rounds.size > newest.rounds.size
+                rounds = if (kept) PhoneConversation.merged(rounds, newest.rounds) else newest.rounds
+                if (!deeper) more = newest.more
+                read = true; partial = false; readFor = project
+            } catch (refused: PhoneError.Refused) {
+                if (!read || partial) { read = true; partial = true; rounds = emptyList(); more = false }
+            } catch (invalid: PhoneError.InvalidReply) {
+                if (!read || partial) { read = true; partial = true; rounds = emptyList(); more = false }
+            } catch (error: kotlinx.coroutines.CancellationException) { throw error } catch (_: Exception) {}
+        }
     }
 
     fun readEarlier() {

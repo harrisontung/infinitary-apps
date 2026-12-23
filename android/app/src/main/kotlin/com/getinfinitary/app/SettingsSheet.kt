@@ -226,7 +226,7 @@ fun SettingsSheet(
         }
     }
     // Integrations shows once the computer answered its connections; one that cannot hides it.
-    LaunchedEffect(google, reach) { if (reach == PhoneReach.InReach) google?.refresh() }
+    LaunchedEffect(session, google) { session.follow { google?.refresh() } }
     // A page the computer stopped answering leaves for the list.
     LaunchedEffect(googleState?.read) { if (page == SettingsPage.Integrations && googleState?.read != true) page = SettingsPage.List }
     // Secrets approvals leaves for the list once the computer stops offering them or a read of them fails. A window made
@@ -248,19 +248,14 @@ fun SettingsSheet(
     // computer comes into reach and on what the computer says changed, and Usage on new work too; out of reach each
     // page keeps its last reading.
     val followed = remember { mutableStateOf<Pair<SettingsPage, SettingsDetail?>?>(null) }
-    LaunchedEffect(settings, page, detail, reach, settingsRevision, if (page == SettingsPage.Usage) board?.seq else null) {
-        if (settings == null || reach != PhoneReach.InReach) return@LaunchedEffect
+    LaunchedEffect(session, settings, page, detail, settingsRevision, if (page == SettingsPage.Usage) board?.seq else null) {
+        if (settings == null) return@LaunchedEffect
         val place = page to detail
         if (followed.value == place) delay(400)
         followed.value = place
         val section = page.section
-        if (page == SettingsPage.List) { settings.refresh(); return@LaunchedEffect }
-        if (section == null) return@LaunchedEffect
-        settings.refresh(section)
-        val wait = page.readsEvery ?: return@LaunchedEffect
-        while (true) {
-            delay(wait)
-            settings.refresh(section)
+        session.follow(pollMs = page.readsEvery) {
+            if (page == SettingsPage.List) settings.refresh() else if (section != null) settings.refresh(section)
         }
     }
 

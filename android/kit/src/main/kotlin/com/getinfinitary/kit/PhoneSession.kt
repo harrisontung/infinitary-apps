@@ -379,7 +379,7 @@ class PhoneSession(
     private var nextId = 0
     private val pending = mutableMapOf<Int, String>()
     private val waitingSince = mutableMapOf<Int, Long>()
-    private val dirty = mutableSetOf<String>()
+    private val order = ReadOrder()
     /** INF-14706: board deltas the board held could not take while a board read was out, folded onto its answer (`resyncBoard`). */
     private val boardDeltasWaiting = mutableListOf<PhoneBoardDelta>()
     private val ready = mutableSetOf<String>()
@@ -397,6 +397,11 @@ class PhoneSession(
     private var reachTimer: Job? = null
     private var caughtUp = false
     private var missed = false
+    private val followers = FollowReads(scope)
+
+    /** A screen owns the lifetime; actual contact, not the patience-delayed wording, owns every restart. */
+    suspend fun follow(pollMs: Long? = null, read: suspend () -> Unit) = followers.follow(pollMs, read)
+
     private var reaches = 0
     private val _reachCount = MutableStateFlow(0)
 
@@ -559,7 +564,7 @@ class PhoneSession(
         var attempt = 0
         while (alive(current)) {
             failCalls()
-            pending.clear(); waitingSince.clear(); dirty.clear(); ready.clear(); boardDeltasWaiting.clear()
+            pending.clear(); waitingSince.clear(); order.clear(); ready.clear(); boardDeltasWaiting.clear()
             _catchingUp.value = null
             _access.value = "read"; _firstmateBusy.value = false; _firstmateObserved.value = false; refreshChangesOff()
             // Out of reach stays while later rounds try again on their own; a reopen says it is reaching.
@@ -764,6 +769,7 @@ class PhoneSession(
     private fun setContact(value: PhoneReach) {
         val was = contact
         contact = value
+        if (value != PhoneReach.InReach) followers.lost()
         if (value == PhoneReach.InReach || value == PhoneReach.Removed) _homeLost.value = false
         refreshChangesOff()
         settleReach()
@@ -1085,7 +1091,9 @@ class PhoneSession(
                 val waiting = boardDeltasWaiting.toList()
                 boardDeltasWaiting.clear()
                 // A gap the waiting deltas leave on the answer reads the board again.
-                val board = answer.applying(run = waiting) ?: answer.also { dirty += channel }
+                val folded = answer.applying(run = waiting)
+                if (folded == null) order.gap(channel) else order.folded(channel)
+                val board = folded ?: answer
                 syncedBoard = board; saw(PhoneSnapshot.Board(board))
             }
             PhoneRequest.`conversationState`.raw -> value["busy"].bool?.let { _firstmateBusy.value = it; _firstmateObserved.value = true }
@@ -1094,10 +1102,11 @@ class PhoneSession(
             PhoneRequest.`firstRun`.raw -> _firstRun.value = PhoneFirstRun.read(value)
         }
         markReady(channel)
-        if (dirty.remove(channel)) refresh(channel, socket)
+        if (order.finish(channel)) refresh(channel, socket)
     }
 
     private fun supersede(channel: String) {
+        order.finish(channel)
         pending.entries.firstOrNull { it.value == channel }?.key?.let { pending.remove(it); waitingSince.remove(it) }
         markReady(channel)
     }
@@ -1113,6 +1122,7 @@ class PhoneSession(
         if (reached) {
             reaches += 1
             _reachCount.value = reaches
+            followers.welcome()
             onSecretsChanged?.invoke()
             wakeReachWaiters()
             readDrafts()
@@ -1193,7 +1203,7 @@ class PhoneSession(
     }
 
     private suspend fun refresh(channel: String, socket: PhoneSocket) {
-        if (channel in pending.values) { dirty += channel; return }
+        if (channel in pending.values) { order.invalidate(channel); return }
         nextId += 1
         pending[nextId] = channel; waitingSince[nextId] = now()
         // The board leaves out its closed rows until Tasks shows Done, a search or a tag.
@@ -1614,6 +1624,11 @@ class PhoneSession(
     }
 
     private suspend fun invoke(channel: String, changes: Boolean, args: List<JsonElement>, waits: Boolean = true): JsonElement {
+        if (changes) return sendCall(channel, true, args, waits)
+        return followers.ask(channel, args) { sendCall(channel, false, args, waits) }
+    }
+
+    private suspend fun sendCall(channel: String, changes: Boolean, args: List<JsonElement>, waits: Boolean): JsonElement {
         val socket = socket
         if (contact != PhoneReach.InReach || socket == null || removed) throw PhoneError.Unavailable
         if (changes && !(messagesWhileReading && plainWords(channel, args)) && !(homeUpdates && PhoneSessionHomeUpdate.homeUpdateAsk(channel, args))) {
@@ -1642,7 +1657,12 @@ class PhoneSession(
     }
 
     /** The connection ended: no answer still owed arrives, and the computer ended the phone's call with it. */
-    private fun failCalls() { call.dropped(); calls.keys.toList().forEach(::failCall) }
+    private fun failCalls() {
+        // Cancel the read attempt before Unavailable can fail its parent and unregister the screen.
+        followers.lost()
+        call.dropped()
+        calls.keys.toList().forEach(::failCall)
+    }
 
     private fun clearContent() {
         wakeReachWaiters()

@@ -51,6 +51,7 @@ import { Badge, Button, Input, SecretField } from "../design";
 import { thisDesktop } from "../design/core/desktop";
 import { useFirstMatePlace } from "../devices/useFirstMatePlace";
 import { isView } from "../devices/viewWords";
+import { ReadRound, windowReads } from "../plugins/reads/oneTime";
 import { ActionRule } from "./IntegrationRule";
 import { KeyringPasswordForm } from "./KeyringPasswordForm";
 import { PolicyLockedLine, useManagedPolicy } from "./policyLock";
@@ -221,9 +222,9 @@ function SecretsPage() {
   }, [managing]);
   const live = useRef(true);
   // Every read clears the unavailable line a failed read left, so a page that recovers says so.
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (round = new ReadRound()) => {
     try {
-      const next = await window.infinitary.secrets.view();
+      const next = await round.ask("inf:secrets:view", [], () => window.infinitary.secrets.view());
       if (!live.current) return;
       setView(next);
       setReadError(null);
@@ -242,11 +243,7 @@ function SecretsPage() {
       off();
     };
   }, [refresh]);
-  // A change made while the link was down sends no push: each return of the link reads the page again.
-  const linkReturns = useShellStore((s) => s.linkReturns);
-  useEffect(() => {
-    if (linkReturns > 0) void refresh();
-  }, [linkReturns, refresh]);
+  useEffect(() => windowReads.follow(refresh), [refresh]);
   // Back in the window from Windows Settings, the words about a missing password come down once there is one;
   // back from unlocking the store elsewhere, such as GNOME Keyring after an automatic login, its secrets come back.
   const noPassword = view?.noPassword === true;

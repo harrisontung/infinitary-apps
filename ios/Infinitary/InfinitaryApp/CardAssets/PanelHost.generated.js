@@ -322848,6 +322848,7 @@ ${FRAME_KEYBOARD_SCRIPT}
       let inFlight = false;
       let inFlightLesser = false;
       let dirty = false;
+      let welcome;
       let failed = false;
       let retry = false;
       let timer;
@@ -322877,7 +322878,12 @@ ${FRAME_KEYBOARD_SCRIPT}
         const started = epoch;
         const held = entry2.held && hasValue && !heldUnfit ? entry2.held.of(current) : void 0;
         heldUnfit = false;
-        this.api.read(readName, readArgs(), grant, ...held === void 0 ? [] : [held]).then((value) => {
+        const input2 = readArgs();
+        const round = welcome;
+        const read = () => round ? this.api.read(readName, input2, grant, held, round) : this.api.read(readName, input2, grant, ...held === void 0 ? [] : [held]);
+        welcome = void 0;
+        const result = round ? round.ask(entry2.channel, entry2.toRequest(input2, grant, held), read) : read();
+        result.then((value) => {
           if (disposed) return;
           if (started !== epoch) {
             if (failed || wantsWhole()) dirty = true;
@@ -322917,6 +322923,10 @@ ${FRAME_KEYBOARD_SCRIPT}
         if (disposed || timer !== void 0) return;
         timer = setTimeout(run, COALESCE_MS);
       };
+      const refresh = () => {
+        welcome = void 0;
+        schedule();
+      };
       const wantsWhole = () => narrows !== void 0 && wholeReaders.size > 0 && hasValue && narrows.lesser(current);
       const detach = [];
       const { invalidate } = entry2;
@@ -322934,17 +322944,17 @@ ${FRAME_KEYBOARD_SCRIPT}
         const accepts = invalidate.events;
         detach.push(
           this.api.onEvent((event) => {
-            if (accepts(event, args, hasValue ? current : void 0)) schedule();
+            if (accepts(event, args, hasValue ? current : void 0)) refresh();
           })
         );
       }
       for (const channel of invalidate.pushes ?? []) {
-        detach.push(this.api.onPush(channel, schedule));
+        detach.push(this.api.onPush(channel, refresh));
       }
       for (const { channel, moves } of invalidate.pushesWhen ?? []) {
         detach.push(
           this.api.onPush(channel, (payload) => {
-            if (moves(payload, args, hasValue ? current : void 0)) schedule();
+            if (moves(payload, args, hasValue ? current : void 0)) refresh();
           })
         );
       }
@@ -322952,6 +322962,7 @@ ${FRAME_KEYBOARD_SCRIPT}
         detach.push(
           this.api.onPush(invalidate.valueFromPush, (payload) => {
             if (disposed || hasValue && sameValue?.(current, payload)) return;
+            welcome = void 0;
             deliver(payload);
           })
         );
@@ -322963,23 +322974,35 @@ ${FRAME_KEYBOARD_SCRIPT}
             if (disposed) return;
             const next = hasValue ? apply(current, payload) : null;
             if (next === null) {
-              schedule();
+              refresh();
               return;
             }
-            if (next !== current) deliver(next);
+            if (next !== current) {
+              welcome = void 0;
+              deliver(next);
+            }
           })
         );
       }
       if (invalidate.pollMs) {
-        const poll = setInterval(schedule, invalidate.pollMs);
+        const poll = setInterval(refresh, invalidate.pollMs);
         detach.push(() => clearInterval(poll));
       }
-      if (this.api.onResync) detach.push(this.api.onResync(schedule));
+      if (this.api.onResync)
+        detach.push(
+          this.api.onResync((round) => {
+            welcome = round;
+            schedule();
+          })
+        );
       if (this.api.onRetryFailed) {
         detach.push(
-          this.api.onRetryFailed(() => {
+          this.api.onRetryFailed((round) => {
             if (inFlight) retry = true;
-            else if (failed) schedule();
+            else if (failed) {
+              welcome = round;
+              schedule();
+            }
           })
         );
       }
@@ -323001,7 +323024,7 @@ ${FRAME_KEYBOARD_SCRIPT}
           if (narrows && !asksLess) {
             wholeReaders.add(listener);
             if (!first && inFlight && inFlightLesser) dirty = true;
-            else if (wantsWhole()) schedule();
+            else if (wantsWhole()) refresh();
           }
           if (first) {
             run();
@@ -323012,7 +323035,7 @@ ${FRAME_KEYBOARD_SCRIPT}
               listener.onValue(this.api.present?.(readName, current, grant) ?? current);
             });
           } else if (!inFlight) {
-            schedule();
+            refresh();
           }
           return () => {
             wholeReaders.delete(listener);

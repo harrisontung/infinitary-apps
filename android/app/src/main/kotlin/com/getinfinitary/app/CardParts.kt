@@ -263,10 +263,11 @@ internal fun CardBrowserStrip(session: PhoneSession, card: PhoneCard, attachment
     // Home draws the strip from the first cards read, and a record's read is refused until contact is In reach and cut off
     // by a reconnect. The board can land before that reach, or come back unchanged, so neither it nor the reach words say
     // when to ask again.
-    val reachCount by session.reachCount.collectAsState()
-    LaunchedEffect(attachment, read, reachCount) {
-        if (attachment["kind"].text != "browser" || taskId == null) return@LaunchedEffect
-        runCatching { session.readDetail(taskId) }.getOrNull()?.let { line = PhoneRecord.browserLine(attachment, it) }
+    LaunchedEffect(session, attachment, read) {
+        session.follow {
+            if (attachment["kind"].text != "browser" || taskId == null) return@follow
+            runCatching { session.readDetail(taskId) }.getOrNull()?.let { line = PhoneRecord.browserLine(attachment, it) }
+        }
     }
     val (site, words) = when (val shown = line) {
         null -> null to ""

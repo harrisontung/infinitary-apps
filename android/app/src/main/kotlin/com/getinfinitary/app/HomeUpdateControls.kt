@@ -67,9 +67,7 @@ fun HomeUpdateControls(session: PhoneSession, row: Boolean = false) {
     var problem by remember { mutableStateOf<String?>(null) }
     val restarting = restartingNow || notBack
     val name = mac.name
-    val reads = session.homeUpdates && reach == PhoneReach.InReach
-
-    LaunchedEffect(reads) { if (reads) runCatching { session.readHomeUpdate() } }
+    LaunchedEffect(session) { session.follow { if (session.homeUpdates) runCatching { session.readHomeUpdate() } } }
     LaunchedEffect(polls) {
         while (polls) {
             delay(PhoneHomeUpdate.POLL_MS)

@@ -31,10 +31,8 @@ struct PhoneCrewSummary: View {
         Group {
             if preview { summary.fixedSize(horizontal: false, vertical: true) } else { ScrollView { summary } }
         }
-        .task(id: "\(session.contact)|\(task.id)") {
-            guard session.contact == "in-reach" else { return }
-            // Only the open summary polls the record, as the open task record does; the board follows pushes.
-            while !Task.isCancelled {
+        .task(id: task.id) {
+            await session.follow(poll: .seconds(1)) {
                 do {
                     let next: PhoneTask = try await session.request(.detail, args: [task.id])
                     guard !Task.isCancelled else { return }
@@ -43,7 +41,6 @@ struct PhoneCrewSummary: View {
                     if Task.isCancelled { return }
                     read = (task.id, nil)
                 }
-                do { try await Task.sleep(for: .seconds(1)) } catch { return }
             }
         }
     }

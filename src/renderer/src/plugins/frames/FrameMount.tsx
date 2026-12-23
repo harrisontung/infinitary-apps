@@ -14,11 +14,11 @@ import { themeFrameStyle, useThemeColorsDrawn } from "../../app/colorTheme";
 import { offerNotTypingKey } from "../../app/focusLanding";
 import { fontFrameStyle, useFontsDrawn } from "../../app/fonts";
 import { railsFolded } from "../../app/shellLayout";
-import { useShellStore } from "../../app/store";
 import { reportFrameTyping } from "../../app/typingMarkState";
 import { Button } from "../../design";
 import { hasShellPainted } from "../../design/reveals";
 import { appReadExecutor } from "../reads/appExecutor";
+import { windowReads } from "../reads/oneTime";
 import { onResync } from "../reads/resync";
 import { FrameController, type FrameMountSpec } from "./frameController";
 import { trackFrame } from "./frameFocus";
@@ -499,12 +499,10 @@ export function FrameMount({
   // A mount refused while the link to the first mate was down, or while the
   // first mate beside this window was on another version around an update,
   // is asked again once the link comes back; a drawn frame stays as it is.
-  const linkReturns = useShellStore((state) => state.linkReturns);
-  const failedRef = useRef(false);
-  failedRef.current = failure !== null;
-  useEffect(() => {
-    if (linkReturns > 0 && failedRef.current) setAttempt((n) => n + 1);
-  }, [linkReturns]);
+  useEffect(
+    () => (failure === null ? undefined : windowReads.follow(() => setAttempt((n) => n + 1))),
+    [failure],
+  );
 
   useFrameController(
     frameRef,

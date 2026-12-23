@@ -9,6 +9,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { useShellStore } from "../app/store";
 import { Button, Switch } from "../design";
 import { isView } from "../devices/viewWords";
+import { ReadRound, windowReads } from "../plugins/reads/oneTime";
 import { SecretQuestion } from "./SecretQuestion";
 
 /**
@@ -52,17 +53,14 @@ function showCard(card: string): void {
 /** The Secrets view while storage is open, read again whenever Secrets change; null otherwise. */
 function useOpenSecrets(): [SecretsView | null, (action: SecretAction) => void, boolean] {
   const [view, setView] = useState<SecretsView | null>(null);
-  const read = useCallback(async () => {
+  const read = useCallback(async (round = new ReadRound()) => {
     const secrets = window.infinitary.secrets;
-    if (!(await secrets.shown().catch(() => ({ shown: false }))).shown) return setView(null);
-    const next = await secrets.view().catch(() => null);
+    const offer = await round.ask("inf:secrets:shown", [], () => secrets.shown()).catch(() => null);
+    if (!offer?.shown) return setView(null);
+    const next = await round.ask("inf:secrets:view", [], () => secrets.view()).catch(() => null);
     setView(next?.availability === "available" ? next : null);
   }, []);
-  // A change made while the link was down sends no push: each return of the link reads again.
-  const linkReturns = useShellStore((s) => s.linkReturns);
-  useEffect(() => {
-    if (linkReturns > 0) void read();
-  }, [linkReturns, read]);
+  useEffect(() => windowReads.follow(read), [read]);
   useEffect(() => {
     void read();
     return window.infinitary.secrets.onChange(() => void read());

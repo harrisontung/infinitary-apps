@@ -876,9 +876,11 @@ internal fun CardPage(
     DisposableEffect(card.id) { onDispose { CardSound.stop(card.id) } }
     // As on the iPhone, a card shown while out of reach reads its thread once the computer is back. A past card came
     // whole with its thread.
-    LaunchedEffect(shown, inReach) {
-        if (!shown || !inReach || card.isPast) return@LaunchedEffect
-        runCatching { session.readThread(card.id) }
+    LaunchedEffect(session, shown, card.id, card.isPast) {
+        session.follow {
+            if (!shown || card.isPast) return@follow
+            runCatching { session.readThread(card.id) }
+        }
     }
     // A card is read once its body drew while it was shown at rest in the app in front (INF-7399): a card a press or a
     // swipe passes before it draws was never read. A phone whose WebView cannot draw a body reads the card at rest.

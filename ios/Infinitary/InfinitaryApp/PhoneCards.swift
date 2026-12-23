@@ -1138,9 +1138,10 @@ struct PhoneCardPane: View {
         }
         // INF-3460: a body the row kept loaded beside the shown card has drawn already, so a card opened from the count's
         // menu shows drawn and its first drawing never comes to mark it read.
-        .onAppear { connectHost(); readThread(); if let facts = host.facts { showFacts(facts) }; markSeen() }
+        .onAppear { connectHost(); if let facts = host.facts { showFacts(facts) }; markSeen() }
         .onChange(of: host.facts) { _, facts in if let facts { showFacts(facts) } }
-        .onChange(of: session.contact) { _, contact in if contact == "in-reach" { readThread(); markSeen() } }
+        .task(id: card.id) { await session.follow { await readThread() } }
+        .onChange(of: session.contact) { _, contact in if contact == "in-reach" { markSeen() } }
         .onChange(of: phase) { _, phase in if phase == .active { markSeen() } }
         .onChange(of: visible) { _, visible in connectHost(); if visible { markSeen() } }
         // The card's sound stops when the card leaves the front: another card shows, it is answered, or it goes.

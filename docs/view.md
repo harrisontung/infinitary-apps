@@ -300,10 +300,17 @@ It reads the door's address, pin and key from the door's folder at each dial, as
   On one computer a drop is only a restart of the connection, so it dials again every tenth of a second for the ten seconds a window waits for a welcome, then once a second, holding reads and refusing changes meanwhile, as every view does ("Reaching the other Mac" below).
   A first mate that starts, or starts again, so welcomes the window within a tenth of a second of opening its door (`DOOR_RETRY_MS`, `src/main/view/localWindow.ts`).
   A welcome that could not replay what the window missed makes the window read everything again, as a view's does; with nothing paired the connection keeps no pushes to replay, so a window that missed any reads everything again (`docs/connection.md`, "The handshake and the numbering").
-  Every welcome after the first, replayed or not, counts in `thisMac`'s `linkBack`, and the window asks again what it asks only once and otherwise follows by push: the release notes and whether Devices and Secrets are offered (`readOnceAgain`, `src/renderer/src/app/store.ts`), and the whole task board, which alone seats on the stage the crew already out (`readBoard`; `docs/crew-orbits.md`).
-  It also runs again every read it follows whose last run failed, such as a record's that the drop refused, and no other (`retryFailedReads`, `src/renderer/src/plugins/reads/resync.ts`), since nothing else retries a refused read until something it declares changes.
-  It also mounts again each panel it could not mount, such as one refused while the first mate beside it was briefly on another version around an update (`linkReturns`, `src/renderer/src/plugins/frames/FrameMount.tsx`).
-  A view does the same on each welcome after a drop, counted in its own `linkBack` even when the drop was short enough to keep the other computer in reach throughout, and when the other computer comes back in reach (`linkCameBack`, `src/renderer/src/devices/viewWords.ts`); either asks its panel gates and its panel list again too ("Panels in every window" below).
+  Every welcome after the first, replayed or not, counts in `thisMac`'s `linkBack`; `linkCameBack` also recognizes a view coming into reach, including on its first reading.
+  `OneTimeReads` holds the window’s one-time reads (`windowReads.follow`) beside the catalog’s `ReadExecutor`.
+  On either phone `session.follow` holds reads for the lifetime of the open screen.
+  Each welcome asks again once per channel and argument list, even if the words stayed In reach.
+  A closed reader leaves the round; a polling reader starts its interval again after the answer.
+  A live subscription retries a refused read on return; only a gap that pushes cannot replay restarts every subscription.
+  A reload and a return in the same welcome share one round.
+  A delta that arrives while a board read is out on a phone folds onto the answer.
+  A gap it leaves or any number of independent invalidations during a read owes one follow-up, never overlapping reads.
+  Writes such as marking a card seen keep their own reach rules.
+  The read layer never replays them.
 - **Beside a command.**
   The window opened while a command runs the first mate in another program is the same view of it, from a process with no core of its own, and the only window that touches this computer's desktop for that first mate: it follows the first mate's look and keys, applies its Dock choice, posts its notifications and answers what only a program in the person's session can (`docs/run.md`, "The window opened beside it").
   The command reads and changes its own startup entry; only a command without an eligible starter asks that window about its native login item.

@@ -46,12 +46,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.getinfinitary.kit.PhoneMessages
-import com.getinfinitary.kit.PhoneReach
 import com.getinfinitary.kit.PhoneSession
 import com.getinfinitary.kit.PhoneTask
 import com.getinfinitary.kit.PhoneTaskFacts
 import com.getinfinitary.kit.PhoneTaskRowWords
-import kotlinx.coroutines.delay
 
 /**
  * A crewmate's summary, the desktop's crew summary (src/renderer/src/character/crew/CrewSummary.tsx and
@@ -70,22 +68,14 @@ fun CrewSummary(
     open: (PhoneTask) -> Unit,
 ) {
     val palette = LocalPalette.current
-    val reach by session.reach.collectAsState()
     val board by session.taskBoard.collectAsState()
     // The record's read for the task shown, null when it could not be read.
     var read by remember { mutableStateOf<Pair<String, PhoneTask?>?>(null) }
     var now by remember { mutableDoubleStateOf(System.currentTimeMillis().toDouble()) }
-    // The words stay In reach through a quick reconnect, and the reads while contact was cut failed and left the summary
-    // on the board row. Each return reads at once, as the iPhone's summary does on its contact, so the record's facts
-    // come back with the computer instead of up to a second later.
-    val reachCount by session.reachCount.collectAsState()
-    LaunchedEffect(task.id, reach, reachCount) {
-        if (reach != PhoneReach.InReach) return@LaunchedEffect
-        // Only the open summary polls the record, as the open task record does; the board follows pushes.
-        while (true) {
+    LaunchedEffect(session, task.id) {
+        session.follow(pollMs = 1_000) {
             read = task.id to attempt { PhoneTask.read(session.readDetail(task.id)) }.getOrNull()
             now = System.currentTimeMillis().toDouble()
-            delay(1_000)
         }
     }
     val answered = read?.takeIf { it.first == task.id }

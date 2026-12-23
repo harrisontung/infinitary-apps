@@ -1,3 +1,4 @@
+import "./phone-read-order.ts";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { type openModuleRunner, REPO_ROOT } from "./moduleRunner.ts";

@@ -24,7 +24,7 @@ import {
   settingsPlaceState,
 } from "../plugins/point/settingsPlace";
 import { appReadExecutor, readBoardWithoutClosed } from "../plugins/reads/appExecutor";
-import { resyncReads, retryFailedReads } from "../plugins/reads/resync";
+import { ReadRound, windowReads } from "../plugins/reads/oneTime";
 import type { AccountArrival } from "../settings/accountArrival";
 import { readSecretsOffer } from "../settings/secretsTabOf";
 import { detectVoiceSupport } from "../voice/voiceInput";
@@ -203,12 +203,6 @@ type ShellCore = {
    */
   rereadThrough: number;
   /**
-   * How many times the link to the first mate came back while this window
-   * stayed open: a panel it could not mount is mounted again on each
-   * (FrameMount), as a mount refused during the gap is never retried.
-   */
-  linkReturns: number;
-  /**
    * Whether Settings -> Devices is offered here (`inf:devices:shown`,
    * docs/devices.md): its commands are listed only then. False until read;
    * a computer that controls the first mate reads it from that computer.
@@ -309,17 +303,17 @@ export type ShellSet = StoreApi<ShellState>["setState"];
 export type ShellGet = StoreApi<ShellState>["getState"];
 
 /** Reads the notes the app showed; unanswered, the last known stay. */
-function readReleaseNotes(): Promise<void> {
-  return window.infinitary.releaseNotes
-    .list()
+function readReleaseNotes(round = new ReadRound()): Promise<void> {
+  return round
+    .ask("inf:release-notes:list", [], () => window.infinitary.releaseNotes.list())
     .then((releaseNotes) => useShellStore.setState({ releaseNotes }))
     .catch(() => {});
 }
 
 /** Whether Settings -> Devices is offered (`inf:devices:shown`); unanswered, the last known stays. */
-function readDevicesShown(): void {
-  void window.infinitary.devices
-    .shown()
+function readDevicesShown(round = new ReadRound()): Promise<void> {
+  return round
+    .ask("inf:devices:shown", [], () => window.infinitary.devices.shown())
     .then(({ shown }) => useShellStore.setState({ devicesShown: shown }))
     .catch(() => {});
 }
@@ -329,8 +323,8 @@ function readDevicesShown(): void {
  * part is off (`readSecretsOffer`), at start and on each Secrets change;
  * unanswered, the last known stays.
  */
-function readSecretsShown(): void {
-  void readSecretsOffer()
+function readSecretsShown(round = new ReadRound()): Promise<void> {
+  return readSecretsOffer(round)
     .then(({ shown, crewOff, sitesOnly }) =>
       useShellStore.setState({
         secretsShown: shown,
@@ -342,25 +336,21 @@ function readSecretsShown(): void {
 }
 
 /** Whether calls are offered (`inf:call:shown`); unanswered, the last known stays. */
-function readCallsShown(): void {
-  void window.infinitary.voice
-    .callShown()
+function readCallsShown(round = new ReadRound()): Promise<void> {
+  return round
+    .ask("inf:call:shown", [], () => window.infinitary.voice.callShown())
     .then(({ shown }) => useShellStore.setState({ callsShown: shown }))
     .catch(() => {});
 }
 
-/**
- * The reads the window asks once and otherwise follows by push: a read
- * refused while the link was down is asked again when it comes back
- * (applyThisMac), so the Version row never waits on a lost answer.
- */
 function setBrowserPolicy(policy: import("@shared/managedPolicy").ManagedPolicy): void {
   useShellStore.setState({ browserDisabled: policy.effective.disableBrowser });
 }
 
-function readBrowserPolicy(): void {
-  void window.infinitary.policy
-    ?.get()
+function readBrowserPolicy(round = new ReadRound()): Promise<void> {
+  if (!window.infinitary.policy) return Promise.resolve();
+  return round
+    .ask("inf:policy:get", [], () => window.infinitary.policy.get())
     .then(setBrowserPolicy)
     .catch(() => {});
 }
@@ -374,8 +364,9 @@ function loadCards(
   get: ShellGet,
   set: (partial: Partial<ShellState>) => void,
   loaded: () => Partial<ShellState>,
+  round?: ReadRound,
 ): Promise<boolean> {
-  return readCardsAgain(get, () => set({ ...loaded(), cardsReadFailed: false })).then(
+  return readCardsAgain(get, () => set({ ...loaded(), cardsReadFailed: false }), round).then(
     () => true,
     () => {
       set({ cardsReadFailed: true });
@@ -384,17 +375,21 @@ function loadCards(
   );
 }
 
-function readOnceAgain(): void {
-  void readReleaseNotes();
-  readDevicesShown();
-  readSecretsShown();
-  readCallsShown();
-  readBrowserPolicy();
-}
+windowReads.follow(readReleaseNotes);
+windowReads.follow(readDevicesShown);
+windowReads.follow(readSecretsShown);
+windowReads.follow(readCallsShown);
+windowReads.follow(readBrowserPolicy);
+windowReads.follow(readBoard);
+windowReads.follow((round, reload) => {
+  const { getState, setState } = useShellStore;
+  if (reload || getState().cardsReadFailed)
+    return loadCards(getState, setState, () => ({ cardsSnapshotLoaded: true }), round);
+});
 
-function readBoard(): Promise<void> {
+function readBoard(round?: ReadRound): Promise<void> {
   // The orbit has no use for closed rows: they never fly.
-  return readBoardWithoutClosed()
+  return readBoardWithoutClosed(round)
     .then((board) => {
       seedCrew(crewOrbit(), board.tasks, stageNow());
       reconcileCrew(crewOrbit(), board, stageNow());
@@ -461,7 +456,6 @@ export const useShellStore = create<ShellState>()((set, get) => ({
   pendingDeviceForgeSignIn: null,
   thisMac: null,
   rereadThrough: -1,
-  linkReturns: 0,
   devicesShown: false,
   browserDisabled: false,
   firstMates: null,
@@ -484,7 +478,6 @@ export const useShellStore = create<ShellState>()((set, get) => ({
     const offBefore = isView(before) && before.controlOff === true;
     const offNow = isView(thisMac) && thisMac.controlOff === true;
     if (offNow && !offBefore) set({ cards: [], threads: {}, view: "home" });
-    if (offBefore && !offNow) void get().resync();
     if (isView(before) && changesOff(before) && !changesOff(thisMac)) {
       // Changes are on again: what said they were off goes, the words stay.
       const off = changesOffWords(before);
@@ -498,44 +491,28 @@ export const useShellStore = create<ShellState>()((set, get) => ({
         ),
       }));
     }
-    if (isView(before) && isView(thisMac) && thisMac.caughtUp > before.caughtUp) {
-      const through = thisMac.caughtUp;
-      void get()
-        .resync()
-        .then(() => set((s) => ({ rereadThrough: Math.max(s.rereadThrough, through) })));
-    }
-    // The window on the first mate's own computer missed pushes over the
-    // local door, or now asks directly (docs/view.md): it reads everything again.
-    if (
+    const through =
+      isView(before) && isView(thisMac) && thisMac.caughtUp > before.caughtUp
+        ? thisMac.caughtUp
+        : undefined;
+    const localGap =
       thisMac.role === "home" &&
       before?.role === "home" &&
-      (thisMac.caughtUp ?? 0) > (before.caughtUp ?? 0)
-    )
-      void get().resync();
-    // The link came back, here or to the Mac this one controls: what the
-    // window asked once, and each read it follows whose last run failed, is
-    // asked again, as nothing else retries a refused read.
-    // A view's return within the link's grace, or one the welcome replayed,
-    // keeps `contact` in reach and says itself only by `linkBack`, which
-    // linkCameBack counts too.
-    const linkBack = linkCameBack(before, thisMac);
-    if (linkBack) {
-      readOnceAgain();
-      retryFailedReads();
-      // Only a whole board read seats the crew already out: the board's
-      // subscription moves crew already on the stage, and a task's change
-      // seats only its own crewmate. A window whose boot read was refused
-      // while the link was down would otherwise keep a near-empty stage
-      // until a counted catch-up.
-      void readBoard();
-      set((s) => ({ linkReturns: s.linkReturns + 1 }));
+      (thisMac.caughtUp ?? 0) > (before.caughtUp ?? 0);
+    if (through !== undefined || localGap || (offBefore && !offNow)) {
+      void get()
+        .resync()
+        .then(() => {
+          if (through !== undefined)
+            set((s) => ({ rereadThrough: Math.max(s.rereadThrough, through) }));
+        });
+    } else if (linkCameBack(before, thisMac)) {
+      void windowReads.welcome(false);
     }
-    if (linkBack && get().cardsReadFailed)
-      void loadCards(get, set, () => ({ cardsSnapshotLoaded: true }));
   },
   resync: async () => {
     set({ cardsSnapshotLoaded: false });
-    const reads: Promise<unknown>[] = [loadCards(get, set, () => ({ cardsSnapshotLoaded: true }))];
+    const reads: Promise<unknown>[] = [windowReads.welcome(true)];
     for (const cardId of Object.keys(get().threads))
       reads.push(
         window.infinitary.cards
@@ -543,11 +520,9 @@ export const useShellStore = create<ShellState>()((set, get) => ({
           .then((thread) => get().applyThread(thread.cardId, thread.messages))
           .catch(() => {}),
       );
-    reads.push(readReleaseNotes());
     // A turn that ended while this Mac was away said so to nobody here.
     set({ firstmateBusy: false, firstmateFolding: false, firstmateWriting: null });
-    reads.push(readBoard(), get().loadFirstRun(), get().loadLastTurn());
-    resyncReads();
+    reads.push(get().loadFirstRun(), get().loadLastTurn());
     await Promise.allSettled(reads);
   },
   init: () => {
@@ -558,10 +533,7 @@ export const useShellStore = create<ShellState>()((set, get) => ({
     void window.infinitary.devices
       .thisMac()
       .then((thisMac) => {
-        if (get().thisMac) return;
-        set({ thisMac });
-        // The window's own first reads cover what the first answer counts.
-        if (get().rereadThrough < 0 && isView(thisMac)) set({ rereadThrough: thisMac.caughtUp });
+        if (!get().thisMac) get().applyThisMac(thisMac);
       })
       .catch(() => {});
     // The first mates this computer keeps, whole after every change and check.
@@ -632,7 +604,7 @@ export const useShellStore = create<ShellState>()((set, get) => ({
       .catch(() => {});
     // What's new reads the notes the app showed (docs/release-notes.md).
     window.infinitary.releaseNotes.onChange((releaseNotes) => set({ releaseNotes }));
-    window.infinitary.secrets.onChange(readSecretsShown);
+    window.infinitary.secrets.onChange(() => readSecretsShown());
     void readReleaseNotes();
     // The graphics gate: no card or adapter where the model runs means the
     // voice affordance hides entirely.

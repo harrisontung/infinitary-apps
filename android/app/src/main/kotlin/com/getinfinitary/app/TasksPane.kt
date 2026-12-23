@@ -73,7 +73,6 @@ import com.getinfinitary.kit.PhoneAnswer
 import com.getinfinitary.kit.PhoneBoard
 import com.getinfinitary.kit.PhoneIntent
 import com.getinfinitary.kit.PhoneMessages
-import com.getinfinitary.kit.PhoneReach
 import com.getinfinitary.kit.PhoneRequest
 import com.getinfinitary.kit.PhoneRowMoves
 import com.getinfinitary.kit.PhoneRowOpening
@@ -105,7 +104,6 @@ fun TasksPane(session: PhoneSession, focus: ProjectFocus, findAsked: Boolean, fo
     val scope = rememberCoroutineScope()
     val board by session.taskBoard.collectAsState()
     val cards by session.cards.collectAsState()
-    val reach by session.reach.collectAsState()
     // Changes go off the moment the computer leaves reach, well before the reach line says so; the rows follow them.
     val changesOff by session.changesOff.collectAsState()
     val canChange = changesOff == null
@@ -128,14 +126,17 @@ fun TasksPane(session: PhoneSession, focus: ProjectFocus, findAsked: Boolean, fo
     }
     LaunchedEffect(focusAsked) { if (focusAsked > 0) runCatching { searchFocus.requestFocus() } }
     // A search also reads older closed work the board does not carry, once the computer is in reach.
-    LaunchedEffect(query, reach) {
+    LaunchedEffect(session, query) {
         earlier = emptyList(); problem = null
-        val asked = query
-        if (asked.isEmpty() || reach != PhoneReach.InReach) return@LaunchedEffect
-        if (asked.length > SEARCH_MOST) { problem = PhoneMessages.`phoneTasksSearchTooLong`(); return@LaunchedEffect }
-        attempt { session.read(PhoneRequest.`search`.raw, listOf(JsonPrimitive(asked))) }
-            .onSuccess { found -> earlier = (found as? JsonArray).orEmpty().mapNotNull { runCatching { PhoneTask.read(it) }.getOrNull() } }
-            .onFailure { problem = it.message }
+        session.follow {
+            problem = null
+            val asked = query
+            if (asked.isEmpty()) return@follow
+            if (asked.length > SEARCH_MOST) { problem = PhoneMessages.`phoneTasksSearchTooLong`(); return@follow }
+            attempt { session.read(PhoneRequest.`search`.raw, listOf(JsonPrimitive(asked))) }
+                .onSuccess { found -> earlier = (found as? JsonArray).orEmpty().mapNotNull { runCatching { PhoneTask.read(it) }.getOrNull() } }
+                .onFailure { problem = it.message }
+        }
     }
 
     val list = remember(board, cards, query, tag, earlier, focus.focus) {

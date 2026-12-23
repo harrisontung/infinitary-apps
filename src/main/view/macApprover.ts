@@ -3,6 +3,7 @@ import { moveDecision } from "@core/secrets/moveApproval";
 import type { MoveChallenge } from "@shared/homeMove";
 import * as m from "@shared/i18n/messages.generated";
 import type { CoreInvokeChannel } from "@shared/ipc";
+import { ReadDrain } from "@shared/readOrder";
 import type { SecretBringAnswer, SecretBringInput } from "@shared/secretBring";
 import {
   pairedCopyAnswerSchema,
@@ -135,9 +136,7 @@ const CONFIRM_HERE = "secret-enroll-confirm-here";
  */
 export class MacApprover {
   private held: HeldApproverKey | null | undefined;
-  private reading: Promise<void> | null = null;
-  /** A refresh was asked while a read was out, so another read follows it. */
-  private again = false;
+  private readonly reads = new ReadDrain();
   private native: MacApproverHost | null | undefined;
   private signing: ApproverSigner | undefined;
   private touchIdSigning: ApproverSigner | undefined;
@@ -202,28 +201,7 @@ export class MacApprover {
    * started after this call has ended.
    */
   refresh(): Promise<void> {
-    if (this.reading) {
-      // The read now out may have been answered before the home changed: the
-      // home raises the setup card and pushes from inside this Mac's own key
-      // offer (#1253). One more read follows, however many pushes arrive
-      // meanwhile.
-      this.again = true;
-      return this.reading;
-    }
-    this.reading = this.reads();
-    return this.reading;
-  }
-
-  private async reads(): Promise<void> {
-    try {
-      do {
-        this.again = false;
-        await this.read();
-      } while (this.again);
-    } finally {
-      // Cleared in the same step that saw no more asked, so a later refresh starts a read of its own.
-      this.reading = null;
-    }
+    return this.reads.run("approver", () => this.read());
   }
 
   /**

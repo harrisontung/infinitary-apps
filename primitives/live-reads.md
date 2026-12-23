@@ -39,6 +39,12 @@ A read that started before a pushed value landed is dropped as stale; a delta th
 A pushed read (`valueFromPush` or `deltaFromPush`) runs once however many subscribe to the same request: they share one read and one held value, and a subscriber that arrives while it runs is handed that value with no read of its own.
 An entry may declare `narrows`: arguments that ask for less of the same value (`tasks.board` with `{ closed: false }`).
 Readers asking less share the whole readers' source; while only they read, it reads the lesser value, and the first whole reader to join makes it read the whole value once.
+One-time window reads outside the plugin catalog register with `windowReads.follow` in `src/renderer/src/plugins/reads/oneTime.ts` and share a welcome's `ReadRound.ask` by channel and wire arguments with `ReadExecutor`.
+Both phone kits run `session.follow` while the screen is open, optionally polling.
+Use the session's ordinary typed reads inside it; the kit shares those calls on each real return of contact, not changes in reach wording.
+`src/shared/readOrder.ts` supplies `ReadDrain` for policy, card links, Mac approvals and built-in panel gates, and the transition table for both generated kit adapters.
+`ReadExecutor` tracks its own pending invalidations and discards the welcome round on a newer trigger.
+A folded delta leaves any independent invalidation outstanding.
 A resync (the source of truth could not replay a gap, [the view](../docs/view.md)) re-runs every read the window holds.
 Names are frozen once landed: adding an entry is additive, renaming one is a protocol change, and every core shape is published in `docs/contract.json` under the version rule ([contract](../docs/contract.md)).
 

@@ -68,6 +68,64 @@ class PhoneSessionTest {
 
     private fun TestScope.harness() = Harness(this, mutableListOf())
 
+    /** docs/view.md: a folded delta cancels no independent invalidation. */
+    @Test fun pushesDuringTheRead() {
+        val channel = PhoneRequest.`board`.raw
+        val order = ReadOrder()
+        for (example in StandInComputer.recorded("ReadOrder.json").list) {
+            for (step in example["during"].list) when (step.text) {
+                "invalidate" -> order.invalidate(channel)
+                "folded" -> order.folded(channel)
+                "gap" -> order.gap(channel)
+                else -> error("Unexpected read step: $step")
+            }
+            assertEquals(example.toString(), example["again"].flag, order.finish(channel))
+            assertFalse(order.finish(channel))
+        }
+    }
+
+    /** docs/view.md: a quick return shares a renewed read, not a distinct query or the next poll. */
+    @Test fun oneReadPerWelcomeEvenWhileTheWordsStayInReach() = runTest {
+        val h = harness()
+        val first = h.computer()
+        val search = PhoneRequest.`search`.raw
+        fun searches(computer: Computer) = computer.invokes.filter { it["channel"].text == search }
+            .map { it["args"].list.single().text.orEmpty() }.sorted()
+        val answers = mutableListOf<String>()
+        fun open(query: String, poll: Long? = null) = backgroundScope.launch {
+            h.session.follow(poll) {
+                h.session.read(search, listOf(JsonPrimitive(query)))
+                answers += query
+            }
+        }
+        h.session.start()
+        runCurrent()
+        h.welcome(first, 0, "reload")
+        h.answer(first)
+        val summary = open("buoys", 1_000)
+        open("buoys")
+        val other = open("lights")
+        runCurrent()
+        assertEquals(listOf("buoys", "buoys", "lights"), searches(first))
+        val second = h.computer()
+        first.cancel(1001)
+        runCurrent()
+        h.welcome(second, 0, "reload")
+        h.answer(second)
+        assertEquals(PhoneReach.InReach, h.session.reach.value)
+        assertEquals(listOf("buoys", "lights"), searches(second))
+        h.answer(second)
+        assertEquals(listOf("buoys", "buoys", "lights"), answers.sorted())
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertEquals(listOf("buoys", "buoys", "lights"), searches(second))
+        other.cancel(); summary.cancel(); runCurrent()
+        val third = h.computer()
+        second.cancel(1001); runCurrent()
+        h.welcome(third, 0, "reload"); h.answer(third)
+        assertEquals(listOf("buoys"), searches(third))
+    }
+
     @Test fun theHelloNamesAndroidAndTheFirstReadsBringTheComputerInReach() = runTest {
         val h = harness()
         val computer = h.computer()

@@ -294,13 +294,11 @@ extension PhoneCardPane {
     }
     /// A read the connection's end fails says nothing on the card: the card asks again once back in reach, and the
     /// reach line and Settings' value already say whether it is (the captain: "everywhere else in the ios app said it's in reach").
-    func readThread() {
+    func readThread() async {
         guard !card.isPast, reachable else { return }
-        Task {
-            do { try await session.readThread(card.id) }
-            catch PhoneError.unavailable {}
-            catch { problem = error.localizedDescription }
-        }
+        do { try await session.readThread(card.id) }
+        catch PhoneError.unavailable {}
+        catch { if !Task.isCancelled { problem = error.localizedDescription } }
     }
     /// INF-9611: binds the shown card pane to the deck controller so Swipe to decide reads live form state,
     /// steps to unanswered required questions, and captures the exact payload a tap would send.

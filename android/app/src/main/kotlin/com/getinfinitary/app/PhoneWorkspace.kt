@@ -107,7 +107,6 @@ import com.getinfinitary.kit.PhoneMessages
 import com.getinfinitary.kit.PhoneSettingsPlace
 import com.getinfinitary.kit.PhoneNotice
 import com.getinfinitary.kit.PhoneOwnThemes
-import com.getinfinitary.kit.PhoneReach
 import com.getinfinitary.kit.PhoneRequest
 import com.getinfinitary.kit.PhoneSession
 import androidx.compose.runtime.DisposableEffect
@@ -272,10 +271,12 @@ fun PhoneWorkspace(
     val mac by session.mac.collectAsState()
     val worksOwnThemes by session.homeWorksOwnThemes.collectAsState()
     // The person's own themes, worked out on the computer, are read each time it comes into reach, as the iPhone does.
-    LaunchedEffect(reach, worksOwnThemes, mac.pin) {
-        if (appearance == null || !worksOwnThemes || reach != PhoneReach.InReach) return@LaunchedEffect
-        attempt { session.read(PhoneRequest.`ownThemes`.raw) }
-            .onSuccess { appearance.heard(PhoneOwnThemes.answer(it), mac.pin) }
+    LaunchedEffect(session, worksOwnThemes, mac.pin) {
+        session.follow {
+            if (appearance == null || !worksOwnThemes) return@follow
+            attempt { session.read(PhoneRequest.`ownThemes`.raw) }
+                .onSuccess { appearance.heard(PhoneOwnThemes.answer(it), mac.pin) }
+        }
     }
     // INF-14053: a phone that has not chosen its own crew grouping starts from the computer's, once.
     val heardGrouping by session.crewGrouping.collectAsState()

@@ -126,16 +126,17 @@ struct PhoneConversationSheet: View {
         // back in reach after a read that could not finish, and for a reading the composer started afresh while the
         // sheet stayed up.
         .task(id: ReadKey(revision: session.conversationRevision, focus: session.conversationFocus,
-                          inReach: session.contact == "in-reach", model: ObjectIdentifier(model))) {
-            await model.readNewest(session)
-            if let pending { await model.reach(pending, session) }
+                          model: ObjectIdentifier(model))) {
+            await session.follow {
+                await model.readNewest(session)
+                if let pending { await model.reach(pending, session) }
+            }
         }
     }
 
     private struct ReadKey: Equatable {
         let revision: Int
         let focus: String?
-        let inReach: Bool
         let model: ObjectIdentifier
     }
 
