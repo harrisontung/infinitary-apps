@@ -114,6 +114,7 @@ describe("phone journey waits and steady taps", () => {
     [JOURNEYS, "CardNodes.kt", "waitUntil", "SystemClock.sleep(interval)"],
     [JOURNEYS, "CardsMediaJourney.kt", "doubleTap", "SystemClock.sleep(TAP_GAP_MS)"],
     [JOURNEYS, "KeyboardJourney.kt", "drag", "SystemClock.sleep(holdMillis)"],
+    [JOURNEYS, "TalkTasksJourney.kt", "busyAsTheFingerGoesDown", "SystemClock.sleep(STALL_MS)"],
   ] as const;
 
   it("limits each call to both its owner path and its owner body", () => {
