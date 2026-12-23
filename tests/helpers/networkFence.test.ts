@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { join } from "node:path";
@@ -39,6 +39,19 @@ function inChild(script: string, env: NodeJS.ProcessEnv = fenceEnv({})): unknown
   return JSON.parse(run.stdout);
 }
 
+// The servers a case listens on answer from this process, which a blocking spawn would stall.
+function inChildAsync(script: string): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    execFile(
+      process.execPath,
+      ["-e", script],
+      { env: { ...fenceEnv({}), PATH: process.env.PATH }, timeout: 30_000 },
+      (error, stdout, stderr) =>
+        error ? reject(new Error(stderr || String(error))) : resolve(JSON.parse(stdout)),
+    );
+  });
+}
+
 const settle = (call: string) =>
   `(async () => { let out; try { out = { ok: await (${call}) }; } catch (e) { out = { code: e.code ?? e.cause?.code, message: String(e.message) + String(e.cause?.message ?? "") }; } console.log(JSON.stringify(out)); })()`;
 
@@ -68,31 +81,34 @@ describe("the network fence", () => {
     expect(result.code).toBe("ECONNREFUSED");
   });
 
-  it.skipIf(process.platform === "win32")("lets a connection to loopback and a local socket through", async () => {
-    const server = createServer((socket) => socket.end("hello"));
-    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-    const port = (server.address() as { port: number }).port;
-    // A Mac's socket path holds 103 characters, which the run's own temporary folder can exceed.
-    const folder = mkdtempSync(join("/tmp", "fence-"));
-    const path = join(folder, "l.sock");
-    const unix = createServer((socket) => socket.end("hello"));
-    await new Promise<void>((resolve) => unix.listen(path, resolve));
-    try {
-      const read = (target: string) =>
-        settle(
-          `new Promise((resolve, reject) => { const s = ${target}; let t = ""; s.on("data", (d) => (t += d)).on("end", () => resolve(t)).on("error", reject); })`,
-        );
-      const net = 'require("node:net")';
-      const byPort = inChild(read(`${net}.connect(${port}, "localhost")`));
-      const byPath = inChild(read(`${net}.connect(${JSON.stringify(path)})`));
-      expect(byPort).toEqual({ ok: "hello" });
-      expect(byPath).toEqual({ ok: "hello" });
-    } finally {
-      server.close();
-      unix.close();
-      rmSync(folder, { recursive: true, force: true });
-    }
-  });
+  it.skipIf(process.platform === "win32")(
+    "lets a connection to loopback and a local socket through",
+    async () => {
+      const server = createServer((socket) => socket.end("hello"));
+      await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+      const port = (server.address() as { port: number }).port;
+      // A Mac's socket path holds 103 characters, which the run's own temporary folder can exceed.
+      const folder = mkdtempSync(join("/tmp", "fence-"));
+      const path = join(folder, "l.sock");
+      const unix = createServer((socket) => socket.end("hello"));
+      await new Promise<void>((resolve) => unix.listen(path, resolve));
+      try {
+        const read = (target: string) =>
+          settle(
+            `new Promise((resolve, reject) => { const s = ${target}; let t = ""; s.on("data", (d) => (t += d)).on("end", () => resolve(t)).on("error", reject); })`,
+          );
+        const net = 'require("node:net")';
+        const byPort = await inChildAsync(read(`${net}.connect(${port}, "localhost")`));
+        const byPath = await inChildAsync(read(`${net}.connect(${JSON.stringify(path)})`));
+        expect(byPort).toEqual({ ok: "hello" });
+        expect(byPath).toEqual({ ok: "hello" });
+      } finally {
+        server.close();
+        unix.close();
+        rmSync(folder, { recursive: true, force: true });
+      }
+    },
+  );
 
   it("sends git's reads of a code host to a proxy nothing answers", () => {
     const run = spawnSync("git", ["ls-remote", "https://github.com/infinitary/none.git"], {

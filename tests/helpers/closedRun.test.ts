@@ -1,19 +1,8 @@
-import type { FullConfig } from "@playwright/test";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { readStandIns } from "../../src/core/standIns";
-import globalSetup from "../e2e/globalSetup";
 import { hermeticEnv } from "../e2e/launch";
 import { CLOSED_ORIGIN, CLOSED_STAND_INS, closedRunEnv, closeRun } from "./closedRun";
 import { scratchDir } from "./scratchDirs";
-
-vi.mock("../../scripts/heavy-run-place", () => ({
-  takeHeavyRunPlace: async () => ({ close: () => {} }),
-}));
-vi.mock("../e2e/micPreflight", () => ({ checkMicrophone: async () => {} }));
-vi.mock("./runTempRoot", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./runTempRoot")>()),
-  openRunTempRoot: async () => ({ root: scratchDir("infinitary-closed-run-root-") }),
-}));
 
 /**
  * INF-16544: one owner closes every run, so a stand-in the app reads cannot
@@ -77,27 +66,20 @@ describe("one owner for every run", () => {
   });
 
   describe("a journey worker", () => {
-    const before = { ...process.env };
-    let teardown: () => Promise<void>;
-    beforeAll(async () => {
-      for (const name of Object.keys(closedRunEnv(where, {}))) delete process.env[name];
-      teardown = await globalSetup({
-        configFile: `${scratchDir("infinitary-closed-run-config-")}/playwright.config.ts`,
-        workers: 1,
-      } as FullConfig);
-    });
-    afterAll(async () => {
-      await teardown();
-      for (const name of Object.keys(process.env)) if (!(name in before)) delete process.env[name];
-      Object.assign(process.env, before);
-    });
-
+    // The runner's setup calls `closeRun({ dir })` with its own environment and adds
+    // nothing; a live-lane switch keeps this test from fencing the unit process itself.
     it("reads no real starters list, no administrator's policy and no crew slice", () => {
-      const { startersUrl, policyDir, isolatedResources } = readStandIns(false, process.env);
+      const env: NodeJS.ProcessEnv = { INFINITARY_CLAUDE_SEAT_LIVE: "1" };
+      const reopen = closeRun(where, env);
+      try {
+        const { startersUrl, policyDir, isolatedResources } = readStandIns(false, env);
 
-      expect(startersUrl).toBe(`${CLOSED_ORIGIN}/infinitary-starters.json`);
-      expect(policyDir).toMatch(/no-managed-policy$/);
-      expect(isolatedResources).toBe(true);
+        expect(startersUrl).toBe(`${CLOSED_ORIGIN}/infinitary-starters.json`);
+        expect(policyDir).toMatch(/no-managed-policy$/);
+        expect(isolatedResources).toBe(true);
+      } finally {
+        reopen();
+      }
     });
   });
 });
