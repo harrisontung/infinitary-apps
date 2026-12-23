@@ -145,6 +145,82 @@ describe("piece 4 browser actions", () => {
 // desktop?" A page's file request goes to no picker on the page's hidden
 // window: the captain's own pick when they hold it, and otherwise, by their
 // choice, a file the crewmate attaches from its own working copy.
+/**
+ * GitHub issue 2575: a fill that could not be confirmed must say so. How the
+ * page's editor is replaced and read back is the host's, driven end to end in
+ * tests/e2e/task-browser-code-editor.spec.ts.
+ */
+describe('a code editor (docs/task-browser.md, "A code editor")', () => {
+  const NAME = 12;
+  const onEditor = async (ends: "replaced" | "unverified") => {
+    const { browsers, pages } = harness();
+    const browser = browsers.forTask("t1");
+    await browser.navigate({ url: "http://localhost:5173" });
+    const page = pages[0] as FakePage;
+    page.editors.set(NAME, ends);
+    const did = () => {
+      const fact = browsers.fact("t1");
+      return fact?.state === "open" ? fact.did : undefined;
+    };
+    return { browser, page, did };
+  };
+
+  it("is replaced through the editor, with nothing typed beside it, then takes Enter", async () => {
+    const { browser, page } = await onEditor("replaced");
+    const typed = await browser.act({ action: "set", ref: "g1:e1", text: "Ada", submit: true });
+    expect(typed.refused).toBeUndefined();
+    expect(typed.text).toContain('Typed into textbox "Name"');
+    expect(page.effects).toContain("replace 12 Ada");
+    expect(page.effects).toContain("press Enter");
+    expect(page.effects.filter((effect) => /^(insert|focus)/.test(effect))).toEqual([]);
+  });
+
+  it("fails and presses no Enter when it could not be confirmed, and keeps the text off the record", async () => {
+    const { browser, page, did } = await onEditor("unverified");
+    const failed = await browser.act({ action: "set", ref: "g1:e1", text: "Ada", submit: true });
+    expect(failed.refused).toBe("refused");
+    expect(failed.text).toContain('Could not confirm the text in textbox "Name"');
+    expect(failed.text).toContain("Enter was not pressed");
+    expect(page.effects).not.toContain("press Enter");
+    expect(did()).toBe('could not confirm the text in "Name"');
+  });
+
+  it("stops a multi-field fill at the editor, saying how many fields were filled", async () => {
+    const { browser, page } = await onEditor("unverified");
+    page.nodeList = [
+      ...formNodes().map((node) =>
+        node.id === "1" ? { ...node, childIds: ["6", ...node.childIds, "7"] } : node,
+      ),
+      ...[
+        { id: "6", name: "Subject", target: 40 },
+        { id: "7", name: "Reply to", target: 41 },
+      ].map((field) => ({
+        ...field,
+        role: "textbox",
+        ignored: false,
+        childIds: [],
+        properties: {},
+      })),
+    ];
+    for (const target of [40, 41]) page.boxes.set(target, { x: 0, y: 0, width: 200, height: 20 });
+    const outline = (await browser.inspect({})).text;
+    const ref = (name: string) =>
+      outline.match(new RegExp(`"${name}" \\[(g\\d+:e\\d+)\\]`))?.[1] as string;
+    const stopped = await browser.act({
+      action: "fill",
+      fields: [
+        { ref: ref("Subject"), text: "first" },
+        { ref: ref("Name"), text: "second" },
+        { ref: ref("Reply to"), text: "third" },
+      ],
+    });
+    expect(stopped.refused).toBe("refused");
+    expect(stopped.text).toContain("Stopped after filling 1 of 3 fields");
+    expect(page.effects).toContain("insert first");
+    expect(page.effects).not.toContain("insert third");
+  });
+});
+
 describe('a frame on the page (docs/task-browser.md, "Frames")', () => {
   /**
    * The stand-in sign-up form with a sign-in check from Cloudflare in a

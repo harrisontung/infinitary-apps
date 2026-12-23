@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "browser-code-editor-replace",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A crewmate replaces all the text in a website's code editor",
+      "body": "When a crewmate filled in a website's code editor, such as the one for an email template, the new text could land beside the old text while the crewmate read that it had worked. It now replaces or clears everything in the editor and checks the result. When it cannot confirm the text, it is told so, and it fills in nothing after it.",
+      "noPicture": "Nothing in the app looks different: the change is in what a crewmate's browser puts in a website's editor and what the crewmate reads back.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}
