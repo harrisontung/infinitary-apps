@@ -175,7 +175,7 @@ const CHANGE_PATCH_FIELDS: readonly (keyof TaskPatch)[] = [
   "shape",
 ];
 
-type CoverageRow = Pick<
+export type CoverageRow = Pick<
   Row,
   "id" | "key" | "title" | "status" | "closed_reason" | "created_at" | "started_at"
 >;
@@ -906,6 +906,12 @@ export class TaskStore {
     const fields = row ? coverageOf(row) : undefined;
     this.projection?.coverage.set(id, fields);
     return fields;
+  }
+
+  primeCoverageRow(row: CoverageRow): void {
+    const projection = this.projection;
+    if (projection && !projection.records.has(row.id) && !projection.coverage.has(row.id))
+      projection.coverage.set(row.id, coverageOf(row));
   }
 
   /**

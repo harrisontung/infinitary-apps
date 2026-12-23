@@ -13,10 +13,9 @@ import type { TaskWriter } from "./taskWriter";
 export function readAheadLive(writer: TaskWriter, ids: readonly string[]): void {
   const projection = writer.projection;
   if (!projection) return;
-  const to = ids.filter((id) => !projection.linksTo.has(id));
-  for (const [id, links] of writer.links.listToEach(to)) projection.linksTo.set(id, links);
-  const from = ids.filter((id) => !projection.linksFrom.has(id));
-  for (const [id, links] of writer.links.listFromEach(from)) projection.linksFrom.set(id, links);
+  writer.links.prime(ids, writer.store);
+  // Outgoing waits and incoming lists already cached before this pass
+  // may still name ends whose row facts the link read did not supply.
   const asked = new Set(ids);
   const ends = new Set<string>();
   for (const id of ids) {
