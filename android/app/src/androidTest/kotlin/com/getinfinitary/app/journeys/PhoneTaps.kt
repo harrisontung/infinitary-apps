@@ -12,28 +12,32 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 
 /** A node can move again as the computer answers, even after Compose reports no scroll or inset animation. */
-private fun <T : Any> stableTarget(read: () -> T?) {
+private fun <T : Any> stableTarget(
+    interval: Long = 100,
+    same: (T, T) -> Boolean = { before, after -> before == after },
+    read: () -> T?,
+) {
     CardNodes.awaitSettled()
     var last: T? = null
     // Let a stale node escape to withLatest, which can find it again. No tap is sent in this loop.
-    check(CardNodes.waitUntil(10_000, 100) {
+    check(CardNodes.waitUntil(10_000, interval) {
+        val before = last
         val now = read()
-        (now != null && now == last && CardNodes.settled()).also { last = now }
+        last = now
+        before != null && now != null && same(before, now) && CardNodes.settled()
     }) { "Tap target never stood still: $last" }
 }
 
 /** Stretch at a scroll end moves the pixels without changing accessibility bounds. */
 private fun stablePixels(area: () -> Rect) {
     val instrumentation = InstrumentationRegistry.getInstrumentation()
-    var last: Bitmap? = null
-    stableTarget {
+    stableTarget<Pair<Rect, Bitmap>>(interval = 250, same = { before, now ->
+        before.first == now.first && before.second.sameAs(now.second)
+    }) {
         val bounds = Rect(area())
         val shot = CardNodes.screen(instrumentation) ?: return@stableTarget null
         if (!bounds.intersect(0, 0, shot.width, shot.height) || bounds.isEmpty) return@stableTarget null
-        val now = Bitmap.createBitmap(shot, bounds.left, bounds.top, bounds.width(), bounds.height())
-        val same = last?.sameAs(now) == true
-        last = now
-        bounds.takeIf { same }
+        bounds to Bitmap.createBitmap(shot, bounds.left, bounds.top, bounds.width(), bounds.height())
     }
 }
 
