@@ -3,7 +3,7 @@
   "exclusions": [
     {
       "id": "resource-rounds-never-skip",
-      "reason": "The resource feed's round could find a computer's last sample a hair under two seconds old and take none, so in a lab trial two readings a minute waited four seconds instead of two; every round now asks every computer not still answering, and the feed's order check counts only the feed's own rounds. The figures on screen keep their two-second refresh, and a refresh arriving two seconds late now and then is not something a person watching notices."
+      "reason": "A resource round could find a computer's last sample a hair under two seconds old and take none, so a reading now and then waited four seconds instead of two; every round now asks every computer not still answering, and the feed's order check counts only its own rounds. On screen the figures keep their two-second refresh, and an occasional late one is not something a person notices."
     }
   ]
 }
