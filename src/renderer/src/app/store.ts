@@ -1,3 +1,4 @@
+import { diagBoard } from "../plugins/reads/executor";
 import type { StripPage } from "@shared/conversation";
 import type { DeviceArrival } from "@shared/deviceArrival";
 import type { ThisMac } from "@shared/devices";
@@ -530,6 +531,7 @@ export const useShellStore = create<ShellState>()((set, get) => ({
       // seats only its own crewmate. A window whose boot read was refused
       // while the link was down would otherwise keep a near-empty stage
       // until a counted catch-up.
+      diagBoard(`store linkBack ${JSON.stringify(before)} -> ${JSON.stringify(thisMac)}`);
       void readBoard();
       set((s) => ({ linkReturns: s.linkReturns + 1 }));
     }
@@ -537,6 +539,7 @@ export const useShellStore = create<ShellState>()((set, get) => ({
       void loadCards(get, set, () => ({ cardsSnapshotLoaded: true }));
   },
   resync: async () => {
+    diagBoard("store resync");
     set({ cardsSnapshotLoaded: false });
     const reads: Promise<unknown>[] = [loadCards(get, set, () => ({ cardsSnapshotLoaded: true }))];
     for (const cardId of Object.keys(get().threads))

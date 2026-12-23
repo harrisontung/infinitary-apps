@@ -416,7 +416,11 @@ export class TaskProtocol {
     // The last part's turn also brings in the rows written meanwhile and
     // pushes the board; the answer, sent whole, takes a turn of its own.
     if (waited) await new Promise<void>((resolve) => this.nextTurn(resolve));
-    return this.board(read);
+    const answered = this.board(read);
+    ((globalThis as { __infDiagReq?: string[] }).__infDiagReq ??= []).push(
+      `${Date.now()} boardRead answered closed=${read?.closed ?? "-"} waited=${waited} seq=${answered.seq} rows=${answered.tasks.length}`,
+    );
+    return answered;
   }
 
   private unbuilt(): boolean {
@@ -762,6 +766,9 @@ export class TaskProtocol {
     const send = () => {
       this.sending = undefined;
       const base = this.lastPushed;
+      ((globalThis as { __infDiagReq?: string[] }).__infDiagReq ??= []).push(
+        `${Date.now()} push ${base && !whole ? "delta" : "whole"} from=${base?.seq ?? "-"} seq=${board.seq}`,
+      );
       // What changed, at any size (`taskBoardDeltaSchema`); rows that vanished
       // push the board whole again.
       if (base && !whole) {

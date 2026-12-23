@@ -1,3 +1,4 @@
+import { diagBoard } from "./executor";
 import { computerPresenceOf } from "@shared/devices";
 import type { FeedLine } from "@shared/feed";
 import { currentLanguage } from "@shared/i18n/current";
@@ -196,6 +197,7 @@ function rememberFound(tasks: readonly TaskView[]): void {
  * argument, and is asked for the whole board instead.
  */
 export function readBoardWithoutClosed(): Promise<TaskBoard> {
+  diagBoard("readBoardWithoutClosed");
   return window.infinitary.tasks
     .board({ closed: false })
     .catch(() => window.infinitary.tasks.board());
@@ -258,7 +260,10 @@ export function firstmateReadApi(): ReadApi {
       const value = await window.infinitary.plugins.read(name, args as never, grant, held);
       if (name === "projects.list") {
         followBoard();
-        if (!board) rememberBoard(await readBoardWithoutClosed());
+        if (!board) {
+          diagBoard("projects.list board read");
+          rememberBoard(await readBoardWithoutClosed());
+        }
       }
       return value;
     },

@@ -26,6 +26,9 @@ export function followStageBoard(
           return;
         }
         seated = true;
+        ((globalThis as { __infDiagBoard?: string[] }).__infDiagBoard ??= []).push(
+          `${Date.now()} ${performance.now().toFixed(1)} stage seated seq=${board.seq}`,
+        );
         stage.seat(board);
       },
       onError: () => {},

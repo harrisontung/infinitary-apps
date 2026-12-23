@@ -358,6 +358,14 @@ test("diagnostic: where the start stalls spend their time on a captain-sized rec
   try {
     const { page } = app;
     await page.waitForTimeout(8_000);
+    const rendererBoard = await page.evaluate(
+      () => (globalThis as unknown as { __infDiagBoard?: string[] }).__infDiagBoard ?? [],
+    );
+    for (const line of rendererBoard) console.log(`[diag] window board: ${line}`);
+    const mainBoard = await app.app.evaluate(
+      () => (globalThis as unknown as { __infDiagReq?: string[] }).__infDiagReq ?? [],
+    );
+    for (const line of mainBoard) console.log(`[diag] home board request: ${line}`);
     const listed: number[] = [];
     for (let run = 0; run < 3; run += 1) {
       const begin = Date.now();

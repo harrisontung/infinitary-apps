@@ -4,6 +4,13 @@ import type { FrameError } from "@shared/plugins/bridge";
 import { type ReadEntry, type ReadGrant, type ReadName, readCatalog } from "@shared/reads";
 import type { z } from "zod";
 
+/** Diagnostic only (a tmp branch): every board read and why, read by the start profile. */
+export function diagBoard(what: string): void {
+  const g = globalThis as { __infDiagBoard?: string[] };
+  const stack = (new Error().stack ?? "").split("\n").slice(2, 7).map((l) => l.trim()).join(" < ");
+  (g.__infDiagBoard ??= []).push(`${Date.now()} ${performance.now().toFixed(1)} ${what} @ ${stack}`);
+}
+
 /**
  * Executes read-catalog subscriptions for the plugin host (docs/ui-plugins.md,
  * phase 1). A subscriber names a catalog entry and args; the executor
@@ -194,6 +201,7 @@ export class ReadExecutor {
       }
       inFlight = true;
       retry = false;
+      if (readName === "tasks.board") diagBoard(`executor run args=${JSON.stringify(readArgs())} whole=${wholeReaders.size} listeners=${listeners.size}`);
       inFlightLesser = narrows !== undefined && wholeReaders.size === 0;
       const started = epoch;
       const held = entry.held && hasValue && !heldUnfit ? entry.held.of(current) : undefined;
@@ -202,6 +210,7 @@ export class ReadExecutor {
         .read(readName, readArgs(), grant, ...(held === undefined ? [] : [held]))
         .then((value) => {
           if (disposed) return;
+          if (readName === "tasks.board") diagBoard(`executor answer seq=${(value as { seq?: number }).seq} started=${started} epoch=${epoch} hasValue=${hasValue}`);
           if (started !== epoch) {
             // A push or a repaint landed first; a value a failed read still owes, or a
             // reader still waiting for the whole value, is read again.
@@ -238,6 +247,7 @@ export class ReadExecutor {
           inFlight = false;
           if (dirty && !disposed) {
             dirty = false;
+            if (readName === "tasks.board") diagBoard("schedule dirty-after-flight");
             schedule();
           }
         });
@@ -275,7 +285,10 @@ export class ReadExecutor {
       const accepts = invalidate.events;
       detach.push(
         this.api.onEvent((event) => {
-          if (accepts(event, args, hasValue ? current : undefined)) schedule();
+          if (accepts(event, args, hasValue ? current : undefined)) {
+            if (readName === "tasks.board") diagBoard(`schedule event ${event.type}`);
+            schedule();
+          }
         }),
       );
     }
@@ -293,6 +306,7 @@ export class ReadExecutor {
       // The push is the value: deliver it as it lands, no window, no read.
       detach.push(
         this.api.onPush(invalidate.valueFromPush, (payload) => {
+          if (readName === "tasks.board") diagBoard(`push whole seq=${(payload as { seq?: number }).seq} hasValue=${hasValue} heldSeq=${hasValue ? (current as { seq?: number }).seq : "-"}`);
           if (disposed || (hasValue && sameValue?.(current, payload))) return;
           deliver(payload);
         }),
@@ -308,6 +322,7 @@ export class ReadExecutor {
         this.api.onPush(invalidate.deltaFromPush.channel, (payload) => {
           if (disposed) return;
           const next = hasValue ? apply(current, payload) : null;
+          if (readName === "tasks.board") diagBoard(`push delta ${JSON.stringify({ from: (payload as { baseSeq?: number }).baseSeq, seq: (payload as { seq?: number }).seq })} hasValue=${hasValue} heldSeq=${hasValue ? (current as { seq?: number }).seq : "-"} applied=${next !== null}`);
           if (next === null) {
             schedule();
             return;
@@ -320,7 +335,13 @@ export class ReadExecutor {
       const poll = setInterval(schedule, invalidate.pollMs);
       detach.push(() => clearInterval(poll));
     }
-    if (this.api.onResync) detach.push(this.api.onResync(schedule));
+    if (this.api.onResync)
+      detach.push(
+        this.api.onResync(() => {
+          if (readName === "tasks.board") diagBoard("schedule resync");
+          schedule();
+        }),
+      );
     if (this.api.onRetryFailed) {
       detach.push(
         this.api.onRetryFailed(() => {
@@ -349,6 +370,7 @@ export class ReadExecutor {
         if (narrows && !asksLess) {
           wholeReaders.add(listener);
           // The lesser value held, or on its way, is read again whole.
+          if (readName === "tasks.board") diagBoard(`join whole first=${first} inFlight=${inFlight} lesser=${inFlightLesser}`);
           if (!first && inFlight && inFlightLesser) dirty = true;
           else if (wantsWhole()) schedule();
         }

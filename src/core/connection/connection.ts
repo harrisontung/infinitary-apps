@@ -990,8 +990,13 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
       viewerOf,
       homeName,
     };
-    const answer = (client: Client, asked: Extract<ClientFrame, { t: "invoke" }>) =>
-      answerRequest(client, asked, requestSeams);
+    const answer = (client: Client, asked: Extract<ClientFrame, { t: "invoke" }>) => {
+      if (asked.channel.includes("tasks:board"))
+        ((globalThis as { __infDiagReq?: string[] }).__infDiagReq ??= []).push(
+          `${Date.now()} ${asked.channel} ${String(client.device.id).slice(0, 8)} local=${client.local === true} role=${client.role} args=${JSON.stringify(asked.args ?? null).slice(0, 200)}`,
+        );
+      return answerRequest(client, asked, requestSeams);
+    };
 
     // Leave (docs/devices.md): the device asks to come off the list, and
     // pairing's change cuts it as `unpaired` before this returns.
