@@ -23,6 +23,11 @@ import { ComputerResourceFeed, crewAtWork } from "./computerResourceFeed";
 // alone, since the real line keeps a timer of its own that would count among
 // the feed's. The ended run is one this computer's line measured: a unit test
 // run declaring 1 processor and 2 GiB that peaked at 4,476 MiB over 8 readings.
+//
+// The clocks are Node's: the feed reads `performance.now()`, to fractions of a
+// millisecond, while a timer counts whole milliseconds from when it was set,
+// and a push to the windows takes part of a millisecond (PUSH_MS).
+const PUSH_MS = 0.4;
 
 const tasks = new TaskService({ db: openInMemoryDatabase(), strict: true });
 let seeded = 0;
@@ -68,17 +73,22 @@ function home() {
   let contact: (contact: { deviceId: string }) => void = () => {};
   let writeInPush = false;
   let sends = 0;
+  const asked: (string | null)[] = [];
+  const listed = () => [
+    { computerId: null, label: "This computer" },
+    { computerId: "mbp", label: "MacBook Pro" },
+    ...(windowsPc ? [{ computerId: "pc", label: "Windows PC" }] : []),
+  ];
   const feed = new ComputerResourceFeed({
     resources: {
       read: () => ({ status: "unknown", reason: "missing" }),
-      refresh: async () => ({ status: "unknown", reason: "missing" }),
+      refresh: async (computerId) => {
+        asked.push(computerId);
+        return { status: "unknown", reason: "missing" };
+      },
       sampledAt: () => undefined,
     },
-    computers: () => [
-      { computerId: null, label: "This computer" },
-      { computerId: "mbp", label: "MacBook Pro" },
-      ...(windowsPc ? [{ computerId: "pc", label: "Windows PC" }] : []),
-    ],
+    computers: listed,
     onComputers: (listener) => {
       computersChanged = listener;
       return () => {};
@@ -94,6 +104,7 @@ function home() {
     refreshLoad: (computerId) => loads.refresh(computerId),
     emit: () => {
       sends++;
+      vi.advanceTimersByTime(PUSH_MS);
       // A push's listeners can write a task, as the steer for a quiet heavy run does.
       if (writeInPush) {
         writeInPush = false;
@@ -102,11 +113,13 @@ function home() {
         });
       }
     },
-    now: () => Date.now(),
   });
   return {
     feed,
     first,
+    listed: () => listed().map(({ computerId }) => computerId),
+    asked: () => asked.length,
+    askedSince: (count: number) => asked.slice(count),
     runEnds: () => {
       ended = [
         ...ended,
@@ -171,14 +184,16 @@ describe("a task change heard inside a resource round", () => {
   });
 });
 
-// The rule, from this change's ask that rounds stay at one loop per two
-// seconds: the feed never has more than one round waiting, and has one while
-// crew work or a window asks for readings, whatever order its nine steps come
-// in. A bounded check rather than a spec check, though the rule is about
-// orders: every order up to BOUND runs on the real feed, task record and
-// loads, so no written copy of the design stands between the check and the
-// code. A screen's lease running out is past the bound: BOUND rounds are
-// shorter than RESOURCE_DEMAND_LEASE_MS.
+// Two rules, whatever order the nine steps come in. INF-13791's, that rounds
+// stay at one loop per two seconds: the feed never has more than one round
+// waiting, and has one while crew work or a window asks for readings.
+// INF-16779's, from a lab trial on a Mac where two rounds in a minute took no
+// sample, finding the last one 1,999.3 and 1,999.1 ms old: every round the
+// timer starts asks every listed computer for a new reading. A bounded check
+// rather than a spec check, though the rules are about orders: every order up
+// to BOUND runs on the real feed, task record and loads, so no written copy of
+// the design stands between the check and the code. A screen's lease running
+// out is past the bound: BOUND rounds are shorter than RESOURCE_DEMAND_LEASE_MS.
 const BOUND = 4;
 const STEPS = [
   /** Two seconds pass: the waiting round runs and its readings come back. */
@@ -223,8 +238,17 @@ async function check(sequence: readonly Step[]): Promise<void> {
   try {
     holds("the feed began");
     for (const [index, step] of sequence.entries()) {
-      if (step === "round") await vi.advanceTimersByTimeAsync(RESOURCE_REFRESH_MS);
-      else if (step === "run-ends") h.runEnds();
+      if (step === "round") {
+        const starts = vi.getTimerCount() === 1 && (h.working() || Date.now() < windowLeaseEnds);
+        const listed = h.listed();
+        const before = h.asked();
+        await vi.advanceTimersByTimeAsync(RESOURCE_REFRESH_MS);
+        if (starts)
+          expect(
+            new Set(h.askedSince(before)),
+            `computers round ${index + 1} asked in: ${sequence.join(", ")}`,
+          ).toEqual(new Set(listed));
+      } else if (step === "run-ends") h.runEnds();
       else if (step === "task-write")
         tasks.note(h.first.id, "Ran the ledger tests: 41 passed.", { news: false });
       else if (step === "write-in-push") h.writeInNextPush();
@@ -245,7 +269,7 @@ async function check(sequence: readonly Step[]): Promise<void> {
 
 // Split by the first two steps, so each test checks 91 sequences well within
 // the unit cohort's own time limit (docs/test-cohorts.md).
-describe(`the resource feed keeps one round waiting at most, and one while asked, in every order of its ${STEPS.length} steps up to ${BOUND} long`, () => {
+describe(`the resource feed keeps one round waiting at most, one while asked, and asks every computer each round, in every order of its ${STEPS.length} steps up to ${BOUND} long`, () => {
   let checked = 0;
   afterAll(() => {
     // 1 + 9 + 81 + 729 + 6561 sequences.

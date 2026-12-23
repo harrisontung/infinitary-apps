@@ -183,14 +183,14 @@ export class ComputerResourceFeed {
     this.timer.unref();
     // Re-publish ages even when a silent peer's request is still held single-flight.
     this.publish();
-    this.refresh();
+    this.refresh(true);
   }
 
   private step(name: string, run: () => void, options: { tally: true }): void {
     (this.options.step ?? unstepped)(name, run, options);
   }
 
-  private refresh(): void {
+  private refresh(round = false): void {
     const computers = this.options.computers();
     const known = new Set(computers.map(({ computerId }) => computerId));
     for (const computerId of this.started.keys()) {
@@ -203,6 +203,13 @@ export class ComputerResourceFeed {
     const now = this.now();
     const due = computers.filter(({ computerId }) => {
       if (this.refreshing.has(computerId)) return false;
+      // A round asks every computer not still answering. Its timer counts from
+      // before the last round's push and samples began, and can fire up to a
+      // millisecond short of its wait, so testing a round against the two
+      // seconds would find the last sample a hair too recent, skip it, and
+      // leave the reading four seconds old. Between rounds, a contact or task
+      // change asks only a computer no sample began on in the last two seconds.
+      if (round) return true;
       const started = this.started.get(computerId);
       return started === undefined || now < started || now - started >= RESOURCE_REFRESH_MS;
     });
