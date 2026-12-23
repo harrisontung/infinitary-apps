@@ -1,6 +1,8 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import { afterAll, describe, expect, it } from "vitest";
 import { CONTRACTS_PATH } from "../scripts/generate-personal-env.ts";
 import {
@@ -1116,6 +1118,19 @@ describe("local direct unit reach", () => {
 // INF-16544's part reach-from-reads: what a test read selects it, through the ledger a run's reports
 // build, and an owner split out of one module reaches what that module reaches.
 describe("the read ledger", () => {
+  // INF-16717: the chooser once kept every parsed test file's syntax tree for
+  // the life of its process, 1.6 GB after one selection. It keeps names only.
+  it("keeps no parsed trees after choosing for a change to many files", () => {
+    setFlagsFromString("--expose-gc");
+    const collect = runInNewContext("gc") as () => void;
+    collect();
+    const before = process.memoryUsage().heapUsed;
+    const changed = ["src/core/orchestrator/taskGraph.ts", "src/shared/voice.ts", "package.json"];
+    selectLinuxReach(changed, root);
+    collect();
+    expect((process.memoryUsage().heapUsed - before) / 2 ** 20).toBeLessThan(500);
+  }, 120_000);
+
   const report = (test: string, rest: Partial<FileReport> = {}): FileReport => ({
     test,
     reads: [],
