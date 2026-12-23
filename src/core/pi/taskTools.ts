@@ -27,12 +27,7 @@ import {
 import type { TaskLinkType } from "../storage/taskLinkStore";
 import type { TaskStartPolicy, TaskStatus } from "../storage/taskRecords";
 import { parsePlanChanges } from "../tasks/planChain";
-import {
-  MARKER_MAX_CHARS,
-  MARKERS_MAX,
-  markerRefusal,
-  markersRefusal,
-} from "../tasks/taskMarkers";
+import { MARKER_MAX_CHARS, MARKERS_MAX, markerRefusal, markersRefusal } from "../tasks/taskMarkers";
 import {
   TASK_QUERY_DEFAULT_LIMIT,
   TASK_QUERY_MAX_LIMIT,
