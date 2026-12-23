@@ -3,7 +3,7 @@ source:
   start:
     "9d7e569be61670c2"
   "#the-stack":
-    "825662c3f206eb1f"
+    "82d05670c5b68780"
   "#which-project-a-card-is-about":
     "18593b55bd1241fb"
   "#the-list":
@@ -61,8 +61,10 @@ Unter Karten derselben Art kommen die zu dringenderen Aufgaben zuerst, danach di
 - **Nächste Karte anzeigen**: ⇧⌘] (Ctrl+Shift+] unter Linux und Windows).
 - **Vorherige Karte anzeigen**: ⇧⌘[ (Ctrl+Shift+[ unter Linux und Windows).
 
-Um eine Karte direkt zu finden, öffne die Befehlssuche mit ⌘K (Ctrl+K unter Linux und Windows) und tippe einen Teil ihres Titels, Projektnamens oder Aufgabenschlüssels ein.
+Um eine Karte direkt zu finden, öffne die Befehlssuche mit ⌘K (Ctrl+K unter Linux und Windows) und tippe ein paar Wörter aus ihrem Titel, dem Titel ihrer Aufgabe, ihrem Projektnamen oder ihrem Aufgabenschlüssel ein; sie müssen nicht genau passen, so findet „disconnecting“ eine Karte über „disconnect“.
+Karten, die die meisten deiner Wörter enthalten, stehen zuerst, danach die mit weniger.
 Wähle die Karte unter **Karten** aus und drücke Enter, um sie nach vorne zu holen, auch wenn du sie beiseitegelegt hast oder der Projektfokus sie zurückhält.
+Eine Frage in der Karte einer Automatisierung holt diese Karte nach vorne, und eine Karte, die außerhalb des Stapels wartet, sagt, wann sie zurückkommt.
 Wähle in der Befehlssuche **Zu einer Karte wechseln**, um alle offenen Karten ohne Filter aufzulisten.
 
 Eine Aufgabe mit einer Karte, die auf dich wartet, steht in „Aufgaben“ unter „Wartet auf dich“.

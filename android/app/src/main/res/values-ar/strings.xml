@@ -9894,6 +9894,12 @@
     <string name="shellCardSearchUpdateHere">حدّث Infinitary على هذا الكمبيوتر لإجراء تغييرات</string>
     <string name="shellCardSearchUpdateThere">حدّث Infinitary على %1$s لإجراء تغييرات</string>
     <string name="shellCardSearchWaitForComputer">التغييرات معطلة حتى يعود %1$s</string>
+    <string name="shellCardSearchWaiting">قيد الانتظار</string>
+    <string name="shellCardSearchWaitsForAnswer">تعود عندما يجيب كاتبها</string>
+    <string name="shellCardSearchWaitsForAuthor">تعود عندما ينتهي عمل كاتبها</string>
+    <string name="shellCardSearchWaitsForCrewmate">تعود عندما تنتهي جولة فرد الطاقم</string>
+    <string name="shellCardSearchWaitsForFirstMate">تعود عندما تنتهي جولة نائب القبطان</string>
+    <string name="shellCardSearchWaitsForMerge">تعود عندما يُدمج تغييرها</string>
     <string name="shellCardShowPanels">إظهار اللوحات</string>
     <string name="shellCardTaskRecord">سجل المهمة</string>
     <string name="shellCommandSearchHint">مفاتيح الأسهم للاختيار · Enter للتنفيذ · Escape للرجوع</string>

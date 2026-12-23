@@ -8524,6 +8524,12 @@
     <string name="shellCardSearchUpdateHere">Cập nhật Infinitary trên máy tính này để thực hiện thay đổi</string>
     <string name="shellCardSearchUpdateThere">Cập nhật Infinitary trên %1$s để thực hiện thay đổi</string>
     <string name="shellCardSearchWaitForComputer">Thay đổi tạm tắt cho đến khi %1$s quay lại</string>
+    <string name="shellCardSearchWaiting">Đang chờ</string>
+    <string name="shellCardSearchWaitsForAnswer">Quay lại khi tác giả trả lời</string>
+    <string name="shellCardSearchWaitsForAuthor">Quay lại khi tác giả xong việc</string>
+    <string name="shellCardSearchWaitsForCrewmate">Quay lại khi hết lượt của thủy thủ</string>
+    <string name="shellCardSearchWaitsForFirstMate">Quay lại khi hết lượt của thuyền phó</string>
+    <string name="shellCardSearchWaitsForMerge">Quay lại khi thay đổi được gộp</string>
     <string name="shellCardShowPanels">Hiện các bảng</string>
     <string name="shellCardTaskRecord">Hồ sơ tác vụ</string>
     <string name="shellCommandSearchHint">Phím mũi tên chọn · Enter chạy · Escape quay lại</string>

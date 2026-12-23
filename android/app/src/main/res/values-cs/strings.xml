@@ -9346,6 +9346,12 @@
     <string name="shellCardSearchUpdateHere">Pro změny aktualizujte aplikaci Infinitary na tomto počítači</string>
     <string name="shellCardSearchUpdateThere">Pro změny aktualizujte aplikaci Infinitary na počítači %1$s</string>
     <string name="shellCardSearchWaitForComputer">Změny nejsou možné, dokud se nevrátí počítač %1$s</string>
+    <string name="shellCardSearchWaiting">Čeká</string>
+    <string name="shellCardSearchWaitsForAnswer">Vrátí se, až autor odpoví</string>
+    <string name="shellCardSearchWaitsForAuthor">Vrátí se, až autor dokončí práci</string>
+    <string name="shellCardSearchWaitsForCrewmate">Vrátí se, až skončí kolo člena posádky</string>
+    <string name="shellCardSearchWaitsForFirstMate">Vrátí se, až skončí kolo prvního důstojníka</string>
+    <string name="shellCardSearchWaitsForMerge">Vrátí se, až se změna sloučí</string>
     <string name="shellCardShowPanels">Zobrazit panely</string>
     <string name="shellCardTaskRecord">Záznam úkolu</string>
     <string name="shellCommandSearchHint">Šipky vybírají · Enter spustí · Escape vrátí zpět</string>

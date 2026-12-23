@@ -7699,6 +7699,12 @@
 "shellCardSearchUpdateHere" = "Pro změny aktualizujte aplikaci Infinitary na tomto počítači";
 "shellCardSearchUpdateThere" = "Pro změny aktualizujte aplikaci Infinitary na počítači %1$@";
 "shellCardSearchWaitForComputer" = "Změny nejsou možné, dokud se nevrátí počítač %1$@";
+"shellCardSearchWaiting" = "Čeká";
+"shellCardSearchWaitsForAnswer" = "Vrátí se, až autor odpoví";
+"shellCardSearchWaitsForAuthor" = "Vrátí se, až autor dokončí práci";
+"shellCardSearchWaitsForCrewmate" = "Vrátí se, až skončí kolo člena posádky";
+"shellCardSearchWaitsForFirstMate" = "Vrátí se, až skončí kolo prvního důstojníka";
+"shellCardSearchWaitsForMerge" = "Vrátí se, až se změna sloučí";
 "shellCardShowPanels" = "Zobrazit panely";
 "shellCardTaskRecord" = "Záznam úkolu";
 "shellCommandSearchHint" = "Šipky vybírají · Enter spustí · Escape vrátí zpět";

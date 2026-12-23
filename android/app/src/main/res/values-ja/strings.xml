@@ -8524,6 +8524,12 @@
     <string name="shellCardSearchUpdateHere">変更するにはこのコンピューターの Infinitary を更新してください</string>
     <string name="shellCardSearchUpdateThere">変更するには %1$s の Infinitary を更新してください</string>
     <string name="shellCardSearchWaitForComputer">%1$s が戻るまで変更できません</string>
+    <string name="shellCardSearchWaiting">待機中</string>
+    <string name="shellCardSearchWaitsForAnswer">作成者が答えると戻ります</string>
+    <string name="shellCardSearchWaitsForAuthor">作成者の作業が終わると戻ります</string>
+    <string name="shellCardSearchWaitsForCrewmate">担当の乗組員のターンが終わると戻ります</string>
+    <string name="shellCardSearchWaitsForFirstMate">一等航海士のターンが終わると戻ります</string>
+    <string name="shellCardSearchWaitsForMerge">変更がマージされると戻ります</string>
     <string name="shellCardShowPanels">パネルを表示</string>
     <string name="shellCardTaskRecord">タスクの記録</string>
     <string name="shellCommandSearchHint">矢印キーで選択 · Enter で実行 · Escape で戻る</string>

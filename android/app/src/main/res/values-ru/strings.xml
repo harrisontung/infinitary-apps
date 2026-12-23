@@ -9346,6 +9346,12 @@
     <string name="shellCardSearchUpdateHere">Обновите Infinitary на этом компьютере, чтобы вносить изменения</string>
     <string name="shellCardSearchUpdateThere">Обновите Infinitary на компьютере %1$s, чтобы вносить изменения</string>
     <string name="shellCardSearchWaitForComputer">Изменения недоступны, пока компьютер %1$s не вернётся</string>
+    <string name="shellCardSearchWaiting">Ждёт</string>
+    <string name="shellCardSearchWaitsForAnswer">Вернётся, когда ответит автор</string>
+    <string name="shellCardSearchWaitsForAuthor">Вернётся, когда автор закончит работу</string>
+    <string name="shellCardSearchWaitsForCrewmate">Вернётся, когда закончится ход члена экипажа</string>
+    <string name="shellCardSearchWaitsForFirstMate">Вернётся, когда закончится ход старпома</string>
+    <string name="shellCardSearchWaitsForMerge">Вернётся после слияния изменения</string>
     <string name="shellCardShowPanels">Показать панели</string>
     <string name="shellCardTaskRecord">Журнал задачи</string>
     <string name="shellCommandSearchHint">Стрелки — выбор · Enter — выполнить · Escape — назад</string>

@@ -3,7 +3,7 @@ source:
   start:
     "9d7e569be61670c2"
   "#the-stack":
-    "825662c3f206eb1f"
+    "82d05670c5b68780"
   "#which-project-a-card-is-about":
     "18593b55bd1241fb"
   "#the-list":
@@ -61,8 +61,10 @@ Trong các thẻ cùng loại, thẻ về tác vụ khẩn cấp hơn đứng tr
 - **Hiện thẻ tiếp theo**: ⇧⌘] (Ctrl+Shift+] trên Linux và Windows).
 - **Hiện thẻ trước đó**: ⇧⌘[ (Ctrl+Shift+[ trên Linux và Windows).
 
-Để tìm thẳng một thẻ, hãy mở tìm kiếm lệnh bằng ⌘K (Ctrl+K trên Linux và Windows) và gõ một phần tiêu đề, dự án hoặc mã tác vụ của thẻ.
+Để tìm thẳng một thẻ, hãy mở tìm kiếm lệnh bằng ⌘K (Ctrl+K trên Linux và Windows) và gõ vài từ trong tiêu đề, tiêu đề tác vụ, dự án hoặc mã tác vụ của thẻ; các từ không cần khớp hoàn toàn, nên disconnecting vẫn tìm được thẻ về disconnect.
+Thẻ chứa nhiều từ bạn gõ nhất đứng trước, sau đó là thẻ chứa ít hơn.
 Chọn thẻ dưới **Thẻ** và nhấn Enter để đưa nó lên trước, kể cả khi bạn đã đặt nó sang một bên hoặc chế độ tập trung vào dự án của bạn đang giữ nó lại.
+Một câu hỏi bên trong thẻ của một tự động hóa sẽ đưa thẻ đó lên trước, còn thẻ đang chờ ngoài chồng thẻ cho biết khi nào nó quay lại.
 Chọn **Đi tới một thẻ** trong tìm kiếm lệnh để liệt kê mọi thẻ đang mở mà không cần gõ bộ lọc.
 
 Tác vụ có thẻ đang chờ bạn được liệt kê dưới Đang chờ bạn trong Tác vụ.

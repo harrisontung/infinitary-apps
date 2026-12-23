@@ -7699,6 +7699,12 @@
 "shellCardSearchUpdateHere" = "Atualize o Infinitary neste computador para fazer alterações";
 "shellCardSearchUpdateThere" = "Atualize o Infinitary em %1$@ para fazer alterações";
 "shellCardSearchWaitForComputer" = "As alterações ficam desativadas até %1$@ voltar";
+"shellCardSearchWaiting" = "Aguardando";
+"shellCardSearchWaitsForAnswer" = "Volta quando o autor responder";
+"shellCardSearchWaitsForAuthor" = "Volta quando o trabalho do autor terminar";
+"shellCardSearchWaitsForCrewmate" = "Volta quando o turno do tripulante terminar";
+"shellCardSearchWaitsForFirstMate" = "Volta quando o turno do imediato terminar";
+"shellCardSearchWaitsForMerge" = "Volta quando a alteração for mesclada";
 "shellCardShowPanels" = "Mostrar painéis";
 "shellCardTaskRecord" = "Registro da tarefa";
 "shellCommandSearchHint" = "Setas escolhem · Enter executa · Esc volta";

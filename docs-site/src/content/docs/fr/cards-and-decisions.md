@@ -3,7 +3,7 @@ source:
   start:
     "9d7e569be61670c2"
   "#the-stack":
-    "825662c3f206eb1f"
+    "82d05670c5b68780"
   "#which-project-a-card-is-about":
     "18593b55bd1241fb"
   "#the-list":
@@ -61,8 +61,10 @@ Parmi les cartes du même genre, celles des tâches plus urgentes passent en pre
 - **Afficher la carte suivante** : ⇧⌘] (Ctrl+Shift+] sous Linux et Windows).
 - **Afficher la carte précédente** : ⇧⌘[ (Ctrl+Shift+[ sous Linux et Windows).
 
-Pour trouver directement une carte, ouvrez la recherche de commandes avec ⌘K (Ctrl+K sous Linux et Windows) et saisissez une partie de son titre, de son projet ou de sa clé de tâche.
+Pour trouver directement une carte, ouvrez la recherche de commandes avec ⌘K (Ctrl+K sous Linux et Windows) et saisissez quelques mots de son titre, du titre de sa tâche, de son projet ou de sa clé de tâche ; ils n’ont pas besoin de correspondre exactement, ainsi « disconnecting » trouve une carte sur « disconnect ».
+Les cartes qui contiennent le plus de vos mots viennent en premier, puis celles qui en contiennent moins.
 Sélectionnez la carte sous **Cartes** et appuyez sur Entrée pour la ramener au premier plan, même si vous l’avez mise de côté ou si le projet sélectionné la masque.
+Une question dans la carte d’une automatisation fait passer cette carte au premier plan, et une carte en attente hors de la pile indique quand elle revient.
 Choisissez **Aller à une carte** dans la recherche de commandes pour afficher toutes les cartes ouvertes sans saisir de filtre.
 
 Une tâche dont une carte vous attend est listée sous En attente de vous dans Tâches.

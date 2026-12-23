@@ -7699,6 +7699,12 @@
 "shellCardSearchUpdateHere" = "حدّث Infinitary على هذا الكمبيوتر لإجراء تغييرات";
 "shellCardSearchUpdateThere" = "حدّث Infinitary على %1$@ لإجراء تغييرات";
 "shellCardSearchWaitForComputer" = "التغييرات معطلة حتى يعود %1$@";
+"shellCardSearchWaiting" = "قيد الانتظار";
+"shellCardSearchWaitsForAnswer" = "تعود عندما يجيب كاتبها";
+"shellCardSearchWaitsForAuthor" = "تعود عندما ينتهي عمل كاتبها";
+"shellCardSearchWaitsForCrewmate" = "تعود عندما تنتهي جولة فرد الطاقم";
+"shellCardSearchWaitsForFirstMate" = "تعود عندما تنتهي جولة نائب القبطان";
+"shellCardSearchWaitsForMerge" = "تعود عندما يُدمج تغييرها";
 "shellCardShowPanels" = "إظهار اللوحات";
 "shellCardTaskRecord" = "سجل المهمة";
 "shellCommandSearchHint" = "مفاتيح الأسهم للاختيار · Enter للتنفيذ · Escape للرجوع";

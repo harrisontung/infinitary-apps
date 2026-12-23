@@ -3,7 +3,7 @@ source:
   start:
     "9d7e569be61670c2"
   "#the-stack":
-    "825662c3f206eb1f"
+    "82d05670c5b68780"
   "#which-project-a-card-is-about":
     "18593b55bd1241fb"
   "#the-list":
@@ -61,8 +61,10 @@ Entre cartões do mesmo tipo, os de tarefas mais urgentes vêm primeiro, depois 
 - **Mostrar o próximo cartão**: ⇧⌘] (Ctrl+Shift+] no Linux e no Windows).
 - **Mostrar o cartão anterior**: ⇧⌘[ (Ctrl+Shift+[ no Linux e no Windows).
 
-Para encontrar um cartão diretamente, abra a busca de comandos com ⌘K (Ctrl+K no Linux e no Windows) e digite parte do título, do projeto ou da chave da tarefa.
+Para encontrar um cartão diretamente, abra a busca de comandos com ⌘K (Ctrl+K no Linux e no Windows) e digite algumas palavras do título, do título da tarefa, do projeto ou da chave da tarefa; elas não precisam ser exatas, então “disconnecting” encontra um cartão sobre “disconnect”.
+Os cartões que têm mais das suas palavras aparecem primeiro, depois os que têm menos.
 Selecione o cartão em **Cartões** e pressione Enter para trazê-lo à frente, mesmo se você o deixou de lado ou se o foco do projeto o mantém oculto.
+Uma pergunta dentro do cartão de uma automação traz esse cartão para a frente, e um cartão que espera fora da pilha diz quando volta.
 Escolha **Ir para um cartão** na busca de comandos para listar todos os cartões abertos sem digitar um filtro.
 
 Uma tarefa com um cartão esperando por você aparece em Aguardando você, em Tarefas.

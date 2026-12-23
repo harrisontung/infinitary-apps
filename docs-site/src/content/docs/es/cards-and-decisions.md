@@ -3,7 +3,7 @@ source:
   start:
     "9d7e569be61670c2"
   "#the-stack":
-    "825662c3f206eb1f"
+    "82d05670c5b68780"
   "#which-project-a-card-is-about":
     "18593b55bd1241fb"
   "#the-list":
@@ -61,8 +61,10 @@ Entre las tarjetas del mismo tipo, las de tareas más urgentes van primero y lue
 - **Mostrar la tarjeta siguiente**: ⇧⌘] (Ctrl+Shift+] en Linux y Windows).
 - **Mostrar la tarjeta anterior**: ⇧⌘[ (Ctrl+Shift+[ en Linux y Windows).
 
-Para encontrar una tarjeta directamente, abre la búsqueda de comandos con ⌘K (Ctrl+K en Linux y Windows) y escribe parte de su título, proyecto o clave de tarea.
+Para encontrar una tarjeta directamente, abre la búsqueda de comandos con ⌘K (Ctrl+K en Linux y Windows) y escribe unas palabras de su título, del título de su tarea, de su proyecto o de su clave de tarea; no tienen que coincidir exactamente, así que «disconnecting» encuentra una tarjeta sobre «disconnect».
+Primero aparecen las tarjetas que contienen más de tus palabras y después las que contienen menos.
 Selecciona la tarjeta en **Tarjetas** y pulsa Enter para traerla al frente, incluso si la apartaste o el enfoque del proyecto la oculta.
+Una pregunta dentro de la tarjeta de una automatización trae esa tarjeta al frente, y una tarjeta que espera fuera de la pila dice cuándo vuelve.
 Elige **Ir a una tarjeta** en la búsqueda de comandos para ver todas las tarjetas abiertas sin escribir un filtro.
 
 Una tarea con una tarjeta que te espera aparece en Esperándote, en Tareas.

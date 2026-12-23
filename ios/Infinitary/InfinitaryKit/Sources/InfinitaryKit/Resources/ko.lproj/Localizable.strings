@@ -7701,6 +7701,12 @@
 "shellCardSearchUpdateHere" = "변경하려면 이 컴퓨터의 Infinitary를 업데이트하세요";
 "shellCardSearchUpdateThere" = "변경하려면 %1$@의 Infinitary를 업데이트하세요";
 "shellCardSearchWaitForComputer" = "%1$@이(가) 돌아올 때까지 변경할 수 없습니다";
+"shellCardSearchWaiting" = "대기 중";
+"shellCardSearchWaitsForAnswer" = "작성자가 답하면 돌아와요";
+"shellCardSearchWaitsForAuthor" = "작성자의 작업이 끝나면 돌아와요";
+"shellCardSearchWaitsForCrewmate" = "담당 선원의 차례가 끝나면 돌아와요";
+"shellCardSearchWaitsForFirstMate" = "일등항해사의 차례가 끝나면 돌아와요";
+"shellCardSearchWaitsForMerge" = "변경이 병합되면 돌아와요";
 "shellCardShowPanels" = "패널 보기";
 "shellCardTaskRecord" = "작업 기록";
 "shellCommandSearchHint" = "화살표 키로 고르기 · Enter로 실행 · Escape로 돌아가기";

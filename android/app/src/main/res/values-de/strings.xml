@@ -8798,6 +8798,12 @@
     <string name="shellCardSearchUpdateHere">Aktualisiere Infinitary auf diesem Computer, um Änderungen vorzunehmen</string>
     <string name="shellCardSearchUpdateThere">Aktualisiere Infinitary auf %1$s, um Änderungen vorzunehmen</string>
     <string name="shellCardSearchWaitForComputer">Änderungen sind erst wieder möglich, wenn %1$s zurück ist</string>
+    <string name="shellCardSearchWaiting">Wartet</string>
+    <string name="shellCardSearchWaitsForAnswer">Kommt zurück, sobald der Autor antwortet</string>
+    <string name="shellCardSearchWaitsForAuthor">Kommt zurück, sobald die Arbeit des Autors endet</string>
+    <string name="shellCardSearchWaitsForCrewmate">Kommt zurück, sobald der Durchgang seines Crewmitglieds endet</string>
+    <string name="shellCardSearchWaitsForFirstMate">Kommt zurück, sobald der Durchgang des ersten Offiziers endet</string>
+    <string name="shellCardSearchWaitsForMerge">Kommt zurück, sobald seine Änderung zusammengeführt ist</string>
     <string name="shellCardShowPanels">Panels anzeigen</string>
     <string name="shellCardTaskRecord">Aufgabenprotokoll</string>
     <string name="shellCommandSearchHint">Pfeiltasten wählen · Enter führt aus · Esc geht zurück</string>

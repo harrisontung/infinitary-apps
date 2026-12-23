@@ -7699,6 +7699,12 @@
 "shellCardSearchUpdateHere" = "Обновите Infinitary на этом компьютере, чтобы вносить изменения";
 "shellCardSearchUpdateThere" = "Обновите Infinitary на компьютере %1$@, чтобы вносить изменения";
 "shellCardSearchWaitForComputer" = "Изменения недоступны, пока компьютер %1$@ не вернётся";
+"shellCardSearchWaiting" = "Ждёт";
+"shellCardSearchWaitsForAnswer" = "Вернётся, когда ответит автор";
+"shellCardSearchWaitsForAuthor" = "Вернётся, когда автор закончит работу";
+"shellCardSearchWaitsForCrewmate" = "Вернётся, когда закончится ход члена экипажа";
+"shellCardSearchWaitsForFirstMate" = "Вернётся, когда закончится ход старпома";
+"shellCardSearchWaitsForMerge" = "Вернётся после слияния изменения";
 "shellCardShowPanels" = "Показать панели";
 "shellCardTaskRecord" = "Журнал задачи";
 "shellCommandSearchHint" = "Стрелки — выбор · Enter — выполнить · Escape — назад";

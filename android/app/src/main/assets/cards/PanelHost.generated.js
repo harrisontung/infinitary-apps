@@ -258918,6 +258918,216 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Changes are off until ${mac} is back`;
   }
+  function shellCardSearchWaiting() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `قيد الانتظار`;
+      case "cs":
+        return `Čeká`;
+      case "de":
+        return `Wartet`;
+      case "es":
+        return `En espera`;
+      case "fr":
+        return `En attente`;
+      case "ja":
+        return `待機中`;
+      case "ko":
+        return `대기 중`;
+      case "pl":
+        return `Czeka`;
+      case "pt-BR":
+        return `Aguardando`;
+      case "ru":
+        return `Ждёт`;
+      case "vi":
+        return `Đang chờ`;
+      case "zh-Hans":
+        return `等待中`;
+      case "zh-Hant":
+        return `等待中`;
+      case "en-XA":
+        return `[Ŵáîţîñĝ ~~~]`;
+      case "ar-XB":
+        return `‮Waiting‬`;
+    }
+    return `Waiting`;
+  }
+  function shellCardSearchWaitsForAnswer() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تعود عندما يجيب كاتبها`;
+      case "cs":
+        return `Vrátí se, až autor odpoví`;
+      case "de":
+        return `Kommt zurück, sobald der Autor antwortet`;
+      case "es":
+        return `Vuelve cuando su autor responda`;
+      case "fr":
+        return `Revient quand son auteur répond`;
+      case "ja":
+        return `作成者が答えると戻ります`;
+      case "ko":
+        return `작성자가 답하면 돌아와요`;
+      case "pl":
+        return `Wróci, gdy autor odpowie`;
+      case "pt-BR":
+        return `Volta quando o autor responder`;
+      case "ru":
+        return `Вернётся, когда ответит автор`;
+      case "vi":
+        return `Quay lại khi tác giả trả lời`;
+      case "zh-Hans":
+        return `作者回复后回来`;
+      case "zh-Hant":
+        return `作者回覆後回來`;
+      case "en-XA":
+        return `[Çöɱéš ƀáçķ ŵĥéñ îţš áûţĥöŕ áñšŵéŕš ~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Comes back when its author answers‬`;
+    }
+    return `Comes back when its author answers`;
+  }
+  function shellCardSearchWaitsForAuthor() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تعود عندما ينتهي عمل كاتبها`;
+      case "cs":
+        return `Vrátí se, až autor dokončí práci`;
+      case "de":
+        return `Kommt zurück, sobald die Arbeit des Autors endet`;
+      case "es":
+        return `Vuelve cuando termine el trabajo de su autor`;
+      case "fr":
+        return `Revient quand le travail de son auteur se termine`;
+      case "ja":
+        return `作成者の作業が終わると戻ります`;
+      case "ko":
+        return `작성자의 작업이 끝나면 돌아와요`;
+      case "pl":
+        return `Wróci, gdy autor skończy pracę`;
+      case "pt-BR":
+        return `Volta quando o trabalho do autor terminar`;
+      case "ru":
+        return `Вернётся, когда автор закончит работу`;
+      case "vi":
+        return `Quay lại khi tác giả xong việc`;
+      case "zh-Hans":
+        return `作者的工作结束后回来`;
+      case "zh-Hant":
+        return `作者的工作結束後回來`;
+      case "en-XA":
+        return `[Çöɱéš ƀáçķ ŵĥéñ îţš áûţĥöŕ'š ŵöŕķ éñðš ~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Comes back when its author's work ends‬`;
+    }
+    return `Comes back when its author's work ends`;
+  }
+  function shellCardSearchWaitsForCrewmate() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تعود عندما تنتهي جولة فرد الطاقم`;
+      case "cs":
+        return `Vrátí se, až skončí kolo člena posádky`;
+      case "de":
+        return `Kommt zurück, sobald der Durchgang seines Crewmitglieds endet`;
+      case "es":
+        return `Vuelve cuando termine el turno de su tripulante`;
+      case "fr":
+        return `Revient quand le tour de son équipier se termine`;
+      case "ja":
+        return `担当の乗組員のターンが終わると戻ります`;
+      case "ko":
+        return `담당 선원의 차례가 끝나면 돌아와요`;
+      case "pl":
+        return `Wróci, gdy skończy się tura członka załogi`;
+      case "pt-BR":
+        return `Volta quando o turno do tripulante terminar`;
+      case "ru":
+        return `Вернётся, когда закончится ход члена экипажа`;
+      case "vi":
+        return `Quay lại khi hết lượt của thủy thủ`;
+      case "zh-Hans":
+        return `船员的这一轮结束后回来`;
+      case "zh-Hant":
+        return `船員的這一輪結束後回來`;
+      case "en-XA":
+        return `[Çöɱéš ƀáçķ ŵĥéñ îţš çŕéŵɱáţé'š ţûŕñ éñðš ~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Comes back when its crewmate's turn ends‬`;
+    }
+    return `Comes back when its crewmate's turn ends`;
+  }
+  function shellCardSearchWaitsForFirstMate() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تعود عندما تنتهي جولة نائب القبطان`;
+      case "cs":
+        return `Vrátí se, až skončí kolo prvního důstojníka`;
+      case "de":
+        return `Kommt zurück, sobald der Durchgang des ersten Offiziers endet`;
+      case "es":
+        return `Vuelve cuando termine el turno del primer oficial`;
+      case "fr":
+        return `Revient quand le tour du second se termine`;
+      case "ja":
+        return `一等航海士のターンが終わると戻ります`;
+      case "ko":
+        return `일등항해사의 차례가 끝나면 돌아와요`;
+      case "pl":
+        return `Wróci, gdy skończy się tura pierwszego oficera`;
+      case "pt-BR":
+        return `Volta quando o turno do imediato terminar`;
+      case "ru":
+        return `Вернётся, когда закончится ход старпома`;
+      case "vi":
+        return `Quay lại khi hết lượt của thuyền phó`;
+      case "zh-Hans":
+        return `大副的这一轮结束后回来`;
+      case "zh-Hant":
+        return `大副的這一輪結束後回來`;
+      case "en-XA":
+        return `[Çöɱéš ƀáçķ ŵĥéñ ţĥé ƒîŕšţ ɱáţé'š ţûŕñ éñðš ~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Comes back when the first mate's turn ends‬`;
+    }
+    return `Comes back when the first mate's turn ends`;
+  }
+  function shellCardSearchWaitsForMerge() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تعود عندما يُدمج تغييرها`;
+      case "cs":
+        return `Vrátí se, až se změna sloučí`;
+      case "de":
+        return `Kommt zurück, sobald seine Änderung zusammengeführt ist`;
+      case "es":
+        return `Vuelve cuando se fusione su cambio`;
+      case "fr":
+        return `Revient quand sa modification est fusionnée`;
+      case "ja":
+        return `変更がマージされると戻ります`;
+      case "ko":
+        return `변경이 병합되면 돌아와요`;
+      case "pl":
+        return `Wróci, gdy zmiana zostanie scalona`;
+      case "pt-BR":
+        return `Volta quando a alteração for mesclada`;
+      case "ru":
+        return `Вернётся после слияния изменения`;
+      case "vi":
+        return `Quay lại khi thay đổi được gộp`;
+      case "zh-Hans":
+        return `更改合并后回来`;
+      case "zh-Hant":
+        return `變更合併後回來`;
+      case "en-XA":
+        return `[Çöɱéš ƀáçķ ŵĥéñ îţš çĥáñĝé ɱéŕĝéš ~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Comes back when its change merges‬`;
+    }
+    return `Comes back when its change merges`;
+  }
   function shellCardShowPanels() {
     switch (currentLanguage()) {
       case "ar":
@@ -294309,6 +294519,12 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     shellCardSearchUpdateHere,
     shellCardSearchUpdateThere,
     shellCardSearchWaitForComputer,
+    shellCardSearchWaiting,
+    shellCardSearchWaitsForAnswer,
+    shellCardSearchWaitsForAuthor,
+    shellCardSearchWaitsForCrewmate,
+    shellCardSearchWaitsForFirstMate,
+    shellCardSearchWaitsForMerge,
     shellCardShowPanels,
     shellCardTaskRecord,
     shellCommandSearchHint,
@@ -301620,6 +301836,12 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "shellCardSearchUpdateHere": [],
     "shellCardSearchUpdateThere": ["mac"],
     "shellCardSearchWaitForComputer": ["mac"],
+    "shellCardSearchWaiting": [],
+    "shellCardSearchWaitsForAnswer": [],
+    "shellCardSearchWaitsForAuthor": [],
+    "shellCardSearchWaitsForCrewmate": [],
+    "shellCardSearchWaitsForFirstMate": [],
+    "shellCardSearchWaitsForMerge": [],
     "shellCardShowPanels": [],
     "shellCardTaskRecord": [],
     "shellCommandSearchHint": [],

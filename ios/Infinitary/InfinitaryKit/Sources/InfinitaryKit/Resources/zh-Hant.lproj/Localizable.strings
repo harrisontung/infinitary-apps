@@ -7699,6 +7699,12 @@
 "shellCardSearchUpdateHere" = "更新此電腦上的 Infinitary 後才能進行變更";
 "shellCardSearchUpdateThere" = "更新 %1$@ 上的 Infinitary 後才能進行變更";
 "shellCardSearchWaitForComputer" = "%1$@ 恢復連線前無法進行變更";
+"shellCardSearchWaiting" = "等待中";
+"shellCardSearchWaitsForAnswer" = "作者回覆後回來";
+"shellCardSearchWaitsForAuthor" = "作者的工作結束後回來";
+"shellCardSearchWaitsForCrewmate" = "船員的這一輪結束後回來";
+"shellCardSearchWaitsForFirstMate" = "大副的這一輪結束後回來";
+"shellCardSearchWaitsForMerge" = "變更合併後回來";
 "shellCardShowPanels" = "顯示面板";
 "shellCardTaskRecord" = "任務紀錄";
 "shellCommandSearchHint" = "方向鍵選擇 · Enter 執行 · Escape 返回";

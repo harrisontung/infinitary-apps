@@ -8524,6 +8524,12 @@
     <string name="shellCardSearchUpdateHere">更新此电脑上的 Infinitary 后才能进行更改</string>
     <string name="shellCardSearchUpdateThere">更新 %1$s 上的 Infinitary 后才能进行更改</string>
     <string name="shellCardSearchWaitForComputer">%1$s 恢复连接前无法进行更改</string>
+    <string name="shellCardSearchWaiting">等待中</string>
+    <string name="shellCardSearchWaitsForAnswer">作者回复后回来</string>
+    <string name="shellCardSearchWaitsForAuthor">作者的工作结束后回来</string>
+    <string name="shellCardSearchWaitsForCrewmate">船员的这一轮结束后回来</string>
+    <string name="shellCardSearchWaitsForFirstMate">大副的这一轮结束后回来</string>
+    <string name="shellCardSearchWaitsForMerge">更改合并后回来</string>
     <string name="shellCardShowPanels">显示面板</string>
     <string name="shellCardTaskRecord">任务记录</string>
     <string name="shellCommandSearchHint">方向键选择 · Enter 运行 · Escape 返回</string>

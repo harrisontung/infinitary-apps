@@ -4,9 +4,9 @@ import { inLanguage } from "@shared/i18n/current";
 import { SOURCE_LANGUAGE } from "@shared/i18n/languages";
 import type { VoiceMovePlace } from "@shared/liveVoice";
 import { VOICE_MOVE_REFUSALS, type VoiceMove } from "@shared/voiceMoves";
+import { bringForwardHeld } from "../app/bringForwardHeld";
 import { cardSearchRefusal } from "../app/cardSearchRows";
 import { cardReadyForCommands, scrollShownCard } from "../app/cardStage";
-import { readCardsAgain } from "../app/cardsReadAgain";
 import { runWindowCommand, windowCommandRefusal } from "../app/shellCommands";
 import { shownEntry } from "../app/stack";
 import { cardsPutAside } from "../app/stackActions";
@@ -150,26 +150,12 @@ async function goToCard(spoken: string): Promise<VoiceMoveRun> {
   return { ran: true, target: card.id, ...(from ? { from } : {}) };
 }
 
-/**
- * A crewmate's card held for its close-out, brought forward through the
- * request every surface's bring forward sends: the home shows it now and
- * tells the window to focus it, which the window does again once it has
- * read the card back, should the home's word arrive first.
- */
+/** A crewmate's card held for its close-out, brought forward as command search brings it. */
 async function showHeld(card: Card, shell: ShellState): Promise<VoiceMoveRun> {
   const mac = shell.thisMac;
   if (isView(mac) && changesOff(mac)) return refused(english(() => changesOffWords(mac)));
-  const cardId = card.id;
-  try {
-    await window.infinitary.cards.show(cardId);
-  } catch {
+  // A card the home kept waiting would otherwise answer ran with another card in front.
+  if (!(await bringForwardHeld(card.id)))
     return refused(VOICE_MOVE_REFUSALS.notBroughtForward(card.title));
-  }
-  const get = useShellStore.getState;
-  if (!get().focusCard(cardId)) {
-    await readCardsAgain(get);
-    // A card the home kept waiting would otherwise answer ran with another card in front.
-    if (!get().focusCard(cardId)) return refused(VOICE_MOVE_REFUSALS.notBroughtForward(card.title));
-  }
-  return { ran: true, target: cardId };
+  return { ran: true, target: card.id };
 }

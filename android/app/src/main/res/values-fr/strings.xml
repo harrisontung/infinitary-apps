@@ -9072,6 +9072,12 @@
     <string name="shellCardSearchUpdateHere">Mettez à jour Infinitary sur cet ordinateur pour apporter des modifications</string>
     <string name="shellCardSearchUpdateThere">Mettez à jour Infinitary sur %1$s pour apporter des modifications</string>
     <string name="shellCardSearchWaitForComputer">Les modifications sont désactivées jusqu’au retour de %1$s</string>
+    <string name="shellCardSearchWaiting">En attente</string>
+    <string name="shellCardSearchWaitsForAnswer">Revient quand son auteur répond</string>
+    <string name="shellCardSearchWaitsForAuthor">Revient quand le travail de son auteur se termine</string>
+    <string name="shellCardSearchWaitsForCrewmate">Revient quand le tour de son équipier se termine</string>
+    <string name="shellCardSearchWaitsForFirstMate">Revient quand le tour du second se termine</string>
+    <string name="shellCardSearchWaitsForMerge">Revient quand sa modification est fusionnée</string>
     <string name="shellCardShowPanels">Afficher les panneaux</string>
     <string name="shellCardTaskRecord">Fiche de la tâche</string>
     <string name="shellCommandSearchHint">Flèches pour choisir · Enter pour exécuter · Esc pour revenir</string>

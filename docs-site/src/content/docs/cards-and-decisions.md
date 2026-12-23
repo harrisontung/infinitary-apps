@@ -16,8 +16,10 @@ Among cards of the same kind, those about more urgent tasks come first, then the
 - **Show the next card**: ⇧⌘] (Ctrl+Shift+] on Linux and Windows).
 - **Show the previous card**: ⇧⌘[ (Ctrl+Shift+[ on Linux and Windows).
 
-To find a card directly, open command search with ⌘K (Ctrl+K on Linux and Windows) and type part of its title, project or task key.
+To find a card directly, open command search with ⌘K (Ctrl+K on Linux and Windows) and type a few words from its title, its task's title, its project or its task key; they need not match exactly, so disconnecting finds a card about disconnect.
+Cards holding the most of your words come first, then those holding fewer.
 Select the card under **Cards** and press Enter to bring it forward, even if you put it aside or your project focus holds it back.
+A question inside an automation's card brings that card forward, and a card waiting off the stack says when it comes back.
 Choose **Go to a card** in command search to list all open cards without typing a filter.
 
 A task with a card waiting for you is listed under Waiting on you in Tasks.
