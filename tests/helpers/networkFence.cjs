@@ -70,12 +70,46 @@ function install() {
   const connect = net.Socket.prototype.connect;
   net.Socket.prototype.connect = function fencedConnect(...args) {
     const to = destination(args);
-    if (to.path || isLoopback(to.host)) return connect.apply(this, args);
+    if (to.path) return connect.apply(this, args);
+    if (net.isIP(String(to.host)) === 0 && to.host !== undefined && to.host !== null) {
+      // A name goes through the lookup that resolves it, which the fence below
+      // answers for every name but a local one; a lookup the caller supplied
+      // answers by its own rules, so each address it gives is checked too.
+      return connect.apply(this, withCheckedLookup(args));
+    }
+    if (isLoopback(to.host)) return connect.apply(this, args);
     const error = refusedConnect(to.host, to.port);
     // A socket that fails to connect reports it on its next turn, never inside the call.
     process.nextTick(() => this.destroy(error));
     return this;
   };
+
+  function checkedAddress(address) {
+    return typeof address === "string" ? isLoopback(address) : isLoopback(address?.address);
+  }
+
+  function withCheckedLookup(args) {
+    const wrapped = Array.isArray(args[0]);
+    const list = wrapped ? args[0] : args;
+    const [first] = list;
+    if (first === null || typeof first !== "object") return args;
+    const inner = typeof first.lookup === "function" ? first.lookup : dns.lookup;
+    const lookup = (name, ...rest) => {
+      const done = rest.pop();
+      inner(name, ...rest, (error, address, family) => {
+        if (error) return done(error);
+        const given = Array.isArray(address) ? address : [address];
+        if (given.every(checkedAddress)) return done(null, address, family);
+        return done(refusedConnect(name, first.port));
+      });
+    };
+    const options = { ...first, lookup };
+    const next = [options, ...list.slice(1)];
+    if (!wrapped) return next;
+    // Node recognizes net.connect's normalized list by a symbol it sets on it.
+    for (const symbol of Object.getOwnPropertySymbols(list)) next[symbol] = list[symbol];
+    return [next, ...args.slice(1)];
+  }
 
   const fencedName = (name) =>
     name !== undefined && !isLoopback(name) && net.isIP(String(name)) === 0;

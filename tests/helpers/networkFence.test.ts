@@ -110,6 +110,28 @@ describe("the network fence", () => {
     },
   );
 
+  // INF-16544: src/core/pi/bedrockConnection.integration.test.ts reaches its stand-in by a name its
+  // own resolver answers, so a name goes through its lookup and only an answer outside is refused.
+  it.each([
+    ["127.0.0.1", { ok: "hello" }],
+    ["93.184.216.34", { code: "ECONNREFUSED" }],
+  ])("checks the address a caller's own lookup answers: %s", async (answer, expected) => {
+    const server = createServer((socket) => socket.end("hello"));
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const port = (server.address() as { port: number }).port;
+    try {
+      const lookup = `(name, options, done) => options.all ? done(null, [{ address: ${JSON.stringify(answer)}, family: 4 }]) : done(null, ${JSON.stringify(answer)}, 4)`;
+      const result = await inChildAsync(
+        settle(
+          `new Promise((resolve, reject) => { const s = require("node:net").connect({ host: "gateway.example.test", port: ${answer === "127.0.0.1" ? port : 443}, lookup: ${lookup} }); let t = ""; s.on("data", (d) => (t += d)).on("end", () => resolve(t)).on("error", reject); })`,
+        ),
+      );
+      expect(result).toMatchObject(expected);
+    } finally {
+      server.close();
+    }
+  });
+
   it("sends git's reads of a code host to a proxy nothing answers", () => {
     const run = spawnSync("git", ["ls-remote", "https://github.com/infinitary/none.git"], {
       env: { ...process.env, ...fenceEnv({}), GIT_TERMINAL_PROMPT: "0" },
