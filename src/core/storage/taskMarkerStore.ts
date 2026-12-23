@@ -33,10 +33,18 @@ function matchParams(match: MarkerMatch): string[] {
 
 /**
  * Every task a marker finds, with the marker and the task that carries it:
- * a task carrying it itself, and the task a closed task's `replaced-by` link
- * names, through chains of closed tasks. The task ids a find keeps are
- * those that carry it into the end of each link; `UNION` drops a row met
- * twice, so a loop of links ends.
+ * a task carrying it itself, and the task a closed task's work moved on
+ * into, through chains of closed tasks. Work moves on through a
+ * `replaced-by` link, or into the fresh attempt whose `retry-of` reference
+ * names the closed task after a stronger-model move, which closes the old
+ * attempt with no `replaced-by` link; `carriedInto` walks the same two
+ * steps back. A reference names its task as `TaskService.resolve` reads a
+ * name, an id exactly or a key in any case, never by its recorded
+ * `target_id`, which is provenance (`TaskGraph.referenceTarget`); the
+ * forward step seeks the name through `task_references_name`, as
+ * `TaskReferenceStore.taskIdsNaming` does. The task ids
+ * a find keeps are those that carry it into the end of each link; `UNION`
+ * drops a row met twice, so a loop of links ends.
  */
 function carriedSql(match: MarkerMatch): { sql: string; params: string[] } {
   const prefix = "prefix" in match;
@@ -49,6 +57,12 @@ function carriedSql(match: MarkerMatch): { sql: string; params: string[] } {
       SELECT l.to_id, c.marker, c.from_id FROM carried c
       JOIN tasks s ON s.id = c.task_id AND s.status IN ('done', 'dropped')
       JOIN task_links l ON l.from_id = c.task_id AND l.type = 'replaced-by'
+      UNION
+      SELECT r.task_id, c.marker, c.from_id FROM carried c
+      JOIN tasks s ON s.id = c.task_id AND s.status IN ('done', 'dropped')
+      JOIN task_references r ON r.kind = 'retry-of'
+        AND upper(trim(r.ref)) IN (upper(s.id), upper(s.key))
+        AND (trim(r.ref) = s.id OR upper(trim(r.ref)) = upper(s.key))
     )`,
     params: matchParams(match),
   };
@@ -99,8 +113,9 @@ export class TaskMarkerStore {
    * The markers that find each of these tasks under `match`, by task id:
    * each its own first, then those carried in, each naming the task it
    * came from, in marker order. It walks back from the page's own tasks
-   * through `replaced-by` links out of closed tasks (the `task_links_to`
-   * index), the same rule `carriedSql` walks forward from the markers, so
+   * through `replaced-by` links (the `task_links_to` index) and `retry-of`
+   * references (their primary key) out of closed tasks, the same rule `carriedSql`
+   * walks forward from the markers, so
    * its cost follows the page rather than the record (`taskMarkers.bounded.test.ts`
    * checks the two agree).
    */
@@ -117,6 +132,11 @@ export class TaskMarkerStore {
          SELECT o.task_id, l.from_id FROM origins o
          JOIN task_links l ON l.to_id = o.from_id AND l.type = 'replaced-by'
          JOIN tasks s ON s.id = l.from_id AND s.status IN ('done', 'dropped')
+         UNION
+         SELECT o.task_id, s.id FROM origins o
+         JOIN task_references r ON r.task_id = o.from_id AND r.kind = 'retry-of'
+         JOIN tasks s ON (s.id = trim(r.ref) OR upper(s.key) = upper(trim(r.ref)))
+           AND s.status IN ('done', 'dropped')
        )
        SELECT o.task_id, m.marker, o.from_id FROM origins o
        JOIN task_markers m ON m.task_id = o.from_id

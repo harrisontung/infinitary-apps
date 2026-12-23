@@ -3,7 +3,8 @@ import { freshDatabase } from "../../../tests/helpers/database";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
-import { DATABASE_VERSION, openDatabase } from "./db";
+import { openDatabase } from "./db";
+import { addTaskMarkers, MIGRATIONS } from "./migrations";
 
 /**
  * The task_markers table (INF-16593's approved plan, part task-markers): one
@@ -14,7 +15,9 @@ import { DATABASE_VERSION, openDatabase } from "./db";
 describe("the task markers table", () => {
   it("is added to a record saved before it, whose tasks carry no markers until one is set", () => {
     const dir = scratchDir("infinitary-task-markers-migration-");
-    const old = openDatabase(dir, DATABASE_VERSION - 1);
+    const old = openDatabase(dir, MIGRATIONS.indexOf(addTaskMarkers));
+    const table = "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'task_markers'";
+    expect(old.prepare(table).all()).toEqual([]);
     const before = new TaskService({ db: old, strict: true });
     seedTask(before, { id: "aaaa0001", title: "Count long presses once", status: "queued" });
     expect(before.markersOf("aaaa0001")).toEqual([]);

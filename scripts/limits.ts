@@ -1519,9 +1519,8 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
 
 /** Each limit that rests on a number the app made up, by file, with its way out ("none yet" when it has none). */
 export const BASELINE: Record<string, Record<string, string>> = {
-  // A marker's bounds are this change's own numbers, not the plan's: 64 characters holds a short
-  // name with its number, such as item:2065, and 20 keeps a task's markers a short list; the plan
-  // asked only for short strings.
+  // 64 characters holds a short name with its number, such as item:2065, and 20 keeps a task's
+  // markers a short list.
   "src/core/tasks/taskMarkers.ts": {
     MARKER_MAX_CHARS: "the filer is refused naming what passes and files a shorter marker",
     MARKERS_MAX: "the filer is refused naming the count and files fewer markers",
