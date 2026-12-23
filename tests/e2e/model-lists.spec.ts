@@ -534,6 +534,10 @@ test("Check for new models reads a Claude account's list while the first mate ru
     // The check line sits beside the row, not in it; the account's block holds both.
     const block = page.locator(`[data-account-block="${CLAUDE_SEAT_ACCOUNT}"]`);
     await regionShot(block, test.info().outputPath("evidence", "check-beside-first-mate.png"));
+    // Focus returns to the row's menu button when the menu closes, and its
+    // label on rest would hang over the hero picture's edge.
+    await kebab.evaluate((button) => button.blur());
+    await expect(page.locator("[data-icon-label]")).toBeHidden();
     await heroShot(app.app, page, {
       region: block,
       name: "model-check-says-what-it-found",
