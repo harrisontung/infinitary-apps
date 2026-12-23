@@ -7,7 +7,7 @@ import type { RequiredAction } from "@shared/requiredActions";
 import { roundLinesWords } from "@shared/vocabulary";
 import type { SinceRead } from "@shared/work";
 import { appTool } from "../axi/appToolWords";
-import { deliveryText, USER_WORDS_PRECEDENCE } from "./briefLines";
+import { constraintText, deliveryText, USER_WORDS_PRECEDENCE } from "./briefLines";
 import type { SpawnIntent } from "./intentBrief";
 import { grownFrom, type ReviewHistoryEntry, renderReviewHistory } from "./reviewHistory";
 
@@ -390,6 +390,7 @@ export type ReviewBriefPart = {
 export type ReviewBriefPartKey =
   | "words"
   | "goal"
+  | "constraints"
   | "instruction"
   | "scope"
   | "outgrown"
@@ -430,6 +431,29 @@ export function renderReviewBrief(
   return reviewBriefParts(intent, delivery, facts)
     .parts.flatMap((part) => part.lines)
     .join("\n");
+}
+
+/**
+ * The constraints and delivery note the review was started with (#564): the
+ * review's own goal replaces the spawn's (`commissionReview`), so an ask the
+ * first mate passed beside review_of reaches its reviewer only here.
+ */
+function startConstraintLines(intent: SpawnIntent): string[] {
+  const constraints = intent.constraints ?? [];
+  if (!constraints.length && !intent.deliveryNote) return [];
+  // i18n-exempt: served to the reviewer crewmate in its brief, stays English
+  return [
+    ...(constraints.length
+      ? [
+          "Constraints this review was started with:",
+          ...constraints.map((constraint) => `- ${constraintText(constraint)}`),
+        ]
+      : []),
+    ...(intent.deliveryNote
+      ? [`Delivery note this review was started with: ${intent.deliveryNote}`]
+      : []),
+    "",
+  ];
 }
 
 /** The brief's parts, and the sentence naming the assigned commit that a handoff repeats. */
@@ -507,6 +531,7 @@ export function reviewBriefParts(
         "",
       ],
     },
+    { key: "constraints", lines: startConstraintLines(intent) },
     {
       key: "instruction",
       lines: [
