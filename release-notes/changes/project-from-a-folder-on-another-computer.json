@@ -9,7 +9,7 @@
       "picture": {
         "dark": "project-from-a-folder-on-another-computer-dark.webp",
         "light": "project-from-a-folder-on-another-computer-light.webp",
-        "alt": "Settings, Projects: the Add project row with a Folder on Mac mini button open, a field for the folder's path on Mac mini and a line saying the folder is copied into your projects folder"
+        "alt": "Settings, Projects: the Add project row with a Folder on Mac mini button, the path ~/code/bakery typed in the field for the folder's path on Mac mini, and a line saying the folder is copied into your projects folder"
       },
       "docsSite": ["projects"],
       "provenance": { "origin": "change" }
