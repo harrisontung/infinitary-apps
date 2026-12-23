@@ -1,4 +1,4 @@
-import { constants, type Dirent } from "node:fs";
+import { constants, type Dirent, readdirSync } from "node:fs";
 import type { FileHandle } from "node:fs/promises";
 import { join } from "node:path";
 import { lstat, mkdir, open, readdir, rename } from "../plainFs";
@@ -43,13 +43,36 @@ export async function kindAt(path: string): Promise<EntryKind | undefined> {
   }
 }
 
-/** The entries of one folder by name, none when `dir` is not a folder that reads. */
+// Nothing there, or no folder there, holds nothing; any other failure to
+// list, such as a folder this account cannot read or too many open files,
+// passes on, so a hand-over takes itself back rather than leave files behind.
+function listed(caught: unknown): FoundEntry[] {
+  const code = (caught as NodeJS.ErrnoException).code;
+  if (code === "ENOENT" || code === "ENOTDIR") return [];
+  throw caught;
+}
+
+/** The entries of one folder by name, none when nothing or no folder stands at `dir`. */
 export async function entriesOf(dir: string): Promise<FoundEntry[]> {
   let entries: Dirent[];
   try {
     entries = await readdir(dir, { withFileTypes: true });
-  } catch {
-    return [];
+  } catch (caught) {
+    return listed(caught);
+  }
+  return entries.map((entry) => ({ name: entry.name, kind: kindOf(entry) }));
+}
+
+/**
+ * `entriesOf` on the calling thread, for the sign-in hand-over: a work run
+ * takes the sign-ins left to it before anything loads.
+ */
+export function entriesOfSync(dir: string): FoundEntry[] {
+  let entries: Dirent[];
+  try {
+    entries = readdirSync(dir, { withFileTypes: true });
+  } catch (caught) {
+    return listed(caught);
   }
   return entries.map((entry) => ({ name: entry.name, kind: kindOf(entry) }));
 }
@@ -57,15 +80,17 @@ export async function entriesOf(dir: string): Promise<FoundEntry[]> {
 /**
  * Visits every entry under `dir`, a folder before its insides, and walks
  * into a real folder only when `visit` answers true for it. A link is
- * visited as a link and never walked. A folder that does not read is
- * visited and holds nothing.
+ * visited as a link and never walked. A folder that does not read throws,
+ * or with `skipUnread` is visited and holds nothing.
  */
 export async function walk(
   dir: string,
   visit: (entry: FoundEntry) => boolean | undefined | Promise<boolean | undefined>,
+  { skipUnread = false }: { skipUnread?: boolean } = {},
 ): Promise<void> {
   const inside = async (folder: string, prefix: string): Promise<void> => {
-    for (const entry of await entriesOf(folder)) {
+    const entries = skipUnread ? await entriesOf(folder).catch(() => []) : await entriesOf(folder);
+    for (const entry of entries) {
       const name = prefix ? `${prefix}/${entry.name}` : entry.name;
       const enter = await visit({ name, kind: entry.kind });
       if (enter && entry.kind === "folder") await inside(join(folder, entry.name), name);
@@ -74,17 +99,25 @@ export async function walk(
   await inside(dir, "");
 }
 
-/** Every plain file under `dir`; a folder `skip` answers true for is left out whole. */
+/**
+ * Every plain file under `dir`; a folder `skip` answers true for is left
+ * out whole, and so is one that does not read, as the record copy always
+ * left it.
+ */
 export async function plainFiles(
   dir: string,
   skip: (name: string) => boolean = () => false,
 ): Promise<string[]> {
   const files: string[] = [];
-  await walk(dir, (entry) => {
-    if (skip(entry.name)) return false;
-    if (entry.kind === "file") files.push(entry.name);
-    return entry.kind === "folder";
-  });
+  await walk(
+    dir,
+    (entry) => {
+      if (skip(entry.name)) return false;
+      if (entry.kind === "file") files.push(entry.name);
+      return entry.kind === "folder";
+    },
+    { skipUnread: true },
+  );
   return files;
 }
 

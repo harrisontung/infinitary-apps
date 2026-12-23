@@ -1218,7 +1218,7 @@ It runs inside the arrive, after the record is placed and before the first mate 
    A host where projects live both hold keeps the first mate's sign-in; the service's goes aside with the rest of its folder.
    Its kept browser profiles move where the first mate lacks one, and with them the records of the sites signed in there.
    No sign-in's contents are read: only the account list's rows, which hold none.
-   A link, a Windows junction included, at a host's, kept profile's or site record's name is none of them and stays where it is.
+   A link, a Windows junction included, at a host's, kept profile's or site record's name, or at a folder on the way to a kept partition or an account, is none of them and stays where it is.
 3. Each task the record places on the service's device ID becomes this computer's own: the record names no device, keeps the working copy at its path, takes the account the conversation was last bound to, and its task folders come into `crewmates/<task>/`, where a file both hold keeps the service's and sets the first mate's aside.
    The walk never follows a link (`src/core/files/noFollow.ts`): a link moves as a link, so a staged skill's link into a working copy or a person's own skill folder never brings that folder's files along.
    The events its conversation made that the old home never kept for good, such as those after the old home stopped, are kept beside the task's placed ledger in `crewmates/<task>/placed/handed-over-outbox.jsonl` (`carryOutbox`), since no home asks for them again; the conversation that made them holds them too.
