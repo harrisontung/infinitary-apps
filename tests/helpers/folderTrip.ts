@@ -72,6 +72,12 @@ export const LINK_ROWS: readonly LinkRow[] = [
     plain: false,
   },
   {
+    // A write through it would make the missing file outside, which the outside snapshot shows.
+    row: "a dangling link pointing out",
+    plant: (at, dir) => symlinkSync(join(dir, "missing.md"), at, "file"),
+    plain: false,
+  },
+  {
     row: "a hard link",
     plant: (at, dir) => linkSync(join(dir, "hard.md"), at),
     plain: true,

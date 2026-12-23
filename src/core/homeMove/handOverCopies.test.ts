@@ -1,4 +1,4 @@
-import { mkdirSync, readlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { LINK_ROWS, outside, snapshot, writeFiles } from "../../../tests/helpers/folderTrip";
@@ -38,7 +38,10 @@ describe("handing a task's folders over to the first mate", () => {
     writeFiles(skill, ["SKILL.md", "assets/fonts/latin.woff2"]);
     const before = snapshot(skill);
     const folders = taskFolders(root);
-    LINK_ROWS[1]?.plant(join(folders.work, ...STAGED_SKILLS, "design"), dirname(skill));
+    LINK_ROWS.find(({ row }) => row.includes("junction"))?.plant(
+      join(folders.work, ...STAGED_SKILLS, "design"),
+      dirname(skill),
+    );
     writeFiles(join(folders.home, ...STAGED_SKILLS, "design"), ["SKILL.md"]);
 
     await handOver(root, folders);
@@ -89,4 +92,22 @@ describe("handing a task's folders over to the first mate", () => {
         const landed = snapshot(dirname(homeAt));
         for (const [path, entry] of Object.entries(workEntry)) expect(landed[path]).toBe(entry);
       });
+
+  // Review of part copies-never-follow-links: a folder that does not read left its files behind.
+  it.runIf(process.platform !== "win32" && process.getuid?.() !== 0)(
+    "passes on a task folder that does not read, so the hand-over takes itself back",
+    async () => {
+      const root = scratchDir("infinitary-hand-over-unread-");
+      const folders = taskFolders(root);
+      const locked = join(folders.work, "sessions", "locked");
+      writeFiles(locked, ["notes.md"]);
+      mkdirSync(join(folders.home, "sessions", "locked"), { recursive: true });
+      chmodSync(locked, 0o000);
+      try {
+        await expect(handOver(root, folders)).rejects.toMatchObject({ code: "EACCES" });
+      } finally {
+        chmodSync(locked, 0o700);
+      }
+    },
+  );
 });

@@ -19,8 +19,8 @@ import { kindAt, openFound, plainFiles, writeInside } from "./noFollow";
  * (windows.yml), since a junction elsewhere is a plain symbolic link.
  */
 
-const JUNCTION = LINK_ROWS[1];
-const HARD_LINK = LINK_ROWS[2];
+const JUNCTION = LINK_ROWS.find(({ row }) => row.includes("junction"));
+const HARD_LINK = LINK_ROWS.find(({ row }) => row === "a hard link");
 
 const piece = (text: string) => ({
   size: Buffer.byteLength(text),

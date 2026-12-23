@@ -15,7 +15,9 @@ import { openFound, plainFiles, writeInside } from "./noFollow";
  * The rule every copy of a task's folder between computers keeps (part
  * copies-never-follow-links of the approved structural-cures plan; defect:
  * the home's record copy wrote through any link at a sent name): a copy
- * never reads or writes a file outside the folder by way of a link.
+ * never reads or writes a file outside the folder by way of a symbolic link
+ * or junction. A hard link is the file itself and reads as a plain one; the
+ * writer refuses it, since another name shares its bytes.
  */
 
 const piece = (text: string) => ({
@@ -77,6 +79,50 @@ describe("writeInside", () => {
 });
 
 describe("the walk", () => {
+  /** What reading the entry planted as `kind` gives, when the walk may read it: a plain file's own bytes. */
+  const plainText = (kind: (typeof KINDS)[number]) =>
+    kind === "file"
+      ? "already here\n"
+      : LINK_ROWS.find(({ row }) => row === kind)?.plain
+        ? "outside hard-linked file\n"
+        : undefined;
+
+  /**
+   * Bounded check: every kind at the entry `p` and, under a real folder
+   * `p`, at `p/q`. The walk lists exactly the plain files planted, each
+   * opened gives its own bytes, and nothing under a link at `p` opens.
+   */
+  for (const folderKind of KINDS)
+    for (const fileKind of KINDS) {
+      if (folderKind !== "folder" && fileKind !== "none") continue;
+      it(`reads only plain files with ${folderKind} at p and ${fileKind} at p/q`, async () => {
+        const root = scratchDir("no-follow-read-");
+        const outsideDir = outside(root);
+        const dir = join(root, "record");
+        mkdirSync(dir);
+        place(folderKind, join(dir, "p"), outsideDir);
+        place(fileKind, join(dir, "p", "q"), outsideDir);
+        const expected = Object.fromEntries(
+          [
+            ["p", plainText(folderKind)],
+            ["p/q", folderKind === "folder" ? plainText(fileKind) : undefined],
+          ].filter((entry): entry is [string, string] => entry[1] !== undefined),
+        );
+
+        const names = await plainFiles(dir);
+        const read: Record<string, string> = {};
+        for (const name of ["p", "p/q", "p/inner.md", "p/deep/inner.md"]) {
+          const handle = await openFound(dir, name).catch(() => undefined);
+          if (!handle) continue;
+          read[name] = (await handle.readFile()).toString("utf8");
+          await handle.close();
+        }
+
+        expect(names.sort()).toEqual(Object.keys(expected).sort());
+        expect(read).toEqual(expected);
+      });
+    }
+
   it.each(LINK_ROWS)("lists $row only when it reads as a plain file", async ({ plant, plain }) => {
     const root = scratchDir("no-follow-walk-");
     const outsideDir = outside(root);
