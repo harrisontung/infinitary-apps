@@ -13,7 +13,7 @@ const listing = `${androidTests}store/PlayListingCapture.kt`;
 type Kind = "tap" | "doubleTap" | "touch" | "sleep" | "idle";
 export type PlainTap = { path: string; line: number; kind?: Kind };
 
-// Exceptions belong to a function, never its whole file. The two clock tests deliberately stall a real thread.
+// Exceptions belong to a function, never its whole file. The clock and busy-touch tests deliberately stall a real thread.
 const owners: Partial<Record<Kind, Record<string, string[]>>> = {
   tap: { [TAP_OWNER.path]: [TAP_OWNER.function] },
   doubleTap: { [TAP_OWNER.path]: ["doubleTapOnPhone"] },
@@ -23,6 +23,7 @@ const owners: Partial<Record<Kind, Record<string, string[]>>> = {
     [`${UI_TESTS}PhoneWaitsTests.swift`]: ["testDelayedFileSurvivesAStallOnlyWhenNotGrading", "testFrozenClockStillExpiresAtTheWallCap"],
     [`${JOURNEYS}CardNodes.kt`]: ["waitUntil"],
     [`${JOURNEYS}KeyboardJourney.kt`]: ["drag"],
+    [`${JOURNEYS}TalkTasksJourney.kt`]: ["busyAsTheFingerGoesDown"],
     [`${JOURNEYS}CardsMediaJourney.kt`]: ["doubleTap"],
   },
 };
