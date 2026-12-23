@@ -215,8 +215,13 @@ export async function openQuietVoice(input: {
           unwritten.delete(item);
           place.text = text.trim();
           trimSaid(said);
-        } else addSaid(said, "USER", text);
+        } else if (text) addSaid(said, "USER", text);
         events.heard(text, item);
+      },
+      hearing: (text, item) => {
+        if (!live()) return;
+        active = Date.now();
+        events.hearing?.(text, item);
       },
       said: (text) => {
         if (!live()) return;

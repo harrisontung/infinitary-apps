@@ -10,9 +10,9 @@ import { VOICE_INPUT_RATE } from "./voiceSession";
  * one JSON line per event in a file of its own under the logs folder on the
  * first mate's computer. It keeps how loud each piece of the person's audio
  * was, what the speech detector read, the provider's events by type and time,
- * how many words were heard and said, and how long the card note was. It never
- * keeps words or audio and is never sent anywhere; files go after
- * `TRACE_KEEP_MS`.
+ * how many words were heard, written out while heard, and said, and how
+ * long the card note was. It never keeps words or audio and is never sent
+ * anywhere; files go after `TRACE_KEEP_MS`.
  */
 
 /** How much of a call's start, or of a reopened session's, is traced. */
@@ -66,6 +66,8 @@ export type CallTrace = {
    * and timed by its first piece.
    */
   words(who: "heard" | "said", text: string): void;
+  /** Words the provider is still writing out for the person's turn: one line each, by count. */
+  hearing(text: string): void;
   /** A quiet call opened a new session; its audio starts at `fromAudioMs` of the call's. */
   session(why: Reopened, fromAudioMs: number): void;
   /** The call ended; resolves once the file holds every line. */
@@ -84,6 +86,7 @@ export const NO_TRACES: CallTraces = {
     score() {},
     provider() {},
     words() {},
+    hearing() {},
     session() {},
     end: async () => {},
   }),
@@ -181,6 +184,7 @@ export function callTraces(dir: string, clock: () => number = Date.now): CallTra
           const spaced = /[.!?,]$/.test(turn.text) && /^\S/.test(text);
           turn.text += spaced ? ` ${text}` : text;
         },
+        hearing: (text) => write("hearing", { words: wordCount(text) }),
         session(why, fromAudioMs) {
           count();
           const at = clock();

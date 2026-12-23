@@ -1131,4 +1131,39 @@ describe("a call's turns", () => {
       text: "Show me the next important card",
     });
   });
+
+  it("draws the words the provider is still writing out as they come, then settles them in place", async () => {
+    // Part call-interim-words of INF-15922's approved plan: a turn's bubble
+    // fills while the captain speaks, and a corrected snapshot replaces its
+    // own words (rule 3); an older listener keeps only the completed words.
+    pickGrok();
+    const started = await calls.start({}, turnsListener);
+    if (!started.started) throw new Error(`call did not start: ${started.reason}`);
+    const updated = (transcript: string) => ({
+      type: "conversation.item.input_audio_transcription.updated",
+      item_id: "item-1",
+      transcript,
+    });
+    standIn.replays([updated("Show me the neck"), updated("Show me the next important")]);
+    await until(
+      () => turnsHeard().find((turn) => turn.words[0]?.text === "Show me the next important"),
+      "the corrected interim words",
+    );
+    standIn.hears("Show me the next important card", "item-1");
+    await until(() => heard.find((live) => live.kind === "words"), "the completed words");
+    expect(turnsHeard().map((turn) => turn.words)).toEqual([
+      [{ id: "item-1", text: "Show me the neck", settled: false, sent: false }],
+      [{ id: "item-1", text: "Show me the next important", settled: false, sent: false }],
+      [{ id: "item-1", text: "Show me the next important card", settled: true, sent: false }],
+    ]);
+    expect(heard.filter((live) => live.kind === "words")).toEqual([
+      {
+        kind: "words",
+        callId: started.callId,
+        who: "captain",
+        text: "Show me the next important card",
+      },
+    ]);
+    calls.end(started.callId);
+  });
 });

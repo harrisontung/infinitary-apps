@@ -153,6 +153,9 @@ It reads typed facts alone, never what the words mean:
 
 - A turn opens when the app's own speech detector hears the person (`speaking`, read piece by piece by a quiet call whether or not a session is open), when words arrive with none open, or when the voice speaks first.
   A turn that closes while the detector still hears the person opens the next one at once, hearing them.
+- Words the provider is still writing out go in as the person speaks, marked unsettled, and its completed transcript settles them in place (`hearing`, `VoiceEvents`): Grok Voice asks for them by naming `grok-transcribe` as its transcription model and sends the whole turn so far each time, which may correct earlier words; GPT-Realtime sends pieces, which the adapter joins per item; GPT-Live and Gemini already send pieces as they hear them; Nova Sonic sends the person's words once per turn.
+  Only turns get these words: a window or phone that does not read turns hears the completed words alone, and they never count as an answer to a held press nor join what a new session is retold.
+  A turn shown as it came whose completed transcript is empty ends empty.
 - Words with a provider item go into the turn that holds that item, so words written out after their turn moved on, or a corrected transcript, replace their own text there and are never shown twice; words without one follow the turn's last piece as the provider spaced them, with a space added only after a finished sentence (`joinHeard`, `src/shared/liveVoice.ts`), and the voice's words join exactly as they arrive.
 - A request takes every word of its turn not yet sent; its turn is the one whose words the voice is answering, else the open one.
   Words heard after a request and before its answer join the same turn, unsent, until a request takes them; a request that takes words left in a turn the first mate answered, or one a typed message closed, moves them into a turn of their own.
@@ -443,6 +446,7 @@ Each line has `ms` since the call or the reopened session started:
 - `score`, the speech detector's highest chance of speech in the next piece it read, when a quiet call runs;
 - `provider` for each provider event by type, with the audio times it names (`audioStartMs`, `audioEndMs`); audio, transcript and argument deltas are left out;
 - `heard` and `said`, how many words one side's transcript held, timed by its first piece, never the words;
+- `hearing` for each time the provider wrote out more of the person's turn while they spoke, with how many words it held so far, so the time from their first sound to the first word shown reads from the first `hearing` line;
 - `session` when a quiet call reopens, saying why (`speech`, `work` or `move`) and where in the call's audio the new session starts;
 - `end` with why the call ended.
 

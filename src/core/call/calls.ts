@@ -372,12 +372,20 @@ export class Calls {
         this.heardWords(call, text, item);
         if (call.ended) return;
         this.turn(call, [{ at: this.clock(call), kind: "heard", text, ...(item ? { item } : {}) }]);
+        if (!text.trim()) return;
         call.listener.hear({
           kind: "words",
           callId: call.id,
           who: "captain",
           text,
         });
+      },
+      // Words still being written out reach turns alone: an older window or
+      // phone draws each words push as new words, and `heard` brings the whole.
+      hearing: (text, item) => {
+        call.trace.hearing(text);
+        if (call.ended) return;
+        this.turn(call, [{ at: this.clock(call), kind: "heard", text, item, interim: true }]);
       },
       said: (text) => {
         call.trace.words("said", text);

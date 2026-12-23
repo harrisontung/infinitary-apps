@@ -29,6 +29,12 @@ export type VoiceEvents = {
    * named, so words written out after the voice's reply still go before it.
    */
   heard(text: string, item?: string): void;
+  /**
+   * Words the provider is still writing out for the captain's turn `item`:
+   * the whole of that turn so far, which a later call or its `heard` may
+   * correct. Only a realtime voice whose setup asks for them sends these.
+   */
+  hearing?(text: string, item: string): void;
   /** Words the voice said. */
   said(text: string): void;
   /**
@@ -349,7 +355,11 @@ const grokSession = (tools: readonly Record<string, unknown>[]) => ({
   voice: "eve",
   turn_detection: { type: "server_vad" },
   audio: {
-    input: { format: { type: "audio/pcm", rate: VOICE_INPUT_RATE } },
+    input: {
+      format: { type: "audio/pcm", rate: VOICE_INPUT_RATE },
+      // xAI writes the captain's words out while they speak only for this model.
+      transcription: { model: "grok-transcribe" },
+    },
     output: { format: { type: "audio/pcm", rate: 24_000 } },
   },
   tools,
@@ -489,6 +499,11 @@ export async function openRealtimeVoice(input: {
   let wantResponse = false;
   const queued: string[] = [];
   let closed = false;
+  /**
+   * Each turn's words so far while the provider writes them out: GPT-Realtime
+   * sends pieces, which join here, and Grok sends the whole each time.
+   */
+  const writing = new Map<string, string>();
   const send = (message: unknown) => {
     if (!closed && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
   };
@@ -536,10 +551,26 @@ export async function openRealtimeVoice(input: {
       case "response.output_audio_transcript.delta":
         if (typeof message.delta === "string" && message.delta) input.events.said(message.delta);
         break;
-      case "conversation.item.input_audio_transcription.completed":
-        if (typeof message.transcript === "string" && message.transcript)
-          input.events.heard(message.transcript, itemOf(message));
+      case "conversation.item.input_audio_transcription.delta":
+      case "conversation.item.input_audio_transcription.updated": {
+        const item = itemOf(message);
+        const pieces = message.type === "conversation.item.input_audio_transcription.delta";
+        const piece = pieces ? message.delta : message.transcript;
+        if (!item || typeof piece !== "string") break;
+        const text = pieces ? (writing.get(item) ?? "") + piece : piece;
+        writing.set(item, text);
+        if (text.trim()) input.events.hearing?.(text, item);
         break;
+      }
+      case "conversation.item.input_audio_transcription.completed": {
+        const item = itemOf(message);
+        const wrote = item !== undefined && writing.delete(item);
+        const text = typeof message.transcript === "string" ? message.transcript : "";
+        // A turn whose words were shown as they came but came to nothing still
+        // ends, so none of them stay waiting to settle.
+        if (text || wrote) input.events.heard(text, item);
+        break;
+      }
       case "input_audio_buffer.committed":
         input.events.taken?.(itemOf(message));
         break;
