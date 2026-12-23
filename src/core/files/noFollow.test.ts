@@ -66,7 +66,7 @@ describe("writeInside", () => {
       });
     }
 
-  it.each(["../escape.md", "a/../../escape.md", "", "a//b", "./a"])(
+  it.each(["../escape.md", "a/../../escape.md", "", "a//b", "./a", "a\\b.md"])(
     "refuses the sent name %j",
     async (name) => {
       const root = scratchDir("no-follow-name-");
