@@ -172,4 +172,23 @@ describe("GPT-Realtime", () => {
     await settles();
     expect(heard).toEqual([["", "item-1"]]);
   });
+
+  it("settles a turn whose transcription failed on the words written out before it", async () => {
+    // INF-16755's review: a failed transcription sends no completed words.
+    await open(OPENAI_REALTIME);
+    standIn.replays([
+      {
+        type: "conversation.item.input_audio_transcription.delta",
+        item_id: "item-1",
+        delta: "Show me",
+      },
+      {
+        type: "conversation.item.input_audio_transcription.failed",
+        item_id: "item-1",
+        error: { type: "transcription_error", message: "Audio could not be transcribed" },
+      },
+    ]);
+    await settles();
+    expect(heard).toEqual([["Show me", "item-1"]]);
+  });
 });

@@ -127,6 +127,22 @@ export async function openQuietVoice(input: {
    * person's words before it.
    */
   const unwritten = new Map<string, Said>();
+  /**
+   * The person's turns the current session wrote out while they spoke and has
+   * not completed, with the words so far; a session the call leaves ends each.
+   */
+  const writing = new Map<string, string>();
+  /** The provider's words for turn `item`, or the words a turn ended with. */
+  const written = (text: string, item: string | undefined) => {
+    if (item !== undefined) writing.delete(item);
+    const place = item === undefined ? undefined : unwritten.get(item);
+    if (place && item !== undefined) {
+      unwritten.delete(item);
+      place.text = text.trim();
+      trimSaid(said);
+    } else if (text) addSaid(said, "USER", text);
+    events.heard(text, item);
+  };
   /** Which session asked each request, and in what words. */
   const asked = new Map<string, { session: number; request: string }>();
   const sessions = new WeakMap<VoiceSession, number>();
@@ -210,17 +226,12 @@ export async function openQuietVoice(input: {
       heard: (text, item) => {
         if (!live()) return;
         active = Date.now();
-        const place = item === undefined ? undefined : unwritten.get(item);
-        if (place && item !== undefined) {
-          unwritten.delete(item);
-          place.text = text.trim();
-          trimSaid(said);
-        } else if (text) addSaid(said, "USER", text);
-        events.heard(text, item);
+        written(text, item);
       },
       hearing: (text, item) => {
         if (!live()) return;
         active = Date.now();
+        writing.set(item, text);
         events.hearing?.(text, item);
       },
       said: (text) => {
@@ -323,14 +334,21 @@ export async function openQuietVoice(input: {
     );
   };
 
-  /** Closes the session; the call goes on with none until someone speaks or a result comes. */
-  const sleep = () => {
+  /**
+   * Closes the session; the call goes on with none until someone speaks or a
+   * result comes. `resent` says the untaken turn's audio goes to the next
+   * session, which writes it out again under its own item.
+   */
+  const sleep = (resent = false) => {
     if (phase !== "open") return;
     phase = "closed";
     closedAt = Date.now();
     answerOwed = false;
     session?.close();
     session = undefined;
+    // Words a closed session wrote out but never completed are all it will
+    // say of them: they settle, or go where the next session hears them again.
+    for (const [item, text] of writing) written(resent && !unwritten.has(item) ? "" : text, item);
   };
 
   const tick = setInterval(() => {
@@ -348,7 +366,7 @@ export async function openQuietVoice(input: {
     const quietMoment = now - last >= MOMENT_MS && !turnSpeaks && !answerOwed;
     if (ending || left <= times.moveByMs || (left <= times.moveLookMs && quietMoment)) {
       const speaking = turnSpeaks ? turn : [];
-      sleep();
+      sleep(turnSpeaks);
       held = speaking;
       reopen("move");
     }

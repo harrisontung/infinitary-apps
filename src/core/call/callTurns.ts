@@ -358,8 +358,6 @@ export class CallTurns {
         if (!turn.closed) turn.lastCaptainAt = at;
         return;
       }
-      // An unknown turn that came to nothing opens no turn of its own.
-      if (!text.trim()) return;
       const open = this.captainIn(this.openOrNew(at));
       open.words.push({ id: item, text: text.trim(), settled: !interim, sent: false });
       this.items.set(item, open.key);

@@ -68,6 +68,8 @@ type Harness = {
   heard: string[];
   /** Each speaking edge the layer sent, on as true. */
   spoke: boolean[];
+  /** The person's words the call was told, each with its item and whether still being written out. */
+  words: [string, string | undefined, "hearing" | "heard"][];
 };
 
 async function harness(
@@ -83,6 +85,7 @@ async function harness(
   const waiting: Harness["waiting"] = [];
   const heard: string[] = [];
   const spoke: boolean[] = [];
+  const words: Harness["words"] = [];
   let first = true;
   const open: OpenVoice = (carry, events) =>
     new Promise((resolve, reject) => {
@@ -103,7 +106,8 @@ async function harness(
   const events: VoiceEvents = {
     audio: () => {},
     cut: () => {},
-    heard: () => {},
+    heard: (text, item) => words.push([text, item, "heard"]),
+    hearing: (text, item) => words.push([text, item, "hearing"]),
     said: () => {},
     work: () => {},
     usage: () => {},
@@ -117,7 +121,7 @@ async function harness(
     events,
     times: options.times ?? TIMES,
   });
-  return { session, sessions, waiting, heard, spoke };
+  return { session, sessions, waiting, heard, spoke, words };
 }
 
 const audioOf = (session: FakeSession | undefined) =>
@@ -250,6 +254,32 @@ describe("a quiet call", () => {
     ]);
   });
 
+  it("passes on the words the provider is still writing out, and tells the next session only the completed words", async () => {
+    // Part call-interim-words of INF-15922's approved plan: interim words
+    // reach the call's turns; what a new session is told stays what was said.
+    const { session, sessions, words } = await harness();
+    const first = sessions[0];
+    first?.events.hearing?.("What is on", "item-1");
+    first?.events.heard("What is on the board?", "item-1");
+    first?.events.said("Two cards.");
+    first?.events.hearing?.("Mm", "item-2");
+    first?.events.heard("", "item-2");
+    first?.events.said("Anything else?");
+    await vi.advanceTimersByTimeAsync(TIMES.quietMs + TICK);
+    session.sendAudio(piece(1, true));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(words).toEqual([
+      ["What is on", "item-1", "hearing"],
+      ["What is on the board?", "item-1", "heard"],
+      ["Mm", "item-2", "hearing"],
+      ["", "item-2", "heard"],
+    ]);
+    expect(sessions[1]?.carry?.said).toEqual([
+      { role: "USER", text: "What is on the board?" },
+      { role: "ASSISTANT", text: "Two cards. Anything else?" },
+    ]);
+  });
+
   it("tells the conversation again once the provider's handle has expired", async () => {
     const { session, sessions } = await harness({ limits: { resumeMs: 5_000 } });
     sessions[0]?.events.resumable?.("conv-1");
@@ -345,6 +375,26 @@ describe("a session near its provider's limit", () => {
     const n = await talk(session, 1, 9_400);
     expect(sessions).toHaveLength(2);
     expect(audioOf(sessions[1])).toEqual(Array.from({ length: n - 1 }, (_, i) => i + 1));
+  });
+
+  it("ends the words a session it leaves was still writing out: a turn it took keeps them, one it sends on goes", async () => {
+    // INF-16755's review: the next session writes the resent turn out again
+    // under its own item, so the old copy is withdrawn rather than drawn twice.
+    const { session, sessions, words } = await harness({ limits });
+    let n = await talk(session, 1, 5_000);
+    sessions[0]?.events.taken?.("item-taken");
+    sessions[0]?.events.hearing?.("Open the", "item-taken");
+    n = await talk(session, n, 1_000);
+    sessions[0]?.events.hearing?.("Show me the", "item-sent");
+    await talk(session, n, 3_400);
+    expect(sessions).toHaveLength(2);
+    expect(words).toEqual([
+      ["Open the", "item-taken", "hearing"],
+      ["Show me the", "item-sent", "hearing"],
+      ["Open the", "item-taken", "heard"],
+      ["", "item-sent", "heard"],
+    ]);
+    expect(sessions[1]?.carry?.said).toEqual([{ role: "USER", text: "Open the" }]);
   });
 
   it("counts a turn as taken once nobody has spoken for the take stretch, for a provider that never says", async () => {

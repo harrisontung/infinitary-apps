@@ -562,10 +562,18 @@ export async function openRealtimeVoice(input: {
         if (text.trim()) input.events.hearing?.(text, item);
         break;
       }
+      case "conversation.item.input_audio_transcription.failed":
       case "conversation.item.input_audio_transcription.completed": {
         const item = itemOf(message);
+        const sofar = item === undefined ? undefined : writing.get(item);
         const wrote = item !== undefined && writing.delete(item);
-        const text = typeof message.transcript === "string" ? message.transcript : "";
+        // A failed transcription keeps the words written out before it.
+        const text =
+          message.type === "conversation.item.input_audio_transcription.failed"
+            ? (sofar ?? "")
+            : typeof message.transcript === "string"
+              ? message.transcript
+              : "";
         // A turn whose words were shown as they came but came to nothing still
         // ends, so none of them stay waiting to settle.
         if (text || wrote) input.events.heard(text, item);

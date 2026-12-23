@@ -1166,4 +1166,24 @@ describe("a call's turns", () => {
     ]);
     calls.end(started.callId);
   });
+
+  it("ends a turn's words that came to nothing empty, with no words push", async () => {
+    pickGrok();
+    const started = await calls.start({}, turnsListener);
+    if (!started.started) throw new Error(`call did not start: ${started.reason}`);
+    standIn.replays([
+      {
+        type: "conversation.item.input_audio_transcription.updated",
+        item_id: "item-1",
+        transcript: "Mm",
+      },
+    ]);
+    standIn.hears("", "item-1");
+    await until(() => turnsHeard().find((turn) => turn.words[0]?.settled), "the item settling");
+    expect(turnsHeard().at(-1)?.words).toEqual([
+      { id: "item-1", text: "", settled: true, sent: false },
+    ]);
+    expect(heard.filter((live) => live.kind === "words")).toEqual([]);
+    calls.end(started.callId);
+  });
 });
