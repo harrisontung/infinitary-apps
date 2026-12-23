@@ -166,12 +166,14 @@ test("a browser on this computer pairs with a one-use link, answers a card, and 
       .toBe(48);
 
     // The main window offers no dictation in a browser: the page says no recognizer runs here, so
-    // the message box's hint never names the dictation key. The window decides from that one read,
-    // as it opens; the dictation choice `voiceSettled` also reads is the desktop program's alone,
-    // and the page refuses it. One read after the window's own comes back once the window took its.
+    // the message box's hint never names the dictation key. The window decides from two reads it
+    // makes as it opens, the recognizer's place and the dictation choice, which the page refuses
+    // as the desktop program's alone. The same reads asked again come back after the window's own,
+    // and a frame after that the hint is drawn from both.
     await tab.evaluate(async () => {
       await window.infinitary.voice.recognizer();
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await window.infinitary.settings.getDictation().catch(() => null);
+      await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
     });
     await expect(promptInput(tab)).toHaveAttribute("placeholder", /.+/);
     expect(await promptInput(tab).getAttribute("placeholder")).not.toContain(dictationCap());
@@ -249,8 +251,13 @@ test("a browser on this computer pairs with a one-use link, answers a card, and 
 
     // Remove, from the list's one Tab stop: the browser's tab is cut at once and says so, and
     // focus goes to the open link, since + A browser is off while it is open.
+    // Its button is named for the browser it removes, as a screen reader says it.
+    const browserName = (await row.locator(".fm-devices-name").textContent()) ?? "";
     await pressKey(
-      row.getByRole("button", { name: m.devicesBrowserRemove(), exact: true }),
+      row.getByRole("button", {
+        name: m.devicesBrowserRemoveLabel({ browser: browserName }),
+        exact: true,
+      }),
       "Enter",
     );
     await expect(page.locator("[data-browser-row]")).toHaveCount(0);
