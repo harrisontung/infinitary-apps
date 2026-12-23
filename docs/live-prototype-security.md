@@ -268,7 +268,7 @@ The card journey also shows the window's setting alone on the app's own page, wh
 ## Sound
 
 A card's or a panel's script starts no sound until the captain presses something in its own frame, so the only sound that starts on its own is one the captain turned on, such as the ambient music.
-In the desktop app, a panel the captain has pressed in once may start sound on every later load, after a reload or a restart, so a panel that plays on its own, such as a timer's alarm, is not left silent; a card waits for a press every time, and so does a panel on a phone.
+A panel the captain has pressed in once may start sound on every later load, after a reload or a restart, in the desktop app and on the phones, so a panel that plays on its own, such as a timer's alarm, is not left silent; a card waits for a press every time.
 `default-src 'none'` stops a frame loading a clip, but not making sound itself: Web Audio, a media element fed by a track the script generates and speech need nothing from the network.
 Electron's default autoplay policy lets every frame start all three as it loads.
 
@@ -287,13 +287,17 @@ Electron's default autoplay policy lets every frame start all three as it loads.
   It sends the panel's first such press to the core (`inf:plugins:pressed`), which keeps it in the home's record by the panel's key (`PanelPresses`, the `pressed-panels` settings row) and serves it as `pressed` on the panel's snapshot entry, so every window draws that panel's later pages with sound handed down.
   Removing the panel (`removePanel`), removing the project or the added runbook that brings it (`PluginInstaller`), or the panels' purge forgets the press, so a new panel under the same name waits for a press of its own.
   The app's own panels, a panel's cards and a draft a crewmate is building keep the press rule on every load.
-- Phones: the iPhone and iPad card and panel views hold every media type for the person's action (`mediaTypesRequiringUserActionForPlayback = .all`), and Android's views hold media playback for a gesture (`mediaPlaybackRequiresUserGesture`), so neither phone's card or panel page starts sound before a tap; the journeys below measure the desktop alone.
-  Neither phone reads a panel's `pressed` or sends `inf:plugins:pressed`, so a panel's page on a phone waits for a tap on each load.
+- Phones: the iPhone and iPad card and panel views hold every media type for the person's action (`mediaTypesRequiringUserActionForPlayback = .all`), and Android's views hold media playback for a gesture (`mediaPlaybackRequiresUserGesture`), so neither phone's card or panel page starts sound before a tap.
+  A phone counts a tap in a panel's page from native code, which the page's script cannot reach: a finger lifted on the page without moving farther than a press may (`PressMoveWatch` on the iPhone), or lifted rather than cancelled by a scroll (`PressWebView` on Android).
+  Native code sends the panel's first such tap as `inf:plugins:pressed`, once a page and only to a computer whose welcome lists `panel-pressed-once`, and the panel's page may not ask that channel itself (`PanelWebHost.pageAsks`, `PhonePanelGate`).
+  A panel served as `pressed` gets a view that holds no media for a tap (`PhonePanel.playsUntapped`), from its next page on, since each phone sets the rule only as it makes the view; the app's own panels and a panel's cards keep the rule on every load, as on the desktop.
+  A key on an attached keyboard and a screen reader's activation reach the page with no finger on its view, so on a phone they do not count as the panel's press.
 
 A card's scripts try each sound as it arrives, in the card's frame and in a `srcdoc` frame they make, and every one is held; a press on the card's own button then starts a context (`tests/e2e/card-containment.spec.ts`, `tests/e2e/scenarios/cardSound.ts`, with the attempts in `tests/e2e/frameSound.ts`).
 `tests/e2e/installed-panel-containment.spec.ts` asks the same of an added panel's module as it loads and of that module run again in a `srcdoc` frame, reading the outcome from the panel's own store slice before anything reads its frame, since Playwright reads a frame with a user gesture.
 The card journey also reads the app's own page after a reload, with no press from the test: it has had its press, holds none now, and its context runs.
 The panel journey then has the panel's script claim a press while the window's focus rests on the main message, which the core does not keep; the test's key in the panel is kept, and after a reload, and again after the app restarts on the same home, each of the panel's own sound attempts runs.
+On the phones, the panels part reads the fixture panel's own play as its page mounts (`tests/fixtures/phone-panels/phone-tally/sound.ts`): before any tap the panel's page is refused, the tap on its button reaches the computer as the panel's press, and after a relaunch the panel's new page is let through with no tap while its note on Home is still refused (`PhoneJourney+Panels.swift`, `PanelsTabJourney.kt`).
 `src/core/personal/personalExtensions.presses.test.ts` starts the panels' service again over the same record, which still serves the press, and removes the panel, after which a new panel under its name is not pressed; `src/core/plugins/pluginInstaller.test.ts` removes an added runbook whose panel was pressed and adds it again, and its panel is not pressed.
 
 ## Cards shared as links

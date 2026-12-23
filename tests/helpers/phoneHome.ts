@@ -1187,6 +1187,9 @@ export async function startPhoneHome(
         case "POST panel-quit":
           result = await panels.quit();
           break;
+        case "POST panel-pressed":
+          result = await panels.pressed();
+          break;
         case "POST panel-library-tamper":
           result = await panels.tamperLibrary();
           break;

@@ -623,6 +623,7 @@ public enum PhonePanelRequest: String, Sendable, CaseIterable {
     case `pluginsKeptFile` = "inf:plugins:kept-file"
     case `pluginsLibrary` = "inf:plugins:library"
     case `pluginsPersonalList` = "inf:plugins:personal:list"
+    case `pluginsPressed` = "inf:plugins:pressed"
     case `pluginsRetry` = "inf:plugins:retry"
     case `pluginsSettingsChange` = "inf:plugins:settings:change"
     case `pluginsUpdate` = "inf:plugins:update"
@@ -646,7 +647,7 @@ public enum PhonePanelRequest: String, Sendable, CaseIterable {
     case `usageTasks` = "inf:usage:tasks"
     case `usageWrapped` = "inf:usage:wrapped"
     public var changes: Bool {
-        switch self { case .pluginsAllow, .pluginsAskAgain, .pluginsAskFirstmate, .pluginsDb, .pluginsFetch, .pluginsIntegrations, .pluginsInvoke, .pluginsRetry, .pluginsSettingsChange, .pluginsUpdate, .taskPin, .taskRun: true; default: false }
+        switch self { case .pluginsAllow, .pluginsAskAgain, .pluginsAskFirstmate, .pluginsDb, .pluginsFetch, .pluginsIntegrations, .pluginsInvoke, .pluginsPressed, .pluginsRetry, .pluginsSettingsChange, .pluginsUpdate, .taskPin, .taskRun: true; default: false }
     }
     /// The pushes a panel's page hears: what its reads re-read on, and its store's and the panel list's own.
     public static let pushes: Set<String> = ["inf:cards", "inf:computers:resources", "inf:event", "inf:forges", "inf:plugins:app-panels", "inf:plugins:db", "inf:plugins:personal", "inf:quota", "inf:shell:preferences", "inf:tasks", "inf:tasks:delta"]
@@ -655,6 +656,7 @@ public enum PhonePanelRequest: String, Sendable, CaseIterable {
     public static let change = "panels-on-the-phone"
     public static let appPanelsChange = "app-panels-on-the-phone"
     public static let settingsChange = "panel-settings-from-a-view"
+    public static let pressedChange = "panel-pressed-once"
     /// The settings a panel may be granted that a phone may change: those that live with the first mate.
     public static let sharedChanges: Set<String> = ["account-pause", "account-prefer", "account-rename", "account-use-on", "automation-edit", "automation-pause-all", "automation-state", "copy-stop", "cost-limit", "crew-reasoning", "crew-slots", "crew-slots-reset", "crew-speed", "custom-connection-file", "decision-model", "decision-use-off", "device-fix-work", "device-keep", "device-rename", "device-try-again", "firstmate-account", "firstmate-model", "home-move-cancel", "inbox-link", "integration-check", "integration-settings", "kept-job-check", "model-pins", "models-check", "notifications", "personal-resources", "private-site-remove", "project-batch-answer", "project-batch-control", "project-move", "project-name", "project-runs-on", "project-settings", "projects-folder", "refresh-usage", "runbook", "runbook-copy", "summary-point"]
 }

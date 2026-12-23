@@ -329,6 +329,9 @@ import Observation
     /// (`panel-settings-from-a-view`) and its welcome gave this phone changes. Set at each welcome only, so a drop
     /// keeps the grant, as a Mac window keeps it, and a press meanwhile fails as any change does out of reach.
     public private(set) var panelChangesOn = false
+    /// The computer keeps the captain's first tap in a panel's page (`panel-pressed-once`) and serves it on the panel's
+    /// entry, so a panel's page sends it (docs/live-prototype-security.md, "Sound"); an older computer keeps none.
+    public private(set) var keepsPanelPresses = false
     /// Hears `panelChangesOn` change, so each panel's page is mounted again with its grant or without it.
     @ObservationIgnored public var onPanelGrant: (() -> Void)?
     /// The pushes a panel's page hears (`PhonePanelRequest.pushes`), in order: each live one alone, and a welcome's
@@ -1323,6 +1326,7 @@ import Observation
             servesAppPanels = servesPanels && homeChanges.contains(PhonePanelRequest.appPanelsChange)
             let grants = servesPanels && homeChanges.contains(PhonePanelRequest.settingsChange) && access == "full"
             if grants != panelChangesOn { panelChangesOn = grants; onPanelGrant?() }
+            keepsPanelPresses = servesPanels && homeChanges.contains(PhonePanelRequest.pressedChange)
             if catchUp == "reload" { resyncOnReach = true }
             homeUpdates = PhoneHomeUpdate.supported(homeVersion: frame["protocolVersion"] as? String,
                                                     changes: homeChanges)

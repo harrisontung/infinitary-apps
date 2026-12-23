@@ -124,6 +124,8 @@ class PanelPage(
     private var reloaded = false
     /** The granted settings its page was mounted with; a change of grant mounts it again. Null before its first load. */
     private var granted: List<String>? = null
+    /** The captain's tap went to the computer as the panel's press, once a page; a send that failed lets the next tap send it. */
+    private var pressSent = false
 
     /** The panel's one view for this generation: made the first time it is asked for, then the same view. */
     fun makeView(context: Context, dark: Boolean, colorTheme: JsonElement, textScale: Double): WebView {
@@ -135,6 +137,11 @@ class PanelPage(
         val served = Assets(context, mount)
         assets = served
         val web = PressWebView(context, ownLayer = true)
+        // A panel the captain has pressed in before may start sound on its page with no tap, as the desktop hands such a
+        // panel's frame the window's press (docs/live-prototype-security.md, "Sound"). The rule is set only as the view is
+        // made, as on the iPhone, whose WebKit reads it only then: a press counts from the panel's next page on.
+        web.settings.mediaPlaybackRequiresUserGesture = !panel.playsUntapped(card != null)
+        web.onLift = ::tapped
         web.webViewClient = Client(served)
         WebViewCompat.addWebMessageListener(web, BRIDGE, setOf(ORIGIN)) { source, message, _, isMainFrame, reply ->
             // The sandboxed frame never reaches native code, even if a WebView gave it the listener.
@@ -259,6 +266,24 @@ class PanelPage(
     /** The finger on the panel moved with the column's scroller: the page leaves that press alone. */
     fun pressMoved() {
         if (stand == Stand.Drawn) call("window.phonePanel?.pressMoved()")
+    }
+
+    /**
+     * The captain tapped the panel's page: the panel's first tap goes to the computer, which keeps it as the panel's press
+     * (`inf:plugins:pressed`) and serves it on the panel's entry, so its later pages are drawn with sound.
+     */
+    private fun tapped() {
+        if (stand != Stand.Drawn || pressSent || !panel.sendsPress(card != null, session.keepsPanelPresses)) return
+        pressSent = true
+        val id = panel.id
+        scope.launch {
+            try { session.panelAsk(PhonePanelRequest.`pluginsPressed`, listOf(JsonPrimitive(id))) } catch (error: CancellationException) {
+                pressSent = false
+                throw error
+            } catch (error: Exception) {
+                pressSent = false
+            }
+        }
     }
 
     /** The device's font scale: a page not yet mounted takes it with its mount, and a shown one redraws at it in place. */

@@ -24,6 +24,12 @@ import androidx.compose.ui.input.InputModeManager
  */
 @SuppressLint("SetJavaScriptEnabled", "ViewConstructor")
 open class PressWebView(context: Context, ownLayer: Boolean = false, scrollsInside: Boolean = false) : WebView(context) {
+    /**
+     * Hears the captain's finger lift on the page, which no script in the page can make: a panel's page sends its first
+     * one as the panel's press (docs/live-prototype-security.md, "Sound"). A scroll ends in a cancel, so it never calls it.
+     */
+    var onLift: (() -> Unit)? = null
+
     init {
         settings.apply {
             javaScriptEnabled = true
@@ -55,7 +61,10 @@ open class PressWebView(context: Context, ownLayer: Boolean = false, scrollsInsi
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (event.actionMasked == MotionEvent.ACTION_UP && !isFocused) requestFocus()
+        if (event.actionMasked == MotionEvent.ACTION_UP) {
+            if (!isFocused) requestFocus()
+            onLift?.invoke()
+        }
         return super.onTouchEvent(event)
     }
 }

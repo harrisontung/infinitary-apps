@@ -537,6 +537,11 @@ export function phonePanelControls(
       ]);
       return { ok: true };
     },
+    /** Waits until the computer keeps the captain's tap in the panel's page as its press (`inf:plugins:pressed`). */
+    async pressed() {
+      await until((panel) => panel?.pressed === true, "The computer did not keep the panel's press");
+      return { ok: true };
+    },
     /** Its background work ends on its own; the computer records the stop. */
     async quit() {
       await core.dispatch("inf:plugins:invoke", [PHONE_PANEL_ID, "quit", null]);
@@ -564,6 +569,7 @@ export function phonePanelControls(
         listed: panel !== undefined,
         stopped: panel?.stopped?.reason ?? null,
         tally: tally.value ?? null,
+        pressed: panel?.pressed === true,
       };
     },
   };

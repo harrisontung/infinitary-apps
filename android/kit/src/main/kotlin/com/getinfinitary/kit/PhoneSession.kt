@@ -433,6 +433,13 @@ class PhoneSession(
     var panelChangesOn = false
         private set
 
+    /**
+     * The computer keeps the captain's first tap in a panel's page (`panel-pressed-once`) and serves it on the panel's
+     * entry, so a panel's page sends it (docs/live-prototype-security.md, "Sound"); an older computer keeps none.
+     */
+    var keepsPanelPresses = false
+        private set
+
     /** Hears [panelChangesOn] change, so each panel's page is mounted again with its grant or without it. */
     var onPanelGrant: (() -> Unit)? = null
 
@@ -907,6 +914,7 @@ class PhoneSession(
         servesAppPanels = _servesPanels.value && PhonePanelRequest.appPanelsChange in changes
         val grants = _servesPanels.value && PhonePanelRequest.settingsChange in changes && _access.value == "full"
         if (grants != panelChangesOn) { panelChangesOn = grants; onPanelGrant?.invoke() }
+        keepsPanelPresses = _servesPanels.value && PhonePanelRequest.pressedChange in changes
         if (catchUp == "reload") resyncOnReach = true
         homeTakesSignInReturn = folded || PhoneGoogleWords.signInReturn in changes
         update.welcomed(frame["protocolVersion"].text, changes)
