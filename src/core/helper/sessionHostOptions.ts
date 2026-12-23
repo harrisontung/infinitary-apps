@@ -1,6 +1,7 @@
 import type { WorkInvokeChannel } from "@shared/ipc";
 import type { PlacedSpec } from "@shared/work";
 import type { CrewmateBrowser } from "../browser/taskBrowsers";
+import type { ProtectedPlaces } from "../files/fileReach";
 import type { TaskFiles } from "../files/taskFiles";
 import type { TaskIntegrations } from "../integrations";
 import type { MediaProbe, TypefaceProbe } from "../pi/cardImages";
@@ -66,10 +67,10 @@ export type SessionHostOptions = {
    */
   mediaProbe?: MediaProbe;
   /**
-   * The app's own sign-ins and keys on this computer (`protectedPlaces`),
+   * Closed places on this computer (`protectedPlaces`),
    * which a crewmate's card files never copy.
    */
-  protectedPlaces?: readonly string[];
+  protectedPlaces?: ProtectedPlaces;
   /**
    * This computer's loader for a preview's project font (docs/card-authoring.md
    * "Fonts by reference"). Absent, a card naming one is refused here.

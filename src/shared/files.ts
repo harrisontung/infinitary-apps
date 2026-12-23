@@ -23,7 +23,7 @@ export const fileListingSchema = z.object({
   entries: z.array(
     z.object({
       name: z.string(),
-      /** `protected`: the app's own sign-ins and keys, which nothing copies. */
+      /** `protected`: a place closed to the files command, not a claim about its contents. */
       kind: z.enum(["file", "folder", "link", "other", "protected"]),
       size: z.number().int().nonnegative().optional(),
       /** When it last changed, in ms since the epoch. */

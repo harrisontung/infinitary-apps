@@ -17,6 +17,7 @@ import { PLACED_COPY_CHUNK_BYTES, placedCardAnswerSchema, placedSecretsSchema } 
 import { toolTextSchema, WORK_TOOL_REQUESTS, type WorkToolChannel } from "@shared/workTools";
 import { appTool } from "../axi/appToolWords";
 import { contractChange, listsChange } from "../connection/contractChanges";
+import type { ProtectedPlaces } from "../files/fileReach";
 import { filesAskedOfHome, type TaskFiles } from "../files/taskFiles";
 import { PLACED_RELEASE_FILE_REFUSAL } from "../forge";
 import { viewsForOlderHome } from "../forge/storyMap";
@@ -63,7 +64,7 @@ export type TaskAsks = {
 /** What this computer lends a task's tools here (`SessionHostOptions`, where each is described). */
 export type ToolCallbackOptions = {
   tasks: PlacedTasks;
-  protectedPlaces?: readonly string[];
+  protectedPlaces?: ProtectedPlaces;
   mediaProbe?: MediaProbe;
   typefaceProbe?: TypefaceProbe;
   homeVersion?: () => string | null;

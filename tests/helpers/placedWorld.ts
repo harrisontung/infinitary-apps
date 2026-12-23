@@ -542,8 +542,10 @@ export async function world(
   // The application-data folder that holds both apps' folders, for a computer
   // whose work starts in Firstmate 3000's.
   const appData = options.inOlderFolder ? scratchDir("infinitary-placed-app-data-") : undefined;
-  let dataDir = appData ? olderWorkFolder(appData) : scratchDir("infinitary-placed-computer-");
-  if (appData) mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+  let dataDir = appData
+    ? olderWorkFolder(appData)
+    : join(scratchDir("infinitary-placed-computer-"), "work");
+  mkdirSync(dataDir, { recursive: true, mode: 0o700 });
   const joined = await joinHome({
     text: link,
     dataDir,

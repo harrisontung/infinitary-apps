@@ -308,7 +308,7 @@ describe("the files command at the home", () => {
       [
         "task-home",
         `Kun's Mac mini:${join(mini.userData, "accounts", "registry.json")}`,
-        "holds the app's own sign-ins or keys, which the files command never copies.",
+        "is protected. The files command never copies the app's own sign-ins or keys.",
       ],
     ];
     for (const [task, target, words] of cases) {
@@ -375,7 +375,7 @@ describe("the files command at the home", () => {
       ["home:~/Public/letters/letter.txt", `~/Public/letters/letter.txt ${privateWords}`],
       [
         `home:${join(home.userData, "accounts", "registry.json")}`,
-        "holds the app's own sign-ins or keys, which the files command never copies.",
+        "is protected. The files command never copies the app's own sign-ins or keys.",
       ],
     ];
     // macOS closes the captain's 0700 folder to that user; a test run as root reads every folder.

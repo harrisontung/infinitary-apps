@@ -406,8 +406,8 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
     log(`the git endpoint did not open: ${String(error)}`),
   );
   // This computer's own files, as the home reads them for a crewmate on
-  // another computer (docs/files.md), with the app's sign-ins and keys
-  // refused here and in the app data folder this one sits in.
+  // another computer (docs/files.md), with only declared working data
+  // readable inside the work folder and its enclosing app data folder.
   const filesHome = hostEnv().HOME ?? homedir();
   const files = new FileReach({
     home: filesHome,

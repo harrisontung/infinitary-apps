@@ -522,7 +522,7 @@ export async function startConversations(options: {
     runningJobCount: (task) => jobs.runningJobCount(task),
     oldestRunningJob: (task) => jobs.oldestRunningJob(task),
     killJobs: (task) => jobs.killForOwner(task),
-    // The app's own sign-ins and keys here, which a card's files never copy.
+    // A card must respect the same closed places as the files command on this computer.
     protectedPlaces: protectedPlaces({
       userData: dirname(options.dataDir),
       home: hostEnv().HOME ?? homedir(),

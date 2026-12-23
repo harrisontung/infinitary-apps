@@ -151,8 +151,7 @@ export async function startHomePersonal(options: {
     ...(host.capture ? { capture: host.capture } : {}),
     captureDirFor: (taskId) => join(paths.crewmatesDir, taskId, "captures"),
     mounts: panelMounts,
-    // The files the captain's own panels keep to show in the app's viewer,
-    // never the app's own sign-ins or keys (docs/personal-panels.md, "Files a panel shows").
+    // Keeping a file for the viewer must not bypass the files command’s closed places.
     keptFiles: new PanelKeptFiles({
       root: paths.panelFilesDir,
       protectedPlaces: protectedPlaces({

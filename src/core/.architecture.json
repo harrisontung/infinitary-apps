@@ -738,11 +738,6 @@
       "why": "checks hand-over files"
     },
     {
-      "from": "files",
-      "to": "standby",
-      "why": "refuses the sign-ins and keys in a kept copy of the record"
-    },
-    {
       "from": "folderMove",
       "to": "claude",
       "why": "moves Claude's session folders"

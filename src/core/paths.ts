@@ -1,4 +1,4 @@
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { LOCAL_DOOR_FOLDER } from "../shared/connection";
 import { PHONE_DOOR_FOLDER } from "../shared/phoneLink";
 
@@ -247,6 +247,36 @@ export function appPathsFor(userData: string): AppPaths {
     attachmentsDir: join(userData, "attachments"),
     knowledgeDir: join(userData, "knowledge"),
   };
+}
+
+// These declarations use relative paths so another record nested in the app
+// folder (a move or a standby copy) cannot inherit the live record's reach.
+const local = appPathsFor(".");
+
+export function readableAppPath(path: string): boolean {
+  const [top, ...rest] = path.split(sep);
+  if (top === "work") return readableWorkPath(rest.join(sep));
+  return (
+    path === local.updateFailureRecordPath ||
+    path === "firstmate.db" ||
+    path === "firstmate.db-wal" ||
+    path === "firstmate.db-shm" ||
+    top === local.fleetDir ||
+    readableWorkingData(top, rest, local.crewmatesDir)
+  );
+}
+
+export function readableWorkPath(path: string): boolean {
+  const [top, ...rest] = path.split(sep);
+  return readableWorkingData(top, rest, "tasks");
+}
+
+function readableWorkingData(top: string | undefined, rest: string[], tasks: string): boolean {
+  if (top === local.worktreesDir || top === local.defaultWorkspaceDir || top === local.keptFilesDir)
+    return true;
+  if (top !== tasks) return false;
+  // An Antigravity session has a link to the account token, a hard link on Windows.
+  return !(rest[1]?.toLowerCase() === "sessions" && rest[2]?.toLowerCase() === "antigravity");
 }
 
 export function crewmateSessionsDir(paths: Pick<AppPaths, "crewmatesDir">, taskId: string): string {

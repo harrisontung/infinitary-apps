@@ -3,7 +3,7 @@ import { basename, isAbsolute, join, resolve } from "node:path";
 import { type CardFile, cardFileId, cardFileStoredName } from "@shared/cardFiles";
 import type { PresentationFile, PresentationFileDraft } from "@shared/changePresentation";
 import { type CardFileKind, VIEWABLE_HEAD_BYTES, viewableType } from "@shared/viewableFiles";
-import { isProtectedFile } from "../files/fileReach";
+import { isProtectedFile, type ProtectedPlaces, protectedFileMessage } from "../files/fileReach";
 import { HANDOVER_FILE_BYTES, sha256OfFile } from "../tasks/handoverFiles";
 import { git, writeGitBlob } from "../workspace/git";
 
@@ -26,10 +26,10 @@ export type CardFileRoot = {
   dir: string;
   taskId: string;
   /**
-   * The app's own sign-ins and keys on that computer (`protectedPlaces`),
+   * Closed places on that computer (`protectedPlaces`),
    * which a card never copies, as the files command never reads them.
    */
-  protectedPlaces: readonly string[];
+  protectedPlaces: ProtectedPlaces;
 };
 
 /** Where a crewmate's card files are kept, from its tools' delegate; absent, none can be. */
@@ -37,7 +37,7 @@ export function cardFileRoot(delegate: {
   picturesDir?: string;
   cwd?: string;
   taskId?: string;
-  protectedPlaces?: readonly string[];
+  protectedPlaces?: ProtectedPlaces;
 }): CardFileRoot | undefined {
   return delegate.picturesDir && delegate.cwd && delegate.taskId
     ? {
@@ -99,9 +99,7 @@ async function keepNamedFile(
     throw new Error(`${prefix} there is no file at ${path} to put on the card.`);
   });
   if (await isProtectedFile(real, root.protectedPlaces))
-    throw new Error(
-      `${prefix} ${path} holds the app's own sign-ins or keys, which a card never carries.`,
-    );
+    throw new Error(`${prefix} ${protectedFileMessage(path)}`);
   const info = await stat(real);
   if (!info.isFile())
     throw new Error(`${prefix} ${path} is not a file; put files on a card, never a folder.`);

@@ -284,8 +284,8 @@ export class FileRouter {
    * home file for a task on a computer that runs as another macOS user on
    * the home's own Mac (`FileComputer.onThisMac`). That computer reads it as
    * its own user, so the task reaches only what that user can read itself,
-   * and the home refuses it the captain's private folders and the app's own
-   * sign-ins and keys (`FileReach.closedToAnotherUser`) - the reach the
+   * and the home refuses it the captain's private folders and the app's
+   * closed places (`FileReach.closedToAnotherUser`) - the reach the
    * words for adding that user promise. `~` is the home's own home folder.
    */
   private async reader(taskId: string, source: Source, path: string): Promise<Reader> {

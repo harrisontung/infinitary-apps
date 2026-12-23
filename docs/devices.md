@@ -1106,7 +1106,7 @@ A bundle does not carry objects reachable only through a reflog, such as older s
 A repository with no refs crosses with its object format instead of a bundle (`home-move-empty-format`); older peers use the receiving Git's default when there is a remote and otherwise leave a plain folder.
 A bundle failure stops the move before the stop, so no project is ever cloned without its commits.
 The record crosses into `home-arriving/<move>/` in the destination's work folder, which stays that computer's own (`RECORD_ROOTS`, `src/core/homeMove/record.ts`): the database, knowledge, the crew's folders, the personal workspace and the files its panels kept, the kept copies of the person's turned-on hooks ([hooks](hooks.md)), the first mate's own folders, the device list with this home's key, and the first mate's Claude conversations, which land in Claude's own folder there.
-The files command refuses the sign-ins and keys among them there, as it refuses them in the data folder (`docs/files.md`, "What is refused").
+The files command refuses the entire arriving copy (`docs/files.md`, "What is refused").
 A task's temporary folder, the database's side files and anything a computer keeps for itself stay behind.
 It crosses with `inf:home:pack` under the contract change `home-move-packs` (`src/shared/contract-changes/home-move-packs.md`), so a home moves only to a computer whose hello lists it.
 Small files cross many to an order, up to `PLACED_COPY_CHUNK_BYTES` of bytes or `STANDBY_FILES_PER_ORDER` files, each with its size and SHA-256; the destination checks every file of the order before it writes any, and refuses the whole order when one did not arrive whole.
@@ -1227,9 +1227,10 @@ It runs inside the arrive, after the record is placed and before the first mate 
 5. Each started task's conversation reopens on the first mate from its own file, before any turn on its lane (`computer_move` with `joined` and `preparing`, `ComputerMoves.reopenMovedTask`), and its crewmate is told once that its task folders moved (the `work-handed-over` notice), which starts a turn only when one was under way as the work was handed over.
    A conversation that cannot reopen here opens anew on the next look instead, told the same (`restartFrom`).
 6. Runs on choices naming the device name this computer, and its entry, name, switches, reach records and copy go from the record.
-7. The rest of the work folder goes aside in `moved-away/<move>/work/`, deleting nothing, keeping the app copy the first mate starts from, the working copies, what the running service still uses until it ends, its display's key on Linux among them, which the files command refuses there and would read under `moved-away/` (`docs/files.md`, "What is refused"), and a takeover's ask, answer and copy.
+7. The rest of the work folder goes aside in `moved-away/<move>/work/`, deleting nothing, keeping the app copy the first mate starts from, the working copies, what the running service still uses until it ends, its display's key on Linux among them, which the files command refuses in both places (`docs/files.md`, "What is refused"), and a takeover's ask, answer and copy.
 
-Step 7 also keeps, on Linux, any part file a start of the work's display left beside its key (`display.auth.<process>.part`, `isDisplayKeyPart`), since it may hold that very key: the files command refuses it there and could copy it under `moved-away/`.
+Step 7 sets aside any part file a start of the work display left beside its key.
+The files command refuses the whole set-aside folder, including a part that holds the live key.
 
 Every change on disk is noted before it is made, as one more line of the move's step log, `hand-over-undo.jsonl` in the move's folder (`HandOverJournal` and `HandOverStepLog`, `src/core/homeMove/handOverJournal.ts`), so a failure before the first mate starts takes all of it back, even after a restart, and the service loads its own work again.
 A hand-over of thousands of tasks notes over a hundred thousand steps, so no step rewrites the ones before it, and `arriving.json` only says that a hand-over began.
@@ -1250,7 +1251,7 @@ A hand-over by a version before `carryNamed` left those objects in the clone it 
 So once after each hand-over, at the first mate's next start and in the background, the first mate looks at every copy in `work/worktrees/` and brings what its index and history log name and its project lacks from the clones in `moved-away/<move>/work/repos/` and those still in `work/repos/` (`repairHandedOver`, `src/core/homeMove/handOverRepair.ts`).
 It writes nothing in a copy or its index, and notes the look in `moved-away/<move>/copies-checked.json`; one that could not read a copy or a clone it needed is taken again at the next start.
 Nothing in the app clears `moved-away/`; where a person deleted the clone first, what only it held is gone, and git's cleanup in the project finishes again once that task's copy is removed.
-The files command refuses the sign-ins and keys set aside there as it refuses them in their own places (`docs/files.md`, "What is refused").
+The files command refuses the entire set-aside folder (`docs/files.md`, "What is refused").
 
 ### The computer it leaves
 
@@ -1357,7 +1358,7 @@ An order whose answer is lost may or may not have been applied, so until the com
 
 The copy lives in `standby/copy/` in that computer's work folder, never in the app's own data folder, and nothing there opens it as a first mate.
 Each batch of changes is written first to `standby/redo.json` and applied whole, so a restart finishes it; the copy on disk is always as of one change of the home's, and a home that stops in the middle of a change leaves a copy that opens.
-The files command refuses the sign-ins and keys in the copy, in a full copy being built and in the copy one replaces, as it refuses them in the data folder, and refuses `blobs/` and `redo.json` whole (`docs/files.md`, "What is refused").
+The files command refuses the entire standby folder, including partial and replaced copies (`docs/files.md`, "What is refused").
 The work mode's `status` command says when the copy is from.
 Once it deleted its copy, the computer refuses a full copy's pieces, packs and parts until the home's next hello, so a home from before, which goes on sending a copy turned off, cannot fill the emptied folder again.
 Windows refuses to rename or remove a file or folder another reader holds open, so the keeper's writes and the reads of another copy gathering this one never overlap: a write waits until every read under way has closed its file, and a read waits while a write runs (`CopyAccess`, `src/core/standby/copyAccess.ts`).

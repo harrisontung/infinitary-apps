@@ -446,7 +446,6 @@ A file whose slowest test fits the 5 s default under the rule carries none.
 | `tests/generate-self-source.test.ts` | node, git archive | 60 s |
 | `src/core/sql/sqlService.test.ts` | a forked SQL process, bundled with vite | 5 s default (60 s on the bundling `beforeAll`, kept) |
 | `src/core/files/fileReachLocks.integration.test.ts` | the forked process a file is set aside in and a Node process holding a database open, both bundled with vite, and a fresh Node reader | 5 s default (Mac fastest per case 0.43 s; 60 s on the bundling `beforeAll`) |
-| `src/core/files/arrivingReach.bounded.test.ts` | real git for two moves' bundles and clones, as `homeMove.test.ts` moves them, at the run's own priority, each failing before the stop; then every file they left asked of four readers, and every other file of the old home at its place in each record asked of two | 10 s for the file (Mac fastest measured run 1.4 s) |
 | `src/core/personal/panelKeptFiles.integration.test.ts` | the forked process a file is set aside in, bundled with vite, and a database held open in the test's own process | 5 s default (60 s on the bundling `beforeAll`) |
 | `src/core/program/programRunner.test.ts` | a forked program process per program, the entry as it stands | 5 s default |
 | `src/core/program/programRunner.crew.test.ts` | a forked program process per program under a crew supervisor, real git for its project | 5 s default (Mac slowest case 0.9 s) |

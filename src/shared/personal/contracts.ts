@@ -1445,8 +1445,8 @@ export type PanelKeptFile = {
  * Keeping a file for the panel's pages to show (docs/personal-panels.md,
  * "Files a panel shows"). `keep` copies the file at an absolute path on
  * this computer into the panel's own kept files and answers what to show
- * it by. It rejects with words saying why for a link, a folder, the app's
- * own sign-ins or keys, an empty file, a file over 1 GB, a PDF over 256 MB
+ * it by. It rejects with words saying why for a link, a folder, a file in
+ * a place closed to the files command, an empty file, a file over 1 GB, a PDF over 256 MB
  * or a kind the viewer does not show, judged by the file's own bytes,
  * never its name. A panel keeps at most 2 GB: a keep past that lets its
  * oldest files go first. Keeping the same bytes again names them anew and

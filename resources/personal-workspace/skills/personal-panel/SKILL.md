@@ -98,7 +98,7 @@ showed nothing. The panel never loads the file itself, so do not put a path or a
 `<img>`, `<video>` or link.
 
 `keep` refuses, in words starting `Not kept:`, a relative path, a link, a folder, an empty
-file, the app's own sign-ins and keys, a file over 1 GB, a PDF over 256 MB, and a file whose
+file, a file in a place closed to the files command, a file over 1 GB, a PDF over 256 MB, and a file whose
 own first bytes are not a PDF, an MP4, MOV, M4V or WebM video, a PNG, JPEG, WebP or GIF, or
 an MP3, M4A or WAV; its name never decides. Keeping the same bytes again keeps one copy. A
 panel keeps at most 2 GB, and a keep past it lets its oldest files go first, so keep what the

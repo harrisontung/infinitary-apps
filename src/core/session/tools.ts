@@ -31,6 +31,7 @@ import { parseWithZodRefusal, zodRefusal } from "@shared/zodRefusal";
 import { type Static, type TObject, type TUnsafe, Type } from "typebox";
 import { z } from "zod";
 import type { CrewmateBrowser } from "../browser/taskBrowsers";
+import type { ProtectedPlaces } from "../files/fileReach";
 import type { TaskFiles } from "../files/taskFiles";
 import type {
   DownloadArtifactInput,
@@ -424,10 +425,10 @@ export type CrewmateToolDelegate = {
    */
   picturesDir?: string;
   /**
-   * The app's own sign-ins and keys on the computer this crewmate runs on
+   * Closed places on the computer this crewmate runs on
    * (`protectedPlaces`), which a card's files never copy.
    */
-  protectedPlaces?: readonly string[];
+  protectedPlaces?: ProtectedPlaces;
   /** Author-editable UTF-8 card bodies, outside the working copy. */
   cardBodiesDir?: string;
   /**
