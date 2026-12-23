@@ -41,8 +41,9 @@ The explicit `ring` mode remains available for the historical comparison and reg
 Production uses the first orbit even for a small roster; the historical single-ring geometry survives only in explicit `ring` mode.
 Geometry, radius and angular slots follow the existing springs, so an orbit that widens or shrinks glides there.
 A settled boot roster is placed on its planes immediately, without re-emitting already active crewmates.
-The window reads that roster from the whole board at start, on each catch-up and each time its link to the first mate comes back, so a window whose first read was refused while the link was down seats the whole crew once the link returns (`readBoard`, `src/renderer/src/app/store.ts`; `tests/browser/crew-link-back.test.tsx`).
 Waits and tasks with parts come from the board the Tasks panel reads (`tasks.board` through the read executor), so the folded deltas move them as a whole board does, and a gap reads the board again.
+At start the window seats that roster from the first of those boards, so the start asks the first mate for the board once, whichever reader subscribes first (`followStageBoard`, `src/renderer/src/app/stageBoard.ts`).
+It reads the roster again on each catch-up and each time its link to the first mate comes back, so a window whose first read was refused while the link was down seats the whole crew once the link returns (`readBoard`, `src/renderer/src/app/store.ts`; `tests/browser/crew-link-back.test.tsx`).
 The same board is the roster's last word: a crewmate it no longer lists as active work drifts away, once the board's `seq` has reached the `task_changed` that sent it out (`reconcileCrew`), so a task a failed start erased, which closes with no event of its own, leaves the ring as it leaves the phone's.
 Reduced motion snaps the formation and lifecycle clips to their settled state.
 

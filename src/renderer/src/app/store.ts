@@ -39,6 +39,7 @@ import { followOverlayLending } from "./lendDraft";
 import { conversationFocus, projectFocus } from "./projectFocus";
 import { mirrorCardAnswers } from "./savedCardAnswers";
 import { shownEntry, withoutKey } from "./stack";
+import { followStageBoard } from "./stageBoard";
 import { openNotifiedCard, type StackSlice, stackSlice } from "./stackActions";
 import { STRIP_ROUNDS } from "./strip";
 import { type VoiceSlice, voiceSlice } from "./voice";
@@ -395,18 +396,20 @@ function readOnceAgain(): void {
 function readBoard(): Promise<void> {
   // The orbit has no use for closed rows: they never fly.
   return readBoardWithoutClosed()
-    .then((board) => {
-      seedCrew(crewOrbit(), board.tasks, stageNow());
-      reconcileCrew(crewOrbit(), board, stageNow());
-      useShellStore.setState({
-        crewActivity: Object.fromEntries(
-          board.tasks
-            .filter((task) => task.kind === "work" && task.status === "active")
-            .map((task) => [task.id, task.activity]),
-        ),
-      });
-    })
+    .then(seatCrew)
     .catch(() => {});
+}
+
+function seatCrew(board: TaskBoard): void {
+  seedCrew(crewOrbit(), board.tasks, stageNow());
+  reconcileCrew(crewOrbit(), board, stageNow());
+  useShellStore.setState({
+    crewActivity: Object.fromEntries(
+      board.tasks
+        .filter((task) => task.kind === "work" && task.status === "active")
+        .map((task) => [task.id, task.activity]),
+    ),
+  });
 }
 
 /**
@@ -603,25 +606,20 @@ export const useShellStore = create<ShellState>()((set, get) => ({
     }))
       .then((read) => (read ? openNotifiedCard(get) : undefined))
       .catch(() => {});
-    // The crew orbit's roster at boot (a side channel, never shell state).
-    void readBoard();
-    // A new or cleared wait, and a task's parts and their links, arrive on the
-    // sequenced board, not on task_changed, and so does a record erased with
-    // no close of its own, such as a failed start's (INF-2371). The stage reads the board the
+    // The crew orbit's roster at boot (a side channel, never shell state) is
+    // the first board the stage holds. A new or cleared wait, and a task's
+    // parts and their links, arrive on the sequenced board, not on
+    // task_changed, and so does a record erased with no close of its own,
+    // such as a failed start's (INF-2371). The stage reads the board the
     // Tasks panel reads, which folds the core's deltas and reads again on a
     // gap, so every board change moves the stage too.
-    appReadExecutor().subscribe(
-      "tasks.board",
-      { closed: false },
-      {
-        onValue: (value) => {
-          const board = value as TaskBoard;
-          applyCrewDependencies(crewOrbit(), board.tasks, stageNow());
-          reconcileCrew(crewOrbit(), board, stageNow());
-        },
-        onError: () => {},
+    followStageBoard(appReadExecutor(), {
+      seat: seatCrew,
+      move: (board) => {
+        applyCrewDependencies(crewOrbit(), board.tasks, stageNow());
+        reconcileCrew(crewOrbit(), board, stageNow());
       },
-    );
+    });
     // The activity feed is not shell state: its rail panel reads it from
     // the core over the read catalog (feed.recent - docs/ui-plugins.md),
     // which is also where its persistence across restarts lives.
