@@ -149,6 +149,7 @@ A no-break space sits between a number and its unit or the percent sign ("1,6 Go
 | managed settings (Claude Code's) | réglages gérés | The file an administrator places for Claude Code, as "Settings" is "Réglages". |
 | manifest (a runbook's runbook.json) | manifeste | Masculine. |
 | mark (a place marked on a picture or a page) | repère | Masculine: "repère {mark}", "Image avec ses repères". |
+| marker (a short string a task carries so later work finds it, such as item:2065) | marqueur | Masculine, plural « marqueurs ». Distinct from étiquette, a project's tag. |
 | matcher (a Claude Code hook's) | matcher | Masculine; Claude Code's own field name, kept. |
 | maximize (a card) | agrandir | "Agrandir la carte"; a maximized card is "une carte agrandie". |
 | MCP service (one turned on in a Google Cloud project) | service MCP | "le service MCP pour Gmail", which avoids eliding before Agenda; off is "désactivé", turn on is "activer". |

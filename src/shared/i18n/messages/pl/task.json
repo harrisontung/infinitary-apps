@@ -66,6 +66,8 @@
     "many": "{count} rzeczy pozostawionych przez członka załogi, {size}",
     "other": "{count} rzeczy pozostawionej przez członka załogi, {size}"
   },
+  "taskMarkersAdded": "Znaczniki dodane do tego zadania: {markers}.",
+  "taskMarkersRemoved": "Znaczniki zdjęte z tego zadania: {markers}.",
   "taskMoveCrashHeld": "Aplikacja dwukrotnie nieoczekiwanie przestała działać podczas jego tury, więc o dalszym ciągu decyduje twój pierwszy oficer.",
   "taskMoveWithFirstmate": "Jest u twojego pierwszego oficera.",
   "taskNextMoveCrewStopped": "Członek załogi zatrzymał je {ago} temu i przeniósł do backlogu: {why}. Czeka na: {until}, a do recenzji nic nie wróci, dopóki się nie uruchomi.",

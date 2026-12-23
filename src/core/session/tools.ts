@@ -322,6 +322,8 @@ export type FollowupInput = {
   offer?: string;
   /** An older reader's word for `offer`, naming one of the built-in offers. */
   startAs?: "reproduce" | "plan";
+  /** Strings later work finds the follow-up by (docs/task-record.md, "A task's markers"). */
+  markers?: string[];
 };
 
 /**

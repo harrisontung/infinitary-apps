@@ -9274,6 +9274,8 @@
         <item quantity="many">%1$s de cosas que dejó su tripulante, %2$s</item>
         <item quantity="other">%1$s cosas que dejó su tripulante, %2$s</item>
     </plurals>
+    <string name="taskMarkersAdded">Marcadores añadidos a esta tarea: %1$s.</string>
+    <string name="taskMarkersRemoved">Marcadores quitados de esta tarea: %1$s.</string>
     <string name="taskMoveCrashHeld">La app se cerró de forma inesperada dos veces durante su turno, así que tu primer oficial decide cómo sigue.</string>
     <string name="taskMoveWithFirstmate">Está con tu primer oficial.</string>
     <string name="taskNextMoveCrewStopped">Su tripulante la detuvo hace %1$s y la movió a Pendientes: %3$s. Espera a: %2$s, y nada vuelve a revisión hasta que se inicie.</string>

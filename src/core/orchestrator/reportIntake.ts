@@ -179,6 +179,7 @@ export class ReportIntake {
       ...(input.blocksMe ? { blocksOrigin: true } : {}),
       ...(input.testFailure ? { testFailure: true } : {}),
       ...(input.testPath ? { testPath: input.testPath } : {}),
+      ...(input.markers?.length ? { markers: input.markers } : {}),
     });
     if (filed.duplicate) {
       return `Already filed as ${filed.record.key} "${filed.record.title}" for ${input.testPath?.trim()}. Name that key in your report; do not file another.`;

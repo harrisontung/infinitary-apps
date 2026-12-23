@@ -8997,6 +8997,8 @@
         <item quantity="one">%1$s thing its crewmate left, %2$s</item>
         <item quantity="other">%1$s things its crewmate left, %2$s</item>
     </plurals>
+    <string name="taskMarkersAdded">Markers added to this task: %1$s.</string>
+    <string name="taskMarkersRemoved">Markers taken off this task: %1$s.</string>
     <string name="taskMoveCrashHeld">The app stopped unexpectedly twice during its turn, so your first mate chooses how it goes on.</string>
     <string name="taskMoveWithFirstmate">It is with your first mate.</string>
     <string name="taskNextMoveCrewStopped">Its crewmate stopped it %1$s ago and moved it to the backlog: %3$s. It waits until %2$s, and nothing returns to review until it starts.</string>

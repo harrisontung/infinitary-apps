@@ -148,6 +148,7 @@ Counts take a measure word after the number (3 个部分, 2 条消息, 1 张卡�
 | managed settings (Claude Code's) | 托管设置 | The file an administrator gives Claude Code; kept apart from 策略 (Infinitary's own policy). |
 | manifest (a runbook's runbook.json) | 清单文件 | |
 | mark (a place marked on a picture or a page) | 标记 | “标记 {mark}”, “带标记的图片”. |
+| marker (a short string a task carries so later work finds it, such as item:2065) | 标识 | Distinct from 标记, a place marked on a picture, and 标签, a project's tag. |
 | matcher (a Claude Code hook's) | 匹配器 | Claude Code's matcher field. |
 | MCP service (one turned on in a Google Cloud project) | MCP 服务 | “Gmail 的 MCP 服务”; on and off are 开启 and 关闭. |
 | median (Usage, Cost per task) | 中位数 | The middle task of a week's finished tasks; never "average". |

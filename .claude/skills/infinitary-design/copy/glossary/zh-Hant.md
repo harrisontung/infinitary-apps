@@ -149,6 +149,7 @@ Words the person meets on GitHub follow what Taiwan's developers and Microsoft's
 | managed settings (Claude Code's) | 受管理設定 | The file an administrator gives Claude Code; kept apart from 原則 (Infinitary's own policy). |
 | manifest (a runbook's runbook.json) | 資訊清單 | Microsoft Taiwan's word for a manifest. |
 | mark (a place marked on a picture or a page) | 標記 | 「標記 {mark}」, 「帶標記的圖片」. |
+| marker (a short string a task carries so later work finds it, such as item:2065) | 標識 | Distinct from 標記, a place marked on a picture, and 標籤, a project's tag. |
 | matcher (a Claude Code hook's) | 比對器 | Claude Code's matcher field; Taiwan writes 比對. |
 | MCP service (one turned on in a Google Cloud project) | MCP 服務 | 「Gmail 的 MCP 服務」; on and off are 開啟 and 關閉. |
 | median (Usage, Cost per task) | 中位數 | The middle task of a week's finished tasks; never "average". |

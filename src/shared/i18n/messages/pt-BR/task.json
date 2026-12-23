@@ -64,6 +64,8 @@
     "many": "{count} coisas que o tripulante deixou, {size}",
     "other": "{count} coisas que o tripulante deixou, {size}"
   },
+  "taskMarkersAdded": "Marcadores adicionados a esta tarefa: {markers}.",
+  "taskMarkersRemoved": "Marcadores tirados desta tarefa: {markers}.",
   "taskMoveCrashHeld": "O app parou de forma inesperada duas vezes durante a vez dela, então seu imediato escolhe como ela continua.",
   "taskMoveWithFirstmate": "Está com seu imediato.",
   "taskNextMoveCrewStopped": "O tripulante dela a parou há {ago} e a moveu para o Backlog: {why}. Ela aguarda: {until}, e nada volta para revisão até ela começar.",

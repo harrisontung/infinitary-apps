@@ -155,6 +155,7 @@ A number placeholder sits directly against its counter with no space (「{count}
 | maintainers (of another project, who review a contribution) | メンテナー | |
 | managed settings (Claude Code's) | 管理設定 | The file an administrator places for Claude Code. |
 | mark (a place marked on a picture or a page) | マーク | 「マーク {mark}」, 「マーク付きの画像」. |
+| marker (a short string a task carries so later work finds it, such as item:2065) | マーカー | The katakana loanword; distinct from タグ, a project's tag. |
 | matcher (a Claude Code hook's) | マッチャー | Claude Code's matcher field. |
 | MCP service (one turned on in a Google Cloud project) | MCP サービス | 「Gmail の MCP サービス」; on and off are オン and オフ. |
 | median (Usage, Cost per task) | 中央値 | The middle task of a week's finished tasks; never "average". |

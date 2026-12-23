@@ -8720,6 +8720,8 @@
     <plurals name="taskLeftoversOthers">
         <item quantity="other">선원이 남긴 항목 %1$s개, %2$s</item>
     </plurals>
+    <string name="taskMarkersAdded">이 작업에 마커를 붙였어요: %1$s.</string>
+    <string name="taskMarkersRemoved">이 작업에서 마커를 뗐어요: %1$s.</string>
     <string name="taskMoveCrashHeld">이 작업의 턴 중에 앱이 예기치 않게 두 번 멈춰서, 어떻게 이어 갈지는 일등항해사가 정해요.</string>
     <string name="taskMoveWithFirstmate">일등항해사가 맡고 있어요.</string>
     <string name="taskNextMoveCrewStopped">담당 선원이 %1$s 전에 중지하고 백로그로 옮겼어요: %3$s. 기다리는 것: %2$s. 시작하기 전까지는 아무것도 검토로 돌아가지 않아요.</string>

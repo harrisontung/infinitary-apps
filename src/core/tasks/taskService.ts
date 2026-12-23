@@ -33,6 +33,7 @@ import type {
   TaskEvent,
   TaskEventActor,
 } from "../storage/taskEventStore";
+import type { MarkerMatch, MarkerSetter } from "../storage/taskMarkerStore";
 import type {
   PartCounts,
   TaskActivity,
@@ -87,6 +88,7 @@ import { type TaskCardClick, taskCardClicksSince } from "./taskCardClicks";
 import { TaskDeliveries } from "./taskDeliveries";
 import { recordReference, updateTaskFields } from "./taskFieldEdits";
 import { TaskGraph, TaskGraphRefusal } from "./taskGraph";
+import { type MarkersSet, replaceTaskMarkers } from "./taskMarkers";
 import { TaskPlacement } from "./taskPlacement";
 import { TaskStarts } from "./taskStarts";
 import {
@@ -1383,6 +1385,42 @@ export class TaskService {
   ): TagsSet {
     const ids = "ids" in tags ? tags.ids : tagIdsByName(this.writer, id, tags.names);
     return replaceTaskTags(this.writer, id, ids, by);
+  }
+
+  /** A task's own markers, in code point order (docs/task-record.md, "A task's markers"). */
+  markersOf(id: string): string[] {
+    return this.writer.store.markers.of(id);
+  }
+
+  /** A task's markers become exactly these, with a quiet timeline line (`replaceTaskMarkers`). */
+  replaceMarkers(id: string, markers: readonly string[], by: MarkerSetter): MarkersSet {
+    return replaceTaskMarkers(this.writer, id, markers, by);
+  }
+
+  /**
+   * The markers `match` finds each of these tasks by, its own and those
+   * carried in through `replaced-by` from closed tasks, each of those
+   * naming the key of the task it came from.
+   */
+  markersFinding(
+    ids: readonly string[],
+    match: MarkerMatch,
+  ): Map<string, { marker: string; from?: string }[]> {
+    const carried = this.writer.store.markers.carriedInto(ids, match);
+    const fromIds = [
+      ...new Set([...carried.values()].flatMap((list) => list.flatMap((m) => m.fromId ?? []))),
+    ];
+    const keys = new Map(this.writer.store.getMany(fromIds).map((row) => [row.id, row.key]));
+    return new Map(
+      [...carried].map(([id, list]) => [
+        id,
+        list.map((m) =>
+          m.fromId
+            ? { marker: m.marker, from: keys.get(m.fromId) || m.fromId }
+            : { marker: m.marker },
+        ),
+      ]),
+    );
   }
 
   /** Add, edit or remove one of a project's tags (`changeProjectTags`). */

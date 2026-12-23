@@ -99,6 +99,8 @@ export const WORK_TOOL_REQUESTS = {
         issue: z.number().int().optional(),
         offer: z.string().optional(),
         startAs: z.enum(["reproduce", "plan"]).optional(),
+        // Strings later work finds it by (`task-markers.md`).
+        markers: z.array(z.string()).optional(),
       }),
     }),
     response: toolTextSchema,
@@ -245,6 +247,9 @@ export const WORK_TOOL_REQUESTS = {
         tag: z.string().optional(),
         // Only side-effect tasks, or none of them (`tasks-side-effect.md`).
         side_effect: z.boolean().optional(),
+        // Only tasks a marker or a marker prefix finds (`task-markers.md`).
+        marker: z.string().optional(),
+        marker_prefix: z.string().optional(),
       }),
     }),
     response: z.object({

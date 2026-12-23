@@ -9274,6 +9274,8 @@
         <item quantity="many">%1$s coisas que o tripulante deixou, %2$s</item>
         <item quantity="other">%1$s coisas que o tripulante deixou, %2$s</item>
     </plurals>
+    <string name="taskMarkersAdded">Marcadores adicionados a esta tarefa: %1$s.</string>
+    <string name="taskMarkersRemoved">Marcadores tirados desta tarefa: %1$s.</string>
     <string name="taskMoveCrashHeld">O app parou de forma inesperada duas vezes durante a vez dela, então seu imediato escolhe como ela continua.</string>
     <string name="taskMoveWithFirstmate">Está com seu imediato.</string>
     <string name="taskNextMoveCrewStopped">O tripulante dela a parou há %1$s e a moveu para o Backlog: %3$s. Ela aguarda: %2$s, e nada volta para revisão até ela começar.</string>

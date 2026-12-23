@@ -10105,6 +10105,8 @@
         <item quantity="many">%1$s شيئًا تركه فرد الطاقم، %2$s</item>
         <item quantity="other">%1$s شيء تركه فرد الطاقم، %2$s</item>
     </plurals>
+    <string name="taskMarkersAdded">أُضيفت علامات إلى هذه المهمة: %1$s.</string>
+    <string name="taskMarkersRemoved">أُزيلت علامات عن هذه المهمة: %1$s.</string>
     <string name="taskMoveCrashHeld">توقّف التطبيق فجأة مرتين أثناء دورها، لذا يختار نائب القبطان كيف تستمر.</string>
     <string name="taskMoveWithFirstmate">إنها مع نائب القبطان.</string>
     <string name="taskNextMoveCrewStopped">أوقفها فرد الطاقم قبل %1$s ونقلها إلى المهام المؤجلة: %3$s. تنتظر: %2$s، ولا يعود شيء إلى المراجعة حتى تبدأ.</string>

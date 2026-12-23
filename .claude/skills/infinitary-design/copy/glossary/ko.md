@@ -145,6 +145,7 @@ Particles after a filled value are avoided by word order, or written in the pair
 | maintainers (of another project, who review a contribution) | 메인테이너 | |
 | managed settings (Claude Code's) | 관리 설정 | The file an administrator places for Claude Code. |
 | mark (a place marked on a picture or a page) | 표시 | "표시 {mark}", "표시한 사진". |
+| marker (a short string a task carries so later work finds it, such as item:2065) | 마커 | The loanword; distinct from 태그, a project's tag. |
 | matcher (a Claude Code hook's) | 매처 | Claude Code's matcher field. |
 | MCP service (one turned on in a Google Cloud project) | MCP 서비스 | "Gmail MCP 서비스"; off is 꺼져 있음, turn on is 켜다. |
 | median (Usage, Cost per task) | 중앙값 | The middle task of a week's finished tasks; never "average". |

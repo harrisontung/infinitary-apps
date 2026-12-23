@@ -250581,6 +250581,74 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${count} things its crewmate left, ${size}`;
     }
   }
+  function taskMarkersAdded(input2) {
+    const markers = input2.markers;
+    switch (currentLanguage()) {
+      case "ar":
+        return `أُضيفت علامات إلى هذه المهمة: ${markers}.`;
+      case "de":
+        return `Marker an dieser Aufgabe hinzugefügt: ${markers}.`;
+      case "es":
+        return `Marcadores añadidos a esta tarea: ${markers}.`;
+      case "fr":
+        return `Marqueurs ajoutés à cette tâche : ${markers}.`;
+      case "ja":
+        return `このタスクにマーカーを付けました: ${markers}。`;
+      case "ko":
+        return `이 작업에 마커를 붙였어요: ${markers}.`;
+      case "pl":
+        return `Znaczniki dodane do tego zadania: ${markers}.`;
+      case "pt-BR":
+        return `Marcadores adicionados a esta tarefa: ${markers}.`;
+      case "ru":
+        return `К этой задаче добавлены маркеры: ${markers}.`;
+      case "vi":
+        return `Đã gắn mã đánh dấu cho tác vụ này: ${markers}.`;
+      case "zh-Hans":
+        return `这个任务加上了标识：${markers}。`;
+      case "zh-Hant":
+        return `這項任務加上了標識：${markers}。`;
+      case "en-XA":
+        return `[Ṁáŕķéŕš áððéð ţö ţĥîš ţášķ: ${markers}. ~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Markers added to this task: ‬${markers}‮.‬`;
+    }
+    return `Markers added to this task: ${markers}.`;
+  }
+  function taskMarkersRemoved(input2) {
+    const markers = input2.markers;
+    switch (currentLanguage()) {
+      case "ar":
+        return `أُزيلت علامات عن هذه المهمة: ${markers}.`;
+      case "de":
+        return `Marker von dieser Aufgabe entfernt: ${markers}.`;
+      case "es":
+        return `Marcadores quitados de esta tarea: ${markers}.`;
+      case "fr":
+        return `Marqueurs retirés de cette tâche : ${markers}.`;
+      case "ja":
+        return `このタスクからマーカーを外しました: ${markers}。`;
+      case "ko":
+        return `이 작업에서 마커를 뗐어요: ${markers}.`;
+      case "pl":
+        return `Znaczniki zdjęte z tego zadania: ${markers}.`;
+      case "pt-BR":
+        return `Marcadores tirados desta tarefa: ${markers}.`;
+      case "ru":
+        return `С этой задачи сняты маркеры: ${markers}.`;
+      case "vi":
+        return `Đã gỡ mã đánh dấu khỏi tác vụ này: ${markers}.`;
+      case "zh-Hans":
+        return `这个任务去掉了标识：${markers}。`;
+      case "zh-Hant":
+        return `這項任務拿掉了標識：${markers}。`;
+      case "en-XA":
+        return `[Ṁáŕķéŕš ţáķéñ öƒƒ ţĥîš ţášķ: ${markers}. ~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Markers taken off this task: ‬${markers}‮.‬`;
+    }
+    return `Markers taken off this task: ${markers}.`;
+  }
   function taskMoveCrashHeld() {
     switch (currentLanguage()) {
       case "ar":
@@ -274575,6 +274643,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     taskLeftoversEvidence,
     taskLeftoversEvidenceAnd,
     taskLeftoversOthers,
+    taskMarkersAdded,
+    taskMarkersRemoved,
     taskMoveCrashHeld,
     taskMoveWithFirstmate,
     taskNextMoveCrewStopped,
@@ -281828,6 +281898,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "taskLeftoversEvidence": ["size"],
     "taskLeftoversEvidenceAnd": ["count", "size"],
     "taskLeftoversOthers": ["count", "size"],
+    "taskMarkersAdded": ["markers"],
+    "taskMarkersRemoved": ["markers"],
     "taskMoveCrashHeld": [],
     "taskMoveWithFirstmate": [],
     "taskNextMoveCrewStopped": ["ago", "until", "why"],

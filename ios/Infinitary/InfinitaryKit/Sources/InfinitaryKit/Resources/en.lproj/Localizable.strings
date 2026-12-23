@@ -7886,6 +7886,8 @@
 "taskKeptTemp" = "temporary files kept apart until %2$@, %1$@";
 "taskKeptTempForever" = "temporary files kept apart until you remove them, %1$@";
 "taskLeftoversEvidence" = "the evidence folder, %1$@";
+"taskMarkersAdded" = "Markers added to this task: %1$@.";
+"taskMarkersRemoved" = "Markers taken off this task: %1$@.";
 "taskMoveCrashHeld" = "The app stopped unexpectedly twice during its turn, so your first mate chooses how it goes on.";
 "taskMoveWithFirstmate" = "It is with your first mate.";
 "taskNextMoveCrewStopped" = "Its crewmate stopped it %1$@ ago and moved it to the backlog: %3$@. It waits until %2$@, and nothing returns to review until it starts.";

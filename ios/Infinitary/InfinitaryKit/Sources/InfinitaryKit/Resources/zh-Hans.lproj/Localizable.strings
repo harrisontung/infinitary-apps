@@ -7886,6 +7886,8 @@
 "taskKeptTemp" = "临时文件已另外保留至 %2$@，%1$@";
 "taskKeptTempForever" = "临时文件已另外保留，直到你移除，%1$@";
 "taskLeftoversEvidence" = "证据文件夹，%1$@";
+"taskMarkersAdded" = "这个任务加上了标识：%1$@。";
+"taskMarkersRemoved" = "这个任务去掉了标识：%1$@。";
 "taskMoveCrashHeld" = "应用在它的回合中意外停止了两次，所以由你的大副决定如何继续。";
 "taskMoveWithFirstmate" = "它在你的大副手上。";
 "taskNextMoveCrewStopped" = "它的船员在 %1$@ 前停止了它并移到待办列表：%3$@。它在等待：%2$@。在它开始之前，不会有任何内容回到审查。";

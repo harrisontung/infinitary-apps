@@ -81,6 +81,8 @@ const CREW_STOP = contractChange("crew-stop");
 const TASKS_TAG = contractChange("tasks-tag");
 /** A tasks query's `side_effect` filter reaches a home only once it reads it. */
 const TASKS_SIDE_EFFECT = contractChange("tasks-side-effect");
+/** A follow-up's markers and a tasks query's marker finds reach a home only once it keeps them. */
+const TASK_MARKERS = contractChange("task-markers");
 /** A reword of a waiting write (`github-write-replaces.md`). */
 const GITHUB_WRITE_REPLACES = contractChange("github-write-replaces");
 const PLACED_REPLACES_REFUSAL =
@@ -334,6 +336,13 @@ export function toolCallbacks(
         throw new Error(
           `${HOME.the} runs an older Infinitary that cannot list tasks by side_effect.`,
         );
+      // An older home drops the marker finds and would list every task.
+      if (
+        (input.marker !== undefined || input.marker_prefix !== undefined) &&
+        !listsChange(options.homeChanges?.() ?? null, TASK_MARKERS)
+      )
+        // i18n-exempt: served to the crewmate as a tool error
+        throw new Error(`${HOME.the} runs an older Infinitary that cannot list tasks by marker.`);
       return (
         forwarded.onQueryTasks?.(input, signal) ??
         Promise.reject(new Error("tasks is not forwarded."))
@@ -346,11 +355,12 @@ export function toolCallbacks(
       if (
         ((input.issue !== undefined || input.startAs !== undefined) &&
           !listsChange(homeChanges, FOLLOWUP_BUILD_ROWS)) ||
-        (input.offer !== undefined && !listsChange(homeChanges, FOLLOWUP_OFFER))
+        (input.offer !== undefined && !listsChange(homeChanges, FOLLOWUP_OFFER)) ||
+        (input.markers !== undefined && !listsChange(homeChanges, TASK_MARKERS))
       )
         return Promise.resolve(
           // i18n-exempt: served to the crewmate as a tool answer
-          `Refused: ${HOME.the} runs an older Infinitary that does not take this follow-up's issue or offer. Nothing was filed.`,
+          `Refused: ${HOME.the} runs an older Infinitary that does not take this follow-up's ${input.markers !== undefined ? "markers" : "issue or offer"}. Nothing was filed.`,
         );
       return words("inf:work:followup", [input], signal);
     },

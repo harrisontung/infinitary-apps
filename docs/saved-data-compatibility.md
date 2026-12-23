@@ -1045,6 +1045,15 @@ Dropping both tables and removing the migration's history row undoes it; a task'
 Automatic tagging adds no table and no migration: it keeps where its reads of new tasks start in the `tag-auto-since` settings row and the check under way in the `tag-check` row, and writes ordinary `task_tags` rows, a carried judgment with revision 0, which an older side reads as a description no tag has (`docs/task-tags.md`, "Automatic tagging").
 Its two query indexes, `tasks_created_at` and `task_tags_unjudged`, are created at the start like the other optional query indexes, and an older build ignores them and both rows.
 
+## Task markers
+
+A migration adds `task_markers`, the markers each task carries with who set each (`docs/task-record.md`, "A task's markers"); it starts empty, so every task carries none.
+Each row's `task_id` references its task and goes with it when the task row is deleted.
+No existing row changes, and nothing asks the person for a step.
+An older build refuses the profile, because its migration history names a migration it does not know ("Before services start").
+An export this build writes carries no markers, so a task imports with none.
+Dropping the table and removing the migration's history row undoes it; a task's timeline lines about its markers stay as ordinary notes.
+
 ## A finished task's time, kept
 
 A migration adds `task_time_totals`, one row per closed task and lane with the lane's total and the task's created and closed times (`docs/task-record.md`, "A finished task's time, kept"); it starts empty, so every task closed before keeps no totals and nothing is filled in for it.

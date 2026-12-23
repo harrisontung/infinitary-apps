@@ -7367,6 +7367,8 @@
   {"said":{"m":"taskLeftoversOthers","a":{"count":1,"size":"‹size›"}},"words":"1 thing its crewmate left, ‹size›"},
   {"said":{"m":"taskLeftoversOthers","a":{"count":2,"size":"‹size›"}},"words":"2 things its crewmate left, ‹size›"},
   {"said":{"m":"taskLeftoversOthers","a":{"count":1234,"size":"‹size›"}},"words":"1,234 things its crewmate left, ‹size›"},
+  {"said":{"m":"taskMarkersAdded","a":{"markers":"‹markers›"}},"words":"Markers added to this task: ‹markers›."},
+  {"said":{"m":"taskMarkersRemoved","a":{"markers":"‹markers›"}},"words":"Markers taken off this task: ‹markers›."},
   {"said":{"m":"taskMoveCrashHeld"},"words":"The app stopped unexpectedly twice during its turn, so your first mate chooses how it goes on."},
   {"said":{"m":"taskMoveWithFirstmate"},"words":"It is with your first mate."},
   {"said":{"m":"taskNextMoveCrewStopped","a":{"ago":"‹ago›","until":"‹until›","why":"‹why›"}},"words":"Its crewmate stopped it ‹ago› ago and moved it to the backlog: ‹why›. It waits until ‹until›, and nothing returns to review until it starts."},

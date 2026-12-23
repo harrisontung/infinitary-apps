@@ -8997,6 +8997,8 @@
         <item quantity="one">%1$s Element, das sein Crewmitglied hinterlassen hat, %2$s</item>
         <item quantity="other">%1$s Elemente, die sein Crewmitglied hinterlassen hat, %2$s</item>
     </plurals>
+    <string name="taskMarkersAdded">Marker an dieser Aufgabe hinzugefügt: %1$s.</string>
+    <string name="taskMarkersRemoved">Marker von dieser Aufgabe entfernt: %1$s.</string>
     <string name="taskMoveCrashHeld">Die App wurde während ihres Zugs zweimal unerwartet beendet, deshalb entscheidet dein erster Offizier, wie es weitergeht.</string>
     <string name="taskMoveWithFirstmate">Sie liegt bei deinem ersten Offizier.</string>
     <string name="taskNextMoveCrewStopped">Ihr Crewmitglied hat sie vor %1$s gestoppt und ins Backlog verschoben: %3$s. Sie wartet auf: %2$s, und nichts geht zurück ins Review, bis sie startet.</string>

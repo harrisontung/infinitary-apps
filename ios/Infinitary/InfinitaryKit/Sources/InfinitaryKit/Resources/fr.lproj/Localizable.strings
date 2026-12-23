@@ -7886,6 +7886,8 @@
 "taskKeptTemp" = "fichiers temporaires gardés à part jusqu’au %2$@, %1$@";
 "taskKeptTempForever" = "fichiers temporaires gardés à part jusqu’à ce que vous les retiriez, %1$@";
 "taskLeftoversEvidence" = "le dossier des preuves, %1$@";
+"taskMarkersAdded" = "Marqueurs ajoutés à cette tâche : %1$@.";
+"taskMarkersRemoved" = "Marqueurs retirés de cette tâche : %1$@.";
 "taskMoveCrashHeld" = "L'app s'est arrêtée de façon inattendue deux fois pendant son tour, donc votre second choisit comment elle continue.";
 "taskMoveWithFirstmate" = "Elle est entre les mains de votre second.";
 "taskNextMoveCrewStopped" = "Son équipier l’a arrêtée il y a %1$@ et l’a déplacée dans Réserve : %3$@. Elle attend : %2$@, et rien ne retourne en revue avant qu’elle démarre.";

@@ -28,6 +28,12 @@ import type { TaskLinkType } from "../storage/taskLinkStore";
 import type { TaskStartPolicy, TaskStatus } from "../storage/taskRecords";
 import { parsePlanChanges } from "../tasks/planChain";
 import {
+  MARKER_MAX_CHARS,
+  MARKERS_PER_TASK,
+  markerRefusal,
+  markersRefusal,
+} from "../tasks/taskMarkers";
+import {
   TASK_QUERY_DEFAULT_LIMIT,
   TASK_QUERY_MAX_LIMIT,
   type TaskListRow,
@@ -164,6 +170,8 @@ export type TaskToolsDelegate = {
   pin(input: { task: string; pinned: boolean }): string;
   /** A task's tags become exactly these of its project's, by name (docs/task-tags.md). */
   tags?(input: { task: string; names: string[] }): string;
+  /** A task's markers become exactly these (docs/task-record.md, "A task's markers"). */
+  markers?(input: { task: string; markers: string[] }): string;
   /** Correct a required action's words, keeping its filing (docs/required-actions.md). */
   reviseRequiredAction?(input: RequiredActionRevisionInput): string;
   /** File an approved plan's parts and steps in one write (docs/task-graph.md, "An approved plan's chain"). */
@@ -239,9 +247,14 @@ const TAGS_PARAM = Type.Array(Type.String(), {
 /** A task's short title as every tool that writes a title asks for it (docs/task-record.md). */
 export const SHORT_TITLE_DESCRIPTION = `Its name in at most ${SHORT_TITLE_WORDS} words and ${SHORT_TITLE_MAX} chars, in the title's language, where a label holds only a few words, such as "Bridge alpha". Write one with every title.`;
 
+/** A task's markers as every tool that sets them asks for them (docs/task-record.md, "A task's markers"). */
+export const TASK_MARKERS_DESCRIPTION = `Short strings later work finds this task by, as your instructions name them, such as item:2065: 1 to ${MARKER_MAX_CHARS} printable ASCII characters each, no spaces, at most ${MARKERS_PER_TASK}.`;
+
 export function createTaskTools(delegate: TaskToolsDelegate) {
   const tagsOf = (task: string, names: string[]): string =>
     delegate.tags ? delegate.tags({ task, names }) : "Tags are not available here.";
+  const markersOf = (task: string, markers: string[]): string =>
+    delegate.markers ? delegate.markers({ task, markers }) : "Markers are not available here.";
   const create = boundTool({
     name: "create_task",
     label: "Create task",
@@ -349,11 +362,15 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
       branch: Type.Optional(Type.String({ description: "As spawn_crewmate's branch." })),
       into: Type.Optional(Type.String({ description: "As spawn_crewmate's into." })),
       tags: Type.Optional(TAGS_PARAM),
+      markers: Type.Optional(Type.Array(Type.String(), { description: TASK_MARKERS_DESCRIPTION })),
     }),
     run: async (params) => {
       // Automatic creation must not turn an undeclared graph into independent work (INF-143).
       if (params.start_policy === "when-ready" && params.blocked_by === undefined)
         return undeclaredPrerequisites("filed");
+      // Checked before filing, so a refused list files nothing.
+      const markersRefused = params.markers ? markersRefusal(params.markers) : undefined;
+      if (markersRefused) return { text: `Nothing was filed. ${markersRefused}` };
       const into = await checkInto(delegate.checkInto, {
         into: params.into ?? "",
         ...(params.repo_id ? { repoId: params.repo_id } : {}),
@@ -420,9 +437,16 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
       });
       // A refused filing answers with no task id, and its words alone.
       const intoNote = planned.taskId && into && "note" in into && into.note ? ` ${into.note}` : "";
-      if (params.tags === undefined || !planned.taskId)
-        return { text: `${planned.text}${intoNote}` };
-      return { text: `${planned.text}${intoNote}\n${tagsOf(planned.taskId, params.tags)}` };
+      if (!planned.taskId) return { text: `${planned.text}${intoNote}` };
+      return {
+        text: [
+          `${planned.text}${intoNote}`,
+          params.tags !== undefined ? tagsOf(planned.taskId, params.tags) : undefined,
+          params.markers?.length ? markersOf(planned.taskId, params.markers) : undefined,
+        ]
+          .filter(Boolean)
+          .join("\n"),
+      };
     },
   });
 
@@ -664,6 +688,11 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
       // refusal says it goes alone.
       pinned: Type.Optional(Type.Boolean()),
       tags: Type.Optional({ ...TAGS_PARAM, description: "As create_task's tags." }),
+      markers: Type.Optional(
+        Type.Array(Type.String(), {
+          description: "As create_task's markers: exactly these, an empty list none.",
+        }),
+      ),
       withdraw_merge: Type.Optional(
         Type.Boolean({
           description: "Only on the captain's words: withdraw their merge click; keep work.",
@@ -974,12 +1003,19 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
       const hasEdits = Object.keys(edits).some(
         (key) => key !== "task" && key !== "direction" && key !== "directionItem",
       );
-      const tagsAlone = params.tags !== undefined && !hasEdits && !params.start_now;
+      const markersRefused = params.markers ? markersRefusal(params.markers) : undefined;
+      if (markersRefused) return { text: `Nothing changed. ${markersRefused}` };
+      const tagsAlone =
+        (params.tags !== undefined || params.markers !== undefined) &&
+        !hasEdits &&
+        !params.start_now;
       const updated =
         !tagsAlone && (hasEdits || !params.start_now) ? await delegate.update(edits) : undefined;
       if (updated && !updated.ok) return { text: updated.text };
       // After the other edits: a move to another project drops the task's tags first.
       const tagged = params.tags !== undefined ? tagsOf(params.task, params.tags) : undefined;
+      const marked =
+        params.markers !== undefined ? markersOf(params.task, params.markers) : undefined;
       const intoNote = into && "note" in into ? into.note : undefined;
       if (params.start_now) {
         const started = await delegate.startNow({
@@ -989,9 +1025,11 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
             ? { reason: params.reason.trim() }
             : {}),
         });
-        return { text: [updated?.text, intoNote, tagged, started].filter(Boolean).join("\n") };
+        return {
+          text: [updated?.text, intoNote, tagged, marked, started].filter(Boolean).join("\n"),
+        };
       }
-      return { text: [updated?.text, intoNote, tagged].filter(Boolean).join("\n") };
+      return { text: [updated?.text, intoNote, tagged, marked].filter(Boolean).join("\n") };
     },
   });
 
@@ -1377,6 +1415,15 @@ const TASKS_QUERY_PARAMETERS = {
         "true lists only side-effect tasks, which wait to act when work ends; false none",
     }),
   ),
+  marker: Type.Optional(
+    Type.String({
+      description:
+        "List tasks carrying this whole marker, or carrying on a closed task's that does; rows name the markers that found them",
+    }),
+  ),
+  marker_prefix: Type.Optional(
+    Type.String({ description: "As marker, for every marker starting with this prefix" }),
+  ),
   // A commands session reads this description as --limit's placeholder (64 characters at most):
   // shown only <limit>, sessions sent 1,200 and 200,000 and were refused.
   limit: Type.Optional(
@@ -1473,6 +1520,17 @@ function tasksQueryRun(
     }
     if ((params.skip !== undefined || params.next !== undefined) && (params.key || params.field))
       return { text: "skip and next apply only to task lists." };
+    if (params.marker !== undefined || params.marker_prefix !== undefined) {
+      if (params.key || params.field || params.projects)
+        return { text: "marker and marker_prefix apply only to task lists." };
+      if (params.marker !== undefined && params.marker_prefix !== undefined)
+        return { text: "Give marker or marker_prefix, not both." };
+      const refused =
+        params.marker !== undefined
+          ? markerRefusal(params.marker)
+          : markerRefusal(params.marker_prefix ?? "", "marker prefix");
+      if (refused) return { text: refused };
+    }
     if (params.next !== undefined && params.skip !== undefined)
       return { text: "next continues a list; give it without skip." };
     const listing = !params.key && !params.field && !params.projects;
@@ -1485,6 +1543,8 @@ function tasksQueryRun(
         ...(params.text ? { text: params.text } : {}),
         ...(params.parent ? { parent: params.parent } : {}),
         ...(params.side_effect !== undefined ? { side_effect: params.side_effect } : {}),
+        ...(params.marker !== undefined ? { marker: params.marker } : {}),
+        ...(params.marker_prefix !== undefined ? { marker_prefix: params.marker_prefix } : {}),
       };
       if (params.next !== undefined) {
         // Capture the cut before any await: a concurrent read may replace

@@ -140,6 +140,7 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | maintainers (of another project, who review a contribution) | mantenedores | |
 | managed settings (Claude Code's) | ajustes gerenciados | "arquivo de ajustes gerenciados". |
 | mark (a place marked on a picture or a page) | marca | "a marca {mark}", "Imagem marcada". |
+| marker (a short string a task carries so later work finds it, such as item:2065) | marcador | Masculine, plural "marcadores". Distinct from etiqueta, a project's tag. |
 | matcher (a Claude Code hook's) | matcher | Masculine; Claude Code's own field name, kept. |
 | MCP service (one turned on in a Google Cloud project) | serviço MCP | "o serviço MCP do Gmail", off is "desativado", turn on is "ativar". |
 | median (Usage, Cost per task) | mediana | The middle task of a week's finished tasks; never "average". |

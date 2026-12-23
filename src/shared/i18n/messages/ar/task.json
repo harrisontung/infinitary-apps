@@ -70,6 +70,8 @@
     "many": "{count} شيئًا تركه فرد الطاقم، {size}",
     "other": "{count} شيء تركه فرد الطاقم، {size}"
   },
+  "taskMarkersAdded": "أُضيفت علامات إلى هذه المهمة: {markers}.",
+  "taskMarkersRemoved": "أُزيلت علامات عن هذه المهمة: {markers}.",
   "taskMoveCrashHeld": "توقّف التطبيق فجأة مرتين أثناء دورها، لذا يختار نائب القبطان كيف تستمر.",
   "taskMoveWithFirstmate": "إنها مع نائب القبطان.",
   "taskNextMoveCrewStopped": "أوقفها فرد الطاقم قبل {ago} ونقلها إلى المهام المؤجلة: {why}. تنتظر: {until}، ولا يعود شيء إلى المراجعة حتى تبدأ.",

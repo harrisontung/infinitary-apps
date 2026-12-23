@@ -3,12 +3,13 @@ import { taskStatusSchema } from "@shared/tasks";
 import type { TaskQueryInput } from "../tasks/taskQuery";
 import type { AppDatabase } from "./db";
 import { prepared } from "./statements";
+import { markerSelectionClause } from "./taskMarkerStore";
 
 /** The compact selection for `tasks`; bodies are loaded only for its page. */
 export type TaskSelection = { ids: string[]; total: number; order?: string[] };
 export type TaskSelectionInput = Pick<
   TaskQueryInput,
-  "status" | "text" | "side_effect" | "snapshot"
+  "status" | "text" | "side_effect" | "snapshot" | "marker" | "marker_prefix"
 > & {
   projectId?: string;
   parentId?: string;
@@ -68,6 +69,13 @@ export function selectTasks(db: AppDatabase, input: TaskSelectionInput): TaskSel
       // i18n-exempt: SQL, never shown to a person
       `id ${input.side_effect ? "IN" : "NOT IN"} (SELECT task_id FROM task_placement_requests WHERE json_type(value_json, '$.side_effect') = 'true')`,
     );
+  }
+  if (input.marker !== undefined || input.marker_prefix !== undefined) {
+    const clause = markerSelectionClause(
+      input.marker !== undefined ? { marker: input.marker } : { prefix: input.marker_prefix ?? "" },
+    );
+    where.push(clause.sql);
+    params.push(...clause.params);
   }
   const needle = input.text?.trim();
   if (needle) {

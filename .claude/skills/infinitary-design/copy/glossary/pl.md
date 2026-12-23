@@ -164,6 +164,7 @@ The plural forms are "one", "few", "many" and "other": "one" for 1 alone ("1 zad
 | maintainers (of another project, who review a contribution) | opiekunowie projektu | |
 | managed settings (Claude Code's) | ustawienia zarządzane | "plik ustawień zarządzanych". |
 | mark (a place marked on a picture or a page) | oznaczenie | "Oznaczenie {mark}", "obraz z oznaczeniami"; kept apart from "etykieta", a task's tag. |
+| marker (a short string a task carries so later work finds it, such as item:2065) | znacznik | Masculine, plural "znaczniki". Distinct from etykieta, a project's tag. |
 | Match (a computer's Infinitary to this one's) | Wyrównaj wersję | The button; "wyrównanie wersji" in a sentence. |
 | matcher (a Claude Code hook's) | matcher | Masculine; Claude Code's matcher field, kept as Polish developers say it. |
 | MCP service (one turned on in a Google Cloud project) | usługa MCP | Feminine, plural "usługi MCP"; off is "wyłączona". |

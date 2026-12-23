@@ -7886,6 +7886,8 @@
 "taskKeptTemp" = "pliki tymczasowe przechowywane osobno do %2$@, %1$@";
 "taskKeptTempForever" = "pliki tymczasowe przechowywane osobno, dopóki ich nie usuniesz, %1$@";
 "taskLeftoversEvidence" = "folder dowodów, %1$@";
+"taskMarkersAdded" = "Znaczniki dodane do tego zadania: %1$@.";
+"taskMarkersRemoved" = "Znaczniki zdjęte z tego zadania: %1$@.";
 "taskMoveCrashHeld" = "Aplikacja dwukrotnie nieoczekiwanie przestała działać podczas jego tury, więc o dalszym ciągu decyduje twój pierwszy oficer.";
 "taskMoveWithFirstmate" = "Jest u twojego pierwszego oficera.";
 "taskNextMoveCrewStopped" = "Członek załogi zatrzymał je %1$@ temu i przeniósł do backlogu: %3$@. Czeka na: %2$@, a do recenzji nic nie wróci, dopóki się nie uruchomi.";

@@ -159,6 +159,7 @@ Numbers reach the messages as digits from the runtime, a unit follows the number
 | managed settings (Claude Code's) | الإعدادات المُدارة | "ملف الإعدادات المُدارة" for managed-settings.json. |
 | manifest (a runbook's runbook.json) | ملف التعريف | |
 | mark (a place marked on a picture or a page) | علامة | Numbered: "العلامة {mark}"; plural "علامات". |
+| marker (a short string a task carries so later work finds it, such as item:2065) | علامة | An agent-chosen string a task carries so later work finds it; feminine, plural «علامات». Distinct from وسم, a project's tag. |
 | matcher (a Claude Code hook's) | مُطابِق | Claude Code's matcher field; masculine. |
 | maximize (a card) | تكبير | "تكبير البطاقة"; a maximized card is "بطاقة مكبّرة". |
 | MCP service (one turned on in a Google Cloud project) | خدمة MCP | Plural "خدمات MCP"; "خدمة MCP الخاصة بـ Gmail", off is "معطّلة", turn on is "فعّل". |

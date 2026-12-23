@@ -1000,6 +1000,13 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
   "src/core/tasks/taskGraph.ts": {
     MAX_HIERARCHY_WALK: physical("none yet: the ancestor walk stops silently at 64"),
   },
+  "src/core/tasks/taskMarkers.ts": {
+    // INF-16593's approved plan, part task-markers, bounds a marker's length and count.
+    MARKER_MAX_CHARS: {
+      rests: "consent",
+      way: "the filer is refused naming what passes, 1 to 64 printable ASCII characters, and files a shorter marker",
+    },
+  },
   "src/core/tasks/taskQuery.ts": {
     TASK_QUERY_DEFAULT_LIMIT: physical("the answer says N of total; pass a larger limit, up to 100"),
     TASK_QUERY_MAX_LIMIT: physical("the answer says N of total; narrow by project, status, text, parent"),

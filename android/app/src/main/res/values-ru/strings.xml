@@ -9551,6 +9551,8 @@
         <item quantity="many">%1$s объектов, оставленных членом экипажа, %2$s</item>
         <item quantity="other">%1$s объекта, оставленных членом экипажа, %2$s</item>
     </plurals>
+    <string name="taskMarkersAdded">К этой задаче добавлены маркеры: %1$s.</string>
+    <string name="taskMarkersRemoved">С этой задачи сняты маркеры: %1$s.</string>
     <string name="taskMoveCrashHeld">Приложение дважды неожиданно остановилось во время её хода, поэтому ваш старпом решает, как она продолжится.</string>
     <string name="taskMoveWithFirstmate">Задача у вашего старпома.</string>
     <string name="taskNextMoveCrewStopped">Член экипажа остановил её %1$s назад и перенёс в бэклог: %3$s. Она ждёт, пока %2$s, и ничего не вернётся на ревью, пока её не запустят.</string>

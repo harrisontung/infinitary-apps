@@ -39,6 +39,7 @@ import {
   TaskExecutionStore,
 } from "./taskExecutionStore";
 import { EVERY_STATUS } from "./taskInvariants";
+import { TaskMarkerStore } from "./taskMarkerStore";
 import { TaskOwnedShapeStore } from "./taskOwnedShapeStore";
 import { splitPolicies, TaskPolicyStore } from "./taskPolicyStore";
 import { composed, fromRow, parseJson, type Row } from "./taskRecordRows";
@@ -270,6 +271,8 @@ export class TaskStore {
   readonly shapes: TaskOwnedShapeStore;
   /** The tags a task carries (docs/task-tags.md); written only by TaskService. */
   readonly tags: TaskTagStore;
+  /** The markers a task carries (docs/task-record.md, "A task's markers"); written only by TaskService. */
+  readonly markers: TaskMarkerStore;
   /** Each finished task's time totals (docs/task-record.md); written only by TaskService. */
   readonly times: TaskTimeStore;
 
@@ -291,6 +294,7 @@ export class TaskStore {
     this.serves = options.keep ?? false;
     this.freeze = options.freeze ?? false;
     this.tags = new TaskTagStore(db);
+    this.markers = new TaskMarkerStore(db);
     this.times = new TaskTimeStore(db);
     this.specifications = new TaskSpecificationStore(db);
     this.shapes = new TaskOwnedShapeStore(db);

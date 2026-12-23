@@ -7886,6 +7886,8 @@
 "taskKeptTemp" = "一時ファイルを%2$@まで別に残しました、%1$@";
 "taskKeptTempForever" = "一時ファイルを削除するまで別に残しました、%1$@";
 "taskLeftoversEvidence" = "証拠フォルダ、%1$@";
+"taskMarkersAdded" = "このタスクにマーカーを付けました: %1$@。";
+"taskMarkersRemoved" = "このタスクからマーカーを外しました: %1$@。";
 "taskMoveCrashHeld" = "このタスクのターン中にアプリが予期せず2回停止したため、続け方は一等航海士が選びます。";
 "taskMoveWithFirstmate" = "一等航海士が担当しています。";
 "taskNextMoveCrewStopped" = "担当の乗組員が %1$@ 前に停止し、バックログに移動しました: %3$@。待っているもの: %2$@。開始されるまで、何もレビューに戻りません。";

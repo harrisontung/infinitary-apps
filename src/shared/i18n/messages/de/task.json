@@ -62,6 +62,8 @@
     "one": "{count} Element, das sein Crewmitglied hinterlassen hat, {size}",
     "other": "{count} Elemente, die sein Crewmitglied hinterlassen hat, {size}"
   },
+  "taskMarkersAdded": "Marker an dieser Aufgabe hinzugefügt: {markers}.",
+  "taskMarkersRemoved": "Marker von dieser Aufgabe entfernt: {markers}.",
   "taskMoveCrashHeld": "Die App wurde während ihres Zugs zweimal unerwartet beendet, deshalb entscheidet dein erster Offizier, wie es weitergeht.",
   "taskMoveWithFirstmate": "Sie liegt bei deinem ersten Offizier.",
   "taskNextMoveCrewStopped": "Ihr Crewmitglied hat sie vor {ago} gestoppt und ins Backlog verschoben: {why}. Sie wartet auf: {until}, und nichts geht zurück ins Review, bis sie startet.",

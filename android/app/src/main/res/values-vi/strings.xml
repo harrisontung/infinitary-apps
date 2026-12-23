@@ -8720,6 +8720,8 @@
     <plurals name="taskLeftoversOthers">
         <item quantity="other">%1$s mục mà thủy thủ để lại, %2$s</item>
     </plurals>
+    <string name="taskMarkersAdded">Đã gắn mã đánh dấu cho tác vụ này: %1$s.</string>
+    <string name="taskMarkersRemoved">Đã gỡ mã đánh dấu khỏi tác vụ này: %1$s.</string>
     <string name="taskMoveCrashHeld">Ứng dụng đã dừng bất ngờ hai lần trong lượt của tác vụ, nên thuyền phó của bạn chọn cách tiếp tục.</string>
     <string name="taskMoveWithFirstmate">Tác vụ đang ở chỗ thuyền phó của bạn.</string>
     <string name="taskNextMoveCrewStopped">Thủy thủ của tác vụ đã dừng nó %1$s trước và chuyển về Kho chờ: %3$s. Đang chờ: %2$s, và không có gì quay lại rà soát cho đến khi nó bắt đầu.</string>

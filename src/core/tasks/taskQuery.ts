@@ -12,6 +12,7 @@ import { attachmentPath } from "../attachments";
 import { readerResolvedEvent, readerTimeline, servedTaskTitle } from "../orchestrator/readerData";
 import type { CardResolution } from "../storage/cardStore";
 import type { TaskEventActor } from "../storage/taskEventStore";
+import type { MarkerMatch } from "../storage/taskMarkerStore";
 import type { TaskDelivery, TaskRecord, TaskStatus } from "../storage/taskRecords";
 import type { TaskSelection, TaskSelectionInput } from "../storage/taskSelection";
 import type { TagReader } from "../workspace/tagReader";
@@ -52,6 +53,14 @@ export type TaskQueryInput = {
    * finds every waiting task without a text search over long goals (INF-9156).
    */
   side_effect?: boolean;
+  /**
+   * Only tasks a whole marker finds (docs/task-record.md, "A task's
+   * markers"): tasks carrying it, and tasks a closed task carrying it was
+   * replaced by, through chains. Each row names the markers that found it.
+   */
+  marker?: string;
+  /** As `marker`, for every marker that starts with this prefix. */
+  marker_prefix?: string;
   limit?: number;
   /** Row pagination for a crewmate collecting a complete task list. */
   skip?: number;
@@ -189,6 +198,14 @@ export type TaskQueryRow = {
   project: string;
   /** Its project's tags it carries (docs/task-tags.md), by name. */
   tags?: string[];
+  /** Its own markers (docs/task-record.md, "A task's markers"). By-key only. */
+  markers?: string[];
+  /**
+   * On a list by marker or prefix, the markers that found it, each naming
+   * the key of the task it came from when a closed task's replaced-by link
+   * carried it here.
+   */
+  matching_markers?: { marker: string; from?: string }[];
   priority: number;
   start_policy?: string;
   parent?: string;
@@ -370,7 +387,7 @@ export function builtOnRows(tasks: TaskService, id: string): TaskQueryBuiltOn[] 
  */
 export type TaskListRow = Pick<
   TaskQueryRow,
-  "key" | "status" | "title" | "waiting" | "hold" | "closed_reason"
+  "key" | "status" | "title" | "waiting" | "hold" | "closed_reason" | "matching_markers"
 >;
 
 export function taskListRow(row: TaskQueryRow): TaskListRow {
@@ -381,7 +398,33 @@ export function taskListRow(row: TaskQueryRow): TaskListRow {
     ...(row.waiting ? { waiting: row.waiting } : {}),
     ...(row.hold ? { hold: row.hold } : {}),
     ...(row.closed_reason ? { closed_reason: row.closed_reason } : {}),
+    ...(row.matching_markers ? { matching_markers: row.matching_markers } : {}),
   };
+}
+
+/** The marker find a list asks for, when it asks for one. */
+function markerMatchOf(input: TaskQueryInput): MarkerMatch | undefined {
+  if (input.marker !== undefined) return { marker: input.marker };
+  if (input.marker_prefix !== undefined) return { prefix: input.marker_prefix };
+  return undefined;
+}
+
+/** A list's rows with the markers that found each, when the list is a marker find. */
+function withMatchingMarkers(
+  tasks: TaskService,
+  input: TaskQueryInput,
+  rows: TaskQueryRow[],
+): TaskQueryRow[] {
+  const match = markerMatchOf(input);
+  if (!match || input.key) return rows;
+  const found = tasks.markersFinding(
+    rows.map((row) => row.task_id),
+    match,
+  );
+  return rows.map((row) => {
+    const matching = found.get(row.task_id);
+    return matching ? { ...row, matching_markers: matching } : row;
+  });
 }
 
 export const TASK_QUERY_DEFAULT_LIMIT = 30;
@@ -456,6 +499,8 @@ async function selectAndQuery(
     status: input.status,
     text: input.text,
     ...(input.side_effect !== undefined ? { side_effect: input.side_effect } : {}),
+    ...(input.marker !== undefined ? { marker: input.marker } : {}),
+    ...(input.marker_prefix !== undefined ? { marker_prefix: input.marker_prefix } : {}),
     snapshot: input.snapshot,
     limit: Math.max(1, Math.min(input.limit ?? TASK_QUERY_DEFAULT_LIMIT, TASK_QUERY_MAX_LIMIT)),
     skip: Math.max(0, Math.floor(input.skip ?? 0)),
@@ -487,7 +532,7 @@ export function queryTasks(
       const record = found.get(id);
       return record ? [toRow(tasks, record, projectKeys, repoName)] : [];
     });
-    return { rows, total: rows.length };
+    return { rows: withMatchingMarkers(tasks, input, rows), total: rows.length };
   }
   const limit = Math.max(
     1,
@@ -512,6 +557,8 @@ export function queryTasks(
         status: input.status,
         text: input.text,
         ...(input.side_effect !== undefined ? { side_effect: input.side_effect } : {}),
+        ...(input.marker !== undefined ? { marker: input.marker } : {}),
+        ...(input.marker_prefix !== undefined ? { marker_prefix: input.marker_prefix } : {}),
         snapshot: input.snapshot,
         limit,
         skip: Math.max(0, Math.floor(input.skip ?? 0)),
@@ -594,7 +641,7 @@ export function queryTasks(
     matched,
   );
   return {
-    rows,
+    rows: withMatchingMarkers(tasks, input, rows),
     total: selected?.total ?? matched.length,
     ...(selected?.order ? { order: selected.order } : {}),
   };
@@ -696,6 +743,7 @@ function toRow(
   const builtOnBy = cardBody ? builtOnRows(tasks, record.id) : [];
   const allowed = cardBody ? alreadyAllowed(tasks, record).allowances : [];
   const tags = tasks.tagsOf(record.id).map((tag) => tag.name);
+  const markers = cardBody ? tasks.markersOf(record.id) : [];
   return {
     key: record.key || record.id,
     task_id: record.id,
@@ -730,6 +778,7 @@ function toRow(
       : {}),
     project: projectKeys.get(record.projectId) ?? record.projectId,
     ...(tags.length > 0 ? { tags } : {}),
+    ...(markers.length > 0 ? { markers } : {}),
     priority: record.priority,
     ...(record.status === "open" && record.kind === "work"
       ? { start_policy: record.startPolicy }

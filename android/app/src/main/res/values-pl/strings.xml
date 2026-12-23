@@ -9551,6 +9551,8 @@
         <item quantity="many">%1$s rzeczy pozostawionych przez członka załogi, %2$s</item>
         <item quantity="other">%1$s rzeczy pozostawionej przez członka załogi, %2$s</item>
     </plurals>
+    <string name="taskMarkersAdded">Znaczniki dodane do tego zadania: %1$s.</string>
+    <string name="taskMarkersRemoved">Znaczniki zdjęte z tego zadania: %1$s.</string>
     <string name="taskMoveCrashHeld">Aplikacja dwukrotnie nieoczekiwanie przestała działać podczas jego tury, więc o dalszym ciągu decyduje twój pierwszy oficer.</string>
     <string name="taskMoveWithFirstmate">Jest u twojego pierwszego oficera.</string>
     <string name="taskNextMoveCrewStopped">Członek załogi zatrzymał je %1$s temu i przeniósł do backlogu: %3$s. Czeka na: %2$s, a do recenzji nic nie wróci, dopóki się nie uruchomi.</string>

@@ -156,6 +156,7 @@ Vietnamese does not inflect nouns for plural, so every plural message gives only
 | managed settings (Claude Code's) | cài đặt được quản lý | "tệp cài đặt được quản lý". |
 | manifest (a runbook's runbook.json) | tệp kê khai | |
 | mark (a place marked on a picture or a page) | dấu đánh dấu | "dấu {mark}", "Ảnh đã đánh dấu". |
+| marker (a short string a task carries so later work finds it, such as item:2065) | mã đánh dấu | A short code a task carries; distinct from nhãn, a project's tag. |
 | matcher (a Claude Code hook's) | matcher | Claude Code's own field name, kept. |
 | MCP service (one turned on in a Google Cloud project) | dịch vụ MCP | "dịch vụ MCP cho Gmail"; off is "tắt", turn on is "bật". |
 | median (Usage, Cost per task) | trung vị | The middle task of a week's finished tasks; never "trung bình" (average). |

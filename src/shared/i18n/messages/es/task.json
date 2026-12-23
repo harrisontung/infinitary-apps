@@ -64,6 +64,8 @@
     "many": "{count} de cosas que dejó su tripulante, {size}",
     "other": "{count} cosas que dejó su tripulante, {size}"
   },
+  "taskMarkersAdded": "Marcadores añadidos a esta tarea: {markers}.",
+  "taskMarkersRemoved": "Marcadores quitados de esta tarea: {markers}.",
   "taskMoveCrashHeld": "La app se cerró de forma inesperada dos veces durante su turno, así que tu primer oficial decide cómo sigue.",
   "taskMoveWithFirstmate": "Está con tu primer oficial.",
   "taskNextMoveCrewStopped": "Su tripulante la detuvo hace {ago} y la movió a Pendientes: {why}. Espera a: {until}, y nada vuelve a revisión hasta que se inicie.",

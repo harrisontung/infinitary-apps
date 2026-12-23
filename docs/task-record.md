@@ -86,6 +86,20 @@ A task with none - one saved before short titles, one whose author wrote none, a
 The helper never chooses or cuts a word, so a single word longer than the room stays whole and the surface that draws it decides what fits.
 A review's crew label reads `Review: ` before its builder's short title, while its builder is on the task board, rather than its own title's first three words, which the `Review: ` prefix spends (`docs/crew-orbits.md`, "Crew labels").
 
+## A task's markers
+
+A task may carry markers: short strings its filer chooses so later work can find it, such as `item:2065`.
+The app stores and matches them and never builds, splits or explains one; what a marker means lives in the instructions that set it, such as a repository's own docs, as a required action's `sharedId` is matched and never read (`docs/required-actions.md`).
+A crewmate sets them on a follow-up it files (`file_followup`, `markers`), and the first mate on a task it files (`create_task`) or edits (`update_task`), where the list given becomes exactly the task's markers and an empty list takes every one off.
+A marker is 1 to 64 printable ASCII characters with no spaces, and a task carries at most 20 (`markerRefusal`, `markersRefusal`, `src/core/tasks/taskMarkers.ts`); a list past a bound is refused whole in words that say what passes, and nothing is filed or changed.
+The record keeps one `task_markers` row per task and marker with who set it, a crewmate or the first mate (`docs/saved-data-compatibility.md`, "Task markers"); `TaskService.replaceMarkers` is its one writer, and each change writes one quiet timeline line for the markers added and one for those taken off, off the feed.
+A by-key `tasks` read carries the task's own markers as `markers`.
+`tasks` with `marker` lists the tasks a whole marker finds, and with `marker_prefix` those any marker starting with the prefix finds, under the usual status, project and parent filters; each row then carries `matching_markers`, the markers that found it.
+A task closed with a `replaced-by` link carries its markers on into the task that replaced it, through chains of closed tasks, so a marker finds the live task now doing the work; such a marker names the key of the task it came from (`from`).
+The list and each row's markers read one rule (`markerSelectionClause`, `TaskMarkerStore.carriedInto`, `src/core/storage/taskMarkerStore.ts`), and `src/core/tasks/taskMarkers.bounded.test.ts` checks it on every record of three tasks.
+A computer that runs work refuses markers, and a list by marker, when its home has no `task-markers` change, since an older home would drop them (`src/shared/contract-changes/task-markers.md`).
+The task export carries no markers, so an imported task carries none.
+
 ## Conversations on a task
 
 `TaskService.turns.setSessionFile` commits the current resume pointer and its `task_sessions` association together.

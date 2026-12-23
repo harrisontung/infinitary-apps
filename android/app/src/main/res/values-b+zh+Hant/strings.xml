@@ -8720,6 +8720,8 @@
     <plurals name="taskLeftoversOthers">
         <item quantity="other">船員留下的 %1$s 項，%2$s</item>
     </plurals>
+    <string name="taskMarkersAdded">這項任務加上了標識：%1$s。</string>
+    <string name="taskMarkersRemoved">這項任務拿掉了標識：%1$s。</string>
     <string name="taskMoveCrashHeld">應用程式在它的回合中意外停止了兩次，所以由你的大副決定如何繼續。</string>
     <string name="taskMoveWithFirstmate">它在你的大副手上。</string>
     <string name="taskNextMoveCrewStopped">它的船員在 %1$s 前停止了它並移到待辦清單：%3$s。它在等待：%2$s。在它開始之前，不會有任何內容回到審查。</string>

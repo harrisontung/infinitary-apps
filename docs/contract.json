@@ -155509,6 +155509,12 @@
                       "reproduce",
                       "plan"
                     ]
+                  },
+                  "markers": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
                   }
                 },
                 "required": [
@@ -157083,6 +157089,12 @@
                   },
                   "side_effect": {
                     "type": "boolean"
+                  },
+                  "marker": {
+                    "type": "string"
+                  },
+                  "marker_prefix": {
+                    "type": "string"
                   }
                 }
               }

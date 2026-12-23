@@ -7886,6 +7886,8 @@
 "taskKeptTemp" = "arquivos temporários mantidos à parte até %2$@, %1$@";
 "taskKeptTempForever" = "arquivos temporários mantidos à parte até você removê-los, %1$@";
 "taskLeftoversEvidence" = "a pasta de evidências, %1$@";
+"taskMarkersAdded" = "Marcadores adicionados a esta tarefa: %1$@.";
+"taskMarkersRemoved" = "Marcadores tirados desta tarefa: %1$@.";
 "taskMoveCrashHeld" = "O app parou de forma inesperada duas vezes durante a vez dela, então seu imediato escolhe como ela continua.";
 "taskMoveWithFirstmate" = "Está com seu imediato.";
 "taskNextMoveCrewStopped" = "O tripulante dela a parou há %1$@ e a moveu para o Backlog: %3$@. Ela aguarda: %2$@, e nada volta para revisão até ela começar.";

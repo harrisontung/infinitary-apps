@@ -154,6 +154,7 @@ The plural forms are "one" and "other"; menu items that open a dialog end in a s
 | managed settings (Claude Code's) | verwaltete Einstellungen | Plural; "die Datei mit den verwalteten Einstellungen" for managed-settings.json. |
 | manifest (a runbook's runbook.json) | Manifest | Neuter. |
 | mark (a place marked on a picture or a page) | Markierung | "Markierung {mark}", "Bild mit Markierungen". |
+| marker (a short string a task carries so later work finds it, such as item:2065) | Marker | The loanword German developer tools use; masculine, "der Marker", plural "Marker". Distinct from Markierung, a place marked on a picture, and Tag, a project's tag. |
 | matcher (a Claude Code hook's) | Matcher | Masculine; Claude Code's own field name, kept. |
 | maximize (a card) | maximieren | "Karte maximieren"; a maximized card is "eine maximierte Karte". |
 | MCP service (one turned on in a Google Cloud project) | MCP-Dienst | Masculine, plural "MCP-Dienste"; "der MCP-Dienst für Gmail", off is "ausgeschaltet". |

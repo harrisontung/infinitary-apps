@@ -7886,6 +7886,8 @@
 "taskKeptTemp" = "暫存檔案已另外保留至 %2$@，%1$@";
 "taskKeptTempForever" = "暫存檔案已另外保留，直到你移除，%1$@";
 "taskLeftoversEvidence" = "證據資料夾，%1$@";
+"taskMarkersAdded" = "這項任務加上了標識：%1$@。";
+"taskMarkersRemoved" = "這項任務拿掉了標識：%1$@。";
 "taskMoveCrashHeld" = "應用程式在它的回合中意外停止了兩次，所以由你的大副決定如何繼續。";
 "taskMoveWithFirstmate" = "它在你的大副手上。";
 "taskNextMoveCrewStopped" = "它的船員在 %1$@ 前停止了它並移到待辦清單：%3$@。它在等待：%2$@。在它開始之前，不會有任何內容回到審查。";

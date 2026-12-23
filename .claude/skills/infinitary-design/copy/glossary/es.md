@@ -147,6 +147,7 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 | managed settings (Claude Code's) | configuración administrada | "archivo de configuración administrada" for managed-settings.json. |
 | manifest (a runbook's runbook.json) | manifiesto | Masculine. |
 | mark (a place marked on a picture or a page) | marca | "la marca {mark}", "Imagen marcada". |
+| marker (a short string a task carries so later work finds it, such as item:2065) | marcador | Masculine, plural "marcadores". Distinct from etiqueta, a project's tag. |
 | matcher (a Claude Code hook's) | matcher | Masculine; Claude Code's own field name, kept. |
 | maximize (a card) | maximizar | "Maximizar la tarjeta"; a maximized card is "una tarjeta maximizada". |
 | MCP service (one turned on in a Google Cloud project) | servicio MCP | "el servicio MCP de Gmail", off is "desactivado", turn on is "activar". |

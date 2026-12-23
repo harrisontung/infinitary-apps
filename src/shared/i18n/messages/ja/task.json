@@ -60,6 +60,8 @@
     "plural": "count",
     "other": "乗組員が残した{count}件、{size}"
   },
+  "taskMarkersAdded": "このタスクにマーカーを付けました: {markers}。",
+  "taskMarkersRemoved": "このタスクからマーカーを外しました: {markers}。",
   "taskMoveCrashHeld": "このタスクのターン中にアプリが予期せず2回停止したため、続け方は一等航海士が選びます。",
   "taskMoveWithFirstmate": "一等航海士が担当しています。",
   "taskNextMoveCrewStopped": "担当の乗組員が {ago} 前に停止し、バックログに移動しました: {why}。待っているもの: {until}。開始されるまで、何もレビューに戻りません。",

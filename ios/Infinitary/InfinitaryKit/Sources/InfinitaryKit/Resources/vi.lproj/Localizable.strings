@@ -7886,6 +7886,8 @@
 "taskKeptTemp" = "tệp tạm được giữ riêng đến %2$@, %1$@";
 "taskKeptTempForever" = "tệp tạm được giữ riêng cho đến khi bạn xóa, %1$@";
 "taskLeftoversEvidence" = "thư mục bằng chứng, %1$@";
+"taskMarkersAdded" = "Đã gắn mã đánh dấu cho tác vụ này: %1$@.";
+"taskMarkersRemoved" = "Đã gỡ mã đánh dấu khỏi tác vụ này: %1$@.";
 "taskMoveCrashHeld" = "Ứng dụng đã dừng bất ngờ hai lần trong lượt của tác vụ, nên thuyền phó của bạn chọn cách tiếp tục.";
 "taskMoveWithFirstmate" = "Tác vụ đang ở chỗ thuyền phó của bạn.";
 "taskNextMoveCrewStopped" = "Thủy thủ của tác vụ đã dừng nó %1$@ trước và chuyển về Kho chờ: %3$@. Đang chờ: %2$@, và không có gì quay lại rà soát cho đến khi nó bắt đầu.";

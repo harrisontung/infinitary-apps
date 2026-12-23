@@ -168,6 +168,7 @@ The plural forms are "one", "few", "many" and "other": "one" for 1, 21, 31, "few
 | managed settings (Claude Code's) | управляемые настройки | "файл управляемых настроек". |
 | manifest (a runbook's runbook.json) | манифест | |
 | mark (a place marked on a picture or a page) | отметка | "Отметка {mark}", "изображение с отметками"; kept apart from "метка", a task's tag. |
+| marker (a short string a task carries so later work finds it, such as item:2065) | маркер | Masculine, plural «маркеры»; a task «несёт» its markers. Distinct from метка, a project's tag. |
 | Match (a computer's Infinitary to this one's) | Синхронизировать | The button; "синхронизация" in a sentence. |
 | matcher (a Claude Code hook's) | матчер | Masculine; Claude Code's matcher field, transliterated as Russian developers say it. |
 | MCP service (one turned on in a Google Cloud project) | служба MCP | Feminine, plural "службы MCP"; off is "выключена". |
