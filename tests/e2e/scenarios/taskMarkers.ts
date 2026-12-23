@@ -1,5 +1,10 @@
 import type { Scenario } from "../mockProvider";
-import { isTaskRequest, providerToolCalls, sinceLastUser } from "../providerRequest";
+import {
+  isTaskRequest,
+  latestServedTurn,
+  providerToolCalls,
+  sinceLastUser,
+} from "../providerRequest";
 
 /**
  * A task's markers (docs/task-record.md, "A task's markers"): the crewmate
@@ -108,4 +113,21 @@ export function taskMarkerCommands(heard: string[][]): Scenario {
       if (shells === 4 && heard.length === 1) heard.push(results.slice(-3));
       return { text: "Filed the follow-up through the shell and found it by its markers." };
     };
+}
+
+/**
+ * The first mate's tool answers as the app served them, each step's results
+ * on the log, oldest first. A scripted turn's own outcome clips each answer
+ * for diagnostics, so a journey that parses a whole answer reads it here.
+ * It answers nothing, and is asked first so it sees every first mate step.
+ */
+export function firstmateAnswers(log: string[][]): Scenario {
+  return Object.assign(
+    () =>
+      ({ body, isFirstmate, hasToolResults }: Parameters<ReturnType<Scenario>>[0]) => {
+        if (isFirstmate && hasToolResults) log.push(latestServedTurn(body)?.toolResults ?? []);
+        return undefined;
+      },
+    { answersFirst: true as const },
+  );
 }

@@ -11,6 +11,7 @@ import { seedProject } from "./projectSeed";
 import { promptInput } from "./prompt";
 import { served } from "./providerRequest";
 import {
+  firstmateAnswers,
   MARKERS_COMMANDS_TITLE,
   MARKERS_TASK_TITLE,
   taskMarkerCommands,
@@ -43,6 +44,21 @@ function rowsOf(answer: string | undefined): Row[] {
   return JSON.parse(answer.slice(start + 1)) as Row[];
 }
 
+/**
+ * The served answers a scripted turn's clipped results came from: the first
+ * mate step whose results open with each clipped answer's text.
+ */
+function wholeAnswers(steps: string[][], clippedAnswers: string[]): string[] {
+  const opening = clippedAnswers.map((answer) => answer.replace(/\.\.\.$/, ""));
+  const whole = steps.findLast(
+    (results) =>
+      results.length === opening.length &&
+      results.every((result, index) => result.startsWith(opening[index] ?? "")),
+  );
+  if (!whole) throw new Error(`No served answers open with ${JSON.stringify(clippedAnswers)}`);
+  return whole;
+}
+
 async function ask(app: LaunchedApp, words: string, calls: ScriptedCall[]): Promise<string[]> {
   if (!app.mockProvider) throw new Error("Asking Firstmate needs the mock provider");
   await waitForFirstmateIdle(app.page);
@@ -70,10 +86,11 @@ test("a crewmate's and the first mate's markers find their tasks, carried on thr
   db.close();
 
   const heard: string[][] = [];
+  const steps: string[][] = [];
   const launched = await launchApp({
     withMockProvider: true,
     userDataDir,
-    scenarios: [taskMarkers(heard)],
+    scenarios: [taskMarkers(heard), firstmateAnswers(steps)],
   });
   try {
     let followupKey = "";
@@ -143,11 +160,12 @@ test("a crewmate's and the first mate's markers find their tasks, carried on thr
       expect(updated).toContain(`${key}'s markers: item:2080.`);
       expect(dropped).toContain(followupKey);
 
-      const [all, live, swept] = await ask(launched, "Find the press issues.", [
+      const answered = await ask(launched, "Find the press issues.", [
         { name: "tasks", args: { marker_prefix: "item:" } },
         { name: "tasks", args: { marker_prefix: "item:", status: "live" } },
         { name: "tasks", args: { marker: "sweep:2026-12" } },
       ]);
+      const [all, live, swept] = wholeAnswers(steps, answered);
       const carried = expect.objectContaining({
         key,
         matching_markers: [
