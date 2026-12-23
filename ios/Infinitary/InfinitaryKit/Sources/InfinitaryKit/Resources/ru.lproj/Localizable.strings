@@ -4943,13 +4943,14 @@
 "settingsAppearanceWashValue" = "Непрозрачность %1$@ %%";
 "settingsAutomationAddTime" = "Добавить время";
 "settingsAutomationBack" = "Назад";
-"settingsAutomationBroughtNote" = "Появилась вместе с руководством Heartbeat. Чтобы изменить или удалить её, выключите это руководство в разделе Настройки → Руководства.";
+"settingsAutomationBroughtNote" = "Появилась вместе с руководством %1$@. Чтобы изменить или удалить её, выключите это руководство в разделе Настройки → Руководства.";
 "settingsAutomationCancelCleared" = "Разговор вашего старпома был очищен раньше, чем он это прочитал.";
 "settingsAutomationCancelEdited" = "Отозвано до того, как старпом это прочитал: автоматизацию изменили.";
 "settingsAutomationCancelPaused" = "Отозвано до того, как старпом это прочитал: автоматизацию поставили на паузу.";
 "settingsAutomationCard" = "Карточка: %1$@";
 "settingsAutomationClockHere" = "Часы этого компьютера";
 "settingsAutomationClockThere" = "Часы компьютера %1$@";
+"settingsAutomationComesWith" = "Из руководства %1$@";
 "settingsAutomationDateAndTime" = "Дата и время";
 "settingsAutomationDelete" = "Удалить";
 "settingsAutomationDeleteForGood" = "Удалить насовсем";
@@ -5096,6 +5097,7 @@
 "settingsAutomationSunday" = "Воскресенье";
 "settingsAutomationThu" = "Чт";
 "settingsAutomationThursday" = "Четверг";
+"settingsAutomationTiedNote" = "Появилась вместе с руководством %1$@. Удаляется, когда руководство выключают.";
 "settingsAutomationTimeOfDay" = "Время суток";
 "settingsAutomationTimeTwice" = "Указывайте каждое время только один раз.";
 "settingsAutomationTimeZone" = "Часовой пояс";

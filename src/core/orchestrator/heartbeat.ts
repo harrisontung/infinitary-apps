@@ -16,7 +16,7 @@ import { type HandoffHost, heartbeatInventory } from "./heartbeatHandoffs";
 
 const MINUTE_MS = 60_000;
 
-/** The rule's interval, and the least time between two beats. */
+/** The least time between two beats, the interval the Heartbeat runbook's rule file gives. */
 export const HEARTBEAT_MINUTES = 55;
 
 /**
@@ -25,11 +25,6 @@ export const HEARTBEAT_MINUTES = 55;
  * beats cost about one cold read (the plan's measure).
  */
 export const REST_AFTER_BEATS = 12;
-
-/** The fixed line a beat opens with, before the standing list. */
-// i18n-exempt: sent to the first mate in English; History and the phone's automation page show it as sent
-export const HEARTBEAT_LINE =
-  'Heartbeat: a scheduled turn with no news in it. Read the standing list below as the Heartbeat runbook says, and end with one line that starts "Found:".';
 
 /** What decides a quiet beat once one could go: whether the heartbeat rests. */
 export type QuietFacts = {
@@ -147,13 +142,20 @@ function quietFacts(host: Pick<HeartbeatHost, "usage">, beats: RecordedRun[]): Q
   return { quietBeats, ...(share !== undefined ? { lastBeatCacheShare: share } : {}) };
 }
 
-/** The beat due now, or undefined when none is. */
-export function heartbeatBeat(host: HeartbeatHost, now: number): HeartbeatBeat | undefined {
+/**
+ * The beat due now, opening with `line`, the rule's own prompt from the
+ * Heartbeat runbook's rule file, or undefined when none is.
+ */
+export function heartbeatBeat(
+  host: HeartbeatHost,
+  now: number,
+  line: string,
+): HeartbeatBeat | undefined {
   const audit = heartbeatInventory(host, now);
   const facts = heartbeatFacts(host, audit.due);
   if (heartbeatDue(facts, now) !== "deliver") return undefined;
   return {
-    prompt: `${HEARTBEAT_LINE}\n\n${audit.text()}`,
+    prompt: `${line}\n\n${audit.text()}`,
     seen: audit.seen,
   };
 }

@@ -792,7 +792,10 @@ export function buildFirstmateTools(
                 host.authority().origin === "captain-turn",
                 extra.name,
                 project?.id,
-                { draft: extra.draft === true },
+                {
+                  draft: extra.draft === true,
+                  ...(extra.runbook ? { runbook: extra.runbook } : {}),
+                },
               );
               host.turn.replyFacts.app =
                 record.state === "draft"

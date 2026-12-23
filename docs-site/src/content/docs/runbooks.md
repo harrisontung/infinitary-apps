@@ -104,6 +104,10 @@ It is listed under **Yours** and is on at once, unless you asked for it to start
 **Open folder** opens **Your runbooks folder** on your computer.
 A change to a runbook there reaches your first mate and crew the same way a switch does.
 
+A runbook of your own can bring automations, such as "Make a runbook that reviews my week every Monday morning."
+While it is on, each one is listed in Settings → **Automation** as coming with the runbook, and you can pause it there.
+Turning the runbook off removes them, and turning it on again brings them back with their history.
+
 A runbook can also add its own section to merge cards.
 It keeps a schema for what the crewmate gives, and a template each for the card and the pull request, in its own folder.
 Ask your first mate for one, such as "Make a runbook that adds a Screen reader section to merge cards, listing each page read aloud."
@@ -141,6 +145,8 @@ An update to an added runbook asks you again on the same kind of card.
 
 To remove an added runbook, ask your first mate to remove it by its name.
 A built-in runbook it turned off stays off until you turn it on again.
+
+Only a built-in runbook or one of your own brings automations, so an added runbook or a project's runbook that holds them shows why, with no switch, and guides nobody.
 
 A runbook in **Yours** that Infinitary cannot read shows why, with no switch, and guides nobody until it is fixed.
 

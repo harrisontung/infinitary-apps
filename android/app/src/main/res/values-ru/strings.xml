@@ -6206,13 +6206,14 @@
     <string name="settingsAppearanceWashValue">Непрозрачность %1$s %%</string>
     <string name="settingsAutomationAddTime">Добавить время</string>
     <string name="settingsAutomationBack">Назад</string>
-    <string name="settingsAutomationBroughtNote">Появилась вместе с руководством Heartbeat. Чтобы изменить или удалить её, выключите это руководство в разделе Настройки → Руководства.</string>
+    <string name="settingsAutomationBroughtNote">Появилась вместе с руководством %1$s. Чтобы изменить или удалить её, выключите это руководство в разделе Настройки → Руководства.</string>
     <string name="settingsAutomationCancelCleared">Разговор вашего старпома был очищен раньше, чем он это прочитал.</string>
     <string name="settingsAutomationCancelEdited">Отозвано до того, как старпом это прочитал: автоматизацию изменили.</string>
     <string name="settingsAutomationCancelPaused">Отозвано до того, как старпом это прочитал: автоматизацию поставили на паузу.</string>
     <string name="settingsAutomationCard">Карточка: %1$s</string>
     <string name="settingsAutomationClockHere">Часы этого компьютера</string>
     <string name="settingsAutomationClockThere">Часы компьютера %1$s</string>
+    <string name="settingsAutomationComesWith">Из руководства %1$s</string>
     <string name="settingsAutomationDateAndTime">Дата и время</string>
     <string name="settingsAutomationDelete">Удалить</string>
     <string name="settingsAutomationDeleteForGood">Удалить насовсем</string>
@@ -6377,6 +6378,7 @@
     <string name="settingsAutomationSunday">Воскресенье</string>
     <string name="settingsAutomationThu">Чт</string>
     <string name="settingsAutomationThursday">Четверг</string>
+    <string name="settingsAutomationTiedNote">Появилась вместе с руководством %1$s. Удаляется, когда руководство выключают.</string>
     <string name="settingsAutomationTimeOfDay">Время суток</string>
     <string name="settingsAutomationTimeTwice">Указывайте каждое время только один раз.</string>
     <string name="settingsAutomationTimeZone">Часовой пояс</string>

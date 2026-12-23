@@ -4943,13 +4943,14 @@
 "settingsAppearanceWashValue" = "%1$@ %% Deckkraft";
 "settingsAutomationAddTime" = "Uhrzeit hinzufügen";
 "settingsAutomationBack" = "Zurück";
-"settingsAutomationBroughtNote" = "Gehört zum Leitfaden Heartbeat. Um sie zu ändern oder zu entfernen, schalte den Leitfaden unter Einstellungen, Leitfäden aus.";
+"settingsAutomationBroughtNote" = "Gehört zum Leitfaden %1$@. Um sie zu ändern oder zu entfernen, schalte den Leitfaden unter Einstellungen, Leitfäden aus.";
 "settingsAutomationCancelCleared" = "Die Unterhaltung deines ersten Offiziers wurde geleert, bevor er dies gelesen hat.";
 "settingsAutomationCancelEdited" = "Zurückgenommen, bevor dein erster Offizier es gelesen hat, weil die Automatisierung geändert wurde.";
 "settingsAutomationCancelPaused" = "Zurückgenommen, bevor dein erster Offizier es gelesen hat, weil die Automatisierung pausiert wurde.";
 "settingsAutomationCard" = "Karte: %1$@";
 "settingsAutomationClockHere" = "Die Uhr dieses Computers";
 "settingsAutomationClockThere" = "Die Uhr auf %1$@";
+"settingsAutomationComesWith" = "Gehört zu %1$@";
 "settingsAutomationDateAndTime" = "Datum und Uhrzeit";
 "settingsAutomationDelete" = "Löschen";
 "settingsAutomationDeleteForGood" = "Endgültig löschen";
@@ -5096,6 +5097,7 @@
 "settingsAutomationSunday" = "Sonntag";
 "settingsAutomationThu" = "Do";
 "settingsAutomationThursday" = "Donnerstag";
+"settingsAutomationTiedNote" = "Gehört zum Leitfaden %1$@. Sie wird entfernt, wenn der Leitfaden ausgeschaltet wird.";
 "settingsAutomationTimeOfDay" = "Uhrzeit";
 "settingsAutomationTimeTwice" = "Jede Uhrzeit nur einmal angeben.";
 "settingsAutomationTimeZone" = "Zeitzone";

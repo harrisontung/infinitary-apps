@@ -11,11 +11,11 @@ source:
   "#read-a-runbook":
     "24bd42779c54ae45"
   "#make-your-own":
-    "e8f69a71c316a9d6"
+    "402f28dff2721f4f"
   "#make-a-built-in-runbook-yours":
     "33383ed4e56637b8"
   "#add-a-runbook-someone-shared":
-    "6959af2be494a9d1"
+    "24de0545b998b9a5"
   "#a-runbook-from-a-project":
     "ce40ee6e52aa7420"
   "#from-another-computer":
@@ -127,6 +127,10 @@ Ele aparece em **Seus** e já fica ativado, a não ser que você tenha pedido pa
 **Abrir pasta** abre **Sua pasta de manuais** no seu computador.
 Uma mudança em um manual ali chega ao seu imediato e à sua tripulação do mesmo jeito que um interruptor.
 
+Um manual seu pode trazer automações, como “Crie um manual que revise a minha semana toda segunda de manhã.”
+Enquanto ele está ativado, cada uma aparece em Ajustes → **Automação** como vinda com o manual, e você pode pausá-la ali.
+Desativar o manual as remove, e ativá-lo de novo as traz de volta com o histórico delas.
+
 Um manual também pode adicionar sua própria seção aos cartões de merge.
 Ele guarda na própria pasta um esquema do que o tripulante informa e um modelo para o cartão e outro para o pull request.
 Peça um ao seu imediato, como "Crie um manual que adicione uma seção Leitor de tela aos cartões de merge, listando cada página lida em voz alta."
@@ -164,6 +168,8 @@ Uma atualização de um manual adicionado pergunta de novo a você no mesmo tipo
 
 Para remover um manual adicionado, peça ao seu imediato para removê-lo pelo nome.
 Um manual incluído que ele desativou continua desativado até você ativá-lo de novo.
+
+Só um manual incluído ou um dos seus traz automações, então um manual adicionado ou um manual de um projeto que as tenha mostra o motivo, sem interruptor, e não orienta ninguém.
 
 Um manual em **Seus** que o Infinitary não consegue ler mostra o motivo, sem interruptor, e não orienta ninguém até ser corrigido.
 

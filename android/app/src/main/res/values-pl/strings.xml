@@ -6206,13 +6206,14 @@
     <string name="settingsAppearanceWashValue">Krycie %1$s%%</string>
     <string name="settingsAutomationAddTime">Dodaj godzinę</string>
     <string name="settingsAutomationBack">Wstecz</string>
-    <string name="settingsAutomationBroughtNote">Jest częścią procedury Heartbeat. Aby ją zmienić lub usunąć, wyłącz tę procedurę w sekcji Ustawienia → Procedury.</string>
+    <string name="settingsAutomationBroughtNote">Jest częścią procedury %1$s. Aby ją zmienić lub usunąć, wyłącz tę procedurę w sekcji Ustawienia → Procedury.</string>
     <string name="settingsAutomationCancelCleared">Rozmowę twojego pierwszego oficera wyczyszczono, zanim to przeczytał.</string>
     <string name="settingsAutomationCancelEdited">Wycofano, zanim twój pierwszy oficer to przeczytał, ponieważ automatyzację zmieniono.</string>
     <string name="settingsAutomationCancelPaused">Wycofano, zanim twój pierwszy oficer to przeczytał, ponieważ automatyzację zapauzowano.</string>
     <string name="settingsAutomationCard">Karta: %1$s</string>
     <string name="settingsAutomationClockHere">Zegar tego komputera</string>
     <string name="settingsAutomationClockThere">Zegar komputera %1$s</string>
+    <string name="settingsAutomationComesWith">Część procedury %1$s</string>
     <string name="settingsAutomationDateAndTime">Data i godzina</string>
     <string name="settingsAutomationDelete">Usuń</string>
     <string name="settingsAutomationDeleteForGood">Usuń trwale</string>
@@ -6377,6 +6378,7 @@
     <string name="settingsAutomationSunday">Niedziela</string>
     <string name="settingsAutomationThu">czw.</string>
     <string name="settingsAutomationThursday">Czwartek</string>
+    <string name="settingsAutomationTiedNote">Jest częścią procedury %1$s. Znika po wyłączeniu procedury.</string>
     <string name="settingsAutomationTimeOfDay">Godzina</string>
     <string name="settingsAutomationTimeTwice">Podaj każdą godzinę tylko raz.</string>
     <string name="settingsAutomationTimeZone">Strefa czasowa</string>

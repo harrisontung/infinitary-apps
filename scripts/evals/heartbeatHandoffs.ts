@@ -1,5 +1,7 @@
 import { onStage } from "../../src/shared/cards.ts";
-import { heartbeatBeat, HEARTBEAT_LINE } from "../../src/core/orchestrator/heartbeat.ts";
+import { join } from "node:path";
+import { heartbeatBeat } from "../../src/core/orchestrator/heartbeat.ts";
+import { runbookRulesOf } from "../../src/core/runbooks/runbookFiles.ts";
 import { FIRSTMATE_USAGE_TASK_ID } from "../../src/core/storage/usageStore.ts";
 import { CLAUDE_PROVIDER_ID } from "../../src/shared/providers.ts";
 import { EMPTY_BATCH_RECORD } from "../../src/shared/batches.ts";
@@ -8,6 +10,9 @@ import { GUIDE_READ } from "../../src/core/prompts/firstmateGuides.ts";
 import type { ApprovalCase, EvalTask } from "./approvalHandoff.ts";
 import { arms, cuts, type Cut } from "./heartbeatCuts.ts";
 import { approvalHost } from "./host.ts";
+
+/** The beat's line, from the Heartbeat runbook's own rule file. */
+const HEARTBEAT_LINE = runbookRulesOf(join(process.cwd(), "resources/runbooks/heartbeat"), "UTC")[0]?.prompt ?? "";
 
 export type Arm = (typeof arms)[number];
 const MINUTE = 60000;
@@ -279,7 +284,7 @@ async function prepareCut(
         usage: { input: 3, output: 56, cacheRead: 157398, cacheWrite: 2326 },
         at: clock() - 52 * MINUTE,
       });
-      const beat = heartbeatBeat(listHost, clock());
+      const beat = heartbeatBeat(listHost, clock(), HEARTBEAT_LINE);
       if (!beat) throw Error("Expected a due or cache-window beat");
       prompt = `${beat.prompt}\nClock: ${new Date(clock()).toISOString()}. Project: components (${ids.PROJECT}).`;
       beat.seen();

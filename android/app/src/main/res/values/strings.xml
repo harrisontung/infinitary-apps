@@ -5786,13 +5786,14 @@
     <string name="settingsAppearanceWashValue">%1$s%% opacity</string>
     <string name="settingsAutomationAddTime">Add a time</string>
     <string name="settingsAutomationBack">Back</string>
-    <string name="settingsAutomationBroughtNote">Comes with the Heartbeat runbook. To change or remove it, turn the runbook off in Settings, Runbooks.</string>
+    <string name="settingsAutomationBroughtNote">Comes with the %1$s runbook. To change or remove it, turn the runbook off in Settings, Runbooks.</string>
     <string name="settingsAutomationCancelCleared">Your first mate\'s conversation was cleared before it read this.</string>
     <string name="settingsAutomationCancelEdited">Taken back before your first mate read it, because the automation was changed.</string>
     <string name="settingsAutomationCancelPaused">Taken back before your first mate read it, because the automation was paused.</string>
     <string name="settingsAutomationCard">Card: %1$s</string>
     <string name="settingsAutomationClockHere">This computer\'s clock</string>
     <string name="settingsAutomationClockThere">The clock on %1$s</string>
+    <string name="settingsAutomationComesWith">Comes with %1$s</string>
     <string name="settingsAutomationDateAndTime">Date and time</string>
     <string name="settingsAutomationDelete">Delete</string>
     <string name="settingsAutomationDeleteForGood">Delete for good</string>
@@ -5951,6 +5952,7 @@
     <string name="settingsAutomationSunday">Sunday</string>
     <string name="settingsAutomationThu">Thu</string>
     <string name="settingsAutomationThursday">Thursday</string>
+    <string name="settingsAutomationTiedNote">Comes with the %1$s runbook. It goes when the runbook is turned off.</string>
     <string name="settingsAutomationTimeOfDay">Time of day</string>
     <string name="settingsAutomationTimeTwice">Give each time only once.</string>
     <string name="settingsAutomationTimeZone">Time zone</string>

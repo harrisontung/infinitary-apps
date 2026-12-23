@@ -4943,13 +4943,14 @@
 "settingsAppearanceWashValue" = "عتامة %1$@%%";
 "settingsAutomationAddTime" = "إضافة وقت";
 "settingsAutomationBack" = "رجوع";
-"settingsAutomationBroughtNote" = "يأتي مع دليل التشغيل Heartbeat. لتغييره أو إزالته، أوقف دليل التشغيل من الإعدادات، أدلة التشغيل.";
+"settingsAutomationBroughtNote" = "يأتي مع دليل التشغيل %1$@. لتغييره أو إزالته، أوقف دليل التشغيل من الإعدادات، أدلة التشغيل.";
 "settingsAutomationCancelCleared" = "مُسحت محادثة نائب القبطان قبل أن يقرأ هذه.";
 "settingsAutomationCancelEdited" = "سُحبت قبل أن يقرأها نائب القبطان، لأن الأتمتة تغيّرت.";
 "settingsAutomationCancelPaused" = "سُحبت قبل أن يقرأها نائب القبطان، لأن الأتمتة أُوقفت مؤقتًا.";
 "settingsAutomationCard" = "بطاقة: %1$@";
 "settingsAutomationClockHere" = "ساعة هذا الحاسوب";
 "settingsAutomationClockThere" = "ساعة %1$@";
+"settingsAutomationComesWith" = "يأتي مع %1$@";
 "settingsAutomationDateAndTime" = "التاريخ والوقت";
 "settingsAutomationDelete" = "حذف";
 "settingsAutomationDeleteForGood" = "حذف نهائي";
@@ -5096,6 +5097,7 @@
 "settingsAutomationSunday" = "الأحد";
 "settingsAutomationThu" = "خميس";
 "settingsAutomationThursday" = "الخميس";
+"settingsAutomationTiedNote" = "يأتي مع دليل التشغيل %1$@. يُزال عند إيقاف دليل التشغيل.";
 "settingsAutomationTimeOfDay" = "الوقت من اليوم";
 "settingsAutomationTimeTwice" = "اذكر كل وقت مرة واحدة فقط.";
 "settingsAutomationTimeZone" = "المنطقة الزمنية";

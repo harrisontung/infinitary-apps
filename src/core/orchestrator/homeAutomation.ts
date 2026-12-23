@@ -1,5 +1,4 @@
 import type { FmEvent } from "@shared/events";
-import { HEARTBEAT_WAKE } from "@shared/heartbeat";
 import { INBOX_WORDS } from "@shared/integrations";
 import type { DecisionModels } from "../decisions/decisionModel";
 import { EventScreenOffer } from "../decisions/eventScreenOffer";
@@ -64,7 +63,7 @@ export function startHomeAutomation({
   integrations: IntegrationsService;
   integrationInbox: Inbox;
   /** Whose wakes bring the heartbeat's rule (docs/automation.md, "The heartbeat"). */
-  runbooks: Pick<Runbooks, "wakes" | "subscribe">;
+  runbooks: Pick<Runbooks, "rules" | "subscribe">;
   /** The runbooks a repository's own folder brings, read with its rules (docs/project-files.md, "Runbooks"). */
   projectRunbooks?: ProjectFileRulesOptions["runbooks"];
   /** The panels a repository's own folder brings, read with its runbooks (docs/project-files.md, "Panels"). */
@@ -103,7 +102,7 @@ export function startHomeAutomation({
     endHold: (taskId, ruleId, events) => supervisor.holdRules.ran(taskId, ruleId, events),
     removed: (rule) => supervisor.holdRules.ruleGone(rule),
     screen: eventScreen(decisions),
-    heartbeat: (at) =>
+    heartbeat: (at, line) =>
       heartbeatBeat(
         {
           schedules: scheduleStore,
@@ -115,7 +114,9 @@ export function startHomeAutomation({
           repos,
         },
         at,
+        line,
       ),
+    runbookRules: () => runbooks.rules(),
     enabled: (record) => void eventScreenOffer.offer(record),
     // A turn that handled several runs links each to its own rule's tasks (docs/automation.md, "Deliveries").
     startedBy: (taskId) => tasks.capture.automationStart(taskId),
@@ -181,9 +182,8 @@ export function startHomeAutomation({
         });
     },
   });
-  // The Heartbeat runbook's rule follows its wake: kept at start and on each switch.
-  const keepHeartbeat = () => scheduler.keepBrought(runbooks.wakes().has(HEARTBEAT_WAKE));
-  keepHeartbeat();
-  runbooks.subscribe(keepHeartbeat);
+  // The rules the runbooks bring follow what serves: kept at start and on each switch.
+  scheduler.keepRunbookRules();
+  runbooks.subscribe(() => scheduler.keepRunbookRules());
   return { scheduleStore, eventScreenOffer, scheduler, projectFiles };
 }

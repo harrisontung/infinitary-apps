@@ -4943,13 +4943,14 @@
 "settingsAppearanceWashValue" = "Krytí %1$@ %%";
 "settingsAutomationAddTime" = "Přidat čas";
 "settingsAutomationBack" = "Zpět";
-"settingsAutomationBroughtNote" = "Dodává ji postup Heartbeat. Chcete-li ji změnit nebo odebrat, vypněte tento postup v Nastavení, Postupy.";
+"settingsAutomationBroughtNote" = "Dodává ji postup %1$@. Chcete-li ji změnit nebo odebrat, vypněte tento postup v Nastavení, Postupy.";
 "settingsAutomationCancelCleared" = "Konverzace vašeho prvního důstojníka byla vymazána dřív, než si to přečetl.";
 "settingsAutomationCancelEdited" = "Odvoláno dřív, než si to váš první důstojník přečetl, protože se automatizace změnila.";
 "settingsAutomationCancelPaused" = "Odvoláno dřív, než si to váš první důstojník přečetl, protože byla automatizace pozastavena.";
 "settingsAutomationCard" = "Karta: %1$@";
 "settingsAutomationClockHere" = "Hodiny tohoto počítače";
 "settingsAutomationClockThere" = "Hodiny počítače %1$@";
+"settingsAutomationComesWith" = "Dodává ji postup %1$@";
 "settingsAutomationDateAndTime" = "Datum a čas";
 "settingsAutomationDelete" = "Smazat";
 "settingsAutomationDeleteForGood" = "Trvale smazat";
@@ -5096,6 +5097,7 @@
 "settingsAutomationSunday" = "Neděle";
 "settingsAutomationThu" = "Čt";
 "settingsAutomationThursday" = "Čtvrtek";
+"settingsAutomationTiedNote" = "Dodává ji postup %1$@. Zmizí, když se tento postup vypne.";
 "settingsAutomationTimeOfDay" = "Čas";
 "settingsAutomationTimeTwice" = "Každý čas zadejte jen jednou.";
 "settingsAutomationTimeZone" = "Časové pásmo";

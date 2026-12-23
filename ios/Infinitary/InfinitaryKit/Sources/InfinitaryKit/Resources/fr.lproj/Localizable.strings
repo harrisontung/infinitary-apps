@@ -4943,13 +4943,14 @@
 "settingsAppearanceWashValue" = "%1$@ %% d’opacité";
 "settingsAutomationAddTime" = "Ajouter une heure";
 "settingsAutomationBack" = "Retour";
-"settingsAutomationBroughtNote" = "Fournie par la procédure Heartbeat. Pour la modifier ou la retirer, désactivez la procédure dans Réglages, Procédures.";
+"settingsAutomationBroughtNote" = "Fournie par la procédure %1$@. Pour la modifier ou la retirer, désactivez la procédure dans Réglages, Procédures.";
 "settingsAutomationCancelCleared" = "La conversation de votre second a été effacée avant qu’il ne lise ceci.";
 "settingsAutomationCancelEdited" = "Retirée avant que votre second ne la lise, car l’automatisation a été modifiée.";
 "settingsAutomationCancelPaused" = "Retirée avant que votre second ne la lise, car l’automatisation a été mise en pause.";
 "settingsAutomationCard" = "Carte : %1$@";
 "settingsAutomationClockHere" = "L’horloge de cet ordinateur";
 "settingsAutomationClockThere" = "L’horloge de %1$@";
+"settingsAutomationComesWith" = "Fournie par %1$@";
 "settingsAutomationDateAndTime" = "Date et heure";
 "settingsAutomationDelete" = "Supprimer";
 "settingsAutomationDeleteForGood" = "Supprimer définitivement";
@@ -5096,6 +5097,7 @@
 "settingsAutomationSunday" = "Dimanche";
 "settingsAutomationThu" = "Jeu";
 "settingsAutomationThursday" = "Jeudi";
+"settingsAutomationTiedNote" = "Fournie par la procédure %1$@. Elle est retirée quand la procédure est désactivée.";
 "settingsAutomationTimeOfDay" = "Heure de la journée";
 "settingsAutomationTimeTwice" = "Indiquez chaque heure une seule fois.";
 "settingsAutomationTimeZone" = "Fuseau horaire";

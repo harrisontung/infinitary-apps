@@ -4943,13 +4943,14 @@
 "settingsAppearanceWashValue" = "%1$@%% 不透明度";
 "settingsAutomationAddTime" = "添加时间";
 "settingsAutomationBack" = "返回";
-"settingsAutomationBroughtNote" = "随 Heartbeat 操作手册提供。要更改或移除它，请在设置的操作手册中关闭该手册。";
+"settingsAutomationBroughtNote" = "随 %1$@ 操作手册提供。要更改或移除它，请在设置的操作手册中关闭该手册。";
 "settingsAutomationCancelCleared" = "你的大副读到这条之前，它的对话已被清空。";
 "settingsAutomationCancelEdited" = "在你的大副读到之前已收回，因为这项自动化被更改了。";
 "settingsAutomationCancelPaused" = "在你的大副读到之前已收回，因为这项自动化被暂停了。";
 "settingsAutomationCard" = "卡片：%1$@";
 "settingsAutomationClockHere" = "这台电脑的时钟";
 "settingsAutomationClockThere" = "%1$@ 上的时钟";
+"settingsAutomationComesWith" = "随 %1$@ 提供";
 "settingsAutomationDateAndTime" = "日期和时间";
 "settingsAutomationDelete" = "删除";
 "settingsAutomationDeleteForGood" = "永久删除";
@@ -5096,6 +5097,7 @@
 "settingsAutomationSunday" = "星期日";
 "settingsAutomationThu" = "周四";
 "settingsAutomationThursday" = "星期四";
+"settingsAutomationTiedNote" = "随 %1$@ 操作手册提供。关闭该手册时会一并移除。";
 "settingsAutomationTimeOfDay" = "时间";
 "settingsAutomationTimeTwice" = "每个时间只能填写一次。";
 "settingsAutomationTimeZone" = "时区";

@@ -187,11 +187,18 @@ export const automationRuleSchema = z.strictObject({
    */
   failing: z.strictObject({ since: z.number(), reason: z.string() }).optional(),
   /**
-   * The runbook wake that brought the rule (docs/automation.md, "The
-   * heartbeat"): it comes and goes with that runbook's switch, and nobody
-   * edits or deletes it; Pause and Resume still work.
+   * Set on the Heartbeat runbook's rule alone, for a side older than the
+   * `automation-rule-runbook` change, which reads `runbook` in its place.
    */
   brought: z.literal("heartbeat").optional(),
+  /**
+   * The runbook the rule comes with (docs/automation.md, "Rules a runbook
+   * brings"), by the id it serves under and its name: it goes when that
+   * runbook stops serving. `brought`: the runbook's folder brings it, so
+   * nobody edits or deletes it; Pause and Resume still work. Otherwise the
+   * first mate tied a rule it made to the runbook.
+   */
+  runbook: z.strictObject({ id: z.string(), name: z.string(), brought: z.boolean() }).optional(),
   /**
    * The project file that declares the rule (docs/project-files.md): its
    * repository by id and name, the rule's two files, and the default-branch

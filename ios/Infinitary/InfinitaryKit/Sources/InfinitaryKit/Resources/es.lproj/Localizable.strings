@@ -4943,13 +4943,14 @@
 "settingsAppearanceWashValue" = "%1$@ %% de opacidad";
 "settingsAutomationAddTime" = "Añadir una hora";
 "settingsAutomationBack" = "Atrás";
-"settingsAutomationBroughtNote" = "Viene con el manual Heartbeat. Para cambiarla o quitarla, desactiva el manual en Configuración, Manuales.";
+"settingsAutomationBroughtNote" = "Viene con el manual %1$@. Para cambiarla o quitarla, desactiva el manual en Configuración, Manuales.";
 "settingsAutomationCancelCleared" = "La conversación de tu primer oficial se borró antes de que la leyera.";
 "settingsAutomationCancelEdited" = "Se retiró antes de que tu primer oficial la leyera, porque se cambió la automatización.";
 "settingsAutomationCancelPaused" = "Se retiró antes de que tu primer oficial la leyera, porque se pausó la automatización.";
 "settingsAutomationCard" = "Tarjeta: %1$@";
 "settingsAutomationClockHere" = "El reloj de esta computadora";
 "settingsAutomationClockThere" = "El reloj de %1$@";
+"settingsAutomationComesWith" = "Viene con %1$@";
 "settingsAutomationDateAndTime" = "Fecha y hora";
 "settingsAutomationDelete" = "Eliminar";
 "settingsAutomationDeleteForGood" = "Eliminar para siempre";
@@ -5096,6 +5097,7 @@
 "settingsAutomationSunday" = "Domingo";
 "settingsAutomationThu" = "Jue";
 "settingsAutomationThursday" = "Jueves";
+"settingsAutomationTiedNote" = "Viene con el manual %1$@. Se quita al desactivar el manual.";
 "settingsAutomationTimeOfDay" = "Hora del día";
 "settingsAutomationTimeTwice" = "Indica cada hora solo una vez.";
 "settingsAutomationTimeZone" = "Zona horaria";

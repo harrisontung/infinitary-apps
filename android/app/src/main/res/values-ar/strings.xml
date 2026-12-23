@@ -6626,13 +6626,14 @@
     <string name="settingsAppearanceWashValue">عتامة %1$s%%</string>
     <string name="settingsAutomationAddTime">إضافة وقت</string>
     <string name="settingsAutomationBack">رجوع</string>
-    <string name="settingsAutomationBroughtNote">يأتي مع دليل التشغيل Heartbeat. لتغييره أو إزالته، أوقف دليل التشغيل من الإعدادات، أدلة التشغيل.</string>
+    <string name="settingsAutomationBroughtNote">يأتي مع دليل التشغيل %1$s. لتغييره أو إزالته، أوقف دليل التشغيل من الإعدادات، أدلة التشغيل.</string>
     <string name="settingsAutomationCancelCleared">مُسحت محادثة نائب القبطان قبل أن يقرأ هذه.</string>
     <string name="settingsAutomationCancelEdited">سُحبت قبل أن يقرأها نائب القبطان، لأن الأتمتة تغيّرت.</string>
     <string name="settingsAutomationCancelPaused">سُحبت قبل أن يقرأها نائب القبطان، لأن الأتمتة أُوقفت مؤقتًا.</string>
     <string name="settingsAutomationCard">بطاقة: %1$s</string>
     <string name="settingsAutomationClockHere">ساعة هذا الحاسوب</string>
     <string name="settingsAutomationClockThere">ساعة %1$s</string>
+    <string name="settingsAutomationComesWith">يأتي مع %1$s</string>
     <string name="settingsAutomationDateAndTime">التاريخ والوقت</string>
     <string name="settingsAutomationDelete">حذف</string>
     <string name="settingsAutomationDeleteForGood">حذف نهائي</string>
@@ -6803,6 +6804,7 @@
     <string name="settingsAutomationSunday">الأحد</string>
     <string name="settingsAutomationThu">خميس</string>
     <string name="settingsAutomationThursday">الخميس</string>
+    <string name="settingsAutomationTiedNote">يأتي مع دليل التشغيل %1$s. يُزال عند إيقاف دليل التشغيل.</string>
     <string name="settingsAutomationTimeOfDay">الوقت من اليوم</string>
     <string name="settingsAutomationTimeTwice">اذكر كل وقت مرة واحدة فقط.</string>
     <string name="settingsAutomationTimeZone">المنطقة الزمنية</string>

@@ -5576,13 +5576,14 @@
     <string name="settingsAppearanceWashValue">%1$s%% 不透明度</string>
     <string name="settingsAutomationAddTime">添加时间</string>
     <string name="settingsAutomationBack">返回</string>
-    <string name="settingsAutomationBroughtNote">随 Heartbeat 操作手册提供。要更改或移除它，请在设置的操作手册中关闭该手册。</string>
+    <string name="settingsAutomationBroughtNote">随 %1$s 操作手册提供。要更改或移除它，请在设置的操作手册中关闭该手册。</string>
     <string name="settingsAutomationCancelCleared">你的大副读到这条之前，它的对话已被清空。</string>
     <string name="settingsAutomationCancelEdited">在你的大副读到之前已收回，因为这项自动化被更改了。</string>
     <string name="settingsAutomationCancelPaused">在你的大副读到之前已收回，因为这项自动化被暂停了。</string>
     <string name="settingsAutomationCard">卡片：%1$s</string>
     <string name="settingsAutomationClockHere">这台电脑的时钟</string>
     <string name="settingsAutomationClockThere">%1$s 上的时钟</string>
+    <string name="settingsAutomationComesWith">随 %1$s 提供</string>
     <string name="settingsAutomationDateAndTime">日期和时间</string>
     <string name="settingsAutomationDelete">删除</string>
     <string name="settingsAutomationDeleteForGood">永久删除</string>
@@ -5738,6 +5739,7 @@
     <string name="settingsAutomationSunday">星期日</string>
     <string name="settingsAutomationThu">周四</string>
     <string name="settingsAutomationThursday">星期四</string>
+    <string name="settingsAutomationTiedNote">随 %1$s 操作手册提供。关闭该手册时会一并移除。</string>
     <string name="settingsAutomationTimeOfDay">时间</string>
     <string name="settingsAutomationTimeTwice">每个时间只能填写一次。</string>
     <string name="settingsAutomationTimeZone">时区</string>

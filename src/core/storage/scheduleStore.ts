@@ -5,7 +5,6 @@ import {
   automationEventFilterSchema,
   automationStandingStartsSchema,
 } from "@shared/automation";
-import { HEARTBEAT_RULE_ID } from "@shared/heartbeat";
 import type { AppDatabase } from "./db";
 import { indexedBy } from "./indexReadiness";
 import { prepared } from "./statements";
@@ -68,12 +67,14 @@ export type ScheduleRecord = {
    */
   task?: string;
   /**
-   * The runbook wake that brought this rule (docs/automation.md, "The
-   * heartbeat"): the host keeps it while a runbook that is on names the wake
-   * and removes it once none does, and nobody edits or deletes it. Read from
-   * its reserved id (`HEARTBEAT_RULE_ID`), never saved in a column.
+   * The runbook this rule comes with (docs/automation.md, "Rules a runbook
+   * brings"), by the id it serves under: the built-in a copy replaces, or
+   * the runbook itself. With `key`, the runbook's folder brings it as that
+   * rule file, and nobody edits or deletes it; without, the first mate tied
+   * a rule it made to the runbook. Either way the Scheduler keeps it only
+   * while that runbook serves.
    */
-  brought?: "heartbeat";
+  runbook?: { id: string; key?: string };
   /**
    * Its standing answers to offers to start work (docs/automation.md,
    * "Standing answers to offers to start work"); absent when it has none.
@@ -198,6 +199,8 @@ type Row = {
   source_repo: string | null;
   source_key: string | null;
   source_commit: string | null;
+  runbook_id?: string | null;
+  runbook_key?: string | null;
 };
 
 type RunRow = {
@@ -353,7 +356,9 @@ function fromRow(row: Row): ScheduleRecord {
     ...(row.card_id !== null ? { card: row.card_id } : {}),
     ...(row.task_id !== null ? { task: row.task_id } : {}),
     ...standingStartsOf(row.standing_starts),
-    ...(row.id === HEARTBEAT_RULE_ID ? { brought: "heartbeat" as const } : {}),
+    ...(row.runbook_id
+      ? { runbook: { id: row.runbook_id, ...(row.runbook_key ? { key: row.runbook_key } : {}) } }
+      : {}),
     ...(row.source_repo && row.source_key && row.source_commit
       ? { source: { repoId: row.source_repo, key: row.source_key, commit: row.source_commit } }
       : {}),
@@ -395,6 +400,26 @@ function sourceColumns(record: ScheduleRecord): {
   };
 }
 
+/**
+ * A runbook rule's columns, as `sourceColumns` gives a file rule's: none on
+ * any other rule, so its statements stay those an older schema takes. A
+ * rule's runbook never changes, so only `insert` writes them.
+ */
+function runbookColumns(record: ScheduleRecord): {
+  names: string;
+  marks: string;
+  values: (string | null)[];
+} {
+  const runbook = record.runbook;
+  if (!runbook) return { names: "", marks: "", values: [] };
+  return {
+    // i18n-exempt: SQL, never shown to a person
+    names: ", runbook_id, runbook_key",
+    marks: ", ?, ?",
+    values: [runbook.id, runbook.key ?? null],
+  };
+}
+
 function standingStartsColumn(record: ScheduleRecord): string | null {
   const answers = record.standingStarts;
   return answers && Object.keys(answers).length > 0 ? JSON.stringify(answers) : null;
@@ -405,10 +430,11 @@ export class ScheduleStore {
 
   insert(record: ScheduleRecord): void {
     const source = sourceColumns(record);
+    const runbook = runbookColumns(record);
     this.db
       .prepare(
-        `INSERT INTO schedules (id, spec_kind, interval_minutes, hour, minute, at, days, time_zone, event_integration, event_name, event_filter, event_waits_for, also_at, prompt, next_fire, created_at, captain_requested, name, state, revision, project_id, event_cursor, event_connection, card_id, task_id, standing_starts${source.names})
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${source.marks})`,
+        `INSERT INTO schedules (id, spec_kind, interval_minutes, hour, minute, at, days, time_zone, event_integration, event_name, event_filter, event_waits_for, also_at, prompt, next_fire, created_at, captain_requested, name, state, revision, project_id, event_cursor, event_connection, card_id, task_id, standing_starts${source.names}${runbook.names})
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${source.marks}${runbook.marks})`,
       )
       .run(
         record.id,
@@ -427,6 +453,7 @@ export class ScheduleStore {
         record.task ?? null,
         standingStartsColumn(record),
         ...source.values,
+        ...runbook.values,
       );
   }
 
@@ -712,9 +739,16 @@ export class ScheduleStore {
     return new Set(rows.flatMap((row) => (itemsOf(row.events) ?? []).map((item) => item.id)));
   }
 
-  /** A rule's settled runs past the 30-day rule or the count cap, removed. */
-  trimRuns(scheduleId: string, now: number): void {
-    this.trim(scheduleId, now);
+  /**
+   * The settled runs past the 30-day rule of every rule removed with its runs
+   * kept (`removeKeepingRuns`), as a runbook's rules leave when it stops serving.
+   */
+  trimRemovedRuns(now: number): void {
+    prepared(
+      this.db,
+      // i18n-exempt: SQL, never shown to a person
+      "DELETE FROM schedule_runs WHERE COALESCE(delivery, '') != 'waiting' AND fired_at < ? AND schedule_id NOT IN (SELECT id FROM schedules)",
+    ).run(now - RUN_RETENTION_MS);
   }
 
   private trim(scheduleId: string, now: number): void {
@@ -765,8 +799,9 @@ export class ScheduleStore {
 
   /**
    * Remove a rule but keep its runs and their history, which the 30-day
-   * rule trims (`trimRuns`): a brought rule leaves this way when its runbook
-   * goes off, and finds its history again under the same id if it comes back.
+   * rule trims (`trimRemovedRuns`): a runbook's rule leaves this way when its
+   * runbook stops serving, and a brought one finds its history again under
+   * the same id if the runbook comes back.
    */
   removeKeepingRuns(id: string): void {
     this.db.transaction(() => {

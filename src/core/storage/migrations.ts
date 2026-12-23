@@ -40,6 +40,7 @@ import { guardReaderOffers } from "./readerOffersMigration";
 import { moveReleaseWaitsToTags } from "./releaseWaitMigration";
 import { retireKeepOpen } from "./retireKeepOpen";
 import { addReviewGateColumn } from "./reviewGateMigration";
+import { addRunbookRuleColumns } from "./runbookRuleMigration";
 import {
   addHousekeepingIndexes,
   addPluginKind,
@@ -1761,4 +1762,6 @@ export const MIGRATIONS: readonly Migration[] = [
   // older version reads past it. Dropping the column reverses it.
   (db) => addColumn(db, "repos", "forge_account", "TEXT"),
   MERGE_RECEIPTS,
+  // The runbook a rule comes with; its own comment says what and how to undo it.
+  addRunbookRuleColumns,
 ];

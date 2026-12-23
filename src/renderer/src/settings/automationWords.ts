@@ -398,6 +398,17 @@ export const AUTOMATION_SHEET_WORDS = {
   },
 } as const;
 
+/**
+ * What a rule a runbook comes with says (docs/automation.md, "Rules a runbook
+ * brings"): a brought one, that the runbook owns it; a tied one, that it
+ * goes when the runbook is turned off.
+ */
+export function automationRunbookNote(runbook: NonNullable<AutomationRule["runbook"]>): string {
+  return runbook.brought
+    ? m.settingsAutomationBroughtNote({ runbook: runbook.name })
+    : m.settingsAutomationTiedNote({ runbook: runbook.name });
+}
+
 /** A stopped event rule's note: why, then what saving it does, which only a lost connection's save changes. */
 export function automationStoppedNote(rule: Pick<AutomationRule, "stopped" | "stoppedBy">): string {
   return rule.stoppedBy === "use-on"

@@ -19,12 +19,13 @@ export type ScheduleDelegate = {
   /**
    * `project` is a project key (backlog, or tasks with projects); unknown is refused.
    * A draft waits for the captain to turn it on, and so does a recurring
-   * schedule made outside a captain's turn.
+   * schedule made outside a captain's turn. `runbook` ties the rule to an on
+   * runbook, by id or name, which removes it when it stops serving.
    */
   create(
     spec: ScheduleSpec,
     prompt: string,
-    extra: { name?: string; project?: string; draft?: boolean },
+    extra: { name?: string; project?: string; draft?: boolean; runbook?: string },
   ): ScheduleRecord;
   /** Settings → Automation's Delete, by the catalog's automation-delete. */
   cancel(id: string): Promise<boolean>;
@@ -58,6 +59,12 @@ export function createScheduleTools(delegate: ScheduleDelegate) {
       name: Type.Optional(Type.String()),
       project: Type.Optional(Type.String({ description: "Project key" })),
       draft: Type.Optional(Type.Boolean()),
+      runbook: Type.Optional(
+        Type.String({
+          description:
+            "Id of the on runbook whose guide asked for this rule; the rule goes when that runbook is turned off.",
+        }),
+      ),
     }),
     run: async (params) => {
       const spec = specFrom(params);
@@ -65,6 +72,7 @@ export function createScheduleTools(delegate: ScheduleDelegate) {
         ...(params.name ? { name: params.name } : {}),
         ...(params.project ? { project: params.project } : {}),
         ...(params.draft ? { draft: true } : {}),
+        ...(params.runbook ? { runbook: params.runbook } : {}),
       });
       return {
         text:

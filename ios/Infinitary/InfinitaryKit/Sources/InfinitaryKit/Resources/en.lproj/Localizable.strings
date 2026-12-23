@@ -4943,13 +4943,14 @@
 "settingsAppearanceWashValue" = "%1$@%% opacity";
 "settingsAutomationAddTime" = "Add a time";
 "settingsAutomationBack" = "Back";
-"settingsAutomationBroughtNote" = "Comes with the Heartbeat runbook. To change or remove it, turn the runbook off in Settings, Runbooks.";
+"settingsAutomationBroughtNote" = "Comes with the %1$@ runbook. To change or remove it, turn the runbook off in Settings, Runbooks.";
 "settingsAutomationCancelCleared" = "Your first mate's conversation was cleared before it read this.";
 "settingsAutomationCancelEdited" = "Taken back before your first mate read it, because the automation was changed.";
 "settingsAutomationCancelPaused" = "Taken back before your first mate read it, because the automation was paused.";
 "settingsAutomationCard" = "Card: %1$@";
 "settingsAutomationClockHere" = "This computer's clock";
 "settingsAutomationClockThere" = "The clock on %1$@";
+"settingsAutomationComesWith" = "Comes with %1$@";
 "settingsAutomationDateAndTime" = "Date and time";
 "settingsAutomationDelete" = "Delete";
 "settingsAutomationDeleteForGood" = "Delete for good";
@@ -5096,6 +5097,7 @@
 "settingsAutomationSunday" = "Sunday";
 "settingsAutomationThu" = "Thu";
 "settingsAutomationThursday" = "Thursday";
+"settingsAutomationTiedNote" = "Comes with the %1$@ runbook. It goes when the runbook is turned off.";
 "settingsAutomationTimeOfDay" = "Time of day";
 "settingsAutomationTimeTwice" = "Give each time only once.";
 "settingsAutomationTimeZone" = "Time zone";

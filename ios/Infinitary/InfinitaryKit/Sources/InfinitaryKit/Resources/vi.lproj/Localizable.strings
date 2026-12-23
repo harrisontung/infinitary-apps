@@ -4943,13 +4943,14 @@
 "settingsAppearanceWashValue" = "Độ mờ %1$@%%";
 "settingsAutomationAddTime" = "Thêm giờ";
 "settingsAutomationBack" = "Quay lại";
-"settingsAutomationBroughtNote" = "Đi kèm với quy trình Heartbeat. Để thay đổi hoặc gỡ bỏ, hãy tắt quy trình này trong Cài đặt, Quy trình.";
+"settingsAutomationBroughtNote" = "Đi kèm với quy trình %1$@. Để thay đổi hoặc gỡ bỏ, hãy tắt quy trình này trong Cài đặt, Quy trình.";
 "settingsAutomationCancelCleared" = "Cuộc trò chuyện của thuyền phó đã bị xóa trước khi thuyền phó kịp đọc yêu cầu này.";
 "settingsAutomationCancelEdited" = "Đã thu hồi trước khi thuyền phó đọc, vì tự động hóa đã được thay đổi.";
 "settingsAutomationCancelPaused" = "Đã thu hồi trước khi thuyền phó đọc, vì tự động hóa đã bị tạm dừng.";
 "settingsAutomationCard" = "Thẻ: %1$@";
 "settingsAutomationClockHere" = "Đồng hồ của máy tính này";
 "settingsAutomationClockThere" = "Đồng hồ trên %1$@";
+"settingsAutomationComesWith" = "Đi kèm %1$@";
 "settingsAutomationDateAndTime" = "Ngày và giờ";
 "settingsAutomationDelete" = "Xóa";
 "settingsAutomationDeleteForGood" = "Xóa vĩnh viễn";
@@ -5096,6 +5097,7 @@
 "settingsAutomationSunday" = "Chủ Nhật";
 "settingsAutomationThu" = "Th 5";
 "settingsAutomationThursday" = "Thứ Năm";
+"settingsAutomationTiedNote" = "Đi kèm với quy trình %1$@. Sẽ bị gỡ khi tắt quy trình.";
 "settingsAutomationTimeOfDay" = "Giờ trong ngày";
 "settingsAutomationTimeTwice" = "Chỉ nhập mỗi giờ một lần.";
 "settingsAutomationTimeZone" = "Múi giờ";

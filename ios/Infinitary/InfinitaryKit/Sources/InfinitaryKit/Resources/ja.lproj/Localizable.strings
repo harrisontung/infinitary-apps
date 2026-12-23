@@ -4943,13 +4943,14 @@
 "settingsAppearanceWashValue" = "不透明度%1$@%%";
 "settingsAutomationAddTime" = "時刻を追加";
 "settingsAutomationBack" = "戻る";
-"settingsAutomationBroughtNote" = "ランブック「Heartbeat」に付属しています。変更や削除をするには、設定のランブックでこのランブックをオフにしてください。";
+"settingsAutomationBroughtNote" = "ランブック「%1$@」に付属しています。変更や削除をするには、設定のランブックでこのランブックをオフにしてください。";
 "settingsAutomationCancelCleared" = "一等航海士がこれを読む前に、会話が消去されました。";
 "settingsAutomationCancelEdited" = "自動化が変更されたため、一等航海士が読む前に取り消されました。";
 "settingsAutomationCancelPaused" = "自動化が一時停止されたため、一等航海士が読む前に取り消されました。";
 "settingsAutomationCard" = "カード：%1$@";
 "settingsAutomationClockHere" = "このコンピューターの時計";
 "settingsAutomationClockThere" = "%1$@ の時計";
+"settingsAutomationComesWith" = "「%1$@」に付属";
 "settingsAutomationDateAndTime" = "日付と時刻";
 "settingsAutomationDelete" = "削除";
 "settingsAutomationDeleteForGood" = "完全に削除";
@@ -5096,6 +5097,7 @@
 "settingsAutomationSunday" = "日曜日";
 "settingsAutomationThu" = "木";
 "settingsAutomationThursday" = "木曜日";
+"settingsAutomationTiedNote" = "ランブック「%1$@」に付属しています。ランブックをオフにすると削除されます。";
 "settingsAutomationTimeOfDay" = "時刻";
 "settingsAutomationTimeTwice" = "同じ時刻は一度だけ指定してください。";
 "settingsAutomationTimeZone" = "タイムゾーン";

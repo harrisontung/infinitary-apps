@@ -5786,13 +5786,14 @@
     <string name="settingsAppearanceWashValue">%1$s %% Deckkraft</string>
     <string name="settingsAutomationAddTime">Uhrzeit hinzufügen</string>
     <string name="settingsAutomationBack">Zurück</string>
-    <string name="settingsAutomationBroughtNote">Gehört zum Leitfaden Heartbeat. Um sie zu ändern oder zu entfernen, schalte den Leitfaden unter Einstellungen, Leitfäden aus.</string>
+    <string name="settingsAutomationBroughtNote">Gehört zum Leitfaden %1$s. Um sie zu ändern oder zu entfernen, schalte den Leitfaden unter Einstellungen, Leitfäden aus.</string>
     <string name="settingsAutomationCancelCleared">Die Unterhaltung deines ersten Offiziers wurde geleert, bevor er dies gelesen hat.</string>
     <string name="settingsAutomationCancelEdited">Zurückgenommen, bevor dein erster Offizier es gelesen hat, weil die Automatisierung geändert wurde.</string>
     <string name="settingsAutomationCancelPaused">Zurückgenommen, bevor dein erster Offizier es gelesen hat, weil die Automatisierung pausiert wurde.</string>
     <string name="settingsAutomationCard">Karte: %1$s</string>
     <string name="settingsAutomationClockHere">Die Uhr dieses Computers</string>
     <string name="settingsAutomationClockThere">Die Uhr auf %1$s</string>
+    <string name="settingsAutomationComesWith">Gehört zu %1$s</string>
     <string name="settingsAutomationDateAndTime">Datum und Uhrzeit</string>
     <string name="settingsAutomationDelete">Löschen</string>
     <string name="settingsAutomationDeleteForGood">Endgültig löschen</string>
@@ -5951,6 +5952,7 @@
     <string name="settingsAutomationSunday">Sonntag</string>
     <string name="settingsAutomationThu">Do</string>
     <string name="settingsAutomationThursday">Donnerstag</string>
+    <string name="settingsAutomationTiedNote">Gehört zum Leitfaden %1$s. Sie wird entfernt, wenn der Leitfaden ausgeschaltet wird.</string>
     <string name="settingsAutomationTimeOfDay">Uhrzeit</string>
     <string name="settingsAutomationTimeTwice">Jede Uhrzeit nur einmal angeben.</string>
     <string name="settingsAutomationTimeZone">Zeitzone</string>

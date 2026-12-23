@@ -5576,13 +5576,14 @@
     <string name="settingsAppearanceWashValue">불투명도 %1$s%%</string>
     <string name="settingsAutomationAddTime">시간 추가</string>
     <string name="settingsAutomationBack">뒤로</string>
-    <string name="settingsAutomationBroughtNote">Heartbeat 런북과 함께 제공됩니다. 바꾸거나 없애려면 설정의 런북에서 이 런북을 끄세요.</string>
+    <string name="settingsAutomationBroughtNote">%1$s 런북과 함께 제공됩니다. 바꾸거나 없애려면 설정의 런북에서 이 런북을 끄세요.</string>
     <string name="settingsAutomationCancelCleared">일등항해사가 이것을 읽기 전에 일등항해사의 대화가 지워졌어요.</string>
     <string name="settingsAutomationCancelEdited">자동화가 바뀌어서 일등항해사가 읽기 전에 거둬들였어요.</string>
     <string name="settingsAutomationCancelPaused">자동화가 일시 정지되어서 일등항해사가 읽기 전에 거둬들였어요.</string>
     <string name="settingsAutomationCard">카드: %1$s</string>
     <string name="settingsAutomationClockHere">이 컴퓨터의 시계</string>
     <string name="settingsAutomationClockThere">%1$s의 시계</string>
+    <string name="settingsAutomationComesWith">%1$s 런북과 함께 제공</string>
     <string name="settingsAutomationDateAndTime">날짜와 시간</string>
     <string name="settingsAutomationDelete">삭제</string>
     <string name="settingsAutomationDeleteForGood">영구 삭제</string>
@@ -5738,6 +5739,7 @@
     <string name="settingsAutomationSunday">일요일</string>
     <string name="settingsAutomationThu">목</string>
     <string name="settingsAutomationThursday">목요일</string>
+    <string name="settingsAutomationTiedNote">%1$s 런북과 함께 제공됩니다. 런북을 끄면 함께 없어집니다.</string>
     <string name="settingsAutomationTimeOfDay">하루 중 시간</string>
     <string name="settingsAutomationTimeTwice">같은 시간은 한 번만 넣어 주세요.</string>
     <string name="settingsAutomationTimeZone">시간대</string>

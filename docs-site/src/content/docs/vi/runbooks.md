@@ -11,11 +11,11 @@ source:
   "#read-a-runbook":
     "24bd42779c54ae45"
   "#make-your-own":
-    "e8f69a71c316a9d6"
+    "402f28dff2721f4f"
   "#make-a-built-in-runbook-yours":
     "33383ed4e56637b8"
   "#add-a-runbook-someone-shared":
-    "6959af2be494a9d1"
+    "24de0545b998b9a5"
   "#a-runbook-from-a-project":
     "ce40ee6e52aa7420"
   "#from-another-computer":
@@ -127,6 +127,10 @@ Quy trình đó được liệt kê dưới **Của bạn** và bật ngay, tr�
 **Mở thư mục** mở **Thư mục quy trình của bạn** trên máy tính của bạn.
 Một thay đổi đối với một quy trình ở đó đến với thuyền phó và thủy thủ đoàn theo cùng cách như một công tắc.
 
+Một quy trình của riêng bạn có thể mang theo các tự động hóa, chẳng hạn “Tạo một quy trình xem lại tuần của tôi vào mỗi sáng thứ Hai.”
+Trong khi quy trình đang bật, mỗi tự động hóa được liệt kê trong Cài đặt → **Tự động hóa** là đi kèm với quy trình, và bạn có thể tạm dừng nó ở đó.
+Tắt quy trình sẽ gỡ bỏ chúng, và bật lại sẽ mang chúng trở lại cùng lịch sử của chúng.
+
 Một quy trình cũng có thể thêm mục riêng của nó vào thẻ gộp.
 Nó giữ một lược đồ cho những gì thủy thủ cung cấp, và mỗi thứ một mẫu cho thẻ và cho pull request, trong thư mục riêng của nó.
 Hãy nhờ thuyền phó tạo một quy trình như vậy, chẳng hạn “Tạo một quy trình thêm mục Trình đọc màn hình vào thẻ gộp, liệt kê từng trang được đọc thành tiếng.”
@@ -164,6 +168,8 @@ Một bản cập nhật cho quy trình đã thêm sẽ hỏi lại bạn trên 
 
 Để gỡ bỏ một quy trình đã thêm, hãy nhờ thuyền phó gỡ nó theo tên.
 Một quy trình tích hợp sẵn mà nó đã tắt vẫn tắt cho đến khi bạn bật lại.
+
+Chỉ một quy trình tích hợp sẵn hoặc một quy trình của riêng bạn mới mang theo tự động hóa, nên một quy trình đã thêm hoặc quy trình từ một dự án có chứa chúng sẽ hiện lý do, không có công tắc, và không hướng dẫn ai.
 
 Một quy trình trong **Của bạn** mà Infinitary không đọc được sẽ hiện lý do, không có công tắc, và không hướng dẫn ai cho đến khi được sửa.
 

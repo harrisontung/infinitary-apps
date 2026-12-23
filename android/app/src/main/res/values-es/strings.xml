@@ -5996,13 +5996,14 @@
     <string name="settingsAppearanceWashValue">%1$s %% de opacidad</string>
     <string name="settingsAutomationAddTime">Añadir una hora</string>
     <string name="settingsAutomationBack">Atrás</string>
-    <string name="settingsAutomationBroughtNote">Viene con el manual Heartbeat. Para cambiarla o quitarla, desactiva el manual en Configuración, Manuales.</string>
+    <string name="settingsAutomationBroughtNote">Viene con el manual %1$s. Para cambiarla o quitarla, desactiva el manual en Configuración, Manuales.</string>
     <string name="settingsAutomationCancelCleared">La conversación de tu primer oficial se borró antes de que la leyera.</string>
     <string name="settingsAutomationCancelEdited">Se retiró antes de que tu primer oficial la leyera, porque se cambió la automatización.</string>
     <string name="settingsAutomationCancelPaused">Se retiró antes de que tu primer oficial la leyera, porque se pausó la automatización.</string>
     <string name="settingsAutomationCard">Tarjeta: %1$s</string>
     <string name="settingsAutomationClockHere">El reloj de esta computadora</string>
     <string name="settingsAutomationClockThere">El reloj de %1$s</string>
+    <string name="settingsAutomationComesWith">Viene con %1$s</string>
     <string name="settingsAutomationDateAndTime">Fecha y hora</string>
     <string name="settingsAutomationDelete">Eliminar</string>
     <string name="settingsAutomationDeleteForGood">Eliminar para siempre</string>
@@ -6164,6 +6165,7 @@
     <string name="settingsAutomationSunday">Domingo</string>
     <string name="settingsAutomationThu">Jue</string>
     <string name="settingsAutomationThursday">Jueves</string>
+    <string name="settingsAutomationTiedNote">Viene con el manual %1$s. Se quita al desactivar el manual.</string>
     <string name="settingsAutomationTimeOfDay">Hora del día</string>
     <string name="settingsAutomationTimeTwice">Indica cada hora solo una vez.</string>
     <string name="settingsAutomationTimeZone">Zona horaria</string>

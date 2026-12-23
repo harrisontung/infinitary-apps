@@ -56,7 +56,7 @@ A rule `schedule_prompt` makes, and a one-time rule leaving once it ran, say the
   A rule saved before them, or with none, runs once a day as it always did; its saved row keeps them as `HH:MM` in `schedules.also_at`.
   Settings, on the computer and in the phone's Settings script, says a schedule in the person's language from catalog messages (`automationWhenWords` in `src/shared/automationWords.ts`, `automationWhen…` and `automationDays…`); an event rule's sentence, such as "When a message arrives in Gmail", is the core's English `when`, which the first mate reads too.
 - `card` names a card the rule shows again instead of a prompt ("A rule that shows a card").
-- `brought` marks the rule a runbook's wake brings ("The heartbeat"): read from its reserved id, never saved in a column.
+- `runbook` names the runbook a rule comes with ("Rules a runbook brings"), saved in `schedules.runbook_id` and `runbook_key`: with a key the runbook's rule file brought it, without one the first mate tied a rule it made to that runbook.
 
 ## A rule that shows a card
 
@@ -91,14 +91,30 @@ When it runs, its run lifts the part's gate and runs the gate sweep instead of e
 A rule deleted here or cancelled with `cancel_schedule` while its part still waits tells the first mate once, naming the event it watched, through `Scheduler`'s `removed` hook (`HoldRules.ruleGone`), since nothing else would start the part.
 One an older build let go is found at the next start, once Automation is bound and the first mate's wakes are attached, and the wake names the event the part's plan declared.
 
+## Rules a runbook brings
+
+A built-in or personal runbook may hold a `rules` folder of `<key>.json` and `<key>.md` pairs in the project rule file's shape ("A rule from the project file"; `runbookRuleFileSchema` in `src/shared/runbookRules.ts`), whose `when` may also be `once` with no `at`, meaning as soon as the rule is brought.
+While the runbook serves, the host keeps each of its rules: `Scheduler.keepRunbookRules` runs at start, on every runbook switch, personal folder change or policy change, and on each tick.
+
+- A brought rule's id is the runbook's lineage, its own id or the built-in a personal copy replaces, then `/` and the key, or the lineage alone when the key equals it (`runbookRuleId`), so a copy keeps the built-in's rule, history and notes.
+  It is turned on and stamped as the captain's when brought, since turning the runbook on is their click; a rule already there keeps its state, so a paused one stays paused, and an edited rule file saves a new revision.
+- When the runbook stops serving, by its switch, a policy lock, an unreadable folder or a personal copy that drops the rule's files, the host takes back an unsent run and removes the rule, keeping its runs under the 30-day rule ("History and retention"), so the rule finds them again when it comes back.
+- A once rule with no `at` is due at the moment it is brought and runs at the next tick; it stays as Done while its runbook serves, since retiring it would bring it again, and runs again only after the runbook goes off and comes back.
+- Pause, Resume and Pause all act on it as on any rule; an edit or a delete, from Settings or the first mate, is refused naming the runbook and pointing to Settings, Runbooks (`broughtRuleRefusal`).
+  Its page shows no Setup, only History and Notes, under a note that it comes with that runbook.
+- A rule the host does not hold under that id, such as one the person made, is never taken over.
+- An added or project runbook that holds a `rules` folder reads as unreadable, saying only a built-in or one of the person's own runbooks brings automations (`RUNBOOK_RULES_REFUSAL`, `checkRunbookFiles`).
+- The first mate's `schedule_prompt` takes an optional `runbook`, the id or name of an on built-in or personal runbook whose guide asked for the rule, which ties the rule to it: the rule is the first mate's like any other, editable and deletable, and is removed with its runs kept when that runbook stops serving.
+  Naming a runbook that is not on is refused, listing those that are.
+  The list's row and the rule's page say it comes with that runbook.
+
 ## The heartbeat
 
-INF-6664 piece 2: while a runbook that is on names the `heartbeat` wake (the built-in Heartbeat runbook, off by default; `docs/runbooks.md`, "Built-ins"), the host keeps one rule that brings the first mate a beat, a scheduled turn with no news in it that carries a bounded handoff audit with standing details (`docs/report-sort.md`, "The standing list").
+INF-6664 piece 2: the built-in Heartbeat runbook (off by default; `docs/runbooks.md`, "Built-ins") brings one rule, `resources/runbooks/heartbeat/rules/heartbeat.md`, that gives the first mate a beat, a scheduled turn with no news in it that carries a bounded handoff audit with standing details (`docs/report-sort.md`, "The standing list").
 
-- `Scheduler.keepBrought` runs at start and on every runbook switch: on, it adds the rule under the reserved id `heartbeat` (`HEARTBEAT_RULE_ID`), named Heartbeat, every 55 minutes, turned on and stamped as the captain's, since turning the runbook on is their click; off, it takes back an unsent beat and removes the rule, keeping its runs under the 30-day rule ("History and retention"), so the rule finds them again if the runbook comes back.
-  A rule already there keeps its state, so a paused one stays paused.
-- Pause, Resume and Pause all act on it as on any rule; an edit or a delete, from Settings or the first mate, is refused with words that point to Settings, Runbooks (`BROUGHT_RULE_REFUSAL`).
-  Its page shows no Setup, only History and Notes, under a note that it comes with the Heartbeat runbook.
+- The rule comes and goes as any brought rule ("Rules a runbook brings"), under the id `heartbeat` (`HEARTBEAT_RULE_ID`), named Heartbeat, every 55 minutes; a saved heartbeat rule from an earlier build is marked as the Heartbeat runbook's by migration, keeping its runs and state.
+  A personal copy of Heartbeat from before its rule file, which still names the `heartbeat` wake, brings the built-in's rule.
+- A beat's prompt is the rule file's text, then the audit.
 - Once its 55 minutes passed, each tick asks `heartbeatDue` (`src/core/orchestrator/heartbeat.ts`), and a beat goes out only when one of two reasons holds, the captain's choice on the plan:
   - the handoff audit has changed or due work, and 55 minutes passed since the last beat;
   - or the first mate's seat is known to keep its prompt cache for an hour (the Claude seat; any other seat gets only the first kind), from 50 to under 58 minutes passed since its last request ended, as the usage ledger records it when the request ends, inside the cache's hour (the window and the cold share a waiting crewmate's quiet look reads too, `cacheHour.ts`; `docs/report-sort.md`, "The quiet look"; once the cache's hour has ended, after a sleep, a resume or a start with nothing run since, no quiet beat goes), and the heartbeat is not resting.
@@ -151,7 +167,7 @@ A rule or hold an earlier build saved on "Work ships in a release" (`tasks/task_
 Settings → Automation lists the rules on the left, with New automation at the list's foot, and shows the picked rule's page on the right in four parts, each holding its own actions (`AutomationTab.tsx` and its parts beside it).
 
 - **The header**: the rule's name as the title, then its state with its dot (Failing in red), its schedule, its next run and who set it up, and Pause or Resume, which acts at once.
-  One note under it says why a failing rule gets nothing new, that a stopped rule waits for its integration, that a rule comes with the Heartbeat runbook ("The heartbeat"), or that a draft never runs.
+  One note under it says why a failing rule gets nothing new, that a stopped rule waits for its integration, that a rule comes with a runbook ("Rules a runbook brings"), or that a draft never runs.
 - **Setup**: Name and Project in one row; one When group holding the kind, its time, the time zone, the weekdays, and an event with its filters and Only if, under one caption that says what is missing, else the next three runs, else how often the app looks; the prompt with one button per schedule detail; Preview, which opens what the rule will do in place; and a foot with Save, lit once something changed, and Discard changes, or a draft's Turn on… and Save draft, with Delete at the far end asking once as Delete for good.
 - **History** and **Notes**, each its own tab beside Setup, one Tab stop moved between with the arrow keys.
   Every tab stays drawn while another is shown, so unsaved edits survive a switch; a new automation, not saved yet, has Setup alone.
@@ -406,6 +422,7 @@ Only offers to start work have standing answers: the reader's writes and integra
 `schedule_runs` keeps each rule's settled runs - handled, cancelled or sent - for 30 days and at most 1,000 per rule; a delivery still waiting stays until it settles.
 The minute tick and each rule's due check read the deliveries still waiting, and each first mate turn's end the runs its served inbox rows carry, through their own indexes (`schedule_runs_waiting`, `schedule_runs_inbox`), never by reading every kept run and its prompt.
 The rule's own next-fire time is stored on the rule, so trimming history never lets an old occurrence run again.
+A runbook's rule removed when its runbook stops serving keeps its runs, and each tick trims those past 30 days (`trimRemovedRuns`).
 Deleting a rule, or a one-time rule leaving once it ran, deletes its runs, not the tasks, cards or conversation its deliveries led to.
 
 Settings' History tab lists a rule's runs newest first, each leading with when it was sent and where its delivery stands, then what a handled one found, or why it stands so, and what it led to; its Details fold its planned and sent times, what it caught up, its version and the prompt as sent.

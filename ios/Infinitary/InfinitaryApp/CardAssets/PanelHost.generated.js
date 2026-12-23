@@ -153005,40 +153005,41 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Back`;
   }
-  function settingsAutomationBroughtNote() {
+  function settingsAutomationBroughtNote(input2) {
+    const runbook = input2.runbook;
     switch (currentLanguage()) {
       case "ar":
-        return `يأتي مع دليل التشغيل Heartbeat. لتغييره أو إزالته، أوقف دليل التشغيل من الإعدادات، أدلة التشغيل.`;
+        return `يأتي مع دليل التشغيل ${runbook}. لتغييره أو إزالته، أوقف دليل التشغيل من الإعدادات، أدلة التشغيل.`;
       case "cs":
-        return `Dodává ji postup Heartbeat. Chcete-li ji změnit nebo odebrat, vypněte tento postup v Nastavení, Postupy.`;
+        return `Dodává ji postup ${runbook}. Chcete-li ji změnit nebo odebrat, vypněte tento postup v Nastavení, Postupy.`;
       case "de":
-        return `Gehört zum Leitfaden Heartbeat. Um sie zu ändern oder zu entfernen, schalte den Leitfaden unter Einstellungen, Leitfäden aus.`;
+        return `Gehört zum Leitfaden ${runbook}. Um sie zu ändern oder zu entfernen, schalte den Leitfaden unter Einstellungen, Leitfäden aus.`;
       case "es":
-        return `Viene con el manual Heartbeat. Para cambiarla o quitarla, desactiva el manual en Configuración, Manuales.`;
+        return `Viene con el manual ${runbook}. Para cambiarla o quitarla, desactiva el manual en Configuración, Manuales.`;
       case "fr":
-        return `Fournie par la procédure Heartbeat. Pour la modifier ou la retirer, désactivez la procédure dans Réglages, Procédures.`;
+        return `Fournie par la procédure ${runbook}. Pour la modifier ou la retirer, désactivez la procédure dans Réglages, Procédures.`;
       case "ja":
-        return `ランブック「Heartbeat」に付属しています。変更や削除をするには、設定のランブックでこのランブックをオフにしてください。`;
+        return `ランブック「${runbook}」に付属しています。変更や削除をするには、設定のランブックでこのランブックをオフにしてください。`;
       case "ko":
-        return `Heartbeat 런북과 함께 제공됩니다. 바꾸거나 없애려면 설정의 런북에서 이 런북을 끄세요.`;
+        return `${runbook} 런북과 함께 제공됩니다. 바꾸거나 없애려면 설정의 런북에서 이 런북을 끄세요.`;
       case "pl":
-        return `Jest częścią procedury Heartbeat. Aby ją zmienić lub usunąć, wyłącz tę procedurę w sekcji Ustawienia → Procedury.`;
+        return `Jest częścią procedury ${runbook}. Aby ją zmienić lub usunąć, wyłącz tę procedurę w sekcji Ustawienia → Procedury.`;
       case "pt-BR":
-        return `Vem com o manual Heartbeat. Para alterá-la ou removê-la, desative o manual em Ajustes, Manuais.`;
+        return `Vem com o manual ${runbook}. Para alterá-la ou removê-la, desative o manual em Ajustes, Manuais.`;
       case "ru":
-        return `Появилась вместе с руководством Heartbeat. Чтобы изменить или удалить её, выключите это руководство в разделе Настройки → Руководства.`;
+        return `Появилась вместе с руководством ${runbook}. Чтобы изменить или удалить её, выключите это руководство в разделе Настройки → Руководства.`;
       case "vi":
-        return `Đi kèm với quy trình Heartbeat. Để thay đổi hoặc gỡ bỏ, hãy tắt quy trình này trong Cài đặt, Quy trình.`;
+        return `Đi kèm với quy trình ${runbook}. Để thay đổi hoặc gỡ bỏ, hãy tắt quy trình này trong Cài đặt, Quy trình.`;
       case "zh-Hans":
-        return `随 Heartbeat 操作手册提供。要更改或移除它，请在设置的操作手册中关闭该手册。`;
+        return `随 ${runbook} 操作手册提供。要更改或移除它，请在设置的操作手册中关闭该手册。`;
       case "zh-Hant":
-        return `隨 Heartbeat 作業手冊提供。若要變更或移除，請在設定的作業手冊中關閉該手冊。`;
+        return `隨 ${runbook} 作業手冊提供。若要變更或移除，請在設定的作業手冊中關閉該手冊。`;
       case "en-XA":
-        return `[Çöɱéš ŵîţĥ ţĥé Ĥéáŕţƀéáţ ŕûñƀööķ. Ţö çĥáñĝé öŕ ŕéɱöṽé îţ, ţûŕñ ţĥé ŕûñƀööķ öƒƒ îñ Šéţţîñĝš, Ŕûñƀööķš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+        return `[Çöɱéš ŵîţĥ ţĥé ${runbook} ŕûñƀööķ. Ţö çĥáñĝé öŕ ŕéɱöṽé îţ, ţûŕñ ţĥé ŕûñƀööķ öƒƒ îñ Šéţţîñĝš, Ŕûñƀööķš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
       case "ar-XB":
-        return `‮Comes with the Heartbeat runbook. To change or remove it, turn the runbook off in Settings, Runbooks.‬`;
+        return `‮Comes with the ‬${runbook}‮ runbook. To change or remove it, turn the runbook off in Settings, Runbooks.‬`;
     }
-    return `Comes with the Heartbeat runbook. To change or remove it, turn the runbook off in Settings, Runbooks.`;
+    return `Comes with the ${runbook} runbook. To change or remove it, turn the runbook off in Settings, Runbooks.`;
   }
   function settingsAutomationCancelCleared() {
     switch (currentLanguage()) {
@@ -153251,6 +153252,42 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `‮The clock on ‬${where}`;
     }
     return `The clock on ${where}`;
+  }
+  function settingsAutomationComesWith(input2) {
+    const runbook = input2.runbook;
+    switch (currentLanguage()) {
+      case "ar":
+        return `يأتي مع ${runbook}`;
+      case "cs":
+        return `Dodává ji postup ${runbook}`;
+      case "de":
+        return `Gehört zu ${runbook}`;
+      case "es":
+        return `Viene con ${runbook}`;
+      case "fr":
+        return `Fournie par ${runbook}`;
+      case "ja":
+        return `「${runbook}」に付属`;
+      case "ko":
+        return `${runbook} 런북과 함께 제공`;
+      case "pl":
+        return `Część procedury ${runbook}`;
+      case "pt-BR":
+        return `Vem com ${runbook}`;
+      case "ru":
+        return `Из руководства ${runbook}`;
+      case "vi":
+        return `Đi kèm ${runbook}`;
+      case "zh-Hans":
+        return `随 ${runbook} 提供`;
+      case "zh-Hant":
+        return `隨 ${runbook} 提供`;
+      case "en-XA":
+        return `[Çöɱéš ŵîţĥ ${runbook} ~~~~]`;
+      case "ar-XB":
+        return `‮Comes with ‬${runbook}`;
+    }
+    return `Comes with ${runbook}`;
   }
   function settingsAutomationDateAndTime() {
     switch (currentLanguage()) {
@@ -158793,6 +158830,42 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `‮Thursday‬`;
     }
     return `Thursday`;
+  }
+  function settingsAutomationTiedNote(input2) {
+    const runbook = input2.runbook;
+    switch (currentLanguage()) {
+      case "ar":
+        return `يأتي مع دليل التشغيل ${runbook}. يُزال عند إيقاف دليل التشغيل.`;
+      case "cs":
+        return `Dodává ji postup ${runbook}. Zmizí, když se tento postup vypne.`;
+      case "de":
+        return `Gehört zum Leitfaden ${runbook}. Sie wird entfernt, wenn der Leitfaden ausgeschaltet wird.`;
+      case "es":
+        return `Viene con el manual ${runbook}. Se quita al desactivar el manual.`;
+      case "fr":
+        return `Fournie par la procédure ${runbook}. Elle est retirée quand la procédure est désactivée.`;
+      case "ja":
+        return `ランブック「${runbook}」に付属しています。ランブックをオフにすると削除されます。`;
+      case "ko":
+        return `${runbook} 런북과 함께 제공됩니다. 런북을 끄면 함께 없어집니다.`;
+      case "pl":
+        return `Jest częścią procedury ${runbook}. Znika po wyłączeniu procedury.`;
+      case "pt-BR":
+        return `Vem com o manual ${runbook}. É removida quando o manual é desativado.`;
+      case "ru":
+        return `Появилась вместе с руководством ${runbook}. Удаляется, когда руководство выключают.`;
+      case "vi":
+        return `Đi kèm với quy trình ${runbook}. Sẽ bị gỡ khi tắt quy trình.`;
+      case "zh-Hans":
+        return `随 ${runbook} 操作手册提供。关闭该手册时会一并移除。`;
+      case "zh-Hant":
+        return `隨 ${runbook} 作業手冊提供。關閉該手冊時會一併移除。`;
+      case "en-XA":
+        return `[Çöɱéš ŵîţĥ ţĥé ${runbook} ŕûñƀööķ. Îţ ĝöéš ŵĥéñ ţĥé ŕûñƀööķ îš ţûŕñéð öƒƒ. ~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Comes with the ‬${runbook}‮ runbook. It goes when the runbook is turned off.‬`;
+    }
+    return `Comes with the ${runbook} runbook. It goes when the runbook is turned off.`;
   }
   function settingsAutomationTimeOfDay() {
     switch (currentLanguage()) {
@@ -291496,6 +291569,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     settingsAutomationCard,
     settingsAutomationClockHere,
     settingsAutomationClockThere,
+    settingsAutomationComesWith,
     settingsAutomationDateAndTime,
     settingsAutomationDelete,
     settingsAutomationDeleteForGood,
@@ -291645,6 +291719,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     settingsAutomationSunday,
     settingsAutomationThu,
     settingsAutomationThursday,
+    settingsAutomationTiedNote,
     settingsAutomationTimeOfDay,
     settingsAutomationTimeTwice,
     settingsAutomationTimeZone,
@@ -298800,13 +298875,14 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "settingsAppearanceWashValue": ["percent"],
     "settingsAutomationAddTime": [],
     "settingsAutomationBack": [],
-    "settingsAutomationBroughtNote": [],
+    "settingsAutomationBroughtNote": ["runbook"],
     "settingsAutomationCancelCleared": [],
     "settingsAutomationCancelEdited": [],
     "settingsAutomationCancelPaused": [],
     "settingsAutomationCard": ["title"],
     "settingsAutomationClockHere": [],
     "settingsAutomationClockThere": ["where"],
+    "settingsAutomationComesWith": ["runbook"],
     "settingsAutomationDateAndTime": [],
     "settingsAutomationDelete": [],
     "settingsAutomationDeleteForGood": [],
@@ -298956,6 +299032,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "settingsAutomationSunday": [],
     "settingsAutomationThu": [],
     "settingsAutomationThursday": [],
+    "settingsAutomationTiedNote": ["runbook"],
     "settingsAutomationTimeOfDay": [],
     "settingsAutomationTimeTwice": [],
     "settingsAutomationTimeZone": [],

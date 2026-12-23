@@ -6206,13 +6206,14 @@
     <string name="settingsAppearanceWashValue">Krytí %1$s %%</string>
     <string name="settingsAutomationAddTime">Přidat čas</string>
     <string name="settingsAutomationBack">Zpět</string>
-    <string name="settingsAutomationBroughtNote">Dodává ji postup Heartbeat. Chcete-li ji změnit nebo odebrat, vypněte tento postup v Nastavení, Postupy.</string>
+    <string name="settingsAutomationBroughtNote">Dodává ji postup %1$s. Chcete-li ji změnit nebo odebrat, vypněte tento postup v Nastavení, Postupy.</string>
     <string name="settingsAutomationCancelCleared">Konverzace vašeho prvního důstojníka byla vymazána dřív, než si to přečetl.</string>
     <string name="settingsAutomationCancelEdited">Odvoláno dřív, než si to váš první důstojník přečetl, protože se automatizace změnila.</string>
     <string name="settingsAutomationCancelPaused">Odvoláno dřív, než si to váš první důstojník přečetl, protože byla automatizace pozastavena.</string>
     <string name="settingsAutomationCard">Karta: %1$s</string>
     <string name="settingsAutomationClockHere">Hodiny tohoto počítače</string>
     <string name="settingsAutomationClockThere">Hodiny počítače %1$s</string>
+    <string name="settingsAutomationComesWith">Dodává ji postup %1$s</string>
     <string name="settingsAutomationDateAndTime">Datum a čas</string>
     <string name="settingsAutomationDelete">Smazat</string>
     <string name="settingsAutomationDeleteForGood">Trvale smazat</string>
@@ -6377,6 +6378,7 @@
     <string name="settingsAutomationSunday">Neděle</string>
     <string name="settingsAutomationThu">Čt</string>
     <string name="settingsAutomationThursday">Čtvrtek</string>
+    <string name="settingsAutomationTiedNote">Dodává ji postup %1$s. Zmizí, když se tento postup vypne.</string>
     <string name="settingsAutomationTimeOfDay">Čas</string>
     <string name="settingsAutomationTimeTwice">Každý čas zadejte jen jednou.</string>
     <string name="settingsAutomationTimeZone">Časové pásmo</string>

@@ -4,6 +4,7 @@ import { heartbeatBeat } from "../../src/core/orchestrator/heartbeat.ts";
 import { IdleLadder, type IdleLadderHost } from "../../src/core/orchestrator/idleLadder.ts";
 import { Scheduler } from "../../src/core/orchestrator/scheduler.ts";
 import { standingWork } from "../../src/core/orchestrator/standingWork.ts";
+import { runbookRulesOf } from "../../src/core/runbooks/runbookFiles.ts";
 import { FIRSTMATE_USAGE_TASK_ID } from "../../src/core/storage/usageStore.ts";
 import { seedTask } from "../../src/core/tasks/seedTask.ts";
 import { HEARTBEAT_RULE_ID } from "../../src/shared/heartbeat.ts";
@@ -186,7 +187,14 @@ async function serveBeat(
     inbox: host.inbox,
     notify: (wake, origin) => host.firstmate.notifyOp(wake, origin),
     broadcastEvent: () => {},
-    heartbeat: (at) =>
+    // The Heartbeat runbook's own rule file, as the app brings it while the runbook is on.
+    runbookRules: () => ({
+      serving: new Map([[HEARTBEAT_RULE_ID, "Heartbeat"]]),
+      rules: runbookRulesOf(join(process.cwd(), "resources/runbooks/heartbeat"), "UTC").map(
+        (rule) => ({ id: HEARTBEAT_RULE_ID, runbook: HEARTBEAT_RULE_ID, rule }),
+      ),
+    }),
+    heartbeat: (at, line) =>
       heartbeatBeat(
         {
           schedules,
@@ -197,9 +205,10 @@ async function serveBeat(
           repos: { list: () => [] },
         },
         at,
+        line,
       ),
   });
-  scheduler.keepBrought(true);
+  scheduler.keepRunbookRules();
   schedules.setNextFire(HEARTBEAT_RULE_ID, now);
   const before = host.served.length;
   scheduler.tick(now);

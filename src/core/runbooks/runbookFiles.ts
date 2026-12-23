@@ -1,5 +1,10 @@
-import { lstatSync, readdirSync, readFileSync } from "node:fs";
+import { type Dirent, lstatSync, readdirSync, readFileSync } from "node:fs";
 import { extname, join, relative, resolve, sep } from "node:path";
+import {
+  RUNBOOK_RULES_FOLDER,
+  type RunbookRule,
+  readRunbookRules,
+} from "../../shared/runbookRules";
 import { crewSectionsOf, type RunbookManifest, runbookManifestSchema } from "../../shared/runbooks";
 import { findUnknownAppToolPlaceholders } from "../axi/appToolWords";
 import { readCardSections } from "./cardSections";
@@ -30,13 +35,55 @@ export const GUIDANCE_FILES = new Set([
   ".bmp",
 ]);
 
+/**
+ * Why an added or project runbook that holds rules cannot be read
+ * (docs/runbooks.md, "Rules a runbook brings"): a rule runs on the
+ * person's own plan with their authority, so only a runbook that ships with
+ * the app or one they keep themselves brings one.
+ */
+// i18n-exempt: an unreadable runbook's reason, as an added one's is shown (docs/runbooks.md)
+export const RUNBOOK_RULES_REFUSAL = `Only a built-in runbook or one of your own brings automations; remove its ${RUNBOOK_RULES_FOLDER} folder to add it.`;
+
+/**
+ * The rules a runbook's `rules` folder brings, none when it has no such
+ * folder; a fault throws with the reason the runbook cannot be read.
+ */
+export function runbookRulesOf(root: string, zone: string): RunbookRule[] {
+  const folder = join(root, RUNBOOK_RULES_FOLDER);
+  let entries: Dirent[];
+  try {
+    entries = readdirSync(folder, { withFileTypes: true });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw error;
+  }
+  const files = new Map<string, string>();
+  for (const entry of entries) {
+    // A Dirent reads the entry itself, as lstat does, so a symbolic link is not a file.
+    if (!entry.isFile())
+      // i18n-exempt: an unreadable runbook's reason, as an added one's is shown (docs/runbooks.md)
+      throw new Error(`${RUNBOOK_RULES_FOLDER}/${entry.name} is not a rule's .json or .md file.`);
+    files.set(entry.name, readText(join(folder, entry.name)));
+  }
+  const read = readRunbookRules(files, zone);
+  if ("error" in read) throw new Error(read.error);
+  return read.rules;
+}
+
+/** Every text a runbook's check reads, through one read. */
+function readText(path: string): string {
+  return readFileSync(path, "utf8");
+}
+
 /** Admission and every subsequent read share the guidance-only boundary. A panel folder holds
  * panel source, which the panel service checks and compiles as an added panel's while the runbook
  * is on (docs/runbooks.md, "Panels"). A project's runbook takes its author and version from its
- * repository and commit, `identity`, in place of what its manifest says. */
+ * repository and commit, `identity`, in place of what its manifest says. Only a personal runbook,
+ * `bringsRules`, may hold a `rules` folder, which is read here too. */
 export function checkRunbookFiles(
   root: string,
   identity?: { author: string; version: string },
+  options: { bringsRules?: boolean } = {},
 ): RunbookManifest & { author: string; version: string } {
   if (!lstatSync(root).isDirectory() || lstatSync(root).isSymbolicLink())
     throw new Error("A runbook must be a plain folder.");
@@ -46,7 +93,7 @@ export function checkRunbookFiles(
   )
     throw new Error("A runbook manifest must be a plain file.");
   const manifest = runbookManifestSchema.parse({
-    ...JSON.parse(readFileSync(join(root, "runbook.json"), "utf8")),
+    ...JSON.parse(readText(join(root, "runbook.json"))),
     ...identity,
   });
   if (!manifest.author || !manifest.version)
@@ -57,11 +104,13 @@ export function checkRunbookFiles(
   }
   const inPanel = (path: string) =>
     panels.some((panel) => path === panel || path.startsWith(`${panel}${sep}`));
+  let holdsRules = false;
   const walk = (dir: string) => {
     for (const name of readdirSync(dir)) {
       const path = join(dir, name);
       const stat = lstatSync(path);
       if (stat.isSymbolicLink()) throw new Error("A runbook cannot hold symbolic links.");
+      if (dir === root && name === RUNBOOK_RULES_FOLDER) holdsRules = true;
       if (stat.isDirectory()) walk(path);
       else if (
         !stat.isFile() ||
@@ -97,7 +146,7 @@ export function checkRunbookFiles(
         const stat = lstatSync(path);
         if (stat.isDirectory()) walkSkills(path);
         else if (stat.isFile() && extname(name).toLowerCase() === ".md")
-          checkPlaceholders(readFileSync(path, "utf8"), path);
+          checkPlaceholders(readText(path), path);
       }
     };
     walkSkills(reference(manifest.skills));
@@ -112,7 +161,7 @@ export function checkRunbookFiles(
     if (!lstatSync(path).isFile()) throw new Error("A runbook section must be a text file.");
     if (![".md", ".txt", ".json"].includes(extname(path)))
       throw new Error("A runbook section must be plain text.");
-    const text = readFileSync(path, "utf8");
+    const text = readText(path);
     const body = path.endsWith(".json") ? JSON.parse(text) : text;
     if (path.endsWith(".json") && typeof body !== "string")
       throw new Error("A runbook section must be text.");
@@ -120,5 +169,7 @@ export function checkRunbookFiles(
   }
   readCardSections(root, manifest);
   readReaderOffers(root, manifest);
+  if (options.bringsRules) runbookRulesOf(root, "UTC");
+  else if (holdsRules) throw new Error(RUNBOOK_RULES_REFUSAL);
   return { ...manifest, author: manifest.author, version: manifest.version };
 }

@@ -11,11 +11,11 @@ source:
   "#read-a-runbook":
     "24bd42779c54ae45"
   "#make-your-own":
-    "e8f69a71c316a9d6"
+    "402f28dff2721f4f"
   "#make-a-built-in-runbook-yours":
     "33383ed4e56637b8"
   "#add-a-runbook-someone-shared":
-    "6959af2be494a9d1"
+    "24de0545b998b9a5"
   "#a-runbook-from-a-project":
     "ce40ee6e52aa7420"
   "#from-another-computer":
@@ -127,6 +127,10 @@ Aparece en **Tuyos** y se activa enseguida, a menos que pidieras que empezara de
 **Abrir carpeta** abre **Tu carpeta de manuales** en tu computadora.
 Un cambio en un manual de esa carpeta llega a tu primer oficial y a tu tripulación de la misma forma que un interruptor.
 
+Un manual tuyo puede traer automatizaciones, como «Haz un manual que revise mi semana cada lunes por la mañana».
+Mientras está activado, cada una aparece en Configuración → **Automatización** como incluida con el manual, y puedes pausarla ahí.
+Desactivar el manual las quita, y volver a activarlo las trae de vuelta con su historial.
+
 Un manual también puede añadir su propia sección a las tarjetas de fusión.
 Guarda en su propia carpeta un esquema de lo que da el tripulante y una plantilla para la tarjeta y otra para la pull request.
 Pídele uno a tu primer oficial, por ejemplo: "Crea un manual que añada una sección Lector de pantalla a las tarjetas de fusión, con cada página leída en voz alta."
@@ -164,6 +168,8 @@ Una actualización de un manual agregado vuelve a preguntarte en el mismo tipo d
 
 Para quitar un manual agregado, pide a tu primer oficial que lo quite por su nombre.
 Un manual incluido que desactivó se queda desactivado hasta que lo vuelvas a activar.
+
+Solo un manual incluido o uno tuyo trae automatizaciones, así que un manual agregado o un manual de un proyecto que las contenga muestra por qué, sin interruptor, y no guía a nadie.
 
 Un manual de **Tuyos** que Infinitary no puede leer muestra por qué, sin interruptor, y no guía a nadie hasta que se corrija.
 

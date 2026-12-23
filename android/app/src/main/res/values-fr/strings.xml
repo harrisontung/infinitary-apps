@@ -5996,13 +5996,14 @@
     <string name="settingsAppearanceWashValue">%1$s %% d’opacité</string>
     <string name="settingsAutomationAddTime">Ajouter une heure</string>
     <string name="settingsAutomationBack">Retour</string>
-    <string name="settingsAutomationBroughtNote">Fournie par la procédure Heartbeat. Pour la modifier ou la retirer, désactivez la procédure dans Réglages, Procédures.</string>
+    <string name="settingsAutomationBroughtNote">Fournie par la procédure %1$s. Pour la modifier ou la retirer, désactivez la procédure dans Réglages, Procédures.</string>
     <string name="settingsAutomationCancelCleared">La conversation de votre second a été effacée avant qu’il ne lise ceci.</string>
     <string name="settingsAutomationCancelEdited">Retirée avant que votre second ne la lise, car l’automatisation a été modifiée.</string>
     <string name="settingsAutomationCancelPaused">Retirée avant que votre second ne la lise, car l’automatisation a été mise en pause.</string>
     <string name="settingsAutomationCard">Carte : %1$s</string>
     <string name="settingsAutomationClockHere">L’horloge de cet ordinateur</string>
     <string name="settingsAutomationClockThere">L’horloge de %1$s</string>
+    <string name="settingsAutomationComesWith">Fournie par %1$s</string>
     <string name="settingsAutomationDateAndTime">Date et heure</string>
     <string name="settingsAutomationDelete">Supprimer</string>
     <string name="settingsAutomationDeleteForGood">Supprimer définitivement</string>
@@ -6164,6 +6165,7 @@
     <string name="settingsAutomationSunday">Dimanche</string>
     <string name="settingsAutomationThu">Jeu</string>
     <string name="settingsAutomationThursday">Jeudi</string>
+    <string name="settingsAutomationTiedNote">Fournie par la procédure %1$s. Elle est retirée quand la procédure est désactivée.</string>
     <string name="settingsAutomationTimeOfDay">Heure de la journée</string>
     <string name="settingsAutomationTimeTwice">Indiquez chaque heure une seule fois.</string>
     <string name="settingsAutomationTimeZone">Fuseau horaire</string>

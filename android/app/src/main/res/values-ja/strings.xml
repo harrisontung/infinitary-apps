@@ -5576,13 +5576,14 @@
     <string name="settingsAppearanceWashValue">不透明度%1$s%%</string>
     <string name="settingsAutomationAddTime">時刻を追加</string>
     <string name="settingsAutomationBack">戻る</string>
-    <string name="settingsAutomationBroughtNote">ランブック「Heartbeat」に付属しています。変更や削除をするには、設定のランブックでこのランブックをオフにしてください。</string>
+    <string name="settingsAutomationBroughtNote">ランブック「%1$s」に付属しています。変更や削除をするには、設定のランブックでこのランブックをオフにしてください。</string>
     <string name="settingsAutomationCancelCleared">一等航海士がこれを読む前に、会話が消去されました。</string>
     <string name="settingsAutomationCancelEdited">自動化が変更されたため、一等航海士が読む前に取り消されました。</string>
     <string name="settingsAutomationCancelPaused">自動化が一時停止されたため、一等航海士が読む前に取り消されました。</string>
     <string name="settingsAutomationCard">カード：%1$s</string>
     <string name="settingsAutomationClockHere">このコンピューターの時計</string>
     <string name="settingsAutomationClockThere">%1$s の時計</string>
+    <string name="settingsAutomationComesWith">「%1$s」に付属</string>
     <string name="settingsAutomationDateAndTime">日付と時刻</string>
     <string name="settingsAutomationDelete">削除</string>
     <string name="settingsAutomationDeleteForGood">完全に削除</string>
@@ -5738,6 +5739,7 @@
     <string name="settingsAutomationSunday">日曜日</string>
     <string name="settingsAutomationThu">木</string>
     <string name="settingsAutomationThursday">木曜日</string>
+    <string name="settingsAutomationTiedNote">ランブック「%1$s」に付属しています。ランブックをオフにすると削除されます。</string>
     <string name="settingsAutomationTimeOfDay">時刻</string>
     <string name="settingsAutomationTimeTwice">同じ時刻は一度だけ指定してください。</string>
     <string name="settingsAutomationTimeZone">タイムゾーン</string>

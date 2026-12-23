@@ -5576,13 +5576,14 @@
     <string name="settingsAppearanceWashValue">Độ mờ %1$s%%</string>
     <string name="settingsAutomationAddTime">Thêm giờ</string>
     <string name="settingsAutomationBack">Quay lại</string>
-    <string name="settingsAutomationBroughtNote">Đi kèm với quy trình Heartbeat. Để thay đổi hoặc gỡ bỏ, hãy tắt quy trình này trong Cài đặt, Quy trình.</string>
+    <string name="settingsAutomationBroughtNote">Đi kèm với quy trình %1$s. Để thay đổi hoặc gỡ bỏ, hãy tắt quy trình này trong Cài đặt, Quy trình.</string>
     <string name="settingsAutomationCancelCleared">Cuộc trò chuyện của thuyền phó đã bị xóa trước khi thuyền phó kịp đọc yêu cầu này.</string>
     <string name="settingsAutomationCancelEdited">Đã thu hồi trước khi thuyền phó đọc, vì tự động hóa đã được thay đổi.</string>
     <string name="settingsAutomationCancelPaused">Đã thu hồi trước khi thuyền phó đọc, vì tự động hóa đã bị tạm dừng.</string>
     <string name="settingsAutomationCard">Thẻ: %1$s</string>
     <string name="settingsAutomationClockHere">Đồng hồ của máy tính này</string>
     <string name="settingsAutomationClockThere">Đồng hồ trên %1$s</string>
+    <string name="settingsAutomationComesWith">Đi kèm %1$s</string>
     <string name="settingsAutomationDateAndTime">Ngày và giờ</string>
     <string name="settingsAutomationDelete">Xóa</string>
     <string name="settingsAutomationDeleteForGood">Xóa vĩnh viễn</string>
@@ -5738,6 +5739,7 @@
     <string name="settingsAutomationSunday">Chủ Nhật</string>
     <string name="settingsAutomationThu">Th 5</string>
     <string name="settingsAutomationThursday">Thứ Năm</string>
+    <string name="settingsAutomationTiedNote">Đi kèm với quy trình %1$s. Sẽ bị gỡ khi tắt quy trình.</string>
     <string name="settingsAutomationTimeOfDay">Giờ trong ngày</string>
     <string name="settingsAutomationTimeTwice">Chỉ nhập mỗi giờ một lần.</string>
     <string name="settingsAutomationTimeZone">Múi giờ</string>

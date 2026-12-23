@@ -11,11 +11,11 @@ source:
   "#read-a-runbook":
     "24bd42779c54ae45"
   "#make-your-own":
-    "e8f69a71c316a9d6"
+    "402f28dff2721f4f"
   "#make-a-built-in-runbook-yours":
     "33383ed4e56637b8"
   "#add-a-runbook-someone-shared":
-    "6959af2be494a9d1"
+    "24de0545b998b9a5"
   "#a-runbook-from-a-project":
     "ce40ee6e52aa7420"
   "#from-another-computer":
@@ -127,6 +127,10 @@ Elle est listée sous **Les vôtres** et activée aussitôt, sauf si vous avez d
 **Ouvrir le dossier** ouvre **Votre dossier de procédures** sur votre ordinateur.
 Une modification d’une procédure dans ce dossier atteint votre second et votre équipage de la même façon qu’un interrupteur.
 
+Une procédure à vous peut apporter des automatisations, comme « Crée une procédure qui passe en revue ma semaine chaque lundi matin. »
+Tant qu’elle est activée, chacune figure dans Réglages → **Automatisation** comme fournie par la procédure, et vous pouvez l’y mettre en pause.
+Désactiver la procédure les retire, et la réactiver les rend avec leur historique.
+
 Une procédure peut aussi ajouter sa propre section aux cartes de fusion.
 Elle garde dans son propre dossier un schéma de ce que donne le membre d’équipage, et un modèle pour la carte et un autre pour la pull request.
 Demandez-en une à votre second, par exemple : « Crée une procédure qui ajoute une section Lecteur d’écran aux cartes de fusion, listant chaque page lue à voix haute. »
@@ -164,6 +168,8 @@ Une mise à jour d’une procédure ajoutée vous demande de nouveau sur le mêm
 
 Pour retirer une procédure ajoutée, demandez à votre second de la retirer en la nommant.
 Une procédure intégrée qu’elle a désactivée reste désactivée jusqu’à ce que vous la réactiviez.
+
+Seule une procédure intégrée ou l’une des vôtres apporte des automatisations : une procédure ajoutée ou une procédure venue d’un projet qui en contient en indique donc la raison, sans interrupteur, et ne guide personne.
 
 Une procédure de **Les vôtres** qu’Infinitary ne peut pas lire en indique la raison, sans interrupteur, et ne guide personne tant qu’elle n’est pas corrigée.
 

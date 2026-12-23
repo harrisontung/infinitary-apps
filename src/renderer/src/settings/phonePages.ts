@@ -60,6 +60,7 @@ import {
 } from "./accountRows";
 import {
   AUTOMATION_SHEET_WORDS,
+  automationRunbookNote,
   automationStoppedWhen,
   DELIVERY_TONES,
   deliveryNote,
@@ -672,6 +673,7 @@ export function automationRulePage(input: RuleInput): PhoneRule {
           ]
         : []),
       ...(rule.state === "draft" && !rule.stopped ? [AUTOMATION_SHEET_WORDS.draftNote] : []),
+      ...(rule.runbook ? [automationRunbookNote(rule.runbook)] : []),
       // A rule from a repository's files names its file below instead.
       ...(rule.captainRequested || rule.source ? [] : [PHONE_SETTINGS_WORDS.byFirstMate]),
       ...fileNotes(rule),

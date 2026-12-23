@@ -11,11 +11,11 @@ source:
   "#read-a-runbook":
     "24bd42779c54ae45"
   "#make-your-own":
-    "e8f69a71c316a9d6"
+    "402f28dff2721f4f"
   "#make-a-built-in-runbook-yours":
     "33383ed4e56637b8"
   "#add-a-runbook-someone-shared":
-    "6959af2be494a9d1"
+    "24de0545b998b9a5"
   "#a-runbook-from-a-project":
     "ce40ee6e52aa7420"
   "#from-another-computer":
@@ -127,6 +127,10 @@ Er steht unter **Deine** und ist sofort eingeschaltet, es sei denn, du hast daru
 **Ordner öffnen** öffnet **Dein Leitfäden-Ordner** auf deinem Computer.
 Eine Änderung an einem Leitfaden dort erreicht deinen ersten Offizier und deine Crew auf dieselbe Weise wie ein Schalter.
 
+Ein eigener Leitfaden kann Automatisierungen mitbringen, etwa „Erstelle einen Leitfaden, der jeden Montagmorgen meine Woche durchsieht.“
+Solange er eingeschaltet ist, steht jede davon in Einstellungen → **Automatisierung** als zum Leitfaden gehörend, und du kannst sie dort pausieren.
+Schaltest du den Leitfaden aus, verschwinden sie, und schaltest du ihn wieder ein, kommen sie mit ihrem Verlauf zurück.
+
 Ein Leitfaden kann Merge-Karten auch einen eigenen Abschnitt hinzufügen.
 Er hält in seinem eigenen Ordner ein Schema für das, was das Crewmitglied angibt, und je eine Vorlage für die Karte und den Pull Request.
 Bitte deinen ersten Offizier um einen, etwa „Erstelle einen Leitfaden, der Merge-Karten einen Abschnitt Bildschirmleser hinzufügt, mit jeder vorgelesenen Seite.“
@@ -164,6 +168,8 @@ Ein Update eines hinzugefügten Leitfadens fragt dich auf derselben Art Karte er
 
 Um einen hinzugefügten Leitfaden zu entfernen, bitte deinen ersten Offizier, ihn mit seinem Namen zu entfernen.
 Ein mitgelieferter Leitfaden, den er ausgeschaltet hat, bleibt aus, bis du ihn wieder einschaltest.
+
+Nur ein mitgelieferter oder ein eigener Leitfaden bringt Automatisierungen mit, deshalb zeigt ein hinzugefügter Leitfaden oder ein Leitfaden aus einem Projekt, der welche enthält, den Grund, hat keinen Schalter und leitet niemanden an.
 
 Ein Leitfaden unter **Deine**, den Infinitary nicht lesen kann, zeigt den Grund, hat keinen Schalter und leitet niemanden an, bis er repariert ist.
 
