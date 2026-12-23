@@ -668,6 +668,7 @@ Tab leaves a field of several lines, such as a card's reply on its face or back,
 The shortcuts keep working after the control holding the focus goes away, such as the Tasks search after Close search or Escape: Compose then focuses nothing, so the workspace takes the focus back (`PhoneWorkspace.kt`), while an open record keeps its own.
 A tap in a card's body gives its page the focus, and on a touch screen a body drawn again, as when one of a run card's rows leaves, hands it to no field: Compose would otherwise search down from the page it is removing and focus the reply field, opening the keyboard with nothing pressed (`focusLeavesPageOnPress`).
 That search also measures the row's pages while the leaving body is still in its card's scroll, so the scroll measures again once the body is released, and its next placement holds only what is still there (`MeasuresAgain`).
+A panel's card does the same for the column holding its page, which a page mounted again with the focus in it, for a new version or a renderer Android ended, leaves the same way (`PanelView`).
 A press on a field still takes the focus, and a hardware keyboard's arrow keys, which leave touch mode first, still move it out of the page.
 
 #### How Android's keys compare

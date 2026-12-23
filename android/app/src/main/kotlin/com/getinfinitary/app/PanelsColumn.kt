@@ -157,10 +157,12 @@ private fun PanelLine(words: String, tag: String, action: String? = null, perfor
 
 /**
  * A panel's page in the view tree, the one WebView its host keeps for this generation. A folded panel's view leaves
- * the tree and comes back the same view, so it leaves its old holder first.
+ * the tree and comes back the same view, so it leaves its old holder first. A page takes focus as a press lifts in it
+ * (`PressWebView`), and a focused view leaving can leave its holding layout placing it after it is gone, as a card's
+ * body did on Home (`MeasuresAgain`); [measuresAgain], on that layout, has it measure again once the view is released.
  */
 @Composable
-fun PanelView(page: PanelPage, tag: String, modifier: Modifier) {
+internal fun PanelView(page: PanelPage, tag: String, modifier: Modifier, measuresAgain: MeasuresAgain? = null) {
     val dark = LocalDark.current
     val colorTheme = LocalColorTheme.current
     val scale = PhoneTextSize.scale(LocalConfiguration.current.fontScale)
@@ -177,7 +179,7 @@ fun PanelView(page: PanelPage, tag: String, modifier: Modifier) {
                 page.updateTextScale(scale)
             },
             // The page outlives its view: the model closes it when its panel or card goes.
-            onRelease = {},
+            onRelease = { measuresAgain?.now() },
         )
     }
 }
@@ -384,6 +386,7 @@ fun PanelCardPage(model: PanelsModel, entryId: String, shown: Boolean) {
     val page = if (shown) model.cardPage(entryId) else model.cardPages[entryId]
     val shape = RoundedCornerShape(PhoneTheme.cardRadius)
     val shadow = PhoneTheme.cardShadows(dark).firstOrNull()
+    val bodyMeasuresAgain = remember { MeasuresAgain() }
     BoxWithConstraints(Modifier.fillMaxSize().padding(vertical = PhoneTheme.space2)) {
         val room = maxHeight
         Column(
@@ -407,9 +410,12 @@ fun PanelCardPage(model: PanelsModel, entryId: String, shown: Boolean) {
                     Icon(PhoneIcons.minus, contentDescription = null, tint = palette.secondary, modifier = Modifier.size(18.dp))
                 }
             }
+            // A page mounted again (a new version, a renderer Android ended) replaces its view here while the old one may
+            // hold focus, so this column measures again once that view is released (`PanelView`).
             Column(
                 Modifier.fillMaxWidth().then(if (entry.height == "fill") Modifier.weight(1f) else Modifier)
-                    .padding(start = PhoneTheme.space4, end = PhoneTheme.space4, bottom = PhoneTheme.space3),
+                    .padding(start = PhoneTheme.space4, end = PhoneTheme.space4, bottom = PhoneTheme.space3)
+                    .measuresAgain(bodyMeasuresAgain),
             ) {
                 val stand = page?.stand
                 when {
@@ -420,6 +426,7 @@ fun PanelCardPage(model: PanelsModel, entryId: String, shown: Boolean) {
                         page, "panel-card-body-${entry.panel}-${entry.id}",
                         Modifier.fillMaxWidth().then(if (entry.height == "fill") Modifier.weight(1f) else Modifier.height(page.contentHeight.dp))
                             .alpha(if (stand == PanelPage.Stand.Drawn) 1f else 0f),
+                        bodyMeasuresAgain,
                     )
                 }
                 page?.let { PanelFileStrip(it.files, it.computer) }
