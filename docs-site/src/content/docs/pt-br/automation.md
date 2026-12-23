@@ -109,7 +109,7 @@ Uma automação que se repete e que o seu imediato cria por conta própria esper
 - **Excluir** e depois **Excluir de vez** a remove junto com o histórico.
   As tarefas e os cartões que ela gerou ficam.
 
-Uma automação que um manual traz, como a do Pulsação, pode ser pausada e retomada, mas não alterada nem excluída.
+Uma automação que um manual traz, como a da Pulsação, pode ser pausada e retomada, mas não alterada nem excluída.
 Ela some quando você desativa o manual dela em **Ajustes** e depois **Manuais**.
 
 ## Automações dos arquivos de um projeto {#automations-from-a-projects-files}
