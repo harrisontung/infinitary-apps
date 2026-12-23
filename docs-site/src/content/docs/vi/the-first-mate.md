@@ -15,7 +15,7 @@ source:
   "#talk-instead-of-typing":
     "3adc744187b46873"
   "#call-your-first-mate":
-    "905c92cd17ca63f6"
+    "5af101a6ac8ac739"
   "#answer-it-on-a-card":
     "677d2fa50dbf1d37"
   "#the-whole-conversation":
@@ -119,10 +119,20 @@ Thẻ bạn gọi theo tiêu đề sẽ ra phía trước dù nó đang ở đâ
 Điều này hoạt động với mọi mô hình giọng nói trực tiếp trừ GPT-Live, vốn chỉ nói chuyện.
 
 Trước tiên, hãy chọn một mô hình giọng nói trực tiếp trong Cài đặt → **Trí tuệ** → **Mô hình** → **Giọng nói trực tiếp**.
-Danh sách gồm các giọng nói mà các đăng nhập của bạn dùng được: Grok Voice với gói đăng ký Grok, các mô hình trực tiếp của Gemini với khóa Gemini bạn thêm tại đó, GPT-Live và GPT-Realtime với một [API tùy chỉnh](/vi/subscriptions-and-quota/#custom-api) dùng khóa OpenAI của bạn tại `https://api.openai.com/v1`, Nova Sonic với tài khoản Amazon Bedrock, và Grok Voice qua OpenRouter.
+Danh sách gồm mọi nhà cung cấp mà Infinitary có thể giữ cuộc gọi qua đó, dù bạn đã đăng nhập vào nhà cung cấp đó hay chưa:
+
+- **Grok**: Grok Voice, với gói đăng ký Grok. Khóa API Grok không bao gồm nó.
+- **Google**: các mô hình trực tiếp của Gemini, với khóa Gemini bạn thêm tại đó. Khóa này được giữ riêng với khóa Gemini cho Quyết định.
+- **OpenAI**: GPT-Live và GPT-Realtime, với một [API tùy chỉnh](/vi/subscriptions-and-quota/#custom-api) dùng khóa OpenAI của bạn tại `https://api.openai.com/v1`. Gói đăng ký Codex không bao gồm chúng.
+- **Amazon Bedrock**: Nova 2.5 Sonic và Nova 2 Sonic, với đăng nhập Amazon Bedrock dùng một hồ sơ AWS ở vùng có Nova Sonic.
+- **OpenRouter**: Grok Voice qua OpenRouter, với đăng nhập OpenRouter.
+
+Mỗi giọng bạn có thể chọn đều cho biết nó làm được gì trong cuộc gọi và ai trả tiền cho nó.
+Một nhà cung cấp bạn chưa dùng được sẽ cho biết nó cần gì, vì sao một đăng nhập bạn đã có không được tính, và có một nút để bắt đầu bước đó: một đăng nhập trong Trí tuệ, khóa Gemini, hoặc biểu mẫu API tùy chỉnh đã điền sẵn cho OpenAI.
+Các giọng của nó xuất hiện ngay khi bước đó xong.
 Lần đầu bạn chọn một mô hình của mỗi nhà cung cấp, màn hình cho biết những gì được gửi đến nhà cung cấp đó và ai tính phí cuộc gọi.
-Sau đó, mỗi lần chọn sẽ thực hiện một cuộc gọi thử ngắn, và mô hình chỉ được giữ nếu cuộc gọi đó hoạt động.
-**Tắt cuộc gọi** ở cùng chỗ đó sẽ bỏ lựa chọn.
+Sau đó, mỗi lần chọn sẽ thực hiện một cuộc gọi thử ngắn, và mô hình chỉ được giữ nếu cuộc gọi đó hoạt động; nếu không được giữ, dòng bên dưới sẽ cho biết lý do.
+**Đã tắt cuộc gọi** ở đầu danh sách sẽ bỏ lựa chọn.
 
 Để gọi, hãy nhấn biểu tượng điện thoại ở cuối ô tin nhắn trống, hoặc nhấn ⌥⌘C (Ctrl+Alt+C trên Linux và Windows).
 Trong lúc gọi:

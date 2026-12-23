@@ -81655,8 +81655,8 @@
                     "enum": [
                       "xai",
                       "gemini",
-                      "bedrock",
                       "openai",
+                      "bedrock",
                       "openrouter"
                     ]
                   },
@@ -81694,8 +81694,8 @@
                   "enum": [
                     "xai",
                     "gemini",
-                    "bedrock",
                     "openai",
+                    "bedrock",
                     "openrouter"
                   ]
                 },
@@ -81823,8 +81823,8 @@
                 "enum": [
                   "xai",
                   "gemini",
-                  "bedrock",
                   "openai",
+                  "bedrock",
                   "openrouter"
                 ]
               },
@@ -81838,6 +81838,147 @@
               "source",
               "model"
             ]
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "xai",
+                        "gemini",
+                        "openai",
+                        "bedrock",
+                        "openrouter"
+                      ]
+                    },
+                    "state": {
+                      "type": "string",
+                      "const": "ready"
+                    },
+                    "voices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "model": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 160
+                          },
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "moves": {
+                            "type": "string",
+                            "enum": [
+                              "full",
+                              "answers",
+                              "talks"
+                            ]
+                          },
+                          "refused": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "model",
+                          "name",
+                          "moves"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "state",
+                    "voices"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "xai",
+                        "gemini",
+                        "openai",
+                        "bedrock",
+                        "openrouter"
+                      ]
+                    },
+                    "state": {
+                      "type": "string",
+                      "const": "locked"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "no-account",
+                        "key-only",
+                        "paused",
+                        "signed-out",
+                        "no-key",
+                        "key-rejected",
+                        "no-storage",
+                        "other-plan",
+                        "no-profile",
+                        "region",
+                        "custom-address",
+                        "key-command"
+                      ]
+                    },
+                    "voices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "model": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 160
+                          },
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "moves": {
+                            "type": "string",
+                            "enum": [
+                              "full",
+                              "answers",
+                              "talks"
+                            ]
+                          },
+                          "refused": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "model",
+                          "name",
+                          "moves"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "state",
+                    "reason",
+                    "voices"
+                  ]
+                }
+              ]
+            }
           }
         },
         "required": [
@@ -81869,8 +82010,8 @@
                         "enum": [
                           "xai",
                           "gemini",
-                          "bedrock",
                           "openai",
+                          "bedrock",
                           "openrouter"
                         ]
                       },
@@ -81920,8 +82061,8 @@
                     "enum": [
                       "xai",
                       "gemini",
-                      "bedrock",
                       "openai",
+                      "bedrock",
                       "openrouter"
                     ]
                   },
@@ -81959,8 +82100,8 @@
                   "enum": [
                     "xai",
                     "gemini",
-                    "bedrock",
                     "openai",
+                    "bedrock",
                     "openrouter"
                   ]
                 },
@@ -82088,8 +82229,8 @@
                 "enum": [
                   "xai",
                   "gemini",
-                  "bedrock",
                   "openai",
+                  "bedrock",
                   "openrouter"
                 ]
               },
@@ -82103,6 +82244,147 @@
               "source",
               "model"
             ]
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "xai",
+                        "gemini",
+                        "openai",
+                        "bedrock",
+                        "openrouter"
+                      ]
+                    },
+                    "state": {
+                      "type": "string",
+                      "const": "ready"
+                    },
+                    "voices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "model": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 160
+                          },
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "moves": {
+                            "type": "string",
+                            "enum": [
+                              "full",
+                              "answers",
+                              "talks"
+                            ]
+                          },
+                          "refused": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "model",
+                          "name",
+                          "moves"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "state",
+                    "voices"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "xai",
+                        "gemini",
+                        "openai",
+                        "bedrock",
+                        "openrouter"
+                      ]
+                    },
+                    "state": {
+                      "type": "string",
+                      "const": "locked"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "no-account",
+                        "key-only",
+                        "paused",
+                        "signed-out",
+                        "no-key",
+                        "key-rejected",
+                        "no-storage",
+                        "other-plan",
+                        "no-profile",
+                        "region",
+                        "custom-address",
+                        "key-command"
+                      ]
+                    },
+                    "voices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "model": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 160
+                          },
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "moves": {
+                            "type": "string",
+                            "enum": [
+                              "full",
+                              "answers",
+                              "talks"
+                            ]
+                          },
+                          "refused": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "model",
+                          "name",
+                          "moves"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "state",
+                    "reason",
+                    "voices"
+                  ]
+                }
+              ]
+            }
           }
         },
         "required": [
@@ -82144,8 +82426,8 @@
                     "enum": [
                       "xai",
                       "gemini",
-                      "bedrock",
                       "openai",
+                      "bedrock",
                       "openrouter"
                     ]
                   },
@@ -82183,8 +82465,8 @@
                   "enum": [
                     "xai",
                     "gemini",
-                    "bedrock",
                     "openai",
+                    "bedrock",
                     "openrouter"
                   ]
                 },
@@ -82312,8 +82594,8 @@
                 "enum": [
                   "xai",
                   "gemini",
-                  "bedrock",
                   "openai",
+                  "bedrock",
                   "openrouter"
                 ]
               },
@@ -82327,6 +82609,147 @@
               "source",
               "model"
             ]
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "xai",
+                        "gemini",
+                        "openai",
+                        "bedrock",
+                        "openrouter"
+                      ]
+                    },
+                    "state": {
+                      "type": "string",
+                      "const": "ready"
+                    },
+                    "voices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "model": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 160
+                          },
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "moves": {
+                            "type": "string",
+                            "enum": [
+                              "full",
+                              "answers",
+                              "talks"
+                            ]
+                          },
+                          "refused": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "model",
+                          "name",
+                          "moves"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "state",
+                    "voices"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "xai",
+                        "gemini",
+                        "openai",
+                        "bedrock",
+                        "openrouter"
+                      ]
+                    },
+                    "state": {
+                      "type": "string",
+                      "const": "locked"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "no-account",
+                        "key-only",
+                        "paused",
+                        "signed-out",
+                        "no-key",
+                        "key-rejected",
+                        "no-storage",
+                        "other-plan",
+                        "no-profile",
+                        "region",
+                        "custom-address",
+                        "key-command"
+                      ]
+                    },
+                    "voices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "model": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 160
+                          },
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "moves": {
+                            "type": "string",
+                            "enum": [
+                              "full",
+                              "answers",
+                              "talks"
+                            ]
+                          },
+                          "refused": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "model",
+                          "name",
+                          "moves"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "state",
+                    "reason",
+                    "voices"
+                  ]
+                }
+              ]
+            }
           }
         },
         "required": [
@@ -82360,8 +82783,8 @@
                     "enum": [
                       "xai",
                       "gemini",
-                      "bedrock",
                       "openai",
+                      "bedrock",
                       "openrouter"
                     ]
                   },
@@ -82399,8 +82822,8 @@
                   "enum": [
                     "xai",
                     "gemini",
-                    "bedrock",
                     "openai",
+                    "bedrock",
                     "openrouter"
                   ]
                 },
@@ -82528,8 +82951,8 @@
                 "enum": [
                   "xai",
                   "gemini",
-                  "bedrock",
                   "openai",
+                  "bedrock",
                   "openrouter"
                 ]
               },
@@ -82543,6 +82966,147 @@
               "source",
               "model"
             ]
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "xai",
+                        "gemini",
+                        "openai",
+                        "bedrock",
+                        "openrouter"
+                      ]
+                    },
+                    "state": {
+                      "type": "string",
+                      "const": "ready"
+                    },
+                    "voices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "model": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 160
+                          },
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "moves": {
+                            "type": "string",
+                            "enum": [
+                              "full",
+                              "answers",
+                              "talks"
+                            ]
+                          },
+                          "refused": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "model",
+                          "name",
+                          "moves"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "state",
+                    "voices"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "xai",
+                        "gemini",
+                        "openai",
+                        "bedrock",
+                        "openrouter"
+                      ]
+                    },
+                    "state": {
+                      "type": "string",
+                      "const": "locked"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "enum": [
+                        "no-account",
+                        "key-only",
+                        "paused",
+                        "signed-out",
+                        "no-key",
+                        "key-rejected",
+                        "no-storage",
+                        "other-plan",
+                        "no-profile",
+                        "region",
+                        "custom-address",
+                        "key-command"
+                      ]
+                    },
+                    "voices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "model": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 160
+                          },
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "moves": {
+                            "type": "string",
+                            "enum": [
+                              "full",
+                              "answers",
+                              "talks"
+                            ]
+                          },
+                          "refused": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "model",
+                          "name",
+                          "moves"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "state",
+                    "reason",
+                    "voices"
+                  ]
+                }
+              ]
+            }
           }
         },
         "required": [

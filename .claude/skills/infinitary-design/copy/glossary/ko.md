@@ -34,6 +34,7 @@ Particles after a filled value are avoided by word order, or written in the pair
 | Automatic review | 자동 검토 | a Crew actions mode |
 | Automation | 자동화 | |
 | autonomy | (not used) | 알아서 병합 / 먼저 물어봄 instead |
+| AWS profile (what an Amazon Bedrock sign-in uses) | AWS 프로필 | As AWS's Korean docs name it; 프로파일 stays the Mac configuration profile. |
 | backlog | 백로그 | |
 | batch (your approved changes, combined) | 일괄 끌어오기 요청 | The batch is named by its pull request; 배치 is avoided as jargon |
 | batch / batch run | 일괄 실행 | Matches 일괄 끌어오기 요청 and 일괄 검사 |
@@ -115,6 +116,7 @@ Particles after a filled value are avoided by word order, or written in the pair
 | header (a request header) | 헤더 | In the custom API form and the usage reporting form, where the person types header names, and in Settings → General's organization rows for the crew's browser and the administrator guide. |
 | heartbeat (a computer's periodic report) | 하트비트 | Plain loanword, as monitoring tools say. |
 | held (a batch that stopped) | 보류 | 보류됨, 보류 중; 일시 정지 stays for what a person pauses |
+| held button (a card button held for the captain's click) | 클릭을 기다리는 버튼 | A live voice confirms it by voice or leaves it to the click. |
 | hold (on a task) | 보류 | "once its hold ends" is 보류가 풀리면 |
 | holds an override passes (named on a task's Activity) | asking first: 먼저 묻기; the open decisions: 열린 결정; the waits: 다른 작업 대기; the open parts: 열린 부분; the checks: 검사; the delivery proof: 전달 증명; the saved story: 저장된 스토리; the heavy-run line: 무거운 실행 대기열; the cost limit: 비용 한도; a retired hold: 더 이상 없는 보류 | Joined as one list in the reader's language on the line. |
 | hook (Claude Code's, run before or after a call) | 훅 | As Claude Code's Korean docs name it; the setting is 훅. |

@@ -202263,40 +202263,42 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Not in use. It is never picked on its own.`;
   }
-  function settingsLiveVoiceActions() {
+  function settingsLiveVoiceAbout(input2) {
+    const moves = input2.moves;
+    const price = input2.price;
     switch (currentLanguage()) {
       case "ar":
-        return `إجراءات الصوت المباشر`;
+        return `${moves} · ${price}`;
       case "cs":
-        return `Akce živého hlasu`;
+        return `${moves} · ${price}`;
       case "de":
-        return `Aktionen für die Live-Sprache`;
+        return `${moves} · ${price}`;
       case "es":
-        return `Acciones de voz en vivo`;
+        return `${moves} · ${price}`;
       case "fr":
-        return `Actions de la voix en direct`;
+        return `${moves} · ${price}`;
       case "ja":
-        return `ライブ音声の操作`;
+        return `${moves} · ${price}`;
       case "ko":
-        return `실시간 음성 동작`;
+        return `${moves} · ${price}`;
       case "pl":
-        return `Działania głosu na żywo`;
+        return `${moves} · ${price}`;
       case "pt-BR":
-        return `Ações da voz ao vivo`;
+        return `${moves} · ${price}`;
       case "ru":
-        return `Действия живого голоса`;
+        return `${moves} · ${price}`;
       case "vi":
-        return `Thao tác với giọng nói trực tiếp`;
+        return `${moves} · ${price}`;
       case "zh-Hans":
-        return `实时语音操作`;
+        return `${moves} · ${price}`;
       case "zh-Hant":
-        return `即時語音動作`;
+        return `${moves} · ${price}`;
       case "en-XA":
-        return `[Ļîṽé ṽöîçé áçţîöñš ~~~~~~]`;
+        return `[${moves} · ${price} ~]`;
       case "ar-XB":
-        return `‮Live voice actions‬`;
+        return `${moves}‮ · ‬${price}`;
     }
-    return `Live voice actions`;
+    return `${moves} · ${price}`;
   }
   function settingsLiveVoiceAddKey() {
     switch (currentLanguage()) {
@@ -202332,6 +202334,76 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `‮Add a Gemini key‬`;
     }
     return `Add a Gemini key`;
+  }
+  function settingsLiveVoiceCallsOff() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `المكالمات متوقفة`;
+      case "cs":
+        return `Hovory vypnuty`;
+      case "de":
+        return `Anrufe aus`;
+      case "es":
+        return `Llamadas desactivadas`;
+      case "fr":
+        return `Appels désactivés`;
+      case "ja":
+        return `通話オフ`;
+      case "ko":
+        return `통화 꺼짐`;
+      case "pl":
+        return `Połączenia wyłączone`;
+      case "pt-BR":
+        return `Ligações desativadas`;
+      case "ru":
+        return `Звонки выключены`;
+      case "vi":
+        return `Đã tắt cuộc gọi`;
+      case "zh-Hans":
+        return `通话已关闭`;
+      case "zh-Hant":
+        return `通話已關閉`;
+      case "en-XA":
+        return `[Çáļļš öƒƒ ~~~]`;
+      case "ar-XB":
+        return `‮Calls off‬`;
+    }
+    return `Calls off`;
+  }
+  function settingsLiveVoiceCallsOffNote() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `لا يفعل الاتصال شيئًا حتى تختار صوتًا`;
+      case "cs":
+        return `Hovor nezačne, dokud nevyberete hlas`;
+      case "de":
+        return `Anrufen geht erst, wenn du eine Stimme wählst`;
+      case "es":
+        return `Llamar no hace nada hasta que elijas una voz`;
+      case "fr":
+        return `Appeler ne fait rien tant que vous n’avez pas choisi de voix`;
+      case "ja":
+        return `声を選ぶまで、通話ボタンは何もしません`;
+      case "ko":
+        return `목소리를 고를 때까지 통화 버튼은 아무것도 하지 않아요`;
+      case "pl":
+        return `Dzwonienie nic nie robi, dopóki nie wybierzesz głosu`;
+      case "pt-BR":
+        return `Ligar não faz nada até você escolher uma voz`;
+      case "ru":
+        return `Звонок ничего не делает, пока вы не выберете голос`;
+      case "vi":
+        return `Nút gọi không làm gì cho đến khi bạn chọn một giọng`;
+      case "zh-Hans":
+        return `选择声音之前，通话按钮不会有任何反应`;
+      case "zh-Hant":
+        return `選擇聲音之前，通話按鈕不會有任何作用`;
+      case "en-XA":
+        return `[Çáļļ ðöéš ñöţĥîñĝ ûñţîļ ýöû þîçķ á ṽöîçé ~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Call does nothing until you pick a voice‬`;
+    }
+    return `Call does nothing until you pick a voice`;
   }
   function settingsLiveVoiceCannotCall() {
     switch (currentLanguage()) {
@@ -202830,6 +202902,76 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Each call uses your OpenRouter balance for as long as it is on.`;
   }
+  function settingsLiveVoiceGeminiNone() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `لا تعرض Google أي صوت مباشر لهذا المفتاح`;
+      case "cs":
+        return `Google pro tento klíč nenabízí žádný živý hlas`;
+      case "de":
+        return `Google nennt für diesen Schlüssel keine Live-Stimme`;
+      case "es":
+        return `Google no ofrece ninguna voz en vivo para esta clave`;
+      case "fr":
+        return `Google ne propose aucune voix en direct pour cette clé`;
+      case "ja":
+        return `このキーで使える Gemini のライブ音声は Google の一覧にありません`;
+      case "ko":
+        return `Google이 이 키로 쓸 수 있는 실시간 음성을 하나도 알려 주지 않아요`;
+      case "pl":
+        return `Google nie podaje żadnego głosu na żywo dla tego klucza`;
+      case "pt-BR":
+        return `O Google não oferece nenhuma voz ao vivo para esta chave`;
+      case "ru":
+        return `Google не предлагает для этого ключа ни одного живого голоса`;
+      case "vi":
+        return `Google không liệt kê giọng nói trực tiếp nào cho khóa này`;
+      case "zh-Hans":
+        return `Google 没有为这个密钥列出任何实时语音`;
+      case "zh-Hant":
+        return `Google 沒有為這個金鑰列出任何即時語音`;
+      case "en-XA":
+        return `[Ĝööĝļé ļîšţš ñö ļîṽé ṽöîçé ƒöŕ ţĥîš ķéý ~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Google lists no live voice for this key‬`;
+    }
+    return `Google lists no live voice for this key`;
+  }
+  function settingsLiveVoiceGeminiVoices() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `أصوات Gemini المباشرة`;
+      case "cs":
+        return `Živé hlasy Gemini`;
+      case "de":
+        return `Gemini-Live-Stimmen`;
+      case "es":
+        return `Voces en vivo de Gemini`;
+      case "fr":
+        return `Voix en direct Gemini`;
+      case "ja":
+        return `Gemini のライブ音声`;
+      case "ko":
+        return `Gemini 실시간 음성`;
+      case "pl":
+        return `Głosy na żywo Gemini`;
+      case "pt-BR":
+        return `Vozes ao vivo do Gemini`;
+      case "ru":
+        return `Живые голоса Gemini`;
+      case "vi":
+        return `Giọng nói trực tiếp của Gemini`;
+      case "zh-Hans":
+        return `Gemini 实时语音`;
+      case "zh-Hant":
+        return `Gemini 即時語音`;
+      case "en-XA":
+        return `[Ĝéɱîñî ļîṽé ṽöîçéš ~~~~~~]`;
+      case "ar-XB":
+        return `‮Gemini live voices‬`;
+    }
+    return `Gemini live voices`;
+  }
   function settingsLiveVoiceHeading() {
     switch (currentLanguage()) {
       case "ar":
@@ -202864,6 +203006,41 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `‮Live voice‬`;
     }
     return `Live voice`;
+  }
+  function settingsLiveVoiceKeyActions() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `إجراءات مفتاح Gemini`;
+      case "cs":
+        return `Akce klíče Gemini`;
+      case "de":
+        return `Aktionen für den Gemini-Schlüssel`;
+      case "es":
+        return `Acciones de la clave de Gemini`;
+      case "fr":
+        return `Actions de la clé Gemini`;
+      case "ja":
+        return `Gemini キーの操作`;
+      case "ko":
+        return `Gemini 키 동작`;
+      case "pl":
+        return `Działania klucza Gemini`;
+      case "pt-BR":
+        return `Ações da chave do Gemini`;
+      case "ru":
+        return `Действия с ключом Gemini`;
+      case "vi":
+        return `Thao tác với khóa Gemini`;
+      case "zh-Hans":
+        return `Gemini 密钥操作`;
+      case "zh-Hant":
+        return `Gemini 金鑰動作`;
+      case "en-XA":
+        return `[Ĝéɱîñî ķéý áçţîöñš ~~~~~~]`;
+      case "ar-XB":
+        return `‮Gemini key actions‬`;
+    }
+    return `Gemini key actions`;
   }
   function settingsLiveVoiceKeyLabel() {
     switch (currentLanguage()) {
@@ -203183,110 +203360,569 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `${model} · ${provider}`;
   }
-  function settingsLiveVoiceModels() {
+  function settingsLiveVoiceMovesAnswers() {
     switch (currentLanguage()) {
       case "ar":
-        return `نماذج الصوت المباشر`;
+        return `يتنقل بين البطاقات ويجيب عنها؛ وتبقى الأزرار التي تنتظر نقرتك بحاجة إلى نقرة`;
       case "cs":
-        return `Modely živého hlasu`;
+        return `Prochází karty a odpovídá na ně; tlačítka čekající na vaše kliknutí dál potřebují kliknutí`;
       case "de":
-        return `Live-Sprachmodelle`;
+        return `Geht durch Karten und beantwortet sie; Schaltflächen, die auf deinen Klick warten, brauchen weiter einen Klick`;
       case "es":
-        return `Modelos de voz en vivo`;
+        return `Recorre las tarjetas y las responde; los botones que esperan tu clic siguen pidiendo un clic`;
       case "fr":
-        return `Modèles de voix en direct`;
+        return `Parcourt les cartes et y répond ; les boutons qui attendent votre clic demandent toujours un clic`;
       case "ja":
-        return `ライブ音声モデル`;
+        return `カードを移動して答えます。クリック待ちのボタンはクリックのままです`;
       case "ko":
-        return `실시간 음성 모델`;
+        return `카드를 넘기며 답해요. 클릭을 기다리는 버튼은 그대로 클릭해야 해요`;
       case "pl":
-        return `Modele głosu na żywo`;
+        return `Przechodzi przez karty i odpowiada na nie; przyciski czekające na twoje kliknięcie nadal wymagają kliknięcia`;
       case "pt-BR":
-        return `Modelos de voz ao vivo`;
+        return `Percorre os cartões e responde a eles; os botões que esperam seu clique continuam pedindo um clique`;
       case "ru":
-        return `Модели живого голоса`;
+        return `Переходит по карточкам и отвечает на них; кнопки, которые ждут вашего нажатия, по-прежнему нажимаются вручную`;
       case "vi":
-        return `Mô hình giọng nói trực tiếp`;
+        return `Chuyển qua các thẻ và trả lời chúng; những nút đang chờ bạn nhấp vẫn cần một cú nhấp`;
       case "zh-Hans":
-        return `实时语音模型`;
+        return `在卡片间移动并回答卡片；等待你点击的按钮仍需点击`;
       case "zh-Hant":
-        return `即時語音模型`;
+        return `在卡片間移動並回答卡片；等待你點按的按鈕仍需點按`;
       case "en-XA":
-        return `[Ļîṽé ṽöîçé ɱöðéļš ~~~~~~]`;
+        return `[Ṁöṽéš ţĥŕöûĝĥ çáŕðš áñð áñšŵéŕš ţĥéɱ; ĥéļð ƀûţţöñš šţáý á çļîçķ ~~~~~~~~~~~~~~~~~~~~~]`;
       case "ar-XB":
-        return `‮Live voice models‬`;
+        return `‮Moves through cards and answers them; held buttons stay a click‬`;
     }
-    return `Live voice models`;
+    return `Moves through cards and answers them; held buttons stay a click`;
   }
-  function settingsLiveVoiceNoModels() {
+  function settingsLiveVoiceMovesFull() {
     switch (currentLanguage()) {
       case "ar":
-        return `لا يوجد نموذج صوت مباشر بعد · سجّل الدخول إلى اشتراك Grok أو أضف مفتاح Gemini أو اربط OpenAI أو Amazon Bedrock أو OpenRouter`;
+        return `يتنقل بين البطاقات ويجيب عنها ويؤكد بالصوت الأزرار التي تنتظر نقرتك`;
       case "cs":
-        return `Zatím žádný model živého hlasu · přihlaste se k předplatnému Grok, přidejte klíč Gemini nebo připojte OpenAI, Amazon Bedrock či OpenRouter`;
+        return `Prochází karty, odpovídá na ně a hlasem potvrzuje tlačítka čekající na vaše kliknutí`;
       case "de":
-        return `Noch kein Live-Sprachmodell · melde dich bei einem Grok-Abo an, füge einen Gemini-Schlüssel hinzu oder verbinde OpenAI, Amazon Bedrock oder OpenRouter`;
+        return `Geht durch Karten, beantwortet sie und bestätigt per Stimme Schaltflächen, die auf deinen Klick warten`;
       case "es":
-        return `Aún no hay modelo de voz en vivo · inicia sesión en una suscripción de Grok, agrega una clave de Gemini o conecta OpenAI, Amazon Bedrock u OpenRouter`;
+        return `Recorre las tarjetas, las responde y confirma por voz los botones que esperan tu clic`;
       case "fr":
-        return `Aucun modèle de voix en direct pour l’instant · connectez un abonnement Grok, ajoutez une clé Gemini, ou connectez OpenAI, Amazon Bedrock ou OpenRouter`;
+        return `Parcourt les cartes, y répond et confirme à la voix les boutons qui attendent votre clic`;
       case "ja":
-        return `ライブ音声モデルはまだありません · Grok サブスクリプションにサインインするか、Gemini キーを追加するか、OpenAI、Amazon Bedrock、OpenRouter のいずれかを接続してください`;
+        return `カードを移動して答え、クリック待ちのボタンも声で確定します`;
       case "ko":
-        return `아직 실시간 음성 모델이 없어요 · Grok 구독에 로그인하거나, Gemini 키를 추가하거나, OpenAI, Amazon Bedrock, OpenRouter 중 하나를 연결하세요`;
+        return `카드를 넘기며 답하고, 클릭을 기다리는 버튼도 음성으로 확인해요`;
       case "pl":
-        return `Nie ma jeszcze modelu głosu na żywo · zaloguj się do subskrypcji Grok, dodaj klucz Gemini albo połącz OpenAI, Amazon Bedrock lub OpenRouter`;
+        return `Przechodzi przez karty, odpowiada na nie i głosem potwierdza przyciski czekające na twoje kliknięcie`;
       case "pt-BR":
-        return `Nenhum modelo de voz ao vivo ainda · faça login em uma assinatura do Grok, adicione uma chave do Gemini ou conecte OpenAI, Amazon Bedrock ou OpenRouter`;
+        return `Percorre os cartões, responde a eles e confirma por voz os botões que esperam seu clique`;
       case "ru":
-        return `Модели живого голоса пока нет · войдите в подписку Grok, добавьте ключ Gemini или подключите OpenAI, Amazon Bedrock или OpenRouter`;
+        return `Переходит по карточкам, отвечает на них и голосом подтверждает кнопки, которые ждут вашего нажатия`;
       case "vi":
-        return `Chưa có mô hình giọng nói trực tiếp · đăng nhập gói đăng ký Grok, thêm khóa Gemini, hoặc kết nối OpenAI, Amazon Bedrock hay OpenRouter`;
+        return `Chuyển qua các thẻ, trả lời chúng và xác nhận bằng giọng nói cả những nút đang chờ bạn nhấp`;
       case "zh-Hans":
-        return `还没有实时语音模型 · 登录 Grok 订阅、添加 Gemini 密钥，或连接 OpenAI、Amazon Bedrock 或 OpenRouter`;
+        return `在卡片间移动、回答卡片，并用语音确认等待你点击的按钮`;
       case "zh-Hant":
-        return `還沒有即時語音模型 · 登入 Grok 訂閱方案、新增 Gemini 金鑰，或連接 OpenAI、Amazon Bedrock 或 OpenRouter`;
+        return `在卡片間移動、回答卡片，並用語音確認等待你點按的按鈕`;
       case "en-XA":
-        return `[Ñö ļîṽé ṽöîçé ɱöðéļ ýéţ · šîĝñ îñ ţö á Ĝŕöķ šûƀšçŕîþţîöñ, áðð á Ĝéɱîñî ķéý, öŕ çöññéçţ ÖþéñÅÎ, Åɱážöñ Ɓéðŕöçķ öŕ ÖþéñŔöûţéŕ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+        return `[Ṁöṽéš ţĥŕöûĝĥ çáŕðš, áñšŵéŕš ţĥéɱ áñð çöñƒîŕɱš ĥéļð ƀûţţöñš ƀý ṽöîçé ~~~~~~~~~~~~~~~~~~~~~~~]`;
       case "ar-XB":
-        return `‮No live voice model yet · sign in to a Grok subscription, add a Gemini key, or connect OpenAI, Amazon Bedrock or OpenRouter‬`;
+        return `‮Moves through cards, answers them and confirms held buttons by voice‬`;
     }
-    return `No live voice model yet · sign in to a Grok subscription, add a Gemini key, or connect OpenAI, Amazon Bedrock or OpenRouter`;
+    return `Moves through cards, answers them and confirms held buttons by voice`;
   }
-  function settingsLiveVoiceOff() {
+  function settingsLiveVoiceMovesTalks() {
     switch (currentLanguage()) {
       case "ar":
-        return `المكالمات متوقفة · اختر نموذج صوت مباشر`;
+        return `يتحدث فقط؛ ونائب القبطان هو من ينفّذ الخطوات`;
       case "cs":
-        return `Hovory vypnuty · vyberte model živého hlasu`;
+        return `Jen mluví; kroky dělá váš první důstojník`;
       case "de":
-        return `Anrufe aus · wähl ein Live-Sprachmodell`;
+        return `Spricht nur; die Schritte macht dein erster Offizier`;
       case "es":
-        return `Llamadas desactivadas · elige un modelo de voz en vivo`;
+        return `Solo habla; tu primer oficial hace los movimientos`;
       case "fr":
-        return `Appels désactivés · choisissez un modèle de voix en direct`;
+        return `Parle seulement ; votre second fait les gestes`;
       case "ja":
-        return `通話オフ · ライブ音声モデルを選んでください`;
+        return `話すだけです。操作は一等航海士が行います`;
       case "ko":
-        return `통화 꺼짐 · 실시간 음성 모델을 고르세요`;
+        return `말만 해요. 조작은 일등항해사가 해요`;
       case "pl":
-        return `Połączenia wyłączone · wybierz model głosu na żywo`;
+        return `Tylko mówi; ruchy wykonuje twój pierwszy oficer`;
       case "pt-BR":
-        return `Ligações desativadas · escolha um modelo de voz ao vivo`;
+        return `Só fala; seu imediato faz as ações`;
       case "ru":
-        return `Звонки выключены · выберите модель живого голоса`;
+        return `Только говорит; действия выполняет ваш старпом`;
       case "vi":
-        return `Đã tắt cuộc gọi · chọn một mô hình giọng nói trực tiếp`;
+        return `Chỉ nói; thuyền phó của bạn thực hiện các thao tác`;
       case "zh-Hans":
-        return `通话已关闭 · 选择一个实时语音模型`;
+        return `只负责说话；操作由你的大副完成`;
       case "zh-Hant":
-        return `通話已關閉 · 選擇一個即時語音模型`;
+        return `只負責說話；操作由你的大副完成`;
       case "en-XA":
-        return `[Çáļļš öƒƒ · þîçķ á ļîṽé ṽöîçé ɱöðéļ ~~~~~~~~~~~~]`;
+        return `[Ţáļķš öñļý; ýöûŕ ƒîŕšţ ɱáţé ɱáķéš ţĥé ɱöṽéš ~~~~~~~~~~~~~~~]`;
       case "ar-XB":
-        return `‮Calls off · pick a live voice model‬`;
+        return `‮Talks only; your first mate makes the moves‬`;
     }
-    return `Calls off · pick a live voice model`;
+    return `Talks only; your first mate makes the moves`;
+  }
+  function settingsLiveVoiceNeedBedrock(input2) {
+    const regions = input2.regions;
+    switch (currentLanguage()) {
+      case "ar":
+        return `يحتاج إلى تسجيل الدخول إلى Amazon Bedrock بملف تعريف AWS في ${regions}`;
+      case "cs":
+        return `Potřebuje přihlášení k Amazon Bedrock s profilem AWS v oblasti ${regions}`;
+      case "de":
+        return `Braucht eine Amazon-Bedrock-Anmeldung mit einem AWS-Profil in ${regions}`;
+      case "es":
+        return `Necesita un inicio de sesión de Amazon Bedrock con un perfil de AWS en ${regions}`;
+      case "fr":
+        return `Nécessite une connexion Amazon Bedrock avec un profil AWS dans ${regions}`;
+      case "ja":
+        return `${regions} の AWS プロファイルを使う Amazon Bedrock のサインインが必要です`;
+      case "ko":
+        return `${regions}의 AWS 프로필을 쓰는 Amazon Bedrock 로그인이 필요해요`;
+      case "pl":
+        return `Wymaga logowania do Amazon Bedrock z profilem AWS w regionie: ${regions}`;
+      case "pt-BR":
+        return `Precisa de um login do Amazon Bedrock com um perfil da AWS em ${regions}`;
+      case "ru":
+        return `Нужен вход в Amazon Bedrock с профилем AWS в регионе из списка: ${regions}`;
+      case "vi":
+        return `Cần đăng nhập Amazon Bedrock với một hồ sơ AWS ở ${regions}`;
+      case "zh-Hans":
+        return `需要一个使用 ${regions} 中 AWS 配置文件的 Amazon Bedrock 登录`;
+      case "zh-Hant":
+        return `需要一個使用 ${regions} 中 AWS 設定檔的 Amazon Bedrock 登入`;
+      case "en-XA":
+        return `[Ñééðš áñ Åɱážöñ Ɓéðŕöçķ šîĝñ-îñ ŵîţĥ áñ ÅŴŠ þŕöƒîļé îñ ${regions} ~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Needs an Amazon Bedrock sign-in with an AWS profile in ‬${regions}`;
+    }
+    return `Needs an Amazon Bedrock sign-in with an AWS profile in ${regions}`;
+  }
+  function settingsLiveVoiceNeedGemini() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `يحتاج إلى مفتاح API لـ Gemini محفوظ في الأسرار للصوت المباشر`;
+      case "cs":
+        return `Potřebuje klíč API pro Gemini uložený v Tajných údajích pro živý hlas`;
+      case "de":
+        return `Braucht einen Gemini-API-Schlüssel, unter Geheimnisse für Live-Sprache aufbewahrt`;
+      case "es":
+        return `Necesita una clave de API de Gemini, guardada en Secretos para voz en vivo`;
+      case "fr":
+        return `Nécessite une clé API Gemini, gardée dans Secrets pour la voix en direct`;
+      case "ja":
+        return `ライブ音声用にシークレットに保管した Gemini API キーが必要です`;
+      case "ko":
+        return `실시간 음성용으로 비밀 정보에 보관한 Gemini API 키가 필요해요`;
+      case "pl":
+        return `Wymaga klucza API Gemini przechowywanego w Sekretach dla głosu na żywo`;
+      case "pt-BR":
+        return `Precisa de uma chave de API do Gemini, guardada em Segredos para voz ao vivo`;
+      case "ru":
+        return `Нужен ключ API Gemini, сохранённый в Секретах для живого голоса`;
+      case "vi":
+        return `Cần một khóa API Gemini, được giữ trong Bí mật cho giọng nói trực tiếp`;
+      case "zh-Hans":
+        return `需要一个 Gemini API 密钥，保存在机密中供实时语音使用`;
+      case "zh-Hant":
+        return `需要一組 Gemini API 金鑰，保存在機密中供即時語音使用`;
+      case "en-XA":
+        return `[Ñééðš á Ĝéɱîñî ÅÞÎ ķéý, ķéþţ îñ Šéçŕéţš ƒöŕ Ļîṽé ṽöîçé ~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Needs a Gemini API key, kept in Secrets for Live voice‬`;
+    }
+    return `Needs a Gemini API key, kept in Secrets for Live voice`;
+  }
+  function settingsLiveVoiceNeedGrok() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `يحتاج إلى تسجيل الدخول باشتراك Grok`;
+      case "cs":
+        return `Potřebuje přihlášení k předplatnému Grok`;
+      case "de":
+        return `Braucht eine Anmeldung mit einem Grok-Abo`;
+      case "es":
+        return `Necesita un inicio de sesión con una suscripción de Grok`;
+      case "fr":
+        return `Nécessite une connexion à un abonnement Grok`;
+      case "ja":
+        return `Grok サブスクリプションでのサインインが必要です`;
+      case "ko":
+        return `Grok 구독 로그인이 필요해요`;
+      case "pl":
+        return `Wymaga logowania z subskrypcją Grok`;
+      case "pt-BR":
+        return `Precisa de um login com uma assinatura do Grok`;
+      case "ru":
+        return `Нужен вход с подпиской Grok`;
+      case "vi":
+        return `Cần đăng nhập bằng gói đăng ký Grok`;
+      case "zh-Hans":
+        return `需要用 Grok 订阅登录`;
+      case "zh-Hant":
+        return `需要以 Grok 訂閱方案登入`;
+      case "en-XA":
+        return `[Ñééðš á Ĝŕöķ šûƀšçŕîþţîöñ šîĝñ-îñ ~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Needs a Grok subscription sign-in‬`;
+    }
+    return `Needs a Grok subscription sign-in`;
+  }
+  function settingsLiveVoiceNeedOpenai(input2) {
+    const address = input2.address;
+    switch (currentLanguage()) {
+      case "ar":
+        return `يحتاج إلى مفتاح API لـ OpenAI محفوظ كاتصال بـ ${address}`;
+      case "cs":
+        return `Potřebuje klíč API pro OpenAI uložený jako připojení k adrese ${address}`;
+      case "de":
+        return `Braucht einen OpenAI-API-Schlüssel, gespeichert als Verbindung zu ${address}`;
+      case "es":
+        return `Necesita una clave de API de OpenAI, guardada como conexión a ${address}`;
+      case "fr":
+        return `Nécessite une clé API OpenAI, enregistrée comme connexion à ${address}`;
+      case "ja":
+        return `${address} への接続として保存した OpenAI API キーが必要です`;
+      case "ko":
+        return `${address} 연결로 저장한 OpenAI API 키가 필요해요`;
+      case "pl":
+        return `Wymaga klucza API OpenAI zapisanego jako połączenie z adresem ${address}`;
+      case "pt-BR":
+        return `Precisa de uma chave de API da OpenAI, salva como conexão com ${address}`;
+      case "ru":
+        return `Нужен ключ API OpenAI, сохранённый как подключение к адресу ${address}`;
+      case "vi":
+        return `Cần một khóa API OpenAI, được lưu dưới dạng kết nối đến ${address}`;
+      case "zh-Hans":
+        return `需要一个 OpenAI API 密钥，并保存为指向 ${address} 的连接`;
+      case "zh-Hant":
+        return `需要一組 OpenAI API 金鑰，並儲存為指向 ${address} 的連線`;
+      case "en-XA":
+        return `[Ñééðš áñ ÖþéñÅÎ ÅÞÎ ķéý, šáṽéð áš á çöññéçţîöñ ţö ${address} ~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Needs an OpenAI API key, saved as a connection to ‬${address}`;
+    }
+    return `Needs an OpenAI API key, saved as a connection to ${address}`;
+  }
+  function settingsLiveVoiceNeedOpenrouter() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `يحتاج إلى تسجيل الدخول إلى OpenRouter`;
+      case "cs":
+        return `Potřebuje přihlášení k OpenRouter`;
+      case "de":
+        return `Braucht eine OpenRouter-Anmeldung`;
+      case "es":
+        return `Necesita un inicio de sesión de OpenRouter`;
+      case "fr":
+        return `Nécessite une connexion OpenRouter`;
+      case "ja":
+        return `OpenRouter のサインインが必要です`;
+      case "ko":
+        return `OpenRouter 로그인이 필요해요`;
+      case "pl":
+        return `Wymaga logowania do OpenRouter`;
+      case "pt-BR":
+        return `Precisa de um login do OpenRouter`;
+      case "ru":
+        return `Нужен вход в OpenRouter`;
+      case "vi":
+        return `Cần đăng nhập OpenRouter`;
+      case "zh-Hans":
+        return `需要 OpenRouter 登录`;
+      case "zh-Hant":
+        return `需要 OpenRouter 登入`;
+      case "en-XA":
+        return `[Ñééðš áñ ÖþéñŔöûţéŕ šîĝñ-îñ ~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Needs an OpenRouter sign-in‬`;
+    }
+    return `Needs an OpenRouter sign-in`;
+  }
+  function settingsLiveVoicePickFailed(input2) {
+    const model = input2.model;
+    switch (currentLanguage()) {
+      case "ar":
+        return `لم يُختر ${model}. حاول مرة أخرى.`;
+      case "cs":
+        return `Model ${model} se nepodařilo vybrat. Zkuste to znovu.`;
+      case "de":
+        return `${model} wurde nicht gewählt. Versuch es noch einmal.`;
+      case "es":
+        return `No se eligió ${model}. Inténtalo de nuevo.`;
+      case "fr":
+        return `${model} n’a pas été choisi. Réessayez.`;
+      case "ja":
+        return `${model} を選べませんでした。もう一度お試しください。`;
+      case "ko":
+        return `${model}을(를) 고르지 못했어요. 다시 시도하세요.`;
+      case "pl":
+        return `Nie wybrano modelu ${model}. Spróbuj ponownie.`;
+      case "pt-BR":
+        return `${model} não foi escolhido. Tente de novo.`;
+      case "ru":
+        return `Модель ${model} не выбрана. Попробуйте ещё раз.`;
+      case "vi":
+        return `Chưa chọn được ${model}. Hãy thử lại.`;
+      case "zh-Hans":
+        return `未能选择 ${model}。请重试。`;
+      case "zh-Hant":
+        return `未能選擇 ${model}。請再試一次。`;
+      case "en-XA":
+        return `[${model} ŵáš ñöţ þîçķéð. Ţŕý áĝáîñ. ~~~~~~~~~]`;
+      case "ar-XB":
+        return `${model}‮ was not picked. Try again.‬`;
+    }
+    return `${model} was not picked. Try again.`;
+  }
+  function settingsLiveVoicePickGone() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `اختيارك · لم يعد تسجيل دخوله أو مفتاحه موجودًا`;
+      case "cs":
+        return `Vaše volba · přihlášení nebo klíč už není k dispozici`;
+      case "de":
+        return `Deine Wahl · ihre Anmeldung oder ihr Schlüssel ist weg`;
+      case "es":
+        return `Tu elección · su inicio de sesión o su clave ya no está`;
+      case "fr":
+        return `Votre choix · sa connexion ou sa clé a disparu`;
+      case "ja":
+        return `選択中の声 · サインインまたはキーがなくなりました`;
+      case "ko":
+        return `고른 목소리 · 로그인 또는 키가 없어졌어요`;
+      case "pl":
+        return `Twój wybór · logowanie lub klucz nie są już dostępne`;
+      case "pt-BR":
+        return `Sua escolha · o login ou a chave dela não existe mais`;
+      case "ru":
+        return `Ваш выбор · его вход или ключ пропал`;
+      case "vi":
+        return `Lựa chọn của bạn · đăng nhập hoặc khóa của nó không còn nữa`;
+      case "zh-Hans":
+        return `你选择的声音 · 其登录或密钥已不存在`;
+      case "zh-Hant":
+        return `你選擇的聲音 · 其登入或金鑰已不存在`;
+      case "en-XA":
+        return `[Ýöûŕ þîçķ · îţš šîĝñ-îñ öŕ ķéý îš ĝöñé ~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Your pick · its sign-in or key is gone‬`;
+    }
+    return `Your pick · its sign-in or key is gone`;
+  }
+  function settingsLiveVoicePriceBedrock() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تحاسب Amazon حسابك في AWS`;
+      case "cs":
+        return `Amazon účtuje na váš účet AWS`;
+      case "de":
+        return `Amazon berechnet es deinem AWS-Konto`;
+      case "es":
+        return `Amazon cobra a tu cuenta de AWS`;
+      case "fr":
+        return `Amazon facture votre compte AWS`;
+      case "ja":
+        return `Amazon が AWS アカウントに請求します`;
+      case "ko":
+        return `Amazon이 AWS 계정에 청구해요`;
+      case "pl":
+        return `Amazon obciąża twoje konto AWS`;
+      case "pt-BR":
+        return `a Amazon cobra na sua conta da AWS`;
+      case "ru":
+        return `Amazon выставляет счёт вашему аккаунту AWS`;
+      case "vi":
+        return `Amazon tính phí vào tài khoản AWS của bạn`;
+      case "zh-Hans":
+        return `Amazon 向你的 AWS 账户收费`;
+      case "zh-Hant":
+        return `Amazon 向你的 AWS 帳號收費`;
+      case "en-XA":
+        return `[Åɱážöñ ƀîļļš ýöûŕ ÅŴŠ áççöûñţ ~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Amazon bills your AWS account‬`;
+    }
+    return `Amazon bills your AWS account`;
+  }
+  function settingsLiveVoicePriceGemini() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تحاسب Google حساب مفتاح Gemini`;
+      case "cs":
+        return `Google účtuje na účet vašeho klíče Gemini`;
+      case "de":
+        return `Google berechnet es dem Konto deines Gemini-Schlüssels`;
+      case "es":
+        return `Google cobra a la cuenta de tu clave de Gemini`;
+      case "fr":
+        return `Google facture le compte de votre clé Gemini`;
+      case "ja":
+        return `Google が Gemini キーのアカウントに請求します`;
+      case "ko":
+        return `Google이 Gemini 키의 계정에 청구해요`;
+      case "pl":
+        return `Google obciąża konto twojego klucza Gemini`;
+      case "pt-BR":
+        return `o Google cobra na conta da sua chave do Gemini`;
+      case "ru":
+        return `Google выставляет счёт аккаунту вашего ключа Gemini`;
+      case "vi":
+        return `Google tính phí vào tài khoản của khóa Gemini của bạn`;
+      case "zh-Hans":
+        return `Google 向你的 Gemini 密钥所属账户收费`;
+      case "zh-Hant":
+        return `Google 向你的 Gemini 金鑰所屬帳號收費`;
+      case "en-XA":
+        return `[Ĝööĝļé ƀîļļš ýöûŕ Ĝéɱîñî ķéý'š áççöûñţ ~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Google bills your Gemini key's account‬`;
+    }
+    return `Google bills your Gemini key's account`;
+  }
+  function settingsLiveVoicePriceGrok() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `يستهلك رصيد اشتراكك في Grok`;
+      case "cs":
+        return `čerpá limit vašeho předplatného Grok`;
+      case "de":
+        return `verbraucht das Kontingent deines Grok-Abos`;
+      case "es":
+        return `usa la asignación de tu suscripción de Grok`;
+      case "fr":
+        return `décompté de l’allocation de votre abonnement Grok`;
+      case "ja":
+        return `Grok サブスクリプションの利用枠を使います`;
+      case "ko":
+        return `Grok 구독의 사용 한도를 써요`;
+      case "pl":
+        return `zużywa limit twojej subskrypcji Grok`;
+      case "pt-BR":
+        return `usa a franquia da sua assinatura do Grok`;
+      case "ru":
+        return `расходует лимит вашей подписки Grok`;
+      case "vi":
+        return `dùng hạn mức của gói đăng ký Grok của bạn`;
+      case "zh-Hans":
+        return `使用你的 Grok 订阅额度`;
+      case "zh-Hant":
+        return `使用你的 Grok 訂閱方案額度`;
+      case "en-XA":
+        return `[ûšéš ýöûŕ Ĝŕöķ šûƀšçŕîþţîöñ'š áļļöŵáñçé ~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮uses your Grok subscription's allowance‬`;
+    }
+    return `uses your Grok subscription's allowance`;
+  }
+  function settingsLiveVoicePriceOpenai() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تحاسب OpenAI حساب مفتاحك`;
+      case "cs":
+        return `OpenAI účtuje na účet vašeho klíče`;
+      case "de":
+        return `OpenAI berechnet es dem Konto deines Schlüssels`;
+      case "es":
+        return `OpenAI cobra a la cuenta de tu clave`;
+      case "fr":
+        return `OpenAI facture le compte de votre clé`;
+      case "ja":
+        return `OpenAI がキーのアカウントに請求します`;
+      case "ko":
+        return `OpenAI가 키의 계정에 청구해요`;
+      case "pl":
+        return `OpenAI obciąża konto twojego klucza`;
+      case "pt-BR":
+        return `a OpenAI cobra na conta da sua chave`;
+      case "ru":
+        return `OpenAI выставляет счёт аккаунту вашего ключа`;
+      case "vi":
+        return `OpenAI tính phí vào tài khoản của khóa của bạn`;
+      case "zh-Hans":
+        return `OpenAI 向你的密钥所属账户收费`;
+      case "zh-Hant":
+        return `OpenAI 向你的金鑰所屬帳號收費`;
+      case "en-XA":
+        return `[ÖþéñÅÎ ƀîļļš ýöûŕ ķéý'š áççöûñţ ~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮OpenAI bills your key's account‬`;
+    }
+    return `OpenAI bills your key's account`;
+  }
+  function settingsLiveVoicePriceOpenrouter() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `يستهلك رصيدك في OpenRouter`;
+      case "cs":
+        return `čerpá váš zůstatek v OpenRouter`;
+      case "de":
+        return `verbraucht dein OpenRouter-Guthaben`;
+      case "es":
+        return `usa tu saldo de OpenRouter`;
+      case "fr":
+        return `débité de votre solde OpenRouter`;
+      case "ja":
+        return `OpenRouter の残高を使います`;
+      case "ko":
+        return `OpenRouter 잔액을 써요`;
+      case "pl":
+        return `zużywa twoje saldo OpenRouter`;
+      case "pt-BR":
+        return `usa seu saldo do OpenRouter`;
+      case "ru":
+        return `расходует ваш баланс OpenRouter`;
+      case "vi":
+        return `dùng số dư OpenRouter của bạn`;
+      case "zh-Hans":
+        return `使用你的 OpenRouter 余额`;
+      case "zh-Hant":
+        return `使用你的 OpenRouter 餘額`;
+      case "en-XA":
+        return `[ûšéš ýöûŕ ÖþéñŔöûţéŕ ƀáļáñçé ~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮uses your OpenRouter balance‬`;
+    }
+    return `uses your OpenRouter balance`;
+  }
+  function settingsLiveVoiceProviderName(input2) {
+    const provider = input2.provider;
+    switch (currentLanguage()) {
+      case "ar":
+        return `${provider}`;
+      case "cs":
+        return `${provider}`;
+      case "de":
+        return `${provider}`;
+      case "es":
+        return `${provider}`;
+      case "fr":
+        return `${provider}`;
+      case "ja":
+        return `${provider}`;
+      case "ko":
+        return `${provider}`;
+      case "pl":
+        return `${provider}`;
+      case "pt-BR":
+        return `${provider}`;
+      case "ru":
+        return `${provider}`;
+      case "vi":
+        return `${provider}`;
+      case "zh-Hans":
+        return `${provider}`;
+      case "zh-Hant":
+        return `${provider}`;
+      case "en-XA":
+        return `[${provider} ]`;
+      case "ar-XB":
+        return `${provider}`;
+    }
+    return `${provider}`;
   }
   function settingsLiveVoiceRemoveKey() {
     switch (currentLanguage()) {
@@ -203431,6 +204067,76 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `While a call is on, what you say, the title, words and choices of the card in front of you, and your first mate's spoken replies go to OpenRouter, which passes them on to xAI's ${model}. Audio is never kept on this computer.`;
   }
+  function settingsLiveVoiceStateLocked() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `غير متصل`;
+      case "cs":
+        return `nepřipojeno`;
+      case "de":
+        return `nicht verbunden`;
+      case "es":
+        return `sin conectar`;
+      case "fr":
+        return `non connecté`;
+      case "ja":
+        return `未接続`;
+      case "ko":
+        return `연결 안 됨`;
+      case "pl":
+        return `niepołączony`;
+      case "pt-BR":
+        return `não conectado`;
+      case "ru":
+        return `не подключён`;
+      case "vi":
+        return `chưa kết nối`;
+      case "zh-Hans":
+        return `未连接`;
+      case "zh-Hant":
+        return `未連線`;
+      case "en-XA":
+        return `[ñöţ çöññéçţéð ~~~~~]`;
+      case "ar-XB":
+        return `‮not connected‬`;
+    }
+    return `not connected`;
+  }
+  function settingsLiveVoiceStateReady() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `جاهز`;
+      case "cs":
+        return `připraveno`;
+      case "de":
+        return `bereit`;
+      case "es":
+        return `listo`;
+      case "fr":
+        return `prêt`;
+      case "ja":
+        return `準備完了`;
+      case "ko":
+        return `준비됨`;
+      case "pl":
+        return `gotowy`;
+      case "pt-BR":
+        return `pronto`;
+      case "ru":
+        return `готов`;
+      case "vi":
+        return `sẵn sàng`;
+      case "zh-Hans":
+        return `就绪`;
+      case "zh-Hant":
+        return `就緒`;
+      case "en-XA":
+        return `[ŕéáðý ~~]`;
+      case "ar-XB":
+        return `‮ready‬`;
+    }
+    return `ready`;
+  }
   function settingsLiveVoiceSubtitle() {
     switch (currentLanguage()) {
       case "ar":
@@ -203466,76 +204172,42 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `The voice your first mate talks in on a call`;
   }
-  function settingsLiveVoiceTalkThrough(input2) {
+  function settingsLiveVoiceThrough(input2) {
     const model = input2.model;
+    const provider = input2.provider;
     switch (currentLanguage()) {
       case "ar":
-        return `التحدث عبر ${model}`;
+        return `${model} عبر ${provider}`;
       case "cs":
-        return `Mluvit přes model ${model}`;
+        return `${model} přes ${provider}`;
       case "de":
-        return `Über ${model} sprechen`;
+        return `${model} über ${provider}`;
       case "es":
-        return `Hablar mediante ${model}`;
+        return `${model} mediante ${provider}`;
       case "fr":
-        return `Parler via ${model}`;
+        return `${model} via ${provider}`;
       case "ja":
-        return `${model} で話す`;
+        return `${provider} 経由の ${model}`;
       case "ko":
-        return `${model}(으)로 대화하기`;
+        return `${provider} 경유 ${model}`;
       case "pl":
-        return `Mów przez model ${model}`;
+        return `${model} przez dostawcę ${provider}`;
       case "pt-BR":
-        return `Falar pelo ${model}`;
+        return `${model} via ${provider}`;
       case "ru":
-        return `Говорить через модель ${model}`;
+        return `Модель ${model} через провайдера ${provider}`;
       case "vi":
-        return `Nói chuyện qua ${model}`;
+        return `${model} qua ${provider}`;
       case "zh-Hans":
-        return `通过 ${model} 通话`;
+        return `通过 ${provider} 使用 ${model}`;
       case "zh-Hant":
-        return `透過 ${model} 通話`;
+        return `透過 ${provider} 使用 ${model}`;
       case "en-XA":
-        return `[Ţáļķ ţĥŕöûĝĥ ${model} ~~~~~]`;
+        return `[${model} ţĥŕöûĝĥ ${provider} ~~~]`;
       case "ar-XB":
-        return `‮Talk through ‬${model}`;
+        return `${model}‮ through ‬${provider}`;
     }
-    return `Talk through ${model}`;
-  }
-  function settingsLiveVoiceTurnOff() {
-    switch (currentLanguage()) {
-      case "ar":
-        return `إيقاف المكالمات`;
-      case "cs":
-        return `Vypnout hovory`;
-      case "de":
-        return `Anrufe ausschalten`;
-      case "es":
-        return `Desactivar las llamadas`;
-      case "fr":
-        return `Désactiver les appels`;
-      case "ja":
-        return `通話をオフにする`;
-      case "ko":
-        return `통화 끄기`;
-      case "pl":
-        return `Wyłącz połączenia`;
-      case "pt-BR":
-        return `Desativar as ligações`;
-      case "ru":
-        return `Выключить звонки`;
-      case "vi":
-        return `Tắt cuộc gọi`;
-      case "zh-Hans":
-        return `关闭通话`;
-      case "zh-Hant":
-        return `關閉通話`;
-      case "en-XA":
-        return `[Ţûŕñ çáļļš öƒƒ ~~~~~]`;
-      case "ar-XB":
-        return `‮Turn calls off‬`;
-    }
-    return `Turn calls off`;
+    return `${model} through ${provider}`;
   }
   function settingsLiveVoiceTurnOn() {
     switch (currentLanguage()) {
@@ -203644,6 +204316,146 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `${model} · its sign-in or key is gone`;
   }
+  function settingsLiveVoiceUnlockBedrock() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `ربط Amazon Bedrock`;
+      case "cs":
+        return `Připojit Amazon Bedrock`;
+      case "de":
+        return `Amazon Bedrock verbinden`;
+      case "es":
+        return `Conectar Amazon Bedrock`;
+      case "fr":
+        return `Connecter Amazon Bedrock`;
+      case "ja":
+        return `Amazon Bedrock を接続`;
+      case "ko":
+        return `Amazon Bedrock 연결`;
+      case "pl":
+        return `Połącz Amazon Bedrock`;
+      case "pt-BR":
+        return `Conectar Amazon Bedrock`;
+      case "ru":
+        return `Подключить Amazon Bedrock`;
+      case "vi":
+        return `Kết nối Amazon Bedrock`;
+      case "zh-Hans":
+        return `连接 Amazon Bedrock`;
+      case "zh-Hant":
+        return `連接 Amazon Bedrock`;
+      case "en-XA":
+        return `[Çöññéçţ Åɱážöñ Ɓéðŕöçķ ~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Connect Amazon Bedrock‬`;
+    }
+    return `Connect Amazon Bedrock`;
+  }
+  function settingsLiveVoiceUnlockGrok() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تسجيل الدخول إلى Grok`;
+      case "cs":
+        return `Přihlásit se ke Groku`;
+      case "de":
+        return `Bei Grok anmelden`;
+      case "es":
+        return `Iniciar sesión en Grok`;
+      case "fr":
+        return `Se connecter à Grok`;
+      case "ja":
+        return `Grok にサインイン`;
+      case "ko":
+        return `Grok에 로그인`;
+      case "pl":
+        return `Zaloguj się do Grok`;
+      case "pt-BR":
+        return `Fazer login no Grok`;
+      case "ru":
+        return `Войти в Grok`;
+      case "vi":
+        return `Đăng nhập Grok`;
+      case "zh-Hans":
+        return `登录 Grok`;
+      case "zh-Hant":
+        return `登入 Grok`;
+      case "en-XA":
+        return `[Šîĝñ îñ ţö Ĝŕöķ ~~~~~]`;
+      case "ar-XB":
+        return `‮Sign in to Grok‬`;
+    }
+    return `Sign in to Grok`;
+  }
+  function settingsLiveVoiceUnlockOpenai() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `إضافة مفتاح OpenAI`;
+      case "cs":
+        return `Přidat klíč OpenAI`;
+      case "de":
+        return `OpenAI-Schlüssel hinzufügen`;
+      case "es":
+        return `Agregar una clave de OpenAI`;
+      case "fr":
+        return `Ajouter une clé OpenAI`;
+      case "ja":
+        return `OpenAI キーを追加`;
+      case "ko":
+        return `OpenAI 키 추가`;
+      case "pl":
+        return `Dodaj klucz OpenAI`;
+      case "pt-BR":
+        return `Adicionar uma chave da OpenAI`;
+      case "ru":
+        return `Добавить ключ OpenAI`;
+      case "vi":
+        return `Thêm khóa OpenAI`;
+      case "zh-Hans":
+        return `添加 OpenAI 密钥`;
+      case "zh-Hant":
+        return `新增 OpenAI 金鑰`;
+      case "en-XA":
+        return `[Åðð áñ ÖþéñÅÎ ķéý ~~~~~~]`;
+      case "ar-XB":
+        return `‮Add an OpenAI key‬`;
+    }
+    return `Add an OpenAI key`;
+  }
+  function settingsLiveVoiceUnlockOpenrouter() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `ربط OpenRouter`;
+      case "cs":
+        return `Připojit OpenRouter`;
+      case "de":
+        return `OpenRouter verbinden`;
+      case "es":
+        return `Conectar OpenRouter`;
+      case "fr":
+        return `Connecter OpenRouter`;
+      case "ja":
+        return `OpenRouter を接続`;
+      case "ko":
+        return `OpenRouter 연결`;
+      case "pl":
+        return `Połącz OpenRouter`;
+      case "pt-BR":
+        return `Conectar OpenRouter`;
+      case "ru":
+        return `Подключить OpenRouter`;
+      case "vi":
+        return `Kết nối OpenRouter`;
+      case "zh-Hans":
+        return `连接 OpenRouter`;
+      case "zh-Hant":
+        return `連接 OpenRouter`;
+      case "en-XA":
+        return `[Çöññéçţ ÖþéñŔöûţéŕ ~~~~~~]`;
+      case "ar-XB":
+        return `‮Connect OpenRouter‬`;
+    }
+    return `Connect OpenRouter`;
+  }
   function settingsLiveVoiceUseModels() {
     switch (currentLanguage()) {
       case "ar":
@@ -203748,6 +204560,501 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `‮Open a call with a Gemini live voice model‬`;
     }
     return `Open a call with a Gemini live voice model`;
+  }
+  function settingsLiveVoiceVoiceList(input2) {
+    const names = input2.names;
+    switch (currentLanguage()) {
+      case "ar":
+        return `${names}`;
+      case "cs":
+        return `${names}`;
+      case "de":
+        return `${names}`;
+      case "es":
+        return `${names}`;
+      case "fr":
+        return `${names}`;
+      case "ja":
+        return `${names}`;
+      case "ko":
+        return `${names}`;
+      case "pl":
+        return `${names}`;
+      case "pt-BR":
+        return `${names}`;
+      case "ru":
+        return `${names}`;
+      case "vi":
+        return `${names}`;
+      case "zh-Hans":
+        return `${names}`;
+      case "zh-Hant":
+        return `${names}`;
+      case "en-XA":
+        return `[${names} ]`;
+      case "ar-XB":
+        return `${names}`;
+    }
+    return `${names}`;
+  }
+  function settingsLiveVoiceVoiceName(input2) {
+    const model = input2.model;
+    switch (currentLanguage()) {
+      case "ar":
+        return `${model}`;
+      case "cs":
+        return `${model}`;
+      case "de":
+        return `${model}`;
+      case "es":
+        return `${model}`;
+      case "fr":
+        return `${model}`;
+      case "ja":
+        return `${model}`;
+      case "ko":
+        return `${model}`;
+      case "pl":
+        return `${model}`;
+      case "pt-BR":
+        return `${model}`;
+      case "ru":
+        return `${model}`;
+      case "vi":
+        return `${model}`;
+      case "zh-Hans":
+        return `${model}`;
+      case "zh-Hant":
+        return `${model}`;
+      case "en-XA":
+        return `[${model} ]`;
+      case "ar-XB":
+        return `${model}`;
+    }
+    return `${model}`;
+  }
+  function settingsLiveVoiceWhyBedrockAddress() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `يستخدم تسجيل دخولك إلى Amazon Bedrock عنوانًا خاصًا بمؤسستك لا يتيح Nova Sonic.`;
+      case "cs":
+        return `Vaše přihlášení k Amazon Bedrock používá vlastní adresu vaší organizace, přes kterou Nova Sonic nefunguje.`;
+      case "de":
+        return `Deine Amazon-Bedrock-Anmeldung verwendet die eigene Adresse deiner Organisation, über die Nova Sonic nicht läuft.`;
+      case "es":
+        return `Tu inicio de sesión de Amazon Bedrock usa una dirección propia de tu organización, que no ofrece Nova Sonic.`;
+      case "fr":
+        return `Votre connexion Amazon Bedrock utilise l’adresse propre à votre organisation, qui ne propose pas Nova Sonic.`;
+      case "ja":
+        return `Amazon Bedrock のサインインは組織独自のアドレスを使っており、そこでは Nova Sonic を使えません。`;
+      case "ko":
+        return `Amazon Bedrock 로그인이 조직 자체 주소를 쓰고 있는데, 그 주소로는 Nova Sonic을 쓸 수 없어요.`;
+      case "pl":
+        return `Twoje logowanie do Amazon Bedrock używa własnego adresu twojej organizacji, który nie obsługuje Nova Sonic.`;
+      case "pt-BR":
+        return `Seu login do Amazon Bedrock usa o endereço próprio da sua organização, que não oferece o Nova Sonic.`;
+      case "ru":
+        return `Ваш вход в Amazon Bedrock использует собственный адрес вашей организации, через который Nova Sonic не работает.`;
+      case "vi":
+        return `Đăng nhập Amazon Bedrock của bạn dùng địa chỉ riêng của tổ chức bạn, nơi không có Nova Sonic.`;
+      case "zh-Hans":
+        return `你的 Amazon Bedrock 登录使用的是你所在组织自己的地址，该地址不提供 Nova Sonic。`;
+      case "zh-Hant":
+        return `你的 Amazon Bedrock 登入使用的是你所屬組織自己的位址，該位址不提供 Nova Sonic。`;
+      case "en-XA":
+        return `[Ýöûŕ Åɱážöñ Ɓéðŕöçķ šîĝñ-îñ ûšéš ýöûŕ öŕĝáñîžáţîöñ'š öŵñ áððŕéšš, ŵĥîçĥ ðöéš ñöţ çáŕŕý Ñöṽá Šöñîç. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Your Amazon Bedrock sign-in uses your organization's own address, which does not carry Nova Sonic.‬`;
+    }
+    return `Your Amazon Bedrock sign-in uses your organization's own address, which does not carry Nova Sonic.`;
+  }
+  function settingsLiveVoiceWhyKeyOnly() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `لا يشمل مفتاح API الخاص بك في Grok خدمة Grok Voice.`;
+      case "cs":
+        return `Váš klíč API pro Grok nezahrnuje Grok Voice.`;
+      case "de":
+        return `Dein Grok-API-Schlüssel umfasst Grok Voice nicht.`;
+      case "es":
+        return `Tu clave de API de Grok no incluye Grok Voice.`;
+      case "fr":
+        return `Votre clé API Grok n’inclut pas Grok Voice.`;
+      case "ja":
+        return `お使いの Grok API キーには Grok Voice が含まれていません。`;
+      case "ko":
+        return `Grok API 키에는 Grok Voice가 포함되지 않아요.`;
+      case "pl":
+        return `Twój klucz API Grok nie obejmuje Grok Voice.`;
+      case "pt-BR":
+        return `Sua chave de API do Grok não inclui o Grok Voice.`;
+      case "ru":
+        return `Ваш ключ API Grok не включает Grok Voice.`;
+      case "vi":
+        return `Khóa API Grok của bạn không bao gồm Grok Voice.`;
+      case "zh-Hans":
+        return `你的 Grok API 密钥不包含 Grok Voice。`;
+      case "zh-Hant":
+        return `你的 Grok API 金鑰不包含 Grok Voice。`;
+      case "en-XA":
+        return `[Ýöûŕ Ĝŕöķ ÅÞÎ ķéý ðöéš ñöţ îñçļûðé Ĝŕöķ Ṽöîçé. ~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Your Grok API key does not include Grok Voice.‬`;
+    }
+    return `Your Grok API key does not include Grok Voice.`;
+  }
+  function settingsLiveVoiceWhyNoProfile() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `يستخدم تسجيل دخولك إلى Amazon Bedrock مفتاح Bedrock، ولا يقبل Nova Sonic إلا ملف تعريف AWS.`;
+      case "cs":
+        return `Vaše přihlášení k Amazon Bedrock používá klíč Bedrock, ale Nova Sonic přijímá jen profil AWS.`;
+      case "de":
+        return `Deine Amazon-Bedrock-Anmeldung verwendet einen Bedrock-Schlüssel, und Nova Sonic nimmt nur ein AWS-Profil.`;
+      case "es":
+        return `Tu inicio de sesión de Amazon Bedrock usa una clave de Bedrock, y Nova Sonic solo acepta un perfil de AWS.`;
+      case "fr":
+        return `Votre connexion Amazon Bedrock utilise une clé Bedrock, et Nova Sonic n’accepte qu’un profil AWS.`;
+      case "ja":
+        return `Amazon Bedrock のサインインは Bedrock キーを使っていますが、Nova Sonic は AWS プロファイルしか受け付けません。`;
+      case "ko":
+        return `Amazon Bedrock 로그인이 Bedrock 키를 쓰고 있는데, Nova Sonic은 AWS 프로필만 받아요.`;
+      case "pl":
+        return `Twoje logowanie do Amazon Bedrock używa klucza Bedrock, a Nova Sonic przyjmuje tylko profil AWS.`;
+      case "pt-BR":
+        return `Seu login do Amazon Bedrock usa uma chave do Bedrock, e o Nova Sonic só aceita um perfil da AWS.`;
+      case "ru":
+        return `Ваш вход в Amazon Bedrock использует ключ Bedrock, а Nova Sonic принимает только профиль AWS.`;
+      case "vi":
+        return `Đăng nhập Amazon Bedrock của bạn dùng khóa Bedrock, còn Nova Sonic chỉ nhận hồ sơ AWS.`;
+      case "zh-Hans":
+        return `你的 Amazon Bedrock 登录使用的是 Bedrock 密钥，而 Nova Sonic 只接受 AWS 配置文件。`;
+      case "zh-Hant":
+        return `你的 Amazon Bedrock 登入使用的是 Bedrock 金鑰，而 Nova Sonic 只接受 AWS 設定檔。`;
+      case "en-XA":
+        return `[Ýöûŕ Åɱážöñ Ɓéðŕöçķ šîĝñ-îñ ûšéš á Ɓéðŕöçķ ķéý, áñð Ñöṽá Šöñîç ţáķéš öñļý áñ ÅŴŠ þŕöƒîļé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Your Amazon Bedrock sign-in uses a Bedrock key, and Nova Sonic takes only an AWS profile.‬`;
+    }
+    return `Your Amazon Bedrock sign-in uses a Bedrock key, and Nova Sonic takes only an AWS profile.`;
+  }
+  function settingsLiveVoiceWhyNoStorage() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `لا يستطيع هذا الحاسوب حفظ المفاتيح، لذا لا يمكن إضافة مفتاح Gemini هنا.`;
+      case "cs":
+        return `Tento počítač nedokáže uchovat klíč, takže sem nelze přidat žádný klíč Gemini.`;
+      case "de":
+        return `Dieser Computer kann keinen Schlüssel aufbewahren, deshalb lässt sich hier kein Gemini-Schlüssel hinzufügen.`;
+      case "es":
+        return `Esta computadora no puede guardar claves, así que aquí no se puede agregar una clave de Gemini.`;
+      case "fr":
+        return `Cet ordinateur ne peut pas garder de clé, aucune clé Gemini ne peut donc être ajoutée ici.`;
+      case "ja":
+        return `このコンピューターはキーを保管できないため、ここでは Gemini キーを追加できません。`;
+      case "ko":
+        return `이 컴퓨터는 키를 보관할 수 없어서 여기에는 Gemini 키를 추가할 수 없어요.`;
+      case "pl":
+        return `Ten komputer nie może przechowywać kluczy, więc nie da się tu dodać klucza Gemini.`;
+      case "pt-BR":
+        return `Este computador não consegue guardar chaves, então nenhuma chave do Gemini pode ser adicionada aqui.`;
+      case "ru":
+        return `Этот компьютер не может хранить ключи, поэтому ключ Gemini здесь добавить нельзя.`;
+      case "vi":
+        return `Máy tính này không thể giữ khóa, nên không thể thêm khóa Gemini ở đây.`;
+      case "zh-Hans":
+        return `这台电脑无法保存密钥，因此不能在这里添加 Gemini 密钥。`;
+      case "zh-Hant":
+        return `這台電腦無法保存金鑰，因此不能在這裡新增 Gemini 金鑰。`;
+      case "en-XA":
+        return `[Ţĥîš çöɱþûţéŕ çáññöţ ķééþ á ķéý, šö ñö Ĝéɱîñî ķéý çáñ ƀé áððéð ĥéŕé. ~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮This computer cannot keep a key, so no Gemini key can be added here.‬`;
+    }
+    return `This computer cannot keep a key, so no Gemini key can be added here.`;
+  }
+  function settingsLiveVoiceWhyOpenaiAddress(input2) {
+    const address = input2.address;
+    switch (currentLanguage()) {
+      case "ar":
+        return `يشير اتصالك بـ OpenAI إلى عنوان غير ${address}.`;
+      case "cs":
+        return `Vaše připojení k OpenAI vede na jinou adresu než ${address}.`;
+      case "de":
+        return `Deine OpenAI-Verbindung zeigt auf eine andere Adresse als ${address}.`;
+      case "es":
+        return `Tu conexión de OpenAI apunta a una dirección distinta de ${address}.`;
+      case "fr":
+        return `Votre connexion OpenAI pointe vers une autre adresse que ${address}.`;
+      case "ja":
+        return `OpenAI の接続は ${address} 以外のアドレスを指しています。`;
+      case "ko":
+        return `OpenAI 연결이 ${address}이(가) 아닌 다른 주소를 가리키고 있어요.`;
+      case "pl":
+        return `Twoje połączenie z OpenAI wskazuje inny adres niż ${address}.`;
+      case "pt-BR":
+        return `Sua conexão com a OpenAI aponta para um endereço diferente de ${address}.`;
+      case "ru":
+        return `Ваше подключение к OpenAI указывает не на адрес ${address}, а на другой.`;
+      case "vi":
+        return `Kết nối OpenAI của bạn trỏ đến một địa chỉ khác ${address}.`;
+      case "zh-Hans":
+        return `你的 OpenAI 连接指向的不是 ${address}，而是其他地址。`;
+      case "zh-Hant":
+        return `你的 OpenAI 連線指向的不是 ${address}，而是其他位址。`;
+      case "en-XA":
+        return `[Ýöûŕ ÖþéñÅÎ çöññéçţîöñ þöîñţš áţ áñöţĥéŕ áððŕéšš ţĥáñ ${address}. ~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Your OpenAI connection points at another address than ‬${address}‮.‬`;
+    }
+    return `Your OpenAI connection points at another address than ${address}.`;
+  }
+  function settingsLiveVoiceWhyOpenaiCommand() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `يحصل اتصالك بـ OpenAI على مفتاحه من أمر، وهذه الأصوات تحتاج إلى مفتاح محفوظ.`;
+      case "cs":
+        return `Vaše připojení k OpenAI získává klíč z příkazu, ale tyto hlasy potřebují uložený klíč.`;
+      case "de":
+        return `Deine OpenAI-Verbindung holt ihren Schlüssel über einen Befehl, und diese Stimmen brauchen einen gespeicherten Schlüssel.`;
+      case "es":
+        return `Tu conexión de OpenAI obtiene su clave de un comando, y estas voces necesitan una clave guardada.`;
+      case "fr":
+        return `Votre connexion OpenAI obtient sa clé par une commande, et ces voix demandent une clé enregistrée.`;
+      case "ja":
+        return `OpenAI の接続はコマンドからキーを取得していますが、これらの声には保存したキーが必要です。`;
+      case "ko":
+        return `OpenAI 연결이 명령으로 키를 가져오는데, 이 목소리들은 저장된 키가 필요해요.`;
+      case "pl":
+        return `Twoje połączenie z OpenAI pobiera klucz z polecenia, a te głosy wymagają zapisanego klucza.`;
+      case "pt-BR":
+        return `Sua conexão com a OpenAI obtém a chave de um comando, e estas vozes precisam de uma chave salva.`;
+      case "ru":
+        return `Ваше подключение к OpenAI получает ключ через команду, а этим голосам нужен сохранённый ключ.`;
+      case "vi":
+        return `Kết nối OpenAI của bạn lấy khóa từ một lệnh, còn các giọng này cần một khóa đã lưu.`;
+      case "zh-Hans":
+        return `你的 OpenAI 连接通过命令获取密钥，而这些声音需要已保存的密钥。`;
+      case "zh-Hant":
+        return `你的 OpenAI 連線透過指令取得金鑰，而這些聲音需要已儲存的金鑰。`;
+      case "en-XA":
+        return `[Ýöûŕ ÖþéñÅÎ çöññéçţîöñ ĝéţš îţš ķéý ƒŕöɱ á çöɱɱáñð, áñð ţĥéšé ṽöîçéš ţáķé á šáṽéð ķéý. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Your OpenAI connection gets its key from a command, and these voices take a saved key.‬`;
+    }
+    return `Your OpenAI connection gets its key from a command, and these voices take a saved key.`;
+  }
+  function settingsLiveVoiceWhyOpenaiNoKey() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `لا يحتوي اتصالك بـ OpenAI على مفتاح.`;
+      case "cs":
+        return `Vaše připojení k OpenAI nemá klíč.`;
+      case "de":
+        return `Deine OpenAI-Verbindung hat keinen Schlüssel.`;
+      case "es":
+        return `Tu conexión de OpenAI no tiene clave.`;
+      case "fr":
+        return `Votre connexion OpenAI n’a pas de clé.`;
+      case "ja":
+        return `OpenAI の接続にキーがありません。`;
+      case "ko":
+        return `OpenAI 연결에 키가 없어요.`;
+      case "pl":
+        return `Twoje połączenie z OpenAI nie ma klucza.`;
+      case "pt-BR":
+        return `Sua conexão com a OpenAI não tem chave.`;
+      case "ru":
+        return `У вашего подключения к OpenAI нет ключа.`;
+      case "vi":
+        return `Kết nối OpenAI của bạn không có khóa.`;
+      case "zh-Hans":
+        return `你的 OpenAI 连接没有密钥。`;
+      case "zh-Hant":
+        return `你的 OpenAI 連線沒有金鑰。`;
+      case "en-XA":
+        return `[Ýöûŕ ÖþéñÅÎ çöññéçţîöñ ĥáš ñö ķéý. ~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Your OpenAI connection has no key.‬`;
+    }
+    return `Your OpenAI connection has no key.`;
+  }
+  function settingsLiveVoiceWhyOpenaiPaused() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `اتصالك بـ OpenAI متوقف.`;
+      case "cs":
+        return `Vaše připojení k OpenAI je vypnuté.`;
+      case "de":
+        return `Deine OpenAI-Verbindung ist ausgeschaltet.`;
+      case "es":
+        return `Tu conexión de OpenAI está desactivada.`;
+      case "fr":
+        return `Votre connexion OpenAI est désactivée.`;
+      case "ja":
+        return `OpenAI の接続はオフになっています。`;
+      case "ko":
+        return `OpenAI 연결이 꺼져 있어요.`;
+      case "pl":
+        return `Twoje połączenie z OpenAI jest wyłączone.`;
+      case "pt-BR":
+        return `Sua conexão com a OpenAI está desativada.`;
+      case "ru":
+        return `Ваше подключение к OpenAI выключено.`;
+      case "vi":
+        return `Kết nối OpenAI của bạn đang tắt.`;
+      case "zh-Hans":
+        return `你的 OpenAI 连接已关闭。`;
+      case "zh-Hant":
+        return `你的 OpenAI 連線已關閉。`;
+      case "en-XA":
+        return `[Ýöûŕ ÖþéñÅÎ çöññéçţîöñ îš ţûŕñéð öƒƒ. ~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Your OpenAI connection is turned off.‬`;
+    }
+    return `Your OpenAI connection is turned off.`;
+  }
+  function settingsLiveVoiceWhyOtherPlan() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `لا يشمل اشتراكك في Codex هذه الأصوات.`;
+      case "cs":
+        return `Vaše předplatné Codex tyto hlasy nezahrnuje.`;
+      case "de":
+        return `Dein Codex-Abo umfasst diese Stimmen nicht.`;
+      case "es":
+        return `Tu suscripción de Codex no incluye estas voces.`;
+      case "fr":
+        return `Votre abonnement Codex n’inclut pas ces voix.`;
+      case "ja":
+        return `お使いの Codex サブスクリプションにはこれらの声が含まれていません。`;
+      case "ko":
+        return `Codex 구독에는 이 목소리들이 포함되지 않아요.`;
+      case "pl":
+        return `Twoja subskrypcja Codex nie obejmuje tych głosów.`;
+      case "pt-BR":
+        return `Sua assinatura do Codex não inclui estas vozes.`;
+      case "ru":
+        return `Ваша подписка Codex не включает эти голоса.`;
+      case "vi":
+        return `Gói đăng ký Codex của bạn không bao gồm các giọng này.`;
+      case "zh-Hans":
+        return `你的 Codex 订阅不包含这些声音。`;
+      case "zh-Hant":
+        return `你的 Codex 訂閱方案不包含這些聲音。`;
+      case "en-XA":
+        return `[Ýöûŕ Çöðéẋ šûƀšçŕîþţîöñ ðöéš ñöţ îñçļûðé ţĥéšé ṽöîçéš. ~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Your Codex subscription does not include these voices.‬`;
+    }
+    return `Your Codex subscription does not include these voices.`;
+  }
+  function settingsLiveVoiceWhyPaused(input2) {
+    const provider = input2.provider;
+    switch (currentLanguage()) {
+      case "ar":
+        return `تسجيل دخولك إلى ${provider} متوقف ضمن «الذكاء».`;
+      case "cs":
+        return `Vaše přihlášení k ${provider} je v Inteligenci vypnuté.`;
+      case "de":
+        return `Deine ${provider}-Anmeldung ist unter Intelligenz ausgeschaltet.`;
+      case "es":
+        return `Tu inicio de sesión de ${provider} está desactivado en Inteligencia.`;
+      case "fr":
+        return `Votre connexion ${provider} est désactivée dans Intelligence.`;
+      case "ja":
+        return `${provider} のサインインは「インテリジェンス」でオフになっています。`;
+      case "ko":
+        return `${provider} 로그인이 지능에서 꺼져 있어요.`;
+      case "pl":
+        return `Twoje logowanie u dostawcy ${provider} jest wyłączone w Inteligencji.`;
+      case "pt-BR":
+        return `Seu login de ${provider} está desativado em Inteligência.`;
+      case "ru":
+        return `Ваш вход у провайдера ${provider} выключен в разделе «Интеллект».`;
+      case "vi":
+        return `Đăng nhập ${provider} của bạn đang bị tắt trong Trí tuệ.`;
+      case "zh-Hans":
+        return `你的 ${provider} 登录已在智能中关闭。`;
+      case "zh-Hant":
+        return `你的 ${provider} 登入已在「智慧等級」中關閉。`;
+      case "en-XA":
+        return `[Ýöûŕ ${provider} šîĝñ-îñ îš ţûŕñéð öƒƒ îñ Îñţéļļîĝéñçé. ~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Your ‬${provider}‮ sign-in is turned off in Intelligence.‬`;
+    }
+    return `Your ${provider} sign-in is turned off in Intelligence.`;
+  }
+  function settingsLiveVoiceWhyRegion() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `يستخدم تسجيل دخولك إلى Amazon Bedrock منطقة لا يتوفر فيها Nova Sonic.`;
+      case "cs":
+        return `Vaše přihlášení k Amazon Bedrock používá oblast, ve které se Nova Sonic nenabízí.`;
+      case "de":
+        return `Deine Amazon-Bedrock-Anmeldung verwendet eine Region, in der Nova Sonic nicht angeboten wird.`;
+      case "es":
+        return `Tu inicio de sesión de Amazon Bedrock usa una región donde Nova Sonic no está disponible.`;
+      case "fr":
+        return `Votre connexion Amazon Bedrock utilise une région où Nova Sonic n’est pas proposé.`;
+      case "ja":
+        return `Amazon Bedrock のサインインは、Nova Sonic が提供されていないリージョンを使っています。`;
+      case "ko":
+        return `Amazon Bedrock 로그인이 Nova Sonic을 제공하지 않는 리전을 쓰고 있어요.`;
+      case "pl":
+        return `Twoje logowanie do Amazon Bedrock używa regionu, w którym Nova Sonic nie jest dostępny.`;
+      case "pt-BR":
+        return `Seu login do Amazon Bedrock usa uma região em que o Nova Sonic não é oferecido.`;
+      case "ru":
+        return `Ваш вход в Amazon Bedrock использует регион, в котором Nova Sonic недоступен.`;
+      case "vi":
+        return `Đăng nhập Amazon Bedrock của bạn dùng một vùng không có Nova Sonic.`;
+      case "zh-Hans":
+        return `你的 Amazon Bedrock 登录使用的区域不提供 Nova Sonic。`;
+      case "zh-Hant":
+        return `你的 Amazon Bedrock 登入使用的區域不提供 Nova Sonic。`;
+      case "en-XA":
+        return `[Ýöûŕ Åɱážöñ Ɓéðŕöçķ šîĝñ-îñ ûšéš á ŕéĝîöñ Ñöṽá Šöñîç îš ñöţ šéŕṽéð ƒŕöɱ. ~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Your Amazon Bedrock sign-in uses a region Nova Sonic is not served from.‬`;
+    }
+    return `Your Amazon Bedrock sign-in uses a region Nova Sonic is not served from.`;
+  }
+  function settingsLiveVoiceWhySignedOut(input2) {
+    const provider = input2.provider;
+    switch (currentLanguage()) {
+      case "ar":
+        return `سُجّل خروجك من ${provider}. سجّل الدخول مرة أخرى ضمن «الذكاء».`;
+      case "cs":
+        return `Vaše přihlášení k ${provider} je odhlášené. Přihlaste se znovu v Inteligenci.`;
+      case "de":
+        return `Deine ${provider}-Anmeldung ist abgemeldet. Melde dich unter Intelligenz erneut an.`;
+      case "es":
+        return `Tu inicio de sesión de ${provider} se cerró. Vuelve a iniciar sesión en Inteligencia.`;
+      case "fr":
+        return `Votre connexion ${provider} est déconnectée. Reconnectez-vous dans Intelligence.`;
+      case "ja":
+        return `${provider} のサインインはサインアウトされています。「インテリジェンス」でもう一度サインインしてください。`;
+      case "ko":
+        return `${provider} 로그인이 로그아웃되었어요. 지능에서 다시 로그인하세요.`;
+      case "pl":
+        return `Wylogowano cię u dostawcy ${provider}. Zaloguj się ponownie w Inteligencji.`;
+      case "pt-BR":
+        return `Seu login de ${provider} foi encerrado. Faça login de novo em Inteligência.`;
+      case "ru":
+        return `Вы вышли из аккаунта провайдера ${provider}. Войдите снова в разделе «Интеллект».`;
+      case "vi":
+        return `Đăng nhập ${provider} của bạn đã bị đăng xuất. Đăng nhập lại trong Trí tuệ.`;
+      case "zh-Hans":
+        return `你的 ${provider} 登录已退出。请在智能中重新登录。`;
+      case "zh-Hant":
+        return `你的 ${provider} 登入已登出。請在「智慧等級」中重新登入。`;
+      case "en-XA":
+        return `[Ýöûŕ ${provider} šîĝñ-îñ îš šîĝñéð öûţ. Šîĝñ îñ áĝáîñ îñ Îñţéļļîĝéñçé. ~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Your ‬${provider}‮ sign-in is signed out. Sign in again in Intelligence.‬`;
+    }
+    return `Your ${provider} sign-in is signed out. Sign in again in Intelligence.`;
   }
   function settingsLocalSeatEndpoint() {
     switch (currentLanguage()) {
@@ -293013,8 +294320,10 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     settingsLevelsTurnOffLabel,
     settingsLevelsUsedAt,
     settingsLevelsUsedNone,
-    settingsLiveVoiceActions,
+    settingsLiveVoiceAbout,
     settingsLiveVoiceAddKey,
+    settingsLiveVoiceCallsOff,
+    settingsLiveVoiceCallsOffNote,
     settingsLiveVoiceCannotCall,
     settingsLiveVoiceCheckLimited,
     settingsLiveVoiceCheckNetwork,
@@ -293029,7 +294338,10 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     settingsLiveVoiceCostGrok,
     settingsLiveVoiceCostOpenai,
     settingsLiveVoiceCostOpenrouter,
+    settingsLiveVoiceGeminiNone,
+    settingsLiveVoiceGeminiVoices,
     settingsLiveVoiceHeading,
+    settingsLiveVoiceKeyActions,
     settingsLiveVoiceKeyLabel,
     settingsLiveVoiceKeyNotKept,
     settingsLiveVoiceKeyNote,
@@ -293039,22 +294351,54 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     settingsLiveVoiceKeyTitle,
     settingsLiveVoiceKeysFrom,
     settingsLiveVoiceLine,
-    settingsLiveVoiceModels,
-    settingsLiveVoiceNoModels,
-    settingsLiveVoiceOff,
+    settingsLiveVoiceMovesAnswers,
+    settingsLiveVoiceMovesFull,
+    settingsLiveVoiceMovesTalks,
+    settingsLiveVoiceNeedBedrock,
+    settingsLiveVoiceNeedGemini,
+    settingsLiveVoiceNeedGrok,
+    settingsLiveVoiceNeedOpenai,
+    settingsLiveVoiceNeedOpenrouter,
+    settingsLiveVoicePickFailed,
+    settingsLiveVoicePickGone,
+    settingsLiveVoicePriceBedrock,
+    settingsLiveVoicePriceGemini,
+    settingsLiveVoicePriceGrok,
+    settingsLiveVoicePriceOpenai,
+    settingsLiveVoicePriceOpenrouter,
+    settingsLiveVoiceProviderName,
     settingsLiveVoiceRemoveKey,
     settingsLiveVoiceReplaceKey,
     settingsLiveVoiceShared,
     settingsLiveVoiceSharedOpenrouter,
+    settingsLiveVoiceStateLocked,
+    settingsLiveVoiceStateReady,
     settingsLiveVoiceSubtitle,
-    settingsLiveVoiceTalkThrough,
-    settingsLiveVoiceTurnOff,
+    settingsLiveVoiceThrough,
     settingsLiveVoiceTurnOn,
     settingsLiveVoiceTurnOnTitle,
     settingsLiveVoiceUnavailable,
+    settingsLiveVoiceUnlockBedrock,
+    settingsLiveVoiceUnlockGrok,
+    settingsLiveVoiceUnlockOpenai,
+    settingsLiveVoiceUnlockOpenrouter,
     settingsLiveVoiceUseModels,
     settingsLiveVoiceUseResult,
     settingsLiveVoiceUseToken,
+    settingsLiveVoiceVoiceList,
+    settingsLiveVoiceVoiceName,
+    settingsLiveVoiceWhyBedrockAddress,
+    settingsLiveVoiceWhyKeyOnly,
+    settingsLiveVoiceWhyNoProfile,
+    settingsLiveVoiceWhyNoStorage,
+    settingsLiveVoiceWhyOpenaiAddress,
+    settingsLiveVoiceWhyOpenaiCommand,
+    settingsLiveVoiceWhyOpenaiNoKey,
+    settingsLiveVoiceWhyOpenaiPaused,
+    settingsLiveVoiceWhyOtherPlan,
+    settingsLiveVoiceWhyPaused,
+    settingsLiveVoiceWhyRegion,
+    settingsLiveVoiceWhySignedOut,
     settingsLocalSeatEndpoint,
     settingsLocalSeatEndpointDescription,
     settingsLocalSeatEndpointLabel,
@@ -300330,8 +301674,10 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "settingsLevelsTurnOffLabel": ["model"],
     "settingsLevelsUsedAt": ["levels"],
     "settingsLevelsUsedNone": [],
-    "settingsLiveVoiceActions": [],
+    "settingsLiveVoiceAbout": ["moves", "price"],
     "settingsLiveVoiceAddKey": [],
+    "settingsLiveVoiceCallsOff": [],
+    "settingsLiveVoiceCallsOffNote": [],
     "settingsLiveVoiceCannotCall": [],
     "settingsLiveVoiceCheckLimited": ["model"],
     "settingsLiveVoiceCheckNetwork": ["model"],
@@ -300346,7 +301692,10 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "settingsLiveVoiceCostGrok": [],
     "settingsLiveVoiceCostOpenai": [],
     "settingsLiveVoiceCostOpenrouter": [],
+    "settingsLiveVoiceGeminiNone": [],
+    "settingsLiveVoiceGeminiVoices": [],
     "settingsLiveVoiceHeading": [],
+    "settingsLiveVoiceKeyActions": [],
     "settingsLiveVoiceKeyLabel": [],
     "settingsLiveVoiceKeyNotKept": [],
     "settingsLiveVoiceKeyNote": [],
@@ -300356,22 +301705,54 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "settingsLiveVoiceKeyTitle": [],
     "settingsLiveVoiceKeysFrom": ["url"],
     "settingsLiveVoiceLine": ["model", "provider"],
-    "settingsLiveVoiceModels": [],
-    "settingsLiveVoiceNoModels": [],
-    "settingsLiveVoiceOff": [],
+    "settingsLiveVoiceMovesAnswers": [],
+    "settingsLiveVoiceMovesFull": [],
+    "settingsLiveVoiceMovesTalks": [],
+    "settingsLiveVoiceNeedBedrock": ["regions"],
+    "settingsLiveVoiceNeedGemini": [],
+    "settingsLiveVoiceNeedGrok": [],
+    "settingsLiveVoiceNeedOpenai": ["address"],
+    "settingsLiveVoiceNeedOpenrouter": [],
+    "settingsLiveVoicePickFailed": ["model"],
+    "settingsLiveVoicePickGone": [],
+    "settingsLiveVoicePriceBedrock": [],
+    "settingsLiveVoicePriceGemini": [],
+    "settingsLiveVoicePriceGrok": [],
+    "settingsLiveVoicePriceOpenai": [],
+    "settingsLiveVoicePriceOpenrouter": [],
+    "settingsLiveVoiceProviderName": ["provider"],
     "settingsLiveVoiceRemoveKey": [],
     "settingsLiveVoiceReplaceKey": [],
     "settingsLiveVoiceShared": ["model", "provider"],
     "settingsLiveVoiceSharedOpenrouter": ["model"],
+    "settingsLiveVoiceStateLocked": [],
+    "settingsLiveVoiceStateReady": [],
     "settingsLiveVoiceSubtitle": [],
-    "settingsLiveVoiceTalkThrough": ["model"],
-    "settingsLiveVoiceTurnOff": [],
+    "settingsLiveVoiceThrough": ["model", "provider"],
     "settingsLiveVoiceTurnOn": [],
     "settingsLiveVoiceTurnOnTitle": ["model"],
     "settingsLiveVoiceUnavailable": ["model"],
+    "settingsLiveVoiceUnlockBedrock": [],
+    "settingsLiveVoiceUnlockGrok": [],
+    "settingsLiveVoiceUnlockOpenai": [],
+    "settingsLiveVoiceUnlockOpenrouter": [],
     "settingsLiveVoiceUseModels": [],
     "settingsLiveVoiceUseResult": [],
     "settingsLiveVoiceUseToken": [],
+    "settingsLiveVoiceVoiceList": ["names"],
+    "settingsLiveVoiceVoiceName": ["model"],
+    "settingsLiveVoiceWhyBedrockAddress": [],
+    "settingsLiveVoiceWhyKeyOnly": [],
+    "settingsLiveVoiceWhyNoProfile": [],
+    "settingsLiveVoiceWhyNoStorage": [],
+    "settingsLiveVoiceWhyOpenaiAddress": ["address"],
+    "settingsLiveVoiceWhyOpenaiCommand": [],
+    "settingsLiveVoiceWhyOpenaiNoKey": [],
+    "settingsLiveVoiceWhyOpenaiPaused": [],
+    "settingsLiveVoiceWhyOtherPlan": [],
+    "settingsLiveVoiceWhyPaused": ["provider"],
+    "settingsLiveVoiceWhyRegion": [],
+    "settingsLiveVoiceWhySignedOut": ["provider"],
     "settingsLocalSeatEndpoint": [],
     "settingsLocalSeatEndpointDescription": ["url"],
     "settingsLocalSeatEndpointLabel": [],

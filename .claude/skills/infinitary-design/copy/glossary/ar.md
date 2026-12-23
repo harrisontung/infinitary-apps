@@ -41,6 +41,7 @@ Numbers reach the messages as digits from the runtime, a unit follows the number
 | audit log (sent to an organization's collector) | سجل التدقيق | |
 | Automatic review | مراجعة تلقائية | a Crew actions mode |
 | Automation | الأتمتة | |
+| AWS profile (what an Amazon Bedrock sign-in uses) | ملف تعريف AWS | As AWS's Arabic pages name it. |
 | backlog | قائمة المهام المؤجلة | |
 | batch (your approved changes, combined) | الدفعة | As in "فحص الدفعة"; feminine, so a held batch is "معلّقة". |
 | batch / batch run | دفعة / تشغيل الدفعة | Matches "طلب سحب مجمّع" and "فحص الدفعة". |
@@ -127,6 +128,7 @@ Numbers reach the messages as digits from the runtime, a unit follows the number
 | header (a request header) | ترويسة | Plural "ترويسات"; in the custom API form, the usage reporting form, Settings → General's organization rows for the crew's browser and the administrator guide. |
 | heartbeat (the metric a computer sends its collector) | نبضة | "نبضة دورية" where it first appears; plural "نبضات". |
 | held (a batch that stopped) | معلّقة | "إيقاف مؤقت" stays for what a person pauses. |
+| held button (a card button held for the captain's click) | زر ينتظر نقرتك | A live voice confirms it by voice or leaves it to the click. |
 | hold (on a task) | تعليق | "بعد رفع تعليقها" for once its hold ends. |
 | holds an override passes (named on a task's Activity) | asking first: السؤال أولًا; the open decisions: القرارات المفتوحة; the waits: انتظار العمل الآخر; the open parts: الأجزاء المفتوحة; the checks: الفحوصات; the delivery proof: إثبات التسليم; the saved story: القصة المحفوظة; the heavy-run line: طابور التشغيلات الثقيلة; the cost limit: حد التكلفة; a retired hold: تعليق لم يعد موجودًا | Joined as one list in the reader's language on the line. |
 | hook (Claude Code's, run before or after a call) | خطاف | Plural "الخطافات", as Claude Code's Arabic docs name hooks; the setting is «الخطافات». |

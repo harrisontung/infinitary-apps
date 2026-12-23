@@ -40,6 +40,7 @@ The plural forms are "one", "few", "many" and "other": "one" for 1, 21, 31, "few
 | audit log, audit event (sent to an organization's collector) | журнал аудита, событие аудита | What the crew did outside the person's projects, sent through Claude Code's managed settings. |
 | Automatic review | Автоматическое ревью | a Crew actions mode |
 | Automation | Автоматизация | The Settings section; one of them is "автоматизация", feminine. |
+| AWS profile (what an Amazon Bedrock sign-in uses) | профиль AWS | |
 | background job (a panel's) | фоновое задание | |
 | backlog | бэклог | Masculine: "в бэклоге". |
 | batch (your approved changes, combined) | пакет | Masculine, "пакет изменений" where the sentence needs it. |
@@ -135,6 +136,7 @@ The plural forms are "one", "few", "many" and "other": "one" for 1, 21, 31, "few
 | header (a request header) | заголовок | In the custom API form, the usage reporting form, Settings → General's organization rows for the crew's browser and the administrator guide. |
 | heartbeat (a computer's regular report to the collector) | пульс | As Azure Monitor's Russian names it. |
 | held (a batch that stopped) | приостановлен | "Пакет приостановлен", "Приостановлен с {since}"; "на паузе" stays for what a person pauses. |
+| held button (a card button held for the captain's click) | кнопка, которая ждёт вашего нажатия | A live voice confirms it by voice or leaves it to a manual press. |
 | hold (on a task) | задерживать, задержка | "как только её перестанут задерживать". |
 | holds an override passes (named on a task's Activity) | asking first: сначала спросить; the open decisions: открытые решения; the waits: ожидание другой работы; the open parts: открытые части; the checks: проверки; the delivery proof: подтверждение доставки; the saved story: сохранённая история; the heavy-run line: очередь тяжёлых запусков; the cost limit: лимит затрат; a retired hold: задержка, которой больше нет | Joined as one list in the reader's language on the line. |
 | hook (Claude Code's, run before or after a call) | хук | Masculine, plural "хуки", the word Russian developers and Claude Code's Russian docs use; the setting is «Хуки». |

@@ -15,7 +15,7 @@ source:
   "#talk-instead-of-typing":
     "3adc744187b46873"
   "#call-your-first-mate":
-    "905c92cd17ca63f6"
+    "5af101a6ac8ac739"
   "#answer-it-on-a-card":
     "677d2fa50dbf1d37"
   "#the-whole-conversation":
@@ -119,10 +119,20 @@ Eine Karte, die du nach ihrem Titel nennst, kommt nach vorn, wo immer sie ist, a
 Das klappt mit jedem Live-Sprachmodell außer GPT-Live, das nur spricht.
 
 Wähl zuerst ein Live-Sprachmodell unter Einstellungen → **Intelligenz** → **Modelle** → **Live-Sprache**.
-Dort stehen die Stimmen, die deine Anmeldungen erreichen: Grok Voice mit einem Grok-Abo, die Live-Modelle von Gemini mit einem Gemini-Schlüssel, den du dort hinzufügst, GPT-Live und GPT-Realtime mit einer [eigenen API](/de/subscriptions-and-quota/#custom-api), die deinen OpenAI-Schlüssel unter `https://api.openai.com/v1` nutzt, Nova Sonic mit einem Amazon-Bedrock-Konto und Grok Voice über OpenRouter.
+Dort steht jeder Anbieter, über den Infinitary einen Anruf führen kann, ob du dich schon bei ihm angemeldet hast oder nicht:
+
+- **Grok**: Grok Voice, mit einem Grok-Abo. Ein Grok-API-Schlüssel umfasst es nicht.
+- **Google**: die Live-Modelle von Gemini, mit einem Gemini-Schlüssel, den du dort hinzufügst. Er bleibt getrennt vom Gemini-Schlüssel für Entscheidungen.
+- **OpenAI**: GPT-Live und GPT-Realtime, mit einer [eigenen API](/de/subscriptions-and-quota/#custom-api), die deinen OpenAI-Schlüssel unter `https://api.openai.com/v1` nutzt. Ein Codex-Abo umfasst sie nicht.
+- **Amazon Bedrock**: Nova 2.5 Sonic und Nova 2 Sonic, mit einer Amazon-Bedrock-Anmeldung, die ein AWS-Profil in einer Region verwendet, in der Nova Sonic angeboten wird.
+- **OpenRouter**: Grok Voice über OpenRouter, mit einer OpenRouter-Anmeldung.
+
+Jede Stimme, die du wählen kannst, sagt, was sie bei einem Anruf kann und wer dafür bezahlt.
+Ein Anbieter, den du noch nicht nutzen kannst, sagt, was er braucht und warum eine Anmeldung, die du schon hast, nicht zählt, und hat eine Schaltfläche, die den Schritt startet: eine Anmeldung unter Intelligenz, den Gemini-Schlüssel oder das für OpenAI ausgefüllte Formular für eine eigene API.
+Seine Stimmen erscheinen, sobald dieser Schritt erledigt ist.
 Deine erste Wahl bei jedem Anbieter zeigt, was an ihn geht und wer den Anruf abrechnet.
-Danach folgt auf jede Wahl ein kurzer Testanruf, und das Modell bleibt nur gewählt, wenn dieser Anruf klappt.
-**Anrufe ausschalten** an derselben Stelle vergisst die Wahl.
+Danach folgt auf jede Wahl ein kurzer Testanruf, und das Modell bleibt nur gewählt, wenn dieser Anruf klappt; bleibt es nicht gewählt, sagt die Zeile darunter, warum.
+**Anrufe aus** oben in der Liste vergisst die Wahl.
 
 Zum Anrufen drück auf das Telefonsymbol am Ende des leeren Nachrichtenfelds oder drück ⌥⌘C (Ctrl+Alt+C unter Linux und Windows).
 Während der Anruf läuft:

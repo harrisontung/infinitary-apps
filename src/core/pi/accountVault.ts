@@ -61,6 +61,7 @@ import type { AccountCutOff, AccountRecord, HoldSeen, QuotaWait } from "./accoun
 import { AccountVaultCustom } from "./accountVaultCustom";
 import type { AccountVaultOptions } from "./accountVaultOptions";
 import { COPILOT_PROVIDER_ID, copilotMeterAuth } from "./copilotMeter";
+import { OPENAI_VOICE_MISSES, type OpenAiVoiceMiss } from "./customApiAccounts";
 import { claudeLoginContext, MachineLogins } from "./machineLogins";
 import { ModelHoldBook } from "./modelHolds";
 import { modelLookup } from "./modelRuntime";
@@ -442,6 +443,17 @@ export class AccountVault {
           isCustomApiProvider(account.providerId) && this.pi.custom.openAiVoices(account.id),
       )
       .map((account) => account.id);
+  }
+  /**
+   * Why the nearest connection to OpenAI's own host reaches no live voice,
+   * when one is saved and none reaches one: off, without a key, with a key
+   * from a command, or at another address on that host.
+   */
+  openAiVoiceMiss(): OpenAiVoiceMiss | undefined {
+    const misses = this.list()
+      .filter((account) => isCustomApiProvider(account.providerId))
+      .flatMap((account) => this.pi.custom.openAiVoiceMiss(account.id) ?? []);
+    return OPENAI_VOICE_MISSES.find((miss) => misses.includes(miss));
   }
   /** One live voice connection, opened by the owner of its key. */
   openAiVoiceSocket(accountId: string, voice: OpenAiVoice) {

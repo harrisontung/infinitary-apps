@@ -36,6 +36,7 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 | audit log (sent to an organization's collector) | registro de auditoría | |
 | Automatic review | Revisión automática | a Crew actions mode |
 | automation | automatización | The Settings section and each scheduled prompt in it; feminine ("creada por tu primer oficial"). |
+| AWS profile (what an Amazon Bedrock sign-in uses) | perfil de AWS | |
 | backlog | pendientes | |
 | batch (your approved changes, combined) | lote | As in "la comprobación del lote"; masculine. |
 | borderless (a game's display mode) | sin bordes | As games name it in their display settings. |
@@ -115,6 +116,7 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 | header (a request's) | encabezado | |
 | heartbeat (the metric a computer sends its collector) | latido | |
 | held (a batch that stopped) | retenido | "Lote retenido", "Retenido desde las {since}"; the same verb as "lo retiene" on a merge a rule holds. |
+| held button (a card button held for the captain's click) | botón que espera tu clic | A live voice confirms it by voice or leaves it to the click. |
 | hold (on a task) | retención | "está retenida", "cuando termine su retención"; as in "lo retiene" for a merge. |
 | holds an override passes (named on a task's Activity) | asking first: la consulta previa; the open decisions: las decisiones abiertas; the waits: las esperas; the open parts: las partes abiertas; the checks: las comprobaciones; the delivery proof: la prueba de entrega; the saved story: la historia guardada; the heavy-run line: la cola de ejecuciones pesadas; the cost limit: el límite de costo; a retired hold: una retención que ya no existe | Joined as one list in the reader's language on the line. |
 | hook (Claude Code's, run before or after a call) | hook | Masculine, plural "hooks", as Claude Code's Spanish docs keep it; the setting is «Hooks». |

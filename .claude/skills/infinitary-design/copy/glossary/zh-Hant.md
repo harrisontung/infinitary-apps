@@ -37,6 +37,7 @@ Words the person meets on GitHub follow what Taiwan's developers and Microsoft's
 | audit log / audit event (sent to an organization's collector) | 稽核日誌 / 稽核事件 | Taiwan's 稽核, as Microsoft Taiwan writes it; 審計 reads as mainland. |
 | Automatic review | 自動審查 | a Crew actions mode |
 | Automation | 自動化 | Standard. |
+| AWS profile (what an Amazon Bedrock sign-in uses) | AWS 設定檔 | As AWS's Traditional Chinese docs name it. |
 | backlog | 待辦清單 | Standard. |
 | batch (your approved changes, combined) | 批次 | As in 批次檢查 and 批次 pull request. |
 | batched pull request | 批次 pull request | Taiwan writes 批次, not 批量. |
@@ -119,6 +120,7 @@ Words the person meets on GitHub follow what Taiwan's developers and Microsoft's
 | header (an extra request header) | 標頭 | Microsoft Taiwan's word. |
 | heartbeat (the metric a computer sends its collector) | 心跳 | The same word as the Heartbeat runbook. |
 | held (a batch that stopped) | 暫緩 | 暫停 stays for what a person pauses. |
+| held button (a card button held for the captain's click) | 等待你點按的按鈕 | A live voice confirms it by voice or leaves it to the click. |
 | hold (on a task) | 暫緩 | 暫緩結束 for a hold ending. |
 | holds an override passes (named on a task's Activity) | asking first: 先問過你; the open decisions: 未決的決定; the waits: 對其他工作的等待; the open parts: 未完成的部分; the checks: 檢查; the delivery proof: 交付證明; the saved story: 已儲存的變更說明; the heavy-run line: 繁重執行的排隊; the cost limit: 費用上限; a retired hold: 已停用的項目 | Joined as one list in the reader's language on the line. |
 | hook (Claude Code's, run before or after a call) | Hook | Kept in English, as Taiwan's developers say it, like pull request; the setting is「Hook」. |

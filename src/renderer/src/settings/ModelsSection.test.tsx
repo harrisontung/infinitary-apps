@@ -51,6 +51,7 @@ function render(
       decisions={decisions}
       open={true}
       onToggle={() => {}}
+      accountsKey=""
       focusAccountId={null}
       onFocused={() => {}}
       onSaveRouting={() => {}}

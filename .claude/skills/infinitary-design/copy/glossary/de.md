@@ -39,6 +39,7 @@ The plural forms are "one" and "other"; menu items that open a dialog end in a s
 | audit log (sent to an organization's collector) | Audit-Protokoll | Neuter; kept apart from a task's own Protokoll by the prefix. |
 | Automatic review | Automatisches Review | a Crew actions mode |
 | Automation | Automatisierung | The Settings section; one of them is "eine Automatisierung", feminine. |
+| AWS profile (what an Amazon Bedrock sign-in uses) | AWS-Profil | Neuter; Nova Sonic takes only one, never a Bedrock-Schlüssel. |
 | backlog | Backlog | |
 | batch (your approved changes, combined) | Bündel | Neuter, matching "gebündelter Pull Request"; "Stapel" reads like a pile of paper. |
 | batch / batch run | Bündel / Bündellauf | Matches "gebündelter Pull Request"; "Sammelprüfung" stays the batch check. |
@@ -126,6 +127,7 @@ The plural forms are "one" and "other"; menu items that open a dialog end in a s
 | header (a request header) | Header | Masculine, plural "Header"; in the custom API form, the usage reporting form, Settings → General's organization rows for the crew's browser and the administrator guide. |
 | heartbeat (the metric a computer sends its collector) | Heartbeat | Masculine; the established IT word. |
 | held (a batch that stopped) | angehalten | "Bündel angehalten", "Seit {since} angehalten"; "pausiert" stays for what a person pauses. |
+| held button (a card button held for the captain's click) | Schaltfläche, die auf deinen Klick wartet | A live voice either confirms it by voice or leaves it to the click; never „gehaltene Schaltfläche“. |
 | hold (on a task) | zurückhalten | "sobald sie nicht mehr zurückgehalten wird" instead of a noun |
 | holds an override passes (named on a task's Activity) | asking first: das Fragen vorher; the open decisions: die offenen Entscheidungen; the waits: das Warten auf andere Arbeit; the open parts: die offenen Teile; the checks: die Überprüfungen; the delivery proof: der Nachweis der Auslieferung; the saved story: die gespeicherte Geschichte; the heavy-run line: die Warteschlange für aufwendige Läufe; the cost limit: die Kostengrenze; a retired hold: ein Halt, den es nicht mehr gibt | Joined as one list in the reader's language on the line. |
 | hook (Claude Code's, run before or after a call) | Hook | Masculine, plural "Hooks", as Claude Code's German docs keep it; the setting is „Hooks“. |

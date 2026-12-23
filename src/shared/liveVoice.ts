@@ -17,7 +17,7 @@ import { VOICE_MOVES } from "./voiceMoves";
  * to OpenAI with a key, or an OpenRouter account. An older app knows only the
  * first two (`src/shared/contract-changes/live-voice-sources.md`).
  */
-export const LIVE_VOICE_SOURCES = ["xai", "gemini", "bedrock", "openai", "openrouter"] as const;
+export const LIVE_VOICE_SOURCES = ["xai", "gemini", "openai", "bedrock", "openrouter"] as const;
 export const liveVoiceSourceSchema = z.enum(LIVE_VOICE_SOURCES);
 export type LiveVoiceSource = z.infer<typeof liveVoiceSourceSchema>;
 
@@ -51,6 +51,17 @@ export const OPENAI_VOICE_MODELS = [
   { model: "gpt-realtime-2.1", name: "GPT-Realtime-2.1" },
 ] as const;
 export const OPENROUTER_GROK_VOICE_MODEL = "x-ai/grok-voice";
+
+/** OpenAI's own API address, the one a connection's key must be saved for to reach its voices. */
+export const OPENAI_VOICE_ADDRESS = "https://api.openai.com/v1";
+
+/** The AWS regions Amazon serves Nova Sonic from. */
+export const NOVA_VOICE_REGIONS = [
+  "us-east-1",
+  "us-west-2",
+  "eu-north-1",
+  "ap-northeast-1",
+] as const;
 
 /** The approval screen's version: a newer screen asks again before a call uses that source. */
 export const LIVE_VOICE_APPROVAL_VERSION = 1;
@@ -86,6 +97,97 @@ export const liveVoiceModelSchema = z.strictObject({
   refused: z.boolean().optional(),
 });
 export type LiveVoiceModel = z.infer<typeof liveVoiceModelSchema>;
+
+/**
+ * What a voice can do on a call, from what its protocol carries
+ * (docs/live-voice.md, "Moving through the cards" and "Buttons held for the
+ * click"): `full` moves through cards, answers them and confirms a held
+ * button after a spoken yes, since its provider names each turn; `answers`
+ * moves and answers but leaves held buttons to the click, since its provider
+ * names no turns; `talks` calls no tool, so the first mate makes every move.
+ */
+export const LIVE_VOICE_MOVES = ["full", "answers", "talks"] as const;
+export const liveVoiceMovesSchema = z.enum(LIVE_VOICE_MOVES);
+export type LiveVoiceMoves = z.infer<typeof liveVoiceMovesSchema>;
+
+/** The one owner of what each voice can do on a call; a call reads `namesTurns` from it. */
+export function liveVoiceMoves(pick: LiveVoicePick): LiveVoiceMoves {
+  switch (pick.source) {
+    case "xai":
+    case "openrouter":
+      return "full";
+    case "openai":
+      return pick.model === GPT_LIVE_MODEL ? "talks" : "full";
+    case "gemini":
+    case "bedrock":
+      return "answers";
+  }
+}
+
+/**
+ * Why a source offers no voice, read only from typed facts the first mate's
+ * computer holds about its sign-ins and keys:
+ * - `no-account`: nothing signed in for it;
+ * - `key-only`: a Grok API key, which Grok Voice does not take;
+ * - `paused`: its sign-in or connection is turned off;
+ * - `signed-out`: its sign-in is known to be signed out;
+ * - `no-key`: no Gemini key kept for Live voice, or an OpenAI connection with none;
+ * - `key-rejected`: Google refused the kept key;
+ * - `no-storage`: this computer cannot keep a key;
+ * - `other-plan`: a Codex subscription, which OpenAI's voices do not take;
+ * - `no-profile`: an Amazon Bedrock sign-in with a key and no AWS profile;
+ * - `region`: an AWS region Nova Sonic is not served from;
+ * - `custom-address`: an organization's own Bedrock address, or a connection
+ *   to OpenAI at an address other than `https://api.openai.com/v1`;
+ * - `key-command`: an OpenAI connection whose key comes from a command.
+ */
+export const LIVE_VOICE_LOCKS = [
+  "no-account",
+  "key-only",
+  "paused",
+  "signed-out",
+  "no-key",
+  "key-rejected",
+  "no-storage",
+  "other-plan",
+  "no-profile",
+  "region",
+  "custom-address",
+  "key-command",
+] as const;
+export const liveVoiceLockSchema = z.enum(LIVE_VOICE_LOCKS);
+export type LiveVoiceLock = z.infer<typeof liveVoiceLockSchema>;
+
+/** One voice a source offers, or would offer once unlocked. */
+export const liveVoiceCatalogVoiceSchema = z.strictObject({
+  model: z.string().min(1).max(160),
+  name: z.string().min(1).max(200),
+  moves: liveVoiceMovesSchema,
+  /** As `LiveVoiceModel.refused`. */
+  refused: z.boolean().optional(),
+});
+export type LiveVoiceCatalogVoice = z.infer<typeof liveVoiceCatalogVoiceSchema>;
+
+/**
+ * One provider in the Live voice list, ready or locked
+ * (`src/shared/contract-changes/live-voice-catalog.md`). A locked source
+ * names the voices it would offer from the app's own constants, except
+ * Gemini, whose names only Google's list read with a key supplies.
+ */
+export const liveVoiceCatalogSchema = z.discriminatedUnion("state", [
+  z.strictObject({
+    source: liveVoiceSourceSchema,
+    state: z.literal("ready"),
+    voices: z.array(liveVoiceCatalogVoiceSchema),
+  }),
+  z.strictObject({
+    source: liveVoiceSourceSchema,
+    state: z.literal("locked"),
+    reason: liveVoiceLockSchema,
+    voices: z.array(liveVoiceCatalogVoiceSchema),
+  }),
+]);
+export type LiveVoiceCatalog = z.infer<typeof liveVoiceCatalogSchema>;
 
 /** Where the Gemini key stands: none kept, kept, or refused by Google. */
 export const liveVoiceKeyStateSchema = z.enum(["none", "kept", "rejected", "unavailable"]);
@@ -124,6 +226,12 @@ export const liveVoiceViewSchema = z.strictObject({
    * (`src/shared/contract-changes/live-voice-check-tried.md`).
    */
   tried: liveVoicePickSchema.optional(),
+  /**
+   * Every source in `LIVE_VOICE_SOURCES` order, ready or locked with its
+   * reason. A home from before it sends none, and a view then lists only
+   * `models` (`src/shared/contract-changes/live-voice-catalog.md`).
+   */
+  sources: z.array(liveVoiceCatalogSchema).optional(),
 });
 export type LiveVoiceView = z.infer<typeof liveVoiceViewSchema>;
 

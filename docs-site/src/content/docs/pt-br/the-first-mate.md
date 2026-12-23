@@ -15,7 +15,7 @@ source:
   "#talk-instead-of-typing":
     "3adc744187b46873"
   "#call-your-first-mate":
-    "905c92cd17ca63f6"
+    "5af101a6ac8ac739"
   "#answer-it-on-a-card":
     "677d2fa50dbf1d37"
   "#the-whole-conversation":
@@ -119,10 +119,20 @@ Um cartão que você pede pelo título vem para a frente onde quer que esteja, m
 Isso funciona com todo modelo de voz ao vivo, menos o GPT-Live, que só conversa.
 
 Primeiro escolha um modelo de voz ao vivo em Ajustes → **Inteligência** → **Modelos** → **Voz ao vivo**.
-A lista mostra as vozes que os seus logins alcançam: o Grok Voice com uma assinatura do Grok, os modelos ao vivo do Gemini com uma chave do Gemini que você adiciona ali, o GPT-Live e o GPT-Realtime com uma [API personalizada](/pt-br/subscriptions-and-quota/#custom-api) que usa a sua chave da OpenAI em `https://api.openai.com/v1`, o Nova Sonic com uma conta do Amazon Bedrock e o Grok Voice pelo OpenRouter.
+A lista mostra todos os provedores pelos quais o Infinitary consegue manter uma ligação, tenha você feito login neles ou não:
+
+- **Grok**: o Grok Voice, com uma assinatura do Grok. Uma chave de API do Grok não o inclui.
+- **Google**: os modelos ao vivo do Gemini, com uma chave do Gemini que você adiciona ali. Ela fica separada da chave do Gemini para Decisões.
+- **OpenAI**: o GPT-Live e o GPT-Realtime, com uma [API personalizada](/pt-br/subscriptions-and-quota/#custom-api) que usa a sua chave da OpenAI em `https://api.openai.com/v1`. Uma assinatura do Codex não os inclui.
+- **Amazon Bedrock**: o Nova 2.5 Sonic e o Nova 2 Sonic, com um login do Amazon Bedrock que usa um perfil da AWS em uma região em que o Nova Sonic é oferecido.
+- **OpenRouter**: o Grok Voice pelo OpenRouter, com um login do OpenRouter.
+
+Cada voz que você pode escolher diz o que ela consegue fazer em uma ligação e quem paga por ela.
+Um provedor que você ainda não pode usar diz do que precisa, por que um login que você já tem não conta, e tem um botão que inicia o passo: um login em Inteligência, a chave do Gemini ou o formulário de API personalizada já preenchido para a OpenAI.
+As vozes dele aparecem assim que esse passo é concluído.
 A sua primeira escolha de cada provedor mostra o que vai para ele e quem cobra a ligação.
-Cada escolha faz então uma breve ligação de teste, e o modelo só fica se essa ligação funcionar.
-**Desativar as ligações**, no mesmo lugar, esquece a escolha.
+Cada escolha faz então uma breve ligação de teste, e o modelo só fica se essa ligação funcionar; se ele não ficar, a linha abaixo dele diz por quê.
+**Ligações desativadas**, no topo da lista, esquece a escolha.
 
 Para ligar, pressione o ícone de telefone no fim da caixa de mensagem vazia, ou pressione ⌥⌘C (Ctrl+Alt+C no Linux e no Windows).
 Durante a ligação:

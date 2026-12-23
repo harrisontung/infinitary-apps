@@ -35,6 +35,7 @@ A number placeholder sits directly against its counter with no space (「{count}
 | audit log / audit event | 監査ログ / 監査イベント | What Infinitary sends an organization's collector about what the crew did. |
 | Automatic review | 自動レビュー | a Crew actions mode |
 | Automation | 自動化 | Settings section name. |
+| AWS profile (what an Amazon Bedrock sign-in uses) | AWS プロファイル | As AWS's Japanese docs name it. |
 | backlog | バックログ | Common in Japanese project tools. |
 | batch (your approved changes, combined) | 一括プルリクエスト | The batch is named by its pull request; バッチ is avoided as jargon. |
 | batched pull request | 一括プルリクエスト | Delivery where approved changes merge together in a batch. |
@@ -123,6 +124,7 @@ A number placeholder sits directly against its counter with no space (「{count}
 | header (an extra request header) | ヘッダー | Long-vowel mark. |
 | heartbeat (a computer's periodic report) | ハートビート | Plain loanword, as monitoring tools say. |
 | held (a batch that stopped) | 保留中 | The same word as a merge a rule holds (保留しています); 一時停止 stays for what a person pauses. |
+| held button (a card button held for the captain's click) | クリック待ちのボタン | A live voice confirms it by voice or leaves it to the click. |
 | hold (on a task) | 保留 | 「保留が解ける」 for a hold ending. |
 | holds an override passes (named on a task's Activity) | asking first: 先に確認; the open decisions: 未決の判断; the waits: ほかの作業の待ち; the open parts: 未完了のパート; the checks: チェック; the delivery proof: 完了の証明; the saved story: 保存したストーリー; the heavy-run line: 重い実行の順番待ち; the cost limit: コスト上限; a retired hold: 廃止された項目 | Joined as one list in the reader's language on the line. |
 | hook (Claude Code's, run before or after a call) | フック | As Claude Code's Japanese docs name it; the setting is「フック」. |

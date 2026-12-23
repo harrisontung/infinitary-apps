@@ -15,7 +15,7 @@ source:
   "#talk-instead-of-typing":
     "3adc744187b46873"
   "#call-your-first-mate":
-    "905c92cd17ca63f6"
+    "5af101a6ac8ac739"
   "#answer-it-on-a-card":
     "677d2fa50dbf1d37"
   "#the-whole-conversation":
@@ -119,10 +119,20 @@ Une carte demandée d’après son titre passe devant où qu’elle soit, même 
 Cela marche avec tous les modèles de voix en direct sauf GPT-Live, qui ne fait que parler.
 
 Choisissez d’abord un modèle de voix en direct dans Réglages → **Intelligence** → **Modèles** → **Voix en direct**.
-On y trouve les voix que vos connexions atteignent : Grok Voice avec un abonnement Grok, les modèles en direct de Gemini avec une clé Gemini que vous y ajoutez, GPT-Live et GPT-Realtime avec une [API personnalisée](/fr/subscriptions-and-quota/#custom-api) qui utilise votre clé OpenAI à `https://api.openai.com/v1`, Nova Sonic avec un compte Amazon Bedrock, et Grok Voice via OpenRouter.
+On y trouve chaque fournisseur par lequel Infinitary peut tenir un appel, que vous vous y soyez déjà connecté ou non :
+
+- **Grok** : Grok Voice, avec un abonnement Grok. Une clé API Grok ne l’inclut pas.
+- **Google** : les modèles en direct de Gemini, avec une clé Gemini que vous y ajoutez. Elle reste distincte de la clé Gemini des Décisions.
+- **OpenAI** : GPT-Live et GPT-Realtime, avec une [API personnalisée](/fr/subscriptions-and-quota/#custom-api) qui utilise votre clé OpenAI à `https://api.openai.com/v1`. Un abonnement Codex ne les inclut pas.
+- **Amazon Bedrock** : Nova 2.5 Sonic et Nova 2 Sonic, avec une connexion Amazon Bedrock qui utilise un profil AWS dans une région où Nova Sonic est proposé.
+- **OpenRouter** : Grok Voice via OpenRouter, avec une connexion OpenRouter.
+
+Chaque voix que vous pouvez choisir indique ce qu’elle sait faire pendant un appel et qui le paie.
+Un fournisseur que vous ne pouvez pas encore utiliser indique ce qu’il lui faut, pourquoi une connexion que vous avez déjà ne compte pas, et propose un bouton qui lance l’étape : une connexion dans Intelligence, la clé Gemini, ou le formulaire d’API personnalisée prérempli pour OpenAI.
+Ses voix apparaissent dès que cette étape est faite.
 Votre premier choix chez chaque fournisseur montre ce qui lui est envoyé et qui facture l’appel.
-Chaque choix passe ensuite un court appel de test, et le modèle n’est gardé que si cet appel fonctionne.
-**Désactiver les appels**, au même endroit, oublie ce choix.
+Chaque choix passe ensuite un court appel de test, et le modèle n’est gardé que si cet appel fonctionne ; s’il n’est pas gardé, la ligne en dessous dit pourquoi.
+**Appels désactivés**, en haut de la liste, oublie ce choix.
 
 Pour appeler, appuyez sur l’icône de téléphone au bout de la zone de message vide, ou appuyez sur ⌥⌘C (Ctrl+Alt+C sous Linux et Windows).
 Pendant l’appel :

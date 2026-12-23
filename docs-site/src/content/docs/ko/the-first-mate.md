@@ -15,7 +15,7 @@ source:
   "#talk-instead-of-typing":
     "3adc744187b46873"
   "#call-your-first-mate":
-    "905c92cd17ca63f6"
+    "5af101a6ac8ac739"
   "#answer-it-on-a-card":
     "677d2fa50dbf1d37"
   "#the-whole-conversation":
@@ -119,10 +119,20 @@ Gemini의 실시간 모델과 Nova Sonic은 내가 말하기 시작하는 지점
 GPT-Live를 뺀 모든 라이브 음성 모델에서 돼요. GPT-Live는 말만 해요.
 
 먼저 설정 → **지능** → **모델** → **실시간 음성**에서 실시간 음성 모델을 고르세요.
-그곳에는 선장님의 로그인으로 쓸 수 있는 음성이 나와요: Grok 구독이 있으면 Grok Voice, 그곳에서 추가하는 Gemini 키가 있으면 Gemini의 실시간 모델, `https://api.openai.com/v1`에서 OpenAI 키를 쓰는 [사용자 지정 API](/ko/subscriptions-and-quota/#custom-api)가 있으면 GPT-Live와 GPT-Realtime, Amazon Bedrock 계정이 있으면 Nova Sonic, 그리고 OpenRouter를 거치는 Grok Voice예요.
+그곳에는 Infinitary가 통화할 수 있는 모든 제공자가 나와요. 아직 로그인하지 않은 제공자도 나와요.
+
+- **Grok**: Grok 구독이 있으면 Grok Voice. Grok API 키에는 포함되지 않아요.
+- **Google**: 그곳에서 추가하는 Gemini 키가 있으면 Gemini의 실시간 모델. 이 키는 결정용 Gemini 키와 따로 보관돼요.
+- **OpenAI**: `https://api.openai.com/v1`에서 OpenAI 키를 쓰는 [사용자 지정 API](/ko/subscriptions-and-quota/#custom-api)가 있으면 GPT-Live와 GPT-Realtime. Codex 구독에는 포함되지 않아요.
+- **Amazon Bedrock**: Nova Sonic을 제공하는 리전의 AWS 프로필을 쓰는 Amazon Bedrock 로그인이 있으면 Nova 2.5 Sonic과 Nova 2 Sonic.
+- **OpenRouter**: OpenRouter 로그인이 있으면 OpenRouter를 거치는 Grok Voice.
+
+고를 수 있는 목소리마다 통화에서 무엇을 할 수 있는지와 요금을 누가 내는지 나와요.
+아직 쓸 수 없는 제공자에는 무엇이 필요한지, 이미 있는 로그인이 왜 해당되지 않는지가 나오고, 그 단계를 시작하는 버튼이 하나 있어요. 지능에서 하는 로그인, Gemini 키, 또는 OpenAI용으로 채워진 사용자 지정 API 양식이에요.
+그 단계를 마치면 바로 그 제공자의 목소리가 나타나요.
 제공자마다 처음 고를 때는 그 제공자에게 무엇이 가는지와 통화 요금을 누가 청구하는지 보여 줘요.
-그다음에는 고를 때마다 짧은 테스트 통화를 한 번 걸고, 그 통화가 잘 될 때만 모델이 그대로 남아요.
-같은 곳의 **통화 끄기**를 누르면 고른 모델이 지워져요.
+그다음에는 고를 때마다 짧은 테스트 통화를 한 번 걸고, 그 통화가 잘 될 때만 모델이 그대로 남아요. 남지 않으면 그 아래 줄에 이유가 나와요.
+목록 맨 위의 **통화 꺼짐**을 누르면 고른 모델이 지워져요.
 
 전화하려면 빈 메시지 상자 끝의 전화 버튼을 누르거나 ⌥⌘C(Linux와 Windows에서는 Ctrl+Alt+C)를 누르세요.
 통화하는 동안에는 이래요:

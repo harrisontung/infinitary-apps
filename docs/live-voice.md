@@ -22,7 +22,23 @@ Every build offers calls: stable, alpha and development alike.
 ## Settings
 
 Settings → Intelligence → Models ends with **Live voice** (`src/renderer/src/settings/LiveVoiceGroup.tsx`), beside Decisions.
-It lists every live voice model this computer's sign-ins reach (`LiveVoiceModels.models`, `src/core/call/liveVoiceModels.ts`):
+It lists every provider the app can hold a call through, ready or not, so a person sees what exists and what each needs (the design skill's `SupportedChoices.prompt.md`).
+The first mate's computer sends the list as the view's `sources` (`LiveVoiceModels.catalog`), one entry per member of `LIVE_VOICE_SOURCES` in that order:
+
+- **Ready**, with its voices as radio rows under **Calls off**.
+  Each row says what the voice can do on a call (`liveVoiceMoves`, `src/shared/liveVoice.ts`: `full` moves through cards, answers them and confirms held buttons; `answers` leaves held buttons to the click; `talks` makes no move) and who pays for it.
+  Calls read `namesTurns` from the same rule, so the row and the call agree.
+- **Locked**, with the voices it would offer (Gemini's names come from Google only with a key, so its row reads "Gemini live voices"), what it needs, and a closed reason code read only from typed facts: `no-account`, `key-only` (a Grok API key), `paused`, `signed-out`, `no-key`, `key-rejected`, `no-storage`, `other-plan` (a Codex subscription), `no-profile` (a Bedrock key without an AWS profile), `region`, `custom-address` (an organization's own Bedrock address, or a connection on OpenAI's host at another address) and `key-command`.
+  A reason other than `no-account` and Gemini's `no-key` shows as one line saying why a sign-in the person has does not count.
+  One button starts the unlock: Grok, Amazon Bedrock and OpenRouter land on that provider's Add account in Intelligence (`arrivalOf`, `src/renderer/src/settings/accountArrival.ts`); Google opens the Gemini key dialog; OpenAI opens the custom API form filled in with the name OpenAI and `https://api.openai.com/v1`, which fetches the server's model list once a key is typed and focus leaves it.
+  A computer that cannot keep a key offers no Gemini button.
+
+The list is read again when Settings asks for the group, when the accounts change, when the Gemini key changes and when the custom API form closes.
+The group shows whenever calls are offered, even when the Models board has nothing to place.
+Call with no voice picked opens Settings with the Models heading open and focus on the first voice to pick, or else the first unlock button (`openLiveVoiceModels`).
+A view from before `sources` gets the view without it (`liveVoiceCatalogFor`, `src/core/connection/liveVoiceCatalogCompatibility.ts`), and a view of a first mate from before it lists only the ready voices.
+
+A source is ready while these sign-ins and keys reach its voices (`LiveVoiceModels.models`, `src/core/call/liveVoiceModels.ts`):
 
 - **Grok Voice** (`grok-voice-latest`), while a Grok subscription sign-in is on and not known to be signed out. xAI's model list leaves it out, so the app lists it for every such sign-in.
 - **Gemini live models**, from Google's own model list read with the Gemini key kept for Live voice: each model whose methods include `bidiGenerateContent` and that can hold a call (`geminiLiveModels`, `src/core/call/liveVoiceKeys.ts`).
@@ -50,15 +66,18 @@ A pick is kept only after two things:
    Google closes with 1007 for a missing or malformed token as well, which the token minted for that one session just before it opens is not.
    HTTP 401 or 403 reads as a sign-in problem and 402 or 429 as a limit; neither marks the model.
    A test call whose tries end or run out with neither, and a provider closing the connection during setup with any other code, mark nothing: a quota close or an expired token reads the same way, so they say nothing about the model.
-   The line under the row says what the newest test call came to and names the model it tried, never the earlier pick a failed one keeps (`liveVoiceCheckLine`, `src/shared/liveVoice.ts`).
-   The first mate's computer keeps that check and the model it tried (the view's `tried`) until the next pick or Turn calls off, or until the app quits, so Settings closed and opened again, or opened in another window, still shows the line.
+   The line under the tried voice's row says what the newest test call came to and names that model, never the earlier pick a failed one keeps (`liveVoiceCheckLine`, `src/shared/liveVoice.ts`).
+   The first mate's computer keeps that check and the model it tried (the view's `tried`) until the next pick or Calls off, or until the app quits, so Settings closed and opened again, or opened in another window, still shows the line.
    A view from before `tried` gets the list without it (`liveVoiceTriedFor`, `src/core/connection/liveVoiceTriedCompatibility.ts`), and a view of a first mate from before it names the model only while its Settings stays open.
 
-**Turn calls off** forgets the pick; approvals stay.
+A pick the first mate's computer refuses shows a line beside its row.
+**Calls off** forgets the pick; approvals stay.
 
 ### The Gemini key
 
 The key is a Secrets entry of its own (consumer `live-voice`, `docs/secrets.md`), added through a write-only dialog; nothing reads it back.
+The dialog stays open until the save answers, and a key Secrets could not keep says so inside it.
+Replace and Remove sit in the menu on Google's row while a key is kept.
 Secrets applies it to two requests to Google alone: the live model list, and a one-session token (`auth_tokens`) for each session of a call or test call, which opens within two minutes and holds for at most thirty; a quiet call takes a fresh one each time it opens a session ("A quiet call").
 The session itself carries only that token, so the key never reaches the call or its address.
 
@@ -70,6 +89,7 @@ A session still ends when its connection does, after about ten minutes on earlie
 ### OpenAI
 
 Both voices take the key of a custom API whose address is `https://api.openai.com/v1`; one that gets its key from a command, or points anywhere else, reaches none.
+When none reaches them, a saved connection on OpenAI's host says why on OpenAI's row (`openAiVoiceMiss`, `src/core/pi/customApiAccounts.ts`), and a Codex subscription says it does not include them.
 The key stays with the connection's owner (`CustomApiAccountOwner`): it opens the socket itself, to OpenAI's address alone and under the same network and certificate checks as the connection's other requests (`src/core/pi/openAiVoiceSocket.ts`), and Disconnect closes it.
 GPT-Realtime speaks the same realtime protocol as Grok Voice, with its own setup fields (`OPENAI_REALTIME`, `src/core/call/voiceSession.ts`).
 
@@ -98,6 +118,7 @@ OpenAI takes speech at 24 kHz, so `upsampler` raises the window's or phone's 16 
 
 Nova Sonic talks on Amazon Bedrock's two-way stream, signed with the account's AWS profile (`src/core/pi/bedrockVoice.ts`, `src/core/call/novaVoice.ts`).
 AWS takes no Bedrock API key on that stream and serves it from some regions only, and an organization's own address is approved for its own requests, so an account with only a key, in another region or on such an address lists no Nova voice.
+Its row says which of the three it is (`bedrockVoiceMiss`, `src/core/pi/bedrockVoice.ts`).
 
 AWS's client answers only with the voice's first words, which may wait for the person's, so the stream counts as open once AWS accepts the request.
 Destroying that client leaves the stream open; only its abort ends one.
@@ -133,7 +154,7 @@ How it is drawn is the design skill's `components/voice/VoiceInput.prompt.md`, "
 
 - **Call** is the phone at the end of the empty message box, and `call.toggle` (⌥⌘C, `docs/keyboard.md`) does the same.
   Neither starts a call while a recording runs in any field, since the call takes the dictation key that would stop it; the button is then not drawn.
-  With no live voice model picked, either opens Settings at the Live voice row and calls nobody (`callFirstMate`, `src/renderer/src/app/shellCommands.ts`).
+  With no live voice model picked, either calls nobody and opens Settings with the Models heading open, on the Live voice list's first voice to pick or else its first unlock button (`callFirstMate`, `src/renderer/src/app/shellCommands.ts`; "Settings" above).
 - During a call the message box grows by one row: End, the voice level, the time and Mute (`CallRow`, `src/renderer/src/design/voice/CallControls.tsx`).
   The box stays open for typing, and a typed message is an ordinary one.
   The voice level shows who speaks: the person's bars, the first mate's line, or the line of work under way while a request has no answer.
