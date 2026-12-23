@@ -4,7 +4,6 @@ import { getBuiltinModelDataGeneratedAt } from "@earendil-works/pi-ai/providers/
 import { ACTIONS, type ActionName } from "@shared/actions";
 import { type OwnStyle, ownStyleId, type SavedOwnStyle } from "@shared/ambientOwn";
 import type { DeviceView } from "@shared/devices";
-import type { DictationSettings } from "@shared/dictation";
 import type { FmEvent } from "@shared/events";
 import { feedLineFrom } from "@shared/feed";
 import { inLanguage } from "@shared/i18n/current";
@@ -13,15 +12,13 @@ import type { IntegrationsView } from "@shared/integrations";
 import type { CoreInvokeChannel } from "@shared/ipc";
 import type { ModelCheck } from "@shared/modelCheck";
 import { knownPanels } from "@shared/panelArrangement";
-import type { Appearance, Layout } from "@shared/preferences";
 import type { SecretsView } from "@shared/secrets";
 import type { StandbyViews } from "@shared/standby";
-import type { UpdateStatus } from "@shared/update";
-import { answerKeyReminders, answerWindowAsk } from "@shared/windowAnswer";
 import { WINDOW_ASK_WORDS } from "@shared/windowAsks";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { fakeHost, quotaFixture } from "../../tests/helpers/bootedCore";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
+import { playSettingsWindow, type WindowSettings } from "../../tests/helpers/windowSettings";
 import { createActionTrail } from "./dispatcher/actionTrail";
 import { type CoreHandlers, createCatalogDispatch } from "./dispatcher/catalogDispatch";
 import { HOME_MOVE_WORDS } from "./homeMove/words";
@@ -1186,100 +1183,8 @@ describe("the first mate's Settings actions, driven through the whole core", () 
     }
   });
 
-  /**
-   * The captain's pick on the review (add-window-target): what the first mate
-   * changes of a window's own Settings goes to the window the captain names.
-   * A Mac's window answers the live frame here through the window's own
-   * answer (`answerWindowAsk`), from a look and key reminder of its own, as
-   * `ViewBackend` answers from that Mac's own look.
-   */
-  const playWindow = (
-    deviceId: string,
-    own: {
-      appearance: Appearance;
-      followsCardView?: boolean;
-      layout?: Layout;
-      reminders?: boolean;
-      dictation?: DictationSettings;
-      editDictationAfterRead?: DictationSettings;
-      typingMark?: boolean;
-      update?: UpdateStatus;
-      /** The window's own Settings edit, made after the first mate read its look. */
-      editsAfterRead?: (appearance: Appearance) => Appearance;
-      /** The window's own Settings edit, made after the first mate read its layout. */
-      layoutEditsAfterRead?: (layout: Layout) => Layout;
-    },
-  ) =>
-    vi
-      .spyOn(core.services.workDevices, "liveToView")
-      .mockImplementation((to, channel, payload, change, one) => {
-        const supported =
-          change === "window-asks" ||
-          (own.followsCardView && change === "card-view-follows") ||
-          (own.dictation && change === "window-dictation");
-        if (to !== deviceId || channel !== "inf:view:ask" || !supported || !one) return false;
-        void answerWindowAsk(
-          payload,
-          deviceId,
-          async (asked, args) => {
-            if (asked === "inf:settings:dictation:get" && own.dictation) {
-              const read = own.dictation;
-              if (own.editDictationAfterRead) {
-                own.dictation = own.editDictationAfterRead;
-                delete own.editDictationAfterRead;
-              }
-              return read;
-            }
-            if (asked === "inf:settings:dictation:set") {
-              own.dictation = args[0] as DictationSettings;
-              return own.dictation;
-            }
-            if (asked === "inf:voice:status") return { modelReady: false, firstUse: true };
-            if (asked === "inf:voice:ensure-model") return { ok: true };
-            if (asked === "inf:settings:appearance:get") return own.appearance;
-            if (asked === "inf:settings:appearance:set") {
-              own.appearance = args[0] as Appearance;
-              return own.appearance;
-            }
-            if (asked === "inf:settings:layout:get" && own.layout) return own.layout;
-            if (asked === "inf:settings:layout:set") {
-              own.layout = args[0] as Layout;
-              return own.layout;
-            }
-            if ((asked === "inf:update:check" || asked === "inf:update:status") && own.update)
-              return own.update;
-            return answerKeyReminders(
-              {
-                current: () => ({
-                  on: own.reminders ?? true,
-                  pressed: {},
-                  typingMark: own.typingMark,
-                }),
-                change: (next) => {
-                  if (typeof next === "boolean") own.reminders = next;
-                  else own.typingMark = next.typingMark;
-                  return { on: own.reminders ?? true, pressed: {}, typingMark: own.typingMark };
-                },
-              },
-              asked,
-              args,
-            );
-          },
-          (id, answer) =>
-            core.dispatch("inf:view:answer", [id, answer], { kind: "captain", view: deviceId }),
-        ).then(() => {
-          // The window's own Settings change something after its look was read.
-          if (own.editsAfterRead) {
-            own.appearance = own.editsAfterRead(own.appearance);
-            own.editsAfterRead = undefined;
-          }
-          if (own.layoutEditsAfterRead && own.layout) {
-            own.layout = own.layoutEditsAfterRead(own.layout);
-            own.layoutEditsAfterRead = undefined;
-          }
-        });
-        return true;
-      });
+  const playWindow = (deviceId: string, own: WindowSettings) =>
+    playSettingsWindow(core, deviceId, own);
 
   // The approved plan's part 1 (panel setting changes from another computer's window): a
   // window's own setting pressed in a panel there changes that window and, as the first
