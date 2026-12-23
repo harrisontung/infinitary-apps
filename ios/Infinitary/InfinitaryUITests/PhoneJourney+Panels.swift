@@ -72,7 +72,13 @@ extension PhoneJourney {
         let pressed = try await home("panel-state", method: "GET")
         XCTAssertEqual(pressed["tally"] as? Int, 42, "One press, one call on the computer")
         // The tap reached the computer as the panel's press, which it keeps for the panel's later pages.
-        _ = try await home("panel-pressed")
+        var kept = pressed["pressed"] as? Bool == true
+        let keptBy = Date().addingTimeInterval(20)
+        while !kept, Date() < keptBy {
+            try await Task.sleep(for: .milliseconds(300))
+            kept = try await home("panel-state", method: "GET")["pressed"] as? Bool == true
+        }
+        XCTAssertTrue(kept, "The computer keeps the tap in the panel's page as its press")
         try await verifyPanelAfterReread(tally: tally, add: add)
 
         tapOnPhone(header, repeatDiscarded: false)

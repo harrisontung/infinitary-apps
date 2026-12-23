@@ -79,7 +79,9 @@ class PanelsTabJourney : TalkJourney() {
         requireWordsOnPage("Tally 42", "The press adds one", 20_000)
         requireThat(home("panel-state", method = "GET").optInt("tally") == 42, "One press, one call on the computer")
         // The tap reached the computer as the panel's press, which it keeps for the panel's later pages.
-        home("panel-pressed")
+        requireSoon("The computer keeps the tap in the panel's page as its press") {
+            home("panel-state", method = "GET").optBoolean("pressed")
+        }
         verifyPanelAfterReread()
 
         tap(header("phone-tally"))
