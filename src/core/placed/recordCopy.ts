@@ -223,7 +223,8 @@ export class RecordCopy {
               ...(withoutStaged ? { withoutStaged: true as const } : {}),
             },
           ]);
-          for (const file of answer.files) await this.write(recordDir, file);
+          for (const file of answer.files)
+            if (!(await this.write(recordDir, file))) naming.refuse(file);
           naming.took(answer);
           refresh = false;
           more = answer.more && answer.files.length > 0;
@@ -293,24 +294,29 @@ export class RecordCopy {
               from: naming.from(
                 (await this.held(recordDir)).filter((file) => !wanted.has(file.name)),
                 [...wanted]
-                  .filter(([name]) => !whole.has(name))
+                  .filter(([name]) => !whole.has(name) && !naming.refused(name))
                   .map(([name, offset]) => ({ name, offset })),
               ),
             },
           ]);
           for (const file of answer.files) {
             if (!wanted.has(file.name)) {
-              await this.write(recordDir, file);
+              if (!(await this.write(recordDir, file))) naming.refuse(file);
               continue;
             }
             if (whole.has(file.name)) continue;
             seen.add(file.name);
-            if (!(await writeAt(staging, file))) continue;
+            if (!(await writeAt(staging, file))) {
+              naming.refuse(file);
+              continue;
+            }
             const end = file.offset + Buffer.byteLength(file.data, "base64");
             wanted.set(file.name, end);
             if (end < file.size) continue;
-            if (!(await moveInside(join(staging, ...file.name.split("/")), recordDir, file.name)))
+            if (!(await moveInside(join(staging, ...file.name.split("/")), recordDir, file.name))) {
+              naming.refuse(file);
               continue;
+            }
             this.wrote(recordDir, file.name, end);
             whole.add(file.name);
           }
@@ -393,9 +399,10 @@ export class RecordCopy {
   private async write(
     dir: string,
     file: { name: string; size: number; offset: number; data: string },
-  ): Promise<void> {
-    if (await writeAt(dir, file))
-      this.wrote(dir, file.name, file.offset + Buffer.byteLength(file.data, "base64"));
+  ): Promise<boolean> {
+    if (!(await writeAt(dir, file))) return false;
+    this.wrote(dir, file.name, file.offset + Buffer.byteLength(file.data, "base64"));
+    return true;
   }
 
   private wrote(dir: string, name: string, end: number): void {
@@ -423,6 +430,12 @@ class CopyNames {
   private sets = new Set<string>();
   /** The staged skills that came back in this copy. */
   private readonly back = new Set<string>();
+  /**
+   * The files this Mac refused to write in this copy, at the size that
+   * computer sent: named as held whole, so it sends them no more and a piece
+   * that filled an order's budget never comes back in every order.
+   */
+  private readonly refusals = new Map<string, number>();
 
   from(
     held: readonly HeldFile[],
@@ -433,7 +446,21 @@ class CopyNames {
     const named = this.past
       ? held.filter((file) => file.set === undefined || this.back.has(file.set))
       : held;
-    return [...named.map(({ name, offset }) => ({ name, offset })), ...also];
+    return [
+      ...named
+        .filter((file) => !this.refusals.has(file.name))
+        .map(({ name, offset }) => ({ name, offset })),
+      ...[...this.refusals].map(([name, offset]) => ({ name, offset })),
+      ...also,
+    ];
+  }
+
+  refuse(file: { name: string; size: number }): void {
+    this.refusals.set(file.name, file.size);
+  }
+
+  refused(name: string): boolean {
+    return this.refusals.has(name);
   }
 
   took(answer: WorkOrderResponse<"inf:session:copy">): void {
@@ -486,7 +513,8 @@ function transcripts(dir: string): { path: string; offset: number }[] {
 /**
  * Every plain file under `dir`, by its path there, with where it ends; a
  * folder at its top named `skip` is left out. A link is none of this Mac's
- * copy, so the computer sends the file anew and `writeAt` refuses it.
+ * copy: the computer sends the file anew, `writeAt` refuses it, and the copy
+ * names it from then on at the size sent (`CopyNames.refuse`).
  */
 async function copiedFiles(
   dir: string,

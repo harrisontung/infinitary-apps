@@ -9,6 +9,7 @@ import {
 } from "node:fs";
 import { dirname, join, sep } from "node:path";
 import type { WorkOrderRequest, WorkOrderResponse } from "@shared/work";
+import { PLACED_COPY_CHUNK_BYTES } from "@shared/workIdentity";
 import { describe, expect, it } from "vitest";
 import {
   LINK_ROWS,
@@ -143,6 +144,27 @@ describe("a placed task's record copied home", () => {
         ...home,
         "session-1.jsonl": "file content of session-1.jsonl\n",
       });
+    },
+  );
+
+  // Review of part copies-never-follow-links: a refused file that filled an order's budget came back in every order.
+  it.each(LINK_ROWS)(
+    "goes on past a file over one order's budget it refuses at $row",
+    async ({ plant }) => {
+      const root = scratchDir("record-trip-refused-");
+      const outsideDir = outside(root);
+      const before = snapshot(outsideDir);
+      const { sessions, recordDir, copy, sent } = trip(root);
+      writeFileSync(join(sessions, "a.jsonl"), Buffer.alloc(PLACED_COPY_CHUNK_BYTES + 1, "a"));
+      writeFiles(sessions, ["b.md"]);
+      mkdirSync(recordDir, { recursive: true });
+      plant(join(recordDir, "a.jsonl"), outsideDir);
+
+      await copy.copy();
+
+      expect(sent).toEqual(["a.jsonl", "b.md"]);
+      expect(readFileSync(join(recordDir, "b.md"), "utf8")).toBe("content of b.md\n");
+      expect(snapshot(outsideDir)).toEqual(before);
     },
   );
 
