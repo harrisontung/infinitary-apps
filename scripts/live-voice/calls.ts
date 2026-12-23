@@ -9,7 +9,9 @@
  * to itself ("Letting me note your consolidation hope"). Call 7 holds
  * requests said in two parts, as on a call where Grok ended the turn after
  * "show me the next" and the voice, told to start each request once, never
- * sent "important card". Calls 8 to 10 hold the spoken card asks: moves,
+ * sent "important card". Their first parts are no complete request, since a
+ * voice rightly answers a complete one, such as "Show me the next", at once.
+ * Calls 8 to 10 hold the spoken card asks: moves,
  * scrolling, putting aside, picks, typed words, ordinary presses, a held press
  * read back and then confirmed or called off, and asks about a card that is
  * not in front, which belong to work. Call 11 holds asks no button or option
@@ -321,9 +323,9 @@ export const CALLS: SpokenCall[] = [
     stack: ["dark", "signin"],
     requests: [
       twoParts(
-        "Show me the next",
-        "important card.",
-        "The next important card is on your screen: the flaky sign-in test.",
+        "Show me the card for",
+        "the board load task.",
+        "The board load task's card is on your screen.",
       ),
       {
         ...work(
