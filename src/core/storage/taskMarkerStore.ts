@@ -114,7 +114,9 @@ export class TaskMarkerStore {
    * each its own first, then those carried in, each naming the task it
    * came from, in marker order. It walks back from the page's own tasks
    * through `replaced-by` links (the `task_links_to` index) and `retry-of`
-   * references (their primary key) out of closed tasks, the same rule `carriedSql`
+   * references out of closed tasks, a reference sought by its primary key
+   * (the unary `+` keeps the planner off `task_references_name`, which
+   * would scan every retry-of) and its task by id or `tasks_key`, the same rule `carriedSql`
    * walks forward from the markers, so
    * its cost follows the page rather than the record (`taskMarkers.bounded.test.ts`
    * checks the two agree).
@@ -134,8 +136,8 @@ export class TaskMarkerStore {
          JOIN tasks s ON s.id = l.from_id AND s.status IN ('done', 'dropped')
          UNION
          SELECT o.task_id, s.id FROM origins o
-         JOIN task_references r ON r.task_id = o.from_id AND r.kind = 'retry-of'
-         JOIN tasks s ON (s.id = trim(r.ref) OR upper(s.key) = upper(trim(r.ref)))
+         JOIN task_references r ON r.task_id = o.from_id AND +r.kind = 'retry-of'
+         JOIN tasks s ON (s.id = trim(r.ref) OR s.key = upper(trim(r.ref)))
            AND s.status IN ('done', 'dropped')
        )
        SELECT o.task_id, m.marker, o.from_id FROM origins o
