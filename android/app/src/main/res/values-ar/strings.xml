@@ -9228,7 +9228,7 @@
     <string name="settingsSubscriptionsMenuUseResetDetail">يسجّل Codex الدخول ويستخدم الأقرب انتهاءً</string>
     <string name="settingsSubscriptionsMenuUseResets">استخدام إعادات التعيين المحفوظة تلقائيًا</string>
     <string name="settingsSubscriptionsMenuUseResetsDetail">فقط عندما ينتظر العمل ولا يبقى رصيد في أي حساب</string>
-    <string name="settingsSubscriptionsModelCheckBusy">لم يتم التحقق: هذا الحساب مشغول. سيُعاد التحقق تلقائيًا لاحقًا.</string>
+    <string name="settingsSubscriptionsModelCheckBusy">لم يتم التحقق: يجري تحديث تسجيل الدخول لهذا الحساب. سيُعاد التحقق تلقائيًا لاحقًا.</string>
     <string name="settingsSubscriptionsModelCheckCannotRun">يقدّم هذا الحساب أيضًا نماذج لا يستطيع Infinitary تشغيلها بعد: %1$s.</string>
     <string name="settingsSubscriptionsModelCheckCatalog">قائمة النماذج التي يستطيع Infinitary تشغيلها مؤرخة في %1$s.</string>
     <string name="settingsSubscriptionsModelCheckChatGpt">يقدّم هذا الحساب أيضًا نماذج لا تعمل أبدًا مع حساب ChatGPT: %1$s.</string>

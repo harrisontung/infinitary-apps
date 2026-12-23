@@ -8448,7 +8448,7 @@
     <string name="settingsSubscriptionsMenuUseResetDetail">Codex inicia sesión y usa el que vence primero</string>
     <string name="settingsSubscriptionsMenuUseResets">Usar restablecimientos guardados por sí solo</string>
     <string name="settingsSubscriptionsMenuUseResetsDetail">Solo cuando hay trabajo en espera y ninguna cuenta tiene asignación</string>
-    <string name="settingsSubscriptionsModelCheckBusy">No comprobado: esta cuenta está ocupada. La comprobación se repetirá sola más tarde.</string>
+    <string name="settingsSubscriptionsModelCheckBusy">No comprobado: se está actualizando el inicio de sesión de esta cuenta. La comprobación se repetirá sola más tarde.</string>
     <string name="settingsSubscriptionsModelCheckCannotRun">Esta cuenta también ofrece modelos que Infinitary aún no puede usar: %1$s.</string>
     <string name="settingsSubscriptionsModelCheckCatalog">La lista de modelos que Infinitary puede usar es del %1$s.</string>
     <string name="settingsSubscriptionsModelCheckChatGpt">Esta cuenta también ofrece modelos que nunca funcionan con una cuenta de ChatGPT: %1$s.</string>

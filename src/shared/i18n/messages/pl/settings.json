@@ -2658,7 +2658,7 @@
   "settingsSubscriptionsMenuUseResetDetail": "Codex loguje się i używa tego, który wygasa najwcześniej",
   "settingsSubscriptionsMenuUseResets": "Używaj zapisanych resetów samodzielnie",
   "settingsSubscriptionsMenuUseResetsDetail": "Tylko gdy praca czeka, a żadne konto nie ma miejsca",
-  "settingsSubscriptionsModelCheckBusy": "Nie sprawdzono: to konto jest zajęte. Sprawdzi ponownie samo, później.",
+  "settingsSubscriptionsModelCheckBusy": "Nie sprawdzono: logowanie tego konta jest właśnie aktualizowane. Sprawdzi ponownie samo, później.",
   "settingsSubscriptionsModelCheckCannotRun": "To konto oferuje też modele, których Infinitary nie potrafi jeszcze uruchomić: {models}.",
   "settingsSubscriptionsModelCheckCatalog": "Lista modeli, które Infinitary potrafi uruchomić, pochodzi z {date}.",
   "settingsSubscriptionsModelCheckChatGpt": "To konto oferuje też modele, które nigdy nie działają z kontem ChatGPT: {models}.",

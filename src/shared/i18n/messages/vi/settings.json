@@ -2502,7 +2502,7 @@
   "settingsSubscriptionsMenuUseResetDetail": "Codex đăng nhập và dùng lượt sắp hết hạn sớm nhất",
   "settingsSubscriptionsMenuUseResets": "Tự động dùng lượt đặt lại đã lưu",
   "settingsSubscriptionsMenuUseResetsDetail": "Chỉ khi có việc đang chờ và không còn tài khoản nào còn chỗ",
-  "settingsSubscriptionsModelCheckBusy": "Chưa kiểm tra: tài khoản này đang bận. Ứng dụng sẽ tự kiểm tra lại sau.",
+  "settingsSubscriptionsModelCheckBusy": "Chưa kiểm tra: thông tin đăng nhập của tài khoản này đang được cập nhật. Ứng dụng sẽ tự kiểm tra lại sau.",
   "settingsSubscriptionsModelCheckCannotRun": "Tài khoản này còn cung cấp các mô hình Infinitary chưa chạy được: {models}.",
   "settingsSubscriptionsModelCheckCatalog": "Danh sách mô hình Infinitary có thể chạy được cập nhật ngày {date}.",
   "settingsSubscriptionsModelCheckChatGpt": "Tài khoản này còn cung cấp các mô hình không bao giờ chạy được với tài khoản ChatGPT: {models}.",

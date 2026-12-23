@@ -54,9 +54,9 @@ import { readStandIns } from "../standIns";
 const ALLOWANCE_EVERY_MS = 5 * 60 * 1000;
 
 /**
- * How often an account's own model list is read again, failed or not: once a
- * day, as this Mac's own pass. Claude's read starts its client and holds the
- * login's store while it runs, so it never rides each allowance read.
+ * How often an allowance read also reads an account's own model list again,
+ * failed or not: once a day. Claude's read starts a client of its own, so it
+ * never rides each allowance read; the catalog pass reads every list too.
  */
 const MODEL_LISTS_EVERY_MS = 24 * 60 * 60 * 1000;
 
@@ -361,7 +361,8 @@ export async function startComputerAccounts(
     timers = [
       setInterval(() => void readAntigravity("interval"), ALLOWANCE_EVERY_MS),
       setInterval(() => void health.tick().catch(() => undefined), 60_000),
-      // As the home's own: a model published since reaches these lists too.
+      // As the home's own, Claude's client lists included: a model published
+      // since reaches these lists too.
       setInterval(() => void refreshCatalogs(), CATALOG_REFRESH_EVERY_MS),
       // Hourly, as the home's ticker asks: the reader itself asks the feed once a day.
       setInterval(() => void servedStarters.refresh(), 60 * 60 * 1000),

@@ -7145,7 +7145,7 @@
 "settingsSubscriptionsMenuUseResetDetail" = "Codex meldet sich an und löst den ein, der zuerst abläuft";
 "settingsSubscriptionsMenuUseResets" = "Gespeicherte Resets selbst einlösen";
 "settingsSubscriptionsMenuUseResetsDetail" = "Nur wenn Arbeit wartet und kein Konto Kontingent hat";
-"settingsSubscriptionsModelCheckBusy" = "Nicht geprüft: Dieses Konto ist gerade beschäftigt. Die Prüfung wird später automatisch wiederholt.";
+"settingsSubscriptionsModelCheckBusy" = "Nicht geprüft: Die Anmeldung dieses Kontos wird gerade aktualisiert. Die Prüfung wird später automatisch wiederholt.";
 "settingsSubscriptionsModelCheckCannotRun" = "Dieses Konto bietet auch Modelle an, die Infinitary noch nicht ausführen kann: %1$@.";
 "settingsSubscriptionsModelCheckCatalog" = "Infinitarys Liste der Modelle, die es ausführen kann, stammt vom %1$@.";
 "settingsSubscriptionsModelCheckChatGpt" = "Dieses Konto bietet auch Modelle an, die mit einem ChatGPT-Konto nie laufen: %1$@.";

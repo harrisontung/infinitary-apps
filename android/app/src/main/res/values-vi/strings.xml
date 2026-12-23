@@ -7928,7 +7928,7 @@
     <string name="settingsSubscriptionsMenuUseResetDetail">Codex đăng nhập và dùng lượt sắp hết hạn sớm nhất</string>
     <string name="settingsSubscriptionsMenuUseResets">Tự động dùng lượt đặt lại đã lưu</string>
     <string name="settingsSubscriptionsMenuUseResetsDetail">Chỉ khi có việc đang chờ và không còn tài khoản nào còn chỗ</string>
-    <string name="settingsSubscriptionsModelCheckBusy">Chưa kiểm tra: tài khoản này đang bận. Ứng dụng sẽ tự kiểm tra lại sau.</string>
+    <string name="settingsSubscriptionsModelCheckBusy">Chưa kiểm tra: thông tin đăng nhập của tài khoản này đang được cập nhật. Ứng dụng sẽ tự kiểm tra lại sau.</string>
     <string name="settingsSubscriptionsModelCheckCannotRun">Tài khoản này còn cung cấp các mô hình Infinitary chưa chạy được: %1$s.</string>
     <string name="settingsSubscriptionsModelCheckCatalog">Danh sách mô hình Infinitary có thể chạy được cập nhật ngày %1$s.</string>
     <string name="settingsSubscriptionsModelCheckChatGpt">Tài khoản này còn cung cấp các mô hình không bao giờ chạy được với tài khoản ChatGPT: %1$s.</string>

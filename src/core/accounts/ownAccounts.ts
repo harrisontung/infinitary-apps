@@ -133,7 +133,8 @@ export type OwnAllowance = {
   sensor: (options: SensorOptions) => QuotaRefresh;
   /**
    * Each allowance read, the sensor's or a fixture's: a model-list read a
-   * session's hold on its store deferred is tried again once it settles.
+   * sign-in, sign-out or renewal of its store deferred is tried again once
+   * it settles.
    * Never a snapshot push: a list read's own settle pushes one again, so a
    * retry started from a push would start itself.
    */

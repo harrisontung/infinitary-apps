@@ -7145,7 +7145,7 @@
 "settingsSubscriptionsMenuUseResetDetail" = "Codex がサインインし、期限が最も近いものを使います";
 "settingsSubscriptionsMenuUseResets" = "保存済みのリセットを自動で使う";
 "settingsSubscriptionsMenuUseResetsDetail" = "作業が待っていて、どのアカウントにも利用枠がないときだけ";
-"settingsSubscriptionsModelCheckBusy" = "確認できませんでした: このアカウントは使用中です。後で自動的にもう一度確認します。";
+"settingsSubscriptionsModelCheckBusy" = "確認できませんでした: このアカウントのサインインを更新中です。後で自動的にもう一度確認します。";
 "settingsSubscriptionsModelCheckCannotRun" = "このアカウントは、Infinitary がまだ実行できないモデルも提供しています: %1$@。";
 "settingsSubscriptionsModelCheckCatalog" = "Infinitary が実行できるモデルの一覧は %1$@ 時点のものです。";
 "settingsSubscriptionsModelCheckChatGpt" = "このアカウントは、ChatGPT アカウントでは実行できないモデルも提供しています: %1$@。";

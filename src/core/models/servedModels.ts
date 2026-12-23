@@ -55,7 +55,7 @@ export type CatalogAccount = { accountId: string; providerId: string };
 
 export type CatalogReader = (account: CatalogAccount) => Promise<CatalogReadResult>;
 
-/** How one read settled: a deferred read could not start while its store was busy. */
+/** How one read settled: a deferred read could not start, or was ended, while its store was being rewritten. */
 export type CatalogReadSettled = CatalogReadResult["status"];
 
 export type ServedModelsOptions = {
@@ -98,7 +98,7 @@ export class ServedModels {
   private readonly announced = new Map<string, string>();
   /** When each account's last read that ran started; a deferred read is no try. */
   private readonly tried = new Map<string, number>();
-  /** Accounts whose last read could not start while a session held their store. */
+  /** Accounts whose last read could not start, or was ended, while a sign-in, sign-out or renewal rewrote their store. */
   private readonly deferred = new Set<string>();
   /** Why each account's last read that ran failed; a read that lands clears it. */
   private readonly failures = new Map<string, CatalogReadFailure>();
@@ -139,8 +139,8 @@ export class ServedModels {
   }
 
   /**
-   * Start again each read that was deferred because a session held its
-   * store and has not run since. Callers start it at a moment the store is
+   * Start again each read that was deferred because a sign-in, sign-out or
+   * renewal rewrote its store and has not run since. Callers start it at a moment the store is
    * more likely free (the next allowance read), never on a timer of its own.
    */
   retryDeferred(): Promise<void> {

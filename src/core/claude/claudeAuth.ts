@@ -850,7 +850,8 @@ export class ClaudeAuthBackend implements AccountBackend {
 
   /**
    * Sessions own renewal. After a vendor rejection only, and only while no
-   * session is live on the account and its store slot is free, ask the idle
+   * client, a session or a model list read, is live on the account and its
+   * store slot is free, ask the idle
    * client its own usage read once (`askClaudeUsage`): the client refreshes
    * its saved sign-in before sending it. No proactive refresh, command ladder
    * or wait. The outcome is judged only by whether the saved sign-in changed,

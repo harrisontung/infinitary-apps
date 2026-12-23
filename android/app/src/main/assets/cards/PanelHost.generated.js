@@ -237507,37 +237507,37 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   function settingsSubscriptionsModelCheckBusy() {
     switch (currentLanguage()) {
       case "ar":
-        return `لم يتم التحقق: هذا الحساب مشغول. سيُعاد التحقق تلقائيًا لاحقًا.`;
+        return `لم يتم التحقق: يجري تحديث تسجيل الدخول لهذا الحساب. سيُعاد التحقق تلقائيًا لاحقًا.`;
       case "cs":
         return `Nezkontrolováno: tento účet je zaneprázdněný. Kontrola později proběhne znovu sama.`;
       case "de":
-        return `Nicht geprüft: Dieses Konto ist gerade beschäftigt. Die Prüfung wird später automatisch wiederholt.`;
+        return `Nicht geprüft: Die Anmeldung dieses Kontos wird gerade aktualisiert. Die Prüfung wird später automatisch wiederholt.`;
       case "es":
-        return `No comprobado: esta cuenta está ocupada. La comprobación se repetirá sola más tarde.`;
+        return `No comprobado: se está actualizando el inicio de sesión de esta cuenta. La comprobación se repetirá sola más tarde.`;
       case "fr":
-        return `Non vérifié : ce compte est occupé. La vérification sera relancée automatiquement plus tard.`;
+        return `Non vérifié : la connexion de ce compte est en cours de mise à jour. La vérification sera relancée automatiquement plus tard.`;
       case "ja":
-        return `確認できませんでした: このアカウントは使用中です。後で自動的にもう一度確認します。`;
+        return `確認できませんでした: このアカウントのサインインを更新中です。後で自動的にもう一度確認します。`;
       case "ko":
-        return `확인하지 못함: 이 계정이 사용 중입니다. 나중에 자동으로 다시 확인합니다.`;
+        return `확인하지 못함: 이 계정의 로그인을 업데이트하는 중입니다. 나중에 자동으로 다시 확인합니다.`;
       case "pl":
-        return `Nie sprawdzono: to konto jest zajęte. Sprawdzi ponownie samo, później.`;
+        return `Nie sprawdzono: logowanie tego konta jest właśnie aktualizowane. Sprawdzi ponownie samo, później.`;
       case "pt-BR":
-        return `Não verificado: esta conta está ocupada. A verificação será repetida sozinha mais tarde.`;
+        return `Não verificado: o login desta conta está sendo atualizado. A verificação será repetida sozinha mais tarde.`;
       case "ru":
-        return `Не проверено: этот аккаунт занят. Позже он проверит снова сам.`;
+        return `Не проверено: вход этого аккаунта сейчас обновляется. Позже он проверит снова сам.`;
       case "vi":
-        return `Chưa kiểm tra: tài khoản này đang bận. Ứng dụng sẽ tự kiểm tra lại sau.`;
+        return `Chưa kiểm tra: thông tin đăng nhập của tài khoản này đang được cập nhật. Ứng dụng sẽ tự kiểm tra lại sau.`;
       case "zh-Hans":
-        return `未检查：此账户正忙。稍后会自动重新检查。`;
+        return `未检查：正在更新此账户的登录。稍后会自动重新检查。`;
       case "zh-Hant":
-        return `未檢查：此帳號正忙。稍後會自動重新檢查。`;
+        return `未檢查：正在更新此帳號的登入。稍後會自動重新檢查。`;
       case "en-XA":
-        return `[Ñöţ çĥéçķéð: ţĥîš áççöûñţ îš ƀûšý. Îţ çĥéçķš áĝáîñ öñ îţš öŵñ ļáţéŕ. ~~~~~~~~~~~~~~~~~~~~~~~]`;
+        return `[Ñöţ çĥéçķéð: ţĥîš áççöûñţ'š šîĝñ-îñ îš ƀéîñĝ ûþðáţéð. Îţ çĥéçķš áĝáîñ öñ îţš öŵñ ļáţéŕ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
       case "ar-XB":
-        return `‮Not checked: this account is busy. It checks again on its own later.‬`;
+        return `‮Not checked: this account's sign-in is being updated. It checks again on its own later.‬`;
     }
-    return `Not checked: this account is busy. It checks again on its own later.`;
+    return `Not checked: this account's sign-in is being updated. It checks again on its own later.`;
   }
   function settingsSubscriptionsModelCheckCannotRun(input2) {
     const models = input2.models;

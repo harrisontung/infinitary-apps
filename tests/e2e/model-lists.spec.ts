@@ -14,12 +14,21 @@ import { CLAUDE_PROVIDER_ID, catalogEntry } from "../../src/shared/providers";
 import { scratchDir } from "../helpers/scratchDirs";
 import { seedAccountRegistry, seedAccountStore } from "./accountFixtures";
 import { expectClaudeConnected, launchSignedInClaude } from "./claudeAccount";
-import { SHORT_TICK } from "./launch";
+import {
+  CLAUDE_SEAT_ACCOUNT,
+  CLAUDE_SEAT_LABEL,
+  claudeSeatRequests,
+  launchClaudeSeat,
+  say,
+} from "./claudeSeat";
+import { waitForFirstmateIdle } from "./crew";
+import { type LaunchedApp, SHORT_TICK } from "./launch";
 import {
   type MockClaudeClientOptions,
   writeClaudeModelListing,
   writeMockClaudeClient,
 } from "./mockClaudeClient";
+import { ANSWER_PROMPT_MARKER, MOCK_ANSWER_TITLE, startMockProvider } from "./mockProvider";
 import { modelsSection } from "./modelsBoard";
 import { regionShot } from "./pictures";
 import { feedLine } from "./rails";
@@ -437,5 +446,85 @@ test("Check for new models reads an account's list now, from its row's menu or c
     expect(answered().filter((line) => line === "message user")).toEqual([]);
   } finally {
     await app.close();
+  }
+});
+
+// INF-16348's approved plan, part 1: "allow model catalog update to happen
+// even if the account is being used". The first mate runs on the only
+// Claude account, so its client holds that account's store for as long as
+// it runs; Check for new models still reads the list and finds the model
+// the account gained.
+test("Check for new models reads a Claude account's list while the first mate runs on it", async () => {
+  test.setTimeout(4 * 60_000);
+  const mockProvider = await startMockProvider();
+  const homeDir = scratchDir("infinitary-home-");
+  const listing = join(homeDir, "claude-listing.json");
+  const reads = join(homeDir, "claude-list-reads.log");
+  const readCount = () =>
+    existsSync(reads)
+      ? readFileSync(reads, "utf8")
+          .split("\n")
+          .filter((line) => line === "initialize").length
+      : 0;
+  writeClaudeModelListing(listing, CLAUDE_CURRENT);
+  const client = writeMockClaudeClient(homeDir, {
+    turns: {
+      baseUrl: `http://127.0.0.1:${mockProvider.port}`,
+      credential: "subscription",
+      maxRetries: 0,
+    },
+    listModelsFile: listing,
+    listModelsLog: reads,
+  });
+  let app: LaunchedApp | undefined;
+  try {
+    app = await launchClaudeSeat({ mockProvider, homeDir, env: { INFINITARY_CLAUDE_CLI: client } });
+    const { page } = app;
+    await waitForFirstmateIdle(page);
+    const before = claudeSeatRequests(mockProvider).length;
+    await say(page, `Hello ${ANSWER_PROMPT_MARKER}`);
+    await expect
+      .poll(
+        async () =>
+          (await page.evaluate(() => window.infinitary.cards.list())).some(
+            (card) => card.title === MOCK_ANSWER_TITLE,
+          ),
+        { timeout: 60_000 },
+      )
+      .toBe(true);
+    // The first mate's client answered on this account and stays attached.
+    expect(claudeSeatRequests(mockProvider).length).toBeGreaterThan(before);
+
+    await openModels(page);
+    await expect.poll(readCount, { timeout: 25_000 }).toBeGreaterThanOrEqual(1);
+    // The account gains a model only once Settings has opened and read it, so
+    // the model can come only from the press.
+    writeClaudeModelListing(listing, WITH_SONNET_5_7);
+    const readsBefore = readCount();
+    const row = page.locator(`[data-account-row="${CLAUDE_SEAT_ACCOUNT}"]`);
+    const kebab = row.getByRole("button", {
+      name: m.settingsSubscriptionsRowActions({ account: CLAUDE_SEAT_LABEL }),
+    });
+    await focusOn(kebab);
+    await pressKey(kebab, "Enter");
+    const item = page.getByRole("menuitem", {
+      name: new RegExp(m.settingsSubscriptionsMenuCheckModels()),
+    });
+    await focusOn(item);
+    await pressKey(item, "Enter");
+    const line = page.locator(`[data-model-check="${CLAUDE_SEAT_ACCOUNT}"]`);
+    await expect(line).toBeVisible({ timeout: 25_000 });
+    await expect(line).not.toHaveAttribute("data-outcome", "running", { timeout: 25_000 });
+    // The check line sits beside the row, not in it; the account's block holds both.
+    const block = page.locator(`[data-account-block="${CLAUDE_SEAT_ACCOUNT}"]`);
+    await regionShot(block, test.info().outputPath("evidence", "check-beside-first-mate.png"));
+    await expect(line).toHaveText(m.settingsSubscriptionsModelCheckDone());
+    expect(readCount()).toBe(readsBefore + 1);
+    await expect
+      .poll(() => claudeRows(page), { timeout: 25_000 })
+      .toContain(rowKey("claude-sonnet-5-7"));
+  } finally {
+    await app?.close();
+    await mockProvider.close();
   }
 });

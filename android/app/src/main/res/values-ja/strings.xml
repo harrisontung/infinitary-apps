@@ -7928,7 +7928,7 @@
     <string name="settingsSubscriptionsMenuUseResetDetail">Codex がサインインし、期限が最も近いものを使います</string>
     <string name="settingsSubscriptionsMenuUseResets">保存済みのリセットを自動で使う</string>
     <string name="settingsSubscriptionsMenuUseResetsDetail">作業が待っていて、どのアカウントにも利用枠がないときだけ</string>
-    <string name="settingsSubscriptionsModelCheckBusy">確認できませんでした: このアカウントは使用中です。後で自動的にもう一度確認します。</string>
+    <string name="settingsSubscriptionsModelCheckBusy">確認できませんでした: このアカウントのサインインを更新中です。後で自動的にもう一度確認します。</string>
     <string name="settingsSubscriptionsModelCheckCannotRun">このアカウントは、Infinitary がまだ実行できないモデルも提供しています: %1$s。</string>
     <string name="settingsSubscriptionsModelCheckCatalog">Infinitary が実行できるモデルの一覧は %1$s 時点のものです。</string>
     <string name="settingsSubscriptionsModelCheckChatGpt">このアカウントは、ChatGPT アカウントでは実行できないモデルも提供しています: %1$s。</string>

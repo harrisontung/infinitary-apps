@@ -2606,7 +2606,7 @@
   "settingsSubscriptionsMenuUseResetDetail": "O Codex faz login e usa a que vence primeiro",
   "settingsSubscriptionsMenuUseResets": "Usar redefinições salvas por conta própria",
   "settingsSubscriptionsMenuUseResetsDetail": "Só quando há trabalho esperando e nenhuma conta tem franquia",
-  "settingsSubscriptionsModelCheckBusy": "Não verificado: esta conta está ocupada. A verificação será repetida sozinha mais tarde.",
+  "settingsSubscriptionsModelCheckBusy": "Não verificado: o login desta conta está sendo atualizado. A verificação será repetida sozinha mais tarde.",
   "settingsSubscriptionsModelCheckCannotRun": "Esta conta também oferece modelos que o Infinitary ainda não pode usar: {models}.",
   "settingsSubscriptionsModelCheckCatalog": "A lista de modelos que o Infinitary pode usar é de {date}.",
   "settingsSubscriptionsModelCheckChatGpt": "Esta conta também oferece modelos que nunca funcionam com uma conta do ChatGPT: {models}.",

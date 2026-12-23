@@ -19,9 +19,10 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
     It runs no fallback command and never speaks Anthropic OAuth.
     Pi accounts keep their existing proactive health policy and resolve-is-renewal: `getAuth` already refreshed.
   - **One session count and one store slot.**
-    `src/core/claude/claudeStoreLease.ts` counts live clients and owns the slot shared by login, logout, catalog reads and the one idle renewal.
+    `src/core/claude/claudeStoreLease.ts` counts live clients, sessions and model list reads alike, and owns the slot shared by login, logout and the one idle renewal.
     Claim and check happen in the same tick, so a background request cannot race a live session over its single-use refresh token.
-    A session waits for an occupied slot before attaching; a background request defers immediately while a session or slot is active, without a renewal queue or thirty-second wait.
+    A session waits for an occupied slot before attaching; the idle renewal defers immediately while any client or the slot is active, without a renewal queue or thirty-second wait.
+    A model list read never waits: it defers only while the slot is active, runs beside sessions as one more client, and a login or logout ends it and waits for its client to exit before rewriting the store.
     User-initiated login and logout still serialize through the slot, with the seat detached by their existing owner.
     Infinitary owns its sessions, so this is a registry, never a process scan.
   - **Not knowing is its own state, and so is recovering.**

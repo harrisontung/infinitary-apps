@@ -11,8 +11,9 @@ import { BEDROCK_PROVIDER_ID } from "./providers.ts";
 /**
  * How one account's check ended, as the row says it:
  * - `checked`: the read ran and its answer is in the lists;
- * - `busy`: a session held the account's store, or its sign-in is running,
- *   so the read waits for the next allowance reading;
+ * - `busy`: the account's sign-in is being updated (a sign-in, sign-out or
+ *   renewal of its store, or Antigravity's sign-in), so the read waits for
+ *   the next allowance reading;
  * - `signed-out`, `timed-out`, `missing` (the provider's program is not on
  *   the computer): why the read could not answer;
  * - `failed`: any other answer, which keeps the lists as they were;

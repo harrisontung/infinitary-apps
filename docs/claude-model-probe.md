@@ -78,7 +78,7 @@ It never reports a pass it did not earn:
 ## What this is not
 
 It is a guard over what ships.
-The app also reads this same catalog at runtime (`docs/model-lists.md`): in the background, under the store lease, deferring to a live session, and falling back to `CLAUDE_MODELS` silently whenever the read fails.
+The app also reads this same catalog at runtime (`docs/model-lists.md`): in the background, as one more client beside any live session on the account's store, deferring only while a sign-in, sign-out or renewal rewrites it, and falling back to `CLAUDE_MODELS` silently whenever the read fails.
 The probe keeps that fallback correct.
 
 ## Haiku compatibility

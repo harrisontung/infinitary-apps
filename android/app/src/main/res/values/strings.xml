@@ -8188,7 +8188,7 @@
     <string name="settingsSubscriptionsMenuUseResetDetail">Codex signs in and uses the one that expires first</string>
     <string name="settingsSubscriptionsMenuUseResets">Use saved resets on their own</string>
     <string name="settingsSubscriptionsMenuUseResetsDetail">Only when work waits and no account has room</string>
-    <string name="settingsSubscriptionsModelCheckBusy">Not checked: this account is busy. It checks again on its own later.</string>
+    <string name="settingsSubscriptionsModelCheckBusy">Not checked: this account\'s sign-in is being updated. It checks again on its own later.</string>
     <string name="settingsSubscriptionsModelCheckCannotRun">This account also offers models Infinitary can\'t run yet: %1$s.</string>
     <string name="settingsSubscriptionsModelCheckCatalog">Infinitary\'s list of models it can run dates from %1$s.</string>
     <string name="settingsSubscriptionsModelCheckChatGpt">This account also offers models that never run with a ChatGPT account: %1$s.</string>

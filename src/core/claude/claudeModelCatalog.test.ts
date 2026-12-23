@@ -1,8 +1,10 @@
+import type { ChildProcess } from "node:child_process";
 import type { Options, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import { staleDefaults } from "@shared/modelListing";
 import { HELD_BACK } from "@shared/modelSlots";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { checkCatalog } from "../models/catalogChecks";
+import { IdleClaudeQueryStopped } from "./claudeIdleQuery";
 import {
   type ClaudeModelRow,
   canonicalClaudeModelId,
@@ -308,5 +310,55 @@ describe("reading the catalog from the client", () => {
     // An unreadable catalog must never look like an empty one: it throws,
     // and the client it spawned does not outlive the attempt.
     expect(seen.closed).toBe(1);
+  });
+
+  // INF-16348's approved plan, part 1: a sign-in that starts during a list
+  // read ends that read and waits for its client to exit before it starts.
+  it("stopped, ends the read and settles only once its client process has exited", async () => {
+    let child: ChildProcess | undefined;
+    const factory = (params: { prompt: AsyncIterable<SDKUserMessage>; options: Options }) => {
+      const spawnClient = params.options.spawnClaudeCodeProcess;
+      if (!spawnClient) throw new Error("the stopped read must own its client's spawn");
+      // A client that takes a moment to exit once told to.
+      child = spawnClient({
+        command: process.execPath,
+        args: [
+          "-e",
+          "process.on('SIGTERM', () => setTimeout(() => process.exit(0), 300)); setInterval(() => {}, 1000); process.stdout.write('ready');",
+        ],
+        env: params.options.env ?? {},
+        signal: new AbortController().signal,
+      }) as ChildProcess;
+      return {
+        supportedModels: () => new Promise<never>(() => {}),
+        close: () => {
+          child?.kill("SIGTERM");
+        },
+      };
+    };
+    const stop = new AbortController();
+    const read = readClaudeModelCatalog({ factory, stop: stop.signal });
+    await vi.waitFor(() => expect(child).toBeDefined());
+    // Stopped only once the client is up, so it exits on its own terms.
+    await new Promise((resolve) => child?.stdout?.once("data", resolve));
+    stop.abort();
+    await expect(read).rejects.toBeInstanceOf(IdleClaudeQueryStopped);
+    expect(child?.exitCode).toBe(0);
+  });
+
+  // INF-16348's approved plan, part 1: a read a sign-in stopped before its
+  // client spawned starts none while that sign-in waits for it.
+  it("stopped before it starts, starts no client", async () => {
+    let started = 0;
+    const factory = () => {
+      started += 1;
+      return { supportedModels: async () => [], close: () => {} };
+    };
+    const stop = new AbortController();
+    stop.abort();
+    await expect(readClaudeModelCatalog({ factory, stop: stop.signal })).rejects.toBeInstanceOf(
+      IdleClaudeQueryStopped,
+    );
+    expect(started).toBe(0);
   });
 });

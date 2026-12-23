@@ -8708,7 +8708,7 @@
     <string name="settingsSubscriptionsMenuUseResetDetail">Codex войдёт и использует тот, что истекает первым</string>
     <string name="settingsSubscriptionsMenuUseResets">Использовать сохранённые сбросы автоматически</string>
     <string name="settingsSubscriptionsMenuUseResetsDetail">Только когда работа ждёт, а лимит исчерпан во всех аккаунтах</string>
-    <string name="settingsSubscriptionsModelCheckBusy">Не проверено: этот аккаунт занят. Позже он проверит снова сам.</string>
+    <string name="settingsSubscriptionsModelCheckBusy">Не проверено: вход этого аккаунта сейчас обновляется. Позже он проверит снова сам.</string>
     <string name="settingsSubscriptionsModelCheckCannotRun">Этот аккаунт также предлагает модели, которые Infinitary пока не может запускать: %1$s.</string>
     <string name="settingsSubscriptionsModelCheckCatalog">Список моделей, которые Infinitary может запускать, от %1$s.</string>
     <string name="settingsSubscriptionsModelCheckChatGpt">Этот аккаунт также предлагает модели, которые никогда не работают с аккаунтом ChatGPT: %1$s.</string>

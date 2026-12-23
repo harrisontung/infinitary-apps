@@ -8448,7 +8448,7 @@
     <string name="settingsSubscriptionsMenuUseResetDetail">Codex se connecte et utilise celle qui expire en premier</string>
     <string name="settingsSubscriptionsMenuUseResets">Utiliser les réinitialisations enregistrées d’office</string>
     <string name="settingsSubscriptionsMenuUseResetsDetail">Seulement quand du travail attend et qu’aucun compte n’a d’allocation</string>
-    <string name="settingsSubscriptionsModelCheckBusy">Non vérifié : ce compte est occupé. La vérification sera relancée automatiquement plus tard.</string>
+    <string name="settingsSubscriptionsModelCheckBusy">Non vérifié : la connexion de ce compte est en cours de mise à jour. La vérification sera relancée automatiquement plus tard.</string>
     <string name="settingsSubscriptionsModelCheckCannotRun">Ce compte propose aussi des modèles qu’Infinitary ne peut pas encore utiliser : %1$s.</string>
     <string name="settingsSubscriptionsModelCheckCatalog">La liste des modèles qu’Infinitary peut utiliser date du %1$s.</string>
     <string name="settingsSubscriptionsModelCheckChatGpt">Ce compte propose aussi des modèles qui ne fonctionnent jamais avec un compte ChatGPT : %1$s.</string>

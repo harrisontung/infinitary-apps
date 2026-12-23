@@ -2502,7 +2502,7 @@
   "settingsSubscriptionsMenuUseResetDetail": "Codex 登入後使用最先到期的那一次",
   "settingsSubscriptionsMenuUseResets": "自動使用已儲存的重設",
   "settingsSubscriptionsMenuUseResetsDetail": "僅在有工作等待且沒有帳號還有額度時",
-  "settingsSubscriptionsModelCheckBusy": "未檢查：此帳號正忙。稍後會自動重新檢查。",
+  "settingsSubscriptionsModelCheckBusy": "未檢查：正在更新此帳號的登入。稍後會自動重新檢查。",
   "settingsSubscriptionsModelCheckCannotRun": "此帳號還提供 Infinitary 暫時無法執行的模型：{models}。",
   "settingsSubscriptionsModelCheckCatalog": "Infinitary 可執行的模型列表日期為 {date}。",
   "settingsSubscriptionsModelCheckChatGpt": "此帳號還提供使用 ChatGPT 帳號時無法執行的模型：{models}。",

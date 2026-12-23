@@ -7928,7 +7928,7 @@
     <string name="settingsSubscriptionsMenuUseResetDetail">Codex 登入後使用最先到期的那一次</string>
     <string name="settingsSubscriptionsMenuUseResets">自動使用已儲存的重設</string>
     <string name="settingsSubscriptionsMenuUseResetsDetail">僅在有工作等待且沒有帳號還有額度時</string>
-    <string name="settingsSubscriptionsModelCheckBusy">未檢查：此帳號正忙。稍後會自動重新檢查。</string>
+    <string name="settingsSubscriptionsModelCheckBusy">未檢查：正在更新此帳號的登入。稍後會自動重新檢查。</string>
     <string name="settingsSubscriptionsModelCheckCannotRun">此帳號還提供 Infinitary 暫時無法執行的模型：%1$s。</string>
     <string name="settingsSubscriptionsModelCheckCatalog">Infinitary 可執行的模型列表日期為 %1$s。</string>
     <string name="settingsSubscriptionsModelCheckChatGpt">此帳號還提供使用 ChatGPT 帳號時無法執行的模型：%1$s。</string>

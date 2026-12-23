@@ -8708,7 +8708,7 @@
     <string name="settingsSubscriptionsMenuUseResetDetail">Codex loguje się i używa tego, który wygasa najwcześniej</string>
     <string name="settingsSubscriptionsMenuUseResets">Używaj zapisanych resetów samodzielnie</string>
     <string name="settingsSubscriptionsMenuUseResetsDetail">Tylko gdy praca czeka, a żadne konto nie ma miejsca</string>
-    <string name="settingsSubscriptionsModelCheckBusy">Nie sprawdzono: to konto jest zajęte. Sprawdzi ponownie samo, później.</string>
+    <string name="settingsSubscriptionsModelCheckBusy">Nie sprawdzono: logowanie tego konta jest właśnie aktualizowane. Sprawdzi ponownie samo, później.</string>
     <string name="settingsSubscriptionsModelCheckCannotRun">To konto oferuje też modele, których Infinitary nie potrafi jeszcze uruchomić: %1$s.</string>
     <string name="settingsSubscriptionsModelCheckCatalog">Lista modeli, które Infinitary potrafi uruchomić, pochodzi z %1$s.</string>
     <string name="settingsSubscriptionsModelCheckChatGpt">To konto oferuje też modele, które nigdy nie działają z kontem ChatGPT: %1$s.</string>

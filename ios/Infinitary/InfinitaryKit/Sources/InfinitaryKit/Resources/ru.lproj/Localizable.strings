@@ -7145,7 +7145,7 @@
 "settingsSubscriptionsMenuUseResetDetail" = "Codex войдёт и использует тот, что истекает первым";
 "settingsSubscriptionsMenuUseResets" = "Использовать сохранённые сбросы автоматически";
 "settingsSubscriptionsMenuUseResetsDetail" = "Только когда работа ждёт, а лимит исчерпан во всех аккаунтах";
-"settingsSubscriptionsModelCheckBusy" = "Не проверено: этот аккаунт занят. Позже он проверит снова сам.";
+"settingsSubscriptionsModelCheckBusy" = "Не проверено: вход этого аккаунта сейчас обновляется. Позже он проверит снова сам.";
 "settingsSubscriptionsModelCheckCannotRun" = "Этот аккаунт также предлагает модели, которые Infinitary пока не может запускать: %1$@.";
 "settingsSubscriptionsModelCheckCatalog" = "Список моделей, которые Infinitary может запускать, от %1$@.";
 "settingsSubscriptionsModelCheckChatGpt" = "Этот аккаунт также предлагает модели, которые никогда не работают с аккаунтом ChatGPT: %1$@.";

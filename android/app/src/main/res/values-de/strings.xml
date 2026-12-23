@@ -8188,7 +8188,7 @@
     <string name="settingsSubscriptionsMenuUseResetDetail">Codex meldet sich an und löst den ein, der zuerst abläuft</string>
     <string name="settingsSubscriptionsMenuUseResets">Gespeicherte Resets selbst einlösen</string>
     <string name="settingsSubscriptionsMenuUseResetsDetail">Nur wenn Arbeit wartet und kein Konto Kontingent hat</string>
-    <string name="settingsSubscriptionsModelCheckBusy">Nicht geprüft: Dieses Konto ist gerade beschäftigt. Die Prüfung wird später automatisch wiederholt.</string>
+    <string name="settingsSubscriptionsModelCheckBusy">Nicht geprüft: Die Anmeldung dieses Kontos wird gerade aktualisiert. Die Prüfung wird später automatisch wiederholt.</string>
     <string name="settingsSubscriptionsModelCheckCannotRun">Dieses Konto bietet auch Modelle an, die Infinitary noch nicht ausführen kann: %1$s.</string>
     <string name="settingsSubscriptionsModelCheckCatalog">Infinitarys Liste der Modelle, die es ausführen kann, stammt vom %1$s.</string>
     <string name="settingsSubscriptionsModelCheckChatGpt">Dieses Konto bietet auch Modelle an, die mit einem ChatGPT-Konto nie laufen: %1$s.</string>

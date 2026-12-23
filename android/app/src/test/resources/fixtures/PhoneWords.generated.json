@@ -6557,7 +6557,7 @@
   {"said":{"m":"settingsSubscriptionsMenuUseResetDetail"},"words":"Codex signs in and uses the one that expires first"},
   {"said":{"m":"settingsSubscriptionsMenuUseResets"},"words":"Use saved resets on their own"},
   {"said":{"m":"settingsSubscriptionsMenuUseResetsDetail"},"words":"Only when work waits and no account has room"},
-  {"said":{"m":"settingsSubscriptionsModelCheckBusy"},"words":"Not checked: this account is busy. It checks again on its own later."},
+  {"said":{"m":"settingsSubscriptionsModelCheckBusy"},"words":"Not checked: this account's sign-in is being updated. It checks again on its own later."},
   {"said":{"m":"settingsSubscriptionsModelCheckCannotRun","a":{"models":"‹models›"}},"words":"This account also offers models Infinitary can't run yet: ‹models›."},
   {"said":{"m":"settingsSubscriptionsModelCheckCatalog","a":{"date":"‹date›"}},"words":"Infinitary's list of models it can run dates from ‹date›."},
   {"said":{"m":"settingsSubscriptionsModelCheckChatGpt","a":{"models":"‹models›"}},"words":"This account also offers models that never run with a ChatGPT account: ‹models›."},

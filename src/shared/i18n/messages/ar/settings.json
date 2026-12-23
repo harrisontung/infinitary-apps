@@ -2762,7 +2762,7 @@
   "settingsSubscriptionsMenuUseResetDetail": "يسجّل Codex الدخول ويستخدم الأقرب انتهاءً",
   "settingsSubscriptionsMenuUseResets": "استخدام إعادات التعيين المحفوظة تلقائيًا",
   "settingsSubscriptionsMenuUseResetsDetail": "فقط عندما ينتظر العمل ولا يبقى رصيد في أي حساب",
-  "settingsSubscriptionsModelCheckBusy": "لم يتم التحقق: هذا الحساب مشغول. سيُعاد التحقق تلقائيًا لاحقًا.",
+  "settingsSubscriptionsModelCheckBusy": "لم يتم التحقق: يجري تحديث تسجيل الدخول لهذا الحساب. سيُعاد التحقق تلقائيًا لاحقًا.",
   "settingsSubscriptionsModelCheckCannotRun": "يقدّم هذا الحساب أيضًا نماذج لا يستطيع Infinitary تشغيلها بعد: {models}.",
   "settingsSubscriptionsModelCheckCatalog": "قائمة النماذج التي يستطيع Infinitary تشغيلها مؤرخة في {date}.",
   "settingsSubscriptionsModelCheckChatGpt": "يقدّم هذا الحساب أيضًا نماذج لا تعمل أبدًا مع حساب ChatGPT: {models}.",

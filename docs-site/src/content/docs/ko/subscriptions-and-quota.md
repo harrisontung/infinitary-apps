@@ -19,7 +19,7 @@ source:
   "#choose-which-account-does-what":
     "1a1ef5874691e74d"
   "#new-models":
-    "90a694ffbd954c35"
+    "817eb34a2b146387"
   "#crew-speed":
     "5ecb43eed8fed359"
   "#when-an-allowance-runs-out":
@@ -235,6 +235,7 @@ Infinitary는 시작할 때, 약 4시간마다, 요금제가 바뀐 직후, 그�
 Amazon Bedrock과 사용자 지정 API 연결은 이렇게 확인하지 않아요.
 계정 하나를 바로 확인하려면 그 계정의 **⋯** 메뉴를 열고 **새 모델 확인**을 고르세요.
 사용 한도를 쓰지 않으며, 행에 **방금 확인함** 또는 확인하지 못한 이유가 표시돼요.
+일등항해사나 선원들이 그 계정으로 일하는 중에도 확인해요. 계정의 로그인을 업데이트하는 동안에만 기다렸다가, 그 뒤에 자동으로 다시 확인해요.
 Codex나 Grok 계정이라면 Infinitary가 실행할 수 있는 모델 목록의 날짜도 행에 표시돼요.
 Codex 계정이라면 Infinitary가 어떤 Codex 버전으로 물었는지, 계정이 제공하지만 Infinitary가 아직 실행할 수 없는 모델, 그리고 GPT-5.5처럼 ChatGPT 계정으로는 실행되지 않는 모델도 표시돼요.
 

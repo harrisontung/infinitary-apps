@@ -7145,7 +7145,7 @@
 "settingsSubscriptionsMenuUseResetDetail" = "Codex 登录后使用最先到期的那一次";
 "settingsSubscriptionsMenuUseResets" = "自动使用已保存的重置";
 "settingsSubscriptionsMenuUseResetsDetail" = "仅在有工作等待且没有账户还有额度时";
-"settingsSubscriptionsModelCheckBusy" = "未检查：此账户正忙。稍后会自动重新检查。";
+"settingsSubscriptionsModelCheckBusy" = "未检查：正在更新此账户的登录。稍后会自动重新检查。";
 "settingsSubscriptionsModelCheckCannotRun" = "此账户还提供 Infinitary 暂时无法运行的模型：%1$@。";
 "settingsSubscriptionsModelCheckCatalog" = "Infinitary 可运行的模型列表日期为 %1$@。";
 "settingsSubscriptionsModelCheckChatGpt" = "此账户还提供使用 ChatGPT 账户时无法运行的模型：%1$@。";
