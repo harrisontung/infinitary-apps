@@ -148,7 +148,7 @@ export function documentInBrowser(
   });
   const rewritten = mapped
     .split("\u0000")
-    .map((part, index) => (index % 2 === 1 ? part : inBrowserFrames(part, base)))
+    .map((part) => part)
     .join("");
   const before = inlineScripts(html);
   const after = inlineScripts(rewritten);
