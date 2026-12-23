@@ -24,6 +24,12 @@ function optionsOf(browser: Browser, options: readonly string[]): string {
   return options.map((option) => quoted(pageWords(browser, option))).join(", ") || "none";
 }
 
+/** A code editor whose text could not be confirmed (docs/task-browser.md, "A code editor"). */
+function unconfirmed(entry: RefEntry): string {
+  // i18n-exempt: a command answer served to the crewmate, not shown to a person
+  return `Could not confirm the text in ${labelOf(entry)}: this code editor did not read back as exactly what was asked, so it may hold the old text, the new text or a mix. Check what the page shows, and save or send nothing from it until it is right.`;
+}
+
 /**
  * A crewmate's actions on its task's page (docs/task-browser.md, "What a
  * crewmate does on a page"): click, type, choose, press, scroll, hover,
@@ -176,9 +182,12 @@ export class PageActions {
                 browser,
                 `Stopped after filling ${filled} fields: ${labelOf(field.entry)} is no longer visible.`,
               );
-            await page.focus(field.entry.target, { selectAll: true });
-            if (field.text) await page.insertText(field.text);
-            else await page.press("Backspace");
+            if (!(await this.enter(page, field.entry.target, field.text))) {
+              browser.did = `could not confirm the text in ${nameOf(field.entry)}`;
+              return refused(
+                `Stopped after filling ${filled} of ${fields.length} fields. ${unconfirmed(field.entry)}`,
+              );
+            }
             refs.noteTyped(field.entry.target, field.text);
             filled++;
           }
@@ -231,9 +240,12 @@ export class PageActions {
             refs.noteTyped(target.target, text);
           });
           if (!clicked) return gone();
-          await page.focus(target.target, { selectAll: true });
-          if (text) await page.insertText(text);
-          else await page.press("Backspace");
+          if (!(await this.enter(page, target.target, text))) {
+            browser.did = `could not confirm the text in ${nameOf(target)}`;
+            return refused(
+              `${unconfirmed(target)}${input.submit ? " Enter was not pressed." : ""}`,
+            );
+          }
           if (input.submit) await page.press("Enter");
           lead = text
             ? `Typed into ${labelOf(target)}${input.submit ? " and pressed Enter" : ""}.`
@@ -352,6 +364,20 @@ export class PageActions {
       await page.click({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
       return true;
     });
+  }
+
+  /**
+   * Replace what a field holds with `text`, or clear it with none. False when
+   * a code editor did not read back as exactly that; an ordinary field shows
+   * what it holds in the outline the answer reads next.
+   */
+  private async enter(page: HostBrowserPage, target: number, text: string): Promise<boolean> {
+    const editor = await page.replaceEditor(target, text);
+    if (editor !== "not-an-editor") return editor === "replaced";
+    await page.focus(target, { selectAll: true });
+    if (text) await page.insertText(text);
+    else await page.press("Backspace");
+    return true;
   }
 
   /**

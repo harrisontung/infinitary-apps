@@ -278,6 +278,14 @@ export class FakePage implements HostBrowserPage {
   insertText = async (text: string) => {
     this.effects.push(`insert ${text}`);
   };
+  /** The code editors it holds, by target, each with how a replacement ends there; any other field is not one. */
+  editors = new Map<number, "replaced" | "unverified">();
+  replaceEditor = async (target: number, text: string) => {
+    const ends = this.editors.get(target);
+    if (!ends) return "not-an-editor" as const;
+    this.effects.push(`replace ${target} ${text}`);
+    return ends;
+  };
   press = async (key: string) => {
     this.effects.push(`press ${key}`);
   };

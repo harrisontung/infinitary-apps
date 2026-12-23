@@ -28,6 +28,7 @@ import {
   type HostPageStorage,
 } from "@core/host";
 import { TASK_BROWSER_PASTE_MAX } from "@shared/taskBrowser";
+import { editorAround, type PageElement, replaceInEditor } from "./codeEditor";
 import { pickerGuard } from "./pageGuard";
 import { answerScript, type Holding, holdPage, holdReady, newHolding } from "./pageHold";
 import { cropPng } from "./pngCrop";
@@ -922,6 +923,7 @@ export type ProtocolCommands = Pick<
   | "drag"
   | "focus"
   | "insertText"
+  | "replaceEditor"
   | "press"
   | "scroll"
   | "choose"
@@ -953,6 +955,11 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
     return resolved.object?.objectId;
   };
 
+  const elementOf = async (target: number): Promise<PageElement | undefined> => {
+    const objectId = await objectOf(target);
+    return objectId ? { objectId, sessionId: placed(target).sessionId } : undefined;
+  };
+
   const boxOf = async (target: number, scroll = true): Promise<HostBrowserBox | null> => {
     try {
       const at = frames.placeOf(target);
@@ -964,26 +971,35 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
       if (scroll) {
         await sendTo("DOM.scrollIntoViewIfNeeded", { backendNodeId: at.node }, at.sessionId);
       }
-      const { quads } = await sendTo<{ quads?: number[][] }>(
-        "DOM.getContentQuads",
-        { backendNodeId: at.node },
-        at.sessionId,
-      );
-      const quad = quads?.[0];
-      if (!quad || quad.length < 8) return null;
-      const dx = frame?.x ?? 0;
-      const dy = frame?.y ?? 0;
-      const xs = [quad[0], quad[2], quad[4], quad[6]].map((x) => (x ?? 0) + dx);
-      const ys = [quad[1], quad[3], quad[5], quad[7]].map((y) => (y ?? 0) + dy);
-      const { size } = state;
-      const clip = frame?.clip ?? { x: 0, y: 0, width: size.width, height: size.height };
-      // The part of it the window shows: a click lands there, never off the page.
-      const left = Math.max(0, clip.x, Math.min(...xs));
-      const top = Math.max(0, clip.y, Math.min(...ys));
-      const right = Math.min(size.width, clip.x + clip.width, Math.max(...xs));
-      const bottom = Math.min(size.height, clip.y + clip.height, Math.max(...ys));
-      if (right - left < 1 || bottom - top < 1) return null;
-      return { x: left, y: top, width: right - left, height: bottom - top };
+      const shown = async (node: Record<string, unknown>): Promise<HostBrowserBox | null> => {
+        const { quads } = await sendTo<{ quads?: number[][] }>(
+          "DOM.getContentQuads",
+          node,
+          at.sessionId,
+        );
+        const quad = quads?.[0];
+        if (!quad || quad.length < 8) return null;
+        const dx = frame?.x ?? 0;
+        const dy = frame?.y ?? 0;
+        const xs = [quad[0], quad[2], quad[4], quad[6]].map((x) => (x ?? 0) + dx);
+        const ys = [quad[1], quad[3], quad[5], quad[7]].map((y) => (y ?? 0) + dy);
+        const { size } = state;
+        const clip = frame?.clip ?? { x: 0, y: 0, width: size.width, height: size.height };
+        // The part of it the window shows: a click lands there, never off the page.
+        const left = Math.max(0, clip.x, Math.min(...xs));
+        const top = Math.max(0, clip.y, Math.min(...ys));
+        const right = Math.min(size.width, clip.x + clip.width, Math.max(...xs));
+        const bottom = Math.min(size.height, clip.y + clip.height, Math.max(...ys));
+        if (right - left < 1 || bottom - top < 1) return null;
+        return { x: left, y: top, width: right - left, height: bottom - top };
+      };
+      const own = await shown({ backendNodeId: at.node });
+      if (own) return own;
+      // A code editor's input may be no wider than its caret, while the
+      // editor around it is in plain view.
+      const element = await elementOf(target);
+      const editor = element && (await editorAround(sendTo, element));
+      return editor ? await shown({ objectId: editor.objectId }) : null;
     } catch {
       return null;
     }
@@ -1078,6 +1094,19 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
       if (index > 0 && !page.alive()) return;
       await land(() => send(method, input));
     }
+  };
+
+  const press = async (key: BrowserKey): Promise<void> => {
+    const def = KEYS[key];
+    const base = { key: def.key, code: def.code, windowsVirtualKeyCode: def.keyCode };
+    await act("Input.dispatchKeyEvent", [
+      {
+        ...base,
+        type: def.text ? "keyDown" : "rawKeyDown",
+        ...(def.text ? { text: def.text } : {}),
+      },
+      { ...base, type: "keyUp" },
+    ]);
   };
 
   return {
@@ -1184,18 +1213,12 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
     insertText: async (text) => {
       await act("Input.insertText", [{ text }]);
     },
-    press: async (key) => {
-      const def = KEYS[key];
-      const base = { key: def.key, code: def.code, windowsVirtualKeyCode: def.keyCode };
-      await act("Input.dispatchKeyEvent", [
-        {
-          ...base,
-          type: def.text ? "keyDown" : "rawKeyDown",
-          ...(def.text ? { text: def.text } : {}),
-        },
-        { ...base, type: "keyUp" },
-      ]);
+    replaceEditor: async (target, text) => {
+      const element = await elementOf(target);
+      if (!element) return "not-an-editor";
+      return replaceInEditor({ send, sendTo, press, drawn: () => pageDrawn(send) }, element, text);
     },
+    press,
     scroll: async (direction) => {
       if (direction === "top" || direction === "bottom") {
         const { root } = await send<{

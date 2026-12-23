@@ -808,6 +808,10 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
       inputCame();
       await commands.insertText(text);
     },
+    replaceEditor: async (target, text) => {
+      inputCame();
+      return commands.replaceEditor(target, text);
+    },
     press: async (key) => {
       inputCame();
       await commands.press(key);
