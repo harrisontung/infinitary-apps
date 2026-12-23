@@ -54,14 +54,13 @@ function ownerBodies(code: string, names: string[]) {
 
 export function plainTaps(path: string, text: string): PlainTap[] {
   const code = blankSwift(text);
-  const violations: PlainTap[] = [];
+  const violations: { offset: number; kind: Kind }[] = [];
   function refuse(kind: Kind, pattern: RegExp) {
     const names = owners[kind]?.[path];
     const allowed = names ? ownerBodies(code, names) : [];
     for (const call of code.matchAll(pattern)) {
       if (allowed.some((body) => body.start <= call.index && call.index < body.end)) continue;
-      const line = code.slice(0, call.index).split("\n").length;
-      violations.push(kind === "tap" ? { path, line } : { path, line, kind });
+      violations.push({ offset: call.index, kind });
     }
   }
   if (path.endsWith(".swift")) {
@@ -72,7 +71,10 @@ export function plainTaps(path: string, text: string): PlainTap[] {
   }
   refuse("sleep", /\b(?:sleep|usleep|delay|asyncAfter)\s*\(|\bRunLoop\s*\.\s*current\s*\.\s*run\s*\(/g);
   refuse("idle", /\b(?:waitForIdle|waitForIdleSync|awaitIdle|waitForQuiescence)\s*\(/g);
-  return violations.sort((a, b) => a.line - b.line);
+  return violations.sort((a, b) => a.offset - b.offset).map(({ offset, kind }) => {
+    const line = code.slice(0, offset).split("\n").length;
+    return kind === "tap" ? { path, line } : { path, line, kind };
+  });
 }
 
 export function tapProblem(tap: PlainTap): string {
