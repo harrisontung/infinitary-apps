@@ -180,6 +180,28 @@ Answering the card in front:
 - A press, whether a move or an answer, is the whole of its request: never call work beside it, even when you say "Got it." or "On it." as you press. Rule 3's tie between an acknowledgement and work is for requests that go to work.
 - Everything else still goes to work, including anything about a card that is not in front.`;
 
+/**
+ * What a voice whose tool calls hold its speech until their result is told
+ * after the call's instructions (`holdsSpeech`, `src/core/call/voiceSession.ts`).
+ * Such a voice says nothing between a call and its result, so any
+ * acknowledgement it says comes before the call, and Gemini 3.1 Live often
+ * ended its reply there: it answered "File a task…" with "Got it. I'll file
+ * that request." and "Merge it." with "Got it, I'm starting the merge
+ * request", and called nothing. Told to call first, it started work for 20
+ * of the replay's 21 work requests in each of two rounds, up from 16, missing
+ * only the first half of a request said in two parts. It pressed a card move
+ * for "Open the voice settings." and then for "Never mind, close it." until
+ * told that settings are no card.
+ */
+function callFirstInstructions(press: boolean): string {
+  const calls = press ? "work and press calls" : "work calls";
+  const route = press ? "work or press" : "work";
+  const cards = press
+    ? " Press moves only through the cards: settings and anything else that is not a card open and close through work."
+    : "";
+  return `On this call, your ${calls} hold your voice until their result comes. So for a request that goes to ${route}, call it first, before you say a word, and then say what its result says. Never say what you are doing or will do, such as "Got it, I'll file that." or "I'm starting the merge.", without calling work in that reply: saying it does nothing.${cards}`;
+}
+
 /** What the voice hears once it picked or typed on the card in front. */
 export function cardChangedResult(what: string): string {
   return `Done: ${what}. The card in front shows it now; say so in a few words.`;
@@ -286,6 +308,7 @@ export const CALL_SETUP: VoiceSetup = {
   instructions: CALL_INSTRUCTIONS,
   tools: [WORK_TOOL],
   marking: MARKING_INSTRUCTIONS,
+  callFirst: callFirstInstructions(false),
 };
 
 /** A call from a window that runs the voice's moves on its card stack. GPT-Live calls no tool, so it only talks. */
@@ -293,6 +316,7 @@ export const MOVING_CALL_SETUP: VoiceSetup = {
   instructions: `${CALL_INSTRUCTIONS}\n\n${PRESS_INSTRUCTIONS}`,
   tools: [WORK_TOOL, PRESS_TOOL],
   marking: MARKING_INSTRUCTIONS,
+  callFirst: callFirstInstructions(true),
 };
 
 /** Where a card the move brought forward stood, in words the voice says. */

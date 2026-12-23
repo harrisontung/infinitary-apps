@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
-import { CALL_SETUP, FINISHES_LAST, WORK_TOOL } from "../prompts/liveVoiceCall";
+import { CALL_SETUP, FINISHES_LAST, MOVING_CALL_SETUP, WORK_TOOL } from "../prompts/liveVoiceCall";
 import { GeminiVoiceStandIn } from "./geminiVoiceStandIn";
-import { openGeminiVoice, upsampler, type VoiceEvents } from "./voiceSession";
+import { type Carry, openGeminiVoice, upsampler, type VoiceEvents } from "./voiceSession";
 
 /**
  * INF-13679: OpenAI's voices take speech at 24 kHz and the window sends it
@@ -125,6 +125,60 @@ it("declares a Gemini voice's flag that a request finishes the last one, and pas
     ]);
   } finally {
     session.close();
+    await standIn.stop();
+  }
+});
+
+/**
+ * INF-16675: Gemini 3.1 Live's tool calls hold its speech until their result,
+ * and it answered "File a task…" with "Got it. I'll file that request." and
+ * called nothing. Only such a voice is told to call first, in a call's first
+ * session and in one opened partway through it, before what the call carried.
+ */
+it("tells only a Gemini voice whose calls hold its speech to call before it speaks", async () => {
+  const standIn = new GeminiVoiceStandIn();
+  const url = await standIn.start();
+  const quiet = () => {};
+  const events: VoiceEvents = {
+    audio: quiet,
+    cut: quiet,
+    heard: quiet,
+    said: quiet,
+    work: quiet,
+    usage: quiet,
+    closed: quiet,
+  };
+  const told = async (model: string, carry?: Carry) => {
+    const session = await openGeminiVoice({
+      url,
+      model,
+      token: "one-session-token",
+      setup: MOVING_CALL_SETUP,
+      events,
+      ...(carry ? { carry } : {}),
+    });
+    session.close();
+    const setup = standIn.sessions.at(-1)?.setup as {
+      systemInstruction: { parts: { text: string }[] };
+    };
+    return setup.systemInstruction.parts[0]?.text ?? "";
+  };
+  const callFirst = `${MOVING_CALL_SETUP.instructions}\n\n${MOVING_CALL_SETUP.callFirst}`;
+  try {
+    expect(await told("gemini-3.1-flash-live-preview")).toBe(callFirst);
+    for (const model of ["gemini-2.5-flash-native-audio-latest", "gemini-live-1"])
+      expect(await told(model)).toBe(MOVING_CALL_SETUP.instructions);
+
+    const retold = await told("gemini-3.1-flash-live-preview", {
+      said: [{ role: "USER", text: "Rename the docs task." }],
+      card: 'Title: "Docs for the new board".',
+    });
+    expect(retold.startsWith(callFirst)).toBe(true);
+    expect(retold).toContain("Captain: Rename the docs task.");
+    expect(retold).toContain('Title: "Docs for the new board".');
+    const resumed = await told("gemini-3.1-flash-live-preview", { resume: "handle", said: [] });
+    expect(resumed.startsWith(callFirst)).toBe(true);
+  } finally {
     await standIn.stop();
   }
 });

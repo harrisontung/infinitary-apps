@@ -262,6 +262,8 @@ export type VoiceSetup = {
   tools: readonly VoiceTool[];
   /** The instructions for a voice that calls no tool and marks when it needs work instead, as GPT-Live does. */
   marking: string;
+  /** What a voice whose tool calls hold its speech until their result is told after the instructions, as Gemini 3.1 Live is. */
+  callFirst: string;
   /**
    * Words typed before the session opened, which GPT-Live answers first.
    * Told of them while it runs, it speaks of doing the work and marks nothing.
@@ -701,6 +703,17 @@ function geminiEvents(message: Record<string, unknown>): string[] {
 export const GEMINI_REFUSED = 1007;
 
 /**
+ * Whether a Gemini Live model's tool calls hold its speech until their
+ * result. Google documents gemini-3.1-flash-live-preview as never running a
+ * call asynchronously, whatever behavior its declaration names, and its other
+ * Live models, 2.5 among them, as running NON_BLOCKING calls while they go on
+ * speaking; Google's model list has no field that says which.
+ */
+export function holdsSpeech(model: string): boolean {
+  return model.startsWith("gemini-3.1-flash-live");
+}
+
+/**
  * Gemini Live, over Google's bidirectional protocol, opened with a
  * one-session token minted from the person's key inside Secrets, so the key
  * never reaches the session or its address.
@@ -717,14 +730,15 @@ export async function openGeminiVoice(input: {
 }): Promise<VoiceSession> {
   const { carry } = input;
   const opening = openingCard(Boolean(carry));
+  const told = holdsSpeech(input.model)
+    ? `${input.setup.instructions}\n\n${input.setup.callFirst}`
+    : input.setup.instructions;
   const instructions = carry
     ? cardInstructions(
-        carry.resume
-          ? input.setup.instructions
-          : retoldInstructions(input.setup.instructions, recentTurns(carry.said, RETOLD_BYTES)),
+        carry.resume ? told : retoldInstructions(told, recentTurns(carry.said, RETOLD_BYTES)),
         carry.card,
       )
-    : input.setup.instructions;
+    : told;
   const socket = (input.open ?? openSocket)(
     `${input.url}?access_token=${encodeURIComponent(input.token)}`,
     {},
