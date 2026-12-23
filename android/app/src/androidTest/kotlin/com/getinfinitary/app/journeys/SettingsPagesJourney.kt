@@ -260,7 +260,7 @@ class SettingsPagesJourney : TalkJourney() {
         val confirm = requireVisible(By.res("automation-pause-all-confirm"), "Pause all's question")
         keeps("rules.weekly.state", "enabled")
         still("settings-pause-all")
-        confirm.click()
+        confirm.tapWhenStill()
         settingsReveal(By.res("automation-resume-$weekly"), "Resume after Pause all", 20_000)
         keeps("rules.weekly.state", "paused")
         keeps("rules.morning.state", "paused")
@@ -291,7 +291,7 @@ class SettingsPagesJourney : TalkJourney() {
             val sent = settingsReveal(By.res(Pattern.compile("rule-run-prompt-[0-9]+")), "a run's prompt", 20_000)
             val run = By.res(Pattern.compile("rule-run-[0-9]+"))
             requireThat("Remind me to send the release notes." !in wordsIn(device.findObject(run)), "The prompt stays folded until asked for")
-            sent.click()
+            sent.tapWhenStill()
             requireSoon("The run's prompt never opened") { "Remind me to send the release notes. It is " in wordsIn(device.findObject(run)) }
         }
         still("settings-rule-ran")
@@ -461,7 +461,7 @@ class SettingsPagesJourney : TalkJourney() {
             // A switch that is off takes no press, so nothing is on its way once the press is drawn; PhoneSettingsTest
             // owns that no page sends a change from such a phone.
             pressWhenShown(first)
-            device.waitForIdle()
+            CardNodes.awaitSettled()
             requireThat(device.findObject(first).isChecked, "The press turned a switch that is off")
             keeps("runbooks.sequences", "true")
         }
@@ -530,7 +530,7 @@ class SettingsPagesJourney : TalkJourney() {
         requireSoon("The text never grew to twice its size, in the one window left", 20_000) {
             settingsWindows() == 1 && device.findObject(By.res("settings-computer"))?.visibleBounds?.height()?.let { it > plain } == true
         }
-        device.waitForIdle()
+        CardNodes.awaitSettled()
         settingsReveal(By.res("settings-intelligence"), "Intelligence's row at twice the text size", 20_000)
         settingsToTop()
         still("settings-pages-200")
@@ -677,7 +677,7 @@ class SettingsPagesJourney : TalkJourney() {
     private fun choose(control: BySelector, words: String) {
         settingsReveal(control, "$control")
         requireSoon("$words in $control never took input", 20_000) { segment(control, words).isEnabled }
-        segment(control, words).click()
+        segment(control, words).tapWhenStill()
         requireSoon("$words never became the choice in $control", 20_000) { segment(control, words).chosen }
     }
 
@@ -697,7 +697,7 @@ class SettingsPagesJourney : TalkJourney() {
         // amount, scrolls the page back down to itself after a scroll to the top.
         repeat(3) {
             val back = sheetPart("settings-back") ?: return@repeat
-            back.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            back.tapWhenStill()
             waitForGone(By.res("settings-back"), 5_000)
         }
         settingsReveal(By.res("settings-computer"), "the Settings list")
@@ -740,11 +740,11 @@ class SettingsPagesJourney : TalkJourney() {
     private fun pressWhenOn(selector: BySelector) {
         settingsReveal(selector, "$selector", 20_000)
         requireSoon("$selector never took input", 20_000) { device.findObject(selector)?.let { control(it).isEnabled } == true }
-        device.findObject(selector).click()
+        device.findObject(selector).tapWhenStill()
     }
 
     private fun pressWhenShown(selector: BySelector) {
-        settingsReveal(selector, "$selector").click()
+        settingsReveal(selector, "$selector").tapWhenStill()
     }
 
     /** What the computer holds at a dotted path of `settings-state`, read once the page showed the change. */
@@ -763,7 +763,7 @@ class SettingsPagesJourney : TalkJourney() {
 
     private fun key(code: Int) {
         device.pressKeyCode(code)
-        device.waitForIdle()
+        CardNodes.awaitSettled()
     }
 
     /** Presses `code` until `selector` holds the keyboard's focus, as a person steps with the arrows or Tab. */

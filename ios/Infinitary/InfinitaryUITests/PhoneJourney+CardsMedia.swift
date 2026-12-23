@@ -116,7 +116,7 @@ extension PhoneJourney {
         XCTAssertTrue(across.waitForPresence(timeout: 10), app.debugDescription)
         XCTAssertEqual(across.label, "Horizontal scroll bar, 1 page", "A diagram opens fitted")
         picture("diagram-viewer")
-        viewer.doubleTap()
+        doubleTapOnPhone(viewer)
         XCTAssertTrue(waitForPhonePredicate(NSPredicate { _, _ in across.label != "Horizontal scroll bar, 1 page" }, object: across, timeout: 10) == .completed,
                       "A double-tap enlarges the diagram: \(across.label)")
         // The scroll bar reads enlarged as the zoom starts, and the scroll view's own animated zoom ignores a touch that
@@ -124,7 +124,7 @@ extension PhoneJourney {
         // it and reached the viewer as one tap. So the second waits until the screen inside the viewer holds still.
         waitForSteadyTarget(viewer)
         picture("diagram-enlarged")
-        viewer.doubleTap()
+        doubleTapOnPhone(viewer)
         XCTAssertTrue(waitForPhonePredicate(NSPredicate { _, _ in across.label == "Horizontal scroll bar, 1 page" }, object: across, timeout: 10) == .completed,
                       "A second double-tap fits it again: \(across.label)")
         viewer.swipeDown()

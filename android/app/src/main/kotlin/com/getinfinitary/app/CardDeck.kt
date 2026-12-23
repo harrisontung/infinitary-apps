@@ -568,6 +568,8 @@ internal fun CardDeck(
                     }
                     // The menu opens at the side the throw went, rows a beat after it opens so the finger's lift picks none.
                     menu?.let { opened ->
+                        fun awake() = SystemClock.uptimeMillis() - opened.openedAt >= PhoneSwipeDecideMotion.MENU_WAKE_MS
+                        PhoneMotion.Signal(opened) { awake() }
                         Box(Modifier.align(if ((PhoneSwipeSide.TowardOther.physicalDirection(rtl) > 0)) AbsoluteAlignment.CenterRight else AbsoluteAlignment.CenterLeft)) {
                             DropdownMenu(
                                 true, onDismissRequest = { menu = null }, containerColor = palette.panel,
@@ -579,7 +581,7 @@ internal fun CardDeck(
                                             Text(top.label(row.action) ?: PhoneMessages.`phoneCardsChooseFallback`(), style = PhoneFonts.callout,
                                                 color = if (row.isDanger) palette.danger else palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         },
-                                        onClick = { if (SystemClock.uptimeMillis() - opened.openedAt >= PhoneSwipeDecideMotion.MENU_WAKE_MS) pick(row) },
+                                        onClick = { if (awake()) pick(row) },
                                         modifier = Modifier.testTag("swipe-menu-row-${row.id}"),
                                     )
                                 }

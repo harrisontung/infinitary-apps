@@ -137,12 +137,9 @@ extension PhoneJourney {
 
     /// The computer's one open link for the card, waited for until it holds `versions`.
     private func waitForVersions(_ versions: [Int], _ after: String) async throws {
-        let deadline = Date().addingTimeInterval(30)
-        var links = try await home("share-card-links", method: "GET")
-        while links["versions"] as? [Int] != versions && Date() < deadline {
-            try await Task.sleep(for: .milliseconds(250))
-            links = try await home("share-card-links", method: "GET")
-        }
+        let links = try await readPhoneUntil(30, read: {
+            try await home("share-card-links", method: "GET")
+        }) { $0["versions"] as? [Int] == versions }
         XCTAssertEqual(links["open"] as? Int, 1, "\(after) left no open link")
         XCTAssertEqual(links["versions"] as? [Int], versions, "\(after) left the link at \(links)")
     }

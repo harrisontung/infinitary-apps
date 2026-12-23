@@ -267,6 +267,7 @@ private fun Everything(
     val oldestFirst = rounds.asReversed()
     val newestMessage = rounds.firstOrNull { it.sentAsMessage }?.id
     val state = rememberLazyListState()
+    PhoneMotion.Scroll(state)
     val extra = (if (partial) 1 else 0) + (if (more) 1 else 0)
     LaunchedEffect(oldestFirst.lastOrNull()?.id) { if (oldestFirst.isNotEmpty()) state.scrollToItem(oldestFirst.lastIndex + extra) }
     LazyColumn(

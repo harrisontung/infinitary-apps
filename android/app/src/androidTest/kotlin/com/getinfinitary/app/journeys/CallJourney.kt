@@ -104,7 +104,7 @@ class CallJourney : TalkJourney() {
     private fun answerMicrophone(answer: String) {
         requireVisible(By.res(answer), "Android's microphone question")
         requireSoon("Android's microphone question never closed") {
-            device.findObject(By.res(answer))?.click()
+            device.findObject(By.res(answer))?.tapWhenStill()
             waitForGone(By.res(answer), 2_000)
         }
     }
@@ -233,13 +233,8 @@ class CallJourney : TalkJourney() {
 
     /** Reads the computer's side of the call once a second until it holds. */
     private fun callReads(what: String, holds: (CallState) -> Boolean) {
-        var state = callState()
-        repeat(20) {
-            if (holds(state)) return
-            SystemClock.sleep(1_000)
-            state = callState()
-        }
-        requireThat(false, "$what: $state")
+        val state = CardNodes.observe(20_000, ::callState, 1_000, holds)
+        requireThat(holds(state), "$what: $state")
     }
 
     /** The captain's speech as one steady tone, and a loudspeaker that plays to nobody; the microphone's question is Android's own. */

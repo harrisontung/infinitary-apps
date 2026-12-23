@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -284,7 +285,9 @@ fun TasksPane(session: PhoneSession, focus: ProjectFocus, findAsked: Boolean, fo
             }
             return@Column
         }
-        LazyColumn(Modifier.fillMaxWidth().weight(1f).testTag("tasks-list"), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = PhoneTheme.space4, vertical = PhoneTheme.space2)) {
+        val scroll = rememberLazyListState()
+        PhoneMotion.Scroll(scroll)
+        LazyColumn(Modifier.fillMaxWidth().weight(1f).testTag("tasks-list"), state = scroll, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = PhoneTheme.space4, vertical = PhoneTheme.space2)) {
             for (part in list.parts) {
                 val folds = part.section.folds
                 // A search shows every group's rows, as the Mac's does.

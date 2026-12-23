@@ -238,18 +238,18 @@ class TalkTasksJourney : TalkJourney() {
         requireVisible(By.res("tag-chip-all"), "The tag row shows once the project has tags")
         // A narrow screen holds the row's first chips only; the row scrolls to its end, where No tag is the last chip.
         runCatching { device.findObject(By.res("tag-row"))?.scroll(Direction.RIGHT, 4f) }
-        device.waitForIdle()
+        CardNodes.awaitSettled()
         fact("No tag ends the row") {
             val last = requireVisible(By.res("tag-chip-none"), "No tag").visibleBounds
             val after = device.findObjects(By.res(java.util.regex.Pattern.compile("tag-chip-.*"))).filter { it.visibleBounds.left > last.left }.map { wordsIn(it) }
             requireThat(after.isEmpty(), "Chips after No tag: $after")
         }
         runCatching { device.findObject(By.res("tag-row"))?.scroll(Direction.LEFT, 4f) }
-        device.waitForIdle()
+        CardNodes.awaitSettled()
         requireSoon("No bug chip") { tagChip("bug") != null }
-        tagChip("bug")!!.click()
+        tagChip("bug")!!.tapWhenStill()
         fact("bug leaves out the task tagged feature") { requireThat(waitForGone(By.res("task-phone-work")), "The task tagged feature stayed under bug") }
-        tagChip("feature")!!.click()
+        tagChip("feature")!!.tapWhenStill()
         requireVisible(By.res("task-phone-work"), "feature lists the task tagged feature")
         fact("The pressed chip reads as pressed") { requireSoon("feature does not read as pressed") { tagChip("feature")!!.isSelected } }
         fact("The tag row keeps its pressed tag through a change of appearance") {
@@ -279,7 +279,7 @@ class TalkTasksJourney : TalkJourney() {
         picture("task-record-tags")
         // The record's tabs sit above Goal, so the steps after this read them from the record's top again.
         runCatching { record()?.scroll(Direction.UP, 4f) }
-        device.waitForIdle()
+        CardNodes.awaitSettled()
     }
 
     /**
@@ -429,7 +429,7 @@ class TalkTasksJourney : TalkJourney() {
         fact(if (startsWide) "On its side, the unread notice opens its own card" else "Upright, the unread notice returns and opens its own card") {
             val notice = requireVisible(By.res("phone-notice"), "the unread notice")
             val noticed = wordsIn(notice)
-            notice.click()
+            notice.tapWhenStill()
             requireThat(waitForGone(By.res("phone-notice")), "The notice stayed after its tap")
             // Home comes back on its row's first page and then turns to the card. While the row turns, the title of a page
             // being left can be found and then go stale or name the wrong card; at rest the row holds one title, the card's.

@@ -1,7 +1,6 @@
 package com.getinfinitary.app.journeys
 
 import android.net.Uri
-import android.os.SystemClock
 import android.view.KeyEvent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
@@ -108,35 +107,31 @@ class TailscaleJourney : Journey() {
                 return
             }
             device.pressKeyCode(KeyEvent.KEYCODE_TAB)
-            device.waitForIdle()
+            CardNodes.awaitSettled()
         }
         fail("Tab never reached $target\n${dump()}")
     }
 
     /** The computer's own device list says this phone runs Tailscale in this app (`phone-tailscale`). */
     private fun phoneOnTailscaleInApp() {
-        val deadline = SystemClock.uptimeMillis() + REACH_MS
         var devices = ""
-        while (SystemClock.uptimeMillis() < deadline) {
+        if (CardNodes.waitUntil(REACH_MS, 250) {
             val list = state().getJSONArray("devices")
             devices = list.toString()
             val on = (0 until list.length()).map { list.getJSONObject(it) }.any { device ->
                 device.optString("system") == "android" && device.optJSONObject("phoneTailscale")?.optBoolean("inApp") == true
             }
-            if (on) return
-            SystemClock.sleep(250)
-        }
+            on
+        }) return
         fail("The computer's device list never said this phone runs Tailscale in this app: $devices")
     }
 
     /** Waits until a node tagged `tag`, or one under it, holds `words`. */
     private fun says(tag: String, words: String, why: String, timeout: Long = WAIT_MS) {
-        val deadline = SystemClock.uptimeMillis() + timeout
-        while (SystemClock.uptimeMillis() < deadline) {
+        if (CardNodes.waitUntil(timeout) {
             val nodes = runCatching { device.findObjects(By.res(tag)) }.getOrDefault(emptyList())
-            if (nodes.any { node -> runCatching { words(node).any { it.contains(words) } }.getOrDefault(false) }) return
-            SystemClock.sleep(250)
-        }
+            nodes.any { node -> runCatching { words(node).any { it.contains(words) } }.getOrDefault(false) }
+        }) return
         fail("$why\n${dump()}")
     }
 

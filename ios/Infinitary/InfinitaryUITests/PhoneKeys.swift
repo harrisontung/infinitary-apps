@@ -239,3 +239,9 @@ final class PhoneHomeReply: @unchecked Sendable {
         return try XCTUnwrap(JSONSerialization.jsonObject(with: value.get()) as? [String: Any])
     }
 }
+
+// A zoom gesture is one double tap, never two individually retried taps.
+@MainActor func doubleTapOnPhone(_ element: XCUIElement) {
+    waitForSteadyTarget(element)
+    element.doubleTap()
+}

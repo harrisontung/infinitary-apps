@@ -107,12 +107,9 @@ extension PhoneJourney {
         // Don't bring leaves at the tap as every choice does, before the computer has ended the read, so the state is read
         // until the read has left "waiting" or 20 seconds on the load clock have passed; the assertions below name a read
         // that never ended.
-        var deadline = PhoneWaitDeadline(20)
-        var state = try await home("secrets-bring-state", method: "GET")
-        while (state["read"] as? [String: Any])?["state"] as? String == "waiting", !deadline.expired() {
-            try await Task.sleep(for: .seconds(PhoneWaitDeadline.tick))
-            state = try await home("secrets-bring-state", method: "GET")
-        }
+        let state = try await readPhoneUntil(20, interval: PhoneWaitDeadline.tick, read: {
+            try await home("secrets-bring-state", method: "GET")
+        }) { ($0["read"] as? [String: Any])?["state"] as? String != "waiting" }
         XCTAssertEqual((state["read"] as? [String: Any])?["state"] as? String, "not-brought", "\(state)")
         XCTAssertFalse(try XCTUnwrap(state["entries"] as? [[String: Any]]).contains { $0["label"] as? String == "API_KEY" }, "\(state)")
         XCTAssertEqual((state["cards"] as? [Any])?.count, 0, "\(state)")

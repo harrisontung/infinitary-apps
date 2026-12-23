@@ -331,6 +331,7 @@ private fun CardRow(
         if (context.getSystemService(ActivityManager::class.java).memoryClass >= 192) 1 else 0
     }
     val pager = rememberPagerState { stage.size }
+    PhoneMotion.Scroll(pager)
     val scope = rememberCoroutineScope()
     // The chevrons and the pager chords go round past either end, as the desktop's card arrows do (docs/keyboard.md).
     fun turn(by: Int) {
@@ -625,6 +626,7 @@ internal fun CardPage(
     val inputMode = LocalInputModeManager.current
     val scroll = rememberScrollState()
     val scrollMeasuresAgain = remember { MeasuresAgain() }
+    PhoneMotion.Scroll(scroll)
     val callArmed = session.call.shown.collectAsState().value.armed
     val voiceScroll = rememberCoroutineScope()
     // A call's voice scrolls the shown card most of a screen, as the Mac's scroll keys do (docs/live-voice.md, "From a phone").

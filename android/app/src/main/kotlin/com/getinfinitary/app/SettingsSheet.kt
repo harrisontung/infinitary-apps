@@ -285,6 +285,7 @@ fun SettingsSheet(
         BackHandler(enabled = page != SettingsPage.List, onBack = back)
         // Each page opens at its top, whatever the page it came from was scrolled to.
         val scroll = key(page, path.size) { rememberScrollState() }
+        PhoneMotion.Scroll(scroll)
         Column(
             // A scroll by TalkBack or another accessibility service moves only the page: through the sheet's nested
             // scrolling, what a scroll up past the top could not use would drag the sheet down and leave it there, even

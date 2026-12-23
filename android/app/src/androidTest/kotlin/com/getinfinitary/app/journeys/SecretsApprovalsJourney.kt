@@ -110,7 +110,7 @@ class SecretsApprovalsJourney : SecretsJourney() {
         val setUp = requireVisible(By.res("approval-switch"), "Approves secret uses")
         assertFalse("The switch starts off", setUp.isChecked)
         picture("secrets-settings")
-        setUp.click()
+        setUp.tapWhenStill()
         val shown = requireVisible(By.res("approval-code"), "the approval code", 20_000).text
         assertTrue(shown, Regex("""^\d{4} \d{4}$""").matches(shown))
         picture("secrets-settings-code")
@@ -256,9 +256,9 @@ class SecretsApprovalsJourney : SecretsJourney() {
     /** A choice the card passes on to the computer, by its answer: its tag names the answer and the use it decides. */
     private fun passed(answer: String): BySelector = By.res(Pattern.compile("card-action-${Pattern.quote(answer)}:.+"))
 
-    private fun press(tag: String, why: String = tag) = withLatest(why, find = { reveal(tag, why) }) { it.click() }
+    private fun press(tag: String, why: String = tag) = withLatest(why, find = { reveal(tag, why) }) { it.tapWhenStill() }
 
-    private fun press(selector: BySelector, why: String) = withLatest(why, find = { reveal(selector, why) }) { it.click() }
+    private fun press(selector: BySelector, why: String) = withLatest(why, find = { reveal(selector, why) }) { it.tapWhenStill() }
 
     private fun wordsOf(tag: String, why: String = tag): String? = withLatest(why, find = { reveal(tag, why) }, use = ::textOf)
 
@@ -290,7 +290,7 @@ class SecretsApprovalsJourney : SecretsJourney() {
     private fun openApprovals() {
         tap(By.res("settings-button"))
         showThisPhoneSide()
-        settingsReveal(By.res("settings-approvals"), "Settings' Secrets approvals row").click()
+        settingsReveal(By.res("settings-approvals"), "Settings' Secrets approvals row").tapWhenStill()
     }
 
     private fun closeSettings() {

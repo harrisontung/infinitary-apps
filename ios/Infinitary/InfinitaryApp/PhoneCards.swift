@@ -922,6 +922,9 @@ struct PhoneCardPane: View {
     @State var scrollFrame: CGFloat = 0
     /// A scroll that began on the card while the keyboard was up is still moving: dragged, settling, or following the caret.
     @State var bouncesUntilRest = false
+    #if targetEnvironment(simulator)
+    @State private var scrolling = false
+    #endif
     /// Whether this pane is the shown card at rest, as its body's drawing reads it (`markSeen`).
     @State var atRest = PhoneCardAtRest()
 
@@ -1085,6 +1088,12 @@ struct PhoneCardPane: View {
             }
     }
 
+    private func drawMarker(_ id: String) -> some View {
+        Color.clear.frame(width: 1, height: 1)
+            .accessibilityElement().accessibilityIdentifier(id)
+            .allowsHitTesting(false)
+    }
+
     var body: some View {
         ZStack(alignment: .top) {
             front.modifier(PhoneCardTurn(angle: turnAngle, back: false))
@@ -1093,10 +1102,14 @@ struct PhoneCardPane: View {
         // A container identifier can replace the face’s card-frame or card-scroll. Keep the journey marker
         // beside the face, outside its measurements and out of VoiceOver’s focus order.
         .overlay {
-            if shown && host.cardReady && !voiceOver {
-                Color.clear.frame(width: 1, height: 1)
-                    .accessibilityElement().accessibilityIdentifier("frame-drawn")
-                    .allowsHitTesting(false)
+            if shown && !voiceOver {
+                if host.cardReady { drawMarker("frame-drawn") }
+                #if targetEnvironment(simulator)
+                if PhoneCardMotion.enabled {
+                    PhoneCardMotion(scrolling: scrolling)
+                    if let factsHost, factsHost.failure == nil, factsHost.cardReady { drawMarker("facts-drawn") }
+                }
+                #endif
             }
         }
         // INF-3106 direction B: a pull down that starts anywhere on the card, its head included, puts the keyboard away.
@@ -1280,6 +1293,9 @@ struct PhoneCardPane: View {
 
     /// A card's scroller closes the keyboard as a person starts to scroll it, never as the scroller follows the caret.
     func scrolled(_ phase: ScrollPhase) {
+        #if targetEnvironment(simulator)
+        if PhoneCardMotion.enabled && scrolling != (phase != .idle) { scrolling = phase != .idle }
+        #endif
         // INF-7482: the pane re-runs its whole body when this changes, 3 to 8 ms at every scroll start and stop, so it
         // is written only when the bounce it holds changes.
         let bounces = Self.bouncesUntilRest(after: phase, keyboardUp: messageContext.keyboardUp, bouncing: bouncesUntilRest)
@@ -1784,3 +1800,22 @@ private struct PhoneAskedLine: View {
         .accessibilityIdentifier("card-asked")
     }
 }
+
+#if targetEnvironment(simulator)
+// Only the simulator's isolated journeys track every phase. Observing scroll in the pane during normal use
+// would reevaluate its entire body at every start and stop.
+private struct PhoneCardMotion: View {
+    static let enabled = ProcessInfo.processInfo.environment["INFINITARY_ISOLATED_PHONE_TEST"] == "1"
+    let scrolling: Bool
+    @State private var keyboardMoving = false
+
+    var body: some View {
+        Color.clear.frame(width: 1, height: 1)
+            .accessibilityElement().accessibilityIdentifier("card-settled")
+            .accessibilityHidden(scrolling || keyboardMoving)
+            .allowsHitTesting(false)
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { _ in keyboardMoving = true }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidChangeFrameNotification)) { _ in keyboardMoving = false }
+    }
+}
+#endif

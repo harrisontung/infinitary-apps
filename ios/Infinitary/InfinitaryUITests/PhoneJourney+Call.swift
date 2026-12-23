@@ -248,12 +248,7 @@ extension PhoneJourney {
 
     /// Reads the computer's side of the call once a second until it holds.
     private func callReads(_ what: String, _ holds: (CallState) -> Bool) async throws {
-        var state = try await callState()
-        for _ in 0..<20 {
-            if holds(state) { return }
-            try await Task.sleep(for: .seconds(1))
-            state = try await callState()
-        }
-        XCTFail("\(what): \(state)")
+        let state = try await readPhoneUntil(20, interval: 1, read: { try await callState() }, until: holds)
+        XCTAssertTrue(holds(state), "\(what): \(state)")
     }
 }

@@ -306,7 +306,7 @@ internal fun ShareSheetBody(
     val link = state.link
     val allowance = state.allowance ?: preview?.allowance
     Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = PhoneTheme.space4)
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState().also { PhoneMotion.Scroll(it) }).padding(horizontal = PhoneTheme.space4)
             .padding(bottom = PhoneTheme.space5).testTag("share-sheet"),
         verticalArrangement = Arrangement.spacedBy(PhoneTheme.space3),
     ) {

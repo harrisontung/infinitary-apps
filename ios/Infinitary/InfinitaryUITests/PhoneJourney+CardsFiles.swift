@@ -212,12 +212,7 @@ extension PhoneJourney {
     }
 
     func noCopies(_ why: String) async throws {
-        let deadline = Date().addingTimeInterval(10)
-        var left = try await copies()
-        while !left.isEmpty, Date() < deadline {
-            try await Task.sleep(for: .milliseconds(250))
-            left = try await copies()
-        }
+        let left = try await readPhoneUntil(10, read: { try await copies() }) { $0.isEmpty }
         XCTAssertEqual(left, [], why)
     }
 

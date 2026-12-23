@@ -196,6 +196,7 @@ internal fun CardBack(
     val floor = with(LocalDensity.current) { threadFloor.roundToPx() }
     // Read from its end, so the foot stays in view however the room or the content changes.
     val whole = rememberScrollState()
+    PhoneMotion.Scroll(whole)
     val keyboardNow = rememberKeyboardUp()
     val keyboardDown = rememberKeyboardDown()
     // The back's height never depends on where the head sits, so the two cannot trade places.
@@ -292,6 +293,7 @@ private fun ThreadScroller(session: PhoneSession, messages: List<JsonElement>, w
     val place = remember { ThreadPlace(slack) }
     // Opens at its foot from its first frame: the scroll comes down to the content's end once it is measured.
     val scroll = remember { ScrollState(Int.MAX_VALUE) }
+    PhoneMotion.Scroll(scroll)
     val scope = rememberCoroutineScope()
     var follows by remember { mutableStateOf(true) }
     var unread by remember { mutableIntStateOf(0) }

@@ -28,6 +28,30 @@ enum phoneTestSession {
     }
 }
 
+// Unlike a tap, a test-home read is safe to repeat. Return its last value for the journey's failure message.
+@MainActor func readPhoneUntil<Value>(_ timeout: TimeInterval, interval: TimeInterval = 0.25,
+                                      read: @MainActor () async throws -> Value,
+                                      until: (Value) -> Bool) async throws -> Value {
+    var deadline = PhoneWaitDeadline(timeout)
+    var value = try await read()
+    while !until(value), !deadline.expired() {
+        try await Task.sleep(for: .seconds(interval))
+        value = try await read()
+    }
+    return value
+}
+
+// A negative assertion must observe the entire interval, including a last reading past the real hold's end.
+@MainActor func staysTrue(_ seconds: TimeInterval, _ why: String, holds: @MainActor () async throws -> Bool) async throws {
+    let end = ContinuousClock.now.advanced(by: .seconds(seconds))
+    while true {
+        let last = ContinuousClock.now >= end
+        guard try await holds() else { XCTFail(why); return }
+        if last { return }
+        try await Task.sleep(for: .seconds(PhoneWaitDeadline.tick))
+    }
+}
+
 @MainActor extension XCUIElement {
     func waitForPresence(timeout: TimeInterval) -> Bool {
         waitForPhonePredicate(NSPredicate { _, _ in self.exists }, object: self, timeout: timeout) == .completed

@@ -71,6 +71,7 @@ import java.time.format.DateTimeParseException
 @Composable
 fun PanelsColumn(model: PanelsModel, modifier: Modifier) {
     val scroll = rememberScrollState()
+    PhoneMotion.Scroll(scroll)
     // The column's scroller moves a panel's whole view with the finger, which its page cannot tell: a press it holds
     // does nothing once the column moves.
     LaunchedEffect(scroll) {

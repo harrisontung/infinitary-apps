@@ -9,6 +9,7 @@ import android.graphics.Point
 import android.graphics.Rect
 import android.os.Build
 import android.os.SystemClock
+import android.view.Choreographer
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import androidx.test.platform.app.InstrumentationRegistry
@@ -16,7 +17,10 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
+import com.getinfinitary.app.PhoneMotion
 import org.junit.Assert.fail
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.regex.Pattern
 
 /** One node of the screen's accessibility tree, read once: what a card body's page and the app's own views publish. */
@@ -256,7 +260,7 @@ object CardNodes {
         val (from, to) = if (by > 0) frame.bottom - EDGE to frame.bottom - EDGE - travel else frame.top + EDGE to frame.top + EDGE + travel
         val before = layout(instrumentation)
         device.swipe(arrayOf(Point(x, from), Point(x, to), Point(x, to)), DRAG_STEPS)
-        device.waitForIdle()
+        awaitSettled()
         return layout(instrumentation) != before
     }
 
@@ -264,14 +268,79 @@ object CardNodes {
     private fun layout(instrumentation: Instrumentation): List<Int> =
         read(instrumentation).filter { it.label.isNotEmpty() }.map { it.bounds.top }
 
+    fun settled(): Boolean {
+        var ready = false
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { ready = PhoneMotion.settled }
+        return ready
+    }
+
+    // A scroll accessibility action returns before Compose starts it. Cross the frame that consumes the input
+    // before sampling its scroll state, even when no accessibility change event follows the lift.
+    fun awaitSettled() {
+        val frame = CountDownLatch(1)
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val clock = Choreographer.getInstance()
+            clock.postFrameCallback { clock.postFrameCallback { frame.countDown() } }
+        }
+        check(frame.await(10, TimeUnit.SECONDS) && waitUntil(10_000) { settled() }) {
+            "The app did not finish scrolling, moving the keyboard or opening the sheet"
+        }
+    }
+
+    fun scroll(page: AccessibilityNodeInfo, forward: Boolean): Boolean {
+        val action = if (forward) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+        if (page.actionList.none { it.id == action }) return false
+        if (!page.performAction(action)) return false
+        awaitSettled()
+        // Compose need not send a scroll event when instrumentation is the only accessibility listener.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            automation(InstrumentationRegistry.getInstrumentation()).clearCache()
+        }
+        return true
+    }
+
+    // The same marker belongs to a shown page or to the preview in its own sheet. Read it in the requested scope.
+    fun waitForDrawn(timeout: Long, shows: (String) -> Boolean) {
+        awaitSettled()
+        if (!waitUntil(timeout) { shows("frame-drawn") && settled() }) {
+            fail("The current card never settled with frame-drawn\n${tree(InstrumentationRegistry.getInstrumentation())}")
+        }
+    }
+
     /** Reads `test` until it holds or `timeout` passes; a read that throws, as a node redrawn under it does, reads false. */
-    fun waitUntil(timeout: Long, test: () -> Boolean): Boolean {
+    fun waitUntil(timeout: Long, test: () -> Boolean): Boolean = waitUntil(timeout, 200, tolerateRedraw = true, test = test)
+
+    fun waitUntil(timeout: Long, interval: Long, tolerateRedraw: Boolean = false, test: () -> Boolean): Boolean {
+        fun holds() = if (tolerateRedraw) runCatching(test).getOrDefault(false) else test()
         val deadline = SystemClock.uptimeMillis() + timeout
         while (SystemClock.uptimeMillis() < deadline) {
-            if (runCatching(test).getOrDefault(false)) return true
-            SystemClock.sleep(200)
+            if (holds()) return true
+            SystemClock.sleep(minOf(interval, (deadline - SystemClock.uptimeMillis()).coerceAtLeast(0)))
         }
-        return runCatching(test).getOrDefault(false)
+        return holds()
+    }
+
+    // An absent effect cannot pass at the first reading. A failed read is not evidence of absence either.
+    fun staysTrue(duration: Long, why: String, interval: Long = 200, holds: () -> Boolean) {
+        if (waitUntil(duration, interval) { !holds() }) throw AssertionError(why)
+    }
+
+    fun <T : Any> readUntil(timeout: Long, read: () -> T?): T? {
+        var found: T? = null
+        waitUntil(timeout) { read().also { found = it } != null }
+        return found
+    }
+
+    /** Keep the last reading even on timeout so the assertion can show what the computer actually held. */
+    fun <T> observe(timeout: Long, read: () -> T, interval: Long = 200, until: (T) -> Boolean): T {
+        var value = read()
+        var first = true
+        waitUntil(timeout, interval) {
+            if (!first) value = read()
+            first = false
+            until(value)
+        }
+        return value
     }
 
     /** The screen as it is drawn now, in memory a test can read, or null when the system gives no picture. */

@@ -1,6 +1,5 @@
 package com.getinfinitary.app.journeys
 
-import android.graphics.Rect
 import android.os.Build
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -65,7 +64,7 @@ class CardsShareJourney : CardBodyJourney() {
             assertEquals("$days days, after your first week", words)
         }
 
-        inSheet("share-sheet", By.res("share-create"), "Create link").click()
+        inSheet("share-sheet", By.res("share-create"), "Create link").tapWhenStill()
         // Android's own share sheet comes up over the app with the link; dismissing it leaves the Share sheet as it was.
         val chooser = By.pkg(Pattern.compile("com\\.android\\.intentresolver|android"))
         if (!device.wait(Until.hasObject(chooser), WAIT_MS)) fail("Android's share sheet never came up after Create link\n${dump()}")
@@ -78,7 +77,7 @@ class CardsShareJourney : CardBodyJourney() {
         val shared = created.getJSONArray("titles").getString(0)
         assertFalse("Create link shared the hidden word: $shared", shared.contains("group"))
         assertTrue("Create link shared another title: $shared", shared.contains("How often"))
-        inSheet("share-sheet", By.res("share-close"), "Close").click()
+        inSheet("share-sheet", By.res("share-close"), "Close").tapWhenStill()
         waitForGone(By.res("share-sheet"))
 
         val vote = home("share-card-vote")
@@ -96,14 +95,14 @@ class CardsShareJourney : CardBodyJourney() {
         assertEquals("$viewer (name not checked)", writer)
         appearances("link-input-sheet", By.res("link-input-sheet"), "From the link")
 
-        inSheet("link-input-sheet", By.res("link-input-use"), "Use in my reply").click()
+        inSheet("link-input-sheet", By.res("link-input-use"), "Use in my reply").tapWhenStill()
         waitForGone(By.res("link-input-sheet"))
         CardNodes.reveal(device) { CardNodes.bounds(instrumentation, "card-reply") }
         val reply = requireVisible(By.res("card-reply"), "the card's reply field").text
         assertEquals("A viewer of the link, $viewer (name not checked), wrote:\n> $note", reply)
 
         tap(By.res("card-link-input"))
-        inSheet("link-input-sheet", By.res("link-input-remove"), "Remove").click()
+        inSheet("link-input-sheet", By.res("link-input-remove"), "Remove").tapWhenStill()
         if (!waitForGone(By.res("link-input-note"))) fail("Remove left the note in From the link\n${dump()}")
         // Close sits at the sheet's top, scrolled away by the reach for Remove, so Back closes the sheet instead.
         device.pressBack()
@@ -113,13 +112,13 @@ class CardsShareJourney : CardBodyJourney() {
         openShare()
         hideWord("reads")
         val update = inSheet("share-sheet", By.res("share-update").enabled(true), "Update link once a word was hidden")
-        update.click()
+        update.tapWhenStill()
         if (!CardNodes.waitUntil(WAIT_MS) { links().getJSONArray("versions").let { it.length() == 1 && it.getInt(0) == 2 } }) {
             fail("Update link sent no second version: ${links()}\n${dump()}")
         }
         requireLinks(1, "Update link")
         // The sheet holds End link off while Update link's answer is on its way.
-        inSheet("share-sheet", By.res("share-end").enabled(true), "End link once Update link was answered").click()
+        inSheet("share-sheet", By.res("share-end").enabled(true), "End link once Update link was answered").tapWhenStill()
         requireVisible(By.res("share-create"), "Create link once the link ended")
         requireLinks(0, "End link")
     }
@@ -153,13 +152,10 @@ class CardsShareJourney : CardBodyJourney() {
         // toward Hide words while the sheet still reaches past the screen's foot starts inside Android's home gesture,
         // which takes it and closes the sheet. After a night mode change the old activity's sheet can stay among the
         // windows, already drawn, for a moment after the new activity is resumed and before the new sheet shows, so only
-        // a sheet alone in a window that came after the change answers, once it stands still.
-        var last: Rect? = null
-        if (!CardNodes.waitUntil(WAIT_MS) { drawnSheet().let { now -> (now != null && now == last).also { last = now } } }) {
-            fail("The Share sheet never stood still alone in a new window with its preview drawn\n${dump()}")
-        }
+        // a sheet alone in a window that came after the change answers.
+        CardNodes.waitForDrawn(WAIT_MS) { marker -> drawnSheet(marker) }
         val field = inSheet("share-sheet", By.res("share-hide-field"), "Hide words")
-        field.click()
+        field.tapWhenStill()
         if (!CardNodes.waitUntil(WAIT_MS) { hideField()?.isFocused == true }) {
             fail("The tap on Hide words left it without the focus, where Enter would not reach it\n${dump()}")
         }
@@ -185,16 +181,10 @@ class CardsShareJourney : CardBodyJourney() {
      */
     private fun hideField(): AccessibilityNodeInfo? = windows().values.firstNotNullOfOrNull { find(it, "share-hide-field") }
 
-    /**
-     * Where the Share sheet stands while one window alone holds it, a window not on the screen before the last night mode
-     * change, and its preview reported the height it drew, or null. `frame-drawn` stands only once the computer's
-     * preview and choices came in, so Hide words is in the sheet by then.
-     */
-    private fun drawnSheet(): Rect? {
-        val sheets = windows().mapNotNull { (id, root) -> find(root, "share-sheet")?.let { Triple(id, root, it) } }
-        val (id, root, sheet) = sheets.singleOrNull() ?: return null
-        if (id in beforeNight || find(root, "frame-drawn") == null) return null
-        return Rect().also(sheet::getBoundsInScreen)
+    /** The old window can still have a drawn preview while the new one is waiting for its first. */
+    private fun drawnSheet(marker: String): Boolean {
+        val (id, root) = windows().entries.singleOrNull { find(it.value, "share-sheet") != null } ?: return false
+        return id !in beforeNight && find(root, marker) != null
     }
 
     /**

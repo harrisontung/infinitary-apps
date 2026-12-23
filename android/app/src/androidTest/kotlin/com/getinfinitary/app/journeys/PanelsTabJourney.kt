@@ -101,10 +101,10 @@ class PanelsTabJourney : TalkJourney() {
         requireThat(abs(mark.visibleBounds.centerY() - titleRow.visibleBounds.centerY()) <= 2,
             "The dot sits on the title's line: ${mark.visibleBounds} beside ${titleRow.visibleBounds}")
         picture("panels-stopped")
-        mark.click()
+        mark.tapWhenStill()
         val retry = requireVisible(By.res("panel-status-phone-tally/retry"), "the details' Retry", 20_000)
         picture("panels-stopped-details")
-        retry.click()
+        retry.tapWhenStill()
         requireThat(waitForGone(By.res("panel-status-phone-tally"), 30_000), "Retry took the dot away")
         var retried = JSONObject()
         requireSoon("Retry lifted the stop on the computer: $retried") { retried = home("panel-state", method = "GET"); retried.isNull("stopped") }
@@ -363,16 +363,16 @@ class PanelsTabJourney : TalkJourney() {
         repeat(6) {
             val at = settled(words, place!!)
             if (at.top >= 0 && at.bottom <= device.displayHeight - BOTTOM_ROOM) {
-                device.click(at.centerX(), at.centerY())
-                device.waitForIdle()
+                device.tapWhenStill(at.centerX(), at.centerY())
+                CardNodes.awaitSettled()
                 return
             }
             runCatching { device.findObject(By.res("panels-list").scrollable(true))?.scroll(Direction.DOWN, 0.4f) }
             place = partAt(words) ?: at
         }
         val at = settled(words, place!!)
-        device.click(at.centerX(), at.centerY())
-        device.waitForIdle()
+        device.tapWhenStill(at.centerX(), at.centerY())
+        CardNodes.awaitSettled()
     }
 
     private fun partAt(words: Regex): Rect? = pageParts().firstOrNull { words.matches(it.words) && it.place.height() > 0 }?.place

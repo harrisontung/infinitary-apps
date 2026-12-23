@@ -74,6 +74,7 @@ fun ActivityPane(session: PhoneSession, focus: ProjectFocus, frosted: Boolean, o
     LaunchedEffect(Unit) { while (true) { delay(60_000); now = System.currentTimeMillis().toDouble() } }
 
     val state = rememberLazyListState()
+    PhoneMotion.Scroll(state)
     val atBottom by remember { derivedStateOf { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index == state.layoutInfo.totalItemsCount - 1 } }
     var pinned by remember { mutableStateOf(true) }
     // Only the end of a scroll moves the pin: read at first composition, before the list is laid out at its newest line,

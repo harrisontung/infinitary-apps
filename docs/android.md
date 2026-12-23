@@ -173,6 +173,10 @@ The line reads that record again each time the board shows a change to its task 
 The title, body, sound, files, the thread's latest line, secret fields, reply row and choices scroll under the bar in the card's one scroller (`card-scroll`), in the iPhone's foot order with the choices last; on a phone on its side, a window shorter than 480 dp, or while the keyboard leaves the card less than twice the bar's height, the bar scrolls with them so the card's words and its reply's Send keep the room, and it comes back as the keyboard closes.
 A card's choices sit at its foot in the iPhone's footer order, quiet ones such as the app's Decline first and the default last at the trailing edge, wrapping onto another line when they do not fit, and a label wider than the row wraps inside its button; a live note has only its one button, Done or Got it.
 The shown page publishes `frame-drawn` to accessibility from the same `PhoneCardDraw` its buttons, answers count and swipes read.
+`CardNodes.waitForDrawn` requires the marker in the requested page or preview window, even for a body as short as its placeholder.
+In debug builds `PhoneMotion` registers active Compose scrolls, keyboard insets, sheets and the swipe menu's press gate until their views leave composition.
+`CardNodes.awaitSettled` crosses the frame that takes a scroll action before it reads these signals on the main thread.
+A computer answer can still move an individual target, so `tapWhenStill` and `holdWhenStill` check the target again; `withLatest` and `tapRedrawn` find a replaced node again only before sending a touch.
 A replacement starts waiting even at the old height, and a stopped body permits fallback presses without counting as read.
 Until the card's body has drawn at its height, its choices, a note's button and a secret use's choices draw dimmed and take no press, as the iPhone's choices wait for the reveal (`docs/ios.md`, INF-1574).
 The body stands as its 48 dp placeholder until then, so the foot moves down as it draws, and a press before it would go without the body's first answers.

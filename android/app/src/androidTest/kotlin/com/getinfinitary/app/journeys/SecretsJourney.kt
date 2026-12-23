@@ -95,7 +95,7 @@ abstract class SecretsJourney : Journey() {
         val field = automation.windows.firstNotNullOfOrNull { window ->
             window.root?.let { root -> first(root) { it.className?.toString() == "android.widget.EditText" && it.packageName?.toString() != PACKAGE } }
         }
-        return field?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+        return field?.tapWhenStill() == true
     }
 
     /** How many characters the system's field holds: a password field reads as one dot a character, or as its hint when empty. */
@@ -204,34 +204,9 @@ abstract class SecretsJourney : Journey() {
         return reveal(selector, why)
     }
 
-    /**
-     * Brings the card titled `title` to the stage, as [showCard] does, and waits until its body has drawn. A card lays its
-     * foot out under the body's placeholder until the body draws, and the drawn body then pushes the foot down: a choice
-     * found before that move is pressed where it stood, on the body's own words, and its press does nothing. The body's
-     * words can reach the accessibility tree a moment before the body tells the card its height, so the body's laid-out
-     * place must also hold still for a while after they show.
-     */
     protected fun showDrawnCard(title: String) {
         showCard(title)
-        if (laidOut("card-body") == null) return
-        eventually("The card \"$title\" never drew its body") { bodyWords() }
-        var place = laidOut("card-body")
-        var since = SystemClock.uptimeMillis()
-        eventually("The card \"$title\" body never held its place") {
-            val now = laidOut("card-body")
-            if (now != place) {
-                place = now
-                since = SystemClock.uptimeMillis()
-            }
-            SystemClock.uptimeMillis() - since >= STILL_MS
-        }
-    }
-
-    /** Whether the shown card's body publishes any words, which the page holding it shows only once the body mounted. */
-    private fun bodyWords(): Boolean {
-        val page = stagePage() ?: return false
-        val body = first(page) { it.className?.toString() == "android.webkit.WebView" } ?: return false
-        return first(body) { !it.text.isNullOrBlank() } != null
+        waitForShownBodyRevealed()
     }
 
     /**
@@ -270,8 +245,8 @@ abstract class SecretsJourney : Journey() {
             if (before == title) return
             val chevrons = waitFor(By.res("card-pager"), 2_000)?.let { pager -> runCatching { pager.children.filter { it.isClickable } }.getOrNull() }
             val chevron = (if (forward) chevrons?.lastOrNull() else chevrons?.firstOrNull()) ?: return@repeat
-            runCatching { chevron.click() }
-            device.waitForIdle()
+            runCatching { chevron.tapWhenStill() }
+            CardNodes.awaitSettled()
             if (stageTitle() == before) forward = !forward
         }
     }
@@ -282,11 +257,10 @@ abstract class SecretsJourney : Journey() {
      * publishes none of its words; the scroll action moves the card's own scroller with no touch on the body.
      */
     private fun pageThrough(selector: BySelector) {
-        for (action in listOf(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) {
-            repeat(MOST_PAGES) {
+        for (forward in listOf(true, false)) {
+            for (step in 0 until MOST_PAGES) {
                 val page = stagePage() ?: return
-                if (!page.performAction(action)) return@repeat
-                device.waitForIdle()
+                if (!CardNodes.scroll(page, forward)) break
                 if (shown(selector) != null) return
             }
         }
@@ -347,31 +321,15 @@ abstract class SecretsJourney : Journey() {
         return bounds.height() >= MIN_SHOWN && bounds.bottom <= device.displayHeight
     }
 
-    /**
-     * Waits until the control `selector` finds takes a press while it shows on the shown card, revealing it again on
-     * each try. A card lays its foot out under the body's 48 dp placeholder until the body draws, and the drawn body then
-     * pushes the foot down, past the fold on a long body such as the three-row Secrets card; UiAutomator finds only what
-     * is on the screen, so a control revealed before that move reads as missing after it.
-     */
     protected fun waitUntilEnabled(selector: BySelector, why: String, timeout: Long = 20_000) {
-        eventually("$why never took a press", timeout) {
-            reveal(selector, why)
-            shown(selector)?.isEnabled == true
-        }
+        waitForShownBodyRevealed(timeout)
+        reveal(selector, why)
+        eventually("$why never took a press", timeout) { shown(selector)?.isEnabled == true }
     }
 
     /** The words a control shows, its own or its first child's. */
     protected fun textOf(node: UiObject2): String? =
         node.text?.takeIf { it.isNotEmpty() } ?: node.findObject(By.text(ANY_WORDS))?.text
-
-    protected fun eventually(why: String, timeout: Long = WAIT_MS, check: () -> Boolean) {
-        val deadline = SystemClock.uptimeMillis() + timeout
-        while (SystemClock.uptimeMillis() < deadline) {
-            if (runCatching(check).getOrDefault(false)) return
-            SystemClock.sleep(200)
-        }
-        fail("$why\n${dump()}")
-    }
 
     protected fun cardGone(title: String, timeout: Long = 20_000) {
         if (!waitForGone(By.res("card-title").text(title), timeout)) fail("The card \"$title\" stayed\n${dump()}")
@@ -386,8 +344,6 @@ abstract class SecretsJourney : Journey() {
     companion object {
         const val PIN = "1234"
         private const val TAG = "SecretsJourney"
-        /** How long a drawn card's body holds its place before a choice on it is pressed. */
-        private const val STILL_MS = 1_000L
         private const val MOST_PAGINGS = 3
         private const val MOST_CARDS = 12
         /** The fewest pixels of a node's height that count as showing it, rather than a sliver the card's edge clips. */

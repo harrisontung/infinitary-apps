@@ -57,8 +57,8 @@ class LanguagesJourney : TalkJourney() {
         repeat(12) {
             if (moveCardShown()) return
             val pager = waitFor(By.res("card-pager"), 2_000) ?: return@repeat
-            pager.children.filter { it.isClickable }.lastOrNull()?.click()
-            device.waitForIdle()
+            pager.children.filter { it.isClickable }.lastOrNull()?.tapWhenStill()
+            CardNodes.awaitSettled()
         }
         requireSoon("The move card never came to the stage") { moveCardShown() }
     }
@@ -194,22 +194,18 @@ class LanguagesJourney : TalkJourney() {
         // While that scroll runs, a walk of the tree can also read no focused node at all, and on the 320x640 emulator one
         // read found Language and the next, with no key between, did not, so Tab went past it. Each step is decided from one
         // read, taken once it finds the focused node.
-        fun settledFocus(): List<String> {
-            var found = focused()
-            soon(5_000) { found = focused(); found.isNotEmpty() }
-            return found
-        }
         fun onLanguage(focus: List<String>) = focus.any { it.startsWith("settings-language ") }
         fact("The keyboard reaches Language and opens the system's language page") {
             requireVisible(By.res("settings-language"))
             // Each theme tile is a stop of its own before Text size and Language.
             val stops = mutableListOf<String>()
-            var focus = settledFocus()
+            var focus = focused()
+            requireSoon("The sheet never held focus", 5_000) { focus = focused(); focus.isNotEmpty() }
             repeat(30) {
                 if (!onLanguage(focus)) {
                     device.pressKeyCode(KeyEvent.KEYCODE_TAB)
-                    device.waitForIdle()
-                    focus = settledFocus()
+                    CardNodes.awaitSettled()
+                    requireSoon("Tab left the sheet without focus", 5_000) { focus = focused(); focus.isNotEmpty() }
                     stops += focus.joinToString(" + ").ifEmpty { "nothing" }
                 }
             }
@@ -219,7 +215,7 @@ class LanguagesJourney : TalkJourney() {
         }
         if (!device.hasObject(By.pkg(PACKAGE).depth(0))) bringBack()
         // Appearance stays open over Home, whether or not the system's page opened, and Back leaves it a page at a time.
-        repeat(3) { if (exists(By.res("settings-sheet"))) { back(); device.waitForIdle() } }
+        repeat(3) { if (exists(By.res("settings-sheet"))) { back(); CardNodes.awaitSettled() } }
         reach()
     }
 
