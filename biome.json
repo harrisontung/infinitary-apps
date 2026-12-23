@@ -852,6 +852,7 @@
         "!tests/rebase-recheck.test.ts",
         "!tests/unit-repeats-pass.test.ts",
         "!tests/check-changed-base.test.ts",
+        "!tests/push-proof.test.ts",
         "!tests/main-thread-waits-base.test.ts",
         "!tests/ensure-electron-installed.test.ts",
         "!tests/electron-builder-tools.test.ts",

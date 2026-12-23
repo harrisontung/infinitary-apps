@@ -25,7 +25,7 @@ This project adds six rulings of the captain, which win over that default:
 
 Before merge, prove the change with the smallest relevant checks, counted once for the current version and required platform (INF-2259's accepted hybrid process).
 Opening a pull request may start that proof; there is no duplicate complete local pre-push gate when CI owns it.
-The PR's Linux check owns typecheck, lint and build; the adherence lint runs in `pnpm check:changed` before each push, never on a pull request.
+The PR's Linux check owns typecheck, lint and build, and its code checks are a push's proof ("A push's proof"); the adherence lint, whose rules only warn, runs in the swept batch and main's full check, never on a pull request.
 A small local diagnostic run is allowed, not an additional mandatory gate.
 Passing checks never grants merge permission.
 
@@ -339,7 +339,7 @@ The warning line, `SIZE_WARNING_LINE` at 1,800 lines, gives that split room befo
   Two changes that each grew a file under the ceiling had together passed it in the batch seven times in two weeks, each time holding every change beside them.
   `node scripts/file-sizes.ts --headroom --base <commit>` compares each code file the change touches with its length at the change's base: it refuses one now over the warning line and longer than it was, a new file included, and passes one the change shrinks or leaves the same length, so a split can take more than one change.
   A renamed file is measured at the base under its old name, so moving a large file is not growth.
-  The branch check's code checks run it against the change's base ("A pushed branch"), and `pnpm check:changed` runs it against the same base before each push, uncommitted edits included ("Where the heavy checks run"); `tests/release-workflows-pr-checks.test.ts` holds the step.
+  The branch check's code checks run it against the change's base ("A pushed branch"), and a local `pnpm check:changed` runs it against the same base, uncommitted edits included ("A push's proof"); `tests/release-workflows-pr-checks.test.ts` holds the step.
   The batch never reads it, since the ceiling already holds the combined version.
 - **The split tasks.**
   An Automation rule on GitHub's "A workflow run fails", filtered to workflow `size-warning` on branch `main`, starts one split task for each file at or past the warning line, skipping a file an open split task already names (INF-9365's fix 2, the captain's pick: "start one split task for each file it names at the line").
@@ -429,7 +429,7 @@ A run that fails or stalls under load is diagnosed from its own logs and fixed i
 
 Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
 
-- The branch check's Linux `code-checks` and `build` jobs own typecheck, lint and build; the adherence lint runs in `pnpm check:changed` before each push and in `code-checks` only on request; do not duplicate them as a complete local pre-push gate.
+- The branch check's Linux `code-checks` and `build` jobs own typecheck, lint and build, and the code checks are a push's proof ("A push's proof"); the adherence lint runs in `code-checks` only on request; do not duplicate them as a local pre-push gate.
   It also runs, once, each edited Vitest file and the unedited unit, integration and browser tests that import or read a changed file (`node scripts/unit-repeats.ts --reach`, from `directUnitReach`), in the `pure`, `unit`, `unit-isolated`, `integration` and `browser` cohorts (INF-2441, INF-2478, INF-2999, INF-3690's gap 3).
   An edited Mac-listed file runs there too, since Linux runs its portable cases in the merge batch and main's full check.
   It lists apart, with the run that owns each, an unedited Mac-listed reader (the crewmate's local round), a probe (main's full check, `docs/test-cohorts.md` "Probes") and, when the change touches the renderer or its browser tests, a browser test (the `browser-tests` job, which then runs every browser file).
@@ -745,25 +745,12 @@ The routes:
 | Journeys | `pnpm exec playwright test` naming a committed journey (`playwright.config.ts`) | Portable proof uses `journeys.yml` with `platforms=linux`; the admitted selected-native route above is allowed locally without changing CI mode |
 | The phone check | `pnpm test:phone` and `scripts/test-phone.ts` | `phone.yml` on request ("The phone check on request") |
 | The replay gate | `pnpm replay:gate` | `replay.yml` on request (`docs/replay-harness.md`, "The gate") |
-| The typecheck | `pnpm typecheck` | the branch check's `code-checks` job; before a pull request, `ci.yml` on request |
-| The lint | `pnpm check`, `pnpm lint` and `pnpm lint:adherence` | the branch check's `code-checks` job runs `pnpm check`; the adherence lint runs in `pnpm check:changed` and in `ci.yml` on request |
+| The typecheck | `pnpm typecheck` | the branch check's `code-checks` job; on a branch no push checks, or one built on a batch's or practice version, `ci.yml` on request |
+| The lint | `pnpm check`, `pnpm lint` and `pnpm lint:adherence` | the branch check's `code-checks` job runs `pnpm check`; the adherence lint runs in `ci.yml` on request |
 
 `pnpm check` (`scripts/check.ts`) runs every step it names in `package.json`, one after another, even after one fails, and ends by naming each step that failed, so one failure never hides the lints after it (INF-5379).
 Only its first command, the refusal in CI mode, stops it.
 
-A crewmate runs `pnpm check:changed` (`scripts/check-changed.ts`, INF-2588 fix 1) before every push, on a CI-mode computer or not: Biome on the files its branch changed, the design adherence lint on the changed renderer files, every node script `pnpm check` runs (its project lints and generated-file `--check` scripts, read from `package.json`), the pull request's release-notes check once the branch has a commit, the size headroom ("The size check's warning line"), the phone contract flag ("What a pull request runs"), and the whole-project typecheck.
-They run side by side, as many at once as the job has cores (`scripts/job-cores.ts`) and its computer's memory holds at 2 GiB a step, room for the largest, so a lint or a missing release note fails before the push instead of in the pull request's check.
-A step that loads the app through a Vite module runner holds about 0.9 GB, so cores alone are no bound: an 11-core, 9 GB Linux guest with no swap runs four at once, where eleven ran it out of memory beside the test files sharing it.
-Started all at once they hold more memory than the two-processor Linux runner has beside the tests it runs.
-Biome is handed every changed file and its own configuration picks which of them it checks, as in the full lint, so the quick check keeps no list of file kinds of its own.
-Refresh generated files with their own scripts rather than hand-editing them, including `*.generated.ts`, phone message files, `docs/contract.json` and `CHANGELOG.md`.
-A checkout with no main branch to compare with, such as main's own check of a push, counts as having nothing committed since main, so its release-notes check waits.
-Every step measures from the base the branch check's `Find the change's base` step would find ("A pushed branch"; `changeBase`): where the branch left `main`, or, for a branch rebuilt on a batch's version or a practice version, that version, so its changed files, release-notes check, size headroom, phone contract flag and raw-words count read only the branch's own commits (INF-9183).
-The branch check skips its steps on such a branch, while this command still runs them from that version, so the push has its proof.
-It takes the newest version that the branch holds and that holds the commit it left `main` at, among the batch branches this copy holds and the batch branches and practice versions `origin` lists (`git ls-remote`), with the phone chooser's `batchBase`; it asks `origin` because the fetch the batch line names for a practice version keeps no ref of it, and it asks nothing for a branch with no commit of its own.
-A listing that fails or takes over 10 seconds prints why and leaves the batch branches this copy holds.
-It does not read GitHub's record of earlier batch versions, which needs a run's token, so a branch built on a version its batch has since moved past, with no ref of this copy still naming it, is measured from where it left `main`.
-It is not gated by CI mode, takes seconds, and prints every error; the full lint and the typecheck stay in the branch check's `code-checks` job as INF-2074 set it, so this narrows INF-2074's choice that the typecheck runs only in CI.
 Crewmates start each route the way they start a full verification: `github_write` to `POST /repos/{owner}/{repo}/actions/workflows/<workflow>/dispatches` with `{"ref":"<branch>"}` and the route's inputs (`docs/forge.md`, "Verification workflow requests").
 An accepted request is not a passing check: find the run, confirm its version, then read it.
 The branch check's own `code-checks` job is the full typecheck and lint, so only `ci.yml` started on a branch with no pull request adds Linux work for them; a request runs code and build only, and the test sweeps need the `sweep` input set to `true`.
@@ -775,31 +762,57 @@ Inside CI (`CI` is set) the heavy checks always run, because the Mac mini's runn
 A value other than `ci` or `local` refuses rather than guess.
 `tests/checks-mode.test.ts` runs each command with a scratch home's git settings.
 
+### A push's proof
+
+A push's proof is its branch check's code checks on GitHub, the `Branch push · Code checks (Linux)` job read at the pushed version, never a local run (INF-16644's answer, the captain's pick "Start the move" with "The branch check's code checks on GitHub", which replaces INF-2588 fix 1's lint before every push).
+That job runs every step of `pnpm check:changed` that can fail: the release notes check, the size headroom, the phone contract flag, the typecheck and `pnpm check`, which holds Biome and every node script, with the language checks on `main` besides ("A pushed branch").
+Why: a local `pnpm check:changed` waits in the heavy-run line ("A local heavy run's place"); on the Mac mini, runs of its size waited a median 21 minutes for about 2 minutes of work, 86 crew-hours over nine hours of one day, while the code checks start within seconds on GitHub's hosted Linux and take a median 4.6 minutes.
+The trade: a lint, type or release notes error shows in the code checks about 5 minutes after the push instead of before it, and takes one more push.
+The adherence lint is the one step of `pnpm check:changed` that a push's code checks do not run; its rules only warn, so it never fails a check, and the swept batch and main's full check run it on every renderer file.
+A branch built on a batch's or a practice version, whose branch check runs `pnpm check` but skips the rest of its code checks, the typecheck included ("A pushed branch"), gets them when it needs them from a plain `ci.yml` request on the branch, made once its branch check has ended ("A conflict repair's gate").
+A push owes the rest of its proof as before: each edited unit file's three local rounds ("This project's rulings on tests"), and the journeys and phone parts its change requests ("What a task branch requests").
+`tests/push-proof.test.ts` holds a push's code checks to every step of `pnpm check:changed` that can fail, and the adherence lint to warnings.
+
+`pnpm check:changed` (`scripts/check-changed.ts`) is an optional local run of those steps on the branch's changed files, on a CI-mode computer or not, and no push waits for it: Biome on the files its branch changed, the design adherence lint on the changed renderer files, every node script `pnpm check` runs (its project lints and generated-file `--check` scripts, read from `package.json`), the release-notes check once the branch has a commit, the size headroom ("The size check's warning line"), the phone contract flag ("What a pull request runs"), and the whole-project typecheck.
+They run side by side, as many at once as the job has cores (`scripts/job-cores.ts`) and its computer's memory holds at 2 GiB a step, room for the largest.
+A step that loads the app through a Vite module runner holds about 0.9 GB, so cores alone are no bound: an 11-core, 9 GB Linux guest with no swap runs four at once, where eleven ran it out of memory beside the test files sharing it.
+Started all at once they hold more memory than the two-processor Linux runner has beside the tests it runs.
+Biome is handed every changed file and its own configuration picks which of them it checks, as in the full lint, so the quick check keeps no list of file kinds of its own.
+Refresh generated files with their own scripts rather than hand-editing them, including `*.generated.ts`, phone message files, `docs/contract.json` and `CHANGELOG.md`.
+A checkout with no main branch to compare with, such as main's own check of a push, counts as having nothing committed since main, so its release-notes check waits.
+Every step measures from the base the branch check's `Find the change's base` step would find ("A pushed branch"; `changeBase`): where the branch left `main`, or, for a branch rebuilt on a batch's version or a practice version, that version, so its changed files, release-notes check, size headroom, phone contract flag and raw-words count read only the branch's own commits (INF-9183).
+The branch check skips its steps on such a branch, while this command still runs them from that version.
+It takes the newest version that the branch holds and that holds the commit it left `main` at, among the batch branches this copy holds and the batch branches and practice versions `origin` lists (`git ls-remote`), with the phone chooser's `batchBase`; it asks `origin` because the fetch the batch line names for a practice version keeps no ref of it, and it asks nothing for a branch with no commit of its own.
+A listing that fails or takes over 10 seconds prints why and leaves the batch branches this copy holds.
+It does not read GitHub's record of earlier batch versions, which needs a run's token, so a branch built on a version its batch has since moved past, with no ref of this copy still naming it, is measured from where it left `main`.
+It is not gated by CI mode, takes seconds once it has its place in the line, and prints every error.
+
 ### After a rebase
 
-A rebase that brings in only others' changes leaves the branch's own work as `pnpm check:changed` last passed it, so the command re-checks only what that rebase changed, and that re-check is the push's proof (INF-8949 fix 1).
+A rebase that brings in only others' changes leaves the branch's own work as `pnpm check:changed` last passed it, so the command's next run re-checks only what that rebase changed (INF-8949 fix 1); the push's proof is still the branch check at the rebased version ("A push's proof").
 Each pass keeps the working copy it checked, uncommitted and untracked files included, as a commit on top of its base under the working copy's own `refs/worktree/check-changed-proof` (`scripts/rebase-recheck.ts`).
 The next run asks git to merge that pass's changes onto the new base; when the result is exactly the working copy, with no conflict and no edit of the branch's own since, the rebase brought in only others' changes.
 Then a branch file whose content the rebase changed, because others edited it too, gets Biome and the adherence lint, and the run takes every other step of the full check, since the project's own scripts read files across the project and none says which it read.
 When the rebase changed none of the branch's files, only the typecheck runs: with the compiler's saved state from the pass, it re-checks just the files the rebase changed and the files that import them, in seconds.
 When nothing moved since the pass, nothing runs and the pass stands.
 Any other run, including one with no earlier pass, a resolved conflict or an edit since, is the full check, and `pnpm check:changed --full` asks for it; only a run that passed is kept.
-The trade: a break that others' changes bring into a branch file the rebase did not touch, outside what the typecheck sees, shows in the branch check or the batch instead of before the push.
+A break that others' changes bring into a branch file the rebase did not touch, outside what the typecheck sees, passes that re-check and shows in the branch check or the batch.
 `tests/rebase-recheck.test.ts` drives each case through real git.
 
 ### A conflict repair's gate
 
 A conflict repair is a rebuild this project's batch line asked for, a change brought up to date on a batch's or practice version or on `main`, declared with `check_change conflictRepair` (`docs/forge.md`, "A change rebuilt while it waits").
-It passes one gate, its branch checks, with focused tests before the push, and runs no `pnpm check:changed` (INF-10875's plan, the captain's pick "Start now" on fix-one-gate).
+It passes one gate, its branch checks, with focused tests before the push (INF-10875's plan, the captain's pick "Start now" on fix-one-gate).
 Repo rule: this is how this repository's crewmates work, and no app behavior reads it.
-Why: the change already passed `pnpm check:changed` before it was approved, and a rebuild waits in the heavy-run line behind other tasks' runs; in one day four rebuilds waited 30 to 40 minutes there and the batch formed without them, while the branch check of a version built on a batch or practice version runs only its install and `pnpm check` and skips every other step ("A pushed branch").
+Why: the change already passed its code checks before it was approved, and a local heavy run waits in the heavy-run line behind other tasks' runs; in one day four rebuilds waited 30 to 40 minutes there and the batch formed without them, while the branch check of a version built on a batch or practice version runs only its install and `pnpm check` and skips every other step ("A pushed branch").
 The focused tests are `pnpm test` on the test files of the files whose merge clashed, and on the test files that changed on either side of that clash; a clash in a journey, phone or generated file runs the check that owns it ("What a task branch requests") or regenerates the file with its script.
 Run them directly, since a local `pnpm test` takes its own place in the line ("A local heavy run's place").
 Then push, read the branch checks and declare the repair; the batch's own checks run everything else beside the other changes.
-The full `pnpm check:changed` runs again when the resolution edits anything beyond the clashing files, or when the repair carries a fix for the change's own failing check.
+When the resolution edits anything beyond the clashing files, or the repair carries a fix for the change's own failing check, the code checks prove that too before the repair is declared: the branch check's own on a branch rebuilt on `main`, and on a branch rebuilt on a batch's or practice version, whose branch check runs `pnpm check` but skips the typecheck, a plain `ci.yml` request on the branch (`docs/forge.md`, "Verification workflow requests"), which runs the typecheck and the full lint on GitHub but not the size headroom.
+Make that request only once the branch check has ended: both runs share `ci.yml`'s concurrency group for the branch, so the request cancels a branch check still running, and a push made while the request runs cancels the request.
 The trade: a break that the resolution brings into a file no focused test covers shows in the branch check or the batch, so a hold of the batch becomes more likely than with the full gate.
 A held batch's fix and the send-back of a change take the same gate ("A held batch's repair"): the focused tests run directly on the test files of the files the fix or send-back edits, then the push and the branch checks, and the batch's rebuild runs everything else.
-Neither runs `pnpm check:changed` or any other heavy run that waits in the line; INF-16147's repair waited 66.0 minutes and INF-16234's 101.3 minutes in it while the batch stayed held.
+Neither runs a heavy run that waits in the line; INF-16147's repair waited 66.0 minutes and INF-16234's 101.3 minutes in it while the batch stayed held.
 
 ## A local heavy run's place
 
@@ -1474,12 +1487,12 @@ Every version runs the release notes check, the size headroom, the phone contrac
 Code checks sets up Go and runs the Tailscale helper tests and license check only when the diff from the selected change base touches `tailscale-helper/` (including its `THIRD_PARTY_LICENSES.txt`), `scripts/generate-tailscale-licenses.ts` or the Android notice that script also writes (`android/app/src/main/assets/licenses/tailscale-NOTICE.txt`).
 A plain manual request compares the selected commit with its first parent.
 The `verify.yml` Linux checks lane still sets up Go and runs the helper tests and license check on every swept batch.
-The phone contract flag, `scripts/phone-contract-flag.ts`, compares the contract's major and view floor in `src/shared/protocolVersion.ts` with the change's base (`src/shared/ipc.ts` at a base from before that file), and when either moved it names, as a warning that never fails the check, the phone build the next alpha waits for (`docs/alpha.md`, "The phone goes first"); `pnpm check:changed` prints the same before each push, and the change's story carries that build as an after-merge step (INF-4500).
+The phone contract flag, `scripts/phone-contract-flag.ts`, compares the contract's major and view floor in `src/shared/protocolVersion.ts` with the change's base (`src/shared/ipc.ts` at a base from before that file), and when either moved it names, as a warning that never fails the check, the phone build the next alpha waits for (`docs/alpha.md`, "The phone goes first"); a local `pnpm check:changed` prints the same, and the change's story carries that build as an after-merge step (INF-4500).
 Its paths step, `scripts/pr-paths.ts`, reads the change against the merge commit's base parent and decides two things.
 The build and the critical path run unless every changed path is a test (under `tests/`, or a `.test` or `.spec` file), docs (`docs/`, `primitives/` or any Markdown file), a release note, a phone app (`ios/`, except the shared font notice, or `android/`, which `android.yml` builds and checks instead) or the docs site (`docs-site/`, which `docs-site.yml` builds and checks instead; `docs/docs-site.md`).
 Every browser test runs only when a path is under `src/renderer/` or `tests/browser/`, or is a browser test helper (`tests/helpers/browser*`); otherwise `browser-tests` stops after its paths step, and the reader step runs the browser tests that import or read a changed file, such as those reading `src/shared/cards.ts` ("Notes").
 An empty change or an unreadable diff runs everything.
-No pull request runs the Linux startup fixtures, the node-headers proof or the adherence lint: none caught a problem on a pull request, the swept batch or main's full check runs all three, and `pnpm check:changed` runs the adherence lint before each push.
+No pull request runs the Linux startup fixtures, the node-headers proof or the adherence lint: none caught a problem on a pull request, the swept batch or main's full check runs all three, and the adherence lint's rules only warn, so it never fails a check.
 `tests/pr-paths.test.ts` holds the two decisions to real changes on main, and `tests/release-workflows-pr-checks.test.ts` holds the jobs' steps to them.
 
 ### A pushed branch

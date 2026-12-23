@@ -304,9 +304,9 @@ jobs:
         if: ${{ steps.tailscale-paths.outputs.run == 'true' }}
         run: (cd tailscale-helper && GOTOOLCHAIN=auto go test -v -tags ts_omit_logtail -count=1 ./...) && node scripts/generate-tailscale-licenses.ts --check
       # The adherence lint caught nothing on 372 pull request runs (INF-2915's
-      # plan), so it runs on a request, as main's check does, and before each
-      # push in pnpm check:changed, never on a pull request, a pushed branch
-      # or a request for the branch check.
+      # plan), and its rules only warn, so it never fails a check: it runs on
+      # a request, as main's check does, never on a pull request, a pushed
+      # branch or a request for the branch check.
       - run: pnpm lint:adherence
         if: ${{ github.event_name == 'workflow_dispatch' && !inputs.branch_check }}
 
