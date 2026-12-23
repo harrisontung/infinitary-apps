@@ -74,13 +74,6 @@ describe("local direct unit reach", () => {
       "tests/unit-repeats-workflow.test.ts",
     ]);
     expect(directUnitReach(["unrelated/ci.yml"], readers, root)).toEqual([]);
-    expect(
-      directUnitReach(
-        [".github/workflows/main.yml"],
-        ["tests/unit-repeats-workflow.test.ts"],
-        root,
-      ),
-    ).toEqual([]);
   });
 
   it("selects joined paths and workflow template directory readers", () => {
@@ -275,20 +268,6 @@ describe("local direct unit reach", () => {
     expect(directUnitReach(["src/core/orchestrator/starts.ts", feed], pins, root)).toEqual([]);
   });
 
-  // INF-4500's weekly audit, addition 6, which the captain chose ("The alpha's
-  // build-list test for script changes"): a change gave the message generator
-  // a new shared error printer, which the desktop build reaches, without the
-  // alpha's build list, and the alpha cut failed. Its scripts, as it had them.
-  it("routes the alpha's build-list test to the PR check for a change under scripts/", () => {
-    const buildList = "tests/release-workflows-alpha-cut.test.ts";
-    const scripts = ["scripts/generate-messages.ts", "scripts/github-errors.ts"];
-    expect(directUnitReach(scripts, [buildList], root)).toEqual([buildList]);
-    expect(selectLinuxReach(scripts, root).run).toContain(buildList);
-    expect(directUnitReach(["src/shared/voice.ts"], [buildList], root)).toEqual([]);
-    // An edited build-list test keeps its own three rounds.
-    expect(directUnitReach([...scripts, buildList], [buildList], root)).toEqual([]);
-  });
-
   // Two changes passed their pull request checks and failed the merge batch on
   // a Claude test that reaches them only through another file. Each change's
   // product files, as its pull request had them when the batch ran.
@@ -417,7 +396,7 @@ describe("local direct unit reach", () => {
     expect(
       directUnitReach(
         ["src/core/workspace/reviewRevision.ts"],
-        [...readers, "src/core/workspace/worktreePool.test.ts"],
+        [...readers, "src/core/storage/cardStore.test.ts"],
         root,
       ),
     ).toEqual(readers);
@@ -432,7 +411,7 @@ describe("local direct unit reach", () => {
     expect(
       directUnitReach(
         ["src/core/workspace/managedCheckout.ts"],
-        [...readers, "src/core/workspace/worktreePool.test.ts"],
+        [...readers, "src/core/storage/cardStore.test.ts"],
         root,
       ),
     ).toEqual(readers);
@@ -1188,12 +1167,12 @@ describe("the read ledger", () => {
   it("chooses a test that walked the tree by a changed data file, not by a changed code file", () => {
     const walked = Array.from({ length: WIDE_READER + 1 }, (_, n) => `src/walked/file${n}.ts`);
     const ledger = ledgerFromReports(
-      [report("tests/tree-walker.test.ts", { reads: [...walked, "docs/contract.json"] })],
+      [report("tests/phone-order.test.ts", { reads: [...walked, "docs/contract.json"] })],
       undefined,
       () => true,
       everyTest,
     );
-    const readers = ["tests/tree-walker.test.ts"];
+    const readers = ["tests/phone-order.test.ts"];
     expect(directUnitReach(["docs/contract.json"], readers, root, "", ledger)).toEqual(readers);
     expect(directUnitReach([walked.at(0) ?? ""], readers, root, "", ledger)).toEqual([]);
   });

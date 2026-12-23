@@ -512,7 +512,7 @@ describe("the pull request's direct-reader round", () => {
   });
 
   it("selects nothing for a change no test reads", () => {
-    expect(selectLinuxReach([["docs", "unread-page.md"].join("/")])).toEqual({
+    expect(selectLinuxReach([["unread-notes", "unread-page.md"].join("/")])).toEqual({
       run: [],
       elsewhere: [],
       windows: [],

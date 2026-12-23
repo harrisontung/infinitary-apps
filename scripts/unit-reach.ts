@@ -128,7 +128,7 @@ export function directUnitReach(
   for (let seed = [...subjects], depth = 0; seed.length > 0 && depth < OWNER_DEPTH; depth++) {
     const next: string[] = [];
     for (const file of seed) {
-      for (const owner of CODE_FILE.test(file) ? (inheritedFrom(file) ?? []) : []) {
+      for (const owner of CODE_FILE.test(file) && !servedText(file) ? (inheritedFrom(file) ?? []) : []) {
         if (subjects.has(owner)) continue;
         subjects.add(owner);
         next.push(owner);
