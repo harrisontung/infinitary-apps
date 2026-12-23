@@ -821,6 +821,7 @@ It reads the raw shared computer-resource observations, not a second sampler or 
 Each attributed task share names its computer, measured processor equivalents, resident bytes and process count; RSS can count shared pages more than once and is not unique physical memory.
 An unavailable, stale or older reading stays explicit as Use unavailable; no matching processes in sampled computers says No processes running for this task.
 The row stays live while the record is open, including when a background job continues after the model turn ends, and changes no task status or idle clock.
+The cell reads as a Use cell (`resourcesForUse`), so while it is all that asks and no crew work goes on its figure refreshes every four seconds, and every two while crew work runs or anything else reads (`docs/helper.md`, "Shared live readings").
 The sampler and pressure notices are owned by `docs/helper.md`, "Running tasks’ resource use".
 A separate Run cell beside Use shows each caller-declared heavy run's computer, waiting or admitted state, and declared processor and memory amounts (`docs/heavy-runs.md`).
 A waiting run says what it awaits or how many runs are ahead; unavailable remote facts keep the last-known run explicitly unavailable, never completed.

@@ -599,7 +599,7 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
 
     "inf:repos:folder:set": (path) => services.repos.setProjectsFolder(path),
 
-    "inf:computers:resources": () => services.computerResourceFeed.read(),
+    "inf:computers:resources": (...demand) => services.computerResourceFeed.readAs(demand[0]),
     "inf:computers:presence": () => computerPresenceOf(services.computers.list()),
     "inf:computers:directions": () => services.computerDirections(),
 

@@ -219,6 +219,15 @@ export type ComputerResourcesView = z.infer<typeof computerResourcesSchema>;
 export const RESOURCE_REFRESH_MS = 2_000;
 export const RESOURCE_DEMAND_RENEW_MS = 5_000;
 export const RESOURCE_DEMAND_LEASE_MS = 15_000;
+/**
+ * The round's wait while a task record's Use cell is all that asks and no
+ * crew work goes on: an idle Use cell's figure may be two seconds older, and
+ * each round starts the process listing. Below the sampler's five-second
+ * reuse window, so each round still measures on from the last.
+ */
+export const RESOURCE_TASK_USE_REFRESH_MS = 4_000;
+/** The read a task record's Use cell makes, set apart from every full-rate reader (`task-use-readings.md`). */
+export const RESOURCE_TASK_USE_DEMAND = "task-use";
 
 /** Computer facts, declared-run admission and kept jobs' own commands; none loads accounts or opens a conversation. */
 export const resourceOrders = {

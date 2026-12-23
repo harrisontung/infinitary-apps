@@ -3,6 +3,8 @@ import {
   type ComputerResourcesView,
   RESOURCE_DEMAND_LEASE_MS,
   RESOURCE_REFRESH_MS,
+  RESOURCE_TASK_USE_DEMAND,
+  RESOURCE_TASK_USE_REFRESH_MS,
 } from "@shared/resources";
 import { type StepRunner, unstepped } from "../freeze/passSteps";
 import { ownInterval, type Repeat } from "../restClock";
@@ -18,9 +20,15 @@ const IDLE_DISK_INTERVAL_MS = 5_000;
  * clients. No history, settings or database writes belong on this path.
  */
 export class ComputerResourceFeed {
+  /** Until when a full-rate reader, such as a panel, the catalog or a start, asks. */
   private demandedUntil = 0;
+  /** Until when a task record's Use cell asks (`readForUse`). */
+  private useUntil = 0;
   private stopIdle?: () => void;
   private timer: ReturnType<typeof setTimeout> | undefined;
+  /** When the waiting round was set, and how long it waits, so a full-rate ask can bring it forward. */
+  private timerSet = 0;
+  private timerWait = 0;
   private readonly refreshing = new Map<string | null, Promise<void>>();
   private readonly started = new Map<string | null, number>();
   private readonly sampling = new Set<() => void>();
@@ -67,10 +75,12 @@ export class ComputerResourceFeed {
       this.publish();
       this.refresh();
       if (!this.timer) this.tick();
+      else this.hasten();
     };
     const worked = () => {
       if (!this.demanded()) return;
       if (!this.timer) return this.tick();
+      this.hasten();
       if (workKey(this.snapshot()) !== this.published) this.publish();
       this.refresh();
     };
@@ -101,8 +111,27 @@ export class ComputerResourceFeed {
     if (!this.stopped) {
       this.demandedUntil = this.now() + RESOURCE_DEMAND_LEASE_MS;
       if (!this.timer) this.tick();
+      else this.hasten();
     }
     return this.snapshot();
+  }
+
+  /**
+   * A task record's Use cell's read: the same lease and cache as `read`, but
+   * while it is all that asks and no crew work goes on, rounds wait
+   * `RESOURCE_TASK_USE_REFRESH_MS` instead of the two-second cadence.
+   */
+  readForUse(): ComputerResourcesView {
+    if (!this.stopped) {
+      this.useUntil = this.now() + RESOURCE_DEMAND_LEASE_MS;
+      if (!this.timer) this.tick();
+    }
+    return this.snapshot();
+  }
+
+  /** The window's request names the Use cell's read; any other read is full rate. */
+  readAs(demand: typeof RESOURCE_TASK_USE_DEMAND | undefined): ComputerResourcesView {
+    return demand === RESOURCE_TASK_USE_DEMAND ? this.readForUse() : this.read();
   }
 
   /** A start needs this shared round's answer, not its initial empty cache. */
@@ -176,14 +205,35 @@ export class ComputerResourceFeed {
     // keeps, reaches `worked` at once, and with a round already waiting it
     // joins this one. Set after, that change started a second loop that
     // nothing ever cleared, one more for every such note (INF-13791).
-    this.timer = setTimeout(
-      () => this.step("resource-feed", () => this.tick(), { tally: true }),
-      RESOURCE_REFRESH_MS,
-    );
-    this.timer.unref();
+    this.wait(this.onlyUseCellsAsk() ? RESOURCE_TASK_USE_REFRESH_MS : RESOURCE_REFRESH_MS);
     // Re-publish ages even when a silent peer's request is still held single-flight.
     this.publish();
     this.refresh();
+  }
+
+  /** Sets the one waiting round, `ms` after now. */
+  private wait(ms: number): void {
+    this.timerSet = this.now();
+    this.timerWait = ms;
+    this.timer = setTimeout(
+      () => this.step("resource-feed", () => this.tick(), { tally: true }),
+      ms,
+    );
+    this.timer.unref();
+  }
+
+  /**
+   * Brings a slow wait back to the two-second cadence once more than a Use
+   * cell asks, two seconds after the round it follows. It replaces the
+   * waiting round, never adds one.
+   */
+  private hasten(): void {
+    if (!this.timer || this.timerWait <= RESOURCE_REFRESH_MS || this.onlyUseCellsAsk()) return;
+    clearTimeout(this.timer);
+    const set = this.timerSet;
+    this.wait(Math.max(0, set + RESOURCE_REFRESH_MS - this.now()));
+    this.timerSet = set;
+    this.timerWait = RESOURCE_REFRESH_MS;
   }
 
   private step(name: string, run: () => void, options: { tally: true }): void {
@@ -246,7 +296,22 @@ export class ComputerResourceFeed {
   }
 
   private demanded(): boolean {
-    return !this.stopped && (this.now() < this.demandedUntil || this.options.working?.() === true);
+    return (
+      !this.stopped &&
+      (this.now() < this.demandedUntil ||
+        this.now() < this.useUntil ||
+        this.options.working?.() === true)
+    );
+  }
+
+  /** Whether a Use cell is all that asks: no full-rate reader and no crew work. */
+  private onlyUseCellsAsk(): boolean {
+    return (
+      !this.stopped &&
+      this.now() < this.useUntil &&
+      this.now() >= this.demandedUntil &&
+      this.options.working?.() !== true
+    );
   }
 
   private now(): number {

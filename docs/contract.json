@@ -15406,9 +15406,25 @@
       "effect": "read",
       "reach": "views",
       "request": {
-        "type": "array",
-        "items": false,
-        "maxItems": 0
+        "anyOf": [
+          {
+            "type": "array",
+            "items": false,
+            "maxItems": 0
+          },
+          {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "string",
+                "const": "task-use"
+              }
+            ],
+            "items": false,
+            "minItems": 1,
+            "maxItems": 1
+          }
+        ]
       },
       "response": {
         "type": "object",

@@ -18,6 +18,7 @@ import {
   type ReadResult,
   readCatalog,
 } from "@shared/reads";
+import { RESOURCE_TASK_USE_DEMAND } from "@shared/resources";
 import type { FirstmateApi } from "@shared/windowApi";
 import type { z } from "zod";
 import { createPushHub } from "./pushHub";
@@ -391,6 +392,7 @@ export function createApi(ipc: BridgeIpc, files: BridgeFiles): FirstmateApi {
         ),
       onDevices: (listener) => subscribe("inf:devices", listener),
       onResources: (listener) => subscribe("inf:computers:resources", listener),
+      resourcesForUse: () => invoke("inf:computers:resources", RESOURCE_TASK_USE_DEMAND),
       directions: () => invoke("inf:computers:directions"),
       nearby: (watching) => invoke("inf:devices:nearby", watching),
       onNearby: (listener) => subscribe("inf:devices:nearby", listener),

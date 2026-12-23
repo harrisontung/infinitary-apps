@@ -425,6 +425,7 @@
         "!src/main/homeConnection.remoteAccess.test.ts",
         "!src/core/dispatcher.media.test.ts",
         "!src/core/dispatcher.panelReads.test.ts",
+        "!src/core/dispatcher.resources.test.ts",
         "!src/core/core.taskDetailEvidence.test.ts",
         "!src/core/core.repeatReads.test.ts",
         "!src/core/dispatcher.placement.test.ts",

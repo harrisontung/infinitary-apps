@@ -13,6 +13,7 @@ import { answerKeyReminders, answerWindowAsk, type WindowKeyReminders } from "@s
 import { WINDOW_ASK_LIVE, WINDOW_ASK_WORDS, WINDOW_ONLY_CHANNELS } from "@shared/windowAsks";
 import { CallsOverLink } from "../callsHere";
 import { BrowserWatches, isBrowserWatchChannel } from "./browserWatches";
+import { taskUseReadArgsFor } from "./taskUseReadings";
 
 /**
  * The window on the first mate's own computer as a view of it
@@ -213,7 +214,10 @@ export class LocalWindow {
         () => this.link.invoke(channel, rawArgs),
         viewer,
       )) as InvokeResponse<C>;
-    return (await this.link.invoke(channel, rawArgs)) as InvokeResponse<C>;
+    return (await this.link.invoke(
+      channel,
+      taskUseReadArgsFor(channel, rawArgs, this.homeChanges()),
+    )) as InvokeResponse<C>;
   }
 
   close(): void {

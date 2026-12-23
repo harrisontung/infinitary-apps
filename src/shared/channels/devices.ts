@@ -67,7 +67,7 @@ import {
   remoteLoginUpdateOptionsSchema,
 } from "../remoteLogin";
 import { repoViewSchema } from "../repos";
-import { computerResourcesSchema } from "../resources";
+import { computerResourcesSchema, RESOURCE_TASK_USE_DEMAND } from "../resources";
 import { remoteProofSchema } from "../secrets";
 import {
   deviceSignInsSchema,
@@ -105,7 +105,9 @@ export const deviceChannels = {
     effect: "read",
     surface: "core",
     reach: "views",
-    request: z.tuple([]),
+    // A task record's Use cell names itself, so the feed can slow its rounds
+    // while it is the only reader (`task-use-readings.md`).
+    request: z.union([z.tuple([]), z.tuple([z.literal(RESOURCE_TASK_USE_DEMAND)])]),
     response: computerResourcesSchema,
   },
   // What the standing directions said of each computer, for its Devices row

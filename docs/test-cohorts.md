@@ -496,6 +496,7 @@ A file whose slowest test fits the 5 s default under the rule carries none.
 | `src/core/core.connection.test.ts` | the whole core and its connection on loopback, the e2e mock provider | 60 to 120 s on its boots |
 | `src/core/core.connection.phonePush.test.ts` | the whole core and its connection on loopback, a stand-in relay and a stand-in usage endpoint | 60 to 120 s on its boots |
 | `src/core/core.computersReadingsName.test.ts` | the whole core booted once under a stand-in computer name | 60 s on its boot (Mac 1.7 s) |
+| `src/core/dispatcher.resources.test.ts` | the whole core booted once, read through the real window API, whose Use read starts a resource round with `ps` on a Mac | 60 s on its boot |
 | `src/core/core.connection.outputReport.test.ts` | the whole core and its connection on loopback and a stand-in usage endpoint | 60 s on its boot |
 | `src/main/homeConnection.remoteAccess.test.ts` | the whole core and home connection on loopback, with disposable Tailscale, DNS-SD, SSH route and relay boundaries | 60 s including boot |
 | `src/core/dispatcher.media.test.ts` | the whole core and a recording read through dispatch | 20 s (Mac slowest 3.594 s) |

@@ -1,6 +1,10 @@
 import { randomUUID } from "node:crypto";
 import type { LoadEndedRun } from "@shared/load";
-import { RESOURCE_DEMAND_LEASE_MS, RESOURCE_REFRESH_MS } from "@shared/resources";
+import {
+  RESOURCE_DEMAND_LEASE_MS,
+  RESOURCE_REFRESH_MS,
+  RESOURCE_TASK_USE_REFRESH_MS,
+} from "@shared/resources";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { openInMemoryDatabase } from "../storage/db";
 import { keptLoadRunInEvent, keptLoadRunOf } from "../tasks/keptLoadRuns";
@@ -35,9 +39,20 @@ const crewWork = () =>
     status: "running",
   });
 
-function home() {
-  const work = [crewWork()];
-  const [first] = work;
+/** A task that only waits on the captain, keeping nothing going. */
+const waitingOnCaptain = () =>
+  seedTask(tasks, {
+    id: `task-${++seeded}`,
+    title: "Fix the ledger totals",
+    intent: { goal: "Fix the ledger totals.", userWords: "The ledger totals are off by a cent." },
+    status: "completed",
+    outcome: "Fixed the rounding in the ledger totals; the merge card is up.",
+  });
+
+/** The home with crew work at its start, or at rest with one task waiting on the captain. */
+function home(atWork = true) {
+  const work = atWork ? [crewWork()] : [];
+  const first = work[0] ?? waitingOnCaptain();
   if (!first) throw new Error("No crew work was seeded");
   let ended: LoadEndedRun[] = [];
   const loads = new ComputerLoads({
@@ -68,10 +83,14 @@ function home() {
   let contact: (contact: { deviceId: string }) => void = () => {};
   let writeInPush = false;
   let sends = 0;
+  const rounds: number[] = [];
   const feed = new ComputerResourceFeed({
     resources: {
       read: () => ({ status: "unknown", reason: "missing" }),
-      refresh: async () => ({ status: "unknown", reason: "missing" }),
+      refresh: async (computerId) => {
+        if (computerId === null) rounds.push(Date.now());
+        return { status: "unknown", reason: "missing" };
+      },
       sampledAt: () => undefined,
     },
     computers: () => [
@@ -141,11 +160,14 @@ function home() {
     working: () => work.length > 0,
     kept: () => tasks.timeline(first.id).filter((event) => keptLoadRunInEvent(event)).length,
     sends: () => sends,
+    /** When this computer's rounds began. */
+    rounds: () => rounds,
     dispose: () => {
       feed.dispose();
       loads.dispose();
       for (const task of work.splice(0))
         tasks.close(task.id, { status: "dropped", reason: "cancelled", actor: "host" });
+      if (!atWork) tasks.close(first.id, { status: "dropped", reason: "cancelled", actor: "host" });
     },
   };
 }
@@ -171,10 +193,13 @@ describe("a task change heard inside a resource round", () => {
   });
 });
 
-// The rule, from this change's ask that rounds stay at one loop per two
-// seconds: the feed never has more than one round waiting, and has one while
-// crew work or a window asks for readings, whatever order its nine steps come
-// in. A bounded check rather than a spec check, though the rule is about
+// The rules, from INF-13791's ask that rounds stay at one loop per two
+// seconds and INF-16323's approved plan (part idle-info) that a task record's
+// Use cell alone may wait four: the feed never has more than one round
+// waiting, and has one while crew work or a window asks for readings; while
+// crew work goes on or a full-rate reader asks, a round follows within two
+// seconds, and while only a Use cell asks, within four - whatever order its
+// ten steps come in. A bounded check rather than a spec check, though the rule is about
 // orders: every order up to BOUND runs on the real feed, task record and
 // loads, so no written copy of the design stands between the check and the
 // code. A screen's lease running out is past the bound: BOUND rounds are
@@ -195,6 +220,8 @@ const STEPS = [
   "reconnects",
   /** A window reads the computers' resources. */
   "window-reads",
+  /** A task record's Use cell reads them. */
+  "use-reads",
   /** The crew work ends: its tasks close. */
   "work-ends",
   /** New crew work starts. */
@@ -210,21 +237,38 @@ function* sequences(length: number): Generator<Step[]> {
   for (const shorter of sequences(length - 1)) for (const step of STEPS) yield [...shorter, step];
 }
 
-async function check(sequence: readonly Step[]): Promise<void> {
-  const h = home();
+async function check(sequence: readonly Step[], atWork: boolean): Promise<void> {
+  const h = home(atWork);
   let windowLeaseEnds = Number.NEGATIVE_INFINITY;
-  const where = (after: string) => `after ${after} in: ${sequence.join(", ") || "nothing"}`;
+  let useLeaseEnds = Number.NEGATIVE_INFINITY;
+  const where = (after: string) =>
+    `after ${after} in: ${sequence.join(", ") || "nothing"}, ${atWork ? "at work" : "at rest"}`;
   const holds = (after: string) => {
     const waiting = vi.getTimerCount();
     expect(waiting, `rounds waiting ${where(after)}`).toBeLessThanOrEqual(1);
-    if (h.working() || Date.now() < windowLeaseEnds)
+    if (h.working() || Date.now() < windowLeaseEnds || Date.now() < useLeaseEnds)
       expect(waiting, `no round waiting while asked for ${where(after)}`).toBe(1);
   };
   try {
     holds("the feed began");
     for (const [index, step] of sequence.entries()) {
-      if (step === "round") await vi.advanceTimersByTimeAsync(RESOURCE_REFRESH_MS);
-      else if (step === "run-ends") h.runEnds();
+      if (step === "round") {
+        const before = Date.now();
+        const full = h.working() || before < windowLeaseEnds;
+        const asked = full || before < useLeaseEnds;
+        await vi.advanceTimersByTimeAsync(RESOURCE_REFRESH_MS);
+        const last = h.rounds().at(-1) ?? Number.NEGATIVE_INFINITY;
+        // A full-rate ask held through these two seconds: a round began in them.
+        if (full)
+          expect(last, `a round within two seconds ${where(`step ${index + 1}`)}`).toBeGreaterThan(
+            before,
+          );
+        // Any ask held: a round began within the last four seconds.
+        if (asked)
+          expect(last, `a round within four seconds ${where(`step ${index + 1}`)}`).toBeGreaterThan(
+            Date.now() - RESOURCE_TASK_USE_REFRESH_MS,
+          );
+      } else if (step === "run-ends") h.runEnds();
       else if (step === "task-write")
         tasks.note(h.first.id, "Ran the ledger tests: 41 passed.", { news: false });
       else if (step === "write-in-push") h.writeInNextPush();
@@ -233,6 +277,9 @@ async function check(sequence: readonly Step[]): Promise<void> {
       else if (step === "window-reads") {
         h.feed.read();
         windowLeaseEnds = Date.now() + RESOURCE_DEMAND_LEASE_MS;
+      } else if (step === "use-reads") {
+        h.feed.readForUse();
+        useLeaseEnds = Date.now() + RESOURCE_DEMAND_LEASE_MS;
       } else if (step === "work-ends") h.workEnds();
       else h.workStarts();
       holds(`step ${index + 1}`);
@@ -243,22 +290,28 @@ async function check(sequence: readonly Step[]): Promise<void> {
   }
 }
 
-// Split by the first two steps, so each test checks 91 sequences well within
-// the unit cohort's own time limit (docs/test-cohorts.md).
-describe(`the resource feed keeps one round waiting at most, and one while asked, in every order of its ${STEPS.length} steps up to ${BOUND} long`, () => {
+// Split by the first two steps, so each test checks 111 sequences from each
+// start well within the unit cohort's own time limit (docs/test-cohorts.md).
+// Both starts: from crew work a slow wait takes three steps to set (a Use
+// cell's read, the work's end and a round), and a full-rate ask and a round
+// after it take five, past the bound, while at rest a Use cell's read sets
+// one at once.
+describe(`the resource feed keeps one round waiting at most, one while asked, and the cadence each ask holds, in every order of its ${STEPS.length} steps up to ${BOUND} long`, () => {
   let checked = 0;
   afterAll(() => {
-    // 1 + 9 + 81 + 729 + 6561 sequences.
-    expect(checked).toBe(7381);
+    // 1 + 10 + 100 + 1,000 + 10,000 sequences, from each start.
+    expect(checked).toBe(2 * 11_111);
   });
 
   const run = async (sequence: readonly Step[]) => {
-    vi.useFakeTimers();
-    try {
-      await check(sequence);
-      checked++;
-    } finally {
-      vi.useRealTimers();
+    for (const atWork of [true, false]) {
+      vi.useFakeTimers();
+      try {
+        await check(sequence, atWork);
+        checked++;
+      } finally {
+        vi.useRealTimers();
+      }
     }
   };
 

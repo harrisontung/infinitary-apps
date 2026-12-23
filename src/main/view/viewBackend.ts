@@ -111,6 +111,7 @@ import { answerOwnApp, OWN_APP } from "./ownApp";
 import { PairedClipboard } from "./pairedClipboard";
 import { panelReadArgsFor } from "./panelReadNames";
 import { projectsListedFrom } from "./projectsListed";
+import { taskUseReadArgsFor } from "./taskUseReadings";
 import { ViewLook } from "./viewLook";
 import { ViewNotices } from "./viewNotices";
 import { type TakeOverOutcome, ViewTakeOver, viewTakeOverWords } from "./viewTakeOver";
@@ -1097,11 +1098,15 @@ export class ViewBackend {
         ) as InvokeResponse<C>;
       const args = panelReadArgsFor(
         channel,
-        crewTranscriptArgsFor(
+        taskUseReadArgsFor(
           channel,
-          skippedAnswersFor(
+          crewTranscriptArgsFor(
             channel,
-            pressInputFor(channel, previewArgsFor(channel, forwarded, homeChanges), homeChanges),
+            skippedAnswersFor(
+              channel,
+              pressInputFor(channel, previewArgsFor(channel, forwarded, homeChanges), homeChanges),
+              homeChanges,
+            ),
             homeChanges,
           ),
           homeChanges,
