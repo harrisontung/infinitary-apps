@@ -416,7 +416,6 @@ export function automationRunbookName(runbook: NonNullable<AutomationRule["runbo
   return runbookName({
     id: runbook.id,
     name: runbook.name,
-    description: "",
     source: runbook.builtin ? "builtin" : "personal",
   });
 }

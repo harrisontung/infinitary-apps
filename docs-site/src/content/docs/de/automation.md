@@ -109,7 +109,7 @@ Eine sich wiederholende Automatisierung, die dein erster Offizier von sich aus e
 - **Löschen** und dann **Endgültig löschen** entfernt sie samt ihrem Verlauf.
   Die Aufgaben und Karten, zu denen sie geführt hat, bleiben.
 
-Eine Automatisierung, die ein Leitfaden mitbringt, etwa die von Heartbeat, kannst du pausieren und fortsetzen, aber nicht ändern oder löschen.
+Eine Automatisierung, die ein Leitfaden mitbringt, etwa die von Herzschlag, kannst du pausieren und fortsetzen, aber nicht ändern oder löschen.
 Sie verschwindet, wenn du ihren Leitfaden unter **Einstellungen** und dann **Leitfäden** ausschaltest.
 
 ## Automatisierungen aus den Dateien eines Projekts {#automations-from-a-projects-files}

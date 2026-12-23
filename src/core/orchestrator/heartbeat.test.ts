@@ -117,7 +117,7 @@ function fixture(seat: string = CLAUDE_PROVIDER_ID) {
     runbookRules: () =>
       on
         ? {
-            serving: new Map([["heartbeat", "Heartbeat"]]),
+            serving: new Map([["heartbeat", { name: "Heartbeat", builtin: true }]]),
             rules: [{ id: HEARTBEAT_RULE_ID, runbook: "heartbeat", rule: RULE }],
           }
         : { serving: new Map(), rules: [] },

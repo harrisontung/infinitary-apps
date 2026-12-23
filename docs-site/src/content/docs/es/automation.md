@@ -109,7 +109,7 @@ Una automatización que se repite y que tu primer oficial crea por su cuenta esp
 - **Eliminar**, y luego **Eliminar para siempre**, la quita con su historial.
   Las tareas y tarjetas a las que dio lugar se quedan.
 
-Una automatización que trae un manual, como la de Heartbeat, se puede pausar y reanudar, pero no cambiar ni eliminar.
+Una automatización que trae un manual, como la de Latido, se puede pausar y reanudar, pero no cambiar ni eliminar.
 Desaparece cuando desactivas su manual en **Configuración** y luego **Manuales**.
 
 ## Automatizaciones desde los archivos de un proyecto {#automations-from-a-projects-files}

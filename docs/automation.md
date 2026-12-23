@@ -97,7 +97,8 @@ A built-in or personal runbook may hold a `rules` folder of `<key>.json` and `<k
 While the runbook serves, the host keeps each of its rules: `Scheduler.keepRunbookRules` runs at start, on every runbook switch, personal folder change or policy change, and on each tick.
 
 - A brought rule's id is the runbook's lineage, its own id or the built-in a personal copy replaces, then `/` and the key, or the lineage alone when the key equals it (`runbookRuleId`), so a copy keeps the built-in's rule, history and notes.
-  It is turned on and stamped as the captain's when brought, since turning the runbook on is their click; a rule already there keeps its state, so a paused one stays paused, and an edited rule file saves a new revision.
+  It is turned on and stamped as the captain's when brought, since only a runbook the app ships or one the person had written may bring rules (`docs/runbooks.md`, "Rules a runbook brings").
+  A rule already there keeps its state, so a paused one stays paused, and an edited rule file saves a new revision; when the file names a new schedule, the rule starts as one newly brought with that schedule would, done for a once time already past and turned on otherwise, while a paused rule stays paused.
 - When the runbook stops serving, by its switch, a policy lock, an unreadable folder or a personal copy that drops the rule's files, the host takes back an unsent run and removes the rule, keeping its runs under the 30-day rule ("History and retention"), so the rule finds them again when it comes back.
 - A once rule with no `at` is due at the moment it is brought and runs at the next tick; it stays as Done while its runbook serves, since retiring it would bring it again, and runs again only after the runbook goes off and comes back.
 - Pause, Resume and Pause all act on it as on any rule; an edit or a delete, from Settings or the first mate, is refused naming the runbook and pointing to Settings, Runbooks (`broughtRuleRefusal`).

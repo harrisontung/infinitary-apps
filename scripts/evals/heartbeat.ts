@@ -189,7 +189,7 @@ async function serveBeat(
     broadcastEvent: () => {},
     // The Heartbeat runbook's own rule file, as the app brings it while the runbook is on.
     runbookRules: () => ({
-      serving: new Map([[HEARTBEAT_RULE_ID, "Heartbeat"]]),
+      serving: new Map([[HEARTBEAT_RULE_ID, { name: "Heartbeat", builtin: true }]]),
       rules: runbookRulesOf(join(process.cwd(), "resources/runbooks/heartbeat"), "UTC").map(
         (rule) => ({ id: HEARTBEAT_RULE_ID, runbook: HEARTBEAT_RULE_ID, rule }),
       ),

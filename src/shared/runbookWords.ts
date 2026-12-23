@@ -100,14 +100,14 @@ export const BUILTIN_RUNBOOK_PANEL_TITLES: Readonly<Record<string, () => string>
 
 type ShownRunbook = Pick<RunbookView, "id" | "name" | "description" | "source" | "panels">;
 
-function builtinWords(book: ShownRunbook) {
+function builtinWords(book: Pick<RunbookView, "id" | "source">) {
   return book.source === "builtin" && Object.hasOwn(BUILTIN_RUNBOOK_WORDS, book.id)
     ? BUILTIN_RUNBOOK_WORDS[book.id]
     : undefined;
 }
 
 /** A runbook's name as Settings shows it: a built-in's in the app's words, any other as its author wrote it. */
-export function runbookName(book: ShownRunbook): string {
+export function runbookName(book: Pick<RunbookView, "id" | "name" | "source">): string {
   return builtinWords(book)?.name() ?? book.name;
 }
 

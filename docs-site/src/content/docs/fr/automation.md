@@ -109,7 +109,7 @@ Une automatisation récurrente que votre second crée de lui-même attend comme 
 - **Supprimer**, puis **Supprimer définitivement**, la retire avec son historique.
   Les tâches et les cartes auxquelles elle a mené restent.
 
-Une automatisation qu’apporte une procédure, comme celle de Heartbeat, peut être mise en pause et reprise, mais pas modifiée ni supprimée.
+Une automatisation qu’apporte une procédure, comme celle de Battement de cœur, peut être mise en pause et reprise, mais pas modifiée ni supprimée.
 Elle disparaît quand vous désactivez sa procédure dans les **Réglages**, puis **Procédures**.
 
 ## Automatisations issues des fichiers d'un projet {#automations-from-a-projects-files}

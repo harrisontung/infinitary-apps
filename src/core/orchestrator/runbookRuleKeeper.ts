@@ -68,10 +68,11 @@ export class RunbookRuleKeeper {
    * Keep the rules the runbooks bring and tie (docs/automation.md, "Rules a
    * runbook brings"), at start, on every switch and on each tick: each rule
    * a serving runbook's folder brings is there, turned on and stamped as the
-   * captain's when it arrives, since a runbook serves only once they turned
-   * it on and a personal one holds only what was written on their ask
-   * (docs/runbooks.md, "Making a new runbook"), and follows its file after; a rule already there keeps its state, so a
-   * paused one stays paused. A rule whose runbook no longer serves or no
+   * captain's when it arrives, since only a runbook the app ships or one the
+   * person had written may bring rules (docs/runbooks.md, "Rules a runbook
+   * brings"), and follows its file after; a rule already there keeps its
+   * state, so a paused one stays paused, until its file names a new
+   * schedule (`follow`). A rule whose runbook no longer serves or no
    * longer brings it, and a tied rule whose runbook no longer serves, goes:
    * its unsent deliveries are taken back and its runs stay under the 30-day
    * rule ("History and retention"), so a brought rule finds them again if
@@ -120,9 +121,11 @@ export class RunbookRuleKeeper {
 
   /**
    * A brought rule takes its file's name, schedule and prompt: a change is a
-   * new revision that takes back unsent deliveries and keeps the rule's
-   * state. A once rule whose file names no time keeps the time it was
-   * brought at.
+   * new revision that takes back unsent deliveries. A new name or prompt
+   * keeps the rule's state; a new schedule starts it as a rule newly brought
+   * with that schedule would start, a paused rule staying paused
+   * (`rescheduledState`). A once rule whose file names no time keeps the
+   * time it was brought at.
    */
   private follow(record: ScheduleRecord, rule: RunbookRule, now: number): void {
     const spec: ScheduleSpec = runsAtOnce(rule.spec)
