@@ -1,3 +1,4 @@
+import "./diagProfile";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { hostPlatform } from "../core/platform";
