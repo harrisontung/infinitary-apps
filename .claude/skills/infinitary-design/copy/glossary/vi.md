@@ -4,7 +4,7 @@ This file is read by anyone in Vietnam who uses Infinitary, most of whom have ne
 The register is calm, plain and courteous Vietnamese, the way a careful colleague writes, never cute and never salesy.
 The person is addressed as "bạn", with "của bạn" for what belongs to them, and buttons and instructions use direct verbs ("Mở", "Chọn", "Nhấn").
 Quotation marks are curly double quotes “ ”, numbers use a dot for thousands and a comma for decimals ("1.234,5", "1,6 GB"), a space sits between a number and its unit ("3 phút", "1,6 GB"), and "%" sits right after the number ("40%").
-Vietnamese does not inflect nouns for plural, so every plural message gives only the `other` form (`Intl.PluralRules("vi")` has `other` alone).
+Vietnamese does not inflect nouns for plural, so every plural message gives only the `other` form (`LANGUAGE_FORMS` in `scripts/generate-messages.ts`).
 
 ## Terms
 

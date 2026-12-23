@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "message-check-any-node",
+      "reason": "Internal: the message catalog check records each language's plural forms instead of reading them from the running Node, so it passes with newer language data. Nothing a person sees in the app changes."
+    }
+  ]
+}

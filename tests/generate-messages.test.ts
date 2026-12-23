@@ -107,6 +107,26 @@ describe("the message compiler", () => {
     );
   });
 
+  // Bug: `pnpm check` failed on a supported Node carrying newer language data.
+  // CLDR 49 gives Vietnamese `one` and `other`, CLDR 48 `other` alone.
+  it("asks Vietnamese for one form whichever language data the Node running it carries", () => {
+    const real = Intl.PluralRules.prototype.resolvedOptions;
+    const cldr49 = vi
+      .spyOn(Intl.PluralRules.prototype, "resolvedOptions")
+      .mockImplementation(function (this: Intl.PluralRules) {
+        const options = real.call(this);
+        return options.locale === "vi"
+          ? { ...options, pluralCategories: ["one", "other"] }
+          : options;
+      });
+    try {
+      const { problems } = compileCatalogs(readCatalogs(), readFileSync(PHONE_INFO_PLIST, "utf8"));
+      expect(problems).toEqual([]);
+    } finally {
+      cldr49.mockRestore();
+    }
+  });
+
   it("refuses a hand-written pseudo-language and a placeholder that is not one", () => {
     const { problems } = compileCatalogs({
       en: JSON.stringify({ ...catalog, fileAdd: "Add {file name}" }),
