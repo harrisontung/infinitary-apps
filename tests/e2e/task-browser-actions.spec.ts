@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { expect, type TestInfo, test } from "@playwright/test";
 import type { CrewmateBrowser, TaskBrowsers } from "../../src/core/browser/taskBrowsers";
-import { TASK_BROWSER_PAGE } from "../../src/shared/taskBrowser";
+import { TASK_BROWSER_PAGE, taskBrowserPlaceSchema } from "../../src/shared/taskBrowser";
 import { scratchDir } from "../helpers/scratchDirs";
 import { launchApp } from "./launch";
 import { type Rect, within } from "./layout";
@@ -160,10 +160,10 @@ async function actionsJourney(deviceScaleFactor: number, info: TestInfo): Promis
         "actions",
       ),
     );
-    const button = named.ok
-      ? named.places.find((place) => place.name === "End of page")
-      : undefined;
-    if (!button) throw new Error("Point at does not name End of page");
+    // `within` passes a side it cannot compare, so a place missing a coordinate is refused here.
+    const button = taskBrowserPlaceSchema.parse(
+      named.ok ? named.places.find((place) => place.name === "End of page") : undefined,
+    );
     // Point at rounds each edge to a whole pixel, which is the half pixel
     // `within` allows, so each box lies inside the other.
     expect(within(button, end.box)).toEqual([]);
