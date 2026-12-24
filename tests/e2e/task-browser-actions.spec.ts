@@ -7,6 +7,7 @@ import type { CrewmateBrowser, TaskBrowsers } from "../../src/core/browser/taskB
 import { TASK_BROWSER_PAGE } from "../../src/shared/taskBrowser";
 import { scratchDir } from "../helpers/scratchDirs";
 import { launchApp } from "./launch";
+import { type Rect, within } from "./layout";
 import { closeSite, onPage, pageSays } from "./taskBrowser";
 
 const SITE = `<!doctype html><title>Browser actions</title>
@@ -150,9 +151,9 @@ async function actionsJourney(deviceScaleFactor: number, info: TestInfo): Promis
       `(() => {
         const { x, y, width, height } = document.getElementById("bottom").getBoundingClientRect();
         const root = document.documentElement;
-        return { atEnd: scrollY + innerHeight >= root.scrollHeight - 1, box: [x, y, width, height] };
+        return { atEnd: scrollY + innerHeight >= root.scrollHeight - 1, box: { x, y, width, height } };
       })()`,
-    )) as { atEnd: boolean; box: number[] };
+    )) as { atEnd: boolean; box: Rect };
     expect(end.atEnd).toBe(true);
     const named = await launched.app.evaluate(() =>
       (globalThis as typeof globalThis & { __actionProbe: TaskBrowsers }).__actionProbe.places(
@@ -162,12 +163,11 @@ async function actionsJourney(deviceScaleFactor: number, info: TestInfo): Promis
     const button = named.ok
       ? named.places.find((place) => place.name === "End of page")
       : undefined;
-    const box = button ? [button.x, button.y, button.width, button.height] : [];
-    expect(box).toHaveLength(4);
-    for (const [at, side] of box.entries()) {
-      // Point at rounds both edges independently, so the size can differ by a pixel.
-      expect(Math.abs(side - (end.box[at] ?? Number.NaN))).toBeLessThanOrEqual(1);
-    }
+    if (!button) throw new Error("Point at does not name End of page");
+    // Point at rounds each edge to a whole pixel, which is the half pixel
+    // `within` allows, so each box lies inside the other.
+    expect(within(button, end.box)).toEqual([]);
+    expect(within(end.box, button)).toEqual([]);
     await call("capture", { name: "bottom-after" });
     const top = (await call("act", { action: "scroll", direction: "top" })).text;
     expect(top).toContain('button "Show menu"');
