@@ -505,13 +505,26 @@ The command exposes no script execution, dialog acceptance (a page's dialog is C
 
 Monaco, CodeMirror 5 and Ace keep their text in a model of their own, draw only part of it, and take input through a small hidden element that holds little or none of it.
 Selecting what that element holds selects nothing of the model, so ordinary filling would put the new text beside the old body.
-So `fill` and `fillform` ask the host to replace the editor's body (`replaceEditor`, `src/main/host/codeEditor.ts`), which does nothing to any other element; CodeMirror 6 is an editable region of the page, which ordinary filling replaces.
+So `fill` and `fillform` ask the host to replace the editor's body (`replaceEditor`,
+`src/main/host/codeEditor.ts`),
+which does nothing to any other element;
+CodeMirror 6 is an editable region of the page,
+which ordinary filling replaces.
 
-The host presses the editor's own select-all key, hands the editor the text as a paste, waits for the next two frames of the document that holds it, then selects all again and asks the editor for its copy.
+The host presses the editor's own select-all key,
+hands the editor the text as a paste,
+waits for the next two frames of the document that holds it,
+then selects all again and asks the editor for its copy.
 The replacement counts only when that copy is exactly the text asked for, line ends aside.
 Typing would not do: Monaco takes typed text a character at a time, closing brackets and indenting lines of its own.
 The paste and the copy are events made for that element alone, which the browser runs no clipboard command for, so the person's clipboard is never read or written and no page gains a clipboard grant.
-With nothing selected these editors copy the caret's own line, so a body of one line, or none, is first replaced by a two-line stand-in, `0` on each line: once that reads back, the whole body is what is selected.
+With nothing selected these editors copy the caret's own line,
+so a body of one line,
+or none,
+is first replaced by a two-line stand-in,
+`0` on each line:
+once that reads back,
+the whole body is what is selected.
 
 A replacement that does not read back is a refused command, never a success.
 The answer says the editor may hold the old text, the new text or a mix, and that the stand-in's two lines may be left in it too.
@@ -1471,7 +1484,12 @@ It walks one order of each pair of the engine's moves that commute, a run and a 
 On Linux it also waits until the browser has slowed the hidden page.
 It then drags in a list on the page and in one inside a frame from another site.
 Each item lands, and the drag waits for no frame at each move.
-`tests/e2e/task-browser-code-editor.spec.ts` does the same for a code editor that takes input as Monaco does, through a hidden textarea and through an EditContext: `fill` and `fillform` replace and clear the whole body with the field beside it untouched and no clipboard command run, and a read-only editor, a page that keeps the select-all key and a page that rewrites the text in its next frame each answer as refused, with no Enter pressed and no later field filled.
+`tests/e2e/task-browser-code-editor.spec.ts` does the same for a code editor that takes input as Monaco does,
+through a hidden textarea and through an EditContext:
+`fill` and `fillform` replace and clear the whole body with the field beside it untouched and no clipboard command run,
+and a read-only editor,
+a page that keeps the select-all key and a page that rewrites the text in its next frame each answer as refused,
+with no Enter pressed and no later field filled.
 `offscreenInput.test.ts` holds the input on a page drawn offscreen, through the host's own routing against a stand-in protocol.
 Every list of up to three inputs reaches the page in the order given, each in the document under it and a drag in the one it began in, whatever order the browser answers in.
 A click in a frame lands at the same place inside it across 1,000 generated moved, turned, slanted, scaled and flipped frames.
