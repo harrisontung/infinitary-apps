@@ -1107,8 +1107,8 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
           if (sessionId) return marked;
           const layout = await send<PageLayout>("Page.getLayoutMetrics").catch(() => undefined);
           // The snapshot still says where text is joined, so a key split in
-          // two is not taken for a whole one; a page only partly read is not
-          // pictured.
+          // two is not taken for a whole one. "unknown" has the guard on
+          // pictures of a signed-in page (`unreadTypedOn`) refuse one.
           if (!layout) return applyDrawn(marked, { drawnTyped: ["unknown"] });
           return applyScreen(
             marked,

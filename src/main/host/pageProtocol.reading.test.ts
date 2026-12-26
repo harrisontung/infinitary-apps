@@ -2,11 +2,11 @@ import { RefBook, unreadTypedOn } from "@core/browser/outline";
 import { describe, expect, it } from "vitest";
 import { typedNamesNodes } from "../../../tests/helpers/typedNamesPage";
 
-// Intent: the review of this change found that a page whose window layout the
-// browser would not give lost where its text is, which is how half of a split
-// key is told from a whole one.
+// Intent: half of a split key must not read as a whole one. The key reader
+// tells whether two texts run together from where the document lays them out,
+// which it needs even when nothing can be placed on the window.
 describe("a page read without its window's layout", () => {
-  it("keeps where its text is, places nothing on the window and takes no picture", async () => {
+  it("keeps where its text is, places nothing on the window and says its typed text is unknown", async () => {
     const nodes = await typedNamesNodes({ metrics: false });
     const text = (name: string) => nodes.find((node) => node.name === name)?.layout;
     // The recording's boxes: the second text starts where the first ends.
