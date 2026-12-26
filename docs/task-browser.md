@@ -715,6 +715,7 @@ The host reads that from typed facts - the captain returned control, the browser
   and so does one a script filled.
   When the browser gives no page snapshot, or another site's frame that is still on the page could not be read, nothing tells,
   so the picture is refused with words to try once more.
+  It is refused the same way when the browser gives no window layout, though the page's text keeps the places its snapshot gave.
   Nor is a page that shows a hidden key or recovery code, element pictures included.
   That includes a key the page draws as text and the accessibility tree leaves out,
   in the same places as such a field.
@@ -1596,6 +1597,7 @@ and the switch with each fallback's reason.
 It covers every way up to four nest and every set answered first.
 `pageProtocol.closing.test.ts` holds a click, key, typed text, drag and captain's release answered as done at each input the page can close on.
 `pageProtocol.aim.test.ts` holds where a press lands: in the page, a frame, a frame inside it or one beside.
+`pageProtocol.reading.test.ts` holds a page whose window layout the browser refuses: its text keeps its places, nothing is placed on the window and no picture is taken.
 `pageProtocol.layout.test.ts` holds where a drag presses once its first pointer move closed a menu: on the page, in a frame, and in a frame below the menu.
 It covers a crewmate's click and the captain's press, however many of the pointer's moves went astray first.
 The task browser journeys run on either engine, chosen by `journeys.yml`'s `browser_engine` input: they read a task's page through `tests/e2e/taskBrowser.ts`, which asks Electron for a built-in page and, for a Chrome one, the Chrome engine's own list of its pages (`ChromeEngine.pages`), which a source build keeps on `globalThis` under `infinitary.taskBrowser.chromeEngines` and a packaged app never publishes.

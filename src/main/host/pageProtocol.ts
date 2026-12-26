@@ -1105,8 +1105,15 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
           });
           const marked = applyMarks(applyTextLayout(drawn, snapshot), marksFromSnapshot(snapshot));
           if (sessionId) return marked;
-          const scale = snapshotScale(await send<PageLayout>("Page.getLayoutMetrics"));
-          return applyScreen(marked, screenFromSnapshot(snapshot, state.size, scale));
+          const layout = await send<PageLayout>("Page.getLayoutMetrics").catch(() => undefined);
+          // The snapshot still says where text is joined, so a key split in
+          // two is not taken for a whole one; a page only partly read is not
+          // pictured.
+          if (!layout) return applyDrawn(marked, { drawnTyped: ["unknown"] });
+          return applyScreen(
+            marked,
+            screenFromSnapshot(snapshot, state.size, snapshotScale(layout)),
+          );
         } catch {
           return applyDrawn(applyTyped(nodes, undefined), { drawnTyped: ["unknown"] });
         }

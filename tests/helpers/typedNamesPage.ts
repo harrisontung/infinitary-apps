@@ -51,6 +51,8 @@ type Reading = { tree: unknown[]; snapshot: unknown };
 type ReadingOptions = {
   framed?: boolean;
   snapshot?: boolean;
+  /** Whether the engine answers for its window's layout, which places a snapshot on the window. */
+  metrics?: boolean;
   /** The engine refuses the other site's frame's tree: the frame is still there, or went away. */
   frameFails?: "still there" | "gone";
 };
@@ -58,7 +60,7 @@ type ReadingOptions = {
 /** The host's own reading of a page an engine's answers were recorded from. */
 export async function hostNodes(
   recorded: Reading,
-  { framed = false, snapshot = true, frameFails }: ReadingOptions = {},
+  { framed = false, snapshot = true, metrics = true, frameFails }: ReadingOptions = {},
 ): Promise<BrowserNode[]> {
   const outer = {
     tree: [
@@ -82,6 +84,7 @@ export async function hostNodes(
   const page: ProtocolPage = {
     sendTo: async <T>(method: string, _params?: Record<string, unknown>, session?: string) => {
       if (method === "DOMSnapshot.captureSnapshot" && !snapshot) throw new Error("no snapshot");
+      if (method === "Page.getLayoutMetrics" && !metrics) throw new Error("no metrics");
       if (method === "Accessibility.getFullAXTree" && session && frameFails) {
         if (frameFails === "gone") {
           await state.frames.onEvent(
