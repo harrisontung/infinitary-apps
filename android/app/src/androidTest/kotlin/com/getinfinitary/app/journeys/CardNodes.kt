@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
@@ -83,7 +84,7 @@ class Facts(private val screen: () -> String) {
 object CardNodes {
     private const val MOST_DEPTH = 120
     private const val MOST_SCROLLS = 16
-    private val CARD_PAGE: Pattern = Pattern.compile("card-card-.+")
+    private val CARD_PAGE: Pattern = Pattern.compile("card-(card|integration-ask)-.+")
     /** How far past the card's edge a revealed target comes to rest, so its whole frame shows. */
     private const val REVEAL_PAD = 24
     /** The finger's place inside the card's left edge, in the card's padding beside the body. */
@@ -266,7 +267,7 @@ object CardNodes {
      * Scrolls the shown card, the widest card scroller on the row, to its top, and answers whether it moved. A card back on
      * the stage under the opening it had keeps the place it was read at (docs/android.md, "Home"), which can leave its
      * title above the card's view. The scroller is found by its own name, not through its page as `scroller` does: a
-     * page is named by its card's id, and only the first mate's and a crewmate's card ids match `CARD_PAGE`.
+     * page is named by its card's id, and only the first mate's, a crewmate's and an approval's card ids match `CARD_PAGE`.
      */
     fun toTop(device: UiDevice): Boolean {
         var moved = false
@@ -299,11 +300,28 @@ object CardNodes {
         val density = instrumentation.targetContext.resources.displayMetrics.density
         val x = frame.left + (MARGIN_DP * density).toInt()
         val travel = kotlin.math.abs(by) + (SLOP_DP * density).toInt()
-        val (from, to) = if (by > 0) frame.bottom - EDGE to frame.bottom - EDGE - travel else frame.top + EDGE to frame.top + EDGE + travel
+        val foot = minOf(frame.bottom, gestureTop(instrumentation) ?: frame.bottom)
+        val (from, to) = if (by > 0) foot - EDGE to foot - EDGE - travel else frame.top + EDGE to frame.top + EDGE + travel
         val before = layout(instrumentation)
         device.swipe(arrayOf(Point(x, from), Point(x, to), Point(x, to)), DRAG_STEPS)
         awaitSettled()
         return layout(instrumentation) != before
+    }
+
+    /**
+     * The screen row where the shown window's bottom system gesture area starts, or null with no window resumed. A card
+     * reading full screen runs under it, and a finger going up from there is the system's swipe to Home or Recents.
+     */
+    fun gestureTop(instrumentation: Instrumentation): Int? {
+        var top: Int? = null
+        instrumentation.runOnMainSync {
+            val view = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).firstOrNull()?.window?.decorView
+                ?: return@runOnMainSync
+            val insets = view.rootWindowInsets ?: return@runOnMainSync
+            val origin = IntArray(2).also { view.getLocationOnScreen(it) }
+            top = origin[1] + view.height - WindowInsetsCompat.toWindowInsetsCompat(insets, view).getInsets(WindowInsetsCompat.Type.systemGestures()).bottom
+        }
+        return top
     }
 
     /** Where every named node stands, which any scroll of the card changes. */

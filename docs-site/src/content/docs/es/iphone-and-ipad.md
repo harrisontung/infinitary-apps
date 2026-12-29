@@ -62,14 +62,27 @@ Con dos proyectos o más, **Filtro** a la derecha de la barra superior centra el
 
 - **Inicio** muestra tus tarjetas, una a la vez; desliza para pasar a la siguiente.
   Responde una tarjeta en el teléfono como lo harías en tu computadora.
+  **Criticar**, **Aconsejar** y **Revisar con cuidado** también tienen allí su pequeña flecha: tócala, o mantén presionado el botón, para elegir el modelo.
 - **Tareas** enumera tus tareas en los mismos grupos que tu computadora, como **Esperándote**, **Trabajando** y **En cola**.
   Toca una tarea para abrir su tarjeta o su registro, donde puedes iniciarla o continuarla.
+  Arriba, **Tus peticiones** enumera cada mensaje tuyo que inició trabajo, el más reciente primero, con sus tareas debajo; toca una tarea para abrir su registro, o la línea de terminadas para verlas.
 - **Actividad** muestra lo que pasó, lo más reciente abajo.
 
 Cuando tus paneles están activados, una cuarta pestaña, **Paneles**, los muestra uno debajo de otro.
 Los botones de un panel también funcionan ahí, como **Empezar ahora** y **Pausar** en el panel **Lotes**, o el botón de un panel que inicia o pone en cola una tarea: tócalo y ocurre en tu computadora.
 Desde tu teléfono, un panel no puede cambiar el aspecto propio de tu computadora, como su tema.
 Mientras **Filtro** centra tu teléfono en un proyecto, un panel que configuraste para mostrarse solo en otros proyectos sale de **Paneles**, y **Todos los proyectos** lo devuelve al mismo lugar; consulta [Mostrar un panel solo en algunos proyectos](/es/panels/#show-a-panel-only-in-some-projects).
+
+## Leer una tarjeta con más espacio {#read-a-card-with-more-room}
+
+En un iPhone en vertical o de lado, mientras **Inicio** muestra una tarjeta, el paginador de tarjetas queda abajo a la izquierda, junto a un cuadro de mensaje más corto que dice **Pregunta al primer oficial**; en el iPad también, mientras la ventana de Infinitary es estrecha.
+Toca el cuadro para escribir: ocupa toda la fila, y vuelven el botón de fotos y tus últimos mensajes.
+Al desplazarte hacia abajo por una tarjeta larga, la barra superior, el paginador, el cuadro de mensaje y los botones del pie de la tarjeta se apartan, y la tarjeta llena la pantalla mientras las palabras que lees se quedan donde están.
+Cerca del final de la tarjeta, sus botones y el cuadro de mensaje vuelven a entrar con tu desplazamiento.
+Desplázate un poco hacia arriba, toca la fila del título de la tarjeta, mueve el foco del teclado o llega a su final, y vuelven.
+Mientras no están, la fila del título de la tarjeta muestra en qué tarjeta estás.
+Con VoiceOver o Control por botón activado, o durante una llamada, se quedan en su sitio.
+**Paneles** aparta su barra superior del mismo modo al desplazarte; **Tareas** y **Actividad** la mantienen.
 
 ## Deslizar para decidir {#swipe-to-decide}
 
@@ -104,7 +117,7 @@ Usa **Abrir** con un archivo como en su tarjeta, toca una imagen para recorrer t
 ## Adónde fue el tiempo de una tarea {#where-a-tasks-time-went}
 
 En el registro de una tarea, **Cronología** va después de **Info** y muestra adónde fue el tiempo de la tarea, desde que se creó hasta que se cerró, o hasta ahora.
-Cada carril (Trabajando, Comprobaciones, Revisión, Esperándote, Esperando turno, Fusión y Nada registrado) muestra sus tramos en un mismo reloj con su total; toca un carril para listar sus tramos.
+Cada carril (Trabajando, Comprobaciones, Revisión, Esperándote, Esperando otro trabajo, Esperando a Iniciar, Esperando turno, Fusión y Nada registrado) muestra sus tramos en un mismo reloj con su total; toca un carril para listar sus tramos. Las esperas antes del inicio dicen por qué la tarea no había empezado: necesitaba antes otro trabajo, nadie había pedido aún su inicio o esperaba su turno.
 
 ## El tema propio de tu teléfono {#your-phones-own-theme}
 
@@ -184,8 +197,10 @@ Ninguna acción responde una tarjeta ni cambia tu trabajo.
 ## Configuración en el teléfono {#settings-on-the-phone}
 
 La Configuración del teléfono tiene dos lados, que se eligen en su parte superior.
-**Primer oficial** reúne los ajustes de tu computadora: su fila, luego **Proyectos**, **Inteligencia**, **Manuales**, **Uso**, **Automatización** e **Integraciones**, con las propias palabras de tu computadora.
+**Primer oficial** reúne los ajustes de tu computadora: su fila, luego **Proyectos**, **Inteligencia**, **Manuales**, **Uso**, **Automatización**, **Integraciones** y **Comunidad**, con las propias palabras de tu computadora.
 La página de tu computadora también dice lo que este teléfono puede hacer allí, muestra Infinitary en esa computadora y contiene **Tailscale en esta app**.
+**Comunidad** muestra los manuales y paneles que comparte la gente, y allí **Agregar** abre la misma tarjeta que en tu computadora.
+Para actualizar o quitar un manual que agregaste, abre **Manuales** aquí; para un panel, usa Configuración en tu computadora o pídeselo a tu primer oficial.
 **Este teléfono** (**Este iPad** en un iPad) reúne los del propio dispositivo: **Notificaciones**, **Apariencia**, **Aprobaciones de Secretos** y **Acerca de**, con la versión de la app y nuestra política de privacidad.
 Cuando tu teléfono se ha unido a una computadora, las palabras del propio teléfono la nombran, como en «Studio Mac mini está fuera de alcance», en lugar de decir «tu computadora».
 Cuando tu computadora tiene una actualización lista, el teléfono puede iniciarla, después de preguntarte primero.

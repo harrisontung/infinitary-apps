@@ -29,14 +29,26 @@ enum phoneTestSession {
 }
 
 // Unlike a tap, a test-home read is safe to repeat. Return its last value for the journey's failure message.
+// The pause between reads is slept a load-clock tick at a time, each tick a look at the deadline: the clock counts at
+// most two ticks of any gap between looks, so one look per read counted 50 ms of each pause, and a 20 s wait read once
+// a second ran to its 400 s cap, past the call journey's 5 minute allowance (phone run 52177375311).
 @MainActor func readPhoneUntil<Value>(_ timeout: TimeInterval, interval: TimeInterval = 0.25,
                                       read: @MainActor () async throws -> Value,
                                       until: (Value) -> Bool) async throws -> Value {
     var deadline = PhoneWaitDeadline(timeout)
     var value = try await read()
-    while !until(value), !deadline.expired() {
-        try await Task.sleep(for: .seconds(interval))
+    // `until` is asked once per reading: the call journey's steadiness check keeps the reading before as it answers.
+    var held = until(value)
+    while !held, !deadline.expired() {
+        let wake = ContinuousClock.now.advanced(by: .seconds(interval))
+        while ContinuousClock.now < wake, !deadline.expired() {
+            try await Task.sleep(for: min(.seconds(PhoneWaitDeadline.tick), ContinuousClock.now.duration(to: wake)))
+        }
         value = try await read()
+        held = until(value)
+    }
+    if !held {
+        print("Phone read failed: condition never held; budget \(timeout)s, cap \(gradesBudgets ? timeout : phoneRequestBudget(timeout))s")
     }
     return value
 }
@@ -131,6 +143,11 @@ struct PhoneSteadyTarget {
 @discardableResult @MainActor func waitForSteadyTarget(_ element: XCUIElement, timeout: TimeInterval = 10) -> PhoneTargetReading? {
     waitForTarget(element, timeout: timeout) { _ in true }
 }
+
+/// Points a second for a drag whose travel a check measures. Holding still before the lift does not always stop a glide:
+/// in phone run 51725918896 the app stalled for 0.27 s mid-drag, and a 125 point drag at 300 points a second glided
+/// 148 points on after a 0.6 s hold. A glide runs about half its speed in points, so at this one it stays within 15.
+let phoneNoGlideSpeed: CGFloat = 30
 
 /// INF-1477 / INF-1541 piece 1: XCTest no longer waits out a view's entrance either, and a control that has just appeared
 /// can read no tap point yet: on a busy iPad the sidebar's first group read none right after it appeared. So a check that
@@ -319,6 +336,7 @@ func phoneTargetCrop(frame: CGRect, screen: CGRect, scale: CGFloat, orientation:
 /// below proves the tap reached it.
 @MainActor func focusForPhoneTyping(_ input: XCUIElement, in app: XCUIApplication, overWebContent: Bool = false) {
     XCTAssertTrue(input.waitForPresence(timeout: 10), app.debugDescription)
+    if !overWebContent && !input.isHittable { chromeBackOnPhone(in: app) }
     let window = app.windows.firstMatch
     let reachable = { overWebContent ? window.frame.contains(input.frame) : input.isHittable }
     XCTAssertEqual(waitForPhonePredicate(NSPredicate { _, _ in input.isEnabled && reachable() },

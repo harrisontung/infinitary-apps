@@ -17,10 +17,8 @@ import { PUBLISHED_VIEWS } from "../storage/views";
 /**
  * `sql`: one read-only SELECT over the record's views, for the first mate and
  * crewmates (docs/ui-plugins.md, "Agents' queries"). It is served only as a
- * command, `infinitary-task-axi sql`, never as a typed tool: a crewmate on
- * tools holds it in its shell alone (`COMMAND_ONLY_TOOLS`), and the first mate holds it
- * only where its seat serves commands, as it does its project reads. When to
- * call it, rather than the tasks query, is said once, in its description.
+ * command, `infinitary-task-axi sql`, as every bridged tool is. When to call
+ * it, rather than the tasks query, is said once, in its description.
  */
 
 export const SQL_TOOL_NAME = "sql";
@@ -39,14 +37,15 @@ const DESCRIPTION = () =>
   [
     "Run one read-only SELECT over the record's views and read its rows as a table.",
     "Call it to count, group, sum or join across many tasks, their events, usage, links or tags, such as merged tasks per project last week, in one call.",
-    `For one task's facts use \`${appTool("tasks", "commands")} --key\`, and to find tasks by their words \`${appTool("tasks", "commands")} --text\`.`,
+    `For one task's facts use \`${appTool("tasks")} --key\`, and to find tasks by their words \`${appTool("tasks")} --text\`.`,
     `An answer shows at most ${servedNumber(SERVED_CHARACTERS)} characters, cut at a whole row, and each cell at most ${CELL_CHARACTERS}: let SQL do the counting.`,
   ].join(" ");
 
+/** Concise help cuts at the first sentence, so that sentence names every view. */
 // i18n-exempt: served to agents in English
 const QUERY_DESCRIPTION = () =>
   [
-    "One SELECT, ? per param.",
+    `One SELECT, each param a ?, over these views: ${SQL_AGENT_VIEWS.join(", ")}.`,
     `It is at most 4 KB, names each view exactly as written below, runs for at most 2 seconds and answers at most ${servedNumber(SQL_LIMITS.rows)} rows or ${SQL_LIMITS.resultBytes / 1024} KB.`,
     "Times are milliseconds since 1970 (closed_at > ? with a param), and a value an unsafe data reader wrote reads (reader words: read <KEY> by key).",
     `The views and their columns: ${viewCatalog()}.`,
