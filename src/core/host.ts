@@ -544,9 +544,10 @@ export type HostBrowserPage = {
   /**
    * Replace everything a code editor holds, named by the element it takes
    * input through, and read it back (docs/task-browser.md, "A code editor").
-   * Nothing is done to an element that is not one.
+   * Nothing is done to an element that is not one. It takes several waits for
+   * the page to draw, so it fails, with no more input sent, once `ends` aborts.
    */
-  replaceEditor: (target: number, text: string) => Promise<HostEditorReplace>;
+  replaceEditor: (target: number, text: string, ends: AbortSignal) => Promise<HostEditorReplace>;
   press: (key: BrowserKey) => Promise<void>;
   scroll: (direction: "up" | "down" | "top" | "bottom") => Promise<void>;
   /**

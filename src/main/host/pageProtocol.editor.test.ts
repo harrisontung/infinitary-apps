@@ -10,8 +10,6 @@ import { AskGrants, type ProtocolPage, protocolCommands, protocolState } from ".
  * says so. Such a frame draws in no order with the page around it, so the
  * host waits for the frame's own next frames before it reads the editor
  * back; the outer page's would let it miss a change the frame makes then.
- * The review of pull request 2606 asks that frames which come late are waited
- * for, and that a fill whose frames never came is not called done.
  *
  * The frame is a stand-in, since a real one draws in no fixed order with the
  * page around it and shows the early read only now and then. It runs the
@@ -70,6 +68,8 @@ async function framedEditor({
 }: Frame = {}) {
   let body = "<h1>Original body</h1>\n<p>Original footer</p>";
   let allSelected = false;
+  /** Each key pressed and each time the editor was given the focus. */
+  const inputs: unknown[] = [];
   let nextFrame: (() => void) | undefined;
   const input = Object.assign(new EventTarget(), {
     isConnected: true,
@@ -95,6 +95,7 @@ async function framedEditor({
     (event as ClipboardEvent).clipboardData.setData("text/plain", copied);
   });
   const pressed = (key: unknown): void => {
+    inputs.push(key);
     if (key === "a" && !ownKey) allSelected = true;
     if (key === "Backspace" && allSelected) body = "";
   };
@@ -106,6 +107,7 @@ async function framedEditor({
     ): Promise<T> => {
       if (method === "Input.dispatchKeyEvent" && params.type === "rawKeyDown") pressed(params.key);
       if (sessionId !== FRAME_SESSION) return {} as T;
+      if (method === "DOM.focus") inputs.push("focus");
       if (method === "DOM.resolveNode") return { object: { objectId: "input" } } as T;
       if (method === "Runtime.evaluate") {
         await new Promise<void>((drawn) => {
@@ -146,11 +148,11 @@ async function framedEditor({
   const commands = protocolCommands(page, state);
   /** Fills the editor, with time passing for as long as one wait for its frames may last. */
   const replace = async (text: string) => {
-    const ended = commands.replaceEditor(IN_FRAME + 7, text);
+    const ended = commands.replaceEditor(IN_FRAME + 7, text, new AbortController().signal);
     await vi.advanceTimersByTimeAsync(EDITOR_DRAWN_MS);
     return ended;
   };
-  return { replace, body: () => body };
+  return { commands, replace, body: () => body, inputs };
 }
 
 const TEXT = "<table>\n  <tr></tr>\n</table>";
@@ -185,6 +187,25 @@ describe("a code editor in a frame from another site", () => {
     const { replace, body } = await framedEditor({ drawsIn: Infinity });
     expect(await replace(TEXT)).toBe("unverified");
     expect(body()).toBe(TEXT);
+  });
+});
+
+describe("a code editor whose command was answered for at its bound", () => {
+  // docs/task-browser.md, "Taking control": the page may be the captain's by then.
+  it("takes no more focus, keys or text, though its page was still drawing", async () => {
+    const { commands, body, inputs } = await framedEditor({ drawsIn: 8_000 });
+    const command = new AbortController();
+    const ended = commands
+      .replaceEditor(IN_FRAME + 7, "One line", command.signal)
+      .catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(4_000);
+    const before = [...inputs];
+    const over = new Error("over");
+    command.abort(over);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(await ended).toBe(over);
+    expect(inputs).toEqual(before);
+    expect(body()).toBe("0\n0");
   });
 });
 

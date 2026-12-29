@@ -31,7 +31,7 @@ import {
 } from "@core/host";
 import { TASK_BROWSER_PASTE_MAX } from "@shared/taskBrowser";
 import { EDITOR_DRAWN_MS, editorAround, type PageElement, replaceInEditor } from "./codeEditor";
-import { shownPart } from "./pageBox";
+import { quadOf, shownPart } from "./pageBox";
 import { furnishDocument, guardDocument, prepareDocument } from "./pageDocument";
 import { focusedField } from "./pageField";
 import { answerScript, type Holding, holdPage, newHolding } from "./pageHold";
@@ -1147,12 +1147,11 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
       } else {
         await frames.layOut(at.node, at.sessionId);
       }
-      const shown = (node: Record<string, unknown>) =>
-        shownPart(sendTo, { node, sessionId: at.sessionId }, frame, state.size);
+      const shown = async (node: Record<string, unknown>) =>
+        shownPart(await quadOf(sendTo, node, at.sessionId), frame, state.size);
       const own = await shown({ backendNodeId: at.node });
       if (own) return own;
-      // A code editor's input may be no wider than its caret, while the
-      // editor around it is in plain view.
+      // A code editor's input may be no wider than its caret, with the editor in plain view.
       const element = await elementOf(target);
       const editor = element && (await editorAround(sendTo, element));
       return editor ? await shown({ objectId: editor.objectId }) : null;
@@ -1367,13 +1366,13 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
     insertText: async (text) => {
       await act("Input.insertText", [{ text }]);
     },
-    replaceEditor: async (target, text) => {
+    replaceEditor: async (target, text, ends) => {
       const element = await elementOf(target);
       if (!element) return "not-an-editor";
       const inDocument: ProtocolSend = (method, params) =>
         sendTo(method, params, element.sessionId);
       const drawn = () => pageDrawn(inDocument, EDITOR_DRAWN_MS);
-      return replaceInEditor({ send, sendTo, press, drawn }, element, text);
+      return replaceInEditor({ send, sendTo, press, drawn, ends }, element, text);
     },
     press,
     scroll: async (direction) => {

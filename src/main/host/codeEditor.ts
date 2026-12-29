@@ -140,11 +140,20 @@ export async function replaceInEditor(
     sendTo: SessionSend;
     press: (key: "Backspace" | "ArrowRight") => Promise<void>;
     drawn: () => Promise<boolean>;
+    /** Aborted once whoever asked was answered for: the page may be someone else's by then. */
+    ends: AbortSignal;
   },
   element: PageElement,
   text: string,
 ): Promise<HostEditorReplace> {
-  const { send, sendTo } = page;
+  const sendTo: SessionSend = async (method, params, sessionId) => {
+    page.ends.throwIfAborted();
+    return page.sendTo(method, params, sessionId);
+  };
+  const press = async (key: "Backspace" | "ArrowRight"): Promise<void> => {
+    page.ends.throwIfAborted();
+    await page.press(key);
+  };
   const key = await ask<keyof typeof MODIFIERS | null>(sendTo, element, EDITOR_KEYS);
   if (!key) return "not-an-editor";
   const holdsFocus = () => ask<boolean>(sendTo, element, HOLDS_FOCUS);
@@ -159,8 +168,10 @@ export async function replaceInEditor(
       windowsVirtualKeyCode: 65,
       modifiers: MODIFIERS[key],
     };
-    await send("Input.dispatchKeyEvent", { ...a, type: "rawKeyDown" });
-    await send("Input.dispatchKeyEvent", { ...a, type: "keyUp" });
+    page.ends.throwIfAborted();
+    await page.send("Input.dispatchKeyEvent", { ...a, type: "rawKeyDown" });
+    // Sent whatever `ends` says by now: the key would stay held down.
+    await page.send("Input.dispatchKeyEvent", { ...a, type: "keyUp" });
     return true;
   };
   /** The whole body, once the page has answered the change; null when it did not draw or cannot be read. */
@@ -180,12 +191,12 @@ export async function replaceInEditor(
   let replaced = !readsAsOneLine(wanted) || (await paste(STAND_IN));
   if (replaced && wanted) replaced = await paste(wanted);
   else if (replaced) {
-    await page.press("Backspace");
+    await press("Backspace");
     const left = await body();
     // The caret's line of an empty body, with the line end some editors add.
     replaced = left === "" || left === "\n";
   }
   // The body is left selected by the reading: a key pressed next would replace it.
-  if (await holdsFocus()) await page.press("ArrowRight");
+  if (await holdsFocus()) await press("ArrowRight");
   return replaced ? "replaced" : "unverified";
 }

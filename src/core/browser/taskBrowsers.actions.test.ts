@@ -18,6 +18,7 @@ import {
   PICTURE,
 } from "../../../tests/helpers/taskBrowserStandIn";
 import type { HostLoadOutcome } from "../host";
+import { TASK_BROWSER_COMMAND_MS } from "./browserRecord";
 import type { BrowserNode } from "./outline";
 
 /**
@@ -149,7 +150,7 @@ describe("piece 4 browser actions", () => {
 describe('a code editor (docs/task-browser.md, "A code editor")', () => {
   const NAME = 12;
   const onEditor = async (ends: "replaced" | "unverified") => {
-    const { browsers, pages } = harness();
+    const { browsers, pages, fire } = harness();
     const browser = browsers.forTask("t1");
     await browser.navigate({ url: "http://localhost:5173" });
     const page = pages[0] as FakePage;
@@ -158,7 +159,37 @@ describe('a code editor (docs/task-browser.md, "A code editor")', () => {
       const fact = browsers.fact("t1");
       return fact?.state === "open" ? fact.did : undefined;
     };
-    return { browser, page, did };
+    return { browser, page, did, fire };
+  };
+  /** Fills Subject, the editor, then Reply to, on a page that holds the three. */
+  const fillThree = async ({ browser, page }: Awaited<ReturnType<typeof onEditor>>) => {
+    page.nodeList = [
+      ...formNodes().map((node) =>
+        node.id === "1" ? { ...node, childIds: ["6", ...node.childIds, "7"] } : node,
+      ),
+      ...[
+        { id: "6", name: "Subject", target: 40 },
+        { id: "7", name: "Reply to", target: 41 },
+      ].map((field) => ({
+        ...field,
+        role: "textbox",
+        ignored: false,
+        childIds: [],
+        properties: {},
+      })),
+    ];
+    for (const target of [40, 41]) page.boxes.set(target, { x: 0, y: 0, width: 200, height: 20 });
+    const outline = (await browser.inspect({})).text;
+    const ref = (name: string) =>
+      outline.match(new RegExp(`"${name}" \\[(g\\d+:e\\d+)\\]`))?.[1] as string;
+    return browser.act({
+      action: "fill",
+      fields: [
+        { ref: ref("Subject"), text: "first" },
+        { ref: ref("Name"), text: "second" },
+        { ref: ref("Reply to"), text: "third" },
+      ],
+    });
   };
 
   it("is replaced through the editor, with nothing typed beside it, then takes Enter", async () => {
@@ -184,38 +215,50 @@ describe('a code editor (docs/task-browser.md, "A code editor")', () => {
   });
 
   it("stops a multi-field fill at the editor, saying how many fields were filled", async () => {
-    const { browser, page } = await onEditor("unverified");
-    page.nodeList = [
-      ...formNodes().map((node) =>
-        node.id === "1" ? { ...node, childIds: ["6", ...node.childIds, "7"] } : node,
-      ),
-      ...[
-        { id: "6", name: "Subject", target: 40 },
-        { id: "7", name: "Reply to", target: 41 },
-      ].map((field) => ({
-        ...field,
-        role: "textbox",
-        ignored: false,
-        childIds: [],
-        properties: {},
-      })),
-    ];
-    for (const target of [40, 41]) page.boxes.set(target, { x: 0, y: 0, width: 200, height: 20 });
-    const outline = (await browser.inspect({})).text;
-    const ref = (name: string) =>
-      outline.match(new RegExp(`"${name}" \\[(g\\d+:e\\d+)\\]`))?.[1] as string;
-    const stopped = await browser.act({
-      action: "fill",
-      fields: [
-        { ref: ref("Subject"), text: "first" },
-        { ref: ref("Name"), text: "second" },
-        { ref: ref("Reply to"), text: "third" },
-      ],
-    });
+    const on = await onEditor("unverified");
+    const { page } = on;
+    const stopped = await fillThree(on);
     expect(stopped.refused).toBe("refused");
     expect(stopped.text).toContain("Stopped after filling 1 of 3 fields");
     expect(page.effects).toContain("insert first");
     expect(page.effects).not.toContain("insert third");
+  });
+
+  // docs/task-browser.md, "Taking control": the running command fails within
+  // its 30-second bound, and then the page is the captain's or the next command's.
+  it("fills nothing more once its command's bound is over, and says how many fields it had filled", async () => {
+    const on = await onEditor("replaced");
+    const { page, fire } = on;
+    let settle = () => {};
+    page.pendingEditor = new Promise<void>((resolve) => {
+      settle = resolve;
+    });
+    const filling = fillThree(on);
+    await vi.waitFor(() => expect(page.effects).toContain("replace 12 second"));
+    fire(TASK_BROWSER_COMMAND_MS);
+    const ended = await filling;
+    expect(ended.refused).toBe("refused");
+    expect(ended.text).toContain("within 30 seconds. Filled 1 of 3 fields");
+    expect(ended.text).toMatch(/fields; textbox "Name" \S+ was next, and it may hold the old text/);
+    const effects = [...page.effects];
+    settle();
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(page.effects).toEqual(effects);
+  });
+
+  it("presses no Enter once its command's bound is over", async () => {
+    const { browser, page, fire } = await onEditor("replaced");
+    let settle = () => {};
+    page.pendingEditor = new Promise<void>((resolve) => {
+      settle = resolve;
+    });
+    const typing = browser.act({ action: "set", ref: "g1:e1", text: "Ada", submit: true });
+    await vi.waitFor(() => expect(page.effects).toContain("replace 12 Ada"));
+    fire(TASK_BROWSER_COMMAND_MS);
+    expect((await typing).text).toContain("Enter was not pressed. Could not confirm the text");
+    settle();
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(page.effects).not.toContain("press Enter");
   });
 });
 

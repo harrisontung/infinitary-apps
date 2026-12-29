@@ -902,9 +902,9 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
       inputCame();
       await commands.insertText(text);
     },
-    replaceEditor: async (target, text) => {
+    replaceEditor: async (target, text, ends) => {
       inputCame();
-      return commands.replaceEditor(target, text);
+      return commands.replaceEditor(target, text, ends);
     },
     press: async (key) => {
       inputCame();

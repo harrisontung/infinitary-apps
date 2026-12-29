@@ -282,10 +282,13 @@ export class FakePage implements HostBrowserPage {
   };
   /** The code editors it holds, by target, each with how a replacement ends there; any other field is not one. */
   editors = new Map<number, "replaced" | "unverified">();
+  /** Holds each code editor's replacement until it settles. */
+  pendingEditor?: Promise<void>;
   replaceEditor = async (target: number, text: string) => {
     const ends = this.editors.get(target);
     if (!ends) return "not-an-editor" as const;
     this.effects.push(`replace ${target} ${text}`);
+    await this.pendingEditor;
     return ends;
   };
   press = async (key: string) => {

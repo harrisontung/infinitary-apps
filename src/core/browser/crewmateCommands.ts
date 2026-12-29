@@ -154,6 +154,14 @@ export type BrowserAnswer = {
   pages?: { place: number; title: string; url: string; current: boolean }[];
 };
 
+/** A command running within its bound (`CrewmateCommands.guarded`). */
+export type RunningCommand = {
+  /** Aborted once the bound is over and the command was answered for. */
+  ends: AbortSignal;
+  /** What it did so far, as whole sentences ending in a space, for the answer given when its bound is over. */
+  reached: string;
+};
+
 /** A refusal: the words say why the command did not do what was asked, what it may have left on the page, and what to do instead. */
 export function refused(text: string): BrowserAnswer {
   return { text, refused: "refused" };
@@ -893,12 +901,17 @@ export class CrewmateCommands {
     };
   }
 
-  /** Run a command within its bound, answering in words for a stuck page or a failed effect. */
+  /**
+   * Run a command within its bound, answering in words for a stuck page or a
+   * failed effect. The command after it, or the captain who takes control,
+   * has the page once the bound is over, so a command that sends input sends
+   * none after `ends`.
+   */
   async guarded(
     taskId: string,
     browser: Browser,
     what: string,
-    run: () => Promise<BrowserAnswer>,
+    run: (command: RunningCommand) => Promise<BrowserAnswer>,
   ): Promise<BrowserAnswer> {
     this.core.touch(taskId, browser);
     // Whatever the crewmate does first after a handoff, it has looked anew.
@@ -906,10 +919,16 @@ export class CrewmateCommands {
     // The captain's line says what the crewmate is doing as it starts.
     this.core.options.onChange?.(taskId);
     let cancel: (() => void) | undefined;
+    const ends = new AbortController();
     const bound = new Promise<never>((_, reject) => {
-      cancel = this.core.timer(TASK_BROWSER_COMMAND_MS, () => reject(new BoundExceeded()));
+      cancel = this.core.timer(TASK_BROWSER_COMMAND_MS, () => {
+        const exceeded = new BoundExceeded();
+        reject(exceeded);
+        ends.abort(exceeded);
+      });
     });
-    const work = run();
+    const command: RunningCommand = { ends: ends.signal, reached: "" };
+    const work = run(command);
     // A command past its bound may still settle; its outcome has no one left to tell.
     work.catch(() => undefined);
     try {
@@ -918,7 +937,7 @@ export class CrewmateCommands {
       if (this.core.browsers.get(taskId) !== browser) return this.noBrowser(taskId);
       if (error instanceof BoundExceeded) {
         return refused(
-          `The browser did not ${what} within ${TASK_BROWSER_COMMAND_MS / 1000} seconds. The page may still be busy; run ${browserCommand("snapshot")} to see where it stands.`,
+          `The browser did not ${what} within ${TASK_BROWSER_COMMAND_MS / 1000} seconds. ${command.reached}The page may still be busy; run ${browserCommand("snapshot")} to see where it stands.`,
         );
       }
       const message = error instanceof Error ? error.message : String(error);
