@@ -125,9 +125,12 @@ export type BrowserPageFacts = {
  * `text` is the whole answer in words; a page answer also carries its facts
  * typed (`page`), what follows them (`body`) and how to read on (`next`), so
  * the command prints its aggregates first. A refusal is typed by the one
- * that refused, never read off its words: `refused` when nothing was done
- * on the page and the words say what to do instead, `invalid` when the ask
- * itself was malformed.
+ * that refused, never read off its words: `refused` when the command did not
+ * do what was asked and the words say what to do instead, `invalid` when the
+ * ask itself was malformed. A refusal may come after some of the work was
+ * done on the page, as when a code editor's new text could not be confirmed
+ * (docs/task-browser.md, "A code editor"); its words then say what may be
+ * left there.
  */
 export type BrowserAnswer = {
   text: string;
@@ -151,7 +154,7 @@ export type BrowserAnswer = {
   pages?: { place: number; title: string; url: string; current: boolean }[];
 };
 
-/** A refusal: the words say why nothing was done, and what to do instead. */
+/** A refusal: the words say why the command did not do what was asked, what it may have left on the page, and what to do instead. */
 export function refused(text: string): BrowserAnswer {
   return { text, refused: "refused" };
 }

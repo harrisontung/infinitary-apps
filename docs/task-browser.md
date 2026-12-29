@@ -715,6 +715,8 @@ hands the editor the text as a paste,
 waits for the next two frames of the document that holds it,
 then selects all again and asks the editor for its copy.
 The replacement counts only when that copy is exactly the text asked for, line ends aside.
+The wait for those frames lasts up to ten seconds (`EDITOR_DRAWN_MS`), since a hidden page on Linux X11 and Windows draws about once a second, and a window just made on Linux X11 draws nothing for several seconds;
+a page that has not drawn them by then is not read, and the replacement does not count.
 Typing would not do: Monaco takes typed text a character at a time, closing brackets and indenting lines of its own.
 The paste and the copy are events made for that element alone, which the browser runs no clipboard command for, so the person's clipboard is never read or written and no page gains a clipboard grant.
 With nothing selected these editors copy the caret's own line,
@@ -728,7 +730,7 @@ the whole body is what is selected.
 A replacement that does not read back is a refused command, never a success.
 The answer says the editor may hold the old text, the new text or a mix, and that the stand-in's two lines may be left in it too.
 An action that was to press Enter after it does not, and `fillform` stops there and says how many fields it had filled.
-That covers a read-only editor, a page that keeps the select-all key or the focus for itself, and a page that changes the text as it arrives.
+That covers a read-only editor, a page that keeps the select-all key or the focus for itself, a page that changes the text as it arrives, and a page that does not draw in time.
 A page that changes the text later than those two frames is not seen, so a crewmate still reads the page before it saves or sends anything.
 No key is sent while the page holds the focus somewhere else, since it would land there.
 An editor's input can be no wider than its caret, so an input with no size of its own is clicked by the editor around it.
@@ -2093,7 +2095,7 @@ and that other words there refuse nothing.
 `taskBrowsers.appLinks.test.ts` holds a page's move to another app: refused, as a move and as a new window, with the captain's line naming the page's site and no line for a file address, the line giving way to the next ask and going at Return control, the crewmate's first look after it naming only the site, nothing named after a later hold with no such move, and the crewmate told of it as not a web address while it drives.
 `taskBrowsers.asks.test.ts` holds a site's asks: every ask no while the crewmate drives, a permission waiting for Allow once or Not now one at a time, going when its call ends and taken back at Return control, and a passkey told no on the built-in engine, told no in Chrome away from its computer or once the captain moves away, and run behind Show Chrome window at it.
 `taskBrowsers.copy.test.ts` holds a site's copy: writes allowed from Take control until Return control, on a page a site opens while the captain holds the browser too, the page's copy carried back only for a window on another computer, and a right click left to the browser answered as `menu`; `placedBrowsers.test.ts` holds both coming back from that computer.
-`pageProtocol.editor.test.ts` holds that a code editor in a frame from another site is read back only after that frame's own next frames, against a stand-in frame that runs the host's page scripts.
+`pageProtocol.editor.test.ts` holds that a code editor in a frame from another site is read back only after that frame's own next frames, however late, and is refused when they never come, and that an editor that leaves the copy to the browser is read from its input, against a stand-in frame that runs the host's page scripts.
 `pageProtocol.copy.test.ts` holds the page's computer's side of a carried copy against a stand-in engine: a press reaches the page before anything reads the clipboard, a click that copies nothing never reads it, and a write or a copy that put words comes back even when the clipboard already held them.
 `ownClipboard.bounded.test.ts` checks the carrying for a Chrome with its own clipboard ("Installed browser engines") over every order of up to five events:
 a copy landing in Chrome,

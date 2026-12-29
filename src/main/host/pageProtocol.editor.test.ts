@@ -1,6 +1,7 @@
 import { runInNewContext } from "node:vm";
 import type { HostPageEvents } from "@core/host";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EDITOR_DRAWN_MS } from "./codeEditor";
 import { AskGrants, type ProtocolPage, protocolCommands, protocolState } from "./pageProtocol";
 
 /**
@@ -9,13 +10,22 @@ import { AskGrants, type ProtocolPage, protocolCommands, protocolState } from ".
  * says so. Such a frame draws in no order with the page around it, so the
  * host waits for the frame's own next frames before it reads the editor
  * back; the outer page's would let it miss a change the frame makes then.
+ * The review of pull request 2606 asks that frames which come late are waited
+ * for, and that a fill whose frames never came is not called done.
  *
  * The frame is a stand-in, since a real one draws in no fixed order with the
  * page around it and shows the early read only now and then. It runs the
  * host's own page scripts, and its frames come only when its own session
- * waits for them. Real editors are driven end to end in
- * tests/e2e/task-browser-code-editor.spec.ts.
+ * waits for them. tests/e2e/task-browser-code-editor.spec.ts drives the
+ * browser itself, against a page's stand-in modeled on Monaco.
  */
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const FRAME_SESSION = "frame-session";
 /** The first frame's elements are numbered from here (`PageFrames`). */
@@ -37,13 +47,33 @@ class ClipboardEvent extends Event {
   }
 }
 
-/** A page whose one frame holds a code editor; `inNextFrame` is what the frame does to its text after a change. */
-async function framedEditor(inNextFrame: (body: string) => string) {
+type Frame = {
+  /** What the frame does to its text in its next frame after a change. */
+  inNextFrame?: (body: string) => string;
+  /** How long its next two frames take to come; Infinity for a frame that never draws. */
+  drawsIn?: number;
+  /**
+   * The editor answers a copy as CodeMirror 5 does: it leaves the copy to the
+   * browser, with the selected text, or the caret's line, in its input.
+   */
+  leavesCopy?: boolean;
+  /** The page keeps the select-all key for itself. */
+  ownKey?: boolean;
+};
+
+/** A page whose one frame holds a code editor of two lines, its caret at the start. */
+async function framedEditor({
+  inNextFrame = (body) => body,
+  drawsIn = 0,
+  leavesCopy = false,
+  ownKey = false,
+}: Frame = {}) {
   let body = "<h1>Original body</h1>\n<p>Original footer</p>";
   let allSelected = false;
   let nextFrame: (() => void) | undefined;
   const input = Object.assign(new EventTarget(), {
     isConnected: true,
+    value: "",
     matches: () => true,
     getRootNode: () => ({ activeElement: input }),
   });
@@ -56,21 +86,34 @@ async function framedEditor(inNextFrame: (body: string) => string) {
     };
   });
   input.addEventListener("copy", (event) => {
+    const copied = allSelected ? body : `${body.split("\n")[0]}\n`;
+    if (leavesCopy) {
+      input.value = copied;
+      return;
+    }
     event.preventDefault();
-    (event as ClipboardEvent).clipboardData.setData("text/plain", allSelected ? body : "");
+    (event as ClipboardEvent).clipboardData.setData("text/plain", copied);
   });
+  const pressed = (key: unknown): void => {
+    if (key === "a" && !ownKey) allSelected = true;
+    if (key === "Backspace" && allSelected) body = "";
+  };
   const page: ProtocolPage = {
     sendTo: async <T>(
       method: string,
       params: Record<string, unknown> = {},
       sessionId?: string,
     ): Promise<T> => {
-      if (method === "Input.dispatchKeyEvent" && params.key === "a") allSelected = true;
+      if (method === "Input.dispatchKeyEvent" && params.type === "rawKeyDown") pressed(params.key);
       if (sessionId !== FRAME_SESSION) return {} as T;
       if (method === "DOM.resolveNode") return { object: { objectId: "input" } } as T;
       if (method === "Runtime.evaluate") {
+        await new Promise<void>((drawn) => {
+          if (drawsIn !== Infinity) setTimeout(drawn, drawsIn);
+        });
         nextFrame?.();
         nextFrame = undefined;
+        return { result: { value: true } } as T;
       }
       if (method !== "Runtime.callFunctionOn") return {} as T;
       const script = runInNewContext(`(${params.functionDeclaration})`, {
@@ -100,21 +143,61 @@ async function framedEditor(inNextFrame: (body: string) => string) {
     { sessionId: FRAME_SESSION, targetInfo: { type: "iframe", targetId: "frame-target" } },
     undefined,
   );
-  return { commands: protocolCommands(page, state), body: () => body };
+  const commands = protocolCommands(page, state);
+  /** Fills the editor, with time passing for as long as one wait for its frames may last. */
+  const replace = async (text: string) => {
+    const ended = commands.replaceEditor(IN_FRAME + 7, text);
+    await vi.advanceTimersByTimeAsync(EDITOR_DRAWN_MS);
+    return ended;
+  };
+  return { replace, body: () => body };
 }
 
-describe("a code editor in a frame from another site", () => {
-  const TEXT = "<table>\n  <tr></tr>\n</table>";
+const TEXT = "<table>\n  <tr></tr>\n</table>";
 
-  it("is replaced once its own document has drawn the change", async () => {
-    const { commands, body } = await framedEditor((entered) => entered);
-    expect(await commands.replaceEditor(IN_FRAME + 7, TEXT)).toBe("replaced");
+describe("a code editor in a frame from another site", () => {
+  const unindent = (body: string) => body.replaceAll("  ", "");
+  /** Two frames of a page that draws once a second, after the one in flight. */
+  const LATE_MS = 3_000;
+
+  it.each([
+    ["at once", 0],
+    ["late", LATE_MS],
+  ])("is replaced once its own document has drawn the change, %s", async (_when, drawsIn) => {
+    const { replace, body } = await framedEditor({ drawsIn });
+    expect(await replace(TEXT)).toBe("replaced");
     expect(body()).toBe(TEXT);
   });
 
-  it("is never called replaced when its document changes the text in its next frame", async () => {
-    const { commands, body } = await framedEditor((entered) => entered.replaceAll("  ", ""));
-    expect(await commands.replaceEditor(IN_FRAME + 7, TEXT)).toBe("unverified");
-    expect(body()).toBe("<table>\n<tr></tr>\n</table>");
+  it.each([
+    ["at once", 0],
+    ["late", LATE_MS],
+  ])(
+    "is never called replaced when its document changes the text in a next frame that comes %s",
+    async (_when, drawsIn) => {
+      const { replace, body } = await framedEditor({ drawsIn, inNextFrame: unindent });
+      expect(await replace(TEXT)).toBe("unverified");
+      expect(body()).toBe("<table>\n<tr></tr>\n</table>");
+    },
+  );
+
+  it("is never called replaced when its document's frames never come", async () => {
+    const { replace, body } = await framedEditor({ drawsIn: Infinity });
+    expect(await replace(TEXT)).toBe("unverified");
+    expect(body()).toBe(TEXT);
+  });
+});
+
+describe("a code editor that leaves the copy to the browser", () => {
+  it.each([TEXT, "One line", ""])("is read back from its input: %j", async (text) => {
+    const { replace, body } = await framedEditor({ leavesCopy: true });
+    expect(await replace(text)).toBe("replaced");
+    expect(body()).toBe(text);
+  });
+
+  it("is never called replaced when only the caret's line was selected", async () => {
+    const { replace, body } = await framedEditor({ leavesCopy: true, ownKey: true });
+    expect(await replace(TEXT)).toBe("unverified");
+    expect(body()).toBe(`${TEXT}<h1>Original body</h1>\n<p>Original footer</p>`);
   });
 });

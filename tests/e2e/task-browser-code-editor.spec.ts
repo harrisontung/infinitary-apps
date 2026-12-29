@@ -208,11 +208,18 @@ test("a crewmate replaces and clears a code editor whole, and hears when it coul
     expect(await pageSays(launched.app, url, "subject", "value")).toBe(SUBJECT);
 
     // The caret starts on the body's blank line, so a copy with nothing
-    // selected reads as an empty body, or as a lone line break.
-    for (const text of [REPLACEMENT, "", "\n"]) {
+    // selected reads as an empty body, or as a lone line break. What was
+    // entered stays there, beside the old text: the text itself, or the
+    // host's two lines of 0 when that was empty or a single line.
+    for (const [text, left] of [
+      [REPLACEMENT, REPLACEMENT],
+      ["", "0\n0"],
+      ["\n", "0\n0"],
+    ]) {
       const kept = await draft("own-key");
       const refused = await call("act", { action: "set", ref: kept("Body"), text });
-      expect(refused.refused, JSON.stringify((await page()).body)).toBe("refused");
+      expect(refused.refused, refused.text).toBe("refused");
+      expect((await page()).body).toBe(`<h1>Original body</h1>\n${left}\n<p>Original footer</p>`);
     }
 
     const tidies = await draft("tidies");

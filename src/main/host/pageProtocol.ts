@@ -30,7 +30,8 @@ import {
   type HostPageStorage,
 } from "@core/host";
 import { TASK_BROWSER_PASTE_MAX } from "@shared/taskBrowser";
-import { editorAround, type PageElement, replaceInEditor } from "./codeEditor";
+import { EDITOR_DRAWN_MS, editorAround, type PageElement, replaceInEditor } from "./codeEditor";
+import { shownPart } from "./pageBox";
 import { furnishDocument, guardDocument, prepareDocument } from "./pageDocument";
 import { focusedField } from "./pageField";
 import { answerScript, type Holding, holdPage, newHolding } from "./pageHold";
@@ -870,16 +871,22 @@ const DRAG_STEP_MS = 16;
 /** How long the pointer is aimed again at a frame the browser does not send it to yet. */
 const AIM_WAIT_MS = 1_000;
 
-/** Two frames: the one in flight, then one drawn with the document as it is now. */
-export function pageDrawn(send: ProtocolSend, bound = FRAME_WAIT_MS): Promise<unknown> {
+/**
+ * Two frames: the one in flight, then one drawn with the document as it is
+ * now. False when `bound` ran out first or the document could not be asked.
+ */
+export function pageDrawn(send: ProtocolSend, bound = FRAME_WAIT_MS): Promise<boolean> {
   return Promise.race([
-    send("Runtime.evaluate", {
+    send<{ result?: { value?: unknown } }>("Runtime.evaluate", {
       // i18n-exempt: a script the page runs
       expression:
         "new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))",
       awaitPromise: true,
-    }).catch(() => undefined),
-    new Promise((resolve) => setTimeout(resolve, bound)),
+    }).then(
+      ({ result }) => result?.value === true,
+      () => false,
+    ),
+    new Promise<boolean>((resolve) => setTimeout(resolve, bound, false)),
   ]);
 }
 
@@ -1140,28 +1147,8 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
       } else {
         await frames.layOut(at.node, at.sessionId);
       }
-      const shown = async (node: Record<string, unknown>): Promise<HostBrowserBox | null> => {
-        const { quads } = await sendTo<{ quads?: number[][] }>(
-          "DOM.getContentQuads",
-          node,
-          at.sessionId,
-        );
-        const quad = quads?.[0];
-        if (!quad || quad.length < 8) return null;
-        const dx = frame?.x ?? 0;
-        const dy = frame?.y ?? 0;
-        const xs = [quad[0], quad[2], quad[4], quad[6]].map((x) => (x ?? 0) + dx);
-        const ys = [quad[1], quad[3], quad[5], quad[7]].map((y) => (y ?? 0) + dy);
-        const { size } = state;
-        const clip = frame?.clip ?? { x: 0, y: 0, width: size.width, height: size.height };
-        // The part of it the window shows: a click lands there, never off the page.
-        const left = Math.max(0, clip.x, Math.min(...xs));
-        const top = Math.max(0, clip.y, Math.min(...ys));
-        const right = Math.min(size.width, clip.x + clip.width, Math.max(...xs));
-        const bottom = Math.min(size.height, clip.y + clip.height, Math.max(...ys));
-        if (right - left < 1 || bottom - top < 1) return null;
-        return { x: left, y: top, width: right - left, height: bottom - top };
-      };
+      const shown = (node: Record<string, unknown>) =>
+        shownPart(sendTo, { node, sessionId: at.sessionId }, frame, state.size);
       const own = await shown({ backendNodeId: at.node });
       if (own) return own;
       // A code editor's input may be no wider than its caret, while the
@@ -1383,7 +1370,9 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
     replaceEditor: async (target, text) => {
       const element = await elementOf(target);
       if (!element) return "not-an-editor";
-      const drawn = () => pageDrawn((method, params) => sendTo(method, params, element.sessionId));
+      const inDocument: ProtocolSend = (method, params) =>
+        sendTo(method, params, element.sessionId);
+      const drawn = () => pageDrawn(inDocument, EDITOR_DRAWN_MS);
       return replaceInEditor({ send, sendTo, press, drawn }, element, text);
     },
     press,

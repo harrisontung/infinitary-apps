@@ -83,6 +83,13 @@ const MODIFIERS = { control: 2, meta: 4 } as const;
 /** An editor keeps line ends of its own, and copies with the system's. */
 const lines = (text: string): string => text.replace(/\r\n?/g, "\n");
 
+/**
+ * How long a document may take over the two frames the reading waits for. A
+ * hidden page on Linux X11 or Windows draws about once a second, and a window
+ * just made on Linux X11 draws nothing for several seconds.
+ */
+export const EDITOR_DRAWN_MS = 10_000;
+
 /** An element of the page, by its object there and the session of the document that holds it. */
 export type PageElement = { objectId: string; sessionId: string | undefined };
 
@@ -123,7 +130,8 @@ export async function editorAround(
  * `drawn` waits for the next frames of the document that holds the editor,
  * since a page that answers a change by setting the editor's text does it
  * after the change's own event, and a frame from another site draws in no
- * order with the page around it.
+ * order with the page around it. It answers false when they did not come: the
+ * text may still change, so whatever would read back then confirms nothing.
  */
 export async function replaceInEditor(
   page: {
@@ -131,7 +139,7 @@ export async function replaceInEditor(
     send: ProtocolSend;
     sendTo: SessionSend;
     press: (key: "Backspace" | "ArrowRight") => Promise<void>;
-    drawn: () => Promise<unknown>;
+    drawn: () => Promise<boolean>;
   },
   element: PageElement,
   text: string,
@@ -155,9 +163,9 @@ export async function replaceInEditor(
     await send("Input.dispatchKeyEvent", { ...a, type: "keyUp" });
     return true;
   };
-  /** The whole body, once the page has answered the change; null when it cannot be read. */
+  /** The whole body, once the page has answered the change; null when it did not draw or cannot be read. */
   const body = async (): Promise<string | null> => {
-    await page.drawn();
+    if (!(await page.drawn())) return null;
     if (!(await selectAll())) return null;
     const selected = await ask<string | null>(sendTo, element, SELECTED_TEXT);
     return typeof selected === "string" ? lines(selected) : null;

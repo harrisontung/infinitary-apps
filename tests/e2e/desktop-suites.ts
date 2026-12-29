@@ -348,6 +348,7 @@ export const DESKTOP_SUITES = [
   "task-board.spec.ts",
   "task-browser-asks.spec.ts",
   "task-browser-audit.spec.ts",
+  "task-browser-code-editor.spec.ts",
   "task-browser-copy.spec.ts",
   "task-browser-dialogs.spec.ts",
   "task-browser-download.spec.ts",
