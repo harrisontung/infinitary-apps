@@ -284,6 +284,7 @@ export class PageActions {
             command.did = `${did}, and may have pressed Enter`;
             await typing.press("Enter");
             command.ends.throwIfAborted();
+            // i18n-exempt: a command answer served to the crewmate, not shown to a person
             command.reached = `Entered the text in ${labelOf(target)} and pressed Enter. `;
             command.did = `${did} and pressed Enter`;
           }
