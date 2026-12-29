@@ -70,7 +70,7 @@ function keys(): LiveVoiceKeys {
     remove: async () => {},
     models: async () =>
       gemini === "kept"
-        ? { ok: true, value: [{ model: "gemini-3.1-flash-live", name: "Gemini 3.1 Flash Live" }] }
+        ? { ok: true, value: [{ model: "gemini-3.8-live", name: "Gemini 3.8 Live" }] }
         : { ok: false, why: gemini === "rejected" ? "rejected" : "no-key" },
     token: async () => ({ ok: false, why: "no-key" }),
   };
@@ -186,7 +186,7 @@ describe("Google", () => {
     expect(entry).toEqual({
       source: "gemini",
       state: "ready",
-      voices: [{ model: "gemini-3.1-flash-live", name: "Gemini 3.1 Flash Live", moves: "answers" }],
+      voices: [{ model: "gemini-3.8-live", name: "Gemini 3.8 Live", moves: "answers" }],
     });
   });
 });
@@ -345,7 +345,7 @@ describe("every combination of sign-ins", () => {
         gemini = "kept";
       },
       expect: "ready",
-      voices: ["gemini/gemini-3.1-flash-live"],
+      voices: ["gemini/gemini-3.8-live"],
     },
     {
       label: "rejected Gemini key",

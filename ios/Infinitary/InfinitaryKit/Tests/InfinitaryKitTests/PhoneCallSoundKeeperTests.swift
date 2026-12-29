@@ -16,6 +16,7 @@ import Testing
         /// How many times iOS moves the route right after the engine starts, as it may while the call's sound opens.
         var movesAfterStart: Int
         var running = false
+        var hear: @Sendable ([Float]) -> Void = { _ in }
         var listens = 0
         var halts = 0
         /// Where iOS plays the call now; with no headset in, a voice call may start on the earpiece.
@@ -23,8 +24,12 @@ import Testing
         /// The phone takes no move off the earpiece.
         var refusesLoudspeaker = false
         var toLoudspeakers = 0
-        init(center: NotificationCenter, movesAfterStart: Int = 0, output: PhoneCallOutput = .loudspeaker) {
-            self.center = center; self.movesAfterStart = movesAfterStart; self.output = output
+        /// Whether the phone's output plays a running engine's silence out at once, or waits for `playOut`.
+        let playsOut: Bool
+        var sounded = 0
+        private var waiting: [@Sendable () -> Void] = []
+        init(center: NotificationCenter, movesAfterStart: Int = 0, output: PhoneCallOutput = .loudspeaker, playsOut: Bool = true) {
+            self.center = center; self.movesAfterStart = movesAfterStart; self.output = output; self.playsOut = playsOut
             // Voice processing goes on as the engine is made, and iOS says so before it runs.
             center.post(name: .AVAudioEngineConfigurationChange, object: self)
         }
@@ -37,6 +42,23 @@ import Testing
         func halt() { running = false; halts += 1 }
         func play(_ pcm: Data) {}
         func cut() {}
+        func sound(playedOut: @escaping @Sendable () -> Void) {
+            sounded += 1
+            if playsOut && running { playedOut() } else { waiting.append(playedOut) }
+        }
+        /// The phone's output plays out the silence it was given.
+        func playOut() {
+            let all = waiting
+            waiting = []
+            for playedOut in all { playedOut() }
+        }
+        /// iOS stops the engine for a new route before its silence played out, then posts its notice. Apple's documentation
+        /// of `scheduleBuffer` says a stopped player calls back what it held, so the stand-in does.
+        func stopForRoute() {
+            running = false
+            playOut()
+            center.post(name: .AVAudioEngineConfigurationChange, object: self)
+        }
         /// As `overrideOutputAudioPort(.speaker)` does: the call plays on the loudspeaker.
         func toLoudspeaker() throws {
             toLoudspeakers += 1
@@ -62,17 +84,24 @@ import Testing
         var all: [Engine] { lock.withLock { engines } }
     }
 
-    final class Played: @unchecked Sendable {
+    final class Flag: @unchecked Sendable {
         private let lock = NSLock()
-        private var outputs: [PhoneCallOutput] = []
-        func add(_ output: PhoneCallOutput) { lock.withLock { outputs.append(output) } }
-        var all: [PhoneCallOutput] { lock.withLock { outputs } }
+        private var raised = false
+        func raise() { lock.withLock { raised = true } }
+        var up: Bool { lock.withLock { raised } }
+    }
+
+    final class Kept<Value: Sendable>: @unchecked Sendable {
+        private let lock = NSLock()
+        private var values: [Value] = []
+        func add(_ value: Value) { lock.withLock { values.append(value) } }
+        var all: [Value] { lock.withLock { values } }
     }
 
     /// The phone's notice that the call's sound moved to another output (`AVAudioSession.routeChangeNotification`).
     static let routes = Notification.Name("test route change")
 
-    /// Everything the keeper was asked so far has run, and the main queue has said where the voice plays.
+    /// Everything the keeper was asked so far has run, and the main queue has handed over what it was given.
     static func settleSaid(_ keeper: PhoneCallSoundKeeper) async {
         await settle(keeper)
         await MainActor.run {}
@@ -128,7 +157,7 @@ import Testing
     // and Bluetooth outputs alone; keep PhoneCallSoundKeeper's single-engine restart intact", and tell the home "their
     // output kind at the call's start and on each change".
     @Test func theVoiceLeavesTheEarpieceForTheLoudspeakerAndLeavesHeadsetsAlone() async throws {
-        let center = NotificationCenter(), made = Made(), played = Played()
+        let center = NotificationCenter(), made = Made(), played = Kept<PhoneCallOutput>()
         let keeper = PhoneCallSoundKeeper(label: "test call sound", changes: .AVAudioEngineConfigurationChange,
                                           routes: Self.routes, center: center)
         try await keeper.open(make: { let engine = Engine(center: center, output: .earpiece); made.add(engine); return engine },
@@ -164,7 +193,7 @@ import Testing
     }
 
     @Test func aPhoneThatKeepsTheCallOnTheEarpieceSaysSo() async throws {
-        let center = NotificationCenter(), made = Made(), played = Played()
+        let center = NotificationCenter(), made = Made(), played = Kept<PhoneCallOutput>()
         let keeper = PhoneCallSoundKeeper(label: "test call sound", changes: .AVAudioEngineConfigurationChange,
                                           routes: Self.routes, center: center)
         try await keeper.open(make: {
@@ -178,5 +207,86 @@ import Testing
         #expect(engine.running && engine.toLoudspeakers == 1)
         #expect(played.all == [.earpiece])
         keeper.close()
+    }
+    // The captain's ask (INF-17105): "Make sure the audio can actually be heard before saying the call has started,
+    // otherwise the response comes back and the user cannot hear anything."
+    @Test func theSoundOpensOnlyOnceThePhonePlayedItsFirstSilenceOut() async throws {
+        let center = NotificationCenter(), made = Made(), opened = Flag()
+        let keeper = PhoneCallSoundKeeper(label: "test call sound", changes: .AVAudioEngineConfigurationChange, center: center)
+        let open = Task {
+            try await keeper.open(make: { let engine = Engine(center: center, playsOut: false); made.add(engine); return engine },
+                                  lost: {})
+            opened.raise()
+        }
+        while made.all.isEmpty { await Task.yield() }
+        await Self.settle(keeper)
+        let engine = try #require(made.all.first)
+        #expect(engine.running && engine.sounded == 1)
+        await Self.settle(keeper)
+        #expect(!opened.up, "The call came on before the phone played anything out")
+
+        engine.stopForRoute()
+        await Self.settle(keeper)
+        #expect(engine.running && engine.sounded == 2, "The engine started again played no silence out")
+        await Self.settle(keeper)
+        #expect(!opened.up, "The stopped engine's player opened the sound")
+
+        engine.playOut()
+        try await open.value
+        #expect(opened.up && engine.running && made.all.count == 1)
+        keeper.close()
+    }
+
+    // The release note's "A call now waits until its sound is actually playing before it ... starts listening": the call
+    // drops what it is given before it is on, so a piece kept until the sound opened would be sent after all.
+    @Test func whatTheMicrophoneHearsWhileTheSoundOpensIsHandedOverThen() async throws {
+        let center = NotificationCenter(), made = Made(), heard = Kept<[Float]>()
+        let keeper = PhoneCallSoundKeeper(label: "test call sound", changes: .AVAudioEngineConfigurationChange, center: center)
+        let open = Task {
+            try await keeper.open(make: { let engine = Engine(center: center, playsOut: false); made.add(engine); return engine },
+                                  hear: { heard.add($0) }, lost: {})
+        }
+        while made.all.isEmpty { await Task.yield() }
+        await Self.settle(keeper)
+        let engine = try #require(made.all.first)
+        engine.hear([0.5])
+        await Self.settleSaid(keeper)
+        #expect(heard.all == [[0.5]], "What was said before the call was on is still to come")
+        engine.playOut()
+        try await open.value
+        engine.hear([0.25])
+        await Self.settleSaid(keeper)
+        #expect(heard.all == [[0.5], [0.25]])
+        keeper.close()
+    }
+
+    @Test func soundThatNeverPlaysOutOpensNoCallAndGivesTheSoundBack() async throws {
+        let center = NotificationCenter(), made = Made()
+        let keeper = PhoneCallSoundKeeper(label: "test call sound", changes: .AVAudioEngineConfigurationChange, center: center,
+                                          soundLimit: 0.05)
+        await #expect(throws: PhoneError.self) {
+            try await keeper.open(make: { let engine = Engine(center: center, playsOut: false); made.add(engine); return engine },
+                                  lost: {})
+        }
+        let engine = try #require(made.all.first)
+        #expect(!engine.running && engine.halts == 1, "The sound stayed open with no call on")
+    }
+
+    @Test func hangingUpWhileTheSilencePlaysOutOpensNothing() async throws {
+        let center = NotificationCenter(), made = Made()
+        let keeper = PhoneCallSoundKeeper(label: "test call sound", changes: .AVAudioEngineConfigurationChange, center: center)
+        let open = Task {
+            try await keeper.open(make: { let engine = Engine(center: center, playsOut: false); made.add(engine); return engine },
+                                  lost: {})
+        }
+        while made.all.isEmpty { await Task.yield() }
+        await Self.settle(keeper)
+        keeper.close()
+        await #expect(throws: PhoneError.self) { try await open.value }
+        let engine = try #require(made.all.first)
+        #expect(!engine.running && engine.halts == 1)
+        engine.playOut()
+        await Self.settle(keeper)
+        #expect(engine.halts == 1)
     }
 }

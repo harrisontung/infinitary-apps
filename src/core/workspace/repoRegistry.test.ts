@@ -18,9 +18,9 @@ import { installSshHostName, sshAliasOf } from "@shared/forge";
 import { AUTOMATIC_COMPUTER } from "@shared/placement";
 import { BATCH_HOST_REFUSAL, BATCHES_OFF_REFUSAL, NO_CHECKS_REFUSAL } from "@shared/repos";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { freshDatabase as openInMemoryDatabase } from "../../../tests/helpers/database";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { PERSONAL_WORKSPACE_NAME } from "../paths";
-import { openInMemoryDatabase } from "../storage/db";
 import { ProjectStore } from "../storage/projectStore";
 import { SettingsStore } from "../storage/settingsStore";
 import { APP_GIT_IDENTITY, git } from "./git";
@@ -289,11 +289,11 @@ describe("RepoRegistry.ensurePersonal", () => {
 
 /**
  * A project's Runs on (docs/helper.md, "Runs on"): a computer that runs work
- * by its id, or null for this Mac, kept with the project; the personal
- * workspace and a project with no origin run only here.
+ * by its id, or null for this Mac, kept with the project; only the personal
+ * workspace runs only here (INF-15297's approved plan, part B).
  */
 describe("RepoRegistry.setRunsOn", () => {
-  it("keeps where a project with an origin runs, and refuses one that runs only here", async () => {
+  it("keeps where a project runs, with an origin or none, and refuses the personal workspace", async () => {
     const { registry, workspaceDir } = setup();
     const elsewhere = scratchDir("infinitary-runs-on-");
     const origin = join(elsewhere, "origin.git");
@@ -308,9 +308,8 @@ describe("RepoRegistry.setRunsOn", () => {
     expect(registry.setRunsOn(repo.id, null).runsOn).toBeNull();
 
     const notes = await registry.setup({ kind: "init", name: "notes" });
-    expect(() => registry.setRunsOn(notes.repo.id, "mini-1")).toThrow(
-      "notes: Kept on this computer only, so its tasks run there.",
-    );
+    expect(notes.repo.origin).toBeNull();
+    expect(registry.setRunsOn(notes.repo.id, "mini-1").runsOn).toBe("mini-1");
     expect(registry.setRunsOn(notes.repo.id, null).runsOn).toBeNull();
     const personal = registry.ensurePersonal(workspaceDir);
     expect(() => registry.setRunsOn(personal.id, "mini-1")).toThrow(

@@ -98,7 +98,11 @@ export const LIST_BOX_STYLE = {
   overflow: "hidden",
 } as const;
 
-/** What only the first mate's own computer's rows offer: its models, its own account and Retry. */
+/**
+ * What only the first mate's own computer's rows offer - its models, its own
+ * account and Retry - and Check for new models, which every computer's rows
+ * offer.
+ */
 export type RowExtras = {
   isFlagship?: boolean;
   hasModels?: boolean;
@@ -107,6 +111,10 @@ export type RowExtras = {
   onShowModels?: () => void;
   onResetSlots?: () => void;
   onCheckModels?: () => void;
+  /** Why Check for new models is dim on a computer that cannot take it yet. */
+  checkModelsOff?: string;
+  /** Why Keep going on credits is dim for this account on a computer that takes it for others. */
+  keepGoingOff?: string;
   modelCheck?: ModelCheckLine;
 };
 
@@ -156,7 +164,7 @@ export function AccountGroup({
   off?: AccountOff;
   extras?: (account: AccountView) => RowExtras;
   /** The Add account foot's chips; absent while the computer has said nothing yet. */
-  foot?: Pick<ProviderChipsProps, "providers" | "signInOff" | "place" | "custom">;
+  foot?: Pick<ProviderChipsProps, "providers" | "signInOff" | "place" | "custom" | "setup">;
   /** A new account to rename at once, unless its sign-in named it. */
   inviteRename?: string | null;
   /** False inside the computer tabs' box, which draws the list's edge for every computer. */
@@ -371,6 +379,7 @@ export function AccountGroup({
               onShowModels={more.onShowModels ?? (() => {})}
               onResetSlots={more.onResetSlots ?? (() => {})}
               {...(more.onCheckModels ? { onCheckModels: more.onCheckModels } : {})}
+              {...(more.checkModelsOff ? { checkModelsOff: more.checkModelsOff } : {})}
               {...(more.modelCheck ? { modelCheck: more.modelCheck } : {})}
               useOn={useOn}
               {...(!useOn.off && useQuestions.has(question)
@@ -398,7 +407,7 @@ export function AccountGroup({
                       actions.saveBudget?.(account, budget) ?? Promise.resolve(),
                   }
                 : {})}
-              off={off}
+              off={more.keepGoingOff ? { ...off, keepGoing: more.keepGoingOff } : off}
               {...(place ? { place: place.who } : {})}
             />
             {refusal?.accountId === account.id ||
@@ -550,7 +559,7 @@ function useLanding({
     if (landed && !marked && phase !== "kept") setLanded(null);
   }, [landed, marked, phase]);
 
-  // Into view and focus once it lands, and again on the step's first control
+  // Into view and focus once it lands, and again on its step's first control
   // whenever focus falls to nowhere or still rests where the landing put it
   // while it is marked: the started sign-in turns the pressed button pending,
   // focus falls back inside the row, and its step shows a round trip later.
@@ -559,6 +568,10 @@ function useLanding({
     const element = ref.current;
     if (!landed || !marked || !element) return;
     const provider = landed.provider?.id;
+    // The foot holds every new account's open sign-in, so a landing there
+    // takes only its own provider's step: another step left open would
+    // otherwise take the keys meant for this one. A row holds only its own.
+    const step = provider ? `[data-sign-in-step="${CSS.escape(provider)}"]` : ".fm-sign-in-step";
     let placed: Element | null = null;
     const place = (force = false) => {
       const now = document.activeElement;
@@ -569,7 +582,7 @@ function useLanding({
       if (now && element.contains(now) && !ours) return;
       if (!force && now && now !== document.body && !element.contains(now)) return;
       const action = [
-        ".fm-sign-in-step :is(button, input, textarea, select):not([disabled])",
+        `${step} :is(button, input, textarea, select):not([disabled])`,
         "[data-arrival-wait] button",
         ...(provider ? [`[data-connect-provider="${CSS.escape(provider)}"]`] : []),
         ".fm-subs-flow button:not([disabled])",

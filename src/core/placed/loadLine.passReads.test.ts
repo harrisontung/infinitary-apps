@@ -11,6 +11,9 @@ import { type ProcessReading, processesFromPs } from "./processResources";
 // times, never once per held claim or per run. Each read is a task-record read
 // on the home, and reading once per held claim held the core's main thread for
 // tens of milliseconds a pass (INF-16226's alpha.241 stalls).
+// INF-17248: the list of tasks moving off the computer is read once a pass, not
+// once per waiting task, which held the thread for up to 618 ms on alpha.255
+// when every held claim asked again together.
 
 /** The Mac mini's line on 2026-12-22: 139 waiting runs of 85 tasks, by how many runs each task had waiting. */
 const TASKS_BY_RUNS = [
@@ -64,14 +67,12 @@ ${pid}  ${pid - 1}  ${pid} 0:00.03  ${residentKib} ${STARTED}
 type Reads = {
   priority: Map<string, number>;
   overridden: Map<string, number>;
-  moving: Map<string, number>;
 };
 const count = (reads: Map<string, number>, taskId: string) =>
   reads.set(taskId, (reads.get(taskId) ?? 0) + 1);
 const most = (reads: Reads) => ({
   priority: Math.max(0, ...reads.priority.values()),
   overridden: Math.max(0, ...reads.overridden.values()),
-  moving: Math.max(0, ...reads.moving.values()),
 });
 
 /**
@@ -80,7 +81,8 @@ const most = (reads: Reads) => ({
  */
 async function blockedLine() {
   const folder = scratchDir("pass-reads-line-");
-  const reads: Reads = { priority: new Map(), overridden: new Map(), moving: new Map() };
+  const reads: Reads = { priority: new Map(), overridden: new Map() };
+  const moving = { lists: 0 };
   const holds: object[] = [];
   let ps = "";
   let pid = 30_002;
@@ -131,9 +133,11 @@ async function blockedLine() {
       count(reads.overridden, taskId);
       return false;
     },
-    moving: (taskId) => {
-      count(reads.moving, taskId);
-      return false;
+    // A moving task with no run here: the line must look for it among every waiting run, and none
+    // leaves. With no task moving the line looks at no run, and a read per run would go unseen.
+    moving: () => {
+      moving.lists++;
+      return new Set(["task-moving-elsewhere"]);
     },
   });
   const wrappers = new AbortController();
@@ -153,8 +157,9 @@ async function blockedLine() {
   for (let turn = 0; turn < 10; turn++) await new Promise((resolve) => setImmediate(resolve));
   const clear = () => {
     for (const each of Object.values(reads)) each.clear();
+    moving.lists = 0;
   };
-  return { line, rows, reads, answered, clear, nextPid: pid };
+  return { line, rows, reads, moving, answered, clear, nextPid: pid };
 }
 
 it("reads each task's facts at most twice in a sampler reading, with 139 claims held", async () => {
@@ -170,8 +175,9 @@ it("reads each task's facts at most twice in a sampler reading, with 139 claims 
   expect(f.answered.size).toBe(0);
   expect(f.reads.priority.size).toBe(85);
   // The priority: once for the admission's order and once for the snapshot every held claim reads.
-  // The override and the move: once for the admission.
-  expect(most(f.reads)).toEqual({ priority: 2, overridden: 1, moving: 1 });
+  // The override: once for the admission, as the whole list of moving tasks is.
+  expect(most(f.reads)).toEqual({ priority: 2, overridden: 1 });
+  expect(f.moving.lists).toBe(1);
 });
 
 it("reads each task's facts at most four times when a new run joins a line of 142 runs", async () => {
@@ -192,6 +198,7 @@ it("reads each task's facts at most four times when a new run joins a line of 14
   expect({
     priority: others(f.reads.priority),
     overridden: others(f.reads.overridden),
-    moving: others(f.reads.moving),
-  }).toEqual({ priority: 4, overridden: 1, moving: 1 });
+  }).toEqual({ priority: 4, overridden: 1 });
+  // The moving list: before and after the process table's read, and once for the admission.
+  expect(f.moving.lists).toBe(3);
 });

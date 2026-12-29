@@ -22,6 +22,7 @@ import com.getinfinitary.kit.PhoneMessages
 import com.getinfinitary.kit.PhoneSentFile
 import com.getinfinitary.kit.PhoneSentPictures
 import com.getinfinitary.kit.PhoneSession
+import com.getinfinitary.kit.PhoneWords
 import com.getinfinitary.kit.get
 import com.getinfinitary.kit.list
 import com.getinfinitary.kit.numeric
@@ -64,7 +65,7 @@ internal fun PastCarried(session: PhoneSession, card: PhoneCard) {
         verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2),
     ) {
         if (words != null || carried != JsonNull) {
-            Text(words?.let { "${PhoneCardWords.sentWithChoice} $it" } ?: PhoneCardWords.sentWithChoice,
+            Text(words?.let { "${PhoneCardWords.sentWithChoice} ${PhoneWords.apart(it)}" } ?: PhoneCardWords.sentWithChoice,
                 style = PhoneFonts.caption, color = palette.secondary, modifier = Modifier.testTag("past-sent-words"))
         }
         val notes = carried["notes"].list
@@ -91,7 +92,7 @@ private fun PastNote(note: JsonElement) {
         Box(Modifier.width(2.dp).fillMaxHeight().background(palette.lineStrong))
         Column(Modifier.padding(start = PhoneTheme.space3), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(PhoneCardWords.noteLabel(note["kind"].text.orEmpty(), note["excerpt"].text.orEmpty()), style = PhoneFonts.caption, color = palette.secondary)
-            Text(note["comment"].text?.takeIf { it.isNotEmpty() } ?: PhoneCardWords.emptyNote, style = PhoneFonts.caption, color = palette.text)
+            Text(note["comment"].text?.takeIf { it.isNotEmpty() } ?: PhoneCardWords.emptyNote, style = PhoneFonts.caption.ownDirectionFromLeading(), color = palette.text)
         }
     }
 }

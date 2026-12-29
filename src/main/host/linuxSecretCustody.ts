@@ -74,7 +74,8 @@ export type LibsecretApi = {
     password: Buffer,
     create: boolean,
   ): Promise<KeyringPasswordAnswer>;
-  /** Deletes every item of the slot; only a reset asks it (docs/reset.md). */
+  confirmRoot?(store: string, password: Buffer): Promise<KeyringPasswordAnswer>;
+  /** Reset removes every slot; a move to the TPM retires the old head. */
   remove(store: string, slot: CustodySlot): Promise<"removed" | "absent" | LibsecretAnswer>;
   /**
    * Deletes the key Chromium keeps for the app's saved window data, found by
@@ -116,6 +117,7 @@ export type LibsecretService = {
     password: Buffer,
   ): Promise<boolean>;
   unlock(paths: string[]): Promise<void>;
+  lock?(collection: string): Promise<void>;
   /**
    * Whether one connection owns both the Secret Service's name and GNOME
    * Keyring's own: the bus's facts, never a reply's words. False where
@@ -152,9 +154,16 @@ export type LinuxSecretCustody = SecretCustody & {
 const LABEL: Record<CustodySlot, string> = {
   root: "Infinitary Secrets root key",
   "authority-head": "Infinitary Secrets rules check",
+  // i18n-exempt: an item's name in the person's keyring, kept beside its English siblings' names
+  "task-uses-head": "Infinitary Secrets task access check",
   "post-quantum": "Infinitary Standby Secrets post-quantum lock",
   "forge-sign-ins": "Infinitary sign-ins where projects live",
 };
+/**
+ * What Unlock and setup wait on. `task-uses-head` is left out: it is missing
+ * until the first task allowance, and a missing item here asks for the default
+ * keyring. Where it alone reads locked, a kept allowance asks again.
+ */
 const SLOTS: readonly CustodySlot[] = ["root", "authority-head"];
 
 export function createLinuxSecretCustody(
@@ -200,8 +209,9 @@ export function createLinuxSecretCustody(
       }
     },
     async setup() {
+      if (!api) return "no-store";
       try {
-        return await api?.setup();
+        return await api.setup();
       } catch {
         return undefined;
       }
@@ -213,6 +223,9 @@ export function createLinuxSecretCustody(
         } catch {
           return false;
         }
+      },
+      async confirmRoot(password) {
+        return (await api?.confirmRoot?.(options.store, password)) ?? "unavailable";
       },
       async open(password, create) {
         try {
@@ -406,6 +419,37 @@ export function libsecretFromService(service: LibsecretService): LibsecretApi {
           return false;
         }
       }),
+    confirmRoot: (store, password) =>
+      run(async (): Promise<KeyringPasswordAnswer> => {
+        try {
+          if (!password.length || !(await service.gnomeKeyring())) return "unavailable";
+          const before = await service.search(store, "root");
+          const items = [...before.locked, ...before.unlocked];
+          if (items.length !== 1) return "changed";
+          const item = items[0] as string;
+          const collection = item.slice(0, item.lastIndexOf("/"));
+          // GNOME's UnlockWithMasterPassword accepts any bytes if already open.
+          // Only the explicit recovery action authorizes relocking this collection.
+          if (before.unlocked.length) await service.lock?.(collection);
+          const locked = await service.search(store, "root");
+          if (locked.unlocked.length || locked.locked.length !== 1 || locked.locked[0] !== item)
+            return "changed";
+          try {
+            await service.unlockWithPassword(collection, password);
+          } catch {
+            return "still-locked";
+          }
+          const after = await service.search(store, "root");
+          return after.unlocked.length === 1 &&
+            after.unlocked[0] === item &&
+            !after.locked.length &&
+            (await service.gnomeKeyring())
+            ? "unlocked"
+            : "changed";
+        } catch {
+          return "unavailable";
+        }
+      }),
     openWithPassword: (store, password, create) =>
       run(async (): Promise<KeyringPasswordAnswer> => {
         try {
@@ -548,13 +592,9 @@ function bindLibsecret(): LibsecretService {
     "void *",
     outPointer,
   ]);
-  const unlock = secret.func("secret_service_unlock_dbus_paths_sync", "int", [
-    "void *",
-    "const char **",
-    "void *",
-    outPointer,
-    outPointer,
-  ]);
+  const lockArguments = ["void *", "const char **", "void *", outPointer, outPointer];
+  const lock = secret.func("secret_service_lock_dbus_paths_sync", "int", lockArguments);
+  const unlock = secret.func("secret_service_unlock_dbus_paths_sync", "int", lockArguments);
   const schemaNew = secret.func("secret_schema_new", "void *", ["const char *", "int", "..."]);
   const attributesBuild = secret.func("secret_attributes_build", "void *", ["void *", "..."]);
   const valueNew = secret.func("secret_value_new", "void *", ["void *", "long", "const char *"]);
@@ -1253,6 +1293,17 @@ function bindLibsecret(): LibsecretService {
         );
         variantUnref(dismissed);
         return false;
+      }),
+    lock: (collection) =>
+      withService(async (service) => {
+        const locked: [unknown] = [null];
+        const error: [unknown] = [null];
+        try {
+          await secretNativeCall(lock, service, [collection, null], null, locked, error);
+          checked(error[0]);
+        } finally {
+          if (!isNull(locked[0])) strvFree(locked[0]);
+        }
       }),
     unlock: (paths) =>
       withService(async (service) => {

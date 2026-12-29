@@ -95,7 +95,8 @@ public final class EmulatorLoopbackBridge {
     /**
      * Joins one phone connection to the upstream port. A dial the computer refuses closes the phone's side, as adbd's
      * reverse did. Each side's end of stream ends the other side's sending only, so a request whose sender finished
-     * still gets its answer; a broken side closes both.
+     * still gets its answer; a broken side closes both. A refused dial and the side that broke first each print a line,
+     * which the runner keeps as {@code bridge.log}: the journey sees only an answer that never came.
      */
     private void join(Socket phone, int upstreamPort) {
         Socket computer = new Socket();
@@ -104,12 +105,13 @@ public final class EmulatorLoopbackBridge {
             computer.setTcpNoDelay(true);
             computer.connect(new InetSocketAddress(upstreamHost, upstreamPort), DIAL_MS);
         } catch (IOException refused) {
+            say("The dial to " + upstreamPort + " failed: " + refused);
             closeQuietly(phone);
             closeQuietly(computer);
             return;
         }
-        Thread up = start("bridge-up-" + upstreamPort, () -> pump(phone, computer));
-        pump(computer, phone);
+        Thread up = start("bridge-up-" + upstreamPort, () -> pump(phone, computer, "phone to " + upstreamPort));
+        pump(computer, phone, upstreamPort + " to phone");
         try {
             up.join();
         } catch (InterruptedException interrupted) {
@@ -119,8 +121,9 @@ public final class EmulatorLoopbackBridge {
         closeQuietly(computer);
     }
 
-    private static void pump(Socket from, Socket to) {
+    private static void pump(Socket from, Socket to, String way) {
         byte[] buffer = new byte[64 * 1024];
+        long carried = 0;
         try {
             InputStream in = from.getInputStream();
             OutputStream out = to.getOutputStream();
@@ -128,9 +131,12 @@ public final class EmulatorLoopbackBridge {
             while ((read = in.read(buffer)) >= 0) {
                 out.write(buffer, 0, read);
                 out.flush();
+                carried += read;
             }
             to.shutdownOutput();
         } catch (IOException broken) {
+            // The other way's break closed both sockets, and it said so.
+            if (!from.isClosed() && !to.isClosed()) say("The connection " + way + " broke after " + carried + " bytes: " + broken);
             closeQuietly(from);
             closeQuietly(to);
         }
@@ -198,6 +204,10 @@ public final class EmulatorLoopbackBridge {
     public synchronized void close() {
         closed = true;
         for (ServerSocket server : listeners) closeQuietly(server);
+    }
+
+    private static void say(String line) {
+        System.out.println(System.currentTimeMillis() + " " + line);
     }
 
     private static Thread start(String name, Runnable work) {

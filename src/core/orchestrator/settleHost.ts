@@ -1,4 +1,5 @@
 import type { AfterMergeShown } from "@shared/afterMerge";
+import type { CardPlace } from "@shared/cardPlace";
 import { type Card, type CardThread, mergeEffectOf } from "@shared/cards";
 import type { FmEvent } from "@shared/events";
 import type { FolderNoticed, FolderRefreshRefusal } from "@shared/folderRefresh";
@@ -20,6 +21,9 @@ import type { WorkspaceService } from "../workspace/workspaceService";
 import type { AskEnding } from "./askEnding";
 import type { CardService } from "./cardService";
 import type { MergeBoundary, MergeGuard, PrOutcome } from "./changeMerge";
+import type { EndedCards } from "./endedCards";
+import type { CardStillAsking } from "./keepsOpen";
+import type { AskingCards } from "./lostQuestions";
 import type { MergedStory } from "./mergedStory";
 import type { MergeActor } from "./settleRefusals";
 import type { GuidanceUnfit, TypedWake } from "./wakes";
@@ -59,7 +63,11 @@ export type SettleOutcome = Omit<PrOutcome, "signIn"> & {
  */
 export type SettleCards = {
   get(id: string): Card | undefined;
+  /** Where a card stands for the captain (`CardService.place`); absent reads every card as theirs. */
+  place?(id: string): CardPlace | undefined;
   values(): IterableIterator<Card>;
+  /** Where a task's unanswered questions wait (`openQuestionsOf`). */
+  asking: AskingCards;
   snapshot(): Card[];
   put(next: Card): void;
   reviseBody(id: string, body: string): void;
@@ -82,6 +90,8 @@ export type SettleCards = {
   openMergeAction(taskId: string, scope?: { review?: string }): OpenMergeAction | undefined;
   releaseNotes(taskId: string): void;
   retireTaskCards(taskId: string, reason: string, options?: { keepNotes?: boolean }): void;
+  /** The questions closes left marked ended, one of which may stand in for a closing note (`standsForClose`). */
+  readonly ended: Pick<EndedCards, "values" | "standIn">;
   releaseMerged(taskIds: readonly string[]): void;
   drawsMergedLine(card: Card): boolean;
   scheduleBroadcast(): void;
@@ -205,6 +215,11 @@ export type SettleServiceHost = {
    * the freeze recorder (`PassSteps.run`); absent, the part only runs.
    */
   step?: <T>(name: string, run: () => T) => T;
+  /**
+   * Settles on an event-loop turn of its own (`src/core/ownTurns.ts`), for a
+   * close's sweep; absent, the sweep runs on the close's own turn.
+   */
+  ownTurn?: () => Promise<void>;
   localRepair?: (
     taskId: string,
     clash: import("../workspace/localLand").LocalConflict,
@@ -237,6 +252,11 @@ export type SettleServiceHost = {
     result: SettleOutcome,
     change?: string,
   ) => void;
+  /**
+   * Done on a saved answer whose task another card keeps open (outside
+   * #1940): its crewmate hears it with the card that still asks.
+   */
+  answerDoneHeld?: (card: Card, stillAsks: CardStillAsking) => void;
   /**
    * A kept merge stopped on something only a new version clears (a conflict,
    * a moved version, a removal from the host's merge queue): the task's own
@@ -297,8 +317,14 @@ export type SettleServiceHost = {
   taskDelivery(taskId: string): RepoDelivery | undefined;
   taskAutonomy(taskId: string): boolean;
   mergeDecision?: import("./mergeDirections").MergeDirections["current"];
+  /** The read ahead every reading of all the kept approvals waits for, while it is out. */
+  approvalsRead?: import("./mergeDirections").MergeDirections["approvalsRead"];
+  /** The first read of a direction that a merge the app makes by itself waits for. */
+  directionsHeard?: import("./mergeDirections").MergeDirections["heard"];
   /** Asks the merge question again for a direction-issued approval whose facts changed. */
   recheckMergeDecision?: import("./mergeDirections").MergeDirections["recheck"];
+  /** Asks it again for a setting-issued approval whose answer an earlier version of the question gave. */
+  askMergeAgain?: import("./mergeDirections").MergeDirections["askAgain"];
   resolveTaskRef(ref: string, param: string): TaskRecord;
   notifyOp(wake: TypedWake, origin: ServedWakeOrigin, ref?: string): void;
   pokeInbox(): void;

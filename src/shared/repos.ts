@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { batchRecordSchema } from "./batches";
+import { batchAsksSchema, batchRecordSchema } from "./batches";
 import { contributionDestinationSchema, contributionRouteSchema } from "./contributions";
 import { contributorDisclosureSchema } from "./contributorDisclosure";
 import { costLimitSchema } from "./costLimit";
@@ -11,6 +11,7 @@ import { englishOf, type Said, type SaidPart, said } from "./i18n/said";
 import { placementRequirementsSchema } from "./placement";
 import { repoFileSettingsSchema } from "./projectFiles";
 import { rigorSchema } from "./rigor";
+import { runsInSchema } from "./runsIn";
 import { goesIntoOwnBranch, type WorkingBranchProject, workingBranchSchema } from "./workingBranch";
 
 /**
@@ -43,6 +44,9 @@ export const projectKeyChoiceSchema = z.string().trim().min(1).max(16);
  */
 export const projectJoinSchema = z.string().trim().min(1).max(16);
 
+/** A computer that runs work, by its device id, that a folder is added from (`folder-bundle`). */
+export const folderComputerSchema = z.string().trim().min(1).max(64);
+
 export const repoSetupSpecSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("clone"),
@@ -73,6 +77,13 @@ export const repoSetupSpecSchema = z.discriminatedUnion("kind", [
     project: projectJoinSchema.optional(),
     /** The account the person chose under Account, used only when several could serve the project. */
     accountChoice: z.string().min(1).max(100).optional(),
+    /**
+     * The device id of the computer that runs work the folder is on: the
+     * home copies it into the projects folder and the folder there stays as
+     * it is (docs/fleet.md, "A folder on another computer"). Absent, the
+     * folder is on the home and is added where it is.
+     */
+    computer: folderComputerSchema.optional(),
   }),
 ]);
 export type RepoSetupSpec = z.infer<typeof repoSetupSpecSchema>;
@@ -355,6 +366,18 @@ export const repoPolicyPatchSchema = z
      * a repository's own settings file never does (`PROJECT_FILE_GRANTS`).
      */
     decisionCards: decisionCardsSchema.optional(),
+    /**
+     * Settings → Projects' Show a note when work merges on its own
+     * (docs/card-authoring.md, "Merge notes turned off"): false shows no
+     * note for a merge here that no click of the person's made.
+     */
+    mergeNotes: z.boolean().optional(),
+    /**
+     * Settings → Projects' Runs in (docs/worker-environments.md, "In the
+     * app"): what the crew's commands run in for work that starts from now
+     * on. Null is a working copy, a choice of its own and never "unchanged".
+     */
+    runsIn: runsInSchema.optional(),
     rigor: rigorSchema.nullable().optional(),
     costLimit: costLimitSchema.nullable().optional(),
     scope: z.string().nullable().optional(),
@@ -407,7 +430,7 @@ export const repoPolicyPatchSchema = z
   .refine((patch) => Object.values(patch).some((value) => value !== undefined), {
     // i18n-exempt: a tool answer served to the first mate
     message:
-      "pass delivery, autonomy, decisionCards, rigor, costLimit, scope, name, path, origin, requireChecks, batchGap, contributorDisclosure, reviewGate, workingBranch, forgeAccount, or several",
+      "pass delivery, autonomy, decisionCards, mergeNotes, runsIn, rigor, costLimit, scope, name, path, origin, requireChecks, batchGap, contributorDisclosure, reviewGate, workingBranch, forgeAccount, or several",
   });
 export type RepoPolicyPatch = z.infer<typeof repoPolicyPatchSchema>;
 
@@ -525,6 +548,19 @@ export const repoViewSchema = z.object({
    */
   decisionCards: decisionCardsSchema.optional(),
   /**
+   * Whether work that merges here with no click of the person's leaves a
+   * note. A home with the setting always sends it; its absence means an
+   * older home, which always leaves one and gets no row.
+   */
+  mergeNotes: z.boolean().optional(),
+  /**
+   * What its crew's commands run in, as saved: null for a working copy, or a
+   * container runtime's name, which a newer build may have added. A home with
+   * the setting always sends it; its absence means an older home, which has
+   * working copies alone and gets no Runs in row.
+   */
+  runsIn: z.string().nullable().optional(),
+  /**
    * The repository's standing delivery rigor (delivery rigor phase 3), set
    * by talking or Settings → Projects; null = the host derives it per task
    * from the posture and the intelligence tier (`rigorFor` in `./rigor.ts`).
@@ -544,6 +580,11 @@ export const repoViewSchema = z.object({
    * while there is either (docs/forge.md, "Batches of your own").
    */
   batch: batchRecordSchema.optional(),
+  /**
+   * Batch controls saved until a turn at the project's batches carries them out, and the last
+   * start that failed (docs/forge.md, "Batch controls").
+   */
+  batchAsks: batchAsksSchema.optional(),
   /**
    * The record that the project runs no pull request checks, while it has
    * one; absent, its changes' checks hold their merge (docs/forge.md, "A
@@ -599,13 +640,12 @@ export function ownsBatches(delivery: RepoDelivery, repo: Pick<RepoView, "host">
 
 /**
  * Why a project's tasks can run only on this Mac, or null when its Runs on
- * may name another computer: the personal workspace builds in place here,
- * and a project with no origin has nowhere another computer could clone it
- * from (docs/helper.md, "Its working copies").
+ * may name another computer: the personal workspace builds in place here.
+ * A project with no origin runs elsewhere too, its history sent there from
+ * this Mac (docs/helper.md, "Its working copies").
  */
-export function runsHereOnly(repo: Pick<RepoView, "kind" | "origin">): string | null {
+export function runsHereOnly(repo: Pick<RepoView, "kind">): string | null {
   if (repo.kind === "personal") return `The personal workspace stays on ${HERE.this}.`;
-  if (!repo.origin) return `Kept on ${HERE.this} only, so its tasks run there.`;
   return null;
 }
 
@@ -669,6 +709,8 @@ export const repoSetupResultSchema = z.object({
    * project back").
    */
   leftFolder: z.string().optional(),
+  /** The computer and folder a folder on another computer was copied from; the copy is `repo.path`. */
+  copiedFrom: z.object({ computer: z.string(), folder: z.string() }).optional(),
 });
 export type RepoSetupResult = z.infer<typeof repoSetupResultSchema>;
 
@@ -700,6 +742,20 @@ export type RepoSetupCheck =
       project?: { key: string; name: string };
       /** The folder a removed project left, which the setup links where it is. */
       leftFolder?: string;
+      /**
+       * The computer that runs work the folder is on, by name, and the folder
+       * as it resolved it there: the setup copies it into the projects folder.
+       */
+      from?: {
+        computer: string;
+        folder: string;
+        git: boolean;
+        /**
+         * The folder's origin when it is a folder on that computer: the copy
+         * keeps it under this name instead, never as its origin (`remotesForCopy`).
+         */
+        folderOrigin?: { name: string; url: string };
+      };
     };
 
 /**

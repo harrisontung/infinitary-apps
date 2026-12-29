@@ -342,7 +342,10 @@ export function renderSurfacesSection(
             ? // i18n-exempt: served to the agent in its surfaces section, not shown to a person
               ` (from the runbook ${by})`
             : owner === "added"
-              ? ` (added, by ${by})`
+              ? // A folder's panel may name no maker (docs/personal-panels.md, "Shipping it").
+                by === undefined
+                ? " (added)"
+                : ` (added, by ${by})`
               : "";
       const extension =
         surface.kind === "personal"
@@ -377,8 +380,8 @@ export function createPersonalizeTool(delegate: PersonalizeDelegate) {
       "Remove a surface, only on the captain's own turn, with evidence of their words. remove hides an app panel and forgets its records, removes a personal panel from the workspace in one commit, or takes an added panel away. Saved data stays if another panel shares it. Name a surface by id from your-surfaces.",
     parameters: Type.Object({
       action: stringEnum(["remove"]),
-      evidence: Type.String({ description: "The captain's words that asked for this" }),
-      surface: Type.Optional(Type.String({ description: "A surface id from your-surfaces" })),
+      evidence: Type.String(),
+      surface: Type.Optional(Type.String()),
     }),
     run: async (params) => ({ text: await run(delegate, params as Params) }),
   });

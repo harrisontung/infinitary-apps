@@ -1,21 +1,4 @@
 ---
-source:
-  start:
-    "63f61c5cb7a186c3"
-  "#1-say-what-you-want":
-    "b50c11d9c34edf40"
-  "#2-your-first-mate-takes-it":
-    "d40fcd89239331ef"
-  "#3-a-crewmate-does-the-work":
-    "4659684f3091eabb"
-  "#4-the-merge-card":
-    "e2cebaa298c2fa5b"
-  "#5-merge-it":
-    "a002dae10d49ad94"
-  "#6-after-the-merge":
-    "77229c584df7e6f0"
-  "#merging-without-asking":
-    "9370703c65490bd4"
 title: 最初のタスク
 description: 頼みたいことを入力してから変更をマージするまで、1 つのタスクの流れをたどります。
 ---

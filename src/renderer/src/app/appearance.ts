@@ -69,6 +69,11 @@ export type AppearanceSlice = {
   /** Whether a wide window shows the views side by side as columns (docs/renderer.md, "Side-by-side views"). */
   sideBySideViews: boolean;
   /**
+   * Whether the window draws emails, network addresses and keys in the open,
+   * rather than hidden until pressed (docs/private-details.md).
+   */
+  privateDetailsShown: boolean;
+  /**
    * Whether the ambient music plays, and how loud, 0-100 (docs/ambient-music.md):
    * one on/off for the sound button, its key and Settings' switch.
    */
@@ -108,6 +113,12 @@ export type AppearanceSlice = {
   appearanceError: { choice: AppearanceChoice; message: string } | null;
   /** The core's saved look, pushed or read: the one way it reaches the window. */
   applyAppearance: (appearance: Appearance) => void;
+  /**
+   * The phone layout has no list: its pager opens the titles
+   * (docs/browser-door.md, "On a phone's screen"). While on, the stage takes
+   * the stack and the saved view stays as it is.
+   */
+  setStackOnly: (on: boolean) => void;
   /** Reads the saved look again, as each Settings view that shows it opens. */
   refreshAppearance: () => void;
   setTheme: (theme: Theme) => void;
@@ -116,6 +127,7 @@ export type AppearanceSlice = {
   setCrewGrouping: (grouping: CrewGrouping) => void;
   setCardView: (view: CardView) => void;
   setSideBySideViews: (on: boolean) => void;
+  setPrivateDetailsShown: (shown: boolean) => void;
   setAmbientMusic: (on: boolean) => void;
   setAmbientPlaysWhenAway: (plays: boolean) => void;
   setAmbientVolume: (volume: number) => void;
@@ -129,7 +141,7 @@ export type AppearanceSlice = {
 };
 
 /** The window's state for a saved look. Idempotent, so an echo of its own write is a no-op. */
-function lookOf(s: ShellState, appearance: Appearance): Partial<ShellState> {
+function lookOf(s: ShellState, appearance: Appearance, stackOnly: boolean): Partial<ShellState> {
   const overlay = isCardOverlayPage();
   const look = {
     theme: appearance.theme,
@@ -145,8 +157,9 @@ function lookOf(s: ShellState, appearance: Appearance): Partial<ShellState> {
     // The card overlay always shows the stack, one card alone, whatever view
     // the window keeps (docs/card-overlay.md). A save starts from the look on
     // disk, never from these, so the overlay leaves the window's look as it is.
-    cardView: overlay ? "stack" : (appearance.cardView ?? "stack"),
+    cardView: overlay || stackOnly ? "stack" : (appearance.cardView ?? "stack"),
     sideBySideViews: overlay ? false : (appearance.sideBySideViews ?? true),
+    privateDetailsShown: appearance.privateDetailsShown ?? false,
     ambientMusic: appearance.ambientMusic ?? false,
     ambientPlaysWhenAway: appearance.ambientPlaysWhenAway ?? false,
     ambientVolume: appearance.ambientVolume ?? DEFAULT_AMBIENT_VOLUME,
@@ -202,6 +215,7 @@ function switchCardView(s: ShellState, cardView: CardView): Partial<ShellState> 
 
 export function appearanceSlice(set: ShellSet, get: ShellGet): AppearanceSlice {
   let lookLoaded = false;
+  let stackOnly = false;
   /** The choice whose write is running, so a refusal is told beside its own control. */
   let appearanceChoice: AppearanceChoice | null = null;
 
@@ -219,7 +233,7 @@ export function appearanceSlice(set: ShellSet, get: ShellGet): AppearanceSlice {
       const appearanceError =
         state.error && appearanceChoice ? { choice: appearanceChoice, message: state.error } : null;
       const change: Partial<ShellState> = {
-        ...(!state.saving && state.value ? lookOf(s, state.value) : {}),
+        ...(!state.saving && state.value ? lookOf(s, state.value, stackOnly) : {}),
         ...(appearanceError?.choice !== s.appearanceError?.choice ||
         appearanceError?.message !== s.appearanceError?.message
           ? { appearanceError }
@@ -272,6 +286,7 @@ export function appearanceSlice(set: ShellSet, get: ShellGet): AppearanceSlice {
         crewGrouping: s.crewGrouping,
         cardView: s.cardView,
         sideBySideViews: s.sideBySideViews,
+        ...(s.privateDetailsShown ? { privateDetailsShown: true } : {}),
         ambientMusic: s.ambientMusic,
         ambientPlaysWhenAway: s.ambientPlaysWhenAway,
         ambientVolume: s.ambientVolume,
@@ -302,6 +317,7 @@ export function appearanceSlice(set: ShellSet, get: ShellGet): AppearanceSlice {
     crewGrouping: "computer",
     cardView: "stack",
     sideBySideViews: true,
+    privateDetailsShown: false,
     ambientMusic: false,
     ambientPlaysWhenAway: false,
     ambientVolume: DEFAULT_AMBIENT_VOLUME,
@@ -314,6 +330,11 @@ export function appearanceSlice(set: ShellSet, get: ShellGet): AppearanceSlice {
     fonts: NO_FONTS,
     appearanceError: null,
     applyAppearance: (appearance) => appearanceSave.apply(appearance),
+    setStackOnly: (on) => {
+      if (on === stackOnly) return;
+      stackOnly = on;
+      if (appearanceSave.state.value) appearanceSave.apply(appearanceSave.state.value);
+    },
     refreshAppearance: () => {
       void appearanceSave.refresh();
     },
@@ -380,6 +401,10 @@ export function appearanceSlice(set: ShellSet, get: ShellGet): AppearanceSlice {
     setSideBySideViews: (sideBySideViews) => {
       set({ sideBySideViews });
       saveAppearance("sideBySideViews", { sideBySideViews });
+    },
+    setPrivateDetailsShown: (privateDetailsShown) => {
+      set({ privateDetailsShown });
+      saveAppearance("privateDetailsShown", { privateDetailsShown });
     },
     setAmbientMusic: (ambientMusic) => {
       set({ ambientMusic });

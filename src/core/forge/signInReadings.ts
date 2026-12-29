@@ -1,4 +1,4 @@
-import type { ForgeServerView } from "@shared/forges";
+import type { CommitIdentity, ForgeServerView } from "@shared/forges";
 import type { ForgeSignInRecord } from "./signInStore";
 import type { ForgeIssued, ForgeSignInProvider, ForgeWhoAmI } from "./signIns";
 import type { KeptSignIn } from "./signInValues";
@@ -94,4 +94,26 @@ export function renewalNote(renewal: Renewal | undefined): string {
   if (renewal.outcome === "refused") return `, the renewal was refused (${renewal.reason})`;
   // i18n-exempt: a line of the sign-in health log, read by no person
   return `, the renewal could not be asked (${renewal.reason})`;
+}
+
+/**
+ * A record as an answered health read leaves it: a sign-in an earlier
+ * version made learns its account's permanent number and private address
+ * (`accountAddress.ts`; none on Bitbucket), and a renamed account its new
+ * address, which `readdressed` says changed.
+ */
+export function reread(
+  record: ForgeSignInRecord,
+  reading: { user?: string; address?: CommitIdentity },
+): { record: ForgeSignInRecord; readdressed: boolean } {
+  const { address: was, ...rest } = record;
+  const address = reading.address;
+  return {
+    record: {
+      ...rest,
+      ...(reading.user ? { user: reading.user } : {}),
+      ...(address ? { address } : {}),
+    },
+    readdressed: address?.name !== was?.name || address?.email !== was?.email,
+  };
 }

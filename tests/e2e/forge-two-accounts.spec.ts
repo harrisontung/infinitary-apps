@@ -1,11 +1,9 @@
-import { execFileSync } from "node:child_process";
-import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { accountWaitTarget } from "../../src/shared/forgeAccounts";
 import { forgeSignInCardId } from "../../src/shared/forges";
 import * as m from "../../src/shared/i18n/messages.generated";
 import { INTEGRATIONS_WORDS } from "../../src/shared/integrations";
-import { cleanGitEnv, type GitHttpHost, startGitHttpHost } from "../helpers/gitHttpHost";
+import { type GitHttpHost, startGitHttpHost } from "../helpers/gitHttpHost";
 import { scratchDir } from "../helpers/scratchDirs";
 import {
   arrangeSignin,
@@ -16,12 +14,13 @@ import {
   send,
   signInStates,
 } from "./forgeSigninFixtures";
+import { gitToken, hostedRepository } from "./forgeStandIns";
 import { GITHUB_STUB_KEY, type GitHubStub, STUB_LOGIN, STUB_USER_ID } from "./githubStub";
 import type { LaunchedApp } from "./launch";
 import { SPAWN_PROMPT_MARKER } from "./mockProvider";
 import { holdCpuBusy, homeReading, replayedCpu } from "./placementCpu";
 import { replayedMemory, replayMemoryWithRoom } from "./placementMemory";
-import { projectSettings } from "./projects";
+import { openAddProject, projectSettings } from "./projects";
 import { shownCard } from "./stack";
 
 /**
@@ -78,34 +77,6 @@ test.afterEach(async () => {
   gitHost = undefined;
 });
 
-/** A bare repository with one commit on main, at `<root>/<fullName>.git`, as the git host serves it. */
-function hostedRepository(root: string, fullName: string): void {
-  const seed = join(scratchDir("infinitary-two-accounts-seed-"), "seed");
-  const run = (...args: string[]) => execFileSync("git", args, { env: cleanGitEnv() });
-  run("init", "-q", "--initial-branch=main", seed);
-  run(
-    "-C",
-    seed,
-    "-c",
-    "user.name=Seed",
-    "-c",
-    "user.email=seed@localhost",
-    "commit",
-    "-q",
-    "--allow-empty",
-    "-m",
-    "seed",
-  );
-  run("clone", "-q", "--bare", seed, join(root, `${fullName}.git`));
-}
-
-/** The token a git request carried to the host (Basic `user:token`), or none. */
-function gitToken(authorization: string | undefined): string | undefined {
-  if (!authorization?.startsWith("Basic ")) return undefined;
-  const decoded = Buffer.from(authorization.slice("Basic ".length), "base64").toString("utf8");
-  return decoded.slice(decoded.indexOf(":") + 1);
-}
-
 /**
  * The tokens the git host received for one repository, one per request,
  * refused ones included. A pasted link's address has no `.git`, and git's
@@ -142,7 +113,7 @@ async function repoNamed(page: Page, name: string) {
 
 /** Adds `fullName` from `login`'s list in Add project, and returns the added project. */
 async function addFromAccount(page: Page, login: string, fullName: string, hidden: string) {
-  const add = page.locator("[data-add-project]");
+  const add = await openAddProject(page);
   await add.getByRole("button", { name: "GitHub repo", exact: true }).click();
   // The host holds two accounts, so Add project asks which account's list to show.
   const account = add.locator("[data-add-project-account] select");
@@ -274,6 +245,7 @@ test("two GitHub accounts: each project's requests carry its own account, and a 
     const add = page.locator("[data-add-project]");
     const paste = async (fullName: string) => {
       await page.locator("[data-project-back]").click();
+      await openAddProject(page);
       await add.getByRole("button", { name: "GitHub repo", exact: true }).click();
       const link = add.getByPlaceholder("https://github.com/owner/project");
       await link.fill(`https://github.com/${fullName}`);

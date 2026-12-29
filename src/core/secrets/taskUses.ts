@@ -21,9 +21,10 @@ export type TaskUse = {
 };
 
 /**
- * Volatile task allowances, owned by ProtectedSecrets as ReadAccess owns
+ * The task allowances held now, owned by ProtectedSecrets as ReadAccess owns
  * bounded reads. Each one was granted by a fresh confirmation of the person on
- * this computer; nothing here survives a restart. The task is the app's own
+ * this computer. This answers from memory; its owner saves each change
+ * (`SavedTaskUses`) and starts with the saved ones. The task is the app's own
  * channel's word for who asked, never the request's, and it organizes no
  * other authority: a same-user program holding that task's channel can use it
  * (docs/secrets.md, "Threat model and the accepted boundary").
@@ -35,7 +36,12 @@ export type TaskUse = {
 export class TaskUses {
   private readonly allowances = new Map<string, TaskUse>();
 
-  constructor(private readonly now: () => number) {}
+  constructor(
+    private readonly now: () => number,
+    saved: readonly TaskUse[] = [],
+  ) {
+    for (const kept of saved) this.allowances.set(kept.id, structuredClone(kept));
+  }
 
   grant(facts: Omit<TaskUse, "id" | "since">): string {
     const kept = this.kept(facts.task, facts.computer?.id);

@@ -1,3 +1,5 @@
+import type { MessageName } from "@shared/i18n/messages.generated";
+import type { Said } from "@shared/i18n/said";
 import type { TaskExecution } from "../storage/taskExecutionStore";
 import type { PLACEMENT_FIELDS } from "../storage/taskOwnedShapeStore";
 import type { MovedFolder } from "../workspace/workMove";
@@ -35,14 +37,19 @@ export const MOVE_PATHS = ["computer", "home", "away"] as const satisfies readon
  * the crewmate never reads, such as the home's own bookkeeping, has none.
  */
 export type Outcome =
-  /** The move waits until it is over; the words are what the record's footer says it waits for. */
-  | { readonly waits: string }
+  /** The move waits until it is over; the fact is what the record's footer says it waits for. */
+  | { readonly waits: Said }
   /** The move carries it to the destination; the words say how. */
   | { readonly crosses: string }
   /** The destination makes its own; the words say how. */
   | { readonly madeAgain: string }
   /** It stays on the computer the task left, for the reason given. */
-  | { readonly staysBehind: string; readonly told?: string }
+  | {
+      readonly staysBehind: string;
+      readonly told?: string;
+      /** Told in place of `told` to a task whose commands run in a container. */
+      readonly toldInContainer?: string;
+    }
   /** It ends on the computer the task left; the crewmate is told what ended. */
   | { readonly ends: string; readonly told: string };
 
@@ -70,16 +77,17 @@ export type CrossingRow = {
 } & { readonly [P in MovePath]: Outcome };
 
 /**
- * What a move waits for: a person reads these in the task's record ("Moves to
- * Mac mini once its crewmate's current turn ends"), so they stay counted as
- * words typed in, apart from the map's other words.
+ * What a move waits for, as the task's record says it ("Moves to Mac mini
+ * once its crewmate's current turn ends"). Written out rather than built with
+ * `said`, since `scripts/move-crossing.ts` loads this file in plain Node,
+ * which resolves no `@shared` import.
  */
 const WAITS = {
-  turn: "its crewmate's current turn ends",
-  commands: "the commands it started finish",
-  page: "its browser is closed",
-  modelSwitch: "its switch to another model ends",
-} as const;
+  turn: { m: "crewmateMoveTurnEnds" },
+  commands: { m: "crewmateMoveCommandsFinish" },
+  page: { m: "crewmateMovePageCloses" },
+  modelSwitch: { m: "crewmateMoveModelSwitchEnds" },
+} as const satisfies Record<string, { m: MessageName }>;
 
 // i18n-exempt: the outcomes other than WAITS are the build's and the crewmate's words, never shown to a person
 export const MOVE_CROSSING = {
@@ -138,6 +146,22 @@ export const MOVE_CROSSING = {
     home: { madeAgain: "installed again where it lands before its first turn there" },
     away: { madeAgain: "installed again where it lands before its first turn there" },
   },
+  createdBranches: {
+    store: "Branches the task created through the computer's git endpoint",
+    where: { computerFolders: ["git-endpoint"] },
+    computer: {
+      crosses:
+        "carried in the pack's manifest, so the task may still push to and delete them where it lands",
+    },
+    home: {
+      crosses:
+        "carried in the pack's manifest, so the task may still push to and delete them where it lands",
+    },
+    away: {
+      staysBehind:
+        "nothing on a computer out of reach can be read; where it lands, a push to one of them is refused until the task opens its change from it",
+    },
+  },
   taskFolders: {
     store: "Task folders: evidence, card bodies, source cards, conversations, handed files",
     where: {
@@ -153,7 +177,7 @@ export const MOVE_CROSSING = {
   },
   temp: {
     store: "Temporary folder and other files in the task's folder",
-    where: { taskFolder: ["temp"] },
+    where: { taskFolder: ["temp", "command-output"] },
     computer: {
       ends: "the task's folder there is removed with the old copy; only handed files cross",
       told: "the files in your temporary folder and anything else you wrote in your task's folder outside the folders that moved, removed with the task's folder there",
@@ -166,6 +190,22 @@ export const MOVE_CROSSING = {
     away: {
       staysBehind: "they stay in the task's folder kept there",
       told: "the files in your temporary folder there",
+    },
+  },
+  share: {
+    store: "A panel or runbook drafted to share",
+    where: { taskFolder: ["share"] },
+    computer: {
+      madeAgain:
+        "only the first mate's computer drafts one, so a task leaving another computer holds none there",
+    },
+    home: {
+      staysBehind:
+        "its files, its card and what its click sends stay with the first mate's computer (docs/listing-share.md)",
+      told: "the files of a share you drafted, which stay on the first mate's computer, where its card's click still publishes them, though following or drafting one needs this task there",
+    },
+    away: {
+      madeAgain: "only the first mate's computer drafts one, so a computer out of reach holds none",
     },
   },
   conversation: {
@@ -212,13 +252,32 @@ export const MOVE_CROSSING = {
     store: "The first mate's computer's place in that computer's events",
     where: { taskFolder: ["placed"], held: "PlacedSessions' kept place for the task" },
     computer: {
-      madeAgain: "set aside at the move's commit, so the new conversation counts from its start",
+      madeAgain:
+        "the place kept of the stay the commit ended is set aside at its next read, so the new conversation counts from its start",
     },
     home: {
-      madeAgain: "set aside at the move's commit, so the new conversation counts from its start",
+      madeAgain:
+        "the place kept of the stay the commit ended is set aside at its next read, so the new conversation counts from its start",
     },
     away: {
-      madeAgain: "set aside at the move's commit, so the new conversation counts from its start",
+      madeAgain:
+        "the place kept of the stay the commit ended is set aside at its next read, so the new conversation counts from its start",
+    },
+  },
+  stay: {
+    store: "The task's stay",
+    where: { record: ["stay", "stayOn", "stayState", "stayTaker"] },
+    computer: {
+      madeAgain:
+        "the move takes the stay at its pause and its commit begins the task's next open stay where it lands, or gives the same one back open when the work did not cross; an order, event or report of the stay that ended is refused or dropped",
+    },
+    home: {
+      madeAgain:
+        "the move takes the stay at its pause and its commit begins the task's next open stay where it lands, or gives the same one back open when the work did not cross; an order, event or report of the stay that ended is refused or dropped",
+    },
+    away: {
+      madeAgain:
+        "the move takes the stay at its pause and its commit begins the task's next open stay where it lands, or gives the same one back open when the work did not cross; an order, event or report of the stay that ended is refused or dropped",
     },
   },
   modelAccount: {
@@ -273,12 +332,30 @@ export const MOVE_CROSSING = {
     },
     home: {
       staysBehind:
-        "they stay in the task's folder on the first mate's computer and run at the task's close",
+        "they stay in the task's folder on the first mate's computer and run at the task's close, but for those registered in a container, which run in it before the old copy's retire destroys it",
       told: "the stops you registered there, which run at your task's close",
+      toldInContainer:
+        "the stops you registered there, which run at your task's close, or in your container there before it goes",
     },
     away: {
       ends: "the close of the kept copy runs them once that computer is back",
       told: "the stops you registered there, which run once that computer is back",
+    },
+  },
+  container: {
+    store: "The container its commands run in",
+    where: { taskFolder: ["environment.json"] },
+    computer: {
+      madeAgain:
+        "a new one is opened where it lands; the close of the old copy there destroys the old one, and what a command installed outside the task's folders goes with it",
+    },
+    home: {
+      madeAgain:
+        "a new one is opened where it lands; the old copy's retire on the first mate's computer destroys the old one, and what a command installed outside the task's folders goes with it",
+    },
+    away: {
+      madeAgain:
+        "a new one is opened where it lands; the close of the kept copy destroys the old one once that computer is back, and what a command installed outside the task's folders goes with it",
     },
   },
   keptJobs: {
@@ -383,20 +460,20 @@ export const MOVE_CROSSING = {
   moveRecord: {
     store: "The move's own record",
     where: {
-      record: ["computer_move", "move_cancel", "deviceId", "placement"],
+      record: ["computer_move", "move_cancel", "moveEnding", "deviceId", "placement"],
       taskFolder: ["move"],
     },
     computer: {
       madeAgain:
-        "the commit names the destination once, and the move's record goes when the old copy is retired",
+        "the commit names the destination once, the step that ends the move writes its one ending, and the move's record goes when the old copy is retired",
     },
     home: {
       madeAgain:
-        "the commit names the destination once, and the move's record goes when the old copy is retired",
+        "the commit names the destination once, the step that ends the move writes its one ending, and the move's record goes when the old copy is retired",
     },
     away: {
       madeAgain:
-        "the commit names the destination once, and the move's record goes once the new conversation opens",
+        "the commit names the destination once, the step that ends the move writes its one ending, and the move's record goes once the new conversation opens",
     },
   },
   homeCopy: {
@@ -451,19 +528,35 @@ export const MOVE_CROSSING = {
     },
   },
   computerChoice: {
-    store: "The captain's keep in line, and the hours a direction gives the computer",
+    store: "The captain's keep in line, and what the app keeps for the computer's work hours",
     where: { record: ["line_kept", "hours_watch"] },
     computer: {
       staysBehind:
-        "each names the computer it was given for, so it no longer applies where the task lands; a move asked for the hours keeps its watch",
+        "each names the computer it was given for, so it no longer applies where the task lands; a move the app asked keeps its hours watch but not Start now's hold",
     },
     home: {
       staysBehind:
-        "each names the computer it was given for, so it no longer applies where the task lands; a move asked for the hours keeps its watch",
+        "each names the computer it was given for, so it no longer applies where the task lands; a move the app asked keeps its hours watch but not Start now's hold",
     },
     away: {
       staysBehind:
-        "each names the computer it was given for, so it no longer applies where the task lands; a move asked for the hours keeps its watch",
+        "each names the computer it was given for, so it no longer applies where the task lands; a move the app asked keeps its hours watch but not Start now's hold",
+    },
+  },
+  waitMoves: {
+    store: "What the app's moves for a wait in line remember",
+    where: { record: ["wait_move"] },
+    computer: {
+      crosses:
+        "when the app last asked, the room that run declares and when it landed are read where the task lands; a stay the captain chose names one computer",
+    },
+    home: {
+      crosses:
+        "when the app last asked, the room that run declares and when it landed are read where the task lands; a stay the captain chose names one computer",
+    },
+    away: {
+      crosses:
+        "when the app last asked, the room that run declares and when it landed are read where the task lands; a stay the captain chose names one computer",
     },
   },
 } as const satisfies Record<string, CrossingRow>;
@@ -493,6 +586,8 @@ export const NOT_ABOUT_A_STAY = {
   recoveryAt: "the task's recovery ladder, which a new conversation reads again",
   startNotice: "the words its start said",
   backlogSince: "whether it waits in the backlog, wherever it runs",
+  runsIn:
+    "what its commands run in, on whichever computer it is: a move opens a new container there",
 } as const satisfies Partial<Record<StayField, string>>;
 
 /** Fails the build when `T` names anything: each name is a record field with no row. */
@@ -531,7 +626,7 @@ export function outcomeKind(store: CrossingStore, path: MovePath): OutcomeKind {
 }
 
 /** What the move waits for, for a store whose outcome on this path is to wait; otherwise none. */
-export function waitsFor(store: CrossingStore, path: MovePath): string | undefined {
+export function waitsFor(store: CrossingStore, path: MovePath): Said | undefined {
   const outcome: Outcome = MOVE_CROSSING[store][path];
   return "waits" in outcome ? outcome.waits : undefined;
 }
@@ -540,13 +635,19 @@ export function waitsFor(store: CrossingStore, path: MovePath): string | undefin
  * What the new conversation is told stayed on the computer it left and what
  * ended there, from each row's `told` on this path, in the map's order.
  */
-export function crossingTold(path: MovePath): { stayed: string[]; ended: string[] } {
+export function crossingTold(
+  path: MovePath,
+  inContainer = false,
+): { stayed: string[]; ended: string[] } {
   const stayed: string[] = [];
   const ended: string[] = [];
   for (const store of Object.keys(MOVE_CROSSING) as CrossingStore[]) {
     const outcome: Outcome = MOVE_CROSSING[store][path];
     if ("ends" in outcome) ended.push(outcome.told);
-    else if ("staysBehind" in outcome && outcome.told) stayed.push(outcome.told);
+    else if ("staysBehind" in outcome) {
+      const told = (inContainer && outcome.toldInContainer) || outcome.told;
+      if (told) stayed.push(told);
+    }
   }
   return { stayed, ended };
 }
@@ -562,5 +663,6 @@ export const NOT_A_TASK_STORE = {
   personal: "the first mate's personal instructions and skills, the same for every task",
   "kept-files": "only a closed task's kept working files, and a closed task never moves",
   "home-arriving": "a moving first mate's own files, not a task's",
+  downloads: "a folder inside a task's evidence, which crosses whole",
   standby: "a kept copy of the first mate's record, not a task's",
 } as const satisfies Record<string, string>;

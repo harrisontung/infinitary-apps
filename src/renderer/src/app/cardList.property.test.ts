@@ -67,18 +67,27 @@ function heldViews(next: () => number, cards: readonly Card[]): OpenRecord[] {
   return records;
 }
 
-beforeEach(resetShell);
-afterEach(resetShell);
-
-// The approved first mate switch: a changed look lands where pressing the switch would.
-it("follows a changed card view like the switch, without writing it back", async () => {
-  const { appearanceSlice } = await import("./appearance");
-  const next = seededRandom(16229);
+/**
+ * A window whose look saves, for a test that presses the switch. The switch's save ends after the
+ * press, and a worker shared with another file may already hold a saved look, which it then paints
+ * on the document: a test that leaves either out, or ends before the save, fails the whole run.
+ */
+function lookSaves() {
   const write = vi.fn(async (look: Appearance) => look);
   vi.stubGlobal("document", {
     documentElement: { style: { setProperty: vi.fn() }, hasAttribute: () => false },
   });
   vi.stubGlobal("window", { infinitary: { settings: { setAppearance: write } } });
+  return write;
+}
+
+beforeEach(resetShell);
+afterEach(resetShell);
+
+// The approved first mate switch: a changed look lands where pressing the switch would.
+it("follows a changed card view like the switch, without writing it back", async () => {
+  const next = seededRandom(16229);
+  const write = lookSaves();
   const result = () => {
     const state = useShellStore.getState();
     const { cardView, listOpen, conversation, viewMove, cardIndex } = state;
@@ -87,7 +96,6 @@ it("follows a changed card view like the switch, without writing it back", async
   try {
     for (let run = 0; run < CASES; run++) {
       resetShell();
-      useShellStore.setState(appearanceSlice(useShellStore.setState, useShellStore.getState));
       const cards = stackCards(next, Math.floor(next() * 10));
       const records = heldViews(next, cards);
       const from = pickFrom(next, ["stack", "list"] as const);
@@ -181,7 +189,14 @@ describe("the list's order", () => {
 });
 
 describe("a lone entry", () => {
-  it("shows open whenever the list is asked for, from the switch or going back, and the list rests with two or more", () => {
+  beforeEach(() => {
+    lookSaves();
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("shows open whenever the list is asked for, from the switch or going back, and the list rests with two or more", async () => {
     const next = seededRandom(8743);
     for (let run = 0; run < CASES; run++) {
       resetShell();
@@ -205,6 +220,7 @@ describe("a lone entry", () => {
       useShellStore.setState({ listOpen: true });
       useShellStore.getState().showList();
       expect(useShellStore.getState().listOpen).toBe(lone);
+      await settle();
     }
   });
 });

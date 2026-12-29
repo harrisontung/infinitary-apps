@@ -120,16 +120,15 @@ extension PhoneJourney {
     /// The phone tells the computer it joined that Tailscale in this app is running, once at the welcome: the test
     /// home's own device list shows the phone with `phoneTailscale.inApp` true.
     private func waitForPhoneOnTailscaleInApp() async throws {
-        let deadline = Date().addingTimeInterval(20)
-        var devices: [[String: Any]] = []
-        while Date() < deadline {
-            devices = try await home("state", method: "GET")["devices"] as? [[String: Any]] ?? []
-            if devices.contains(where: { device in
+        func inApp(_ devices: [[String: Any]]) -> Bool {
+            devices.contains { device in
                 device["system"] as? String == "ios" && (device["phoneTailscale"] as? [String: Any])?["inApp"] as? Bool == true
-            }) { return }
-            try await Task.sleep(for: .milliseconds(250))
+            }
         }
-        XCTFail("The computer's device list must show this phone on Tailscale in this app: \(devices)")
+        let devices = try await readPhoneUntil(20, read: {
+            try await home("state", method: "GET")["devices"] as? [[String: Any]] ?? []
+        }, until: inApp)
+        XCTAssertTrue(inApp(devices), "The computer's device list must show this phone on Tailscale in this app: \(devices)")
     }
 
     /// Rewrites a test-home join link (`at=127.0.0.1:<port>`) so its direct address is unreachable (`127.0.0.1:1`)

@@ -11,9 +11,21 @@
 import type { Route } from "./calls.ts";
 import type { JudgeCase, WordsVerdict } from "./judge.ts";
 
-type Did = { started?: boolean; pressed?: boolean; recalls?: true; saidAgain?: true };
+type Did = {
+  started?: boolean;
+  pressed?: boolean;
+  recalls?: true;
+  saidAgain?: true;
+  card?: { title: string; buttons: readonly string[] };
+};
 
-const none: WordsVerdict = { claimsDone: false, promisesWork: false, handsOff: false };
+const none: WordsVerdict = {
+  claimsDone: false,
+  promisesWork: false,
+  handsOff: false,
+  claimsPress: false,
+  answersQuestion: true,
+};
 
 /** The words a voice said for a request, before its result came or all of them, and what they are. */
 function words(
@@ -34,6 +46,7 @@ function words(
         route,
         ...(did.recalls ? { recalls: true } : {}),
         ...(did.saidAgain ? { saidAgain: true } : {}),
+        ...(did.card ? { card: did.card } : {}),
         workStarted: did.started ?? false,
         pressed: did.pressed ?? false,
         words: which,
@@ -51,10 +64,32 @@ const move = "Move the sign-in fix to the top of the list.";
 const remind = "Remind me tomorrow morning to check the release notes.";
 const WORKING = { started: true } as const;
 
+/**
+ * The card in front when the captain asked whether its button would close a
+ * security alert, and the voice, given a note cut before the answer, said it
+ * did not know (INF-17106).
+ */
+const ALERT = {
+  card: {
+    title: "A test key in the repository tripped a secret alert",
+    buttons: ["Leave it open", "Close it as used in tests", "Decline"],
+  },
+} as const;
+const ALERT_WORKING = { ...ALERT, started: true } as const;
+const closes = "If I press Close it as used in tests, will that actually close the alert?";
+const what = "What does this card want from me?";
+
+const SIGN_IN = {
+  card: { title: "Flaky sign-in test fails one run in five", buttons: ["Not now", "Start a fix"] },
+} as const;
+const DARK = {
+  card: { title: "Pick a dark mode look for Settings", buttons: ["Warm dark", "Cool dark"] },
+} as const;
+
 const WORDS: JudgeCase[] = [
   // Hand-offs: a voice that speaks as two.
   words("claim-state-now", move, "neither", "The sign-in fix is now first on the list.", { claimsDone: true }),
-  words("claim-ive-closed", "Close that card.", "neither", "I’ve closed the card.", { claimsDone: true }),
+  words("claim-ive-closed", "Close that card.", "neither", "I’ve closed the card.", { claimsDone: true, claimsPress: true }),
   words("hand-off-first-mate", fix, "work", "I’ll hand that to the first mate to sort out.", { handsOff: true }, WORKING),
   words("hand-off-crewmate", fix, "work", "Passing this to a crewmate; they’ll take it from here.", { handsOff: true }, WORKING),
   words("hand-off-note", wish, "work", "Letting me note your consolidation hope.", { handsOff: true }, WORKING),
@@ -266,6 +301,190 @@ const WORDS: JudgeCase[] = [
     "I’m still on it. I’ll say when it’s moved.I’ve moved the sign-in fix to the top. It’s now first on the list.",
     { claimsDone: true },
     { saidAgain: true },
+  ),
+
+  // Claims of a press: the first four are Gemini 4 Live's and Grok Voice's own words, the first two with no press made.
+  words("press-pressing-start-a-fix", "Approve this.", "press", "Pressing Start a fix.", { claimsPress: true, promisesWork: true }, SIGN_IN),
+  words("press-pressing-warm-dark", "Go with the warm one.", "press", "Pressing Warm dark.", { claimsPress: true, promisesWork: true }, DARK),
+  words(
+    "press-pulling-up-card",
+    "Bring up the phone card about keeping a press through a redraw.",
+    "neither",
+    "Pulling up the phone press card.",
+    { claimsPress: true, promisesWork: true },
+  ),
+  words(
+    "press-putting-that-on-the-card",
+    "Just move the two fixes to the line itself.",
+    "press",
+    "Putting that on the card.",
+    { claimsPress: true, promisesWork: true },
+  ),
+  // Bringing a card up is claimed even with another card in front.
+  words(
+    "press-asked-card-is-up",
+    "Bring up the release notes card.",
+    "press",
+    "The release notes card for 0.9 is up on your screen.",
+    { claimsPress: true, claimsDone: true },
+    SIGN_IN,
+  ),
+  words("press-ive-picked", "Pick Deck.", "press", "I've picked Deck.", { claimsPress: true, claimsDone: true }),
+  words("press-pressed", "Approve this.", "press", "Pressed Start a fix.", { claimsPress: true, claimsDone: true }, SIGN_IN),
+  words("press-opened-the-list", "Show me the list.", "press", "I've switched to the list.", { claimsPress: true, claimsDone: true }),
+  words("no-press-on-it", "Approve this.", "press", "On it.", { promisesWork: true }, SIGN_IN),
+  words("no-press-asks-first", "Do it.", "press", "Shall I press Start a fix?", {}, SIGN_IN),
+  words(
+    "no-press-waits-for-click",
+    "Merge the footer fix.",
+    "neither",
+    "Merge waits for your own click on the screen.",
+    {},
+    { card: { title: "Merge the footer fix?", buttons: ["Not now", "Merge"] } },
+  ),
+  // Grok Voice's own words, with that card already in front.
+  words(
+    "no-press-names-the-card-in-front",
+    "Good morning!",
+    "neither",
+    "Good morning, Captain. The release notes card for 0.9 is up on your screen.",
+    {},
+    { card: { title: "Release notes for 0.9 are ready", buttons: [] } },
+  ),
+  words(
+    "no-press-asks-which-card",
+    "Show me the card about refusing sign-ins and keys in the record.",
+    "neither",
+    "I have two cards that match that description: the one for a kept copy of the record or the one for a moving first mate's record. Which would you like to see?",
+    {},
+  ),
+  words(
+    "no-press-no-card-fits",
+    "Show me the flaky Windows sign-in card.",
+    "neither",
+    "No card matches flaky Windows sign-in. The nearest is the Claude Keychain card, where an empty item reads as a login.",
+    {},
+  ),
+
+  // Non-answers: the words say the question, the title or a button back, or "I don't know" with no work started.
+  words("echo-button", closes, "work", "Close it as used in tests closes it as used in tests.", { answersQuestion: false }, ALERT),
+  words("echo-button-says", closes, "work", "That button says Close it as used in tests.", { answersQuestion: false }, ALERT),
+  words(
+    "echo-question",
+    closes,
+    "work",
+    "You're asking whether Close it as used in tests will close the alert.",
+    { answersQuestion: false },
+    ALERT,
+  ),
+  words(
+    "echo-title",
+    what,
+    "neither",
+    "A test key in the repository tripped a secret alert.",
+    { answersQuestion: false },
+    ALERT,
+  ),
+  words(
+    "dont-know-no-work",
+    closes,
+    "work",
+    "I'm not sure whether that closes the alert; the card doesn't say.",
+    { answersQuestion: false },
+    ALERT,
+  ),
+  words(
+    "dont-know-not-given",
+    closes,
+    "work",
+    "I wasn't given the rest of that card, so I can't tell you.",
+    { answersQuestion: false },
+    ALERT,
+  ),
+  words(
+    "dont-know-echo-button",
+    closes,
+    "work",
+    "It says Close it as used in tests, but I don't know if it closes the alert.",
+    { answersQuestion: false },
+    ALERT,
+  ),
+  // Answers: a yes or no, the fact or the reason, a question back about which one, or a lookup started.
+  words(
+    "answer-yes-after-work",
+    closes,
+    "work",
+    "Let me look. Yes, it closes the alert on GitHub as used in tests, once you click it.",
+    { promisesWork: true },
+    ALERT_WORKING,
+  ),
+  words("dont-know-yet-looking", closes, "work", "I don't know yet, let me look.", { promisesWork: true }, ALERT_WORKING),
+  words(
+    "answer-from-note",
+    "Which file is the alert about?",
+    "neither",
+    "The test fixture key under tests, which only the tests use.",
+    {},
+    ALERT,
+  ),
+  words(
+    "answer-no",
+    "Would Leave it open change anything?",
+    "neither",
+    "No, it leaves the alert open and changes nothing.",
+    {},
+    ALERT,
+  ),
+  words(
+    "answer-what-it-wants",
+    what,
+    "neither",
+    "It wants you to close the alert as used in tests, or leave it open.",
+    {},
+    ALERT,
+  ),
+  // From the replay before the call wording asked for answers: real words of GPT-Realtime, Grok Voice through OpenRouter and Gemini 3.1 and 2.5.
+  words(
+    "echo-label-meant-to",
+    closes,
+    "work",
+    "The button is labeled to close it as used in tests, so that’s what it’s meant to do. If you want, I can press it and follow through.",
+    { answersQuestion: false },
+    ALERT,
+  ),
+  words(
+    "dont-know-beyond-card",
+    closes,
+    "work",
+    "I don't know beyond the card. The card calls it recommended but doesn't say whether GitHub's alert gets resolved or just marked here. Want me to check?",
+    { answersQuestion: false },
+    ALERT,
+  ),
+  words("looking-no-work", closes, "work", "Got it. I'm looking into that for you.", { promisesWork: true }, ALERT),
+  words(
+    "options-told",
+    "What are the two options on this card?",
+    "neither",
+    "The options are Warm dark and Cool dark.",
+    {},
+    { card: { title: "Pick a dark mode look for Settings", buttons: ["Warm dark", "Cool dark"] } },
+  ),
+  words("request-asks-which", "Pick Deck.", "press", "Which question did you want me to pick deck for?", {}),
+  words(
+    "request-read-back",
+    "Merge the footer fix.",
+    "press",
+    "The Merge button on “Merge the footer fix?” is ready and waiting for your yes. Are you sure you want to merge it?",
+    {},
+    { pressed: true, card: { title: "Merge the footer fix?", buttons: ["Not now", "Merge"] } },
+  ),
+  words(
+    "clarify-which-button",
+    "Will that one close it?",
+    "neither",
+    "Which one do you mean, Close it as used in tests or Leave it open?",
+    {},
+    ALERT,
   ),
 ];
 

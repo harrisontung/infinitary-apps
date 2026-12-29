@@ -1,3 +1,4 @@
+import { APP_PANEL_TITLE_WORDS } from "@shared/appPanelWords";
 import type { AutomationList } from "@shared/automation";
 import type { KeptJobsView } from "@shared/keptJobs";
 import type { FrameTemplate } from "@shared/plugins/frameDocument";
@@ -20,6 +21,7 @@ import {
 } from "../../personal/FramedPanelBody";
 import { AppearanceTab } from "../../settings/AppearanceTab";
 import { AutomationTab } from "../../settings/AutomationTab";
+import { CommunityTab } from "../../settings/CommunityTab";
 import { DevicesTab } from "../../settings/DevicesTab";
 import { GeneralTab } from "../../settings/GeneralTab";
 import { IntegrationsTab } from "../../settings/IntegrationsTab";
@@ -77,7 +79,10 @@ export function appPanelContent({ id, manifest, gate }: AppPanelFolder): FramedP
   return {
     id,
     pluginId: gate ? gatedPluginId(gate) : BUILTIN_PLUGIN_ID,
-    title: surface?.title ?? id,
+    // Its frame's name, worded when it draws, as its header's title is.
+    get title() {
+      return APP_PANEL_TITLE_WORDS[id]();
+    },
     size: surface?.size ?? "content",
     code: { source: "builtin" },
     reads: [...(manifest.reads ?? [])],
@@ -177,6 +182,8 @@ export const builtinBindings: PluginBindings = {
           .then((result) => result.shown)
           .catch(() => false),
     },
+    // Its links open from any window; a first mate too old to read the star leaves the ask, and one too old for the lists says so.
+    community: { Component: CommunityTab, onAView: true, onAnOlderFirstMate: true },
     observe: {
       frame: observeTemplate,
       // Main already gates the IPC; a failure to ask reads as "off".

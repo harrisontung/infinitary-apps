@@ -68,6 +68,7 @@ async function quiesce(services: CoreServices, stopCopies: () => void): Promise<
   services.ticker.stop();
   services.corrections?.stop();
   services.stopWorkPresentation();
+  services.stopAsks();
   services.scheduler.stop();
   const firstmate = services.firstmate.dispose();
   const crew = services.supervisor.disposeAll();
@@ -78,10 +79,17 @@ async function quiesce(services: CoreServices, stopCopies: () => void): Promise<
   services.taskProtocol.dispose();
   services.quota.stop();
   const usageSent = services.stopLivenessSweep();
-  services.personal.dispose();
+  const panels = services.personal.dispose();
   services.sql.dispose();
   services.automaticPlacement.dispose();
-  await Promise.all([firstmate, crew, placedCopies, services.recordReader.dispose(), usageSent]);
+  const records = services.recordReader.dispose();
+  await Promise.all([firstmate, crew, placedCopies, records, usageSent, panels]);
+  // After the last turn and crewmate, which may still close a task as they
+  // end: each close's sweep records the jobs it kept as this computer's,
+  // which the stop then names under the entry it makes.
+  await services.leftovers.allSettled();
+  // After the crew too, whose last callbacks may still keep an answer.
+  await services.placed.answersWritten();
   services.stopGitRoute();
 }
 
@@ -271,6 +279,7 @@ export function outgoingHomeMove(
     homeKey: () => services.devices.identity().pin,
     addMovedHome: (name, destinationId) => services.devices.addMovedHome(name, destinationId),
     removeMovedHome: (deviceId) => services.devices.removeMovedHome(deviceId),
+    keptJobs: services.leftovers.keptJobs,
     leaveBehind: (deviceId, leave) =>
       leaveBehind(userData, services.devices, deviceId, leave, (line) =>
         console.warn(`[home-move] ${line}`),
@@ -446,7 +455,6 @@ export function outgoingHomeMove(
           },
         ];
       }),
-    dictationOn: () => services.settings.getDictation().enabled,
     quiesce: () => quiesce(services, stopCopies),
     hold: (why) => services.workDevices.hold(why),
     tellMoved: (moved) => services.workDevices.tellMoved(moved),

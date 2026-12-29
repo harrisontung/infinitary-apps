@@ -26,9 +26,10 @@ import { SecretsSettings } from "./settings";
 // and a Linux computer that run work): Allow for this task covers a task's
 // later runs with the same secrets on the computer that runs work it was
 // pressed for, with no card, passing every saved rule first and running in
-// place so the files beside a script load; another secret, task or computer,
-// a closed task and a restarted home each ask; and a computer without the
-// contract change keeps today's card. Since INF-15946's approved plan, part 2,
+// place so the files beside a script load; another secret, task or computer
+// and a closed task each ask; and a computer without the contract change
+// keeps today's card. Since INF-17050, the captain's choice, it holds through
+// the home's restarts. Since INF-15946's approved plan, part 2,
 // which the captain asked for, any program in the task is covered, not only
 // the program that first ran. The home's
 // Secrets and the work computer's command are the real owners, joined by the
@@ -392,22 +393,37 @@ describe("Allow for this task on a computer that runs work", () => {
     },
   );
 
-  it("ends when its task closes or the home restarts, then asks again", BUDGET, async () => {
+  it("ends when its task closes, then asks again", BUDGET, async () => {
     const h = home();
     await h.settings.put(secret("deploy-key", "Deploy key"));
     const f = await folder();
-    const asks = async (id: string) =>
-      expect(
-        (await workComputer(h, BUILD_MAC).inject(f.use(id, ["/bin/sh", "check.sh"]))).state,
-      ).toBe("waiting");
-
     await allowForTask(h, workComputer(h, BUILD_MAC), f);
     await h.settings.taskClosed(TASK);
-    await asks("after-close");
+    expect(
+      (await workComputer(h, BUILD_MAC).inject(f.use("after-close", ["/bin/sh", "check.sh"])))
+        .state,
+    ).toBe("waiting");
+  });
 
-    await allowForTask(h, workComputer(h, BUILD_MAC), f, "second");
+  it("holds through the home's restart, on that computer alone", BUDGET, async () => {
+    const h = home();
+    await h.settings.put(secret("deploy-key", "Deploy key"));
+    const f = await folder();
+    await allowForTask(h, workComputer(h, BUILD_MAC), f);
     h.restart();
-    await asks("after-restart");
+    const again = await workComputer(h, BUILD_MAC).inject(
+      f.use("after-restart", ["/bin/sh", "check.sh"]),
+    );
+    await h.settled(again.request);
+    expect(await h.state(again.request)).toBe("completed");
+    const other = await workComputer(h, LINUX_BOX).inject(
+      f.use("other-computer", ["/bin/sh", "check.sh"]),
+    );
+    expect(other.state).toBe("waiting");
+    const here = await h.settings
+      .commandFor({ task: TASK })
+      .inject(f.use("here", ["/bin/sh", "check.sh"]));
+    expect(here.state).toBe("waiting");
   });
 
   it("meets every saved rule first: a Never saved later refuses the run", BUDGET, async () => {
@@ -782,7 +798,9 @@ describe("A secret set to Always allowed, used on a computer that runs work", ()
     async () => {
       const h = home();
       await h.settings.put(secret("deploy-key", "Deploy key"));
-      await h.settings.action({ kind: "always-on", ref: "deploy-key" });
+      const asked = await h.settings.action({ kind: "always-on", ref: "deploy-key" });
+      if (!asked.question) throw new Error("No question on the secret's row.");
+      await h.settings.action({ kind: "answer", pass: asked.question.confirm.pass });
       const there = workComputer(h, BUILD_MAC);
       const f = await folder();
       const run = f.use("check", ["/bin/sh", "check.sh", "--always"]);

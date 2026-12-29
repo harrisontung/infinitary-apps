@@ -30,7 +30,6 @@ export function readsFile(path: string): boolean {
 }
 
 const syncFiles = new Set(Object.keys(fs).filter((name) => name.endsWith("Sync")));
-const ledgerPath = "scripts/main-thread-files.json";
 type Counts = Record<string, number>;
 
 export function scan(path: string, text: string) {
@@ -142,40 +141,26 @@ function fileCounts(files: Wait[]): Counts {
 }
 
 /**
- * `base` is the references the change's base holds in its code, not in its
- * list: a held batch's version lists counts its combined code does not hold.
- * The rise is a total, so a split that moves references between files passes.
+ * `base` is the references the change's base holds in its code. Only the
+ * total may not rise: a split moves references between files and adds none,
+ * and no committed per-file list is kept, since one written before main or a
+ * batch neighbor split a file reads out of step once they are combined.
  */
-export function fileProblems(files: Wait[], ledger: Counts, base: readonly Wait[]): string[] {
-  const problems: string[] = [];
+export function fileProblems(files: Wait[], base: readonly Wait[]): string[] {
+  if (files.length <= base.length) return [];
   const byPath = fileCounts(files);
+  const before = fileCounts([...base]);
   const lines = (path: string) =>
     files
       .filter((file) => file.path === path)
       .map(({ line, call }) => line + ":" + call)
       .join(", ");
-  if (files.length > base.length) {
-    const before = fileCounts([...base]);
-    const rose = Object.entries(byPath)
-      .filter(([path, count]) => count > (before[path] ?? 0))
-      .map(([path, count]) => `${path} from ${before[path] ?? 0} to ${count} (${lines(path)})`);
-    problems.push(
-      `the change adds synchronous file references, ${base.length} at its base and ${files.length} now; moving references between files, as a split does, adds none, so use asynchronous I/O or a worker for the new ones. Check ${rose.join("; ")}`,
-    );
-  }
-  for (const path of new Set([...Object.keys(ledger), ...Object.keys(byPath)])) {
-    const count = byPath[path] ?? 0;
-    const listed = ledger[path] ?? 0;
-    if (count > listed)
-      problems.push(
-        `${path}: ${count} synchronous file references, ${listed} listed; list ${count} in ${ledgerPath} when the change moved them from another file or its base already held them, otherwise use asynchronous I/O or a worker. Check ${lines(path)}`,
-      );
-    else if (count !== listed || count === 0)
-      problems.push(
-        `${path}: ${count ? `lower the count to ${count}` : "remove the entry"} in ${ledgerPath}`,
-      );
-  }
-  return problems;
+  const rose = Object.entries(byPath)
+    .filter(([path, count]) => count > (before[path] ?? 0))
+    .map(([path, count]) => `${path} from ${before[path] ?? 0} to ${count} (${lines(path)})`);
+  return [
+    `the change adds synchronous file references, ${base.length} at its base and ${files.length} now; moving references between files, as a split does, adds none, so use asynchronous I/O or a worker for the new ones. Check ${rose.join("; ")}`,
+  ];
 }
 
 /**
@@ -259,15 +244,14 @@ function main(): number {
     return 0;
   }
   const base = baseReferences(root, process.env.CHANGE_BASE || baseRef(root), files);
-  const ledger = JSON.parse(fs.readFileSync(resolve(root, ledgerPath), "utf8"));
-  problems.push(...waitProblems(waits, LISTED_WAITS), ...fileProblems(files, ledger, base));
+  problems.push(...waitProblems(waits, LISTED_WAITS), ...fileProblems(files, base));
   for (const problem of problems) console.error(problem);
   if (problems.length) {
-    console.error(`main-thread waits: ${problems.length} out of step with the list`);
+    console.error(`main-thread waits: ${problems.length} problem(s)`);
     return 1;
   }
   console.log(
-    `main-thread waits: ${waits.length} call(s) wait on another program, ${files.length} synchronous file references in ${Object.keys(ledger).length} files; all utility forks wrapped`,
+    `main-thread waits: ${waits.length} call(s) wait on another program, ${files.length} synchronous file references in ${Object.keys(fileCounts(files)).length} files, ${base.length} at the base; all utility forks wrapped`,
   );
   return 0;
 }

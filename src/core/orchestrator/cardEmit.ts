@@ -32,8 +32,9 @@ import { revisionLinks } from "./cardNavigation";
 import type { CardServiceHost, CardStack } from "./cardStackTypes";
 import type { CardThreads } from "./cardThreads";
 import { waitingCardWords } from "./idleWakes";
+import { checkPutOffUntil, putOffCheckHostOf } from "./putOffChecks";
 import type { PutOffs } from "./putOffs";
-import { revisionLineWords } from "./revisionLine";
+import { revisionLine } from "./revisionLine";
 import { emittedSettleFacts, settleFactsTargetOf } from "./settleCardFacts";
 
 /**
@@ -94,7 +95,7 @@ export class CardEmits {
     private readonly host: CardServiceHost,
     private readonly stack: CardStack,
     private readonly threads: CardThreads,
-    private readonly putOffs: Pick<PutOffs, "check">,
+    private readonly putOffs: Pick<PutOffs, "check" | "kept">,
   ) {}
 
   /**
@@ -191,6 +192,8 @@ export class CardEmits {
    * otherwise sorts behind every decision and every older note. The host
    * may also present it as taking no reply, or at the width its body was
    * drawn for (the welcome: its picture is the regular card's width).
+   * Every note made here is Infinitary's own (`Card.appNote`), so its
+   * arrival makes no notification on any surface.
    */
   addRecordedFirstmateNote(
     input: Pick<EmittedCardInput, "title" | "body" | "pictures"> & {
@@ -214,6 +217,7 @@ export class CardEmits {
     );
     const built = {
       ...emitted,
+      appNote: true as const,
       ...(presentation.replies === false ? { replies: false as const } : {}),
       ...(presentation.width ? { width: presentation.width } : {}),
     };
@@ -247,11 +251,11 @@ export class CardEmits {
    * A put-off choice ("Not until…", INF-3846 piece 3) names what an
    * Automation rule can wait for: a task's close by key, kept as the task's
    * id, a time still to come, or an event something connected tells. One it
-   * could never see come true is refused with its fix.
+   * could never see come true is refused with its fix (`checkPutOffUntil`),
+   * a close of the card's own task among them.
    */
-  private putOffsChecked(input: EmittedCardInput): EmittedCardInput {
+  private putOffsChecked(input: EmittedCardInput, ownTask: string | undefined): EmittedCardInput {
     if (!input.actions.some((action) => action.until)) return input;
-    const now = this.host.now();
     const actions = input.actions.map((action) => {
       const until = action.until;
       if (!until) return action;
@@ -259,39 +263,16 @@ export class CardEmits {
         throw new Error(
           `Card refused: action "${action.id}" carries both until and an effect. A put-off is an ordinary choice the app keeps; give it no effect. Nothing was shown.`,
         );
-      if (until.kind === "date") {
-        if (!Number.isFinite(until.at))
-          throw new Error(
-            `Card refused: action "${action.id}"'s until at is not a time. Give an ISO time with its offset, such as 2026-11-20T09:00:00-08:00. Nothing was shown.`,
-          );
-        if (until.at <= now)
-          throw new Error(
-            `Card refused: action "${action.id}"'s until at has already passed. Name a time still to come. Nothing was shown.`,
-          );
-        return action;
-      }
-      if (until.kind === "close") {
-        const awaited = until.task ? this.host.tasks.resolve(until.task) : undefined;
-        if (!awaited)
-          throw new Error(
-            `Card refused: action "${action.id}"'s until task "${until.task}" names no task. Give the key of the task it waits for. Nothing was shown.`,
-          );
-        if (TaskService.isClosed(awaited))
-          throw new Error(
-            `Card refused: ${awaited.key} has already closed, so there is nothing to wait for. Ask the question now, or name another task. Nothing was shown.`,
-          );
-        return { ...action, until: { kind: "close" as const, task: awaited.id } };
-      }
-      if (until.kind === "event") {
-        try {
-          this.putOffs.check(until);
-        } catch (error) {
-          throw new Error(
-            `Card refused: action "${action.id}"'s until event cannot be waited for. ${error instanceof Error ? error.message : String(error)} Nothing was shown.`,
-          );
-        }
-      }
-      return action;
+      const checked = checkPutOffUntil(
+        until,
+        putOffCheckHostOf(this.host, this.putOffs),
+        // i18n-exempt: names the field in a refusal served only to the author's model
+        `action "${action.id}"'s until`,
+        ownTask,
+      );
+      if ("refusal" in checked)
+        throw new Error(`Card refused: ${checked.refusal} Nothing was shown.`);
+      return { ...action, until: checked.until };
     });
     return { ...input, actions };
   }
@@ -327,7 +308,7 @@ export class CardEmits {
         `Action "${write.id}" asks to send a crewmate's write, which only that crewmate's card may.`,
       );
     }
-    input = this.putOffsChecked(input);
+    input = this.putOffsChecked(input, context.taskId);
     const settle = input.actions.find((action) => settleEffectOf(action) || mergeEffectOf(action));
     if (settle && !context.taskId) {
       throw new Error(
@@ -441,6 +422,7 @@ export class CardEmits {
         `This required-action card keeps its app-owned instructions and confirmation. To answer here, ${appTool("emit_card")} with this same id and reply; the host keeps the body and controls unchanged. To change the step's words, use ${appTool("revise_required_action")}; a wait it needs goes in your report.`,
       );
     }
+    if (!existing && resolved) this.refusePutOff(resolved, context.author);
     if (!existing && resolved) this.refuseAnsweredRevision(resolved, input);
     this.refuseAnsweredQuestion(resolved, input, context);
     if (existing && resolved) {
@@ -549,13 +531,16 @@ export class CardEmits {
       // thread says so in one host line, so a small change is never
       // invisible - the captain's own "it's not clear where the update is".
       if (changed && this.host.cardStore.messages(resolved).length > 0) {
+        const line = revisionLine(existing, updated);
         this.stack.addMessage(
           resolved,
           "host",
-          revisionLineWords(existing, updated),
+          line.text,
           undefined,
           undefined,
           revisionLinks(existing, updated),
+          false,
+          { said: line.said },
         );
       }
       // The answer lands right after the revised line, whether or not the
@@ -588,7 +573,7 @@ export class CardEmits {
         : [];
     if (waiting.length > 0) {
       throw new Error(
-        `Card refused: reply answers the captain's reply under ${waitingCardWords(waiting)}, and ${stableId ? `id "${stableId}" names a new card` : "a card without that card's id is a new card"}, so that answer would be lost. Revise that card under its own id with reply, or answer it with reply(card_id, text) and emit this card without reply. Nothing was shown.`,
+        `Card refused: reply answers the captain's reply under ${waitingCardWords(waiting)}, and ${stableId ? `id "${stableId}" names a new card` : "a card without that card's id is a new card"}, so that answer would be lost. Revise that card under its own id carrying this reply, or answer it with ${appTool("reply")} on its card_id and emit this card without reply. Nothing was shown.`,
       );
     }
     const id = resolved && !this.stack.cards.has(resolved) ? resolved : context.mintId();
@@ -695,6 +680,27 @@ export class CardEmits {
   }
 
   /**
+   * A put-off card waits for its moment (docs/card-authoring.md "Not
+   * until"): its rule raises the same card with its own body and choices,
+   * so an emit under its id would bring it back early, against the
+   * captain's click or words that put it off.
+   */
+  private refusePutOff(id: string, author: EmitContext["author"]): void {
+    const putOff = this.putOffs.kept(id);
+    if (!putOff) return;
+    const title = this.host.cardStore.get(id)?.title ?? id;
+    // i18n-exempt: part of a refusal served only to the author's model
+    const now =
+      author === "firstmate"
+        ? `${seatTool("update_task")} raise_put_off on its task brings it back now`
+        : "report their words with needs_firstmate and the first mate brings it back now";
+    // i18n-exempt: a refusal served only to the author's model
+    throw new Error(
+      `Card refused: card "${id}" ("${title}") is put off, and it comes back by itself at its moment with its own body and choices. Nothing was shown. Only when the captain asks to see it sooner, ${now}; anything new for them goes on a card of its own, with an id and title of its own.`,
+    );
+  }
+
+  /**
    * A card the captain answered with a choice stays answered (INF-1389
    * friction 1): an emit under its id is refused while the choice has not
    * reached its author, the refusal carrying the choice, since that
@@ -782,8 +788,8 @@ export function buildEmittedCard(
         ...(danger ? { danger: true } : {}),
         ...(action.declines ? { declines: true as const } : {}),
         ...(action.care ? { care: action.care } : {}),
-        ...(action.confirmDiscard ? { confirmDiscard: true as const } : {}),
         ...(action.critique ? { critique: true as const } : {}),
+        ...(action.advise ? { advise: true as const } : {}),
         ...(action.until ? { until: action.until } : {}),
       };
     });
@@ -813,10 +819,10 @@ export function buildEmittedCard(
     // The host resolved it from the author's label (docs/task-browser.md,
     // "From a card"); a revision without one takes it away.
     ...(input.attachment ? { attachment: input.attachment } : {}),
-    // A crewmate's card alone carries live reads (docs/ui-plugins.md "A
-    // card's reads"), held to this home's own lists whichever computer's
+    // Live reads (docs/ui-plugins.md "A card's reads"), the first mate's
+    // as a crewmate's, held to this home's own lists whichever computer's
     // tool checked them; a revision without them takes them away.
-    ...(context.author === "crewmate" ? liveReadsOf(input) : {}),
+    ...liveReadsOf(input),
     // The host keeps the author's declaration alone
     // (docs/card-authoring.md "The risk chart"); a revision replaces it.
     ...(input.risk ? { risk: input.risk } : {}),
@@ -862,7 +868,7 @@ export function ownCardShown(shown: string | CardMutation): string {
 }
 
 /**
- * A crewmate card's declared reads and views as this home keeps them: the
+ * A card's declared reads and views as this home keeps them: the
  * reads a custom panel may name and the views this version publishes. A
  * computer that runs work checked them with its own lists, which a newer
  * build may have widened; a name this home does not have is left out.

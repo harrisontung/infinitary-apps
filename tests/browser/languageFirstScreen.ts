@@ -1,5 +1,6 @@
 import { SMALLEST_WINDOW } from "@shared/smallestWindow";
 import { vi } from "vitest";
+import { seededFirstScreen } from "../../scripts/languageDebt";
 import { type Answers, fakeBridge } from "./bridge";
 import { languages, sweep } from "./languageSweep";
 
@@ -64,7 +65,7 @@ export async function firstScreen(home: Answers, name: string) {
         tag,
       );
 
-      await check.read(`home/${name}`, doc.body);
+      await check.read(seededFirstScreen(name), doc.body);
       if (failure) throw new Error(failure);
     }
     check.verify();

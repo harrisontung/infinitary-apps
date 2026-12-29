@@ -9,7 +9,7 @@
       "picture": {
         "dark": "record-activity-checks-lines-language-dark.webp",
         "light": "record-activity-checks-lines-language-light.webp",
-        "alt": "A task's Activité tab in a French window, where checks lines read Vérifications de la demande de tirage #612 : réussi : 3 · échoué : 1 · ignoré : 2, Les vérifications de la demande de tirage #612 ont échoué, tour 1 enregistré and Les vérifications de la demande de tirage #612 ont réussi"
+        "alt": "A task's Activité tab in a French window, where checks lines read Vérifications de la demande de tirage #612 : 5 réussies · 1 échouée · 2 ignorées, Les vérifications de la demande de tirage #612 ont échoué, tour 1 enregistré and Les vérifications de la demande de tirage #612 ont réussi"
       },
       "noDocsSite": "The docs site says a task's Activity lists every line the task wrote, and does not describe those lines' language; only their language changes.",
       "provenance": {

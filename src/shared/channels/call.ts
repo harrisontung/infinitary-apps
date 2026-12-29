@@ -5,9 +5,12 @@ import {
   callOutputSchema,
   callStartedSchema,
   callStartSchema,
+  liveVoicePickSchema,
   liveVoiceSetSchema,
   liveVoiceViewSchema,
 } from "../liveVoice";
+import { liveVoiceSampleSchema } from "../liveVoiceSample";
+import { liveVoiceStyleSetSchema } from "../liveVoiceStyle";
 import { type ChannelDeclaration, okSchema } from "./common";
 
 const callIdSchema = z.string().min(1).max(64);
@@ -33,6 +36,31 @@ export const callChannels = {
     reach: "views",
     request: z.tuple([liveVoiceSetSchema]),
     response: liveVoiceViewSchema,
+  },
+  /**
+   * How calls sound: the pace, the wait or one model's speaker
+   * (`src/shared/contract-changes/live-voice-style.md`). It changes no pick or
+   * approval, so it holds no test call; a call open now moves to it at its next pause.
+   */
+  "inf:settings:live-voice:style": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([liveVoiceStyleSetSchema]),
+    response: liveVoiceViewSchema,
+  },
+  /**
+   * Hear it: the voice reading the app's own line at the voice and pace saved
+   * for it, whole, to the window that asked
+   * (`src/shared/contract-changes/live-voice-sample.md`). The first press of a
+   * voice and pace opens a paid session, and later ones play the kept copy.
+   */
+  "inf:live-voice:sample": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([liveVoicePickSchema]),
+    response: liveVoiceSampleSchema,
   },
   /** The person's own Gemini key, write-only: the answer is the list as it now stands. */
   "inf:live-voice:key:set": {
@@ -65,13 +93,16 @@ export const callChannels = {
     request: z.tuple([callStartSchema]),
     response: callStartedSchema,
   },
-  /** A piece of the captain's speech, 16 kHz 16-bit mono as base64; never kept. */
+  /**
+   * A piece of the captain's speech, 16 kHz 16-bit mono as base64; never kept. `heardAt` is when the home heard it, in
+   * ms on the home's own clock, so only the time between two answers means anything (`call-speech-heard-at.md`).
+   */
   "inf:call:audio": {
     effect: "change",
     surface: "core",
     reach: "views",
     request: z.tuple([callIdSchema, callAudioSchema]),
-    response: okSchema,
+    response: okSchema.extend({ heardAt: z.number().optional() }),
   },
   /** The card now in front, or none, which the voice knows from then on. */
   "inf:call:card": {

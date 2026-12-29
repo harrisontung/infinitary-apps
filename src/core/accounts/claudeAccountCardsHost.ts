@@ -37,12 +37,24 @@ function cardAccountsAt(computers: ClaudeComputers, computer: string | null) {
     .map((account) => ({ ...account, id: accountKeyOn(computer, account.id) }));
 }
 
+/**
+ * A computer's Claude accounts as the run-out rules read them, each by
+ * `accountKeyOn`; null while it has said nothing. It takes each field by
+ * name: the home reads an account's `onTerminalLogin` from its folder record
+ * on disk, and copying the whole row would open one per account on every
+ * change to the task record.
+ */
 function claudeAccountsAt(computers: ClaudeComputers, computer: string | null) {
-  return (
-    cardAccountsAt(computers, computer)?.filter(
-      (account) => account.providerId === CLAUDE_PROVIDER_ID,
-    ) ?? null
-  );
+  const now = computers.at(computer).signIns.now();
+  if (!now) return null;
+  return now.accounts
+    .filter((account) => account.providerId === CLAUDE_PROVIDER_ID)
+    .map(({ id, label, enabled, spent }) => ({
+      id: accountKeyOn(computer, id),
+      label,
+      enabled,
+      spent,
+    }));
 }
 
 /**
@@ -142,7 +154,7 @@ export function startClaudeAccountCards(deps: {
 } {
   // One sync reads each computer's sign-ins once. The rules look an account
   // up again for each question they ask (is it spent, its organization, the
-  // task's target), and the home's read opens every Claude account's folder
+  // task's target), and the home's cards open every Claude account's folder
   // record from disk, so reading anew per lookup made a sync's folder reads
   // grow with the square of the accounts (INF-10903).
   let reading: Map<string | null, SignInsNow | null> | undefined;
@@ -179,7 +191,6 @@ export function startClaudeAccountCards(deps: {
         );
     const moves = new ClaudeRunoutMoves({
       accounts: claudeAccounts,
-      spent: (key) => account(key)?.spent === true,
       tasksOn: startedOn,
       target,
       move: deps.switchAccount,
@@ -230,9 +241,10 @@ export function startClaudeAccountCards(deps: {
         for (const record of deps.tasks.listActive()) {
           if ((record.deviceId ?? null) !== computer) continue;
           const bound = deps.boundAccount(record);
+          // Asked first: the model a task is served on is read from its decisions.
+          if (bound && current.has(bound)) continue;
           const providerId = deps.servedModel(record.id)?.provider;
           if (!providerId || !isOneActiveProvider(providerId)) continue;
-          if (bound && current.has(bound)) continue;
           if (!bound && selector.activeAccount(providerId) !== undefined) continue;
           const from = bound ?? accountKeyOn(computer, providerId);
           const reason: "removed" | "none_active" = bound ? "removed" : "none_active";
@@ -319,8 +331,9 @@ export function startClaudeAccountCards(deps: {
   // A sync asks a computer's selector about each task on a spent account,
   // and each of its account lookups reads that computer's last report anew,
   // narrowing it against the kept models in settings: one projection over
-  // the sync narrows each report once (docs/claude-client.md, "On a
-  // computer that runs work").
+  // the sync narrows each report at most once, and not at all while no
+  // account there is spent (docs/claude-client.md, "On a computer that runs
+  // work").
   const guarded = (run: () => void) => {
     const outer = reading === undefined;
     if (outer) reading = new Map();

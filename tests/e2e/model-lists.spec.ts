@@ -30,7 +30,7 @@ import {
 } from "./mockClaudeClient";
 import { ANSWER_PROMPT_MARKER, MOCK_ANSWER_TITLE, startMockProvider } from "./mockProvider";
 import { modelsSection } from "./modelsBoard";
-import { regionShot } from "./pictures";
+import { heroShot, regionShot } from "./pictures";
 import { feedLine } from "./rails";
 import { claudeStarter } from "./starters";
 import { focusOn, pressKey, runFromSearch } from "./windowKeys";
@@ -85,6 +85,9 @@ const CLAUDE_CURRENT: Row[] = [
   { value: "claude-opus-4-7", displayName: "Opus 4.7" },
   { value: "claude-opus-4-6", displayName: "Opus 4.6" },
 ];
+
+/** What the stand-in Claude Code answers `--version` with, so a check names it. */
+const CLAUDE_CODE_VERSION = "2.1.356";
 
 /** A future generation that the shipped list has not named yet. */
 const WITH_SONNET_5_7: Row[] = [
@@ -399,7 +402,11 @@ test("Check for new models reads an account's list now, from its row's menu or c
     existsSync(reads) ? readFileSync(reads, "utf8").split("\n").filter(Boolean) : [];
   const readCount = () => answered().filter((line) => line === "initialize").length;
   writeClaudeModelListing(listing, CLAUDE_CURRENT);
-  const app = await claudeLaunch(userDataDir, { listModelsFile: listing, listModelsLog: reads });
+  const app = await claudeLaunch(userDataDir, {
+    listModelsFile: listing,
+    listModelsLog: reads,
+    version: CLAUDE_CODE_VERSION,
+  });
   try {
     await expectClaudeConnected(app.page, CLAUDE_ACCOUNT);
     await openModels(app.page);
@@ -422,7 +429,15 @@ test("Check for new models reads an account's list now, from its row's menu or c
     await focusOn(item);
     await pressKey(item, "Enter");
     const line = app.page.locator(`[data-model-check="${CLAUDE_ACCOUNT}"]`);
-    await expect(line).toHaveText(m.settingsSubscriptionsModelCheckDone(), { timeout: 25_000 });
+    // INF-16348's approved plan, part 2: the line names the Claude Code
+    // version asked as and the model the board now marks new.
+    await expect(line).toContainText(
+      m.settingsSubscriptionsModelCheckDoneClaude({ version: CLAUDE_CODE_VERSION }),
+      { timeout: 25_000 },
+    );
+    await expect(line).toContainText(
+      m.settingsSubscriptionsModelCheckNewNotInUse({ model: "Claude Sonnet 5.7" }),
+    );
     expect(readCount()).toBe(before + 1);
 
     const models = await openModels(app.page);
@@ -475,6 +490,7 @@ test("Check for new models reads a Claude account's list while the first mate ru
     },
     listModelsFile: listing,
     listModelsLog: reads,
+    version: CLAUDE_CODE_VERSION,
   });
   let app: LaunchedApp | undefined;
   try {
@@ -518,7 +534,21 @@ test("Check for new models reads a Claude account's list while the first mate ru
     // The check line sits beside the row, not in it; the account's block holds both.
     const block = page.locator(`[data-account-block="${CLAUDE_SEAT_ACCOUNT}"]`);
     await regionShot(block, test.info().outputPath("evidence", "check-beside-first-mate.png"));
-    await expect(line).toHaveText(m.settingsSubscriptionsModelCheckDone());
+    // Focus returns to the row's menu button when the menu closes, and its
+    // label on rest would hang over the hero picture's edge.
+    await kebab.evaluate((button) => button.blur());
+    await expect(page.locator("[data-icon-label]")).toBeHidden();
+    await heroShot(app.app, page, {
+      region: block,
+      name: "model-check-says-what-it-found",
+      dir: test.info().outputPath("evidence"),
+    });
+    await expect(line).toContainText(
+      m.settingsSubscriptionsModelCheckDoneClaude({ version: CLAUDE_CODE_VERSION }),
+    );
+    await expect(line).toContainText(
+      m.settingsSubscriptionsModelCheckNewNotInUse({ model: "Claude Sonnet 5.7" }),
+    );
     expect(readCount()).toBe(readsBefore + 1);
     await expect
       .poll(() => claudeRows(page), { timeout: 25_000 })

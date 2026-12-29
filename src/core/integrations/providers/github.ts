@@ -5,8 +5,10 @@ import { z } from "zod";
 import type { GithubReadInput, GithubWriteInput } from "../../forge";
 import { type ApiDialect, apiDialectAt } from "../../forge/api";
 import { forgeSignInKey } from "../../forge/signIns";
+import { ANSWER_CHANGED, answerChangedEvent, lookAtAnswer } from "../answerWatch";
 import type { IntegrationActionSpec, IntegrationBinding } from "../binding";
 import { forgeScope } from "../scopes";
+import { forgeWatchAnswer, forgeWatchFilters, forgeWatchRead } from "./forgeWatch";
 import { GITHUB_RELEASE_EVENTS, lookForReleases, RELEASE_PUBLISHED } from "./githubReleases";
 import { GITHUB_RUN_EVENTS, lookForRuns, type MovedRepositories } from "./githubRuns";
 
@@ -31,29 +33,44 @@ export type GithubIntegrationGateway = {
     taskId: string,
     input: GithubReadInput,
     through: "account" | { host: string },
+    /** The captain's click on its approval card sends it. */
+    clicked?: boolean,
   ) => Promise<string>;
   write: (
     taskId: string,
     input: GithubWriteInput,
     through: "account" | { host: string },
+    /** The captain's click on its approval card sends it. */
+    clicked?: boolean,
   ) => Promise<string>;
+  /**
+   * The github_read or github_write call that makes a task's call at once, or
+   * why no host could take its path, which answers it in place of an approval card
+   * (`IntegrationBinding.insteadOfAsking`); without it every such call asks.
+   */
+  ownCall?: (
+    taskId: string,
+    input: GithubReadInput | GithubWriteInput,
+    through: "account" | { host: string },
+  ) => Promise<string | undefined>;
   /** The first mate's read: it has no task, so its calls count as the seat's own. */
-  readAsSeat: (input: GithubReadInput, signIn?: string) => Promise<string>;
+  readAsSeat: (input: GithubReadInput, signIn?: string, clicked?: boolean) => Promise<string>;
   /**
    * The first mate's change, once the integration's approval let it run
    * (INF-1108): its calls count as the seat's own, under the same guards.
    */
-  writeAsSeat: (input: GithubWriteInput, signIn?: string) => Promise<string>;
+  writeAsSeat: (input: GithubWriteInput, signIn?: string, clicked?: boolean) => Promise<string>;
   /**
    * A panel's read and change (docs/integrations.md, "Panels"): a panel is
-   * no task and no seat, so its calls spend no allowance. Without them a
+   * no task and no seat, so its calls take no share of the calls left. Without them a
    * panel's call is refused.
    */
   readAsPanel?: (panel: string, input: GithubReadInput, signIn?: string) => Promise<string>;
   writeAsPanel?: (panel: string, input: GithubWriteInput, signIn?: string) => Promise<string>;
   /**
-   * An Automation rule's look at GitHub's events (`readForLook`), which
-   * throws when it cannot read; without it the binding tells no events.
+   * An Automation rule's timed look through the forge sign-in
+   * (`readForLook`), at GitHub's events or a watch's read on any forge,
+   * which throws when it cannot read; without it the binding tells no events.
    */
   readForLook?: (input: GithubReadInput, signIn?: string) => Promise<string>;
 };
@@ -76,6 +93,10 @@ export type GithubIntegrationOptions = {
 
 const pathSchema = z.string().min(1).max(2048);
 
+// i18n-exempt: served to the model in the action's description
+const NAME_FIELDS =
+  "For any list, or a long record such as a pull request, name fields, so only the facts you need come back.";
+
 const ACTIONS: readonly IntegrationActionSpec[] = [
   {
     name: "read",
@@ -83,7 +104,16 @@ const ACTIONS: readonly IntegrationActionSpec[] = [
     effect: "reads",
     description:
       "GET or HEAD one path of GitHub's REST API through the captain's GitHub sign-in, such as /user/repos?sort=updated&per_page=100 or /search/issues?q=...; it reaches whatever that sign-in may read. JSON only, no GraphQL; the answer's nextPath reads the next page.",
-    input: z.strictObject({ path: pathSchema, method: z.enum(["GET", "HEAD"]).optional() }),
+    input: z.strictObject({
+      path: pathSchema,
+      method: z.enum(["GET", "HEAD"]).optional(),
+      fields: z
+        .array(z.string())
+        .optional()
+        .describe(
+          "Keep only these fields of a successful answer's body, as dot paths such as state, jobs.name or user.login; a list keeps them in each item.",
+        ),
+    }),
   },
   {
     name: "write",
@@ -159,6 +189,20 @@ function restDescription(
 }
 
 /**
+ * A read's description tells the model to name fields. A saved yes binds the
+ * description's text, so the text from before reads took fields stays as
+ * `earlier`, or an Always allow kept then would ask again.
+ */
+function describedAction(
+  action: IntegrationActionSpec,
+  description: string,
+): Pick<IntegrationActionSpec, "description" | "earlier"> {
+  return action.name === "read"
+    ? { description: `${description} ${NAME_FIELDS}`, earlier: description }
+    : { description };
+}
+
+/**
  * The connection id of the sign-in `key` on `host`: the first account keeps
  * the kind's fixed `id`, each further one adds its key's own id.
  */
@@ -197,10 +241,23 @@ export function githubIntegration(
           ...action,
           scope,
           label: action.label.replaceAll("GitHub", label),
-          description: api.description(action, label),
+          ...describedAction(action, api.description(action, label)),
         }))
       : [];
   const readForLook = api?.runEvents ? options.gateway.readForLook : undefined;
+  // Every forge with an API can be watched through the host's own read
+  // (docs/integrations.md, "A watch"); Bitbucket counts every read against
+  // its hourly allowance, so its watches look every five minutes.
+  const watchRead = api ? options.gateway.readForLook : undefined;
+  const watch = watchRead
+    ? answerChangedEvent({
+        every: dialect === "bitbucket" || dialect === "bitbucket-data-center" ? 5 : 1,
+        // i18n-exempt: served to the first mate in English
+        reads: `path is one GET path of ${label}'s REST API, as the read action takes it; fields names the dot paths each answer keeps, comma-separated, such as number,title,state.`,
+        filters: forgeWatchFilters,
+        read: forgeWatchRead,
+      })
+    : undefined;
   const moved = new Map<string, MovedRepositories>();
   // Each account on the host is a connection of its own (docs/integrations.md,
   // "Several accounts"): the first keeps the kind's fixed id, each further
@@ -236,25 +293,44 @@ export function githubIntegration(
             account: options.signIns.loginOf(key),
             health,
             actions,
-            ...(readForLook ? { events: [...GITHUB_RUN_EVENTS, ...GITHUB_RELEASE_EVENTS] } : {}),
+            ...(readForLook || watch
+              ? {
+                  events: [
+                    ...(readForLook ? [...GITHUB_RUN_EVENTS, ...GITHUB_RELEASE_EVENTS] : []),
+                    ...(watch ? [watch] : []),
+                  ],
+                }
+              : {}),
           },
         ];
       }),
-    ...(readForLook
+    ...(watchRead
       ? {
-          look: (
+          look: async (
             connection: string,
             event: string,
             cursor: string | null,
             filter?: Record<string, string>,
           ) => {
+            const now = (options.now ?? Date.now)();
             const key = keyOf(connection);
+            if (event === ANSWER_CHANGED) {
+              const read = forgeWatchRead(filter);
+              if (typeof read === "string") throw new Error(read);
+              const answer = forgeWatchAnswer(
+                await watchRead({ path: read.input.path, ...read.fields }, signIn(key)),
+                label,
+                now,
+              );
+              return { ...lookAtAnswer(answer.text, cursor, filter), reading: answer.reading };
+            }
+            if (!readForLook) throw new Error(`${label} tells no event "${event}".`);
             const read = (input: GithubReadInput) => readForLook(input, signIn(key));
             const seen = moved.get(key) ?? new Map();
             moved.set(key, seen);
             return event === RELEASE_PUBLISHED
-              ? lookForReleases(read, cursor, filter, (options.now ?? Date.now)(), seen)
-              : lookForRuns(read, event, cursor, filter, (options.now ?? Date.now)(), seen);
+              ? lookForReleases(read, cursor, filter, now, seen)
+              : lookForRuns(read, event, cursor, filter, now, seen);
           },
         }
       : {}),
@@ -263,6 +339,13 @@ export function githubIntegration(
       : {}),
     check: (connection) => options.signIns.checkNow(keyOf(connection)),
     remove: (connection) => options.signIns.signOut(keyOf(connection)),
+    hearsClicks: true,
+    insteadOfAsking: async (connection, _action, input, taskId) =>
+      options.gateway.ownCall?.(
+        taskId,
+        input as GithubReadInput | GithubWriteInput,
+        through(keyOf(connection)),
+      ),
     call: async (connection, action, input, caller) => {
       if (!api) throw new Error(`${label} offers no actions yet.`);
       const key = keyOf(connection);
@@ -281,15 +364,24 @@ export function githubIntegration(
         return {
           text:
             caller.kind === "task"
-              ? await options.gateway.read(caller.taskId, read, through(key))
-              : await options.gateway.readAsSeat(read, signIn(key)),
+              ? await options.gateway.read(caller.taskId, read, through(key), caller.clicked)
+              : await options.gateway.readAsSeat(read, signIn(key), caller.clicked),
         };
       }
       return {
         text:
           caller.kind === "task"
-            ? await options.gateway.write(caller.taskId, input as GithubWriteInput, through(key))
-            : await options.gateway.writeAsSeat(input as GithubWriteInput, signIn(key)),
+            ? await options.gateway.write(
+                caller.taskId,
+                input as GithubWriteInput,
+                through(key),
+                caller.clicked,
+              )
+            : await options.gateway.writeAsSeat(
+                input as GithubWriteInput,
+                signIn(key),
+                caller.clicked,
+              ),
       };
     },
   };

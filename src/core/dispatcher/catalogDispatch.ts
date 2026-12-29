@@ -12,6 +12,8 @@ import { ambientMusicTrailValue } from "@shared/ambientActions";
 import type { PastCard } from "@shared/cards";
 import { projectCostChange } from "@shared/costLimit";
 import { CREATE_PANEL_SLOT_ID } from "@shared/createPanelSlot";
+import { hostOfSignInKey } from "@shared/forgeAccounts";
+import { englishOf, said } from "@shared/i18n/said";
 import {
   type CoreInvokeChannel,
   type InvokeRequest,
@@ -65,13 +67,17 @@ export type CoreHandlers = {
  * Where the captain's words for a direction change were heard is who asked,
  * never what the request says (docs/knowledge.md, "Heard from the
  * captain"): the captain's own window, or the words the first mate cited,
- * which `heardDirection` checked before the actor carried them.
+ * which `heardDirection` checked before the actor carried them. The first
+ * mate's own Start now also wakes it when it fails (docs/forge.md, "Batch
+ * controls"); the captain's shows on the panel alone.
  */
 export function heardFromActor<A extends readonly unknown[]>(
   channel: string,
   args: A,
   actor: ActionActor,
 ): A {
+  if (channel === "inf:repos:batch-control" && actor.kind === "firstmate")
+    return [...args, true] as unknown as A;
   if (channel !== "inf:knowledge:direction:set") return args;
   const { heard: _claimed, ...change } = args[0] as KnowledgeDirectionChange;
   const heard: KnowledgeDirectionHeard | undefined =
@@ -200,10 +206,12 @@ export function createCatalogDispatch({
                 `handler:${asked}`,
                 () => {
                   // Judged on the rule as it stands, in the same step as the change.
-                  if (asked === channel)
+                  if (asked === channel) {
+                    if (actor.kind === "captain") actor.stillStands?.();
                     keepSeveralTimes(channel, callArgs, actor, (id) =>
                       services.scheduler.saved(id),
                     );
+                  }
                   return (handlers[asked as keyof CoreHandlers] as (...a: unknown[]) => unknown)(
                     ...callArgs,
                   );
@@ -432,6 +440,18 @@ export function createCatalogDispatch({
         const was = (before.get(name) as RepoView[]).find((entry) => entry.id === repo.id);
         const details = ["name", "path", "origin"] as const;
         const changed = details.filter((key) => was && was[key] !== repo[key]);
+        // A moved folder that brought open tasks has a line of its own, with their count.
+        const came = changed.includes("path")
+          ? services.tasks.listLive().filter((task) => task.repoId === repo.id).length
+          : 0;
+        if (came > 0) {
+          const line = said("projectsFolderFollowed", { project: repo.name, count: came });
+          trail(name, { repo, description: englishOf(line), said: line }, actor);
+          changed.splice(changed.indexOf("path"), 1);
+          const [, asked] = args as InvokeRequest<"inf:repos:configure">;
+          const quiet = Object.keys(asked).every((key) => details.some((detail) => detail === key));
+          if (changed.length === 0 && quiet) continue;
+        }
         const descriptions = changed
           .map(
             (key) =>
@@ -617,7 +637,11 @@ export function createCatalogDispatch({
         trail(name, integrationSignInValue(channel, args), actor);
       } else if (name === "forge-sign-out") {
         // Names the host, and the computer when it was not this Mac's sign-in.
-        trail(name, { host: args[0], ...(whereThere ? { where: whereThere } : {}) }, actor);
+        trail(
+          name,
+          { host: hostOfSignInKey(String(args[0])), ...(whereThere ? { where: whereThere } : {}) },
+          actor,
+        );
       } else if (name === "private-site-allow") {
         trail(name, { site: addedPrivateSite(before.get(name), after) }, actor);
       } else if (name === "direction") {

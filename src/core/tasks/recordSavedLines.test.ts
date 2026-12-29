@@ -1,6 +1,7 @@
 import { inLanguage } from "@shared/i18n/current";
-import { englishOf } from "@shared/i18n/said";
+import { englishOf, said } from "@shared/i18n/said";
 import { wordedActivity } from "@shared/i18n/wordedActivity";
+import { QUEUED_ACTIVITY, UNQUEUED_ACTIVITY } from "@shared/taskQueue";
 import type { TaskActivityLine, TaskDetail } from "@shared/tasks";
 import { describe, expect, it } from "vitest";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
@@ -9,6 +10,7 @@ import { seedTask } from "./seedTask";
 import { TaskProtocol } from "./taskProtocol";
 import { TaskService } from "./taskService";
 import { TaskTimeline } from "./taskTimeline";
+import { TIMELINE_CAP, TIMELINE_KEEP } from "./timelineCompaction";
 
 /** French typography's no-break space, inside « » and before a colon. */
 const NBSP = " ";
@@ -162,5 +164,136 @@ describe("a record's saved Activity lines in the window's language (INF-15288)",
     // The record draws each line from its event's timeline reading, worded the same way.
     const drawn = summaries(worded);
     expect(lines(worded).map((line) => drawn.get(line.id))).toEqual(french);
+  });
+});
+
+describe("a record's host lines in the window's language", () => {
+  it("words a task's moves, its escalation and its compaction", () => {
+    const { tasks, detail } = setup();
+    // The task starts in a project of its own, so its move to Scratch is a real move.
+    tasks.projects.ensureForRepo({ id: "harbour", name: "Harbour" }, "HAR");
+    const umbrella = seedTask(tasks, {
+      id: "umbrella",
+      title: "Ship the practice release",
+      status: "queued",
+      repoId: "harbour",
+    });
+    const task = seedTask(tasks, {
+      id: "release",
+      title: "Check the practice release on both computers",
+      status: "queued",
+      repoId: "harbour",
+    });
+    const retry = seedTask(tasks, {
+      id: "release-retry",
+      title: "Check the practice release on both computers",
+      status: "queued",
+    });
+    tasks.setParent(task.id, umbrella.id, "firstmate");
+    tasks.setParent(task.id, null, "firstmate");
+    tasks.turns.recordEscalation({
+      from: { id: task.id, key: task.key },
+      to: { id: retry.id, key: retry.key },
+      attempt: 2,
+      tier: "high",
+    });
+    const was = task.key;
+    const scratch = tasks.projects.scratch();
+    const moved = tasks.moveToProject(task.id, scratch.id, "firstmate");
+    const chatty = seedTask(tasks, {
+      id: "chatty",
+      title: "Watch the nightly run",
+      status: "queued",
+    });
+    for (let n = 1; n <= TIMELINE_CAP; n++)
+      tasks.note(chatty.id, `run ${n} passed`, { news: true });
+
+    const record = detail(task.id);
+    const saved = lines(record).filter((line) => line.kind !== "note");
+    expect(saved.map((line) => line.text)).toEqual([
+      `now under "Ship the practice release" (${umbrella.key})`,
+      "no longer under a parent",
+      `moved to a stronger model (high) after the captain's review - continues as ${retry.key}`,
+      `moved to ${scratch.name} as ${moved.key} (was ${was})`,
+    ]);
+    const retried = lines(detail(retry.id)).filter((line) => line.kind === "escalated");
+    expect(retried.map((line) => line.text)).toEqual([
+      `attempt 2 with a stronger model (high), after ${was}`,
+    ]);
+    const folded = lines(detail(chatty.id)).filter((line) => line.kind === "compacted");
+    // Its creation and the notes past the cap, down to the timeline it keeps.
+    const count = TIMELINE_CAP + 1 - TIMELINE_KEEP + 1;
+    expect(folded.map((line) => line.text)).toEqual([`${count} earlier events folded`]);
+    for (const line of [...saved, ...retried, ...folded])
+      expect(line.said && englishOf(line.said)).toBe(line.text);
+
+    const french = (id: string, kinds: string[]) => {
+      const worded = inLanguage("fr", () => wordedActivity(detail(id)));
+      const shown = lines(worded).filter((line) => kinds.includes(line.kind));
+      const drawn = summaries(worded);
+      expect(shown.map((line) => drawn.get(line.id))).toEqual(shown.map((line) => line.text));
+      return shown.map((line) => line.text);
+    };
+    expect(french(task.id, ["moved", "escalated"])).toEqual([
+      `fait désormais partie de «${NBSP}Ship the practice release${NBSP}» (${umbrella.key})`,
+      "n’a plus de tâche parente",
+      `passée à un modèle plus puissant (difficile) après la revue du capitaine – se poursuit sous ${retry.key}`,
+      `déplacée vers ${scratch.name} sous ${moved.key} (auparavant ${was})`,
+    ]);
+    expect(french(retry.id, ["escalated"])).toEqual([
+      `tentative 2 avec un modèle plus puissant (difficile), après ${was}`,
+    ]);
+    expect(french(chatty.id, ["compacted"])).toEqual([`${count} événements antérieurs repliés`]);
+  });
+
+  it("words a task's host notes, and keeps a long one's summary to its first line", () => {
+    const { tasks, detail } = setup();
+    const task = seedTask(tasks, {
+      id: "release",
+      title: "Check the practice release on both computers",
+      status: "queued",
+      startPolicy: "on-request",
+      prompt: "Goal: The practice release passes.",
+    });
+    expect(tasks.starts.setQueued(task.id, "queue-task", { actor: "captain" }).ok).toBe(true);
+    expect(tasks.starts.setQueued(task.id, "unqueue-task", { actor: "captain" }).ok).toBe(true);
+    const why =
+      "The installer needs a Windows runner.\nIt waits for the runner the release check uses.";
+    tasks.note(
+      task.id,
+      said("recordNoteTaskFiledWhileWorking", {
+        title: "Ship the practice release",
+        key: "INF-7",
+        why,
+      }),
+      { news: true },
+    );
+
+    const record = detail(task.id);
+    const notes = lines(record).filter((line) => line.kind === "note");
+    const filed = `filed while working on "Ship the practice release" (INF-7): ${why}`;
+    expect(notes.map((line) => line.text)).toEqual([QUEUED_ACTIVITY, UNQUEUED_ACTIVITY, filed]);
+    for (const line of notes) expect(line.said && englishOf(line.said)).toBe(line.text);
+    const drawn = summaries(record);
+    expect(notes.map((line) => drawn.get(line.id))).toEqual([
+      QUEUED_ACTIVITY,
+      UNQUEUED_ACTIVITY,
+      'filed while working on "Ship the practice release" (INF-7): The installer needs a Windows runner.',
+    ]);
+
+    const worded = inLanguage("fr", () => wordedActivity(detail(task.id)));
+    const shown = lines(worded).filter((line) => line.kind === "note");
+    const filedFrench = `classée pendant le travail sur «${NBSP}Ship the practice release${NBSP}» (INF-7)${NBSP}: `;
+    expect(shown.map((line) => line.text)).toEqual([
+      "Vous avez mis cette tâche en attente. Elle démarre d’elle-même quand plus rien ne la retient.",
+      "Vous avez remis cette tâche dans la réserve. Elle attend votre feu vert.",
+      `${filedFrench}${why}`,
+    ]);
+    const frenchDrawn = summaries(worded);
+    expect(shown.map((line) => frenchDrawn.get(line.id))).toEqual([
+      shown[0]?.text,
+      shown[1]?.text,
+      `${filedFrench}The installer needs a Windows runner.`,
+    ]);
   });
 });

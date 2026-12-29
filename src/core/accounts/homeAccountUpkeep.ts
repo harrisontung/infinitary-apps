@@ -108,6 +108,8 @@ export function startHomeAccountUpkeep({
     await vault.sweepLiveness().catch(() => []);
   };
   return {
+    /** Takes every settled read into the board's lists and news now; resolves once it has. */
+    modelNews: reconcileActivation,
     startSweeps: (
       credits: Pick<ReturnType<typeof startHomeCredits>, "creditsCards" | "autoSavedResets">,
     ) => {

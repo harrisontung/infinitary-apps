@@ -79,7 +79,8 @@ export function projectOrder(members: readonly Pick<WebMember, "project">[]): st
  * ring by its share of the members, a small gap between arcs; half of its
  * members gather in knots (one for every `knotCrew`), the rest scatter along
  * the arc. The halo opens from `smallShare` of its radius at the threshold to
- * its whole radius by `fullCrew`.
+ * its whole radius by `fullCrew`, and no light comes nearer the first mate on
+ * screen than `clearPx`.
  */
 export function webPlaces(members: readonly WebMember[]): Map<string, WebPlace> {
   const w = MASSIVE_FLEET.web;
@@ -94,6 +95,7 @@ export function webPlaces(members: readonly WebMember[]): Map<string, WebPlace> 
       clamp01((n - MASSIVE_FLEET.threshold) / Math.max(1, w.fullCrew - MASSIVE_FLEET.threshold));
   const span = TAU - projects.length * gap;
   const ring = w.ringPx * grow;
+  const tilt = w.tiltDeg * (Math.PI / 180);
   let start = w.startRad;
   for (const project of projects) {
     const group = members
@@ -121,15 +123,17 @@ export function webPlaces(members: readonly WebMember[]): Map<string, WebPlace> 
         depth = w.knotDepth;
       }
       const angle = start + clamp01(along) * arc;
+      const h = gauss(m.seed, 14) * w.depthPx * depth;
+      // On the tilted plane a light at r and h is never nearer the first mate
+      // on screen than r·cos(tilt) − |h|·sin(tilt), its distance as it turns
+      // across the tilt's axis, and a warp only opens the tilt; so this radius
+      // keeps every place `clearPx` out at every turn.
+      const inner = (w.clearPx + Math.abs(h) * Math.sin(tilt)) / Math.cos(tilt);
       const r = Math.max(
-        w.innerPx,
+        inner,
         Math.min(w.outerPx, ring + gauss(m.seed, 13) * w.spreadPx * grow * spread),
       );
-      places.set(m.key, {
-        x: r * Math.cos(angle),
-        y: r * Math.sin(angle),
-        h: gauss(m.seed, 14) * w.depthPx * depth,
-      });
+      places.set(m.key, { x: r * Math.cos(angle), y: r * Math.sin(angle), h });
     }
     start += arc + gap;
   }

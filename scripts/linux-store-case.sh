@@ -36,7 +36,18 @@ if command -v apt-get >/dev/null; then
   put_there() {
     apt-get install -y --no-download --no-install-recommends "$1"
   }
+  # apt-get --no-download installs only what apt's archives folder already
+  # holds under apt's own name for it, <package>_<version>_<architecture>.deb
+  # with an epoch's colon written %3a, and drops the rest, the package file's
+  # own read in place among them: dpkg is then handed that bare name and
+  # stops ("Internal Error, Pathname to install is not absolute"). So the
+  # package goes there first under that name, as a link, since apt takes a
+  # file there whose size matches.
   install_package() {
+    local archives version
+    eval "$(apt-config shell archives Dir::Cache::Archives/d)"
+    version="$(dpkg-deb -f "$PACKAGE" Version)"
+    ln -sf "$PACKAGE" "${archives}$(dpkg-deb -f "$PACKAGE" Package)_${version//:/%3a}_$(dpkg-deb -f "$PACKAGE" Architecture).deb"
     apt-get install -y --no-download "$PACKAGE"
   }
   case "$HAVE" in

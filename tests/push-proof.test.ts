@@ -30,7 +30,6 @@ const commands = (script: string) =>
 /** The code checks run that does a check:changed step's work on a push, if any. */
 function coveringRun(step: Step, runs: readonly string[]): string | undefined {
   const own = [step.command, ...step.args].join(" ");
-  const onBase = own.replace(BASE, '"$CHANGE_BASE"');
   const found = (run: string, holds: boolean) => (runs.includes(run) && holds ? run : undefined);
   switch (step.label) {
     case "adherence":
@@ -43,10 +42,12 @@ function coveringRun(step: Step, runs: readonly string[]): string | undefined {
     case "typecheck":
       return found("pnpm typecheck", commands("typecheck").includes(own));
     case "release notes":
-      return found("bash scripts/release-notes-change.sh origin/main", true);
+      return found('bash scripts/release-notes-change.sh origin/main "$CHANGE_BASE"', true);
+    // The branch check's own base for a change started on another change's version.
     case "size headroom":
+      return found(own.replace(BASE, '"$SIZE_BASE"'), true);
     case "phone contract":
-      return found(onBase, true);
+      return found(own.replace(BASE, '"$CHANGE_BASE"'), true);
     default:
       return found("pnpm check", step.command === "node" && commands("check").includes(own));
   }
@@ -102,10 +103,10 @@ describe("a push's proof", () => {
     expect(lint.status, lint.stdout + lint.stderr).toBe(0);
   });
 
-  // A branch built on a batch's or practice version runs only pnpm check of
-  // its code checks, so a repair that needs the typecheck asks a plain ci.yml
-  // request (docs/testing.md, "A conflict repair's gate"), which runs them all
-  // whatever the branch is built on.
+  // A branch built on a batch's or practice version runs only the release
+  // notes check and pnpm check of its code checks, so a repair that needs the
+  // typecheck asks a plain ci.yml request (docs/testing.md, "A conflict
+  // repair's gate"), which runs it whatever the branch is built on.
   it("comes from a plain ci.yml request on a branch whose check skips its typecheck", () => {
     const onBatch = codeChecks(
       "push",

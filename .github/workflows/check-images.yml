@@ -13,11 +13,13 @@ name: check-images
 # It runs on main, where every branch's checks can read the entries (GitHub lets a run restore a cache from its own
 # branch or the default branch alone). A fill that fails keeps the entry it was to replace, since an entry is deleted
 # only after its replacement is saved, and the run fails, which is the report. A run of linux-packages.yml whose
-# packaging files have no entry yet fills its own (.github/actions/linux-check-image).
+# packaging files have no entry yet fills its own in each check job, and only a run on main keeps it
+# (.github/actions/linux-check-image).
 #
 # The packages the daily fill reads dependencies from are the newest alpha's, as a release's check would; a run of
-# linux-packages.yml fills from the packages it built. The matrix names every system and image the checks name in
-# linux-packages.yml, which tests/check-images-workflow.test.ts holds equal.
+# linux-packages.yml fills from the packages it built. While main's packaging files differ from the newest alpha's, this
+# fills no image, and the next alpha's checks fill theirs (scripts/fetch-published-linux-packages.sh). The matrix names
+# every system and image the checks name in linux-packages.yml, which tests/check-images-workflow.test.ts holds equal.
 on:
   schedule:
     - cron: "17 8 * * *"
@@ -80,14 +82,18 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
-      - name: Fetch the newest alpha's packages
+      - id: packages
+        name: Fetch the newest alpha's packages
         env:
           CHIP: ${{ matrix.chip }}
-        run: scripts/fetch-published-linux-packages.sh "$CHIP" "$RUNNER_TEMP/linux-packages"
+        run: |
+          scripts/fetch-published-linux-packages.sh "$CHIP" "$RUNNER_TEMP/linux-packages"
+          if [ -d "$RUNNER_TEMP/linux-packages" ]; then echo "fetched=true" >> "$GITHUB_OUTPUT"; fi
       # Each run saves under a key of its own, so a push refills the day's image too; the prune then drops the rest.
       - id: day
         run: echo "refresh=$(date -u +%F)-$GITHUB_RUN_ID" >> "$GITHUB_OUTPUT"
-      - uses: ./.github/actions/linux-check-image
+      - if: steps.packages.outputs.fetched == 'true'
+        uses: ./.github/actions/linux-check-image
         with:
           image: ${{ matrix.image }}
           system: ${{ matrix.system }}

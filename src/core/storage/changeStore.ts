@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type {
   ChangeChecks,
   ChangeConsent,
+  ChangeHandle,
   ChangeReceipt,
   ChangeRecord,
   ChangeStory,
@@ -19,6 +20,7 @@ import {
   projectOtherChange,
 } from "./changeProjection";
 import type { AppDatabase } from "./db";
+import { hasQueryIndex } from "./indexReadiness";
 import { changeOutcome, type MergeEvent } from "./mergeReceipt";
 import { prepared } from "./statements";
 import type { TaskRecord } from "./taskRecords";
@@ -163,21 +165,24 @@ function version(row: VersionRow): ChangeVersion {
   };
 }
 
+function handleOf(row: ChangeRow): ChangeHandle | null {
+  return row.handle_kind && row.handle_number !== null
+    ? {
+        kind: row.handle_kind,
+        number: row.handle_number,
+        ...(row.handle_url ? { url: row.handle_url } : {}),
+        ...(row.handle_label ? { label: row.handle_label } : {}),
+      }
+    : null;
+}
+
 function record(row: ChangeRow, versions: VersionRow[]): ChangeRecord {
   return {
     id: row.id,
     repoId: row.repo_id,
     base: row.base,
     head: { branch: row.head_branch },
-    handle:
-      row.handle_kind && row.handle_number !== null
-        ? {
-            kind: row.handle_kind,
-            number: row.handle_number,
-            ...(row.handle_url ? { url: row.handle_url } : {}),
-            ...(row.handle_label ? { label: row.handle_label } : {}),
-          }
-        : null,
+    handle: handleOf(row),
     raisedBy: JSON.parse(row.raised_by_json),
     taskId: row.task_id,
     override: parsed(row.override_json),
@@ -187,6 +192,11 @@ function record(row: ChangeRow, versions: VersionRow[]): ChangeRecord {
     updatedAt: row.updated_at,
   };
 }
+
+// i18n-exempt: SQL, never shown to a person
+export const RECEIPTS_OF_TASKS = `SELECT changes.task_id,changes.receipt_json FROM tasks JOIN changes ON changes.rowid = (
+        SELECT MIN(c.rowid) FROM changes c WHERE c.task_id = tasks.id AND c.head_branch IS tasks.branch
+      ) WHERE tasks.id IN (SELECT value FROM json_each(?)) AND changes.receipt_json IS NOT NULL`;
 
 /**
  * The host's change record (INF-1868 piece 1, `docs/task-record.md` "A
@@ -226,13 +236,10 @@ export class ChangeStore {
   receiptsFor(ids: readonly string[]): Map<string, ChangeReceipt> {
     const receipts = new Map<string, ChangeReceipt>();
     if (!ids.length || !this.exists()) return receipts;
-    const rows = prepared(
-      this.db,
-      // i18n-exempt: SQL, never shown to a person
-      `SELECT changes.task_id,changes.receipt_json FROM tasks JOIN changes ON changes.rowid = (
-        SELECT MIN(c.rowid) FROM changes c WHERE c.task_id = tasks.id AND c.head_branch IS tasks.branch
-      ) WHERE tasks.id IN (SELECT value FROM json_each(?)) AND changes.receipt_json IS NOT NULL`,
-    ).all(JSON.stringify(ids)) as { task_id: string; receipt_json: string }[];
+    const rows = prepared(this.db, RECEIPTS_OF_TASKS).all(JSON.stringify(ids)) as {
+      task_id: string;
+      receipt_json: string;
+    }[];
     for (const row of rows) receipts.set(row.task_id, JSON.parse(row.receipt_json));
     return receipts;
   }
@@ -241,6 +248,17 @@ export class ChangeStore {
   forTask(taskId: string): ChangeRecord | undefined {
     const row = this.rowForTask(taskId);
     return row ? record(row, this.versionsOf(row.id)) : undefined;
+  }
+
+  /**
+   * `forTask`'s handle alone, read without the change's versions: every
+   * version keeps its checks reading, so the whole change of a task that
+   * pushed often runs to many rows, and the check watch asks for the handle
+   * of each change it reads every minute.
+   */
+  handleForTask(taskId: string): ChangeHandle | null | undefined {
+    const row = this.rowForTask(taskId);
+    return row ? handleOf(row) : undefined;
   }
 
   /**
@@ -255,6 +273,34 @@ export class ChangeStore {
       "SELECT * FROM changes WHERE task_id = ? ORDER BY created_at, rowid",
     ).all(taskId) as ChangeRow[];
     return rows.map((row) => record(row, this.versionsOf(row.id)));
+  }
+
+  /**
+   * The tasks whose change in a project recorded any of these commits as a
+   * version, each with that commit. The minute pass asks this on the main
+   * thread once for every open card with its task's facts, so its cost must
+   * follow the commits asked about, never the project's changes: the index
+   * finds each commit's versions. While that index waits to be built, the
+   * `CROSS JOIN` and the `+` hold SQLite to reading each change's versions
+   * once, where it would search every change once for each commit. Both read
+   * a commit that several tasks recorded in one order, since the first task
+   * approved at it is the one `TaskGraph.approvedAmong` takes.
+   */
+  recordedAt(repoId: string, commits: readonly string[]): { taskId: string; head: string }[] {
+    if (!commits.length || !this.exists()) return [];
+    // i18n-exempt: SQL, never shown to a person
+    const from = hasQueryIndex(this.db, "change_versions_head")
+      ? `change_versions v INDEXED BY change_versions_head
+         CROSS JOIN changes c ON c.id = v.change_id
+         WHERE v.head IN (SELECT value FROM json_each(?))`
+      : `changes c CROSS JOIN change_versions v ON v.change_id = c.id
+         WHERE +v.head IN (SELECT value FROM json_each(?))`;
+    return prepared(
+      this.db,
+      // i18n-exempt: SQL, never shown to a person
+      `SELECT DISTINCT c.task_id AS taskId, v.head AS head FROM ${from}
+       AND c.repo_id = ? AND c.task_id IS NOT NULL ORDER BY c.handle_number, c.rowid`,
+    ).all(JSON.stringify(commits), repoId) as { taskId: string; head: string }[];
   }
 
   list(): ChangeRecord[] {

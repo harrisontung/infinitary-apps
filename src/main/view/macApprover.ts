@@ -5,6 +5,7 @@ import * as m from "@shared/i18n/messages.generated";
 import type { CoreInvokeChannel } from "@shared/ipc";
 import { ReadDrain } from "@shared/readOrder";
 import type { SecretBringAnswer, SecretBringInput } from "@shared/secretBring";
+import { SECRET_GIVE_WORDS } from "@shared/secretGive";
 import {
   pairedCopyAnswerSchema,
   SECRET_APPROVAL_CARD_WORDS,
@@ -29,6 +30,7 @@ import {
   type DecisionFields,
   decisionMessage,
   type FreshAuthentication,
+  type RemoteDecision,
   ROWS_DECISION_ALWAYS,
   ROWS_DECISION_FORMAT,
   ROWS_DECISION_SHORT,
@@ -107,12 +109,7 @@ export type MacApproverOptions = {
   invoke: (channel: CoreInvokeChannel, args: unknown[]) => Promise<unknown>;
   /** Whether this Mac approves, or which waiting brings hand kept keys, changed, so the window's cards are shown again. */
   changed?: () => void;
-  /**
-   * This computer's own system confirmation - Touch ID or a Mac's password,
-   * Windows Hello or a Windows password, polkit - that confirms setting up
-   * an approving device on a home that cannot confirm the person
-   * (docs/secrets.md, "Setting up from a computer that controls it").
-   */
+  /** A controller can confirm setup before it holds a key. */
   authentication?: () => FreshAuthentication | undefined;
 };
 
@@ -129,8 +126,8 @@ const CONFIRM_HERE = "secret-enroll-confirm-here";
  * P-256 key is made and kept here, in this Mac's own custody; a Windows PC's
  * RSA-2048 key is held by Windows Hello. The home learns only its public
  * half, once the captain compares the code on both screens and confirms it
- * on the home, or, while the home cannot confirm the person, in this window
- * with this computer's own confirmation (`confirmSetUp`). Each Allow on a use card in this window asks for this Mac's
+ * on the home or in this window (`confirmSetUp`). Each Allow on a use
+ * card in this window asks for this Mac's
  * Touch ID or password, or for Windows Hello on a PC, then signs that one
  * use's challenge. A Deny needs no key; a saved decision is the home's to make.
  */
@@ -164,7 +161,10 @@ export class MacApprover {
    */
   private approvers: readonly string[] | undefined;
   /** The home's setup cards this computer confirms, with their passes, as its last read answered. */
-  private confirmCards = new Map<string, { pass: string; label: string }>();
+  private confirmCards = new Map<
+    string,
+    NonNullable<SecretApprovals["confirmHere"]>[number] & { action: string }
+  >();
 
   constructor(private readonly options: MacApproverOptions) {}
 
@@ -181,10 +181,12 @@ export class MacApprover {
     return this.signing;
   }
 
-  /** Copy value's signer: a Mac's own key behind Touch ID alone; none on a Windows PC. */
-  private touchIdSigner(): ApproverSigner | undefined {
+  /** Never fall back to a password for Copy value. */
+  private copySigner(): ApproverSigner | undefined {
     const host = this.approver();
-    if (!host || "signer" in host || !host.touchId) return undefined;
+    if (!host) return undefined;
+    if ("signer" in host) return host.signer.kind === "windows-hello" ? host.signer : undefined;
+    if (!host.touchId) return undefined;
     this.touchIdSigning ??= softwareSigner(host.custody, host.touchId);
     return this.touchIdSigning;
   }
@@ -287,7 +289,14 @@ export class MacApprover {
 
   private confirming(approvals: SecretApprovals): void {
     const next = new Map(
-      (approvals.confirmHere ?? []).map(({ card, pass, label }) => [card, { pass, label }]),
+      (approvals.confirmHere ?? []).map((offer) => {
+        // A replacement key can reuse the card id. A press on the old code
+        // must not authorize its replacement or expose the pass to the page.
+        const prior = this.confirmCards.get(offer.card);
+        const action =
+          prior?.pass === offer.pass ? prior.action : `${CONFIRM_HERE}:${randomUUID()}`;
+        return [offer.card, { ...offer, action }] as const;
+      }),
     );
     if (
       next.size === this.confirmCards.size &&
@@ -314,7 +323,7 @@ export class MacApprover {
   /**
    * The home's own cards as this Mac's window shows them, as a phone shows
    * them: a use card offers Only this time, Allow for this task where the
-   * card and the home offer it, and Not now while this Mac approves, and
+   * card and the home offer it, a give's one Allow, and Not now while this Mac approves, and
    * only Not now with where to set it up while it does not, or where to
    * answer where no approver can exist here. Only a home listing both lasting
    * formats can take a signed setting or short read. A bring that hands kept keys to its
@@ -331,19 +340,18 @@ export class MacApprover {
       if (typeof shown.id !== "string" || typeof shown.body !== "string") return card;
       if (shown.id.startsWith(ENROLL_CARD)) {
         const own = held && shown.id === `${ENROLL_CARD}${held.device}`;
-        const confirm = this.confirmCards.has(shown.id) && Array.isArray(shown.actions);
+        const confirm = Array.isArray(shown.actions) && this.confirmCards.get(shown.id);
         if (!own && !confirm) return card;
         return {
           ...shown,
           ...(own
             ? { body: `${shown.body}<p>${this.words().code(approvalCode(held.publicKey))}</p>` }
             : {}),
-          // While the home cannot confirm the person, this computer confirms its setup.
           ...(confirm
             ? {
                 actions: [
                   {
-                    id: CONFIRM_HERE,
+                    id: confirm.action,
                     label: SECRET_DEVICE_WORDS.confirm,
                     default: true,
                     variant: "primary",
@@ -373,7 +381,7 @@ export class MacApprover {
         const answer = typeof action.id === "string" ? secretUseAnswerOf(action.id) : undefined;
         return (
           answer === "deny" ||
-          (answer === "allow-once" && this.approves) ||
+          ((answer === "allow-once" || answer === "allow-give") && this.approves) ||
           (answer === "allow-task" && this.approves && this.signsTask) ||
           ((answer === "allow-short" || answer === "allow-always") &&
             this.approves &&
@@ -408,7 +416,6 @@ export class MacApprover {
     const home = this.options.home();
     if (this.approves && this.signsSettings) return "";
     const hidden = secretAllowLinesHidden(this.approves ? (task ? "task" : "once") : "none");
-    // A home that cannot confirm saves no decision, so an approving Mac has nothing to add.
     const words = this.approves
       ? this.approvers
         ? ""
@@ -426,9 +433,8 @@ export class MacApprover {
 
   /**
    * Why this window offers no Allow: where to set it up, or, with no approver
-   * here at all, where to answer. A home that cannot confirm the person can
-   * neither allow nor set up an approver, so only its enrolled devices are
-   * named.
+   * here at all, where to answer. An enrolled device may already be able
+   * to sign this request when the first mate cannot confirm locally.
    */
   private notApproving(home: string): string {
     if (this.approvers?.length) return SECRET_MAC_WORDS.homeCannotConfirm(home, this.approvers);
@@ -457,12 +463,13 @@ export class MacApprover {
     action: string,
     value?: unknown,
   ): Promise<{ refusal?: string; reason?: "older" } | undefined> {
-    if (action === CONFIRM_HERE) return this.confirmSetUp(card);
+    if (action.startsWith(`${CONFIRM_HERE}:`)) return this.confirmSetUp(card, action);
     if (!card.startsWith(SECRET_USE_CARD)) return undefined;
     const answer = secretUseAnswerOf(action);
     if (!answer || answer === "deny") return undefined;
     const home = this.options.home();
-    if (answer !== "allow-once" && answer !== "allow-task" && !this.signsSettings)
+    const lasting = answer === "allow-short" || answer === "allow-always";
+    if (lasting && !this.signsSettings)
       return {
         reason: "older",
         refusal: this.taskCards.has(card)
@@ -481,7 +488,7 @@ export class MacApprover {
     const rows = approvals.waiting.filter((use) => use.card === card);
     // Allow for this task is signed here only for a home that reads it, over
     // every ticked row of the card, one or several (INF-10968's plan, part 3).
-    if (answer !== "allow-once") {
+    if (lasting || answer === "allow-task") {
       const kind = answer === "allow-task" ? "task" : answer === "allow-short" ? "short" : "always";
       if (
         !approvals.formats?.includes(
@@ -539,7 +546,8 @@ export class MacApprover {
         nonce: waiting.nonce,
         expires: waiting.expires,
       },
-      SECRET_MAC_WORDS.confirm(home),
+      // A give's one Allow is for good, so its confirmation says so.
+      answer === "allow-give" ? SECRET_GIVE_WORDS.confirm : SECRET_MAC_WORDS.confirm(home),
     );
     if (!signature) return { refusal: this.words().notConfirmed };
     const decision = (await this.options.invoke("inf:secrets:decide", [
@@ -633,34 +641,93 @@ export class MacApprover {
       : { refusal: SECRET_MAC_WORDS.refused(home) };
   }
 
-  /**
-   * The Confirm on a setup card the home handed to this computer: this
-   * computer's own system confirmation, in this process, then the card's
-   * one-time pass to the home, which checks that this computer's window
-   * asked and that it still cannot confirm the person itself.
-   */
-  private async confirmSetUp(card: string): Promise<{ refusal?: string }> {
+  private async confirmSetUp(card: string, action: string): Promise<{ refusal?: string }> {
     const offered = this.confirmCards.get(card);
-    const authentication = this.options.authentication?.();
-    if (!offered || !authentication) return { refusal: SECRET_DEVICE_WORDS.unchanged };
-    let confirmed = false;
-    try {
-      confirmed =
-        (await authentication.available()) &&
-        (await authentication.confirm(
-          m.secretsEnrollConfirmReason({ device: offered.label, home: this.options.home() }),
-        )) === true;
-    } catch {
-      // A failed or cancelled confirmation sends nothing.
+    const refused = { refusal: SECRET_DEVICE_WORDS.unchanged };
+    if (!offered || offered.action !== action) return refused;
+    const reason = m.secretsEnrollConfirmReason({
+      device: offered.label,
+      home: this.options.home(),
+    });
+    let proof: RemoteDecision | undefined;
+    if (offered.challenge) {
+      if (!offered.challenge.request.startsWith("enroll:")) return refused;
+      proof = await this.signUpkeep(offered.challenge, reason);
+      if (!proof) return refused;
+    } else {
+      const authentication = this.options.authentication?.();
+      try {
+        if (
+          !authentication ||
+          !(await authentication.available()) ||
+          !(await authentication.confirm(reason))
+        )
+          return refused;
+      } catch {
+        return refused;
+      }
     }
-    if (!confirmed) return { refusal: SECRET_DEVICE_WORDS.unchanged };
     const answer = (await this.options.invoke("inf:secrets:enroll-confirm", [
-      { pass: offered.pass },
+      { pass: offered.pass, ...(proof ? { proof } : {}) },
     ])) as SecretEnrollConfirm;
-    return answer.saved ? {} : { refusal: SECRET_DEVICE_WORDS.unchanged };
+    return answer.saved ? {} : refused;
   }
 
-  /** Whether this computer can confirm a setup the home hands to it (`setUpHere`). */
+  async signUpkeep(
+    challenge: Omit<DecisionFields, "generation" | "device">,
+    reason: string,
+    view?: SecretsView,
+  ) {
+    const held = this.signer() && (await this.key(false).catch(() => undefined));
+    if (!held || Date.now() >= challenge.expires) return undefined;
+    let generation: number;
+    if (view) {
+      // A recovery holds the protected writer while it waits for this answer.
+      const signer = view.devices.find((device) => device.device === held.device);
+      if (!signer || signer.code !== approvalCode(held.publicKey) || view.home !== challenge.home)
+        return undefined;
+      generation = signer.generation;
+    } else {
+      const approvals = (await this.options.invoke("inf:secrets:approvals", [
+        { device: held.device },
+      ])) as SecretApprovals;
+      if (approvals.home !== challenge.home || approvals.device?.key !== held.publicKey)
+        return undefined;
+      generation = approvals.device.generation;
+    }
+    const signature = await this.sign(held, { ...challenge, generation }, reason);
+    if (!signature || Date.now() >= challenge.expires) return undefined;
+    return {
+      kind: "remote" as const,
+      device: held.device,
+      generation,
+      nonce: challenge.nonce,
+      signature,
+    };
+  }
+
+  /** An older home delegates setup only when it cannot confirm locally. */
+  async upkeepHere(
+    view: SecretsView,
+    paired: string,
+    firstSetup: boolean,
+    signed: boolean,
+    files: boolean,
+  ) {
+    const enrolled = signed && (await this.canRecover(view, paired));
+    const canSetUp =
+      firstSetup &&
+      view.availability === "available" &&
+      (signed && view.setupConfirmation === "signed"
+        ? enrolled
+        : (signed ? view.setupConfirmation === "local" : !!view.allows && view.allows !== "here") &&
+          (await this.canSetUp()));
+    return {
+      ...(canSetUp ? { setUpHere: true } : {}),
+      ...(signed && view.recoveryAvailable ? { signedRecoveryHere: files && enrolled } : {}),
+    };
+  }
+
   async canSetUp(): Promise<boolean> {
     const authentication = this.options.authentication?.();
     return !!authentication && (await authentication.available().catch(() => false));
@@ -751,8 +818,12 @@ export class MacApprover {
   }
 
   async canSignRemoval(view: SecretsView, paired: string): Promise<boolean> {
+    return view.availability === "available" && this.canRecover(view, paired);
+  }
+
+  async canRecover(view: SecretsView, paired: string): Promise<boolean> {
     const signer = this.signer();
-    if (!signer || view.availability !== "available") return false;
+    if (!signer || !["available", "lost", "tampered"].includes(view.availability)) return false;
     const held = await this.key(false).catch(() => undefined);
     if (
       !held ||
@@ -798,13 +869,13 @@ export class MacApprover {
   }
 
   async canCopy(view: SecretsView, paired: string): Promise<boolean> {
-    const touchId = this.touchIdSigner();
-    if (!touchId || view.availability !== "available" || !this.approves) return false;
+    const signer = this.copySigner();
+    if (!signer || view.availability !== "available" || !this.approves) return false;
     const held = await this.key(false).catch(() => undefined);
     return (
       !!held &&
       view.devices.some(({ device, paired: from }) => device === held.device && from === paired) &&
-      (await touchId.available().catch(() => false))
+      (await signer.available().catch(() => false))
     );
   }
 
@@ -814,12 +885,12 @@ export class MacApprover {
     paired: string,
     write: (value: Buffer) => Promise<string | null>,
   ): Promise<string | null> {
-    const touchId = this.touchIdSigner();
+    const signer = this.copySigner();
     const held = await this.key(false).catch(() => undefined);
     const device = view.devices.find(
       ({ device, paired: from }) => device === held?.device && from === paired,
     );
-    if (!held || !device || !touchId) return SECRET_COPY_WORDS.unavailable;
+    if (!held || !device || !signer) return SECRET_COPY_WORDS.unavailable;
     const { ref, version, revision } = input;
     const row = { ref, version, revision };
     const ask = async (proof?: {
@@ -841,7 +912,7 @@ export class MacApprover {
       return SECRET_COPY_WORDS.changed;
     const { home, request, digest, nonce, expires } = challenge;
     const { generation } = device;
-    const signature = await touchId
+    const signature = await signer
       .sign(
         decisionMessage({ home, request, digest, nonce, expires, generation, device: held.device }),
         SECRET_COPY_WORDS.reason(challenge.label),

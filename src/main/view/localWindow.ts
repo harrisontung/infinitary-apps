@@ -1,6 +1,6 @@
 import type { BrowserViewer } from "@core/browser/browserViews";
 import { LOCAL_CLIENT } from "@core/connection/connectionTypes";
-import { dialLocalDoor } from "@core/connection/localDoor";
+import { dialLocalDoor, type LocalDoorRun } from "@core/connection/localDoor";
 import {
   HomeLink,
   type HomeLinkConnection,
@@ -94,6 +94,11 @@ export class LocalWindow {
   private welcome: () => void = () => {};
   private closed = false;
   private welcomedOnce = false;
+  /** The last completed dial, not a guess from a welcome that never came. */
+  private refused: LocalDoorRun | null = null;
+  refusedRun(): LocalDoorRun | null {
+    return this.refused;
+  }
   /** `ready` stopped waiting before the first welcome, so the window read nothing yet. */
   private readBeforeWelcome = false;
 
@@ -110,13 +115,23 @@ export class LocalWindow {
     this.link = open({
       grant: DOOR_GRANT,
       // The door's address and key are read again at each dial.
-      dial: () => dialLocalDoor(options.door),
+      dial: async () => {
+        let refused: LocalDoorRun | null = null;
+        try {
+          return await dialLocalDoor(options.door, undefined, (run) => {
+            refused = run;
+          });
+        } finally {
+          this.refused = refused;
+        }
+      },
       // On one computer a drop is only a restart of the connection: dial again soon.
       retryMs: DOOR_RETRY_MS,
       // Both ends share one process, so a long stall holds both: ping slowly.
       pingMs: 30_000,
       onPush: (channel, payload, replayed) =>
         options.broadcast(channel as PushChannel, payload, replayed),
+      onSaveUnconfirmed: () => options.broadcast("inf:save:unconfirmed", {}, false),
       onLive: (channel, payload) => {
         if (channel === "inf:browser:frame") this.browsers.show(payload);
         // A call's state and speech: the window that started it plays it, by its call's id.

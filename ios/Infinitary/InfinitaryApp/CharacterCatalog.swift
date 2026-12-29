@@ -73,7 +73,7 @@ struct CharacterCatalog: Decodable, Sendable {
     /// MASSIVE_FLEET); PhoneCrewWeb places it and PhoneCrewPainter draws it.
     struct MassiveFleet: Decodable, Sendable {
         struct Web: Decodable, Sendable {
-            let ringPx, spreadPx, depthPx, smallShare, fullCrew, innerPx, outerPx, tiltDeg, node, degPerSec: Double
+            let ringPx, spreadPx, depthPx, smallShare, fullCrew, clearPx, outerPx, tiltDeg, node, degPerSec: Double
             let startRad, gapRad, knotShare, knotCrew, knotSpread, knotDepth, settleMs: Double
         }
         struct Nodes: Decodable, Sendable {

@@ -21,9 +21,10 @@ import { MOVING_KEEPS_PLACE } from "../../src/core/placed/loadLine";
 import { HERE, HOME } from "../../src/shared/deviceNames";
 import { deviceLabel } from "../../src/shared/devices";
 import * as m from "../../src/shared/i18n/messages.generated";
+import { englishOf } from "../../src/shared/i18n/said";
 import {
   computerMoveLine,
-  leftBehindLine,
+  leftBehindSaid,
   MOVE_LABELS,
   moveOutOfReach,
 } from "../../src/shared/recordBar";
@@ -40,18 +41,14 @@ import { type HelperRun, startHelper } from "./helperRun";
 import { type LaunchedApp, launchApp } from "./launch";
 import { MOCK_PROVIDER_ID, mockModelsJson } from "./mockModels";
 import { regionShot } from "./pictures";
+import { failHomeReading } from "./placementMemory";
 import { promptInput } from "./prompt";
 import { served, sinceLastUser } from "./providerRequest";
 import { seedQuotaFixture } from "./quotaFixtures";
 import { expandDock, nowRow, recordBar, recordCard } from "./rails";
 import { readSavedData } from "./savedData";
 import { HELD_MOVE_TURN_MARKER, heldMoveTurn } from "./scenarios/heldMoveTurn";
-import {
-  homeSchedulerOn,
-  LOAD_RUN_DEMAND,
-  LOAD_RUN_READY,
-  LOAD_RUN_RELEASE,
-} from "./scenarios/loadRun";
+import { LOAD_RUN_DEMAND, LOAD_RUN_READY, LOAD_RUN_RELEASE } from "./scenarios/loadRun";
 import {
   MOVED_RUN_HOLD,
   MOVED_RUN_MARKER,
@@ -707,7 +704,7 @@ test("a task on a computer out of reach moves here from the commit this Mac hold
     // It names the commit this Mac holds and what only the Mac mini holds;
     // how long ago it was brought here is the one part that moves with time.
     expect(said.replace(/, which [^.]*\./, ".")).toBe(
-      leftBehindLine(MINI, held, undefined, HERE.this),
+      englishOf(leftBehindSaid(MINI, held, undefined)),
     );
     await expandDock(page, "now");
     await pressKey(nowRow(page, key), "Enter");
@@ -1054,27 +1051,6 @@ const servedWords = (app: LaunchedApp, words: string): number =>
     const { user, results } = sinceLastUser(body);
     return results.length === 0 && user.includes(words);
   }).length;
-
-/** With its scheduler on, the first mate's own memory reading fails until `restore`, so its line keeps runs waiting. */
-async function failHomeReading(app: LaunchedApp) {
-  await homeSchedulerOn(app.page);
-  await app.app.evaluate(() => {
-    const kept = globalThis as typeof globalThis & {
-      keptMemory?: typeof process.getSystemMemoryInfo;
-    };
-    kept.keptMemory = process.getSystemMemoryInfo;
-    process.getSystemMemoryInfo = () => {
-      throw new Error("Isolated unavailable load reading");
-    };
-  });
-  return () =>
-    app.app.evaluate(() => {
-      const kept = (
-        globalThis as typeof globalThis & { keptMemory?: typeof process.getSystemMemoryInfo }
-      ).keptMemory;
-      if (kept) process.getSystemMemoryInfo = kept;
-    });
-}
 
 /** From the task's record, by keys: Move to a computer, `to`, Move. */
 async function moveByKeys(app: LaunchedApp, page: Page, key: string, to: string) {

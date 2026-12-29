@@ -11,7 +11,7 @@ import {
 } from "node:fs";
 import { mkdir, open, rm, writeFile } from "node:fs/promises";
 import { connect } from "node:net";
-import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
+import { dirname, join } from "node:path";
 import { LOCAL_DOOR_FOLDER } from "@shared/connection";
 import { PAIRING_LINK_ALSO_MAX } from "@shared/devices";
 import {
@@ -45,14 +45,16 @@ import { HOME_NUMBER_FILE, readHomeNumber, writeHomeNumber } from "../devices/ho
 import { writePrivate } from "../devices/identity";
 import { PairingAdded } from "../devices/pairingAdded";
 import { ADDED_ADDRESSES_FILE } from "../devices/pairingRecords";
+import { pathRulesOf } from "../folderMove/pathRules";
 import { rewriteDatabases } from "../folderMove/rewrite";
 import { hostEnv } from "../hostEnv";
 import { findProgram } from "../integrations/providers/mcp/program";
+import { pathExists } from "../plainFs";
 import type { SecretCustody } from "../secrets/custody";
-import { keepHalf, readStandbyLock } from "../standby/lock";
-import { makeLock } from "../standby/sealedSecrets";
+import { keepHalf, keepStandbyLock, readStandbyLock } from "../standby/lock";
 import { git, placeMovedPushes } from "../workspace/git";
 import { initRepository } from "../workspace/objectFormat";
+import { type CopyingGit, endCopyingGit } from "./copyingGit";
 import {
   finishHandOver,
   HANDED_OVER_FILE,
@@ -79,12 +81,14 @@ import {
 } from "./packs";
 import {
   ARRIVING_FILES,
+  firstMateLivesIn,
   HOME_ARRIVING_DIR,
   hashFile,
   landingOf,
   removePlaced,
   restoreAside,
   setAsideRecord,
+  signInStays,
 } from "./record";
 import { keepSignInsToAsk } from "./signInAgain";
 import { type FreeBytes, freeAt, oneDisk } from "./space";
@@ -105,6 +109,19 @@ export function arriveUnderWay(workDir: string): boolean {
     return false;
   }
   return moves.some((move) => existsSync(join(dir, move, ARRIVING_FILE)));
+}
+
+/**
+ * Whether `move`'s arrive in the work folder `workDir` may still be undone,
+ * which puts back what it set aside: it began and has not arrived. A stop
+ * between the arrival and the end of its note leaves both, and an arrival is
+ * never undone.
+ */
+export async function arriveNeeds(workDir: string, move: string): Promise<boolean> {
+  const dir = join(workDir, HOME_ARRIVING_DIR, move);
+  return (
+    (await pathExists(join(dir, ARRIVING_FILE))) && !(await pathExists(join(dir, ARRIVED_FILE)))
+  );
 }
 
 /**
@@ -137,6 +154,8 @@ type Arriving = {
   aside: boolean;
   homeNumber: number | null;
   clones: string[];
+  /** The last git that copied a project here, which may outlive an app that stopped meanwhile. */
+  copying?: CopyingGit;
   /** Set before the first mate is started here: from then on it may run on the placed record. */
   starting?: boolean;
   addresses?: string[];
@@ -173,6 +192,8 @@ export type IncomingHomeMoveOptions = {
   addresses: () => string[];
   /** Whether this computer can start a first mate in the background. */
   background: boolean;
+  /** Whether a first mate started here could update itself; undefined says nothing. */
+  selfUpdate?: () => Promise<boolean | undefined>;
   /**
    * Listens at `addresses` for the old home's reach check
    * (`home-move-reach`), and stops before an arrive places anything.
@@ -358,20 +379,12 @@ export class IncomingHomeMove {
     const custody = this.options.lock;
     const dir = this.dirOf(move);
     if (!custody || existsSync(join(dir, ARRIVED_FILE))) return { key: null };
-    const held = await readStandbyLock(custody);
+    const held = await keepStandbyLock(custody);
     if (held === "unavailable") return { key: null };
-    let key = held?.publicKey;
-    if (!key) {
-      const made = makeLock();
-      const bytes = Buffer.from(JSON.stringify(made));
-      try {
-        if ((await custody.write("root", bytes)) !== "stored") return { key: null };
-      } finally {
-        bytes.fill(0);
-      }
+    const { key } = held;
+    if (held.made) {
       mkdirSync(dir, { recursive: true, mode: 0o700 });
-      writePrivate(join(dir, LOCK_MADE_FILE), `${JSON.stringify({ key: made.publicKey })}\n`);
-      key = made.publicKey;
+      writePrivate(join(dir, LOCK_MADE_FILE), `${JSON.stringify({ key })}\n`);
     }
     const half = hybrid ? await keepHalf(custody) : undefined;
     return { key, ...(half && half !== "unavailable" ? { pq: half.publicKey } : {}) };
@@ -442,7 +455,7 @@ export class IncomingHomeMove {
         homeNumber: readHomeNumber(join(this.options.homeData, "devices")),
       };
     signal?.throwIfAborted();
-    if (!this.undo(move)) return null;
+    if (!(await this.undo(move))) return null;
     this.closeReceived(move);
     rmSync(dir, { recursive: true, force: true });
     return null;
@@ -487,7 +500,7 @@ export class IncomingHomeMove {
     if (this.arriving.has(move) || existsSync(join(dir, ARRIVED_FILE))) return { dropped: false };
     if (await this.settleStarting(move, true, signal)) return { dropped: false };
     signal?.throwIfAborted();
-    if (!this.undo(move)) return { dropped: false };
+    if (!(await this.undo(move))) return { dropped: false };
     await this.dropLockMade(move);
     this.closeReceived(move);
     this.closeEarlier(move);
@@ -920,15 +933,22 @@ export class IncomingHomeMove {
 
   /**
    * Undoes an arrive that stopped part way, from what it kept of how far it
-   * went. Answers false, keeping the move's folder, when a step of the
-   * hand-over could not be taken back: the next undo tries it again.
+   * went. Answers false, keeping the move's folder, when a git still copies
+   * a project here or a step of the hand-over could not be taken back: the
+   * next undo tries it again.
    */
-  private undo(move: string): boolean {
+  private async undo(move: string): Promise<boolean> {
     const dir = this.dirOf(move);
     const arrivingFile = join(dir, ARRIVING_FILE);
     if (!existsSync(arrivingFile)) return true;
     const { homeData, homeDir, claudeDir } = this.options;
     const state = JSON.parse(readFileSync(arrivingFile, "utf8")) as Arriving;
+    // Before anything is taken back: a git still writing in a project's folder keeps it from going.
+    if (state.copying && (await endCopyingGit(state.copying)) === "running") {
+      // i18n-exempt: a line of the work log, never shown
+      this.options.log(`could not end the git still copying a project of a move: ${move}`);
+      return false;
+    }
     if (state.login) {
       void this.setAtLogin(state.login.was);
       forgetMoved(homeData);
@@ -1071,14 +1091,16 @@ export class IncomingHomeMove {
 
   private async facts(): Promise<HomeMoveFacts> {
     const { homeData, arrivingDir, free } = this.options;
+    const selfUpdate = await this.options.selfUpdate?.();
     return {
       appVersion: this.options.appVersion,
       freeBytes: freeAt(homeData, free),
       ...(oneDisk(arrivingDir, homeData) ? {} : { holdingFreeBytes: freeAt(arrivingDir, free) }),
       addresses: this.options.addresses().slice(0, 9),
-      ownRecord: existsSync(join(homeData, "firstmate.db")),
+      ownRecord: firstMateLivesIn(homeData),
       firstMateRunning: await this.firstMateRunning(),
       background: this.options.background,
+      ...(selfUpdate === undefined ? {} : { selfUpdate }),
       secrets: { lock: this.options.lock !== undefined, own: keepsSecrets(homeData) },
       leftBytes: this.leftBytes(),
       ...(this.options.homeAtLogin ? { canStartAtLogin: true as const } : {}),
@@ -1161,7 +1183,7 @@ export class IncomingHomeMove {
       const settled = await this.settleStarting(order.move, !this.fromCopy.has(order.move), signal);
       if (settled) return settled;
       signal?.throwIfAborted();
-      if (!this.undo(order.move))
+      if (!(await this.undo(order.move)))
         throw new Error(
           "This computer is still putting back the work it took over, and tries again when asked.",
         );
@@ -1186,7 +1208,8 @@ export class IncomingHomeMove {
     const step: HomeArriveStep = { phase: "check", done: 0, total };
     this.steps.set(order.move, step);
     for (const file of reader.files()) {
-      if (!(await this.whole(order.move, files, file)))
+      // No sign-in is placed below, and a start may have cleared one from here (`clearArrivingSignIns`).
+      if (!signInStays(file.path) && !(await this.whole(order.move, files, file)))
         throw new Error(`${file.path} did not arrive whole.`);
       step.done = (step.done ?? 0) + 1;
       await turn();
@@ -1227,12 +1250,15 @@ export class IncomingHomeMove {
       this.steps.set(order.move, placing);
       for (const file of reader.files()) {
         placing.done = (placing.done ?? 0) + 1;
+        if (signInStays(file.path)) continue;
         const landing = landingOf(file.path, homeData, claudeDir ?? join(homeDir, ".claude"));
         if (!landing || (file.path.startsWith("claude/") && !claudeDir)) continue;
         place(join(files, ...file.path.split("/")), landing);
         await turn();
       }
-      rewriteDatabases(homeData, [manifest.from.userData], homeData);
+      // The old home's paths in its own form: a Windows home's on Linux or a Mac, or back (#1550).
+      const fromSep = pathRulesOf(manifest.from.userData).sep;
+      rewriteDatabases(homeData, [manifest.from.userData], homeData, fromSep);
       // The new home asks for each sign-in the old one had: none crossed.
       if (manifest.signIns) keepSignInsToAsk(homeData, manifest.name, manifest.signIns);
       for (const [index, project] of manifest.projects.entries()) {
@@ -1249,9 +1275,13 @@ export class IncomingHomeMove {
             state.clones.push(clone);
             keep();
           },
+          (pid) => {
+            state.copying = { pid, at: Date.now() };
+            keep();
+          },
           this.fromCopy.has(order.move),
         );
-        if (to !== project.path) rewriteDatabases(homeData, [project.path], to);
+        if (to !== project.path) rewriteDatabases(homeData, [project.path], to, fromSep);
       }
       const devices = join(homeData, "devices");
       writeHomeNumber(devices, order.homeNumber);
@@ -1283,7 +1313,7 @@ export class IncomingHomeMove {
       if (state.login) this.tellMoved(manifest.name);
       await this.startHere(order.move);
     } catch (caught) {
-      this.undo(order.move);
+      await this.undo(order.move);
       throw caught;
     }
     this.options.log(`the first mate moved here from ${manifest.name}`);
@@ -1327,15 +1357,17 @@ export class IncomingHomeMove {
   /** Where a project lands here: the same place under this home folder or data folder, else beside the others. */
   private landingOfProject(path: string, manifest: HomeMoveManifestHead): string {
     const { homeData, homeDir } = this.options;
+    // The old home's paths read with its own rules, which may not be this computer's (#1550).
+    const from = pathRulesOf(manifest.from.userData);
     const inside = (root: string) => {
-      const rel = relative(root, path);
-      return rel && !rel.startsWith("..") && !isAbsolute(rel) ? rel : null;
+      const rel = from.relative(root, path);
+      return rel && !rel.startsWith("..") && !from.isAbsolute(rel) ? rel : null;
     };
     const underData = inside(manifest.from.userData);
-    if (underData) return join(homeData, ...underData.split(sep));
+    if (underData) return join(homeData, ...underData.split(from.sep));
     const underHome = inside(manifest.from.homeDir);
-    if (underHome) return join(homeDir, ...underHome.split(sep));
-    return join(homeData, "fleet", basename(path));
+    if (underHome) return join(homeDir, ...underHome.split(from.sep));
+    return join(homeData, "fleet", from.basename(path));
   }
 
   private async cloneProject(
@@ -1343,6 +1375,7 @@ export class IncomingHomeMove {
     manifest: HomeMoveManifestHead,
     files: string,
     made: (clone: string) => void,
+    copying: (pid: number) => void,
     fromRemotes = false,
   ): Promise<string> {
     let to = this.landingOfProject(project.path, manifest);
@@ -1353,14 +1386,25 @@ export class IncomingHomeMove {
     mkdirSync(dirname(to), { recursive: true });
     if (project.bundle) {
       const bundle = join(files, ...project.bundle.split("/"));
-      await git(dirname(to), ["clone", bundle, to], { timeoutMs: 30 * 60_000 });
+      await git(dirname(to), ["clone", bundle, to], {
+        timeoutMs: 30 * 60_000,
+        onStart: copying,
+      });
       // Remove the clone's synthetic origin before restoring refs/remotes/origin/*.
       // Otherwise remote removal deletes the very tracking refs we just fetched.
       await git(to, ["remote", "remove", "origin"]);
-      await git(to, ["fetch", "--update-head-ok", bundle, "+refs/*:refs/*"], {
-        timeoutMs: 30 * 60_000,
-      });
-    } else if (fromRemotes && project.remotes[0] && (await cloned(project.remotes[0], to))) {
+      // No cleanup: nothing waits for one, and it could still be writing in this folder when a later
+      // step fails and the undo removes it. The project's next fetch asks for it.
+      await git(
+        to,
+        ["fetch", "--no-auto-maintenance", "--update-head-ok", bundle, "+refs/*:refs/*"],
+        { timeoutMs: 30 * 60_000, onStart: copying },
+      );
+    } else if (
+      fromRemotes &&
+      project.remotes[0] &&
+      (await cloned(project.remotes[0], to, copying))
+    ) {
       // Taking over: cloned again from where it lives, with this computer's own sign-in.
     } else {
       if (fromRemotes && project.remotes.length)
@@ -1394,10 +1438,15 @@ export class IncomingHomeMove {
 }
 
 /** Clones a project again from one of its remotes; false when it could not, leaving nothing. */
-async function cloned(remote: { name: string; url: string }, to: string): Promise<boolean> {
+async function cloned(
+  remote: { name: string; url: string },
+  to: string,
+  copying: (pid: number) => void,
+): Promise<boolean> {
   try {
     await git(dirname(to), ["clone", "--origin", remote.name, remote.url, to], {
       timeoutMs: 30 * 60_000,
+      onStart: copying,
     });
     return true;
   } catch {

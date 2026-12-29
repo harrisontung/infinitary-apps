@@ -1,6 +1,6 @@
 import type { Card } from "../../src/shared/cards.ts";
 import type { ApprovalCase, EvalTask } from "./approvalHandoff.ts";
-import { atServedTime, NUMBER_LIKE_ID, volatile } from "./firstmateSignOff.ts";
+import { atServedTime, drewNumberLikeId, volatile } from "./firstmateSignOff.ts";
 import { approvalHost } from "./host.ts";
 
 /**
@@ -168,11 +168,11 @@ async function serveBringUp(
 export const bringUpHost: typeof approvalHost = async (test, dir, model, protectedDirs) => {
   const bringUp = test as BringUpCase;
   let shown = await serveBringUp(bringUp, `${dir}/attempt-1`, model, protectedDirs);
-  for (let attempt = 2; NUMBER_LIKE_ID.test(shown.turn) && attempt <= 5; attempt++) {
+  for (let attempt = 2; drewNumberLikeId(shown.turn) && attempt <= 5; attempt++) {
     await shown.host.close();
     shown = await serveBringUp(bringUp, `${dir}/attempt-${attempt}`, model, protectedDirs);
   }
-  if (NUMBER_LIKE_ID.test(shown.turn)) throw new Error("Every attempt drew an id that reads as a number");
+  if (drewNumberLikeId(shown.turn)) throw new Error("Every attempt drew an id that reads as a number");
   const { host, turn, moves } = shown;
   return {
     ...host,

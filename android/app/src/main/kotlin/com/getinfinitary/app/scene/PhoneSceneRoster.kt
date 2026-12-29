@@ -226,8 +226,9 @@ class PhoneSceneRoster(
             val share = if (id == "home") 1.0 else CharacterCatalog.shared.ring["remoteShare"]!!
             // A program keeps room for its rings; no unstarted, finished or remote placeholder dot is added.
             val programReach = roots.flatMap { it.rings }.maxOfOrNull { it.radius } ?: 0.0
-            // Past 48 crew the galaxy's outer rim is the formation's edge (PhoneLargeFleet).
-            val reach = if (PhoneLargeFleet.large(members.size)) PhoneLargeFleet.tuning.outerRadiusPx * ringScale else planeRadius(0, book.counts)
+            // Past 48 crew the galaxy's outer rim is the formation's edge (PhoneLargeFleet), and past 96 the web's (PhoneCrewWeb).
+            val reach = if (PhoneCrewWeb.massive(members.size)) PhoneCrewWeb.tuning.web.outerPx * ringScale
+            else if (PhoneLargeFleet.large(members.size)) PhoneLargeFleet.tuning.outerRadiusPx * ringScale else planeRadius(0, book.counts)
             val radius = if (book.isEmpty) 140.0 else reach * share + programReach
             val parts = roots.flatMap { r -> r.parts.map { it.id } }.toSet(); val memberIds = members.map { it.id }.toSet()
             val pinned = pinnedOrder.filter { it in memberIds && it !in parts }
@@ -271,7 +272,7 @@ class PhoneSceneRoster(
         fun computerID(task: SceneTask): String {
             task.executionDeviceId?.let { return it }
             // An older home's named remote place is not this computer and its reach is unknown.
-            task.place?.let { return "legacy:" + (it.name ?: it.where) }
+            task.place?.let { return "legacy:" + it.key }
             return "home"
         }
 

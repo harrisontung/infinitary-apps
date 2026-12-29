@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.view.MotionEvent
 import android.view.accessibility.AccessibilityManager
-import android.webkit.WebView
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
@@ -23,7 +22,13 @@ import androidx.compose.ui.input.InputModeManager
  * actions.
  */
 @SuppressLint("SetJavaScriptEnabled", "ViewConstructor")
-open class PressWebView(context: Context, ownLayer: Boolean = false, scrollsInside: Boolean = false) : WebView(context) {
+open class PressWebView(context: Context, ownLayer: Boolean = false, scrollsInside: Boolean = false) : ClippedWebView(context) {
+    /**
+     * Hears the captain's finger lift on the page, which no script in the page can make: a panel's page sends its first
+     * one as the panel's press (docs/live-prototype-security.md, "Sound"). A scroll ends in a cancel, so it never calls it.
+     */
+    var onLift: (() -> Unit)? = null
+
     init {
         settings.apply {
             javaScriptEnabled = true
@@ -46,8 +51,8 @@ open class PressWebView(context: Context, ownLayer: Boolean = false, scrollsInsi
             isHorizontalScrollBarEnabled = false
         }
         overScrollMode = OVER_SCROLL_NEVER
-        // Frost can crash the GL renderer on an empty panel intersection. Copy the panel from its own layer,
-        // never an unbounded body: a body taller than the GPU's largest texture fits no layer (PhoneGpu).
+        // For a page the frost should copy rather than draw again. Never for a body, which has no limit on its height:
+        // one taller than the GPU's largest texture fits no layer (PhoneGpu).
         if (ownLayer) setLayerType(LAYER_TYPE_HARDWARE, null)
         // Before loading, so Chromium invalidates cached leaf answers for nodes reused from a closed page.
         if (context.getSystemService(AccessibilityManager::class.java)?.isEnabled == true) getAccessibilityNodeProvider()
@@ -55,7 +60,10 @@ open class PressWebView(context: Context, ownLayer: Boolean = false, scrollsInsi
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (event.actionMasked == MotionEvent.ACTION_UP && !isFocused) requestFocus()
+        if (event.actionMasked == MotionEvent.ACTION_UP) {
+            if (!isFocused) requestFocus()
+            onLift?.invoke()
+        }
         return super.onTouchEvent(event)
     }
 }

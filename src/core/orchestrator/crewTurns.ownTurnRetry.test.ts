@@ -90,9 +90,12 @@ describe("a crewmate's own turn the provider failed", () => {
     expect(crewmate.promptCalls.at(-1)).toContain(CARRY_ON);
     await endTurn(crewmate, taskId, "Picked up the test results and pushed the fix.");
     expect(inbox.allFor(taskId)).toEqual([]);
-    expect(ops.filter((op) => op.includes("is answering again after 2 failed tries"))).toHaveLength(
-      1,
-    );
+    // A lost connection's end is told once, by the computer's back wake
+    // (docs/inbox.md, "A computer that cannot reach the provider").
+    expect(ops.filter((op) => op.includes("reached the provider again"))).toEqual([
+      `[fm-op] crewmate 1 on task ${taskId} "Job" reached the provider again from this computer, so its lost connection is over. A failure to reach the provider there wakes you again.`,
+    ]);
+    expect(ops.filter((op) => op.includes("is answering again"))).toEqual([]);
     expect(idleWakes(ops)).toEqual([]);
   });
 

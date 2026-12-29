@@ -2,7 +2,8 @@ import { readCardsAgain } from "./cardsReadAgain";
 import { useShellStore } from "./store";
 
 /**
- * A crewmate's card held for its close-out, brought forward through the
+ * A card held off the stack - a crewmate's card waiting for its close-out,
+ * or a card away for its critique or advice - brought forward through the
  * request every surface's bring forward sends: the home shows it now and
  * tells the window to focus it, which the window does again once it has
  * read the card back, should the home's word arrive first. False when the

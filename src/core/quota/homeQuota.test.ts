@@ -12,11 +12,15 @@ import { resetStoreLeasesForTest, runExclusiveStoreTask } from "../claude/claude
 import type { Computer } from "../computers/computers";
 import { absentKeychain } from "../host";
 import { servedStartersFile } from "../models/servedStarters";
+import { startHomeRouting } from "../routing/homeRouting";
+import { PlacedWorkScores } from "../routing/placedWork";
 import { ActivityStore } from "../storage/activityStore";
 import { openInMemoryDatabase } from "../storage/db";
+import { DecisionStore } from "../storage/decisionStore";
+import { SettingsStore } from "../storage/settingsStore";
 import { limitingResetOf } from "./catalog";
 import { CLAUDE_ASK_INTERVAL_MS } from "./fetchQuota";
-import { quotaContextLine, startHomeQuota } from "./homeQuota";
+import { allowanceLine, allowanceState, quotaContextLine, startHomeQuota } from "./homeQuota";
 
 // No allowance request leaves the test: Claude's usage answers as its
 // recorded shape does, and every other request is refused.
@@ -142,9 +146,10 @@ async function heldHome(
     options.held === false
       ? []
       : [holdBySignIn(join(dir, first.id)), holdBySignIn(join(dir, second.id))];
+  const db = openInMemoryDatabase();
   const home = startHomeQuota({
     standIns: {},
-    db: openInMemoryDatabase(),
+    db,
     own: store,
     auth: { catalogModels: () => [] } as never,
     broadcast: () => {
@@ -156,7 +161,7 @@ async function heldHome(
   onSettled = () => {
     if (pushes < 100) home.quota.recatalog();
   };
-  return { store, home, reads, pushes: () => pushes, releases, ids, login, dir };
+  return { store, home, db, reads, pushes: () => pushes, releases, ids, login, dir };
 }
 
 /** Lets every promise the reads chained settle; a loop on microtasks alone never stops. */
@@ -220,6 +225,52 @@ describe("a Claude account's plan", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+// Outside request #657: a crewmate is refused before the next allowance reading shows it, and
+// the wake that names where its work can go is routed in that gap.
+describe("a spent allowance this Mac's own reading does not show yet", () => {
+  it("leaves the held accounts' models out of the next route at once", async () => {
+    const { store, home, ids, db } = await heldHome({ held: false, plan: "pro" });
+    for (const id of ids) await store.served.refresh(id);
+    await home.quota.refresh("startup");
+    await settle();
+    const settings = new SettingsStore(db);
+    const routing = startHomeRouting({
+      servedStarters: store.servedStarters,
+      settings,
+      vault: store.vault,
+      served: store.served,
+      auth: {
+        customProviderModels: () => [],
+        modelRuntime: { getModel: () => undefined },
+      } as never,
+      quota: home.quota,
+      placedWork: new PlacedWorkScores(db, settings),
+      ledger: new DecisionStore(db),
+      contained: () => false,
+      tasks: { get: () => undefined, onChange: () => () => {} } as never,
+      ticker: { now: Date.now, register: () => () => {} } as never,
+      say: () => {},
+      computerName: () => undefined,
+    });
+    routing.slots.reconcile();
+    const route = async () =>
+      routing.router.preview(
+        "Tidy the header",
+        { kind: "implement", kind_source: "ask", intelligence: "high" },
+        await routing.router.prepare(),
+      ).result;
+    expect((await route()).choice?.provider).toBe(CLAUDE_PROVIDER_ID);
+
+    const reset = Date.now() + 7 * 24 * 3_600_000;
+    for (const id of ids) home.noteCutOff(id, { class: "no_headroom", resetsAt: reset });
+
+    expect(home.quota.latest()?.providers.map((row) => row.windows[0]?.percentRemaining)).toEqual([
+      73, 73,
+    ]);
+    expect((await route()).choice).toBeUndefined();
   });
 });
 
@@ -370,6 +421,34 @@ it("serves an absolute local reset only for spent accounts with a future reset (
   );
   now.mockReturnValue(READ_AT + 120_000);
   expect(served()).toBe(beforeMidnight);
+});
+
+it("moves the allowance line's state when an account runs out, never when only its room moves (INF-16819)", () => {
+  // Part 3 of INF-16813's plan: the first mate's quota goes again only when this state moves.
+  const at = (percentRemaining: number): QuotaSnapshotView => ({
+    fetchedAt: READ_AT,
+    generatedAt: new Date(READ_AT).toISOString(),
+    providers: [
+      {
+        ...claudeAllowance([
+          { ...SESSION, percentRemaining, resetsAtMs: SESSION_RESET },
+          { ...WEEKLY, percentRemaining: 70, resetsAtMs: WEEKLY_RESET },
+        ]),
+        accountLabel: "Work",
+      },
+    ],
+  });
+  const read = (percent: number) => {
+    const computers = [{ allowance: at(percent), limitRefused: [], readerless: [] }];
+    return { line: allowanceLine(computers, {}), state: allowanceState(computers, {}) };
+  };
+  using _now = vi.spyOn(Date, "now").mockReturnValue(READ_AT);
+  const roomy = read(62);
+  const lower = read(23);
+  const spent = read(0);
+  expect(lower.line).not.toBe(roomy.line);
+  expect(lower.state).toEqual(roomy.state);
+  expect(spent.state).toEqual([{ subject: "claude/Work", out: true, credits: false, held: false }]);
 });
 
 it("serves each model group's room for an account whose every limit names its models (INF-11388 review)", () => {

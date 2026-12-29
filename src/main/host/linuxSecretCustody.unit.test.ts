@@ -137,7 +137,14 @@ function fixture() {
       }
     }),
     gnomeKeyring: vi.fn(async () => gnome && presence !== "absent"),
+    lock: vi.fn(async (collection: string) => {
+      if (collection !== COLLECTION) return;
+      collectionLocked = true;
+      for (const item of items.values()) item.locked = true;
+    }),
     unlockWithPassword: vi.fn(async (collection: string, password: Buffer) => {
+      // GNOME shortcuts a collection that is already open without checking the password.
+      if (!collectionLocked) return;
       if (password.toString() !== keyringPassword) throw new LibsecretFailure(false);
       if (collection !== COLLECTION) return;
       collectionLocked = false;
@@ -580,6 +587,20 @@ describe("a Linux store that lacks what a first key needs", () => {
 // is the answer, so a wrong password says so; any other store is unchanged.
 describe("a GNOME Keyring opened with its password", () => {
   const PASSWORD = "invented-login-password";
+
+  // The Linux seal recovery confirmation must not accept GNOME's already-open shortcut.
+  it("requires a fresh password for the copy even when the keyring is already open", async () => {
+    const f = fixture();
+    f.add("root");
+    const confirm = f.custody.keyringPassword.confirmRoot;
+    if (!confirm) throw new Error("No recovery confirmation.");
+    expect(await confirm(Buffer.from("incorrect"))).toBe("still-locked");
+    expect(await f.custody.read("root")).toEqual({ kind: "locked" });
+    expect(await confirm(Buffer.from(PASSWORD))).toBe("unlocked");
+    expect(await f.custody.read("root")).toEqual({ kind: "value", bytes: ROOT });
+    expect(f.service.lock).toHaveBeenCalledTimes(1);
+    expect(f.service.unlock).not.toHaveBeenCalled();
+  });
 
   it("unlocks a locked keyring with its password, opening no prompt, and reads the same root", async () => {
     const f = fixture();

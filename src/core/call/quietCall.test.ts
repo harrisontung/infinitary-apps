@@ -340,6 +340,41 @@ describe("a call's end in its trace", () => {
     });
   });
 
+  // INF-16701: the error a provider sends before it closes says why the call dropped.
+  it("keeps the error the provider sent before it closed the call eight minutes in", async () => {
+    const traced = tracedCalls(voiceModels(60_000));
+    const started = await traced.start({}, listener);
+    if (!started.started) throw new Error(`call did not start: ${started.reason}`);
+    now += 8 * 60_000;
+    standIn.sendsError({
+      type: "invalid_request_error",
+      code: "session_expired",
+      message: "Your session hit the maximum duration of 8 minutes.",
+    });
+    standIn.hangUp(1000, "session expired");
+    await until(() => ended[0], "the call ending");
+    expect((await traceLines(dir)).slice(-2)).toEqual([
+      {
+        ms: 480_000,
+        event: "provider",
+        type: "error",
+        error: {
+          type: "invalid_request_error",
+          code: "session_expired",
+          message: "Your session hit the maximum duration of 8 minutes.",
+        },
+      },
+      {
+        ms: 480_000,
+        event: "end",
+        why: "provider-closed",
+        callMs: 480_000,
+        code: 1000,
+        reason: "session expired",
+      },
+    ]);
+  });
+
   it("keeps the end of a call whose window went eight minutes in", async () => {
     const traced = tracedCalls(models);
     const started = await traced.start({}, listener);

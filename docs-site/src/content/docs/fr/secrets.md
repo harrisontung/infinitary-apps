@@ -1,39 +1,4 @@
 ---
-source:
-  start:
-    "db66a3082a8aaf6b"
-  "#where-your-secrets-live":
-    "c666432f7d2215a6"
-  "#keep-a-secret":
-    "8e559d5b98643e7a"
-  "#when-a-crewmate-needs-one-you-have-not-kept":
-    "2d0a0e30b49fc07e"
-  "#copy-a-value":
-    "1cc54d3483dc7550"
-  "#allow-a-use":
-    "692c4a07cffad99e"
-  "#when-several-runs-wait":
-    "93db47a9d10cc745"
-  "#saved-decisions":
-    "7da78f952c1c3a02"
-  "#always-allowed":
-    "8d60a801a9ee8e4c"
-  "#approve-from-your-phone":
-    "5a6f3b0d1431ae7a"
-  "#move-secrets-from-another-tool":
-    "7d70b65ca7f3fe05"
-  "#keys-for-your-integrations":
-    "e33fcbf98aab9345"
-  "#use-history-and-backups":
-    "8b1cc02571e16440"
-  "#when-your-computer-cannot-confirm-you":
-    "34b1b1e1e37d4603"
-  "#when-secrets-cannot-open":
-    "025f8851bf317a6a"
-  "#signed-in-sites":
-    "f344ddb68beb9138"
-  "#when-your-first-mate-moves":
-    "29256653bbb56725"
 title: Secrets
 description: Gardez les mots de passe et les clés dont votre équipage a besoin, autorisez chaque utilisation sur une carte et voyez ce qui les a utilisés.
 ---
@@ -42,8 +7,8 @@ Secrets garde les mots de passe et les clés dont votre équipage a besoin pour 
 Un équipier utilise un secret par son nom, et seulement une fois que vous autorisez cette utilisation.
 Chaque valeur va directement dans Secrets sur votre ordinateur : ni le second ni l’équipage ne la reçoivent, et elle reste masquée sauf si vous la copiez vous-même.
 
-<img class="picture-dark" src="/pictures/secrets-dark.webp" alt="Réglages, section Secrets : trois secrets protégés, la clé de messagerie de la newsletter pour Production, le mot de passe de la base de données de la boutique pour Staging et la clé du service météo pour Personnel, aucun encore utilisé, la ligne du mot de passe de la base de données de la boutique ouverte sur Copier la valeur, Remplacer et Oublier, avec Rechercher des secrets, Ajouter un secret, Importer d’un autre outil et Accès, historique et récupération, et une liste Sites connectés vide en dessous." width="1164" height="596" />
-<img class="picture-light" src="/pictures/secrets-light.webp" alt="Réglages, section Secrets : trois secrets protégés, la clé de messagerie de la newsletter pour Production, le mot de passe de la base de données de la boutique pour Staging et la clé du service météo pour Personnel, aucun encore utilisé, la ligne du mot de passe de la base de données de la boutique ouverte sur Copier la valeur, Remplacer et Oublier, avec Rechercher des secrets, Ajouter un secret, Importer d’un autre outil et Accès, historique et récupération, et une liste Sites connectés vide en dessous." width="1164" height="596" />
+<img class="picture-dark" src="/pictures/secrets-dark.webp" alt="Réglages, section Secrets : trois secrets protégés, la clé de messagerie de la newsletter pour Production, le mot de passe de la base de données de la boutique pour Staging et la clé du service météo pour Personnel, aucun encore utilisé, la ligne du mot de passe de la base de données de la boutique ouverte sur Utilisation par l’équipage, avec Vous demande choisi à côté de Toujours autorisée, et sur Copier la valeur, Remplacer et Oublier, avec Rechercher des secrets, Ajouter un secret, Importer d’un autre outil et Accès, historique et récupération, et une liste Sites connectés vide en dessous." width="1186" height="667" />
+<img class="picture-light" src="/pictures/secrets-light.webp" alt="Réglages, section Secrets : trois secrets protégés, la clé de messagerie de la newsletter pour Production, le mot de passe de la base de données de la boutique pour Staging et la clé du service météo pour Personnel, aucun encore utilisé, la ligne du mot de passe de la base de données de la boutique ouverte sur Utilisation par l’équipage, avec Vous demande choisi à côté de Toujours autorisée, et sur Copier la valeur, Remplacer et Oublier, avec Rechercher des secrets, Ajouter un secret, Importer d’un autre outil et Accès, historique et récupération, et une liste Sites connectés vide en dessous." width="1186" height="667" />
 
 ## Où se trouvent vos secrets {#where-your-secrets-live}
 
@@ -56,13 +21,26 @@ Quand votre second vit sur un Mac, la ligne sous la liste y indique « Conserv�
 Sur un ordinateur qui le contrôle, la ligne nomme plutôt ce Mac-là, comme « Conservés sur Mac mini, là où vit votre second. Votre équipage les utilise sans jamais les voir. »
 Sous Linux et Windows, elle indique que votre équipage ne les utilise qu’avec votre approbation, mais que tout programme que vous exécutez peut y accéder tant que le stockage de secrets de votre système est déverrouillé.
 
+Sous Linux sans écran ou après un démarrage avec le trousseau verrouillé, Infinitary utilise si possible le TPM de l’ordinateur dès que vous déverrouillez le trousseau.
+Sans stockage des secrets, un ordinateur qui utilise le TPM ne conserve aucune copie dans le trousseau.
+Le TPM ouvre les secrets au démarrage.
+Les programmes lancés sous votre compte peuvent alors les lire.
+Chiffrez le disque pour les protéger en cas de vol de l’ordinateur.
+systemd 250–255: Les autres membres du groupe tss peuvent aussi les ouvrir.
+
+Sur Ubuntu 24.04, par exemple, la carte de redémarrage peut proposer `sudo usermod -aG tss` suivi du nom de votre compte.
+Votre compte aura alors accès à l’ensemble du TPM.
+Choisissez **Exécuter via SSH** depuis un ordinateur qui contrôle votre second, ou choisissez **Copier la ligne**, exécutez la commande puis choisissez **Je l’ai exécutée moi-même**.
+Si la commande réussit, redémarrez l’ordinateur Linux et déverrouillez le trousseau une fois pour que le TPM puisse ouvrir les secrets lors des prochains redémarrages.
+Si la carte indique plutôt des paquets manquants, installez-les d’abord.
+
 Les secrets restent sur l’ordinateur où vit votre second.
 Sur un ordinateur qui contrôle votre second depuis ailleurs, **Réglages**, puis **Secrets** affiche les mêmes secrets.
 Vous pouvez y ajouter, remplacer et oublier un secret, mettre fin à un accès, examiner ou annuler une demande en attente, et exporter ou supprimer l’**Historique d’utilisation**.
-**Déverrouiller ou revérifier**, **Sauvegarde et restauration**, **Tout recommencer** et configurer les appareils qui approuvent restent sur l’ordinateur où vit votre second.
+Vous devez toujours déverrouiller KWallet et KeePassXC sur l’écran de l’ordinateur où ils fonctionnent.
 Si le stockage des secrets de votre second est GNOME Keyring sous Linux, vous pouvez aussi le déverrouiller ou le configurer depuis là ([Quand Secrets ne s'ouvre pas](#when-secrets-cannot-open)).
-Tant que cet ordinateur ne peut pas confirmer que c’est vous, vous configurez plutôt un appareil qui approuve depuis un ordinateur qui le contrôle ([Quand votre ordinateur ne peut pas confirmer que c’est vous](#when-your-computer-cannot-confirm-you)).
-**Copier la valeur** fonctionne aussi dans une fenêtre Mac liée et configurée pour approuver, après confirmation avec Touch ID sur ce Mac.
+Vous pouvez [configurer votre premier appareil pour les approbations](#when-your-computer-cannot-confirm-you) depuis tout ordinateur qui contrôle votre second, même sous Linux.
+Un Mac ou un PC Windows configuré pour approuver propose aussi **Copier la valeur**, **Sauvegarde et restauration** et **Tout recommencer**.
 Dans une fenêtre liée d’un Mac ou d’un PC Windows déjà configuré pour approuver, vous pouvez retirer une décision enregistrée ou arrêter les approbations d’un appareil avec Touch ID, le mot de passe ou Windows Hello de cet ordinateur.
 Les changements de secrets, d’accès ou d’historique apparaissent dans **Activité**, avec le nom de l’ordinateur.
 
@@ -97,7 +75,7 @@ Ne tapez un secret que dans un champ dessiné par Infinitary, jamais dans le cha
 
 Quand vous avez vous-même besoin d’une valeur, par exemple pour coller une clé dans un site web, ouvrez la ligne du secret et choisissez **Copier la valeur**.
 Sur l’ordinateur du second, macOS accepte Touch ID ou votre mot de passe, Linux demande votre mot de passe et Windows accepte Windows Hello ou votre mot de passe Windows.
-Dans une fenêtre Mac liée et configurée pour approuver, Touch ID est requis sur ce Mac ; un mot de passe ne confirme pas cette copie.
+Sur un ordinateur lié et configuré pour approuver, utilisez Touch ID sur Mac ou Windows Hello sur PC. Un mot de passe seul ne suffit pas pour autoriser cette copie.
 
 La valeur va uniquement dans le presse-papiers de l’ordinateur où vous avez confirmé la copie.
 Sur un Mac et sous Windows, elle ne part pas vers vos autres appareils.
@@ -107,7 +85,7 @@ La ligne indique alors « Copiée. Elle quitte le presse-papiers à » suivi d
 Infinitary l’efface du presse-papiers à ce moment-là, ou quand vous choisissez **Effacer maintenant**, ou quand vous quittez Infinitary.
 Si vous avez copié autre chose entre-temps, il ne touche pas à votre presse-papiers.
 
-Sur l’ordinateur du second, la ligne du secret et l’[historique d’utilisation](#use-history-and-backups) indiquent **Copiée par vous**. Sur un Mac lié, la ligne indique quand vous avez autorisé la copie et l’historique nomme le Mac qui l’a autorisée, sans confirmer que la valeur est arrivée dans son presse-papiers.
+Sur l’ordinateur du second, la ligne du secret et l’[historique d’utilisation](#use-history-and-backups) indiquent **Copiée par vous**. Sur un Mac ou un PC Windows lié, la ligne indique quand vous avez autorisé la copie et l’historique nomme l’ordinateur qui l’a autorisée, sans confirmer que la valeur est arrivée dans son presse-papiers.
 Quand votre ordinateur ne peut pas confirmer que c’est vous, le bouton est désactivé et la ligne dit pourquoi.
 
 Votre second ne copie jamais de valeur.
@@ -120,6 +98,8 @@ La carte indique exactement ce qui le recevrait :
 
 - **Secret** : chaque secret, et le nom sous lequel le programme le reçoit.
 - **Exécute** : la commande exacte.
+- **S’exécute dans** : le conteneur propre à la tâche, quand ses commandes [s’exécutent dans un conteneur](/fr/projects/#working-copies).
+  Le programme y démarre, et le secret n’est pas protégé des autres programmes de ce conteneur pendant l’exécution.
 - **Raison de l’équipier** : la raison de l’équipier, dans ses propres mots.
 
 **Tout ce qui a été vérifié** liste ce qu’Infinitary a vérifié sur le programme, et ce qu’il n’a pas pu vérifier.
@@ -127,7 +107,7 @@ Choisissez ensuite :
 
 - **Seulement cette fois** donne le secret à cette exécution seulement.
 - **Autoriser pour cette tâche** le donne à cette exécution, et permet à n’importe quel programme de cette tâche d’utiliser de nouveau les mêmes secrets jusqu’à la fin de la tâche, avec n’importe quels arguments ou script.
-  Cela dure jusqu’à ce que la tâche se ferme, qu’Infinitary redémarre, que vous remplaciez le secret ou que vous appuyiez sur **Mettre fin à l’accès** sur la ligne du secret dans Réglages → Secrets.
+  Cela dure même si Infinitary redémarre, jusqu’à ce que la tâche se ferme, que vous remplaciez le secret ou que vous appuyiez sur **Mettre fin à l’accès** sur la ligne du secret dans Réglages → Secrets.
   Ce choix n’est proposé que pour la tâche d’un équipier, et jamais pour un secret réglé pour demander à chaque fois.
   Vous pouvez aussi le choisir sur un téléphone, un Mac ou un PC Windows qui approuve l’utilisation des secrets, pour qu’une série d’exécutions d’une tâche ne vous demande qu’une fois.
   Quand le programme s’exécute sur un autre ordinateur qui exécute du travail, il ne couvre que les exécutions de cette tâche sur cet ordinateur, et la ligne à côté du bouton nomme l’ordinateur.
@@ -162,6 +142,30 @@ Une demande qu’Infinitary fait pour lui-même, et non pour un équipier, garde
 Un téléphone, un Mac ou un PC Windows qui approuve pour l’ordinateur où vit votre second autorise toutes les exécutions cochées en un clic et une confirmation sur cet appareil, comme Face ID, Touch ID ou Windows Hello, pour cette fois ou pour chaque tâche.
 Un appareil dont Infinitary est plus ancien autorise une exécution cochée par clic.
 
+### Quand une connexion en a besoin {#when-a-connection-needs-one}
+
+Un serveur MCP qui exécute un programme peut avoir besoin d’une clé que vous gardez déjà dans Secrets.
+Demandez à votre second de la lui donner : Infinitary affiche une carte qui nomme le secret, la connexion, son programme et la variable dans laquelle la clé arrive.
+**Autoriser** vous demande de confirmer une fois, puis la connexion reçoit la clé à chaque démarrage sans autre question.
+Ce que vous y aviez réglé sur Toujours autoriser reste, et vous pouvez ajouter un nouveau serveur d’une même pression.
+Si le programme ne démarre pas avec la clé, rien ne change.
+La connexion garde sa propre copie : **Remplacer** la met aussi à jour là-bas, tandis que **Oublier** l’y laisse jusqu’à ce que vous retiriez la connexion.
+
+### Quand un autre service en a besoin {#when-another-service-needs-one}
+
+Votre second peut aussi donner un secret gardé à tout ce qui demande une clé dans Réglages, pour que vous n’ayez jamais à l’y coller :
+
+- un service de **Recherche web**, Gemini sous **Voix en direct**, un modèle de décision et les **Rapports d’utilisation**
+- le bot Discord, votre propre client Google et votre propre application pour un serveur MCP
+- un hébergeur de code, comme GitLab, et une API personnalisée
+
+La carte nomme le secret, ce qui le reçoit et chaque adresse à laquelle la clé est envoyée.
+**Autoriser** vous demande de confirmer une fois ; Infinitary essaie ensuite la clé là-bas et n’en garde une copie que si elle fonctionne.
+La copie sert sans autre question jusqu’à ce que vous la retiriez dans Réglages.
+Google et un serveur MCP vous demandent toujours de vous connecter dans votre navigateur ensuite.
+**Remplacer** met aussi à jour la copie là-bas, tandis que **Oublier** l’y laisse et indique où.
+Vous pouvez toujours saisir une clé vous-même dans Réglages.
+
 ## Décisions enregistrées {#saved-decisions}
 
 Ouvrez **Accès, historique et récupération** sous la liste des secrets, puis **Décisions enregistrées**.
@@ -176,9 +180,9 @@ Un secret sur **Toujours autorisée** est utilisé sans carte par n’importe qu
 Cela convient à une clé dont le fournisseur plafonne les dépenses, comme une clé d’API avec une limite d’utilisation, où approuver chaque utilisation ne fait que vous ralentir.
 Ce qui la reçoit peut la garder ou l’envoyer : choisissez ceci uniquement pour une clé avec un plafond de dépenses chez son fournisseur.
 
-Ouvrez la ligne du secret dans Réglages → **Secrets** et appuyez sur **Vous demande** pour passer à **Toujours autorisée** ; votre ordinateur vous demande de confirmer.
-Sa ligne affiche alors « Toujours autorisée » avant sa dernière utilisation.
-Appuyez sur **Toujours autorisée** pour revenir en arrière : la ligne demande « Demander avant de l’utiliser ? », puis votre ordinateur vous demande de confirmer.
+Ouvrez la ligne du secret dans Réglages → **Secrets** et appuyez sur **Toujours autorisée** à côté de **Utilisation par l’équipage** : la ligne dit quel risque cela représente, et une fois que vous choisissez **Toujours autoriser**, votre ordinateur vous demande de confirmer.
+Sa ligne affiche alors « Toujours autorisée » avant sa dernière utilisation et garde cet avertissement sous le choix.
+Appuyez sur **Vous demande** pour revenir en arrière : la ligne demande « Demander avant de l’utiliser ? », puis votre ordinateur vous demande de confirmer.
 Sur un Mac ou un PC Windows associé qui approuve l’utilisation des secrets, vous pouvez aussi activer ou désactiver cette option, retirer une décision enregistrée ou arrêter les approbations.
 
 Une utilisation de plusieurs secrets ne s’exécute sans carte que si chacun est sur Toujours autorisée.
@@ -227,6 +231,19 @@ Quand vous choisissez **Importer dans Secrets**, cet ordinateur exécute la comm
 **Le lire** envoie une fois chaque valeur que contient le fichier, pour que la carte puisse lister leurs noms, et Secrets ne garde toujours que ce que vous cochez.
 Quand cette commande a besoin d’une clé que Secrets conserve, vous confirmez de la même façon, et Infinitary envoie la clé à cet ordinateur pour cette seule exécution.
 
+## Importer une clé depuis un site web {#move-a-key-from-a-website}
+
+Quand vous créez une nouvelle clé sur un site dans le navigateur d’une tâche, l’équipier voit que la page montre une clé, jamais la clé elle-même.
+Il peut afficher une carte qui importe la clé dans Secrets, et vous ne copiez rien.
+
+1. Lisez la carte : elle nomme le site, la page, les mots à côté de la clé, le nom sous lequel la garder, et pourquoi.
+2. Choisissez **Importer dans Secrets**, ou **Ne pas importer**.
+
+Quand vous choisissez, Infinitary relit la clé sur la page, et ne garde rien si la page a changé.
+L’équipier reçoit le nom de la clé, jamais la clé.
+Un texte saisi dans une page, comme un numéro de carte, un code ou un mot de passe, n’est jamais importé ainsi.
+Quand un site ne donne sa clé que par son propre bouton Copier ou dans une zone de texte, l’équipier vous demande sur une carte de la coller dans Secrets.
+
 ## Les clés de vos intégrations {#keys-for-your-integrations}
 
 Quand vous vous connectez à Google, GitHub, GitLab, Bitbucket ou à un serveur MCP, ou ajoutez un serveur MCP avec des clés, dans Réglages → **Intégrations**, Infinitary garde ces clés dans Secrets.
@@ -247,7 +264,8 @@ Il reste jusqu’à ce que vous le supprimiez, avec **Exporter l’historique** 
 
 **Sauvegarde et restauration** propose **Enregistrer une sauvegarde chiffrée**, qui enregistre une copie chiffrée et une clé de récupération séparée.
 Conservez-les à l’écart l’une de l’autre : quiconque a les deux peut lire les valeurs enregistrées, et il n’existe aucune réinitialisation de la clé.
-**Restaurer depuis une sauvegarde** remplace vos valeurs stockées, et efface les décisions enregistrées, Toujours autorisée, les approbations par téléphone et les accès temporaires.
+Sur un Mac ou un PC Windows configuré pour approuver, choisissez les deux fichiers et confirmez sur cet ordinateur. La sauvegarde reste là où vous l’enregistrez.
+**Restaurer depuis une sauvegarde** remplace vos valeurs stockées, et efface les décisions enregistrées, Toujours autorisée, les approbations des appareils et les accès temporaires.
 
 ## Quand votre ordinateur ne peut pas confirmer que c’est vous {#when-your-computer-cannot-confirm-you}
 
@@ -264,7 +282,7 @@ Sur un Mac ou un PC Windows configuré pour approuver, vous pouvez aussi choisir
 Si une fenêtre liée d’un Mac ou d’un PC Windows peut déjà approuver, Retirer et Arrêter les approbations sont de nouveau disponibles dans les réglages Secrets du second.
 Répondez à la question, puis ouvrez Secrets sur l’ordinateur nommé et confirmez avec son Touch ID, son mot de passe ou Windows Hello.
 
-Pour configurer un appareil qui approuve, utilisez un Mac, un PC Windows ou un ordinateur Linux qui contrôle votre second :
+Pour le premier appareil, utilisez un ordinateur qui contrôle votre second et peut confirmer votre identité. Pour en ajouter un autre, utilisez un Mac ou un PC Windows qui contrôle votre second et peut déjà approuver les utilisations. Si aucun n’est configuré et que l’ordinateur de votre second ne peut pas confirmer votre identité, vous pouvez confirmer sur tout Mac ou PC Windows qui le contrôle.
 
 1. Dans Réglages → **Appareils** sur cet ordinateur, activez **Approuve l’utilisation des secrets** sur la ligne du téléphone, du Mac ou du PC Windows qui doit approuver.
 2. Quand la carte apparaît, vérifiez que son code correspond à celui qu’affiche cet appareil.
@@ -274,6 +292,20 @@ Pour configurer un appareil qui approuve, utilisez un Mac, un PC Windows ou un o
 
 ## Quand Secrets ne peut pas s’ouvrir {#when-secrets-cannot-open}
 
+Si Secrets reste verrouillé au démarrage de votre second sous Linux, une carte apparaît dans chaque fenêtre.
+Tant que vous ne les déverrouillez pas, l’équipage ne peut pas utiliser les secrets enregistrés, les connexions des Intégrations ni les clés Google et MCP.
+Avec GNOME Keyring, saisissez le mot de passe du trousseau sur la carte, même depuis un autre ordinateur.
+Avec KWallet ou KeePassXC, déverrouillez le stockage sur l’ordinateur Linux lui-même.
+La carte disparaît de toutes les fenêtres dès que Secrets s’ouvre.
+
+Si le TPM change ou est effacé, choisissez **Récupérer les secrets** sur la carte ou dans Réglages → Secrets, puis saisissez votre mot de passe GNOME Keyring.
+Infinitary verrouille le trousseau pour vérifier votre mot de passe.
+En cas d’erreur, il reste verrouillé.
+La récupération conserve les valeurs mais réinitialise les autorisations enregistrées, « Toujours autorisée » et les appareils d’approbation.
+Si vous avez oublié le mot de passe, utilisez KWallet ou KeePassXC ou n’avez pas de copie exploitable, restaurez une sauvegarde ou choisissez **Recommencer** dans Réglages → Secrets. L’ordinateur doit confirmer votre identité. Recommencer efface les valeurs. Si votre ordinateur utilise un trousseau, Infinitary y enregistre une nouvelle copie de récupération. Si celui-ci est verrouillé, Infinitary enregistre la copie à la prochaine lecture des secrets avec le trousseau déverrouillé.
+
+Si le TPM ouvre les secrets mais que le trousseau empêche leur remplacement, choisissez **Déverrouiller**, puis réessayez. Après une panne du TPM sur un ordinateur qui exécute du travail, reconnectez-vous sur cet ordinateur à votre hébergeur de code.
+
 Si le stockage de secrets de votre ordinateur est verrouillé, Secrets affiche **Stockage verrouillé**, avec **Déverrouiller ou revérifier**.
 Les demandes attendent jusqu’à son ouverture.
 
@@ -281,7 +313,7 @@ Si Secrets n’a pas pu confirmer qu’un enregistrement a été gardé, il s’
 Après le redémarrage, Secrets garde l’enregistrement seulement si votre stockage de secrets l’a accepté.
 
 Sous Linux, si le stockage des secrets n'a pas encore de trousseau, Secrets affiche **Aucun trousseau**, avec **Configurer le trousseau** : votre système demande, sur l'ordinateur Linux lui-même, le mot de passe du nouveau trousseau ; choisissez votre mot de passe de session pour que le trousseau s'ouvre à chaque connexion.
-Si aucun stockage des secrets n'est lancé, Secrets affiche **Aucun stockage des secrets** : installez GNOME Keyring, ou activez le stockage des secrets dans KWallet ou KeePassXC, puis appuyez sur **Vérifier à nouveau**.
+Si ni le stockage des secrets ni le TPM ne sont disponibles, Secrets affiche **Aucun stockage des secrets** : installez GNOME Keyring, ou activez le stockage des secrets dans KWallet ou KeePassXC, puis appuyez sur **Vérifier à nouveau**.
 Une carte qui vous demande d'ajouter un secret affiche la même étape à la place de **Enregistrer le secret**.
 
 Si votre second vit sur un ordinateur Linux sans écran, l'invite du stockage des secrets n'a nulle part où s'afficher.
@@ -291,8 +323,8 @@ Avec un autre stockage des secrets, Secrets indique que seul l'écran de cet ord
 
 Si Infinitary ne peut plus lire ce qu’il a gardé, Secrets affiche **Récupération nécessaire** et n’autorise aucune utilisation.
 **Options de récupération** ouvre **Sauvegarde et restauration**, pour restaurer depuis une sauvegarde.
-**Tout recommencer** efface vos secrets stockés, vos décisions enregistrées, vos approbations par téléphone et vos accès temporaires, et ne peut pas être annulé.
-Sur un ordinateur qui ne peut pas confirmer que c’est vous, **Restaurer depuis une sauvegarde** et **Tout recommencer** sont désactivés, et l’avis indique ce qu’il faut changer pour que cet ordinateur puisse vous confirmer.
+**Tout recommencer** efface vos secrets stockés, vos décisions enregistrées, vos approbations des appareils et vos accès temporaires, et ne peut pas être annulé.
+Vous pouvez confirmer **Restaurer depuis une sauvegarde** ou **Tout recommencer** sur un Mac ou un PC Windows configuré pour approuver si votre second peut encore vérifier son approbation. Sans cet enregistrement, vous devez confirmer sur l’ordinateur de votre second.
 
 ## Sites connectés {#signed-in-sites}
 

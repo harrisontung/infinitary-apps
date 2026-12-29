@@ -5,6 +5,7 @@ import type { CrewColors } from "./crewmate";
 import {
   CrewWeb,
   projectOrder,
+  projectWeb,
   type WebMember,
   type WebPlace,
   webLinks,
@@ -145,11 +146,49 @@ describe("the crew web's link rule", () => {
     expect(places.size).toBe(members.length);
     const seen = new Set([...places.values()].map((p) => `${p.x.toFixed(3)},${p.y.toFixed(3)}`));
     expect(seen.size).toBe(members.length);
-    for (const p of places.values()) {
-      const out = Math.hypot(p.x, p.y);
-      expect(out).toBeGreaterThanOrEqual(MASSIVE_FLEET.web.innerPx);
-      expect(out).toBeLessThanOrEqual(MASSIVE_FLEET.web.outerPx);
+    // A light held at the rim measures a rounding error past it, as cos and sin rebuild it.
+    for (const p of places.values())
+      expect(Math.hypot(p.x, p.y)).toBeLessThanOrEqual(MASSIVE_FLEET.web.outerPx + 1e-9);
+  });
+});
+
+// The captain's ask on the crew web: "its radius seems a bit too small so it's
+// tightly overlapping with the first mate character.. can we increase the
+// radius by a bit to avoid the overlap?" The first mate's 300 px stage canvas
+// (HomeMate.tsx) draws its body at 0.27 of that, 81 px; its tesseract's
+// corners reach 1.167 of it as it turns (firstmatePainter.ts's projection),
+// and its celebration draws it 1.1 times as big.
+const FIRST_MATE_REACH_PX = 104;
+
+describe("the crew web clears the first mate", () => {
+  // Formal verification: a property test, since the places and turns are continuous and no finite set of cases covers them.
+  const SEED = "crew-web-clear-2026-12-23";
+  const CASES = 120;
+
+  it(`keeps every light's glow off the first mate's body at every turn of the halo and every warp (seed ${SEED}, ${CASES} rosters)`, () => {
+    const clear = FIRST_MATE_REACH_PX + MASSIVE_FLEET.nodes.workingGlowPx;
+    const next = draws(
+      [...SEED].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261),
+    );
+    let nearest = { out: Number.POSITIVE_INFINITY, at: "" };
+    for (let n = 0; n < CASES; n++) {
+      const members = roster(next, 97 + Math.floor(next() * 404));
+      for (const [key, p] of webPlaces(members)) {
+        // A light comes nearest the first mate as the halo turns it across the tilt's axis.
+        const across = Math.PI / 2 - Math.atan2(p.y, p.x);
+        for (const turn of [across, across + Math.PI, next() * 2 * Math.PI])
+          for (const flatten of [0, next(), 1]) {
+            const seen = projectWeb(p, turn, flatten);
+            const out = Math.hypot(seen.x, seen.y);
+            if (out < nearest.out)
+              nearest = {
+                out,
+                at: `${key} of ${members.length}, turn ${turn}, flatten ${flatten}`,
+              };
+          }
+      }
     }
+    expect(nearest.out, nearest.at).toBeGreaterThanOrEqual(clear - 1e-9);
   });
 });
 

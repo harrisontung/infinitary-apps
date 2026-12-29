@@ -1,3 +1,4 @@
+import type { RestartLock } from "@shared/channels/secrets";
 import type { ThisMac } from "@shared/devices";
 import { isView } from "../devices/viewWords";
 import { ReadRound } from "../plugins/reads/oneTime";
@@ -46,10 +47,17 @@ export async function readSecretsOffer(round = new ReadRound()): Promise<{
   shown: boolean;
   crewOff: boolean;
   sitesOnly: boolean;
+  restartLock?: RestartLock;
 }> {
   const shownHere = () => window.infinitary.secrets.shown();
-  const { shown, crewOff } = await round.ask("inf:secrets:shown", [], shownHere);
-  if (shown) return { shown, crewOff: crewOff ?? false, sitesOnly: false };
+  const { shown, crewOff, restartLock } = await round.ask("inf:secrets:shown", [], shownHere);
+  if (shown)
+    return {
+      shown,
+      crewOff: crewOff ?? false,
+      sitesOnly: false,
+      ...(restartLock ? { restartLock } : {}),
+    };
   const sites = await Promise.resolve()
     .then(() => round.ask("inf:browser:sign-ins", [], () => window.infinitary.browser.signIns()))
     .catch(() => null);

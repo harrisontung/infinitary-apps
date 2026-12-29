@@ -51,8 +51,7 @@ export type ApprovalDevice = {
   paired?: string;
   /**
    * The paired computer that controls the home whose system confirmed this
-   * device's setting up, while the home could not confirm the person
-   * (docs/secrets.md, "Setting up from a computer that controls it"); absent
+   * device's setting up (docs/secrets.md, "Setting up from a computer that controls it"); absent
    * when the home confirmed it itself.
    */
   confirmedOn?: string;
@@ -244,7 +243,7 @@ export class ProtectedAuthority {
     paired: string,
     expires: number,
     now: () => number,
-    purpose: "authority" | "always-on",
+    purpose: "authority" | "always-on" | "enroll",
   ) {
     const current = this.current;
     const authority = { ...this.proposal(structuredClone(next)).authority, confirmedOn: paired };
@@ -297,6 +296,12 @@ export class ProtectedAuthority {
       rules: structuredClone(next.rules),
       devices: structuredClone(next.devices),
     });
+  }
+
+  signedEnrollment(next: AuthorityChange, controller: string, expires: number, now: () => number) {
+    if (!this.current.devices.some((device) => device.paired === controller)) return undefined;
+    const proposal = this.enrollment(next, controller);
+    return proposal && this.signedChange(proposal.authority, controller, expires, now, "enroll");
   }
 
   /** Save a revision the caller has already checked fresh authentication for. */
@@ -479,6 +484,20 @@ async function readStored(path: string): Promise<Stored | undefined> {
   } catch {
     return undefined;
   }
+}
+
+/** The copy has no trusted head. Authenticate its directory, never import its rules. */
+export async function copiedHome(dir: string, keys: RootKeys): Promise<string | undefined> {
+  for (const name of ["authority.json", "authority.next.json"]) {
+    const stored = await readStored(join(dir, name));
+    if (
+      stored &&
+      keys.verify("authority", canonical(stored.authority), stored.mac) &&
+      validAuthority(stored.authority)
+    )
+      return stored.authority.home;
+  }
+  return undefined;
 }
 
 /** Unchanged members must keep their order and multiplicity as well as their fields. */

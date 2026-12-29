@@ -116,8 +116,10 @@ describe("main-thread file and utility waits", () => {
   });
 
   // INF-16581: a split that moves references into another file adds none, so
-  // the rise is the change's total, counted in its base's code.
-  it("accepts only exact file counts whose total does not grow against the base's code", () => {
+  // the rise is the change's total, counted in its base's code. INF-16913: no
+  // per-file list is kept, since one goes out of step when a batch combines a
+  // change with main's split of the file it counted.
+  it("accepts any file counts whose total does not grow against the base's code", () => {
     const moves = "src/core/helper/serviceMoves.ts";
     const references = new Map<string, Wait[]>();
     const refs = (file: string, count: number) => {
@@ -136,26 +138,17 @@ describe("main-thread file and utility waits", () => {
     const counts = [0, 1, 2];
     for (const before of counts)
       for (const movesBefore of counts)
-        for (const listed of counts)
-          for (const movesListed of counts)
-            for (const actual of counts)
-              for (const movesActual of counts) {
-                const ledger = {
-                  ...(listed ? { [path]: listed } : {}),
-                  ...(movesListed ? { [moves]: movesListed } : {}),
-                };
-                const problems = fileProblems(
-                  [...refs(path, actual), ...refs(moves, movesActual)],
-                  ledger,
-                  [...refs(path, before), ...refs(moves, movesBefore)],
-                );
-                const counted = { before, movesBefore, listed, movesListed, actual, movesActual };
-                expect(problems.length === 0, JSON.stringify(counted)).toBe(
-                  actual === listed &&
-                    movesActual === movesListed &&
-                    actual + movesActual <= before + movesBefore,
-                );
-              }
+        for (const actual of counts)
+          for (const movesActual of counts) {
+            const problems = fileProblems(
+              [...refs(path, actual), ...refs(moves, movesActual)],
+              [...refs(path, before), ...refs(moves, movesBefore)],
+            );
+            const counted = { before, movesBefore, actual, movesActual };
+            expect(problems.length === 0, JSON.stringify(counted)).toBe(
+              actual + movesActual <= before + movesBefore,
+            );
+          }
   });
 
   it("requires each utility process to be the child whose stop is wrapped", () => {

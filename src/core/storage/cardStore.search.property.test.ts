@@ -4,9 +4,9 @@
  * task's title, newest first, paged"). Rule: reading every page of a
  * search lists exactly the cards, open or closed, whose title or task's
  * title holds every word, each once, newest first, whatever ties in when
- * the cards were made and whatever the page size. The expected list is
- * worked out here from the generated cards by plain string comparison,
- * never by the query under test.
+ * the cards were made, whatever the page size and however few cards one
+ * slice of the search reads. The expected list is worked out here from the
+ * generated cards by plain string comparison, never by the query under test.
  */
 
 import type { Card } from "@shared/cards";
@@ -15,6 +15,7 @@ import { freshDatabase } from "../../../tests/helpers/database";
 import { mulberry32, pick } from "../../../tests/helpers/generatedCalls";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
+import { searchCards } from "./cardSearch";
 import { CardStore } from "./cardStore";
 
 const SEED = 2865;
@@ -40,7 +41,7 @@ const titleOf = (rng: () => number) =>
 const fold = (text: string) => text.toLowerCase().replace(/’/g, "'");
 
 describe("card search pages", () => {
-  it("list every matching card once, newest first, across every page", () => {
+  it("list every matching card once, newest first, across every page and slice", async () => {
     const rng = mulberry32(SEED);
     for (let n = 0; n < CASES; n += 1) {
       const db = freshDatabase();
@@ -78,6 +79,7 @@ describe("card search pages", () => {
         rng() < 0.5 ? pick(rng, WORDS).toUpperCase() : pick(rng, WORDS),
       );
       const limit = 1 + Math.floor(rng() * 4);
+      const span = 1 + Math.floor(rng() * 5);
 
       const expected = made
         .filter((card) =>
@@ -93,13 +95,17 @@ describe("card search pages", () => {
       const read: string[] = [];
       let before: { at: number; id: string } | undefined;
       for (let page = 0; page <= made.length; page += 1) {
-        const rows = store.searchByWords(words, limit, before);
+        const rows = await searchCards(
+          (slice) => store.searchSlice(slice),
+          { words, limit, ...(before ? { before } : {}) },
+          span,
+        );
         read.push(...rows.map((row) => row.id));
         const last = rows.at(-1);
         if (rows.length < limit || !last) break;
         before = { at: last.createdAt, id: last.id };
       }
-      expect({ n, words, limit, read }).toEqual({ n, words, limit, read: expected });
+      expect({ n, words, limit, span, read }).toEqual({ n, words, limit, span, read: expected });
       db.close();
     }
   });

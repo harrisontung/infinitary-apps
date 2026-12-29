@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { setTimeout as wait } from "node:timers/promises";
 import { hostEnv } from "@core/hostEnv";
 import koffi from "koffi";
 import { describe, expect, it } from "vitest";
@@ -32,6 +33,18 @@ const ROUNDS = 7;
 const MOST = 5;
 /** `sysctl` prints swap in MiB to two decimals. */
 const SWAP_ROUNDING_BYTES = 0.005 * 1024 ** 2;
+/**
+ * macOS answers a program that is not part of the system with a copy of its
+ * last `host_statistics64` answer once any such program asked that question
+ * more than a random 2 to 10 times within one second (XNU's
+ * `rate_limit_host_statistics`), while `vm_stat`, a system program, is always
+ * answered afresh. Unpaced rounds under memory churn compared one frozen copy
+ * with pages that had moved on, so each round waits out that second before its
+ * native read. The 100 ms past the second covers a timer that wakes early.
+ */
+const KERNEL_STATISTICS_WINDOW_MS = 1_100;
+/** Seven waits of that window, and the commands each round starts on a busy Mac. */
+const PACED_ROUNDS_MS = 20_000;
 
 /** Whether `value` lies between the readings just before and just after, give or take `slack`. */
 function between(value: number, before: number, after: number, slack: number): boolean {
@@ -59,7 +72,9 @@ function hostSendReferences(): number {
 // INF-16346: the kernel's own answers are what vm_stat and sysctl print on
 // this Mac, read near-simultaneously, so the app may stop starting them.
 describe.runIf(process.platform === "darwin")("the Mac's native memory reading", () => {
-  it("reads the inactive and speculative pages, pressure and swap the commands print", async () => {
+  it("reads the inactive and speculative pages, pressure and swap the commands print", {
+    timeout: PACED_ROUNDS_MS,
+  }, async () => {
     const native = macNativeMemory();
     expect(native).not.toBeNull();
     const pageBytes = Number(run("/usr/sbin/sysctl", ["-n", "vm.pagesize"]));
@@ -67,6 +82,7 @@ describe.runIf(process.platform === "darwin")("the Mac's native memory reading",
     const landed = { inactive: 0, speculative: 0, pressure: 0, swap: 0 };
     const seen: unknown[] = [];
     for (let round = 0; round < ROUNDS; round++) {
+      await wait(KERNEL_STATISTICS_WINDOW_MS);
       const before = commands();
       const pages = await native?.pages();
       const pressure = await native?.pressure();

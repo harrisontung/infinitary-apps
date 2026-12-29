@@ -35,15 +35,15 @@ export function forgeKnownHosts(sources: ForgeHostSources): KnownForgeHost[] {
   for (const key of sources.store.keys()) {
     const host = hostOfSignInKey(key);
     if (offered.has(host) || filed.has(host)) continue;
-    const record = sources.store.read(key);
+    const facts = sources.store.facts(key);
     if (
-      record === "unreadable" &&
+      facts === "unreadable" &&
       sources.store.keys().some((other) => other !== key && hostOfSignInKey(other) === host)
     )
       continue;
     filed.add(host);
     // A sign-in on file that names no kind is GitHub's, the one kind that ever wrote one.
-    const kind = (record && record !== "unreadable" ? record.kind : undefined) ?? "github";
+    const kind = (facts && facts !== "unreadable" ? facts.kind : undefined) ?? "github";
     if (serverFor(kind)) known.set(host, kind);
   }
   for (const entry of sources.projectHosts?.() ?? []) {
@@ -61,10 +61,7 @@ export function forgeFiledHosts(sources: ForgeHostSources): string[] {
   const readable = new Set(
     sources.store
       .keys()
-      .filter((key) => {
-        const record = sources.store.read(key);
-        return record !== undefined && record !== "unreadable";
-      })
+      .filter((key) => sources.store.readable(key) !== undefined)
       .map(hostOfSignInKey),
   );
   return forgeKnownHosts(sources)

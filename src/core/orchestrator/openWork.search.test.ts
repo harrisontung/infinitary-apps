@@ -81,7 +81,8 @@ function harness() {
     vi.advanceTimersByTime(60_000);
     return { taskId, cardId, key: h.tasks.get(taskId)?.key || taskId };
   };
-  const search = (words: string) => rowsOf(readOpenWork(host, { search: words }).text);
+  const search = async (words: string) =>
+    rowsOf((await readOpenWork(host, { search: words })).text);
   return { h, host, asked, search };
 }
 
@@ -104,7 +105,7 @@ describe("open_work search", () => {
     h.supervisor.cards.setMinimized(corners.cardId, true);
 
     // The words in any order, folded, each in the card's title.
-    const closed = search("Export REACH audit");
+    const closed = await search("Export REACH audit");
     expect(closed.rows).toEqual([
       {
         card_id: reach.cardId,
@@ -116,7 +117,7 @@ describe("open_work search", () => {
     ]);
 
     // "corners" is only in the task's title: the captain's words, not the crew's.
-    expect(search("card corners").rows).toEqual([
+    expect((await search("card corners")).rows).toEqual([
       {
         card_id: corners.cardId,
         title: "fix(ui): keep accent edges on rounded cards",
@@ -126,21 +127,21 @@ describe("open_work search", () => {
       },
     ]);
 
-    expect(search("pull request").rows).toEqual([
+    expect((await search("pull request")).rows).toEqual([
       expect.objectContaining({ card_id: review.cardId, place: ON_STACK_PLACE }),
     ]);
 
     // Every word must match: one word from each of two cards finds neither.
-    expect(search("reach corners").rows).toEqual([]);
+    expect((await search("reach corners")).rows).toEqual([]);
     // A word all three hold lists them newest first, open and closed alike.
-    expect(search("the").rows.map((row) => row.card_id)).toEqual([
+    expect((await search("the")).rows.map((row) => row.card_id)).toEqual([
       review.cardId,
       corners.cardId,
       reach.cardId,
     ]);
   });
 
-  it("lists twenty a page, newest first, and the next page continues from the last row", () => {
+  it("lists twenty a page, newest first, and the next page continues from the last row", async () => {
     const { h, search, host } = harness();
     // Twenty-one closed weekly export cards, as an automation leaves one each week.
     const week = 7 * 24 * 60 * 60 * 1000;
@@ -159,20 +160,20 @@ describe("open_work search", () => {
       });
       h.cardStore.resolve(`card-weekly-export-${String(n).padStart(2, "0")}`, "send");
     }
-    const first = search("reach export");
+    const first = await search("reach export");
     expect(first.rows.map((row) => row.title)).toEqual(
       Array.from({ length: 20 }, (_, i) => `Send week ${21 - i}'s reach export?`),
     );
     const next = first.lead.match(/next "([^"]+)"/)?.[1];
     expect(next).toBeDefined();
-    const second = rowsOf(readOpenWork(host, { next }).text);
+    const second = rowsOf((await readOpenWork(host, { next })).text);
     expect(second.rows.map((row) => row.title)).toEqual(["Send week 1's reach export?"]);
     expect(second.lead).toContain("No more.");
   });
 
-  it("reads one of ask, card, index or search at a time", () => {
+  it("reads one of ask, card, index or search at a time", async () => {
     const { host } = harness();
-    expect(readOpenWork(host, { card: "card-x", search: "reach" }).text).toBe(
+    expect((await readOpenWork(host, { card: "card-x", search: "reach" })).text).toBe(
       "Read one: ask, card, index or search.",
     );
   });

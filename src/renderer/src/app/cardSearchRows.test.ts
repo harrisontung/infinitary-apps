@@ -175,3 +175,29 @@ it("lists cards waiting off the stack with where each waits", () => {
   ]);
   expect(cardSearchRows({ ...shell, cards }, "wait", () => ({}))).toEqual([]);
 });
+
+// INF-16580, the captain's "dismiss the plan card and let it come back when critique is done";
+// its plan: opening the card early from command search shows it with its running line.
+it("lists a plan card away for its critique after the stack's cards, and no other card held off it", () => {
+  const away = decision("plan", "Plan: post the tide board each morning", 6, {
+    taskId: "tide-board",
+    awaiting: "close-out",
+  });
+  const writing = decision("writing", "Plan: post the harbor report", 7, {
+    taskId: "harbor",
+    awaiting: "close-out",
+  });
+  const facts = (card: Card) =>
+    card.taskId === "tide-board" ? { project: "Harbor", key: "HAR-4", away: true } : {};
+  const rows = cardSearchRows({ ...shell, cards: [...shell.cards, away, writing] }, "", facts);
+  expect(rows.map(({ cardId, context }) => [cardId, context])).toEqual([
+    ["shown", "Shown"],
+    ["new", "New"],
+    ["new-aside", "Put aside"],
+    ["old-aside", "Put aside"],
+    ["held", "Other project"],
+    ["plan", "Harbor · HAR-4 · Away for its critique"],
+  ]);
+  // Choosing it releases its hold through the bring forward request.
+  expect(rows.at(-1)).toMatchObject({ refusal: null, brings: "plan", release: true });
+});

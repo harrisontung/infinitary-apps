@@ -6,7 +6,7 @@ import { statementsDuring } from "../../../tests/helpers/statementRuns";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { taskProtocolFixture } from "../../../tests/helpers/taskProtocol";
 import { seedTask } from "./seedTask";
-import { TaskService } from "./taskService";
+import * as holdOwner from "./taskHolds";
 
 /**
  * The task protocol (task-system P3, design section 9): the rows it keeps
@@ -103,7 +103,7 @@ describe("the task protocol (task-system P3)", () => {
   // INF-2186: unchanged board reads must not repeat blockerCleared work.
   it("does not recheck blocker statuses on unchanged board reads, but sees a blocker finish", () => {
     const f = taskProtocolFixture();
-    const cleared = vi.spyOn(TaskService, "blockerCleared");
+    const cleared = vi.spyOn(holdOwner, "blockerCleared");
     try {
       const blocker = f.tasks.create({
         id: "build",
@@ -351,6 +351,8 @@ describe("the task protocol (task-system P3)", () => {
           repairs: [],
         },
       });
+      // Each write is taken into the word index once, by the first search after it; a search's own reads are counted after that.
+      f.tasks.searchIndex?.catchUpAll();
       // With no record process the search reads in this process, within the call.
       let searched: ReturnType<typeof f.protocol.search> | undefined;
       const rows = {

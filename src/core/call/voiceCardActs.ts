@@ -11,12 +11,14 @@ import { NOTE_DONE_ACTION_ID } from "@shared/cardLeave";
 import { type QuestionForm, type QuestionOption, questionForms } from "@shared/cardQuestions";
 import { opensSettings, takesTaskBrowser } from "@shared/cardShellClicks";
 import type { Card, CardAction, ShellEffect } from "@shared/cards";
+import { cardVersionOf } from "@shared/cardVersion";
 import type { FrameAnswer } from "@shared/plugins/bridge";
+import { asksSecondRead } from "@shared/reviewAdvice";
 import type { VoiceCardAct } from "@shared/voiceMoves";
 import type { CardClickHolds } from "../orchestrator/automaticChoice";
 import { clickOnlyForVoice } from "../orchestrator/voiceClickOnly";
 import { CARD_ACT_REFUSALS } from "../prompts/liveVoiceCall";
-import { cardButtonsOf, cardVersionOf } from "./cardNote";
+import { cardButtonsOf } from "./cardNote";
 import type { VoicePressArgs } from "./voiceSession";
 
 /**
@@ -76,7 +78,7 @@ const CHOICE_KINDS = new Set(["radio", "checkbox", "select"]);
 
 /**
  * A button only the captain's own click presses: one with an effect the host
- * runs, a care, a soft hold it passes, a critique, a put-off or a draft-bound
+ * runs, a care, a soft hold it passes, a critique, an advice, a put-off or a draft-bound
  * send. Each is the host's own, so no author or script makes one pressable.
  */
 export function heldForClick(action: CardAction): boolean {
@@ -84,7 +86,7 @@ export function heldForClick(action: CardAction): boolean {
     action.effect ||
       action.care ||
       action.passes ||
-      action.critique ||
+      asksSecondRead(action) ||
       action.until ||
       action.sendDraft,
   );
@@ -147,7 +149,7 @@ function refused(refusal: string): VoiceCardActResult {
 
 /**
  * The answer to a press or confirm that named no version of a card that has
- * one. A voice that sends no version, as Gemini 2.5 native audio does on
+ * one. A voice that sends no version, as Gemini 2.5 native audio did on
  * every press in the call replay, would otherwise hear that the card changed,
  * tell the captain so and have nothing to press again with; this names the
  * version and the button ids the card note gives.

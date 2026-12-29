@@ -68,8 +68,11 @@ for (const pending = Object.keys(releaseJobs); pending.length; ) {
  * `outputs`, as Actions decides it: a condition that calls no status function
  * is read as success() && (condition); success() holds only when every job
  * above, at any depth, passed, so a job skipped two levels up skips this one
- * too, and failure() when one of them failed. Each job that starts ends as
- * `ends` says, passing unless told otherwise. No run here is cancelled.
+ * too. failure() is read as narrowly as the alpha cut of main run 249
+ * allows, holding only when a job it needs failed: a job inside the Linux
+ * packages, which the publication waits for, failed there, yet the last
+ * job's !failure() held. Each job that starts ends as `ends` says, passing
+ * unless told otherwise. No run here is cancelled.
  */
 function jobResults(
   outputs: Record<string, string>,
@@ -94,7 +97,7 @@ function jobResults(
     };
     const starts = jobStarts(releaseJobs[id]?.if ?? "true", context, {
       success: upstream.every((need) => result[need] === "success"),
-      failure: upstream.some((need) => result[need] === "failure"),
+      failure: needsOf(releaseJobs[id]).some((need) => result[need] === "failure"),
       always: true,
       cancelled: false,
     });
@@ -305,9 +308,10 @@ describe("an alpha with nothing new to build", () => {
     display_title?: string;
   };
   /**
-   * The gate step's own script, against GitHub's answers and the
-   * desktop-changes reading: `runs` are the rolling alphas main started,
-   * `requested` the release runs dispatched by hand.
+   * The gate step's own script, against GitHub's answers, the
+   * desktop-changes reading and the workflow files main changed since:
+   * `runs` are the rolling alphas main started, `requested` the release runs
+   * dispatched by hand.
    */
   const runGate = async (
     runs: Run[],
@@ -315,6 +319,7 @@ describe("an alpha with nothing new to build", () => {
     desktop: { previous: string | null; changed: string[] },
     paused = "",
     requested: Run[] = [],
+    moved: string[] = [],
   ) => {
     const script = gate?.with?.script;
     expect(typeof script).toBe("string");
@@ -331,9 +336,11 @@ describe("an alpha with nothing new to build", () => {
     const commands: string[][] = [];
     const reads: string[] = [];
     const childProcess = {
-      execFileSync: (_command: string, args: string[]) => {
+      execFileSync: (command: string, args: string[]) => {
         commands.push(args);
-        return JSON.stringify(desktop);
+        return command === "bash"
+          ? moved.map((path) => `${path}\n`).join("")
+          : JSON.stringify(desktop);
       },
     };
     const github = hookedClient({
@@ -451,7 +458,23 @@ describe("an alpha with nothing new to build", () => {
         "--source",
         "29ff10079a",
       ],
+      [`${root}/scripts/workflow-files-moved.sh`, "29ff10079a"],
     ]);
+  });
+
+  // Alpha run 52354145963 was built and signed, then refused its tag: main's workflow files had changed.
+  it("ends green when main's workflow files changed since its source, naming them", async () => {
+    const moved = [".github/workflows/ci.yml", ".github/workflows/release.yml"];
+    const behind = await runGate(
+      [],
+      {},
+      { previous: "0.6.2-alpha.81", changed: ["src/main/app.ts"] },
+      "",
+      [],
+      moved,
+    );
+    expect(behind.skip).toBe("true");
+    for (const named of ["29ff10079a", ...moved]) expect(behind.summary).toContain(named);
   });
 
   /**
@@ -528,7 +551,10 @@ describe("an alpha with nothing new to build", () => {
       expect(jobs[511][0]?.name).toBe("Requested alpha rehearsal · Select source and version");
       expect(result.skip).toBe("false");
       expect(result.reads).toEqual(["release.yml"]);
-      expect(result.commands).toHaveLength(1);
+      expect(result.commands.map(([script]) => script)).toEqual([
+        `${root}/scripts/release-notes.ts`,
+        `${root}/scripts/workflow-files-moved.sh`,
+      ]);
     });
   });
 
@@ -640,9 +666,10 @@ describe("a release the gate did not skip publishes, or fails", () => {
   const source = "08af4d12795eeb3a4d593db68d368dc960056b95";
   /**
    * Every value release.yml's job conditions read from the run: the ref and
-   * the resolve job's channel, verify_required, main_journeys and
-   * installer_source. A stable from main reads Play's track; a rehearsal may
-   * run from another branch.
+   * the resolve job's channel, verify_required, main_journeys,
+   * installer_source and main_run, which only a rolling alpha sets and the
+   * live catalog check reads. A stable from main reads Play's track; a
+   * rehearsal may run from another branch.
    */
   const runs: { ref: string; outputs: Record<string, string> }[] = [];
   for (const channel of ["alpha", "stable"])
@@ -650,14 +677,22 @@ describe("a release the gate did not skip publishes, or fails", () => {
       for (const verify_required of ["true", "false"])
         for (const main_journeys of ["false", "true"])
           for (const installer_source of ["", source])
-            runs.push({
-              ref,
-              outputs: { skip: "false", channel, verify_required, main_journeys, installer_source },
-            });
+            for (const main_run of ["", automaticAlpha(249).main_run])
+              runs.push({
+                ref,
+                outputs: {
+                  skip: "false",
+                  channel,
+                  verify_required,
+                  main_journeys,
+                  installer_source,
+                  main_run,
+                },
+              });
   const named = ({ ref, outputs }: (typeof runs)[number]) => JSON.stringify({ ref, ...outputs });
 
   const last = releaseJobs.published as ReleaseJob;
-  /** How the last job's one step ends in a run whose publication's result is `publish`, run as Actions runs it. */
+  /** How the published job's one step ends in a run whose publication's result is `publish`, run as Actions runs it. */
   const lastStep = (publish: string) => {
     const [step] = last.steps ?? [];
     const env = Object.fromEntries(
@@ -684,9 +719,9 @@ describe("a release the gate did not skip publishes, or fails", () => {
     return ending.get(publish)!;
   };
 
-  // Formal verification, a bounded check over all 32 runs above, on release.yml itself.
+  // Formal verification, a bounded check over all 64 runs above, on release.yml itself.
   it("publishes whenever every job it starts passes, for every value its jobs' conditions read", () => {
-    expect(runs).toHaveLength(32);
+    expect(runs).toHaveLength(64);
     for (const run of runs) {
       const result = jobResults(run.outputs, run.ref, ends);
       expect(result.publish, named(run)).toBe("success");
@@ -699,7 +734,7 @@ describe("a release the gate did not skip publishes, or fails", () => {
     expect(jobResults(stable.outputs, stable.ref, ends).play).toBe("success");
   });
 
-  // Formal verification, a bounded check: each of the 32 runs, with each job it
+  // Formal verification, a bounded check: each of the 64 runs, with each job it
   // starts in turn skipped or failed instead of passing.
   it("ends failed whenever it publishes nothing, with any one job it starts skipped or failed", () => {
     let tried = 0;
@@ -721,10 +756,53 @@ describe("a release the gate did not skip publishes, or fails", () => {
           tried++;
         }
     }
-    expect(tried).toBeGreaterThan(32 * 2 * 10);
+    expect(tried).toBeGreaterThan(64 * 2 * 10);
   });
 
-  /** The jobs of three alpha runs from main as GitHub listed them, by job id. */
+  // Formal verification, a bounded check: each of the 64 runs, with each job it
+  // starts in turn failed, failed while another job skipped the publication, or
+  // stopped by the watch after a job inside it failed.
+  it("never starts its published job once a job failed or the watch stopped the cut", () => {
+    let tried = 0;
+    for (const run of runs) {
+      const passing = jobResults(run.outputs, run.ref, ends);
+      // The second look's report waits for the published job, so its end never reaches it.
+      const started = Object.keys(passing).filter(
+        (id) =>
+          id !== "resolve" &&
+          passing[id] !== "skipped" &&
+          ![releaseJobs[id]?.needs ?? []].flat().includes("published"),
+      );
+      for (const id of started) {
+        const faults: Record<string, Record<string, string>> = {
+          failed: { [id]: "failure" },
+          // A job the publication does not wait for, such as the live catalog check, fails
+          // while another job skipped the publication.
+          "failed beside a skipped publication": { [id]: "failure", publish: "skipped" },
+          // GitHub may read a called workflow as cancelled once the stops cancelled its other
+          // jobs, though a job inside it failed.
+          stopped: { [id]: "cancelled", watch: "failure" },
+        };
+        for (const [fault, endings] of Object.entries(faults)) {
+          if (id === "watch" && fault === "stopped") continue;
+          if (id === "publish" && fault !== "failed") continue;
+          const result = jobResults(
+            run.outputs,
+            run.ref,
+            (job, sofar) => endings[job] ?? ends(job, sofar),
+          );
+          expect(
+            result.published,
+            `${named(run)} with ${id} ${fault}: ${JSON.stringify(result)}`,
+          ).toBe("skipped");
+          tried++;
+        }
+      }
+    }
+    expect(tried).toBeGreaterThanOrEqual(64 * 3 * 10);
+  });
+
+  /** The jobs of four alpha runs from main as GitHub listed them, by job id. */
   const recorded = {
     // Run 51220819475: the Linux, Windows, desktop and signed installer jobs skipped behind the Play job.
     "alpha.251": {
@@ -784,21 +862,53 @@ describe("a release the gate did not skip publishes, or fails", () => {
       publish: "skipped",
       stop: "success",
     },
+    // Run 51269243718, from main run 249: an ARM64 Arch package check failed,
+    // the watch stopped the cut, and the last job ran, saying no job failed.
+    // GitHub lists only the jobs inside a called workflow, so each caller's
+    // result here is read from them: the Linux packages held that failed job
+    // beside cancelled ones, and the Windows installer and the signed
+    // installer gate each held cancelled ones.
+    "alpha.253": {
+      notes: "success",
+      watch: "failure",
+      "share-page": "success",
+      play: "skipped",
+      phone: "success",
+      "live-catalog": "success",
+      release: "cancelled",
+      windows: "cancelled",
+      "signed-installer": "cancelled",
+      linux: "failure",
+      verify: "skipped",
+      "read-mac-retry": "skipped",
+      "mac-retry": "skipped",
+      zip: "skipped",
+      update: "skipped",
+      upload: "skipped",
+      publish: "skipped",
+      stop: "success",
+    },
   };
+  /**
+   * Whether the published job starts after a run whose jobs ended as `jobs` says. A
+   * job the run did not have yet, such as the live catalog check in the three
+   * earlier runs, reads no result.
+   */
   const startsAfter = (jobs: Record<string, string>) => {
     const result: Record<string, string> = { resolve: "success", ...jobs };
-    const upstream = [...above("published")];
     return jobStarts(
       last.if ?? "",
       {
-        needs: {
-          resolve: { result: "success", outputs: { skip: "false" } },
-          publish: { result: result.publish },
-        },
+        needs: Object.fromEntries(
+          needsOf(last).map((need) => [
+            need,
+            { result: result[need], ...(need === "resolve" ? { outputs: { skip: "false" } } : {}) },
+          ]),
+        ),
       },
       {
-        success: upstream.every((need) => result[need] === "success"),
-        failure: upstream.some((need) => result[need] === "failure"),
+        success: [...above("published")].every((need) => result[need] === "success"),
+        failure: needsOf(last).some((need) => result[need] === "failure"),
         always: true,
         cancelled: false,
       },
@@ -814,6 +924,15 @@ describe("a release the gate did not skip publishes, or fails", () => {
     // A run that published, and one a failed job already holds red, are left as they ended.
     expect(startsAfter(recorded["alpha.247"])).toBe(false);
     expect(startsAfter(recorded["alpha.248"])).toBe(false);
+  });
+
+  it("skips its published job on a run like alpha.253, whose watch stopped the cut after a Linux package check failed", () => {
+    // GitHub may read a called workflow as cancelled once the stops cancelled its other
+    // jobs, though a job inside it failed.
+    for (const linux of ["failure", "cancelled"])
+      expect(startsAfter({ ...recorded["alpha.253"], linux }), `Linux packages ${linux}`).toBe(
+        false,
+      );
   });
 });
 

@@ -1,10 +1,9 @@
 import { join } from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, test } from "@playwright/test";
 import { WebSignIns } from "../../src/core/browser/webSignIns";
 import type { CustodySlot } from "../../src/core/secrets/custody";
 import { newReference } from "../../src/core/secrets/settings";
 import * as m from "../../src/shared/i18n/messages.generated";
-import { INTEGRATION_RULE_WORDS } from "../../src/shared/integrations";
 import { secretName } from "../../src/shared/secretNames";
 import {
   SECRET_QUESTION_WORDS,
@@ -19,7 +18,7 @@ import { minimumWindowSize, overflows, resizeWindow } from "./layout";
 import { regionShot } from "./pictures";
 import { promptInput } from "./prompt";
 import { LABEL, programTitle, TOKEN, TRUE } from "./secretsFixtures";
-import { launchSecrets, type SecretsJourneyGlobal, secretsArea } from "./secretsHarness";
+import { crewUse, launchSecrets, type SecretsJourneyGlobal, secretsArea } from "./secretsHarness";
 import { settingsSection } from "./settings";
 import { shownCard } from "./stack";
 import { setThemeViaSettings } from "./theme";
@@ -49,54 +48,54 @@ test("Forget asks on the secret's own row and the window stays on Settings", asy
   const kept = { ref: "calendar", label: "Planning calendar", environment: "" };
   const forgotten = { ref: "website-staging", label: "Website deployment", environment: "Staging" };
   const entries = () =>
-    app.evaluate(async () =>
-      (
-        await (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets.view()
-      ).entries
-        .map((entry) => entry.ref)
-        .sort(),
+    app.evaluate(() =>
+      (globalThis as SecretsJourneyGlobal).secretsJourney.onTurn(async (core) =>
+        (await core.services.secrets.view()).entries.map((entry) => entry.ref).sort(),
+      ),
     );
   const secretCards = () =>
-    app.evaluate(
-      async () =>
-        (
-          await (globalThis as SecretsJourneyGlobal).secretsJourney.core.dispatch(
-            "inf:cards:list",
-            [],
-          )
-        ).filter((card) => card.id.startsWith("card-secrets-")).length,
+    app.evaluate(() =>
+      (globalThis as SecretsJourneyGlobal).secretsJourney.onTurn(
+        async (core) =>
+          (await core.dispatch("inf:cards:list", [])).filter((card) =>
+            card.id.startsWith("card-secrets-"),
+          ).length,
+      ),
     );
   try {
     await app.evaluate(
-      async (_electron, saved) => {
-        for (const entry of saved)
-          await (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets.put({
-            ...entry,
-            value: `invented-${entry.ref}-proof-token`,
-            expectedVersion: 0,
-            expectedRevision: null,
-          });
-      },
+      (_electron, saved) =>
+        (globalThis as SecretsJourneyGlobal).secretsJourney.onTurn(async (core) => {
+          for (const entry of saved)
+            await core.services.secrets.put({
+              ...entry,
+              value: `invented-${entry.ref}-proof-token`,
+              expectedVersion: 0,
+              expectedRevision: null,
+            });
+        }),
       [kept, forgotten],
     );
     // Reproduce the batch failure order: deliver the controller's real change
     // notification and allow its view read, but hold the initiating IPC reply.
-    await app.evaluate(() => {
-      const fixture = (globalThis as SecretsJourneyGlobal).secretsJourney;
-      const settings = fixture.core.services.secrets;
-      const action = settings.action.bind(settings);
-      const pending = new Promise<void>((resolve) => {
-        fixture.finishForgetReply = () => {
-          settings.action = action;
-          resolve();
+    await app.evaluate(() =>
+      (globalThis as SecretsJourneyGlobal).secretsJourney.onTurn((core) => {
+        const fixture = (globalThis as SecretsJourneyGlobal).secretsJourney;
+        const settings = core.services.secrets;
+        const action = settings.action.bind(settings);
+        const pending = new Promise<void>((resolve) => {
+          fixture.finishForgetReply = () => {
+            settings.action = action;
+            resolve();
+          };
+        });
+        settings.action = async (input) => {
+          const view = await action(input);
+          if (input.kind === "forget") await pending;
+          return view;
         };
-      });
-      settings.action = async (input) => {
-        const view = await action(input);
-        if (input.kind === "forget") await pending;
-        return view;
-      };
-    });
+      }),
+    );
     await runFromSearch(app, page, "settings.secrets");
     const row = section.getByRole("listitem").filter({ hasText: forgotten.label });
     await pressKey(row.locator("summary"), "Enter");
@@ -173,8 +172,8 @@ test("simple entry generates a stable reference and returns keyboard focus", asy
     const form = section.getByRole("form", { name: SECRETS_WORDS.add, exact: true });
     await expect(name).toBeFocused();
     await expect(place).toBeVisible();
-    // Name, value and place are the whole form: there is no reference to invent.
-    await expect(form.locator("input")).toHaveCount(3);
+    // Name, value and place are all there is to type: there is no reference to invent.
+    await expect(form.locator('input:not([type="radio"])')).toHaveCount(3);
     await name.fill("   ");
     await pressKey(name, "Tab");
     await expect(value).toBeFocused();
@@ -187,10 +186,10 @@ test("simple entry generates a stable reference and returns keyboard focus", asy
     await pressKey(save, "Enter");
     await expect(add).toBeFocused();
     await expect(section.getByRole("status")).toHaveText(SECRETS_WORDS.saved);
-    const saved = await app.evaluate(async () =>
-      (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets
-        .view()
-        .then((view) => view.entries),
+    const saved = await app.evaluate(() =>
+      (globalThis as SecretsJourneyGlobal).secretsJourney.onTurn(async (core) =>
+        core.services.secrets.view().then((view) => view.entries),
+      ),
     );
     expect(saved).toHaveLength(1);
     const entry = saved[0];
@@ -211,10 +210,10 @@ test("simple entry generates a stable reference and returns keyboard focus", asy
     await value.fill("invented-replacement-proof-token");
     await pressKey(save, "Enter");
     await expect(add).toBeFocused();
-    const replaced = await app.evaluate(async () =>
-      (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets
-        .view()
-        .then((view) => view.entries),
+    const replaced = await app.evaluate(() =>
+      (globalThis as SecretsJourneyGlobal).secretsJourney.onTurn(async (core) =>
+        core.services.secrets.view().then((view) => view.entries),
+      ),
     );
     expect(replaced).toMatchObject([
       { ref: entry.ref, label: renamed, version: entry.version + 1 },
@@ -226,12 +225,113 @@ test("simple entry generates a stable reference and returns keyboard focus", asy
     // e2e-typed-words: Cancel is the native entry form's cancellation control.
     await pressKey(section.getByRole("button", { name: "Cancel", exact: true }), "Enter");
     await expect(add).toBeFocused();
-    const afterCancel = await app.evaluate(async () =>
-      (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets
-        .view()
-        .then((view) => view.entries),
+    const afterCancel = await app.evaluate(() =>
+      (globalThis as SecretsJourneyGlobal).secretsJourney.onTurn(async (core) =>
+        core.services.secrets.view().then((view) => view.entries),
+      ),
     );
     expect(afterCancel).toEqual(replaced);
+  } finally {
+    await launched.close();
+  }
+});
+
+// Intent: INF-17677's candidate 21, which the captain took: "Both choices show, and the
+// warning appears only for Always allowed", on a secret's row and in Add secret alike, with
+// its cost named there, "You read the risk of Always allowed after pressing it, in the
+// confirmation". Data: one disposable secret at Asks you, and one added at Always allowed.
+// Completion: the saved list after each answer, and what the row and the form show.
+// Prerequisites: Electron and the built renderer; custody and confirmation stand in.
+test("Crew use shows both choices and warns only for Always allowed, on a row and in Add secret", async () => {
+  const launched = await launchSecrets();
+  const { app, page } = launched;
+  const section = settingsSection(page, "secrets");
+  const warning = m.settingsSecretsAlwaysNote();
+  const kept = () =>
+    app.evaluate(() =>
+      (globalThis as SecretsJourneyGlobal).secretsJourney.onTurn(async (core) => {
+        const fixture = (globalThis as SecretsJourneyGlobal).secretsJourney;
+        const { alwaysAllowed } = await core.services.secrets.view();
+        return { always: alwaysAllowed ?? [], confirmations: fixture.confirmations };
+      }),
+    );
+  const bothShown = async (where: Locator, chosen: "ask" | "allow") => {
+    await expect(crewUse(where, "ask")).toBeVisible();
+    await expect(crewUse(where, "allow")).toBeVisible();
+    await expect(crewUse(where, chosen)).toBeChecked();
+    await expect(where.getByText(warning, { exact: true })).toHaveCount(chosen === "allow" ? 1 : 0);
+  };
+  try {
+    await app.evaluate(
+      (_electron, entry) =>
+        (globalThis as SecretsJourneyGlobal).secretsJourney.onTurn((core) => {
+          const { secrets } = core.services;
+          return secrets.put(entry).then(() => undefined);
+        }),
+      {
+        ref: "map-tiles",
+        label: "Map tiles",
+        environment: "MAPS_API_KEY",
+        value: "invented-map-proof-token",
+        expectedVersion: 0,
+        expectedRevision: null,
+      },
+    );
+    await runFromSearch(app, page, "settings.secrets");
+    const row = section.locator('[data-secret-row="map-tiles"]');
+    await pressKey(row.locator("summary"), "Enter");
+    await bothShown(row, "ask");
+    const before = await kept();
+
+    // An arrow chooses, as in any such pair; the row then states the risk with nothing saved.
+    const question = row.locator("[data-secret-question]");
+    const notNow = question.getByRole("button", { name: SECRETS_WORDS.deny, exact: true });
+    await pressKey(crewUse(row, "ask"), "ArrowRight");
+    await expect(question).toContainText(warning);
+    await expect(notNow).toBeFocused();
+    expect(await kept()).toEqual(before);
+    await page.keyboard.press("Enter");
+    await expect(crewUse(row, "ask")).toBeFocused();
+    await bothShown(row, "ask");
+    expect(await kept()).toEqual(before);
+
+    await pressKey(crewUse(row, "allow"), "Space");
+    await pressKey(
+      question.getByRole("button", { name: SECRETS_WORDS.always, exact: true }),
+      "Enter",
+    );
+    await expect(crewUse(row, "allow")).toBeFocused();
+    await bothShown(row, "allow");
+    expect(await kept()).toEqual({
+      always: ["map-tiles"],
+      confirmations: before.confirmations + 1,
+    });
+
+    await pressKey(crewUse(row, "allow"), "ArrowLeft");
+    await pressKey(
+      question.getByRole("button", { name: m.settingsSecretsAlwaysOffAnswer(), exact: true }),
+      "Enter",
+    );
+    await bothShown(row, "ask");
+    expect(await kept()).toEqual({ always: [], confirmations: before.confirmations + 2 });
+
+    await pressKey(section.getByRole("button", { name: SECRETS_WORDS.add, exact: true }), "Enter");
+    const form = section.getByRole("form", { name: SECRETS_WORDS.add, exact: true });
+    await form.getByLabel(SECRETS_WORDS.name, { exact: true }).fill("Weather reports");
+    await form.getByLabel(SECRETS_WORDS.value, { exact: true }).fill("invented-weather-proof");
+    await bothShown(form, "ask");
+    await pressKey(crewUse(form, "ask"), "ArrowRight");
+    await bothShown(form, "allow");
+    await page.keyboard.press("ArrowLeft");
+    await bothShown(form, "ask");
+    await page.keyboard.press("ArrowRight");
+    await bothShown(form, "allow");
+    await pressKey(form.getByRole("button", { name: SECRETS_WORDS.save, exact: true }), "Enter");
+    await expect(form).toHaveCount(0);
+    expect(await kept()).toEqual({
+      always: [newReference("Weather reports", [])],
+      confirmations: before.confirmations + 3,
+    });
   } finally {
     await launched.close();
   }
@@ -293,28 +393,32 @@ for (const theme of ["dark", "light"] as const) {
     try {
       await resizeWindow(app, page, { width: 960, height: 900 });
       await setThemeViaSettings(page, theme);
-      const receipt = await app.evaluate(async (_electron, entries) => {
-        const s = (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets;
-        for (const entry of entries)
-          await s.put({
-            ...entry,
-            value: "invented-layout-proof-token",
-            expectedVersion: 0,
-            expectedRevision: null,
-          });
-        return s.commandFor({ task: "" }).inject({
-          id: "named-layout-proof",
-          reason: "Compare the website deployment credentials and billing access",
-          env: {
-            PRODUCTION_TOKEN: "website-production",
-            MIRROR_TOKEN: "website-production-mirror",
-            STAGING_TOKEN: "website-staging",
-            BILLING_TOKEN: "billing-read",
-          },
-          argv: ["/usr/bin/true"],
-          cwd: "/",
-        });
-      }, entries);
+      const receipt = await app.evaluate(
+        (_electron, entries) =>
+          (globalThis as SecretsJourneyGlobal).secretsJourney.onTurn(async (core) => {
+            const s = core.services.secrets;
+            for (const entry of entries)
+              await s.put({
+                ...entry,
+                value: "invented-layout-proof-token",
+                expectedVersion: 0,
+                expectedRevision: null,
+              });
+            return s.commandFor({ task: "" }).inject({
+              id: "named-layout-proof",
+              reason: "Compare the website deployment credentials and billing access",
+              env: {
+                PRODUCTION_TOKEN: "website-production",
+                MIRROR_TOKEN: "website-production-mirror",
+                STAGING_TOKEN: "website-staging",
+                BILLING_TOKEN: "billing-read",
+              },
+              argv: ["/usr/bin/true"],
+              cwd: "/",
+            });
+          }),
+        entries,
+      );
       expect(receipt.state).toBe("waiting");
       await runFromSearch(app, page, "settings.secrets");
       const section = settingsSection(page, "secrets");
@@ -350,24 +454,28 @@ for (const theme of ["dark", "light"] as const) {
       );
       await expect
         .poll(() =>
-          app.evaluate(async (_electron, request) => {
-            const f = (globalThis as SecretsJourneyGlobal).secretsJourney;
-            return {
-              receipt: await f.core.services.secrets.commandFor({ task: "" }).status(request),
-              confirmations: f.confirmations,
-            };
-          }, receipt.request),
+          app.evaluate(
+            (_electron, request) =>
+              (globalThis as SecretsJourneyGlobal).secretsJourney.onTurn(async (core) => {
+                const f = (globalThis as SecretsJourneyGlobal).secretsJourney;
+                return {
+                  receipt: await core.services.secrets.commandFor({ task: "" }).status(request),
+                  confirmations: f.confirmations,
+                };
+              }),
+            receipt.request,
+          ),
         )
         .toMatchObject({ receipt: { state: "completed" }, confirmations: 1 });
       await expect(card).toHaveCount(0);
       const kept = () =>
-        app.evaluate(async () =>
-          (globalThis as SecretsJourneyGlobal).secretsJourney.core.services.secrets
-            .view()
-            .then((view) => ({
+        app.evaluate(() =>
+          (globalThis as SecretsJourneyGlobal).secretsJourney.onTurn(async (core) =>
+            core.services.secrets.view().then((view) => ({
               always: [...(view.alwaysAllowed ?? [])].sort(),
               rules: view.rules,
             })),
+          ),
         );
       await expect
         .poll(async () => (await kept()).always)
@@ -386,12 +494,9 @@ for (const theme of ["dark", "light"] as const) {
       const mirror = section.locator('[data-secret-row="website-production-mirror"]');
       await focusOn(mirror.locator("summary"));
       await pressKey(mirror.locator("summary"), "Enter");
-      const crewUse = mirror.getByRole("button", {
-        name: `${m.settingsSecretsAlwaysLabel()}: ${INTEGRATION_RULE_WORDS.allow}`,
-        exact: true,
-      });
-      await focusOn(crewUse);
-      await pressKey(crewUse, "Enter");
+      await expect(crewUse(mirror, "allow")).toBeChecked();
+      await focusOn(crewUse(mirror, "ask"));
+      await pressKey(crewUse(mirror, "ask"), "Space");
       await expect(mirror).toContainText(
         m.settingsSecretsAlwaysOffTitle({ name: secretName(entries, "website-production-mirror") }),
       );
@@ -418,12 +523,7 @@ for (const theme of ["dark", "light"] as const) {
             .filter((ref) => ref !== "website-production-mirror")
             .sort(),
         );
-      await expect(
-        mirror.getByRole("button", {
-          name: `${m.settingsSecretsAlwaysLabel()}: ${INTEGRATION_RULE_WORDS.ask}`,
-          exact: true,
-        }),
-      ).toBeVisible();
+      await expect(crewUse(mirror, "ask")).toBeChecked();
     } finally {
       await launched.close();
     }
@@ -473,21 +573,23 @@ test("Secrets controls explain only their current refusal", async () => {
   try {
     // Hold an actual home answer so command focus is checked while the view
     // is loading, then release the same answer into the empty section.
-    await app.evaluate(() => {
-      const fixture = (globalThis as SecretsJourneyGlobal).secretsJourney;
-      const settings = fixture.core.services.secrets;
-      const read = settings.view.bind(settings);
-      const pending = new Promise<void>((resolve) => {
-        fixture.finishViewRead = () => {
-          settings.view = read;
-          resolve();
+    await app.evaluate(() =>
+      (globalThis as SecretsJourneyGlobal).secretsJourney.onTurn((core) => {
+        const fixture = (globalThis as SecretsJourneyGlobal).secretsJourney;
+        const settings = core.services.secrets;
+        const read = settings.view.bind(settings);
+        const pending = new Promise<void>((resolve) => {
+          fixture.finishViewRead = () => {
+            settings.view = read;
+            resolve();
+          };
+        });
+        settings.view = async () => {
+          await pending;
+          return read();
         };
-      });
-      settings.view = async () => {
-        await pending;
-        return read();
-      };
-    });
+      }),
+    );
     await runFromSearch(app, page, "settings.secrets");
     await expect(
       section.getByRole("heading", { name: SECRETS_WORDS.title, exact: true }),
@@ -609,13 +711,14 @@ test("Secrets that opened on a locked store shows its secrets once the store is 
   let slots: [CustodySlot, string][];
   try {
     slots = await first.app.evaluate(
-      async (_electron, input) => {
-        const fixture = (globalThis as SecretsJourneyGlobal).secretsJourney;
-        await fixture.core.services.secrets.put(input);
-        return [...fixture.custody.slots].map(
-          ([slot, bytes]) => [slot, bytes.toString("base64")] as [CustodySlot, string],
-        );
-      },
+      (_electron, input) =>
+        (globalThis as SecretsJourneyGlobal).secretsJourney.onTurn(async (core) => {
+          const fixture = (globalThis as SecretsJourneyGlobal).secretsJourney;
+          await core.services.secrets.put(input);
+          return [...fixture.custody.slots].map(
+            ([slot, bytes]) => [slot, bytes.toString("base64")] as [CustodySlot, string],
+          );
+        }),
       { label: LABEL, value: TOKEN, expectedVersion: 0, expectedRevision: null, environment: "" },
     );
   } finally {

@@ -22,23 +22,33 @@ export type CardSearchRow = {
    */
   brings: string;
   /**
-   * The card waits off the stack for its crewmate's close-out, which only the
-   * bring forward request releases early (`CardRelease.shown`).
+   * The card waits off the stack for its crewmate's close-out, its critique
+   * or its advice, which only the bring forward request releases early
+   * (`CardRelease.shown`).
    */
   release: boolean;
 };
 
 /** What a card is found by beyond its title. */
-export type CardSearchFacts = { project?: string; key?: string; taskTitle?: string };
+/** `away`: the card is a plan card away for its critique, or a Review finding card away for its advice. */
+export type CardSearchFacts = {
+  project?: string;
+  key?: string;
+  taskTitle?: string;
+  away?: boolean;
+};
 
-type State = "shown" | "new" | "aside" | "held" | "waiting";
+type State = "shown" | "new" | "aside" | "held" | "waiting" | "away";
 
 export function searchableCard(card: Card): boolean {
   return !card.ended && (card.minimized === true || onStage(card));
 }
 
+/** A card put aside or away comes forward only through a change, which a view with changes off cannot send. */
 export function cardSearchRefusal(card: Card, mac: ShellState["thisMac"]): string | null {
-  return card.minimized && isView(mac) && changesOff(mac) ? changesOffWords(mac) : null;
+  return (card.minimized || !onStage(card)) && isView(mac) && changesOff(mac)
+    ? changesOffWords(mac)
+    : null;
 }
 
 /** Words as search reads them: lowercase runs of letters and digits of any script. */
@@ -118,7 +128,9 @@ export function cardSearchRows(
   );
   const waiting = cards
     .filter((card) => !card.ended && !searchableCard(card))
-    .filter((card) => placeOf.get(card.id)?.place === "waiting")
+    // A card away for its critique or advice comes forward from here too, before
+    // its place is read (docs/delivery-rigor.md, "Critiquing a plan").
+    .filter((card) => placeOf.get(card.id)?.place === "waiting" || facts(card).away === true)
     .sort((a, b) => b.createdAt - a.createdAt);
   const inside = new Map<string, Card[]>();
   for (const row of placed?.rows ?? []) {
@@ -132,6 +144,7 @@ export function cardSearchRows(
     aside: m.shellCardSearchAside(),
     held: m.shellCardSearchHeld(),
     waiting: m.shellCardSearchWaiting(),
+    away: m.shellCardSearchAway(),
   };
   const typed = query.trim() !== "";
   const listed: { row: CardSearchRow; holds: number }[] = [];
@@ -159,13 +172,21 @@ export function cardSearchRows(
       row: {
         cardId: card.id,
         label: card.title,
-        context: [place, key, states[state]].filter(Boolean).join(" · "),
+        context: [
+          place,
+          key,
+          state === "away" && card.reviewTaskId ? m.shellCardSearchAwayAdvice() : states[state],
+        ]
+          .filter(Boolean)
+          .join(" · "),
         refusal:
           state === "waiting"
             ? waitRefusal(holder, wait, thisMac)
             : cardSearchRefusal(holder, thisMac),
         brings: holder.id,
-        release: state === "waiting" && wait?.for === "close-out" && holder.author === "crewmate",
+        release:
+          state === "away" ||
+          (state === "waiting" && wait?.for === "close-out" && holder.author === "crewmate"),
       },
     });
   };
@@ -179,7 +200,7 @@ export function cardSearchRows(
   group(onStack, (card) => (card.id !== shown && unread.has(card.id) ? "new" : "shown"));
   group(aside, () => "aside");
   group(other, () => "held");
-  group(waiting, () => "waiting");
+  group(waiting, (card) => (facts(card).away === true ? "away" : "waiting"));
   // A stable sort keeps the untyped order among cards holding as many words.
   return listed.sort((a, b) => b.holds - a.holds).map(({ row }) => row);
 }

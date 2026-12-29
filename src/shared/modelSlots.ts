@@ -77,9 +77,29 @@ const slotMembershipSchema = z
 
 export const reasoningChoiceSchema = z.enum(["low", "medium", "high", "xhigh", "max"]);
 export type ReasoningChoice = z.infer<typeof reasoningChoiceSchema>;
+/**
+ * A reasoning choice a person may name, Persistent included. Persistent is
+ * never a saved level: it is saved as Max plus a separate Persistent mark,
+ * so a version that knows no Persistent reads Max (docs/model-lists.md,
+ * "Persistent"). Only inputs speak this set.
+ */
+export const reasoningPickSchema = z.enum([...reasoningChoiceSchema.options, "persistent"]);
+export type ReasoningPick = z.infer<typeof reasoningPickSchema>;
+/** The saved level and mark a pick stands for. */
+export function savedPick(pick: ReasoningPick): { level: ReasoningChoice; persistent: boolean } {
+  return pick === "persistent"
+    ? { level: "max", persistent: true }
+    : { level: pick, persistent: false };
+}
 export const reasoningCapabilitiesSchema = z.object({
   levels: z.array(reasoningChoiceSchema),
   fixed: z.enum(["off", "default"]).optional(),
+  /**
+   * The account's own model list names OpenAI's Persistent level for this
+   * model (`supported_reasoning_levels`), read within the last day on some
+   * account; absent offers none.
+   */
+  persistent: z.literal(true).optional(),
 });
 export type ReasoningCapabilities = z.infer<typeof reasoningCapabilitiesSchema>;
 const reasoningOverridesSchema = z.record(
@@ -97,6 +117,12 @@ export const modelSlotsStateSchema = z.object({
   reasoning: reasoningOverridesSchema.optional(),
   /** Per offering, shared by every account; absent means Standard. */
   speed: z.record(z.string(), crewSpeedSchema).optional(),
+  /**
+   * offering → the levels whose reasoning choice is Persistent. Each such
+   * level's `reasoning` choice is Max, so a version that knows no Persistent
+   * reads Max and drops this mark when it next saves.
+   */
+  persistent: z.record(z.string(), z.array(slotSchema)).optional(),
   /**
    * offering → when it arrived as announced news (epoch ms), for the board's
    * "new" mark. Saved, so a later catalog read or a restart keeps the mark
@@ -455,6 +481,8 @@ export const slotModelViewSchema = z.object({
       slotSchema,
       z.object({
         chosen: reasoningChoiceSchema.optional(),
+        /** The choice is Persistent; `chosen` is then Max, which a view that knows no Persistent shows. */
+        persistent: z.literal(true).optional(),
         effective: reasoningSchema.optional(),
       }),
     )

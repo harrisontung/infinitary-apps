@@ -20,7 +20,7 @@ import {
   CODEX_PROVIDER_ID,
   GROK_PROVIDER_ID,
 } from "../../src/shared/providers";
-import { seedGrokSubscription } from "../helpers/liveVoiceHome";
+import { cardInFront, seedGrokSubscription } from "../helpers/liveVoiceHome";
 import { seedOpenAiConnection } from "../helpers/openAiConnection";
 import { scratchDir } from "../helpers/scratchDirs";
 import { seedAccountAuth, seedAccountRegistry, seedAccountStore } from "./accountFixtures";
@@ -57,6 +57,7 @@ import {
   pressKey,
   pressWindowKey,
   runFromSearch,
+  showKeyless,
   typeInto,
 } from "./windowKeys";
 
@@ -163,8 +164,8 @@ test("a Grok subscription's Grok Voice is picked by keyboard after its test call
     expect(standIn?.urls).toEqual([]);
   });
 
-  // Settings keeps the Models heading's state only while it stays open, so ⌥⌘C is pressed there.
-  await test.step("with the Models heading closed in Settings, ⌥⌘C opens it on the first voice to pick", async () => {
+  // Live voice is a section beside Models (INF-17677, candidate 23), so a closed Models hides none of it.
+  await test.step("with the Models heading closed in Settings, ⌥⌘C still lands on the first voice to pick", async () => {
     const heading = page.locator('button[aria-controls="fm-subs-models-panel"]');
     await expect(heading).toHaveAttribute("aria-expanded", "true");
     await focusOn(heading);
@@ -173,7 +174,7 @@ test("a Grok subscription's Grok Voice is picked by keyboard after its test call
     await pressWindowKey(app.app, "C", ["meta", "alt"]);
     const choose = page.locator("[data-live-voice-land]");
     await expect(choose).toBeFocused();
-    await expect(heading).toHaveAttribute("aria-expanded", "true");
+    await expect(heading).toHaveAttribute("aria-expanded", "false");
     await expect(choose).toHaveAccessibleName(
       m.settingsLiveVoiceLine({ model: GROK_VOICE_NAME, provider: "Grok" }),
     );
@@ -387,8 +388,17 @@ test("Live voice lists every provider with no voice to pick, and a sign-in turne
   });
 });
 
+/** What the provider first wrote for the request, and the words added after its pause. */
+const MISHEARD = "Show me the necks";
+const ADDED = "important card";
+const OPENING = "All calm here. Three";
+const SMALL_TALK = "And how are you today?";
+const LONG_REPLY =
+  "All calm here. Three tasks are running, two are done since breakfast, and nothing waits on you but the release card.";
 const HEARD = "What is left for today?";
 const SAID = "Two cards wait for you.";
+/** A second response in the same reply, which the provider writes with no space before it. */
+const SAID_NEXT = "Both are in the release plan.";
 const TYPED = "Typed on the call";
 const FIRST = "Pick the launch day";
 const SECOND = "Name the release";
@@ -487,19 +497,26 @@ test("a whole call by keys: its words, mute, the card in front, the top bar and 
     await expect(row).toHaveAttribute("data-call-row", "live");
     await expect(row.locator("[data-call-timer]")).toHaveText(/^\d+:\d\d$/);
     await expect(promptInput(page)).toBeFocused();
-    await expect.poll(() => voice.instructions()).toContain(FIRST);
+    await expect.poll(() => voice.instructions()).toContain(cardInFront(FIRST));
     await expect.poll(sending).toBe(true);
     await runFromSearch(app, page, "cards.next");
     await expect(shownCard(page, SECOND)).toBeVisible();
-    await expect.poll(() => voice.instructions()).toContain(SECOND);
-    expect(voice.instructions()).not.toContain(FIRST);
+    await expect.poll(() => voice.instructions()).toContain(cardInFront(SECOND));
+    expect(voice.instructions()).not.toContain(cardInFront(FIRST));
   });
 
-  await test.step("words show as heard and said, and the spoken request takes their place with its mark", async () => {
+  await test.step("words show as heard and said, a second response spaced from the first, and the spoken request takes their place with its mark", async () => {
     voice.hears(HEARD);
     await expect(bubbleWords(yourBubble(page))).toHaveText(HEARD);
-    voice.say(SAID);
-    await expect(bubbleWords(mateBubble(page))).toHaveText(SAID);
+    voice.say(SAID, 1);
+    voice.say(SAID_NEXT);
+    await expect(bubbleWords(mateBubble(page))).toContainText(SAID_NEXT);
+    await expect(bubbleWords(mateBubble(page))).not.toHaveClass(/arriving/);
+    await regionShot(
+      page.locator("[data-last-turn]"),
+      test.info().outputPath("evidence/call-two-responses.png"),
+    );
+    await expect(bubbleWords(mateBubble(page))).toHaveText(`${SAID} ${SAID_NEXT}`);
     await picture("call-words.png");
 
     voice.hears(`${CALL_REQUEST}, please.`);
@@ -517,7 +534,7 @@ test("a whole call by keys: its words, mute, the card in front, the top bar and 
     // A new card waits behind the shown one, and the voice knows it only once it is in front.
     await runFromSearch(app, page, "cards.next");
     await expect(shownCard(page, CALL_ANSWER_TITLE)).toBeVisible();
-    await expect.poll(() => voice.instructions()).toContain(CALL_ANSWER_TITLE);
+    await expect.poll(() => voice.instructions()).toContain(cardInFront(CALL_ANSWER_TITLE));
     await expect(row.locator("[data-call-wave]")).toHaveAttribute("data-call-wave", "talking");
     await typeInto(promptInput(page), TYPED);
     await pressKey(promptInput(page), "Enter");
@@ -597,6 +614,24 @@ test("a whole call by keys: its words, mute, the card in front, the top bar and 
     await expect(page.locator("[data-call-notice]")).toHaveCount(0);
   });
 
+  // The captain's ask of the dropped call's line: "this banner should have a dismiss button, right?"
+  await test.step("Dismiss takes a dropped call's line down, calls nobody and leaves the keyboard in the box", async () => {
+    await focusOn(call);
+    await pressKey(call, "Enter");
+    await expect(row).toHaveAttribute("data-call-row", "live");
+    voice.hangUp();
+    const notice = page.locator('[data-call-notice="dropped"]');
+    await expect(notice).toContainText(m.shellCallDropped());
+    await expect.poll(() => microphones(page)).toEqual(["ended", "ended", "ended"]);
+    const dismiss = notice.getByRole("button", { name: m.shellCallDismiss() });
+    await focusOn(dismiss);
+    await pressKey(dismiss, "Enter");
+    await expect(notice).toHaveCount(0);
+    await expect(row).toHaveCount(0);
+    await expect(promptInput(page)).toBeFocused();
+    expect(await microphones(page)).toEqual(["ended", "ended", "ended"]);
+  });
+
   await test.step("the conversation keeps the mark on what was spoken", async () => {
     await runFromSearch(app, page, "firstmate.reply");
     await expect(conversation(page).getByRole("img", { name: m.uiCallSpoken() })).toHaveCount(1);
@@ -657,8 +692,15 @@ const spokenRows = (userDataDir: string) =>
  * first part is taken back and the whole request replaces it, so the strip
  * and the conversation show the whole request alone, no turn runs to undo
  * the first part, and the voice is handed one result to say.
+ *
+ * INF-15922's approved plan, "one bubble and one line per exchange": the
+ * bubble opens with the spoken mark, fills as the words are written out,
+ * keeps the words added after the first part, dim, and settles to the whole
+ * request, one element and one row throughout. The voice's own words show as
+ * they are heard and stop where the captain cuts in, on the strip and in the
+ * conversation.
  */
-test("words that finish a spoken request replace its message, and the voice says one result", async () => {
+test("a call's turn is one round from its first sound to its answer, a request finished after a pause included", async () => {
   standIn = new VoiceStandIn();
   const voice = standIn;
   const url = await voice.start();
@@ -689,11 +731,44 @@ test("words that finish a spoken request replace its message, and the voice says
   await pressKey(call, "Enter");
   await expect(row).toHaveAttribute("data-call-row", "live");
 
+  /** Every round the strip has drawn since the call came on, by its key, however briefly. */
+  await page.evaluate(() => {
+    const drawn = new Set<string>();
+    (window as { drawnRounds?: Set<string> }).drawnRounds = drawn;
+    const read = () => {
+      for (const round of document.querySelectorAll("[data-last-turn] [data-round]"))
+        drawn.add(round.getAttribute("data-round") ?? "");
+    };
+    new MutationObserver(read).observe(document.body, { subtree: true, childList: true });
+    read();
+  });
+  const drawnRounds = () =>
+    page.evaluate(() => (window as { drawnRounds?: Set<string> }).drawnRounds?.size);
+  const dim = yourBubble(page).locator("[data-dim]");
+
+  await test.step("the bubble opens with the spoken mark alone, and fills as the words are written out", async () => {
+    voice.takesTurn("turn-1");
+    await expect(yourBubble(page).getByRole("img", { name: m.uiCallSpoken() })).toBeVisible();
+    await expect(bubbleWords(yourBubble(page))).toHaveCount(0);
+    await yourBubble(page).evaluate((bubble) => bubble.setAttribute("data-first-bubble", ""));
+    voice.writes(MISHEARD, "turn-1");
+    await expect(dim).toHaveText(MISHEARD);
+    voice.hears(CALL_FIRST_PART, "turn-1");
+    await expect(dim).toHaveText(CALL_FIRST_PART);
+  });
+
   const first = voice.askForWork(CALL_FIRST_PART);
+  await expect(dim).toHaveCount(0);
   await expect(bubbleWords(yourBubble(page))).toHaveText(CALL_FIRST_PART);
+  await expect(mateBubble(page)).toHaveAttribute("data-state", "working");
   await expect.poll(() => mockProvider?.heldThreadAnswers(), { timeout: 45_000 }).toBe(1);
+  voice.hears(ADDED, "turn-2");
+  await expect(dim).toHaveText(` ${ADDED}`);
+  await expect(bubbleWords(yourBubble(page))).toHaveText(`${CALL_FIRST_PART} ${ADDED}`);
+  await yourBubble(page).screenshot({ path: test.info().outputPath("call-turn-added.png") });
   const whole = voice.askForWork(CALL_WHOLE, true);
   await expect(bubbleWords(yourBubble(page))).toHaveText(CALL_WHOLE);
+  await expect(dim).toHaveCount(0);
   mockProvider?.releaseThreadAnswer();
 
   await test.step("the voice is handed one result to say, which also covers the first part", async () => {
@@ -715,18 +790,40 @@ test("words that finish a spoken request replace its message, and the voice says
     await expect(bubbleWords(mateBubble(page))).toHaveText(CALL_WHOLE_REPLY);
     await expect(bubbleWords(yourBubble(page))).toHaveText(CALL_WHOLE);
     await expect(olderRound(page)).toHaveCount(0);
+    await expect(yourBubble(page)).toHaveAttribute("data-first-bubble", "");
+    expect(await drawnRounds(), "one round, whatever was recorded").toBe(1);
     // The turn that read both parts asked for any undo as it ended, before its line showed.
     expect(await undoWakes(userDataDir)).toBe(0);
   });
 
-  await test.step("the conversation draws the whole request alone, with no Edited mark", async () => {
+  let cutAt = "";
+  await test.step("the voice's words show as they are heard, and stop at the last one heard when cut", async () => {
+    // A provider says the captain began to speak before it writes their words; that ends the reply
+    // still sounding, which the next one would otherwise go on.
+    voice.talkOver();
+    voice.hears(SMALL_TALK, "turn-3");
+    await expect(bubbleWords(yourBubble(page))).toHaveText(SMALL_TALK);
+    voice.say(LONG_REPLY, 8);
+    const said = async () => (await bubbleWords(mateBubble(page)).textContent()) ?? "";
+    await expect(bubbleWords(mateBubble(page))).toContainText(OPENING);
+    expect(LONG_REPLY.startsWith(await said())).toBe(true);
+    expect((await said()).length, "not the whole reply at once").toBeLessThan(LONG_REPLY.length);
+    voice.talkOver();
+    await expect(bubbleWords(mateBubble(page))).not.toHaveClass(/arriving/);
+    cutAt = await said();
+    expect(cutAt.length).toBeLessThan(LONG_REPLY.length);
+    await regionShot(page.locator("[data-last-turn]"), test.info().outputPath("call-turn-cut.png"));
+  });
+
+  await test.step("the conversation draws each turn once, the whole request alone, with no Edited mark", async () => {
     await runFromSearch(app, page, "firstmate.reply");
     await expect(conversation(page)).toBeVisible();
-    await expect(conversationYou(page)).toHaveText([CALL_WHOLE]);
-    await expect(conversationReplies(page)).toHaveText([CALL_WHOLE_REPLY]);
+    await expect(page.locator("[data-last-turn]")).toHaveCount(0);
+    await expect(conversationYou(page)).toHaveText([CALL_WHOLE, SMALL_TALK]);
+    await expect(conversationReplies(page)).toHaveText([CALL_WHOLE_REPLY, cutAt]);
     await expect(conversation(page).locator("[data-conversation-reverted]")).toHaveCount(0);
     await expect(conversation(page).locator("[data-conversation-edited]")).toHaveCount(0);
-    await expect(conversation(page).getByRole("img", { name: m.uiCallSpoken() })).toHaveCount(1);
+    await expect(conversation(page).getByRole("img", { name: m.uiCallSpoken() })).toHaveCount(2);
   });
 });
 
@@ -854,12 +951,12 @@ for (const version of ["0.1.30", "0.1.31-alpha.4"])
 
     await test.step("Settings: Keyboard and Intelligence", async () => {
       await runFromSearch(app, page, "settings.keyboard");
-      await expect(page.locator('[data-keyboard-command="firstmate.reply"]')).toBeVisible();
-      await expect(page.locator('[data-keyboard-command="call.toggle"]')).toHaveCount(1);
+      await showKeyless(page, "firstmate.reply");
+      await showKeyless(page, "call.toggle");
       const tab = page.locator('[role="tab"][id$="-tab-subscriptions"]');
       await focusOn(tab);
       await pressKey(tab, "Enter");
-      await expect(page.locator("[data-decision-row]").first()).toBeVisible();
+      await expect(page.locator('[data-decision-choice="auto"]')).toBeVisible();
       await expect(liveVoice).toHaveCount(1);
       await page.screenshot({ path: test.info().outputPath("intelligence.png") });
     });

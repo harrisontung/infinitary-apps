@@ -116,12 +116,9 @@ export function PhoneApprovals({ paired, name }: { paired: string; name: string 
   );
   if (!view || !approval) return null;
   const checked = approval.state !== "off";
-  // Setting up and stopping approvals each save under this computer's own
-  // confirmation, so the switch is off where it cannot confirm the person.
   const confirms = (view.allows ?? "here") === "here";
-  // While it cannot, a window on a computer that controls it sets one up with
-  // that computer's own confirmation; stopping stays the first mate's computer's.
-  const setUp = there !== null && !confirms && view.setUpHere === true && approval.state !== "on";
+  const setUp = there !== null && view.setUpHere === true && approval.state !== "on";
+  const stop = there !== null && view.signedRemovalsHere && approval.state === "on";
   const line =
     approval.state === "waiting"
       ? approval.needs === "windows-hello"
@@ -145,8 +142,8 @@ export function PhoneApprovals({ paired, name }: { paired: string; name: string 
         checked={checked}
         label={SECRET_DEVICE_WORDS.approves}
         aria-label={`${name} ${SECRET_DEVICE_WORDS.approves.toLowerCase()}`}
-        off={!setUp && (there !== null || !confirms)}
-        {...(setUp
+        off={!setUp && !stop && (there !== null || !confirms)}
+        {...(setUp || stop
           ? {}
           : there !== null
             ? { note: m.settingsSecretsOnlyThere({ mac: there }) }

@@ -4,6 +4,7 @@ import { TASK_CARD_VIA } from "@shared/provenance";
 import { assignedToFirstmate } from "@shared/routingPolicy";
 import type { BacklogStart } from "@shared/taskQueue";
 import type { TaskRecord } from "../storage/taskRecords";
+import { liveGate } from "../tasks/taskHolds";
 import { isBuildRowShape } from "./buildRows";
 import type { CrewCore } from "./crewCore";
 import { handToFirstmate } from "./firstmateHandoff";
@@ -80,10 +81,9 @@ export class RequestedStarts {
   ): Promise<string> {
     const audience = options.audience;
     let { from, panel } = options;
+    const refused = this.core.hostOps.startRefusal(record, audience, handle);
+    if (refused) return refused;
     if (record.status === "active" && record.backlogSince != null) {
-      const waits =
-        audience === "captain" ? undefined : this.core.hostOps.backlogStartRefusal(record, handle);
-      if (waits) return waits;
       return this.core.hostOps.startFromBacklog(
         record,
         audience === "captain" ? "captain" : "firstmate",
@@ -93,8 +93,8 @@ export class RequestedStarts {
         audience === "captain" ? undefined : options.basis,
       );
     }
-    const refused = this.core.hostOps.startRefusal(record, audience, handle);
-    if (refused) return refused;
+    if (this.core.hostOps.startsUnsaved(record))
+      return this.core.hostOps.startUnsaved(record, handle);
     // A task assigned to the first mate is handed to it at once: its Start
     // asks the first mate to do the work itself, so no directions turn waits
     // in between and no crewmate begins.
@@ -126,7 +126,7 @@ export class RequestedStarts {
     // shared board's copy of that attempt.
     if (!this.core.options.tasks.starts.startAttemptOf(record.id))
       this.core.options.tasks.starts.beginStartAttempt(record.id);
-    if (record.gate)
+    if (liveGate(record))
       this.core.options.tasks.placement.setGate(
         record.id,
         null,

@@ -122,7 +122,10 @@ it("reports work locations on the same real filesystem once, in bytes", async ()
     .update(`${metadata.dev}:${metadata.ino}:${metadata.birthtimeNs}`)
     .digest("hex");
   const before = await statfs(root, { bigint: true });
-  const actual = await new DiskVolumeReader(await realMounts([root, work])).read([
+  const discovery = await realMounts([root, work]);
+  // The panel needs the probe’s label to survive grouping, even when scratch lives off startup.
+  const diskName = (await discovery([root]))?.get(root)?.diskName;
+  const actual = await new DiskVolumeReader(discovery).read([
     { path: root, location: { kind: "app-data" } },
     { path: work, location: { kind: "work-area" } },
     { path: root, location: { kind: "app-data" } },
@@ -133,6 +136,7 @@ it("reports work locations on the same real filesystem once, in bytes", async ()
     volumes: [
       {
         device: (await stat(work, { bigint: true })).dev,
+        diskName,
         location: { kind: "app-data" },
         mountIdentity: expect.any(String),
         volumeIdentity: identity,
@@ -178,9 +182,9 @@ it("delivers a real mount reading from the reader's own worker when its first an
     unsubscribe("worker_threads", started);
     const [worker] = workers;
     if (!worker || workers.length !== 1) throw new Error("The reader did not start one worker");
-    const exited = once(worker, "exit");
+    const answered = once(worker, "message");
     const first = await round;
-    await exited;
+    await answered;
     // A quiet runner answers within the first round; a busy one leaves it for the next.
     const delivered = first.incomplete ? await reader.read(roots) : first;
     expect(delivered).toMatchObject({
@@ -190,6 +194,9 @@ it("delivers a real mount reading from the reader's own worker when its first an
   } finally {
     unsubscribe("worker_threads", started);
     vi.useRealTimers();
+    // Every reader in the process shares the discovery thread and keeps it once it answered
+    // (issue #789), so a later case could not watch its own thread start.
+    await workers[0]?.terminate();
   }
 });
 
@@ -238,9 +245,11 @@ it("reads known volumes again on one thread every reader shares, starting none",
   }
 });
 
-const threadReads: [string, (reader: DiskVolumeReader, entry: DiskPath) => Promise<unknown>][] = [
-  ["a round's discovery probe", (reader, entry) => reader.read([entry])],
-  ["a fresh read's own thread", (reader, entry) => reader.readFresh(entry)],
+type ThreadRead = (reader: DiskVolumeReader, entry: DiskPath) => Promise<unknown>;
+/** The last value is whether the thread stays for the next read (issue #789) or ends with this one. */
+const threadReads: [string, ThreadRead, boolean][] = [
+  ["a round's discovery probe", (reader, entry) => reader.read([entry]), true],
+  ["a fresh read's own thread", (reader, entry) => reader.readFresh(entry), false],
 ];
 
 // INF-16354: the reader's one-read thread and its discovery probe each called unref() before
@@ -250,7 +259,7 @@ const threadReads: [string, (reader: DiskVolumeReader, entry: DiskPath) => Promi
 // they wait, and their threads hold nothing. Node lists a worker's hold among the process's
 // active resources as one more "MessagePort"; it is read as the thread starts, while its read is
 // still unanswered.
-it.each(threadReads)("keeps no process alive on %s while it reads", async (_, read) => {
+it.each(threadReads)("keeps no process alive on %s while it reads", async (_, read, kept) => {
   const entry = {
     path: scratchDir("infinitary-disk-no-hold-"),
     location: { kind: "app-data" as const },
@@ -272,7 +281,9 @@ it.each(threadReads)("keeps no process alive on %s while it reads", async (_, re
   if (!worker || workers.length !== 1) throw new Error("The reader did not start one thread");
   const exited = once(worker, "exit");
   expect(held, "ports its thread holds open").toBe(0);
-  await Promise.all([reading, exited]);
+  await reading;
+  if (kept) await worker.terminate();
+  await exited;
 });
 
 it("delivers a steady-low warning after the only work root disappears", async () => {

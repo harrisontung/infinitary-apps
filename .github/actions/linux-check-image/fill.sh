@@ -17,8 +17,8 @@
 #
 # The system's package set mirrors what scripts/check-linux-package.sh
 # installs: the package itself with its recommended packages, each secret
-# store case's store alone, sudo, and, for the AppImage, the desktop libraries
-# and the screen tools. A change to either list is a change to the other.
+# store case's store alone, the release's own sudo, and, for the AppImage,
+# the desktop libraries and the screen tools. A change to either list is a change to the other.
 set -euo pipefail
 
 system="${1:?usage: fill.sh <system> <image> <packages dir> <out file>}"
@@ -45,7 +45,12 @@ if [[ -f /etc/apt/apt-mirrors.txt ]]; then
   mirrors="$(echo "$mirrors" | xargs)"
 fi
 
-docker run -d --name "$box" --network host -e "UBUNTU_MIRRORS=$mirrors" \
+# pacman downloads as its own user inside a Landlock sandbox, which a process
+# may enter only with no_new_privs or CAP_SYS_ADMIN. Arch's official image
+# turns that part off (DisableSandboxFilesystem); menci/archlinuxarm leaves it
+# on, so in a container with neither every download fails with "the Landlock
+# ruleset could not be applied: Operation not permitted".
+docker run -d --name "$box" --network host --security-opt no-new-privileges -e "UBUNTU_MIRRORS=$mirrors" \
   -v "$tooling/scripts:/fill/scripts:ro" -v "$packages:$packages:ro" \
   "$image" sleep infinity >/dev/null
 
@@ -82,7 +87,10 @@ case "$system" in
       fetch() { /fill/scripts/apt-next-mirror.sh \$folder \"\$@\"; }
       fetch update -qq --error-on=any
       fetch install -y --download-only '$deb'
-      fetch install -y --download-only --no-install-recommends sudo
+      # Ubuntu 24.04's sudo is the classic one; every later release's is sudo-rs.
+      sudo=sudo-rs
+      grep -qx 'VERSION_ID=\"24.04\"' /etc/os-release && sudo=sudo
+      fetch install -y --download-only --no-install-recommends \$sudo
       # Each secret store case's store, where this release packages it.
       for store in gnome-keyring kwallet6 libkf5wallet-bin keepassxc-full keepassxc keepassxc-minimal; do
         if apt-cache show --no-all-versions \$store >/dev/null 2>&1; then

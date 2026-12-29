@@ -220,14 +220,14 @@ private fun HomeUpdateNames(label: String, tasks: List<String>, jobsBy: List<Pho
             ) {
                 if (tasks.isNotEmpty()) {
                     StopsSection(PhoneMessages.`settingsHomeUpdateStopsTasksLabel`()) {
-                        tasks.forEach { Text(it, style = PhoneFonts.callout, color = palette.secondary) }
+                        tasks.forEach { Text(it, style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.secondary) }
                     }
                 }
                 if (jobsBy.isNotEmpty()) {
                     StopsSection(PhoneMessages.`settingsHomeUpdateStopsJobsLabel`()) {
                         jobsBy.forEach { owner ->
                             Row(horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space3)) {
-                                Text(owner.task, style = PhoneFonts.callout, color = palette.secondary, modifier = Modifier.weight(1f))
+                                Text(owner.task, style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.secondary, modifier = Modifier.weight(1f))
                                 Text(PhoneMessages.`settingsHomeUpdateStopsJobCount`(`count` = owner.jobs), style = PhoneFonts.micro, color = palette.warning)
                             }
                         }

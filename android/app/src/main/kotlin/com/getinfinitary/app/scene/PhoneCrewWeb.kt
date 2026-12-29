@@ -95,7 +95,8 @@ object PhoneCrewWeb {
     /**
      * Every member's place on the halo's plane. Each project takes an arc of the ring by its share of the members, a small
      * gap between arcs; half of its members gather in knots, the rest scatter along the arc. The halo opens from
-     * `smallShare` of its radius at the threshold to its whole radius by `fullCrew`.
+     * `smallShare` of its radius at the threshold to its whole radius by `fullCrew`, and no light comes nearer the first
+     * mate on screen than `clearPx`.
      */
     fun places(members: List<Member>): LinkedHashMap<String, Place> {
         val t = tuning; val w = t.web
@@ -107,6 +108,7 @@ object PhoneCrewWeb {
         val grow = w.smallShare + (1 - w.smallShare) * clamp01((n - t.threshold).toDouble() / max(1, w.fullCrew - t.threshold))
         val span = TAU - projects.size * gap
         val ring = w.ringPx * grow
+        val tilt = w.tiltDeg * (PI / 180)
         var start = w.startRad
         class Seeded(val key: String, val seed: Long)
         for (project in projects) {
@@ -128,8 +130,12 @@ object PhoneCrewWeb {
                     spread = w.knotSpread; depth = w.knotDepth
                 }
                 val angle = start + clamp01(along) * arc
-                val r = max(w.innerPx, min(w.outerPx, ring + gauss(m.seed, 13) * w.spreadPx * grow * spread))
-                places[m.key] = Place(r * StrictMath.cos(angle), r * StrictMath.sin(angle), gauss(m.seed, 14) * w.depthPx * depth)
+                val h = gauss(m.seed, 14) * w.depthPx * depth
+                // On the tilted plane a light at r and h is never nearer the first mate on screen than
+                // r·cos(tilt) − |h|·sin(tilt), and a warp only opens the tilt; so this radius keeps it `clearPx` out.
+                val inner = (w.clearPx + abs(h) * StrictMath.sin(tilt)) / StrictMath.cos(tilt)
+                val r = max(inner, min(w.outerPx, ring + gauss(m.seed, 13) * w.spreadPx * grow * spread))
+                places[m.key] = Place(r * StrictMath.cos(angle), r * StrictMath.sin(angle), h)
             }
             start += arc + gap
         }

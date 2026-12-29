@@ -210,6 +210,20 @@ describe("Secrets from a window on another computer", () => {
     expect(f.elsewhere).toEqual([]);
   });
 
+  // docs/secrets.md, "Asking in place": each window asks its own question, and
+  // only that window spends its passes, even when both ask about one secret.
+  it("keeps the first mate's own question answerable after another window asked and kept the same secret", async () => {
+    const f = fixture();
+    await f.settings.put(INPUT);
+    const home = (await f.settings.action({ kind: "forget", ref: INPUT.ref })).question;
+    const air = (await fromAir(() => f.settings.action({ kind: "forget", ref: INPUT.ref })))
+      .question;
+    await fromAir(() => f.answer(SECRET_QUESTION_WORDS.keepSecret, air));
+    const forgotten = await f.answer(SECRET_QUESTION_WORDS.forget, home);
+    expect(forgotten.entries).toEqual([]);
+    expect(forgotten.message).toBe(SECRET_QUESTION_WORDS.forgotten);
+  });
+
   it("cancels a waiting use and deletes history from another window, naming each in the feed", async () => {
     const f = fixture();
     await f.settings.put(INPUT);

@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { requestMark } from "../.github/actions/replace-older-request/request-mark.mjs";
 import { AFFECTED_REQUEST_TITLE } from "../scripts/phone-last-pass";
 import {
   type Check,
+  type GuardEnv,
+  guardRequest,
   type RequestRun,
   type RunJob,
   refusalLines,
@@ -12,11 +15,31 @@ import { jobStarts, loadYamlFile, workflowValue } from "./helpers/releaseWorkflo
 // Fix 4 of the Dec 22 daily velocity review, the captain's pick "Repo rule: phone requests refuse a repeat whole
 // request after a failure": a tmp/ branch's phone or Android request of no named parts is refused while the branch's
 // newest such request failed in a check job (docs/testing.md, "A retry after a failed phone request").
+// Fix 3 of the Dec 23 daily velocity review, the captain's pick "Repo rule: refuse a same-head whole phone request on
+// any branch": on every branch but main, a whole request is refused when the branch's earlier request of the same
+// inputs at the same version passed or failed in a check job.
 
-type Step = { id?: string; if?: string; env?: Record<string, string>; run?: string };
+type Step = {
+  id?: string;
+  if?: string;
+  env?: Record<string, string>;
+  run?: string;
+};
 type Workflow = {
   "run-name": string;
-  jobs: Record<string, { steps: Step[]; permissions?: Record<string, string> }>;
+  jobs: Record<
+    string,
+    {
+      steps: Step[];
+      permissions?: Record<string, string>;
+      if?: string;
+      name?: string;
+    }
+  > & {
+    "replace-older-request": {
+      steps: (Step & { uses?: string; with?: Record<string, string> })[];
+    };
+  };
 };
 const workflows = {
   phone: loadYamlFile(".github/workflows/phone.yml") as Workflow,
@@ -41,7 +64,10 @@ const run = (
   conclusion,
 });
 const jobsOf = (table: Record<number, RunJob[]>) => async (id: number) => table[id] ?? [];
-const job = (name: string, conclusion: string): RunJob => ({ name, conclusion });
+const job = (name: string, conclusion: string): RunJob => ({
+  name,
+  conclusion,
+});
 
 describe("a tmp/ branch's repeat whole phone request", () => {
   // tmp/check-phone-full-screen-cards's phone runs on Dec 22: run 1668 (51000583458) failed in one iPhone job, and the
@@ -209,11 +235,270 @@ describe("a tmp/ branch's repeat whole Android request", () => {
   });
 });
 
+describe("a same-head repeat of a whole phone request on any branch", () => {
+  const BRANCH = "inf/app-change-cards-read-nearly-full-screen-on-the-a072";
+  // That task branch's phone requests as GitHub listed them on Dec 23: affected request 51214190918 failed at
+  // 850bddfd85 after 5.7 hours, and 51268465521 repeated it at the same version, holding phone Macs for another 2.6
+  // hours; 51268469547 named the failed part at that version beside it and passed.
+  const runs = [
+    run(51363873509, "431a3fb233c2e026a8c6f67251a727aa7cd5d88f", AFFECTED_REQUEST_TITLE, "failure"),
+    run(51324578039, "6d9d1798829731cbe84219cb277998b7ab2c2361", AFFECTED_REQUEST_TITLE, "failure"),
+    run(51298875071, "0c3ecaf6490fbf71e27e686cd9ca8cc026b2424b", AFFECTED_REQUEST_TITLE, "failure"),
+    run(
+      51296754633,
+      "1f2d5f8a90d00cb23a978128efd566b2819069f0",
+      AFFECTED_REQUEST_TITLE,
+      "cancelled",
+    ),
+    run(51268469547, "850bddfd85b0a7b31fe5aaccb08c45a019729be2", "phone", "success"),
+    run(51268465521, "850bddfd85b0a7b31fe5aaccb08c45a019729be2", AFFECTED_REQUEST_TITLE, "failure"),
+    run(51214190918, "850bddfd85b0a7b31fe5aaccb08c45a019729be2", AFFECTED_REQUEST_TITLE, "failure"),
+    run(
+      51210333082,
+      "8ea4834c646d38b673ca3f292685026bbb1b7c45",
+      AFFECTED_REQUEST_TITLE,
+      "cancelled",
+    ),
+    run(
+      51169742867,
+      "728deb266cd1f75b4c5b907e1b30d119ca23cf4d",
+      AFFECTED_REQUEST_TITLE,
+      "cancelled",
+    ),
+    run(
+      51155942898,
+      "da019aa5ccff78b9b270389564f703fe4eb29f18",
+      AFFECTED_REQUEST_TITLE,
+      "cancelled",
+    ),
+    run(51125764902, "375e8af54c1aac3e997e99127641ae15fda8cef4", AFFECTED_REQUEST_TITLE, "failure"),
+    run(
+      51105902828,
+      "396b8ced0bf1fa2c3a566d5123c5a638a4705d43",
+      AFFECTED_REQUEST_TITLE,
+      "cancelled",
+    ),
+  ];
+  // The inputs each run's replace-older-request job saved in its mark artifact, and the mark GitHub kept them under.
+  const affected = {
+    affected: true,
+    base: "origin/main",
+    starve: false,
+    waits: false,
+    tools: false,
+    perf: false,
+    recording: false,
+    guest_observer: false,
+    site_visit: false,
+  };
+  const joinRead = { ...affected, affected: false, parts: "join-read" };
+  const AFFECTED_MARK =
+    "phone-request-b6017e35e0b8b9cbe1aff21223d56a01b05005ac17474d74e705ab4a84ab5dd8";
+  const JOIN_READ_MARK =
+    "phone-request-0d116855731ef59224b3595a963d974d30f76c07436c9c4ea46d0df002fbf79d";
+  // GitHub's artifacts under each mark, by the run that uploaded them.
+  const marks: Record<string, number[]> = {
+    [AFFECTED_MARK]: [
+      51363873509, 51324578039, 51298875071, 51296754633, 51268465521, 51214190918, 51210333082,
+      51169742867, 51155942898, 51105902828,
+    ],
+    [JOIN_READ_MARK]: [51268469547],
+  };
+  const jobs: Record<number, RunJob[]> = {
+    51214190918: [
+      job("Manual request · Replace an older request of the same phone check", "success"),
+      job("Manual request · Check phone check request", "success"),
+      job("Manual request · Phone checks (job 4 of 14: iPad)", "cancelled"),
+      job("Manual request · Phone checks (job 6 of 14: iPhone)", "failure"),
+      job("Manual request · Phone checks (job 11 of 14: iPhone)", "cancelled"),
+    ],
+    51268465521: [
+      job("Manual request · Check phone check request", "success"),
+      job("Manual request · Phone checks (job 9 of 14: iPhone)", "success"),
+      job("Manual request · Phone checks (job 4 of 14: iPad)", "failure"),
+    ],
+  };
+
+  /** GitHub's answers to the guard's reads, each path it read recorded. */
+  const github = (listed: RequestRun[], byMark = marks, jobTable = jobs) => {
+    const paths: string[] = [];
+    const read = async <T>(path: string): Promise<T> => {
+      paths.push(path);
+      const url = new URL(path, "https://api.github.com");
+      if (url.pathname.endsWith("/runs")) return { workflow_runs: listed } as T;
+      if (url.pathname === "/actions/artifacts")
+        return {
+          artifacts: (byMark[url.searchParams.get("name") ?? ""] ?? []).map((id) => ({
+            workflow_run: { id },
+          })),
+        } as T;
+      const jobsOf = /^\/actions\/runs\/(\d+)\/jobs$/.exec(url.pathname);
+      if (jobsOf) return { jobs: jobTable[Number(jobsOf[1])] ?? [] } as T;
+      throw new Error(`no recorded answer for ${path}`);
+    };
+    return { read, paths };
+  };
+  const envOf = (
+    runId: number,
+    sha: string,
+    inputs: Record<string, unknown>,
+    branch = BRANCH,
+  ): GuardEnv => ({
+    BRANCH: branch,
+    GITHUB_REF: `refs/heads/${branch}`,
+    GITHUB_SHA: sha,
+    GITHUB_RUN_ID: String(runId),
+    SELECTION: JSON.stringify(inputs),
+    LEAVE_OUT: "task reason priority",
+  });
+
+  it("names a request by the mark its replace job uploaded, task and reason left out", () => {
+    const ref = `refs/heads/${BRANCH}`;
+    expect(requestMark("phone", ref, affected, "task reason")).toBe(AFFECTED_MARK);
+    expect(requestMark("phone", ref, joinRead, "task reason")).toBe(JOIN_READ_MARK);
+    expect(
+      requestMark("phone", ref, { ...affected, task: "INF-1", reason: "again" }, "task reason"),
+    ).toBe(AFFECTED_MARK);
+  });
+
+  it("refuses 51268465521 on a task branch, naming 51214190918's failed job and its rerun", async () => {
+    const { read } = github(runs);
+    const refusal = await guardRequest(
+      "phone",
+      envOf(51268465521, "850bddfd85b0a7b31fe5aaccb08c45a019729be2", affected),
+      read,
+    );
+    expect(refusal?.rule).toBe("same-head");
+    expect(refusal?.run.id).toBe(51214190918);
+    expect(refusal?.failed.map((one) => one.name)).toEqual([
+      "Manual request · Phone checks (job 6 of 14: iPhone)",
+    ]);
+    const lines = refusalLines("phone", refusal!, "infinitary-labs/infinitary-apps").join(" ");
+    expect(lines).toContain(
+      "run 51214190918 already checked 850bddfd85 with the same inputs and failed in: Manual request · Phone checks (job 6 of 14: iPhone).",
+    );
+    expect(lines).toContain(
+      "POST /repos/infinitary-labs/infinitary-apps/actions/runs/51214190918/rerun-failed-jobs",
+    );
+    expect(lines).toContain('{"parts":"<the failed part>","device":"<the device it failed on>"}');
+  });
+
+  it("lets the named-part request 51268469547 at the same version run", async () => {
+    const { read } = github(runs);
+    expect(
+      await guardRequest(
+        "phone",
+        envOf(51268469547, "850bddfd85b0a7b31fe5aaccb08c45a019729be2", joinRead),
+        read,
+      ),
+    ).toBeUndefined();
+  });
+
+  it("lets 51298875071 at a new version run on a task branch, after a failure, without reading marks", async () => {
+    const { read, paths } = github(runs);
+    expect(
+      await guardRequest(
+        "phone",
+        envOf(51298875071, "0c3ecaf6490fbf71e27e686cd9ca8cc026b2424b", affected),
+        read,
+      ),
+    ).toBeUndefined();
+    expect(paths.some((path) => path.startsWith("/actions/artifacts"))).toBe(false);
+  });
+
+  it("passes over a cancelled request at the same version", async () => {
+    // 51296754633 was cancelled at 1f2d5f8a90; a repeat there is the first decided request of that version.
+    const repeat = run(
+      51296800000,
+      "1f2d5f8a90d00cb23a978128efd566b2819069f0",
+      AFFECTED_REQUEST_TITLE,
+      null,
+    );
+    const { read } = github([repeat, ...runs], {
+      ...marks,
+      [AFFECTED_MARK]: [...marks[AFFECTED_MARK]!, repeat.id],
+    });
+    expect(
+      await guardRequest("phone", envOf(repeat.id, repeat.head_sha, affected), read),
+    ).toBeUndefined();
+  });
+
+  it("refuses a repeat of a request that passed at the same version, naming the pass as the proof", async () => {
+    // tmp/check-phone-draw-d608's affected request 1672 (51008148303) passed at 0d4829edd6.
+    const branch = "tmp/check-phone-draw-d608";
+    const passed = run(
+      51008148303,
+      "0d4829edd60cf170642f614d7d49ea962911da14",
+      AFFECTED_REQUEST_TITLE,
+      "success",
+    );
+    const repeat = run(51008200000, passed.head_sha, AFFECTED_REQUEST_TITLE, null);
+    const mark = requestMark("phone", `refs/heads/${branch}`, affected, "task reason");
+    const { read } = github([repeat, passed], {
+      [mark]: [passed.id, repeat.id],
+    });
+    const refusal = await guardRequest(
+      "phone",
+      envOf(repeat.id, repeat.head_sha, affected, branch),
+      read,
+    );
+    expect(refusal).toMatchObject({
+      rule: "same-head",
+      run: { id: passed.id },
+      failed: [],
+    });
+    expect(refusalLines("phone", refusal!, "infinitary-labs/infinitary-apps")[0]).toBe(
+      "This branch's whole phone request run 51008148303 already passed 0d4829edd6 with the same inputs, so it is this version's proof and nothing runs again.",
+    );
+  });
+
+  it("keeps the tmp/ rule on a tmp/ branch: a whole request at a new version after a failure is refused", async () => {
+    // tmp/check-phone-full-screen-cards: 1668 (51000583458) failed at 8a0b831252, and 1670 (51005194953) asked again at
+    // a repaired version.
+    const branch = "tmp/check-phone-full-screen-cards";
+    const failed = run(
+      51000583458,
+      "8a0b831252784ac5dc69a716976b952cded16444",
+      AFFECTED_REQUEST_TITLE,
+      "failure",
+    );
+    const next = run(
+      51005194953,
+      "aa81405f505e3e9001abd2cd8d3b62157e3da3cb",
+      AFFECTED_REQUEST_TITLE,
+      null,
+    );
+    const { read } = github(
+      [next, failed],
+      {},
+      {
+        [failed.id]: [job("Manual request · Phone checks (job 10 of 12: iPhone)", "failure")],
+      },
+    );
+    const refusal = await guardRequest(
+      "phone",
+      envOf(next.id, next.head_sha, affected, branch),
+      read,
+    );
+    expect(refusal).toMatchObject({
+      rule: "tmp-failure",
+      run: { id: failed.id },
+    });
+  });
+});
+
 describe("the titles and the guard step in phone.yml and android.yml", () => {
   const title = (check: Check, inputs: Record<string, unknown>) => {
     const defaults =
       check === "phone"
-        ? { parts: "", device: "", evidence_run: "", waits: false, tools: false, affected: false }
+        ? {
+            parts: "",
+            device: "",
+            evidence_run: "",
+            waits: false,
+            tools: false,
+            affected: false,
+          }
         : { parts: "", affected: false, journeys: true };
     return workflowValue(workflows[check]["run-name"], {
       github: { event_name: "workflow_dispatch" },
@@ -259,33 +544,18 @@ describe("the titles and the guard step in phone.yml and android.yml", () => {
       expect(title("android", inputs), JSON.stringify(inputs)).toBe("android");
   });
 
-  it("runs the guard only for a tmp/ branch's request of no named parts", () => {
+  it("runs the guard for a request of no named parts on every branch but main", () => {
     for (const check of ["phone", "android"] as const) {
-      expect(
-        runsGuard(check, "refs/heads/tmp/check-phone-full-screen-cards", {
-          affected: true,
-          parts: "",
-        }),
-        check,
-      ).toBe(true);
-      expect(
-        runsGuard(check, "refs/heads/tmp/check-phone-full-screen-cards", { parts: "" }),
-        check,
-      ).toBe(true);
-      expect(
-        runsGuard(check, "refs/heads/tmp/check-phone-full-screen-cards", {
-          affected: true,
-          parts: "cards",
-        }),
-        check,
-      ).toBe(false);
-      expect(
-        runsGuard(check, "refs/heads/inf/app-change-cards-read-nearly-full-screen-on-the-a072", {
-          affected: true,
-          parts: "",
-        }),
-        check,
-      ).toBe(false);
+      for (const ref of [
+        "refs/heads/tmp/check-phone-full-screen-cards",
+        "refs/heads/inf/app-change-cards-read-nearly-full-screen-on-the-a072",
+      ]) {
+        expect(runsGuard(check, ref, { affected: true, parts: "" }), `${check} ${ref}`).toBe(true);
+        expect(runsGuard(check, ref, { parts: "" }), `${check} ${ref}`).toBe(true);
+        expect(runsGuard(check, ref, { affected: true, parts: "cards" }), `${check} ${ref}`).toBe(
+          false,
+        );
+      }
       expect(runsGuard(check, "refs/heads/main", { parts: "" }), check).toBe(false);
       expect(guard(check).env).toMatchObject({ CHECK: check });
     }
@@ -294,6 +564,16 @@ describe("the titles and the guard step in phone.yml and android.yml", () => {
         runsGuard("phone", "refs/heads/tmp/a", { parts: "", ...inputs }),
         JSON.stringify(inputs),
       ).toBe(false);
+  });
+
+  it("names the request by the inputs the replace-older-request job marks it with", () => {
+    for (const check of ["phone", "android"] as const) {
+      const replace = workflows[check].jobs["replace-older-request"].steps.find(
+        (step) => step.uses === "./.github/actions/replace-older-request",
+      )!;
+      expect(guard(check).env?.SELECTION, check).toBe(replace.with?.selection);
+      expect(guard(check).env?.LEAVE_OUT ?? "", check).toBe(replace.with?.["leave-out"] ?? "");
+    }
   });
 
   it("guards before the chooser, with a token that may read the branch's runs", () => {

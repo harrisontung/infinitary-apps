@@ -25,8 +25,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -87,6 +89,7 @@ import com.getinfinitary.kit.PhoneRulePage
 import com.getinfinitary.kit.PhoneRunbooksPage
 import com.getinfinitary.kit.PhoneSettings
 import com.getinfinitary.kit.PhoneUsagePage
+import com.getinfinitary.kit.PhoneWords
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
@@ -194,7 +197,7 @@ private fun AccountRow(row: PhoneIntelligencePage.Row, modifier: Modifier) {
             }
             row.group?.caption?.let { Text(it, style = PhoneFonts.micro, color = palette.muted, modifier = Modifier.testTag("intelligence-caption-${row.id}")) }
             Column(Modifier.alpha(if (row.group?.dimmed == true) 0.62f else 1f), verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
-                Text(listOf(row.name, row.sub).filter { it.isNotEmpty() }.joinToString(" · "), style = PhoneFonts.mono,
+                Text(if (row.sub.isEmpty()) PhoneWords.apart(row.name) else PhoneWords.led(row.name, row.sub, " · "), style = PhoneFonts.mono,
                     color = palette.secondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 for (meter in row.meters) AllowanceMeter(meter)
             }
@@ -369,7 +372,7 @@ private fun RuleRow(rule: PhoneAutomationPage.Rule, enabled: Boolean, open: () -
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2), verticalAlignment = Alignment.CenterVertically) {
                 Dot(rule.tone)
-                Text(rule.title, style = PhoneFonts.body, color = palette.text, modifier = Modifier.weight(1f))
+                Text(rule.title, style = PhoneFonts.body.ownDirectionFromLeading(), color = palette.text, modifier = Modifier.weight(1f))
                 RowChevron()
             }
             // The two lines start under the name, past the dot.
@@ -462,10 +465,10 @@ private fun RunRow(run: PhoneRulePage.Run, ledTo: String, open: Boolean, toggle:
             Text(run.state, style = PhoneFonts.body, color = palette.text)
         }
         Text(run.line, style = PhoneFonts.mono, color = palette.secondary)
-        run.note?.let { Text(it, style = PhoneFonts.caption, color = palette.secondary) }
+        run.note?.let { Text(it, style = PhoneFonts.caption.ownDirectionFromLeading(), color = palette.secondary) }
         if (run.led.isNotEmpty()) {
             Text(ledTo, style = PhoneFonts.caption, color = palette.muted, modifier = Modifier.padding(top = 2.dp))
-            for (led in run.led) Text(led, style = PhoneFonts.caption, color = palette.text)
+            for (led in run.led) Text(led, style = PhoneFonts.caption.ownDirectionFromLeading(), color = palette.text)
         }
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = toggle).testTag("rule-run-prompt-${run.id}"),
@@ -495,7 +498,7 @@ internal fun RuleReviewPage(page: PhoneRulePage, review: PhoneRulePage.Review, s
     Column(verticalArrangement = Arrangement.spacedBy(PhoneTheme.space4)) {
         Column(verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
             PageName(review.title)
-            Text(page.title, style = PhoneFonts.callout, color = palette.secondary, modifier = Modifier.testTag("review-rule"))
+            Text(page.title, style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.secondary, modifier = Modifier.testTag("review-rule"))
         }
         Facts(review.facts, "review")
         Row(horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
@@ -552,7 +555,7 @@ internal fun UsagePage(page: PhoneUsagePage, settings: PhoneSettings) {
                             .testTag("usage-where-${place.id}"),
                         horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space3),
                     ) {
-                        Text(place.name, style = if (top) PhoneFonts.body else PhoneFonts.callout, color = if (top) palette.text else palette.secondary,
+                        Text(place.name, style = (if (top) PhoneFonts.body else PhoneFonts.callout).ownDirectionFromLeading(), color = if (top) palette.text else palette.secondary,
                             modifier = Modifier.weight(1f).padding(start = if (top) 0.dp else PhoneTheme.space4))
                         Text(place.value, style = PhoneFonts.mono, color = if (top) palette.text else palette.secondary)
                     }
@@ -663,7 +666,7 @@ internal fun ProjectsPage(page: PhoneProjectsPage, open: (String) -> Unit) {
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space3),
                     ) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(project.name, style = PhoneFonts.body, color = palette.text)
+                            Text(project.name, style = PhoneFonts.body.ownDirectionFromLeading(), color = palette.text)
                             if (project.line.isNotEmpty()) Text(project.line, style = PhoneFonts.caption, color = palette.secondary)
                         }
                         RowChevron()
@@ -730,6 +733,17 @@ internal fun ProjectPage(project: PhoneProjectsPage.Project, settings: PhoneSett
                 }
             }
         }
+        project.mergeNotes?.let { notes ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    Text(notes.title, style = PhoneFonts.headline, color = palette.text, modifier = Modifier.weight(1f, fill = false))
+                    InfoMark(notes.info, tag = "project-merge-notes-info")
+                }
+                SettingsSwitch(notes.on, enabled = changes, name = notes.title, tag = "project-merge-notes") { on ->
+                    if (on != notes.on) configure("mergeNotes" to JsonPrimitive(on))
+                }
+            }
+        }
         project.decisionCards?.let { cards ->
             Column(verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
                 ChoiceHeading(cards.title, cards.description)
@@ -791,7 +805,7 @@ private fun amountWords(usd: Double): String = if (usd == Math.rint(usd)) usd.to
 
 /**
  * Settings → Runbooks: the crew's guidance, built in, the person's own and each project's own, each with the computer's
- * own switch, and Apply beside a project runbook's waiting change.
+ * own switch, Apply beside a project runbook's waiting change, and Update, Turn back on and Remove on an added one.
  */
 @Composable
 internal fun RunbooksPage(page: PhoneRunbooksPage, settings: PhoneSettings, changes: Boolean) {
@@ -799,6 +813,7 @@ internal fun RunbooksPage(page: PhoneRunbooksPage, settings: PhoneSettings, chan
     val scope = rememberCoroutineScope()
     val changing by settings.changing.collectAsState()
     val problem by settings.problem.collectAsState()
+    var asking by remember { mutableStateOf<Pair<String, PhoneRunbooksPage.Press>?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(PhoneTheme.space4)) {
         NoteLine(page.lead)
         for (group in page.groups) {
@@ -811,6 +826,10 @@ internal fun RunbooksPage(page: PhoneRunbooksPage, settings: PhoneSettings, chan
                         apply = { commit ->
                             if (changes && book.id !in changing) scope.launch { settings.applyRunbook(book.id, commit) }
                         },
+                        press = { press ->
+                            if (press.ask != null) asking = book.id to press
+                            else if (changes && book.id !in changing) scope.launch { settings.pressAdded(book.id, press) }
+                        },
                     ) { on ->
                         if (changes && book.id !in changing && on != book.enabled) scope.launch { settings.setRunbook(book.id, on) }
                     }
@@ -820,11 +839,28 @@ internal fun RunbooksPage(page: PhoneRunbooksPage, settings: PhoneSettings, chan
         ProblemLine(problem)
         NoteLine(page.foot, tag = "runbooks-foot")
     }
+    asking?.let { (book, press) ->
+        val ask = press.ask ?: return@let
+        AlertDialog(
+            modifier = Modifier.semantics { testTagsAsResourceId = true },
+            onDismissRequest = { asking = null },
+            containerColor = palette.panel,
+            title = { Text(ask.question, style = PhoneFonts.headline, color = palette.text) },
+            dismissButton = { PhoneButton(ask.keep, tag = "runbook-remove-keep") { asking = null } },
+            confirmButton = {
+                PhoneButton(ask.confirm, danger = true, tag = "runbook-remove-confirm") {
+                    asking = null
+                    scope.launch { settings.pressAdded(book, press) }
+                }
+            },
+        )
+    }
 }
 
 @Composable
 private fun RunbookRow(
-    book: PhoneRunbooksPage.Book, enabled: Boolean, apply: (String) -> Unit, set: (Boolean) -> Unit,
+    book: PhoneRunbooksPage.Book, enabled: Boolean, apply: (String) -> Unit,
+    press: (PhoneRunbooksPage.Press) -> Unit, set: (Boolean) -> Unit,
 ) {
     val palette = LocalPalette.current
     Row(
@@ -832,13 +868,20 @@ private fun RunbookRow(
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space3),
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(book.name, style = PhoneFonts.body, color = palette.text)
-            if (book.description.isNotEmpty()) Text(book.description, style = PhoneFonts.caption, color = palette.secondary)
+            Text(book.name, style = PhoneFonts.body.ownDirectionFromLeading(), color = palette.text)
+            if (book.description.isNotEmpty()) Text(book.description, style = PhoneFonts.caption.ownDirectionFromLeading(), color = palette.secondary)
             book.from?.let { Text(it, style = PhoneFonts.caption, color = palette.secondary, modifier = Modifier.testTag("runbook-from-${book.id}")) }
-            for (note in book.notes.orEmpty()) Text(note, style = PhoneFonts.caption, color = palette.secondary)
-            book.error?.let { Text(it, style = PhoneFonts.caption, color = palette.warning, modifier = Modifier.testTag("runbook-error-${book.id}")) }
+            for (note in book.notes.orEmpty()) Text(note, style = PhoneFonts.caption.ownDirectionFromLeading(), color = palette.secondary)
+            book.error?.let { Text(it, style = PhoneFonts.caption.ownDirectionFromLeading(), color = palette.warning, modifier = Modifier.testTag("runbook-error-${book.id}")) }
             book.apply?.let { change ->
                 PhoneButton(change.label, enabled = enabled, tag = "runbook-apply-${book.id}") { apply(change.commit) }
+            }
+            book.presses?.let { presses ->
+                Row(horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
+                    for (one in presses) PhoneButton(
+                        one.label, danger = one.kind == "remove", enabled = enabled, tag = "runbook-${one.kind}-${book.id}",
+                    ) { press(one) }
+                }
             }
         }
         SettingsSwitch(book.enabled, enabled = enabled, name = book.name, tag = "runbook-${book.id}", set = set)
@@ -846,6 +889,24 @@ private fun RunbookRow(
 }
 
 // Parts the pages share
+
+/** What a row's words leave out, behind an info mark beside its title as the computer's row keeps it; TalkBack reads the words themselves. */
+@Composable
+private fun InfoMark(words: String, tag: String) {
+    val palette = LocalPalette.current
+    var open by rememberSaveable { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }, modifier = Modifier.testTag(tag).semantics { contentDescription = words }) {
+            Icon(PhoneIcons.info, contentDescription = null, tint = palette.secondary, modifier = Modifier.size(18.dp))
+        }
+        DropdownMenu(open, onDismissRequest = { open = false }, containerColor = palette.panel, modifier = Modifier.semantics { testTagsAsResourceId = true }) {
+            Text(
+                words, style = PhoneFonts.callout, color = palette.text,
+                modifier = Modifier.widthIn(max = 320.dp).padding(horizontal = PhoneTheme.space4, vertical = PhoneTheme.space2).testTag("$tag-words"),
+            )
+        }
+    }
+}
 
 /**
  * A switch the computer answers. It stays on while its change is on the way, its handler ignoring a second press, so a
@@ -926,7 +987,7 @@ internal fun Pills(
                 contentAlignment = Alignment.Center,
             ) {
                 val words = @Composable {
-                    Text(choice.label, style = style.copy(fontWeight = if (on) FontWeight.Medium else FontWeight.Normal),
+                    Text(choice.label, style = style.copy(fontWeight = if (on) FontWeight.Medium else FontWeight.Normal).ownDirection(),
                         color = if (on) palette.text else palette.secondary, textAlign = TextAlign.Center)
                 }
                 if (spoken == null) words()
@@ -969,14 +1030,14 @@ private fun Facts(facts: List<PhoneFact>, name: String) {
             if (fact.prompt == true) SelectionContainer {
                 Text(fact.value, style = PhoneFonts.mono.ownDirection(), color = palette.text,
                     modifier = Modifier.fillMaxWidth().background(palette.surface, RoundedCornerShape(PhoneTheme.controlRadius)).padding(PhoneTheme.space3))
-            } else for (line in fact.lines ?: listOf(fact.value)) Text(line, style = PhoneFonts.body, color = palette.text)
+            } else for (line in fact.lines ?: listOf(fact.value)) Text(line, style = PhoneFonts.body.ownDirectionFromLeading(), color = palette.text)
         }
     }
 }
 
 /** Rows in one rounded group with a hairline between each, as the rest of Settings draws its groups. */
 @Composable
-private fun <T> Rows(items: List<T>, row: @Composable (T) -> Unit) {
+internal fun <T> Rows(items: List<T>, row: @Composable (T) -> Unit) {
     val palette = LocalPalette.current
     val shape = RoundedCornerShape(PhoneTheme.cardRadius)
     Column(Modifier.fillMaxWidth().clip(shape).background(palette.raised).border(1.dp, palette.line, shape)) {
@@ -999,26 +1060,26 @@ private fun ChoiceHeading(title: String, description: String) {
 /** The name a page under a section leads with: a rule's, a project's, or a review's question. It wraps rather than cuts. */
 @Composable
 internal fun PageName(words: String) {
-    Text(words, style = PhoneFonts.title, color = LocalPalette.current.text,
+    Text(words, style = PhoneFonts.title.ownDirectionFromLeading(), color = LocalPalette.current.text,
         modifier = Modifier.semantics { heading() }.testTag("phone-settings-page-name"))
 }
 
 @Composable
-private fun SectionLabel(words: String) {
-    Text(words.uppercase(), style = PhoneFonts.micro.copy(letterSpacing = PhoneFonts.micro.fontSize * 0.06f), color = LocalPalette.current.secondary,
+internal fun SectionLabel(words: String) {
+    Text(words.uppercase(), style = PhoneFonts.micro.copy(letterSpacing = PhoneFonts.micro.fontSize * 0.06f).ownDirectionFromLeading(), color = LocalPalette.current.secondary,
         modifier = Modifier.semantics { heading() })
 }
 
 /** A quiet line under a page or a group: what it is, or where the rest is done. */
 @Composable
-private fun NoteLine(words: String, color: Color = LocalPalette.current.secondary, tag: String? = null) {
+internal fun NoteLine(words: String, color: Color = LocalPalette.current.secondary, tag: String? = null) {
     Text(words, style = PhoneFonts.callout, color = color, modifier = if (tag != null) Modifier.testTag(tag) else Modifier)
 }
 
 /** Why a change did not go through, in the computer's words. */
 @Composable
 private fun ProblemLine(problem: String?) {
-    if (problem != null) Text(problem, style = PhoneFonts.callout, color = LocalPalette.current.warning, modifier = Modifier.testTag("phone-settings-problem"))
+    if (problem != null) Text(problem, style = PhoneFonts.callout.ownDirectionFromLeading(), color = LocalPalette.current.warning, modifier = Modifier.testTag("phone-settings-problem"))
 }
 
 /** The computer's status dot: one small dot a row, a hollow ring for nothing read yet. */

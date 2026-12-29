@@ -7,6 +7,13 @@
   "projectFilesFaultEmptyPrompt": "Soubor {path} je prázdný.",
   "projectFilesFaultGrant": "Soubor {path} uvádí {key}, což uděluje jen aplikace.",
   "projectFilesFaultInvalid": "Soubor {path} má neplatnou hodnotu v poli {field}.",
+  "projectFilesFaultLongKey": {
+    "plural": "limit",
+    "one": "Název {path} je delší než {limit} znak; kratší název funguje.",
+    "few": "Název {path} je delší než {limit} znaky; kratší název funguje.",
+    "many": "Název {path} je delší než {limit} znaku; kratší název funguje.",
+    "other": "Název {path} je delší než {limit} znaků; kratší název funguje."
+  },
   "projectFilesFaultNotJson": "Soubor {path} není platný JSON.",
   "projectFilesFaultNotText": "Soubor {path} není textový soubor.",
   "projectFilesFaultPassed": "Soubor {path} uvádí okamžik, který už minul.",

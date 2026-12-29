@@ -7,7 +7,7 @@ import {
   signInServingProject,
 } from "@shared/forgeAccounts";
 import * as m from "@shared/i18n/messages.generated";
-import type { ForgeSignInRecord } from "./signInStore";
+import type { ForgeSignInFacts } from "./signInStore";
 import type { ForgeSignInsOptions } from "./signIns";
 
 /**
@@ -20,8 +20,8 @@ export type SignInAccountReach = {
     "store" | "recordsNoAccount" | "onAccountAdded" | "onAccountRemoved"
   >;
   /** Every sign-in key on file. */
-  keys: () => string[];
-  usable: (key: string) => ForgeSignInRecord | undefined;
+  keys: () => readonly string[];
+  readable: (key: string) => ForgeSignInFacts | undefined;
   checkHost: (key: string) => Promise<void>;
   nameOf: (key: string) => string | undefined;
 };
@@ -34,17 +34,29 @@ export function heldAccounts(reach: SignInAccountReach, host?: string): HeldAcco
   return reach.keys().flatMap((key) => {
     const on = hostOfSignInKey(key);
     if (host !== undefined && on !== host) return [];
-    const record = reach.options.store.read(key);
-    const readable = record && record !== "unreadable" ? record : undefined;
+    const facts = reach.readable(key);
     return [
       {
         key,
         host: on,
-        ...(readable?.user ? { user: readable.user } : {}),
-        createdAt: readable?.createdAt ?? 0,
+        ...(facts?.user ? { user: facts.user } : {}),
+        createdAt: facts?.createdAt ?? 0,
       },
     ];
   });
+}
+
+/** The sign-in on `host` that is the account a host answered for, by its number, or else its login. */
+export function sameAccountOn(
+  reach: SignInAccountReach,
+  host: string,
+  reading: { user?: string | undefined; login: string | null },
+): string | undefined {
+  return heldAccounts(reach, host).find((account) => {
+    if (reading.user && account.user) return account.user === reading.user;
+    const record = reach.readable(account.key);
+    return reading.login !== null && record?.login === reading.login;
+  })?.key;
 }
 
 /**
@@ -64,13 +76,9 @@ export async function placeNewSignIn(
   wanted?: string,
 ): Promise<string> {
   const onHost = heldAccounts(reach, host);
-  const same = onHost.find((account) => {
-    if (reading.user && account.user) return account.user === reading.user;
-    const record = reach.usable(account.key);
-    return reading.login !== null && record?.login === reading.login;
-  });
-  if (same) return same.key;
-  const unreadable = (key: string) => reach.options.store.read(key) === "unreadable";
+  const same = sameAccountOn(reach, host, reading);
+  if (same) return same;
+  const unreadable = (key: string) => reach.options.store.facts(key) === "unreadable";
   if (wanted && hostOfSignInKey(wanted) === host && (unreadable(wanted) || !reading.login))
     return wanted;
   if (!reading.login) return onHost.find((account) => account.key === host)?.key ?? host;
@@ -80,13 +88,13 @@ export async function placeNewSignIn(
   // The account every project there without one uses now learns its number first.
   const serving = signInServingProject({ host }, onHost);
   const needed = !!serving && !!reach.options.recordsNoAccount?.(host);
-  if (needed && serving && !reach.usable(serving)?.user) await reach.checkHost(serving);
-  const servingUser = serving ? reach.usable(serving)?.user : undefined;
+  if (needed && serving && !reach.readable(serving)?.user) await reach.checkHost(serving);
+  const servingUser = serving ? reach.readable(serving)?.user : undefined;
   // Without its number those projects could not keep it, and the new account would serve them.
   if (needed && serving && !servingUser) {
     const name = reach.nameOf(serving) ?? host;
     throw new Error(
-      reach.usable(serving)
+      reach.readable(serving)
         ? m.settingsForgeAccountUnconfirmed({ host: name })
         : m.settingsForgeAccountSignInAgain({ host: name }),
     );
@@ -106,7 +114,7 @@ export async function placeNewSignIn(
 export function beforeSignOut(
   reach: SignInAccountReach,
   key: string,
-  record: ForgeSignInRecord | undefined,
+  record: ForgeSignInFacts | undefined,
 ): void {
   const on = hostOfSignInKey(key);
   const onHost = heldAccounts(reach, on);
@@ -125,10 +133,7 @@ export function beforeSignOut(
  * (`@shared/forgeAccounts`), or for a host, any account there.
  */
 export function signedInWith(reach: SignInAccountReach, target: string): boolean {
-  const readable = (key: string) => {
-    const record = reach.options.store.read(key);
-    return record !== undefined && record !== "unreadable";
-  };
+  const readable = (key: string) => reach.readable(key) !== undefined;
   if (readable(target)) return true;
   if (target !== hostOfSignInKey(target)) return false;
   return heldAccounts(reach, target).some((account) => readable(account.key));

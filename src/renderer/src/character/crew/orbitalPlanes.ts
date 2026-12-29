@@ -183,15 +183,22 @@ export const MASSIVE_FLEET = {
   threshold: 96,
   web: {
     /** The halo's radius, its spread across the ring and its depth across the plane, scene px. */
-    ringPx: 190,
+    ringPx: 230,
     spreadPx: 36,
     depthPx: 24,
     /** The halo shrinks to this share of its radius at the threshold, full by `fullCrew`. */
     smallShare: 0.8,
     fullCrew: 300,
-    /** No light sits nearer the first mate or further out than these, scene px. */
-    innerPx: 96,
-    outerPx: 268,
+    /**
+     * No light sits nearer the first mate on screen than `clearPx`, at any
+     * turn: the first mate's body reaches 104 px at its largest (0.27 of its
+     * 300 px stage is 81 px, its corners reach 1.167 of that as it turns, and
+     * its celebration draws it 1.1 times as big), and a working light's glow
+     * 11 px past its centre. No light sits further out on the plane than
+     * `outerPx`, the formation's edge. Scene px.
+     */
+    clearPx: 115,
+    outerPx: 300,
     /** The galaxy's plane, turning slower. */
     tiltDeg: 40,
     node: GROWING_RING.firstNode,
@@ -270,6 +277,7 @@ export function massiveFleet(count: number): boolean {
 
 /** The rim a formation reserves for wing spacing, scene bounds and cluster labels. */
 export function formationRadius(count: number): number {
+  if (massiveFleet(count)) return MASSIVE_FLEET.web.outerPx;
   return largeFleet(count) ? LARGE_FLEET.outerRadiusPx : outerPlaneRadius(count);
 }
 

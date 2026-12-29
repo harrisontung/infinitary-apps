@@ -27,9 +27,9 @@ const REMOVED: LiveVoiceView = {
 };
 const KEPT: LiveVoiceView = {
   ...REMOVED,
-  pick: { source: "gemini", model: "gemini-live-2.5-flash" },
+  pick: { source: "gemini", model: "gemini-3.8-live" },
   state: "ready",
-  models: [{ source: "gemini", model: "gemini-live-2.5-flash", name: "Gemini 2.5 Flash Live" }],
+  models: [{ source: "gemini", model: "gemini-3.8-live", name: "Gemini 3.8 Live" }],
   geminiKey: "kept",
 };
 

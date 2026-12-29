@@ -119,7 +119,7 @@ private fun SentPictureRow(session: PhoneSession, sent: PhoneSentPictures) {
                         .clearAndSetSemantics { contentDescription = "$name. ${PhoneMessages.`sentPictureGone`()}" },
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Text(name, style = PhoneFonts.micro, color = palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(name, style = PhoneFonts.micro.ownDirectionFromLeading(), color = palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(PhoneMessages.`sentPictureGone`(), style = PhoneFonts.micro, color = palette.muted, maxLines = 2)
                 }
             } else {
@@ -212,7 +212,7 @@ private fun SentFileRow(files: List<PhoneSentFile>) {
             ) {
                 Icon(PhoneIcons.fileText, contentDescription = null, tint = palette.muted, modifier = Modifier.size(16.dp))
                 Column {
-                    Text(file.shownName, style = PhoneFonts.caption, color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(file.shownName, style = PhoneFonts.caption.ownDirectionFromLeading(), color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(PhoneLogSize.words(file.bytes.toLong()), style = PhoneFonts.micro, color = palette.muted)
                 }
             }

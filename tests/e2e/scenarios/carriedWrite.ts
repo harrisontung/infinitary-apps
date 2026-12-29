@@ -13,7 +13,13 @@ import {
   type ScenarioAnswer,
   type ScenarioRequest,
 } from "../mockProvider";
-import { calledTool, contextRepos, providerMessages, sinceLastUser } from "../providerRequest";
+import {
+  calledTool,
+  contextRepos,
+  latestServedTurn,
+  providerMessages,
+  sinceLastUser,
+} from "../providerRequest";
 
 /**
  * INF-16179's goal: "A validation write's reviewer clearance and the
@@ -143,17 +149,24 @@ export const carriedWrite: Scenario = () => (request) => {
 /** The first mate starts the review the app's wake asks for, as the care guide says. */
 function firstmateMove({ body, hasToolResults }: ScenarioRequest): ScenarioAnswer | undefined {
   if (hasToolResults) return undefined;
-  // The wake names the committed version, or the write waiting there.
-  const said = sinceLastUser(body).user;
-  const asked = [...said.matchAll(/(?:committed|waits) at ([0-9a-f]{7})/g)].some(
-    ([, head]) =>
-      head !== undefined &&
-      [carefulUnreviewedText({ head }), carefulUnreviewedText({ head, effects: [EFFECT_ID] })].some(
-        (words) => said.includes(words),
-      ),
+  // The wake names the committed version, or the write waiting there. One
+  // turn can carry another builder's report beside it, as when the first
+  // builder's last report lands while the second's first one does, so the
+  // task is the one in the wake that asks for the review.
+  const asks = (said: string) =>
+    [...said.matchAll(/(?:committed|waits) at ([0-9a-f]{7})/g)].some(
+      ([, head]) =>
+        head !== undefined &&
+        [
+          carefulUnreviewedText({ head }),
+          carefulUnreviewedText({ head, effects: [EFFECT_ID] }),
+        ].some((words) => said.includes(words)),
+    );
+  const wake = latestServedTurn(body)?.segments.find(
+    (segment) => segment.kind === "wake" && asks(segment.body),
   );
-  const taskId = said.match(/reported on task ([\w-]+)/)?.[1];
-  if (!asked || !taskId) return undefined;
+  const taskId = wake?.body.match(/reported on task ([\w-]+)/)?.[1];
+  if (!taskId) return undefined;
   const repo = contextRepos(body).find(([name]) => name !== PERSONAL_WORKSPACE_NAME);
   return {
     calls: [

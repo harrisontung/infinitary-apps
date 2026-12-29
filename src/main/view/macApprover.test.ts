@@ -5,6 +5,7 @@ import { hostEnv } from "@core/hostEnv";
 import { approvalCode, ROWS_DECISION_TASK } from "@core/secrets/approvals";
 import { SecretBrings } from "@core/secrets/bring";
 import {
+  PAIRED_SECRET_COPY,
   SECRET_APPROVER_FROM_CONTROLLER,
   SIGNED_SECRET_REMOVALS,
   SIGNED_SECRET_SETTINGS,
@@ -18,7 +19,9 @@ import {
   type SecretBringInput,
   secretBringRows,
 } from "@shared/secretBring";
+import { SECRET_GIVE_WORDS } from "@shared/secretGive";
 import {
+  SECRET_COPY_WORDS,
   SECRET_DEVICE_WORDS,
   SECRET_MAC_WORDS,
   SECRET_PC_WORDS,
@@ -33,7 +36,9 @@ import { disposableCustody } from "../../../tests/helpers/disposableCustody";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { asAView } from "../../core/askedFromAView";
 import { createWindowsHelloSigner, type WindowsHelloApi } from "../host/windowsHelloKey";
+import { createWindowsSecretClipboard } from "../host/windowsSecretClipboard";
 import { MacApprover } from "./macApprover";
+import { PairedClipboard } from "./pairedClipboard";
 
 // Intent: INF-4207 piece 6, decision 8: "Another Mac approving secret uses with
 // its own Touch ID: yes, set up once on the home, like a phone". The captain's
@@ -70,6 +75,8 @@ function world(signedSettings = false) {
   const feed: unknown[] = [];
   const cards: Raised[] = [];
   const sent: string[] = [];
+  /** Each variable a give reached, and whether Secrets kept its copy. */
+  const given: string[] = [];
   let homeConfirms = 0;
   let homeCanConfirm = true;
   const settings = new SecretsSettings({
@@ -99,6 +106,21 @@ function world(signedSettings = false) {
     approvingMac: (device) =>
       signedSettings && enabled && (device === PAIRED || device === "office-pc"),
     changedElsewhere: (change) => feed.push(change),
+    connections: () => ({
+      target: () => ({
+        name: "Notes",
+        program: "npx notes-server",
+        at: { id: "mcp-notes", ref: "c-notes", revision: "1" },
+        keeps: { actions: [], groups: [] },
+        keyed: [],
+      }),
+      stands: () => true,
+      give: async (_target, key) => {
+        given.push(`${key.variable} ${(await key.keep("Notes")) !== undefined}`);
+      },
+      holding: () => [],
+      restart: async () => {},
+    }),
     homeName: () => "MacBook Pro",
   });
   const brings: SecretBrings = new SecretBrings({
@@ -238,6 +260,7 @@ function world(signedSettings = false) {
     },
     cards,
     sent,
+    given,
     invoke,
     approver,
     pass,
@@ -592,6 +615,35 @@ describe("a Mac that approves Secrets uses for another computer", () => {
     expect((await other.run(1)).state).toBe("waiting");
   });
 
+  // INF-17632 ("the user should only need to grant permissions"): a give's one
+  // Allow works from every window that approves, under words saying it lasts.
+  it("gives a secret to a connection with its one Allow, and offers none where it does not approve", async () => {
+    const w = world();
+    await w.settings.put(INPUT);
+    const mac = w.approver();
+    await (await setUp(w, mac)).confirm();
+    const homeConfirms = w.homeConfirms();
+    const macConfirms = w.macConfirms();
+    await w.settings.commandFor({ task: "task-a" }).give?.({
+      id: "notes",
+      reason: "The notes service needs its key",
+      secret: "calendar",
+      to: { connection: "Notes", variable: "NOTES_API_KEY" },
+    });
+    await mac.refresh();
+    const card = w.cards.at(-1);
+    const labels = (one: MacApprover) =>
+      (one.shown([card]) as [Raised])[0].actions.map((action) => action.label).sort();
+    expect(labels(mac)).toEqual([SECRET_GIVE_WORDS.allow, SECRETS_WORDS.deny].sort());
+    expect(labels(w.approver(false))).toEqual([SECRETS_WORDS.deny]);
+    const allow = w.pass(SECRET_GIVE_WORDS.allow, card);
+    expect(await mac.act(allow.card, allow.action)).not.toHaveProperty("refusal");
+    await vi.waitFor(() => expect(w.given).toEqual(["NOTES_API_KEY true"]));
+    expect(w.reasons.at(-1)).toBe(SECRET_GIVE_WORDS.confirm);
+    expect(w.macConfirms()).toBe(macConfirms + 1);
+    expect(w.homeConfirms()).toBe(homeConfirms);
+  });
+
   it("keeps Allow for this task on a home that reads no task decision", async () => {
     const w = world();
     await w.settings.put(INPUT);
@@ -819,15 +871,20 @@ const pcApprover = (w: ReturnType<typeof world>, hello: WindowsHelloApi) => {
     label: () => PC,
     home: () => "MacBook Pro",
     invoke: (channel, args) =>
-      channel === "inf:secrets:view" || channel === "inf:secrets:action"
-        ? asAView(
-            () =>
-              channel === "inf:secrets:view"
-                ? w.settings.view()
-                : w.settings.action(args[0] as never),
-            { view: PAIRED, changes: [SIGNED_SECRET_REMOVALS] },
-          )
-        : w.invoke(channel, args),
+      channel === "inf:secrets:paired-copy"
+        ? asAView(() => w.settings.pairedCopy(args[0] as never), {
+            view: PAIRED,
+            changes: [PAIRED_SECRET_COPY],
+          })
+        : channel === "inf:secrets:view" || channel === "inf:secrets:action"
+          ? asAView(
+              () =>
+                channel === "inf:secrets:view"
+                  ? w.settings.view()
+                  : w.settings.action(args[0] as never),
+              { view: PAIRED, changes: [SIGNED_SECRET_REMOVALS] },
+            )
+          : w.invoke(channel, args),
   });
   return { approver, custody };
 };
@@ -895,6 +952,63 @@ describe("lasting decisions from approving computers", () => {
 });
 
 describe("a Windows PC that approves Secrets uses for another computer", () => {
+  // Headless control: Windows Hello signs one shown value for the PC's concealed clipboard only.
+  it("copies after Windows Hello and clears on that PC without another home request", async () => {
+    const w = world(true);
+    const hello = windowsHello();
+    await w.settings.put(INPUT);
+    const { approver: pc } = pcApprover(w, hello.api);
+    await (await setUp(w, pc, PC)).confirm();
+    await pc.refresh();
+    const view = await w.settings.view();
+    const row = view.entries[0];
+    if (!row) throw new Error("Missing calendar token");
+    const formats = new Map<number, unknown>();
+    let sequence = 0;
+    const writer = createWindowsSecretClipboard({
+      open: () => true,
+      close: () => {},
+      empty: () => {
+        sequence++;
+        formats.clear();
+        return true;
+      },
+      put: (format, value) => {
+        sequence++;
+        formats.set(format, value);
+        return true;
+      },
+      text: (value) => value.toString("utf8"),
+      zero: () => 0,
+      free: () => {},
+      sequence: () => sequence,
+      markers: [0xc101, 0xc102, 0xc103],
+    });
+    if (!writer) throw new Error("No clipboard adapter");
+    const clipboard = new PairedClipboard(writer, () => {});
+    const { ref, version, revision } = row;
+    const copy = async () =>
+      (
+        await clipboard.copy(pc, { kind: "copy", ref, version, revision }, PAIRED, () =>
+          w.settings.view(),
+        )
+      )?.message;
+    const before = w.homeConfirms();
+    expect(await pc.canCopy(view, PAIRED)).toBe(true);
+    hello.state.confirms = false;
+    expect(await copy()).toBe(SECRET_COPY_WORDS.refused);
+    expect(formats.size).toBe(0);
+    hello.state.confirms = true;
+    expect(await copy()).toBeNull();
+    expect(formats.get(13)).toBe(TOKEN);
+    expect(clipboard.copied).toMatchObject({ ref, concealed: true });
+    expect(w.feed).toEqual([{ kind: "copy", window: PAIRED }]);
+    hello.state.supported = false;
+    await clipboard.clear();
+    expect(formats.size).toBe(0);
+    expect(w.homeConfirms()).toBe(before);
+  });
+
   it("is set up once on the home with its Windows Hello key, and allows one use only after Windows Hello", async () => {
     const w = world();
     const hello = windowsHello();

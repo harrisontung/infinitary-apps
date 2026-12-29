@@ -54,7 +54,7 @@ async function standing(owner: AskOwner | undefined): Promise<Standing | undefin
 }
 
 /**
- * One of the controller's one-time passes (`SecretsSettings`' offers), as an
+ * One of the controller's one-time passes (`SecretOffers.passes`), as an
  * ask's card makes and spends them: an ask card's Keep is spent only by
  * `keep`, with the values the window sends (`ask` names the waiting ask).
  */

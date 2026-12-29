@@ -59,7 +59,7 @@ class CharacterCatalog private constructor(json: JsonElement) {
     class MassiveFleet(json: JsonElement) {
         class Web(json: JsonElement) {
             val ringPx = json.d("ringPx"); val spreadPx = json.d("spreadPx"); val depthPx = json.d("depthPx")
-            val smallShare = json.d("smallShare"); val fullCrew = json.i("fullCrew"); val innerPx = json.d("innerPx"); val outerPx = json.d("outerPx")
+            val smallShare = json.d("smallShare"); val fullCrew = json.i("fullCrew"); val clearPx = json.d("clearPx"); val outerPx = json.d("outerPx")
             val tiltDeg = json.d("tiltDeg"); val node = json.d("node"); val degPerSec = json.d("degPerSec")
             val startRad = json.d("startRad"); val gapRad = json.d("gapRad"); val knotShare = json.d("knotShare"); val knotCrew = json.d("knotCrew")
             val knotSpread = json.d("knotSpread"); val knotDepth = json.d("knotDepth"); val settleMs = json.d("settleMs")
