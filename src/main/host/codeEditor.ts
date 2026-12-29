@@ -140,20 +140,11 @@ export async function replaceInEditor(
     sendTo: SessionSend;
     press: (key: "Backspace" | "ArrowRight") => Promise<void>;
     drawn: () => Promise<boolean>;
-    /** Aborted once whoever asked was answered for: the page may be someone else's by then. */
-    ends: AbortSignal;
   },
   element: PageElement,
   text: string,
 ): Promise<HostEditorReplace> {
-  const sendTo: SessionSend = async (method, params, sessionId) => {
-    page.ends.throwIfAborted();
-    return page.sendTo(method, params, sessionId);
-  };
-  const press = async (key: "Backspace" | "ArrowRight"): Promise<void> => {
-    page.ends.throwIfAborted();
-    await page.press(key);
-  };
+  const { sendTo, press } = page;
   const key = await ask<keyof typeof MODIFIERS | null>(sendTo, element, EDITOR_KEYS);
   if (!key) return "not-an-editor";
   const holdsFocus = () => ask<boolean>(sendTo, element, HOLDS_FOCUS);
@@ -168,9 +159,7 @@ export async function replaceInEditor(
       windowsVirtualKeyCode: 65,
       modifiers: MODIFIERS[key],
     };
-    page.ends.throwIfAborted();
     await page.send("Input.dispatchKeyEvent", { ...a, type: "rawKeyDown" });
-    // Sent whatever `ends` says by now: the key would stay held down.
     await page.send("Input.dispatchKeyEvent", { ...a, type: "keyUp" });
     return true;
   };

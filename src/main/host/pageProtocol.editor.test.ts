@@ -148,7 +148,7 @@ async function framedEditor({
   const commands = protocolCommands(page, state);
   /** Fills the editor, with time passing for as long as one wait for its frames may last. */
   const replace = async (text: string) => {
-    const ended = commands.replaceEditor(IN_FRAME + 7, text, new AbortController().signal);
+    const ended = commands.replaceEditor(IN_FRAME + 7, text);
     await vi.advanceTimersByTimeAsync(EDITOR_DRAWN_MS);
     return ended;
   };
@@ -196,7 +196,8 @@ describe("a code editor whose command was answered for at its bound", () => {
     const { commands, body, inputs } = await framedEditor({ drawsIn: 8_000 });
     const command = new AbortController();
     const ended = commands
-      .replaceEditor(IN_FRAME + 7, "One line", command.signal)
+      .until(command.signal)
+      .replaceEditor(IN_FRAME + 7, "One line")
       .catch((error: unknown) => error);
     await vi.advanceTimersByTimeAsync(4_000);
     const before = [...inputs];

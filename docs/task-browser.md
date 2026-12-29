@@ -736,6 +736,12 @@ Those waits share the command's 30 seconds:
 once they are over the command is answered for with how many fields it had filled,
 and it sends the page no more keys, text or focus,
 since the page may be the next command's or the captain's by then.
+The host checks this as each input leaves for the page (`HostBrowserPage.until`),
+since an input may wait there behind a still,
+the page's first frame or the frame under it;
+only the release of a key or button already pressed still goes.
+The captain's line then names what was done and what could not be confirmed,
+never a field or an Enter that was not.
 That covers a read-only editor, a page that keeps the select-all key or the focus for itself, a page that changes the text as it arrives, and a page that does not draw in time.
 A page that changes the text later than those two frames is not seen, so a crewmate still reads the page before it saves or sends anything.
 No key is sent while the page holds the focus somewhere else, since it would land there.
@@ -2106,6 +2112,9 @@ before the ten-second deadline,
 and is refused when they never come,
 and that an editor that leaves the copy to the browser is read from its input,
 against a stand-in frame that runs the host's page scripts.
+`pageStill.test.ts`, `offscreenInput.test.ts` and `chromePage.test.ts` hold that an input still waiting when its command ended is never sent,
+that the inputs after it are,
+and that what was pressed is released.
 `pageBox.test.ts` holds that an element's box is cut to the window as it is once the element was measured.
 `pageProtocol.copy.test.ts` holds the page's computer's side of a carried copy against a stand-in engine: a press reaches the page before anything reads the clipboard, a click that copies nothing never reads it, and a write or a copy that put words comes back even when the clipboard already held them.
 `ownClipboard.bounded.test.ts` checks the carrying for a Chrome with its own clipboard ("Installed browser engines") over every order of up to five events:

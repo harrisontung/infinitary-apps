@@ -207,6 +207,30 @@ describe("input on a page drawn offscreen", () => {
     }
   }, 30_000);
 
+  // GitHub issue 2575, docs/task-browser.md, "A code editor": a fill's inputs
+  // end with its command, whose page may be the captain's by the time a frame is found.
+  it("never sends an input whose command ended before its turn, and sends the ones after it", async () => {
+    const page = await browser({ pay: PAY, waits: [30] });
+    const command = new AbortController();
+    const over = new Error("over");
+    const at = { x: 316, y: 176 };
+    const late = [
+      page.input(
+        "Input.dispatchMouseEvent",
+        { type: "mousePressed", ...at },
+        undefined,
+        command.signal,
+      ),
+      page.input("Input.dispatchKeyEvent", { type: "keyDown" }, undefined, command.signal),
+    ].map((input) => expect(input).rejects.toBe(over));
+    void page.input("Input.dispatchMouseEvent", { type: "mouseWheel", ...at });
+    await Promise.resolve();
+    command.abort(over);
+    await Promise.all(late);
+    await until(page.heard, 1);
+    expect(page.heard).toEqual([{ session: "pay", type: "mouseWheel", x: 270, y: 30 }]);
+  });
+
   it("lets a drag go on the page when the frame it began in went away", async () => {
     const page = await browser({ pay: PAY });
     const at = { x: 316, y: 176 };

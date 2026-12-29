@@ -228,7 +228,7 @@ describe('a code editor (docs/task-browser.md, "A code editor")', () => {
   // its 30-second bound, and then the page is the captain's or the next command's.
   it("fills nothing more once its command's bound is over, and says how many fields it had filled", async () => {
     const on = await onEditor("replaced");
-    const { page, fire } = on;
+    const { page, fire, did } = on;
     let settle = () => {};
     page.pendingEditor = new Promise<void>((resolve) => {
       settle = resolve;
@@ -240,14 +240,30 @@ describe('a code editor (docs/task-browser.md, "A code editor")', () => {
     expect(ended.refused).toBe("refused");
     expect(ended.text).toContain("within 30 seconds. Filled 1 of 3 fields");
     expect(ended.text).toMatch(/fields; textbox "Name" \S+ was next, and it may hold the old text/);
+    expect(did()).toBe('could not confirm the text in "Name"');
     const effects = [...page.effects];
     settle();
     await new Promise((resolve) => setImmediate(resolve));
     expect(page.effects).toEqual(effects);
+    expect(did()).toBe('could not confirm the text in "Name"');
+  });
+
+  it("says it filled every field only once each was", async () => {
+    const on = await onEditor("replaced");
+    let settle = () => {};
+    on.page.pendingEditor = new Promise<void>((resolve) => {
+      settle = resolve;
+    });
+    const filling = fillThree(on);
+    await vi.waitFor(() => expect(on.page.effects).toContain("replace 12 second"));
+    expect(on.did()).toBe("filled 1 of 3 fields");
+    settle();
+    expect((await filling).refused).toBeUndefined();
+    expect(on.did()).toBe("filled 3 fields");
   });
 
   it("presses no Enter once its command's bound is over", async () => {
-    const { browser, page, fire } = await onEditor("replaced");
+    const { browser, page, fire, did } = await onEditor("replaced");
     let settle = () => {};
     page.pendingEditor = new Promise<void>((resolve) => {
       settle = resolve;
@@ -259,6 +275,23 @@ describe('a code editor (docs/task-browser.md, "A code editor")', () => {
     settle();
     await new Promise((resolve) => setImmediate(resolve));
     expect(page.effects).not.toContain("press Enter");
+    expect(did()).toBe('could not confirm the text in "Name"');
+  });
+
+  it("never says it pressed Enter when the page had not answered it at the bound", async () => {
+    const { browser, page, fire, did } = await onEditor("replaced");
+    let settle = () => {};
+    page.pendingPress = new Promise<void>((resolve) => {
+      settle = resolve;
+    });
+    const typing = browser.act({ action: "set", ref: "g1:e1", text: "Ada", submit: true });
+    await vi.waitFor(() => expect(page.effects).toContain("press Enter"));
+    fire(TASK_BROWSER_COMMAND_MS);
+    expect((await typing).text).toContain("Enter may have been pressed");
+    expect(did()).toBe('typed into "Name", and may have pressed Enter');
+    settle();
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(did()).toBe('typed into "Name", and may have pressed Enter');
   });
 });
 

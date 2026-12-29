@@ -16,6 +16,7 @@ import type { WebSignIns } from "../../src/core/browser/webSignIns";
 import type {
   HostBrowserCookies,
   HostBrowserEngine,
+  HostBrowserEntry,
   HostBrowserFrame,
   HostBrowserInput,
   HostBrowserInputAnswer,
@@ -290,6 +291,29 @@ export class FakePage implements HostBrowserPage {
     this.effects.push(`replace ${target} ${text}`);
     await this.pendingEditor;
     return ends;
+  };
+  /** Holds each key pressed for a command with a bound until it settles, as a busy page answers late. */
+  pendingPress?: Promise<void>;
+  /** As the real host's: nothing more is asked of the page once `ends` aborts. */
+  until = (ends: AbortSignal): HostBrowserEntry => {
+    const inTime =
+      <Asked extends unknown[], T>(ask: (...asked: Asked) => Promise<T>) =>
+      async (...asked: Asked): Promise<T> => {
+        ends.throwIfAborted();
+        return ask(...asked);
+      };
+    return {
+      box: inTime(this.box),
+      choose: inTime(this.choose),
+      click: inTime(this.click),
+      focus: inTime(this.focus),
+      insertText: inTime(this.insertText),
+      replaceEditor: inTime(this.replaceEditor),
+      press: inTime(async (key) => {
+        await this.press(key);
+        await this.pendingPress;
+      }),
+    };
   };
   press = async (key: string) => {
     this.effects.push(`press ${key}`);

@@ -3,6 +3,7 @@ import {
   CLIENT_CERTIFICATE_REFUSED,
   FORM_RESEND,
   type HostBrowserCookies,
+  type HostBrowserEntry,
   type HostBrowserOpen,
   type HostBrowserPage,
   type HostBrowserProxy,
@@ -810,6 +811,37 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
 
   const commands = protocolCommands(shared, state);
   const drawn = (): Promise<unknown> => pageDrawn(send);
+  /** What enters something on the page, each counted as input that reached it unless `ends` aborted first. */
+  const entering = (
+    { click, insertText, replaceEditor, press }: HostBrowserEntry,
+    ends?: AbortSignal,
+  ): Pick<HostBrowserEntry, "click" | "insertText" | "replaceEditor" | "press"> => {
+    const came = (): void => {
+      ends?.throwIfAborted();
+      inputCame();
+    };
+    return {
+      // Chrome drops a pointer event that reaches a new document before its
+      // first frame, so pointer input waits for the page to draw.
+      click: async (point) => {
+        await drawn();
+        came();
+        await click(point);
+      },
+      insertText: async (text) => {
+        came();
+        await insertText(text);
+      },
+      replaceEditor: async (target, text) => {
+        came();
+        return replaceEditor(target, text);
+      },
+      press: async (key) => {
+        came();
+        await press(key);
+      },
+    };
+  };
   const page: HostBrowserPage = {
     cookies: input.cookies,
     storage: pageStorage(send, true, async (origin) => {
@@ -882,12 +914,10 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
       ),
     // Where the browser may never answer a screenshot of a hidden window, nothing asks for one.
     still: async () => (input.pictureFromStream ? undefined : commands.still()),
-    // Chrome drops a pointer event that reaches a new document before its
-    // first frame, so pointer input waits for the page to draw.
-    click: async (point) => {
-      await drawn();
-      inputCame();
-      await commands.click(point);
+    ...entering(commands),
+    until: (ends) => {
+      const inTime = commands.until(ends);
+      return { ...inTime, ...entering(inTime, ends) };
     },
     hover: async (point) => {
       await drawn();
@@ -897,18 +927,6 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
       await drawn();
       inputCame();
       return commands.drag(source, destination);
-    },
-    insertText: async (text) => {
-      inputCame();
-      await commands.insertText(text);
-    },
-    replaceEditor: async (target, text, ends) => {
-      inputCame();
-      return commands.replaceEditor(target, text, ends);
-    },
-    press: async (key) => {
-      inputCame();
-      await commands.press(key);
     },
     input: async (each, options) => {
       inputCame();

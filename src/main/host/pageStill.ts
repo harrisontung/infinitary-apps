@@ -66,6 +66,9 @@ export function isInput(method: string): boolean {
   return method.startsWith("Input."); // i18n-exempt: the protocol's own name for its inputs
 }
 
+/** The inputs that end one already sent: without them a key or a button stays held on the page. */
+const RELEASES = ["keyUp", "mouseReleased"];
+
 /** The pointer's events that act on what is under it; a plain move only shows where it is. */
 const POINTER_ACTS = ["mousePressed", "mouseReleased", "mouseWheel"];
 
@@ -84,7 +87,8 @@ function strayFor(state: ProtocolState, params: Record<string, unknown> | undefi
  * the crewmate's, and each press, release and wheel soon after one held until
  * the pointer arrives where it goes. Inputs go in the order they came: while
  * one waits, a later one waits behind it, so a release never overtakes its
- * press.
+ * press. Nothing is sent once its `ends` aborts, however long it waited here,
+ * but the release of what was pressed before.
  */
 export function inputsBesideStill(send: SessionSend, state: ProtocolState): SessionSend {
   let last: Promise<void> | undefined;
@@ -94,12 +98,19 @@ export function inputsBesideStill(send: SessionSend, state: ProtocolState): Sess
     method: string,
     params?: Record<string, unknown>,
     sessionId?: string,
+    ends?: AbortSignal,
   ): Promise<T> => {
-    if (!isInput(method)) return send<T>(method, params, sessionId);
-    const go = (): Promise<T> => {
+    const until = RELEASES.includes(String(params?.type)) ? undefined : ends;
+    const sendInTime: SessionSend = async (each, given, to) => {
+      until?.throwIfAborted();
+      return send(each, given, to, until);
+    };
+    if (!isInput(method)) return sendInTime<T>(method, params, sessionId);
+    const go = async (): Promise<T> => {
+      until?.throwIfAborted();
       if (params?.type === "mousePressed") held = [...held, String(params.button)];
       if (params?.type === "mouseReleased") held = held.filter((each) => each !== params.button);
-      return send<T>(method, params, sessionId);
+      return send<T>(method, params, sessionId, until);
     };
     const before = last ?? stillDone(state);
     if (!before && !strayFor(state, params)) return holdingStill(state, go);
@@ -111,9 +122,9 @@ export function inputsBesideStill(send: SessionSend, state: ProtocolState): Sess
     await before;
     return holdingStill(state, async () => {
       const forMs = strayFor(state, params);
-      if (forMs) {
+      if (forMs && !until?.aborted) {
         const point = { x: Number(params?.x), y: Number(params?.y) };
-        await pointerArrives(send, state.frames, point, held, forMs);
+        await pointerArrives(sendInTime, state.frames, point, held, forMs);
       }
       const answer = go();
       if (last === turn) last = undefined;

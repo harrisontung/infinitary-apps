@@ -35,6 +35,7 @@ import { quadOf, shownPart } from "./pageBox";
 import { furnishDocument, guardDocument, prepareDocument } from "./pageDocument";
 import { focusedField } from "./pageField";
 import { answerScript, type Holding, holdPage, newHolding } from "./pageHold";
+import { KEYS } from "./pageKeys";
 import { inputsBesideStill, takeStill, WATCH_QUALITY } from "./pageStill";
 import { cropPng } from "./pngCrop";
 import { POINTER_BUTTONS } from "./pointerArrival";
@@ -51,24 +52,6 @@ import { type ProtocolSend, wheelScroll } from "./wheelScroll";
 
 /** The tallest whole-page picture, so one long page cannot make an unreadable one. */
 const FULL_PAGE_MAX_HEIGHT = 8_000;
-type KeyDef = { key: string; code: string; keyCode: number; text?: string };
-
-const KEYS: Record<BrowserKey, KeyDef> = {
-  Enter: { key: "Enter", code: "Enter", keyCode: 13, text: "\r" },
-  Tab: { key: "Tab", code: "Tab", keyCode: 9 },
-  Escape: { key: "Escape", code: "Escape", keyCode: 27 },
-  Backspace: { key: "Backspace", code: "Backspace", keyCode: 8 },
-  Delete: { key: "Delete", code: "Delete", keyCode: 46 },
-  Space: { key: " ", code: "Space", keyCode: 32, text: " " },
-  ArrowUp: { key: "ArrowUp", code: "ArrowUp", keyCode: 38 },
-  ArrowDown: { key: "ArrowDown", code: "ArrowDown", keyCode: 40 },
-  ArrowLeft: { key: "ArrowLeft", code: "ArrowLeft", keyCode: 37 },
-  ArrowRight: { key: "ArrowRight", code: "ArrowRight", keyCode: 39 },
-  PageUp: { key: "PageUp", code: "PageUp", keyCode: 33 },
-  PageDown: { key: "PageDown", code: "PageDown", keyCode: 34 },
-  Home: { key: "Home", code: "Home", keyCode: 36 },
-  End: { key: "End", code: "End", keyCode: 35 },
-};
 
 /** Select what a field holds, so the text typed next replaces it. */
 const SELECT_ALL = `function () {
@@ -1105,10 +1088,14 @@ export type ProtocolCommands = Pick<
   | "field"
   | "allowCopies"
   | "revokeAsks"
+  | "until"
 >;
 
-export function protocolCommands(page: ProtocolPage, state: ProtocolState): ProtocolCommands {
-  const sendTo = inputsBesideStill(page.sendTo, state);
+export function protocolCommands(
+  page: ProtocolPage,
+  state: ProtocolState,
+  sendTo = inputsBesideStill(page.sendTo, state),
+): ProtocolCommands {
   const send = pageSend({ ...page, sendTo });
   const { frames } = state;
 
@@ -1140,7 +1127,7 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
       if (!at) return null;
       // A frame from another site measures in its own viewport: moved by
       // where it sits on the page, and cut to the part of it the page shows.
-      const frame = at.chain.length > 0 ? await frames.offset(at.chain, scroll) : undefined;
+      const frame = at.chain.length > 0 ? await frames.offset(at.chain, scroll, sendTo) : undefined;
       if (frame === null) return null;
       if (scroll) {
         await sendTo("DOM.scrollIntoViewIfNeeded", { backendNodeId: at.node }, at.sessionId);
@@ -1265,6 +1252,10 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
   };
 
   return {
+    until: (ends) =>
+      protocolCommands(page, state, (method, params, sessionId) =>
+        sendTo(method, params, sessionId, ends),
+      ),
     nodes: async () => {
       if (!page.alive()) return [];
       // The page's own document and each frame's, beneath its frame's node;
@@ -1366,13 +1357,13 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
     insertText: async (text) => {
       await act("Input.insertText", [{ text }]);
     },
-    replaceEditor: async (target, text, ends) => {
+    replaceEditor: async (target, text) => {
       const element = await elementOf(target);
       if (!element) return "not-an-editor";
       const inDocument: ProtocolSend = (method, params) =>
         sendTo(method, params, element.sessionId);
       const drawn = () => pageDrawn(inDocument, EDITOR_DRAWN_MS);
-      return replaceInEditor({ send, sendTo, press, drawn, ends }, element, text);
+      return replaceInEditor({ send, sendTo, press, drawn }, element, text);
     },
     press,
     scroll: async (direction) => {

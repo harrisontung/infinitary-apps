@@ -156,3 +156,44 @@ describe("a Chrome page whose site asks for a client certificate", () => {
     expect(refused).toEqual([{ kind: "client-certificate", url: `${MEMBERS}logo.png` }]);
   });
 });
+
+// GitHub issue 2575, docs/task-browser.md, "A code editor": a fill begins with
+// a click, which waits for the page's first frame; its command may end first.
+describe("a Chrome page that draws only after a command ended", () => {
+  it("gets nothing of that command's click, and the whole of the next one", async () => {
+    const inputs: unknown[] = [];
+    let draw = (): void => undefined;
+    const pipe = {
+      send: async (method: string, params: Record<string, unknown> = {}) => {
+        if (method.startsWith("Input.")) inputs.push(params.type);
+        if (method !== "Runtime.evaluate" || params.awaitPromise !== true) return {};
+        return new Promise((resolve) => {
+          draw = () => resolve({ result: { value: true } });
+        });
+      },
+    } as unknown as CdpPipe;
+    const { page } = await driveChromePage({
+      pipe,
+      sessionId: SESSION,
+      targetId: TARGET,
+      events: new Proxy({}, { get: () => () => undefined }) as unknown as HostPageEvents,
+      open: { allow: () => true, onRefused: () => undefined },
+      viewport: { width: 1280, height: 800 },
+      pictureFromStream: false,
+      claims: () => false,
+      showWindow: async () => undefined,
+      close: () => undefined,
+    } as unknown as ChromePageInput);
+    const command = new AbortController();
+    const over = new Error("over");
+    const click = expect(page.until(command.signal).click({ x: 5, y: 5 })).rejects.toBe(over);
+    command.abort(over);
+    draw();
+    await click;
+    expect(inputs).toEqual([]);
+    const next = page.click({ x: 5, y: 5 });
+    draw();
+    await next;
+    expect(inputs).toEqual(["mouseMoved", "mousePressed", "mouseReleased"]);
+  });
+});

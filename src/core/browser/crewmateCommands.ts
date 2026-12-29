@@ -160,6 +160,8 @@ export type RunningCommand = {
   ends: AbortSignal;
   /** What it did so far, as whole sentences ending in a space, for the answer given when its bound is over. */
   reached: string;
+  /** The last action's line (`Browser.did`) should it end or fail where it is now; none while it has done nothing. */
+  did?: string;
 };
 
 /** A refusal: the words say why the command did not do what was asked, what it may have left on the page, and what to do instead. */
@@ -935,6 +937,7 @@ export class CrewmateCommands {
       return await Promise.race([work, bound]);
     } catch (error) {
       if (this.core.browsers.get(taskId) !== browser) return this.noBrowser(taskId);
+      if (command.did) browser.did = command.did;
       if (error instanceof BoundExceeded) {
         return refused(
           `The browser did not ${what} within ${TASK_BROWSER_COMMAND_MS / 1000} seconds. ${command.reached}The page may still be busy; run ${browserCommand("snapshot")} to see where it stands.`,

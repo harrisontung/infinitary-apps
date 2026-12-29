@@ -19,11 +19,16 @@ import type { HostBrowserBox } from "@core/host";
  * no click, so there the host finds the frame (`./offscreenInput.ts`).
  */
 
-/** The protocol, sent to the page's own session or to one of its frames'. */
+/**
+ * The protocol, sent to the page's own session or to one of its frames'. An
+ * input may wait its turn, so one that must not reach the page after `ends`
+ * aborts is checked as it is sent, not as it is asked for.
+ */
 export type SessionSend = <T = Record<string, unknown>>(
   method: string,
   params?: Record<string, unknown>,
   sessionId?: string,
+  ends?: AbortSignal,
 ) => Promise<T>;
 
 /** Above every element number a browser gives, so each frame target has a span of its own. */
@@ -545,19 +550,20 @@ export class PageFrames {
   async offset(
     chain: readonly FrameTarget[],
     scroll: boolean,
+    send = this.send,
   ): Promise<{ x: number; y: number; clip: HostBrowserBox } | null> {
     let x = 0;
     let y = 0;
     let clip: HostBrowserBox | undefined;
     for (const frame of chain) {
-      const owner = await this.send<{ backendNodeId?: number }>(
+      const owner = await send<{ backendNodeId?: number }>(
         "DOM.getFrameOwner",
         { frameId: frame.frameId },
         frame.parent,
       );
       if (owner.backendNodeId === undefined) return null;
       if (scroll) {
-        await this.send(
+        await send(
           "DOM.scrollIntoViewIfNeeded",
           { backendNodeId: owner.backendNodeId },
           frame.parent,
@@ -565,7 +571,7 @@ export class PageFrames {
       } else {
         await this.layOut(owner.backendNodeId, frame.parent);
       }
-      const { model } = await this.send<{ model?: { content?: number[] } }>(
+      const { model } = await send<{ model?: { content?: number[] } }>(
         "DOM.getBoxModel",
         { backendNodeId: owner.backendNodeId },
         frame.parent,

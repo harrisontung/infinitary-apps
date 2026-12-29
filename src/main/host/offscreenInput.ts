@@ -38,6 +38,7 @@ export function inputThroughFrames(send: SessionSend, frames: () => PageFrames):
     method: string,
     params: Record<string, unknown> = {},
     sessionId?: string,
+    ends?: AbortSignal,
   ): Promise<T> => {
     if (sessionId || !/^Input\./.test(method)) return send<T>(method, params, sessionId);
     const before = lastSent;
@@ -50,8 +51,12 @@ export function inputThroughFrames(send: SessionSend, frames: () => PageFrames):
     try {
       if (method === "Input.dispatchMouseEvent") {
         const { x, y, chain } = await reach(params);
+        ends?.throwIfAborted();
         answer = send<T>(method, { ...params, x, y }, chain.at(-1)?.sessionId);
-      } else answer = send<T>(method, params);
+      } else {
+        ends?.throwIfAborted();
+        answer = send<T>(method, params);
+      }
     } finally {
       isSent();
     }

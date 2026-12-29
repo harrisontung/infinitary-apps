@@ -5,9 +5,9 @@ import { AskGrants, type ProtocolPage, protocolCommands, protocolState } from ".
 /**
  * The part of an element the window shows is cut to the window as it is once
  * the browser has measured the element (`shownPart`), so a pointer never goes
- * where a window that just shrank no longer reaches. Found by the review of
- * the code editor fix for GitHub issue 2575. The browser is a stand-in, since
- * a real one resizes in the middle of a measurement only now and then.
+ * where a window that just shrank no longer reaches. GitHub issue 2575: a fill
+ * clicks the field it was asked for. The browser is a stand-in, since a real
+ * one resizes in the middle of a measurement only now and then.
  */
 it("cuts an element's box to a window resized while it was measured", async () => {
   const page: ProtocolPage = {
