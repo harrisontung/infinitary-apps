@@ -89,7 +89,7 @@ function strayFor(state: ProtocolState, params: Record<string, unknown> | undefi
  * the pointer arrives where it goes. Inputs go in the order they came: while
  * one waits, a later one waits behind it, so a release never overtakes its
  * press. Nothing is sent once its `ends` aborts, however long it waited here,
- * but the release of what was pressed before.
+ * but the release of what was pressed before, with no move ahead of it.
  */
 export function inputsBesideStill(send: InputSend, state: ProtocolState): SessionSend {
   let last: Promise<void> | undefined;
@@ -126,9 +126,11 @@ export function inputsBesideStill(send: InputSend, state: ProtocolState): Sessio
     await before;
     return holdingStill(state, async () => {
       const forMs = strayFor(state, params);
-      if (forMs && !until?.aborted) {
+      if (forMs && !ends?.aborted) {
         const point = { x: Number(params?.x), y: Number(params?.y) };
-        const move: SessionSend = (...asked) => send(asked[0], asked[1], asked[2], inTime);
+        // A release still goes once its command ended; a move ahead of it is new input, and does not.
+        const move: SessionSend = (...asked) =>
+          send(asked[0], asked[1], asked[2], () => ends?.throwIfAborted());
         await pointerArrives(move, state.frames, point, held, forMs);
       }
       return go();

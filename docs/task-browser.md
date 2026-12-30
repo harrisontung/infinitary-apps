@@ -739,7 +739,7 @@ since the page may be the next command's or the captain's by then.
 The host checks this as each input leaves for the page (`HostBrowserPage.until`),
 since an input may wait there behind a still,
 the page's first frame or the frame under it;
-only the release of a key or button already pressed still goes,
+only the release of a key or button already pressed still goes, with no pointer move ahead of it,
 and a press held back counts as no button down for the input after it.
 The captain's line then names what was done and what could not be confirmed,
 never a field or an Enter that was not.

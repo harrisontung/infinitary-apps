@@ -285,6 +285,35 @@ describe("input on a page drawn offscreen", () => {
     },
   );
 
+  // GitHub issue 2575, docs/task-browser.md, "A code editor": the release of a
+  // press that went out still goes once its command ended, and moves no pointer.
+  it.each([
+    ["before its turn", 0],
+    ["while a move ahead of it finds its frame", 10],
+  ])(
+    "lets a button go with no new move of the pointer when its command ended %s",
+    async (_when, turns) => {
+      const page = await browser({ pay: PAY, waits: [30] });
+      const { input, state } = besideStills(page);
+      const command = new AbortController();
+      const at = { button: "left", x: 316, y: 176 };
+      const send = (type: string) =>
+        void input("Input.dispatchMouseEvent", { type, ...at }, undefined, command.signal);
+      send("mousePressed");
+      await until(page.heard, 1);
+      state.strayUntil = Date.now() + 200;
+      if (turns === 0) command.abort(new Error("over"));
+      send("mouseReleased");
+      for (let turn = 0; turn < turns; turn++) await Promise.resolve();
+      command.abort(new Error("over"));
+      await vi.waitFor(() => expect(page.heard.at(-1)?.type).toBe("mouseReleased"));
+      expect(page.heard.map(({ session, type }) => [session, type])).toEqual([
+        ["pay", "mousePressed"],
+        ["pay", "mouseReleased"],
+      ]);
+    },
+  );
+
   it("lets a drag go on the page when the frame it began in went away", async () => {
     const page = await browser({ pay: PAY });
     const at = { x: 316, y: 176 };
