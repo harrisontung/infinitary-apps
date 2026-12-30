@@ -158,7 +158,7 @@ export type BrowserAnswer = {
 export type RunningCommand = {
   /** Aborted once the bound is over and the command was answered for. */
   ends: AbortSignal;
-  /** What it did so far, as whole sentences ending in a space, for the answer given when its bound is over. */
+  /** What it did so far, as whole sentences ending in a space, for the answer given when its bound is over or the page fails it. */
   reached: string;
   /** The last action's line (`Browser.did`) should it end or fail where it is now; none while it has done nothing. */
   did?: string;
@@ -944,7 +944,9 @@ export class CrewmateCommands {
         );
       }
       const message = error instanceof Error ? error.message : String(error);
-      return refused(`The browser could not ${what}: ${clip(message)}.`);
+      return refused(
+        `The browser could not ${what}: ${clip(message)}. ${command.reached}`.trimEnd(),
+      );
     } finally {
       cancel?.();
       if (this.core.browsers.get(taskId) === browser) this.core.options.onChange?.(taskId);

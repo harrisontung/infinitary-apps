@@ -238,7 +238,9 @@ describe('a code editor (docs/task-browser.md, "A code editor")', () => {
     fire(TASK_BROWSER_COMMAND_MS);
     const ended = await filling;
     expect(ended.refused).toBe("refused");
-    expect(ended.text).toContain("within 30 seconds. Filled 1 of 3 fields");
+    expect(ended.text).toContain(
+      "did not finish filling the fields within 30 seconds. Filled 1 of 3 fields",
+    );
     expect(ended.text).toMatch(/fields; textbox "Name" \S+ was next, and it may hold the old text/);
     expect(did()).toBe('could not confirm the text in "Name"');
     const effects = [...page.effects];
@@ -258,11 +260,30 @@ describe('a code editor (docs/task-browser.md, "A code editor")', () => {
     const filling = fillThree(on);
     await vi.waitFor(() => expect(page.soughtBoxes).toEqual([40]));
     fire(TASK_BROWSER_COMMAND_MS);
-    expect((await filling).refused).toBe("refused");
+    const ended = await filling;
+    expect(ended.refused).toBe("refused");
+    // No field was filled yet, and the answer says so rather than leave it out.
+    expect(ended.text).toContain("within 30 seconds. Filled 0 of 3 fields. ");
     settle();
     await new Promise((resolve) => setImmediate(resolve));
     expect(page.soughtBoxes).toEqual([40]);
     expect(did()).not.toContain("filled");
+  });
+
+  it("says how many fields it had filled when the page fails it partway", async () => {
+    const on = await onEditor("replaced");
+    let fail = (_why: Error) => {};
+    on.page.pendingEditor = new Promise<void>((_, reject) => {
+      fail = reject;
+    });
+    const filling = fillThree(on);
+    await vi.waitFor(() => expect(on.page.effects).toContain("replace 12 second"));
+    fail(new Error("the page went away"));
+    const failed = await filling;
+    expect(failed.refused).toBe("refused");
+    expect(failed.text).toMatch(
+      /the page went away\. Filled 1 of 3 fields; textbox "Name" \S+ was next/,
+    );
   });
 
   it("says it filled every field only once each was", async () => {

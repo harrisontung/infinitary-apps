@@ -681,6 +681,7 @@ This is pointer input, not an uploaded file or synthetic page script.
 Empty text clears a field.
 Every ref and every field's editability and visibility is checked before input; a stale ref or absent field in that check changes no values.
 Filling is not a transaction: if the page moves or a later field disappears after input starts, the answer says how many fields were filled and stops without retrying.
+So does the answer when its 30 seconds end or the page fails partway, zero included: `Filled 0 of 12 fields`.
 A field's new text is marked as the crewmate's own in its current ref book, as ordinary typing is; values never appear in the captain's action line.
 `fill` puts text in one field, replacing what it holds, or chooses the option of that label when the element is a list (`action: "set"`): the host tries the list first, which does nothing to anything that is not one.
 Both replace the whole body of a code editor, and fail when that cannot be confirmed ("A code editor" below).

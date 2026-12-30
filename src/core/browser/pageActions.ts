@@ -131,7 +131,11 @@ export class PageActions {
         `${labelOf(checked)} is in a human check from ${checked.check}, which only the captain answers. On a search engine's page, ask no one: find pages with your web search tool instead, or, with none, with another search engine or from addresses you know. On a page your task needs, ask the captain on a card with ${appTool("emit_card")} browser_handoff.`,
       );
     }
-    return commands.guarded(taskId, browser, `${input.action} on the page`, async (command) => {
+    // A fill may end with some of its fields filled, so its answer never says it did not fill.
+    // i18n-exempt: a command answer served to the crewmate, not shown to a person
+    const what =
+      input.action === "fill" ? "finish filling the fields" : `${input.action} on the page`;
+    return commands.guarded(taskId, browser, what, async (command) => {
       const { page } = actedPage;
       const gone = (): BrowserAnswer =>
         refused(
@@ -161,6 +165,8 @@ export class PageActions {
           break;
         }
         case "fill": {
+          // i18n-exempt: a command answer served to the crewmate, not shown to a person
+          command.reached = `Filled 0 of ${fields.length} fields. `;
           const nodes = await page.nodes();
           for (const field of fields) {
             const node = nodes.find((node) => node.target === field.entry.target);
