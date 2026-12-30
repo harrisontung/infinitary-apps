@@ -39,7 +39,7 @@ import { inputsBesideStill, takeStill, WATCH_QUALITY } from "./pageStill";
 import { cropPng } from "./pngCrop";
 import { POINTER_BUTTONS } from "./pointerArrival";
 import { PageFrames, type SessionSend } from "./taskBrowserFrames";
-import { type ProtocolSend, wheelScroll } from "./wheelScroll";
+import { edgeScroll, type ProtocolSend, wheelScroll } from "./wheelScroll";
 
 /**
  * What a task page does over the browser's own protocol, whichever engine
@@ -1375,28 +1375,7 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
       ]);
     },
     scroll: async (direction) => {
-      if (direction === "top" || direction === "bottom") {
-        const { root } = await send<{
-          root: { children?: { nodeName: string; backendNodeId: number }[] };
-        }>("DOM.getDocument", { depth: 1 });
-        const document = root.children?.find((node) => node.nodeName === "HTML");
-        if (!document) throw new Error("The page has no document to scroll.");
-        // The scroll reads its rect in the display's own pixels, as
-        // `contentSize` is: `cssContentSize` stops partway down at 2x.
-        const { contentSize } = await send<{
-          contentSize: { width: number; height: number };
-        }>("Page.getLayoutMetrics");
-        await send("DOM.scrollIntoViewIfNeeded", {
-          backendNodeId: document.backendNodeId,
-          rect: {
-            x: 0,
-            y: direction === "top" ? 0 : Math.max(0, contentSize.height - 1),
-            width: 1,
-            height: 1,
-          },
-        });
-        return;
-      }
+      if (direction === "top" || direction === "bottom") return edgeScroll(send, direction);
       // The wheel lands on a later frame than this call returns, later
       // still on a busy computer. Wait for that scroll before the answer
       // reads the page (wheelScroll).

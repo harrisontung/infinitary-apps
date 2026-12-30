@@ -1,9 +1,9 @@
 /**
- * A wheel scroll of a task page (docs/task-browser.md, "Input actions").
- * The wheel is real input. It lands on a later frame than the protocol
- * call returns, later still on a busy computer, so the call waits for that
- * scroller's `scrollend` before it returns. A wheel that cannot move the
- * page does not wait that bound.
+ * The scrolls of a task page (docs/task-browser.md, "Input actions"): to its
+ * top or bottom edge, and by the wheel. The wheel is real input. It lands on
+ * a later frame than the protocol call returns, later still on a busy
+ * computer, so the call waits for that scroller's `scrollend` before it
+ * returns. A wheel that cannot move the page does not wait that bound.
  */
 
 /** How long a wheel scroll waits for the page to say its scroll ended. */
@@ -131,4 +131,27 @@ export async function wheelScroll(
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Scrolls the page's own document to its top or bottom edge. */
+export async function edgeScroll(send: ProtocolSend, direction: "top" | "bottom"): Promise<void> {
+  const { root } = await send<{
+    root: { children?: { nodeName: string; backendNodeId: number }[] };
+  }>("DOM.getDocument", { depth: 1 });
+  const document = root.children?.find((node) => node.nodeName === "HTML");
+  if (!document) throw new Error("The page has no document to scroll.");
+  // The scroll reads its rect in the display's own pixels, as
+  // `contentSize` is: `cssContentSize` stops partway down at 2x.
+  const { contentSize } = await send<{
+    contentSize: { width: number; height: number };
+  }>("Page.getLayoutMetrics");
+  await send("DOM.scrollIntoViewIfNeeded", {
+    backendNodeId: document.backendNodeId,
+    rect: {
+      x: 0,
+      y: direction === "top" ? 0 : Math.max(0, contentSize.height - 1),
+      width: 1,
+      height: 1,
+    },
+  });
 }
