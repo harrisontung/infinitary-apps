@@ -824,7 +824,8 @@ async function drivePage(
     ): Promise<T> => (await protocol.sendCommand(method, params, sessionId)) as T,
   );
   const shared: ProtocolPage = {
-    sendTo: contents.isOffscreen() ? inputThroughFrames(reach, () => state.frames) : reach,
+    sendTo: reach,
+    ...(contents.isOffscreen() ? { sendInput: inputThroughFrames(reach, () => state.frames) } : {}),
     events,
     onRefused: open.onRefused,
     allow: open.allow,

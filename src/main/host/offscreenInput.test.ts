@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { seededRandom } from "../../../tests/helpers/seededRandom";
 import { inputThroughFrames } from "./offscreenInput";
+import type { ProtocolState } from "./pageProtocol";
+import { inputsBesideStill } from "./pageStill";
 import { PageFrames, type SessionSend } from "./taskBrowserFrames";
 
 /**
@@ -80,6 +82,8 @@ async function browser({
   shows?: (box: Box, point: Point) => boolean;
 }) {
   const heard: Heard[] = [];
+  /** Where each move of the pointer went, and the buttons it said were down. */
+  const moves: { session: string | undefined; buttons: unknown }[] = [];
   let asked = 0;
   const answer = (method: string, params: Record<string, unknown>, session?: string): unknown => {
     const holds =
@@ -112,6 +116,7 @@ async function browser({
     session?: string,
   ): Promise<T> => {
     if (method.startsWith("Input.")) {
+      if (params.type === "mouseMoved") moves.push({ session, buttons: params.buttons });
       heard.push({
         session,
         type: String(params.type),
@@ -132,12 +137,21 @@ async function browser({
     );
   await attach("pay", "pay-frame");
   if (bank) await attach("bank", "bank-frame", "pay");
-  return { heard, frames, input: inputThroughFrames(send, () => frames) };
+  return { heard, moves, frames, input: inputThroughFrames(send, () => frames) };
 }
 
 /** Turns of the promise queue until the page heard as many inputs as it was given, or no more come. */
 async function until(heard: readonly Heard[], count: number): Promise<void> {
   for (let turn = 0; turn < 400 && heard.length < count; turn++) await Promise.resolve();
+}
+
+/** The page's input as the host sends it, in turn with its stills. */
+function besideStills(page: Awaited<ReturnType<typeof browser>>) {
+  const state = {
+    besideStill: new Set<Promise<void>>(),
+    frames: page.frames,
+  } as ProtocolState;
+  return { state, input: inputsBesideStill(page.input, state) };
 }
 
 describe("input on a page drawn offscreen", () => {
@@ -214,22 +228,62 @@ describe("input on a page drawn offscreen", () => {
     const command = new AbortController();
     const over = new Error("over");
     const at = { x: 316, y: 176 };
+    const { input } = besideStills(page);
     const late = [
-      page.input(
+      input(
         "Input.dispatchMouseEvent",
-        { type: "mousePressed", ...at },
+        { type: "mousePressed", button: "left", ...at },
         undefined,
         command.signal,
       ),
-      page.input("Input.dispatchKeyEvent", { type: "keyDown" }, undefined, command.signal),
-    ].map((input) => expect(input).rejects.toBe(over));
-    void page.input("Input.dispatchMouseEvent", { type: "mouseWheel", ...at });
+      input("Input.dispatchKeyEvent", { type: "keyDown" }, undefined, command.signal),
+    ].map((each) => expect(each).rejects.toBe(over));
+    void input("Input.dispatchMouseEvent", { type: "mouseWheel", ...at });
     await Promise.resolve();
     command.abort(over);
     await Promise.all(late);
     await until(page.heard, 1);
-    expect(page.heard).toEqual([{ session: "pay", type: "mouseWheel", x: 270, y: 30 }]);
+    // The frame that press was for holds no button, so nothing after it stays there.
+    const away = { x: 640, y: 560 };
+    void input("Input.dispatchMouseEvent", { type: "mouseReleased", button: "left", ...away });
+    await until(page.heard, 2);
+    expect(page.heard).toEqual([
+      { session: "pay", type: "mouseWheel", x: 270, y: 30 },
+      { session: undefined, type: "mouseReleased", ...away },
+    ]);
   });
+
+  // While the browser may still send the pointer by a still's layout, a move
+  // goes ahead of an input to where it goes, with the buttons held then.
+  it.each([
+    ["none, when the press before it never went out", true, 0, undefined],
+    ["the one pressed before it, which stays with its frame", false, 1, "pay"],
+  ])(
+    "moves the pointer ahead of an input with the buttons down: %s",
+    async (_which, ended, buttons, session) => {
+      const page = await browser({ pay: PAY, waits: [30] });
+      const { input, state } = besideStills(page);
+      const command = new AbortController();
+      const press = input(
+        "Input.dispatchMouseEvent",
+        { type: "mousePressed", button: "left", x: 316, y: 176 },
+        undefined,
+        command.signal,
+      );
+      press.catch(() => undefined);
+      state.strayUntil = Date.now() + 200;
+      if (ended) command.abort(new Error("over"));
+      const at = { x: 640, y: 560 };
+      void input("Input.dispatchMouseEvent", { type: "mouseWheel", ...at });
+      await vi.waitFor(() => expect(page.heard.at(-1)?.type).toBe("mouseWheel"));
+      expect(page.heard.map(({ type }) => type)).toEqual([
+        ...(ended ? [] : ["mousePressed"]),
+        "mouseMoved",
+        "mouseWheel",
+      ]);
+      expect(page.moves).toEqual([{ session, buttons }]);
+    },
+  );
 
   it("lets a drag go on the page when the frame it began in went away", async () => {
     const page = await browser({ pay: PAY });

@@ -734,12 +734,13 @@ The answer says the editor may hold the old text, the new text or a mix, and tha
 An action that was to press Enter after it does not, and `fillform` stops there and says how many fields it had filled.
 Those waits share the command's 30 seconds:
 once they are over the command is answered for with how many fields it had filled,
-and it sends the page no more keys, text or focus,
+and it sends the page no more keys, text or focus and scrolls it to no other field,
 since the page may be the next command's or the captain's by then.
 The host checks this as each input leaves for the page (`HostBrowserPage.until`),
 since an input may wait there behind a still,
 the page's first frame or the frame under it;
-only the release of a key or button already pressed still goes.
+only the release of a key or button already pressed still goes,
+and a press held back counts as no button down for the input after it.
 The captain's line then names what was done and what could not be confirmed,
 never a field or an Enter that was not.
 That covers a read-only editor, a page that keeps the select-all key or the focus for itself, a page that changes the text as it arrives, and a page that does not draw in time.

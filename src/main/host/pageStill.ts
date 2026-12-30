@@ -1,3 +1,4 @@
+import type { InputSend } from "./offscreenInput";
 import type { ProtocolState } from "./pageProtocol";
 import { pointerArrives } from "./pointerArrival";
 import type { SessionSend } from "./taskBrowserFrames";
@@ -90,9 +91,9 @@ function strayFor(state: ProtocolState, params: Record<string, unknown> | undefi
  * press. Nothing is sent once its `ends` aborts, however long it waited here,
  * but the release of what was pressed before.
  */
-export function inputsBesideStill(send: SessionSend, state: ProtocolState): SessionSend {
+export function inputsBesideStill(send: InputSend, state: ProtocolState): SessionSend {
   let last: Promise<void> | undefined;
-  /** The mouse buttons held once every input sent has arrived. */
+  /** The mouse buttons held by the inputs that went out. */
   let held: string[] = [];
   return async <T = Record<string, unknown>>(
     method: string,
@@ -101,35 +102,36 @@ export function inputsBesideStill(send: SessionSend, state: ProtocolState): Sess
     ends?: AbortSignal,
   ): Promise<T> => {
     const until = RELEASES.includes(String(params?.type)) ? undefined : ends;
-    const sendInTime: SessionSend = async (each, given, to) => {
-      until?.throwIfAborted();
-      return send(each, given, to, until);
-    };
-    if (!isInput(method)) return sendInTime<T>(method, params, sessionId);
-    const go = async (): Promise<T> => {
-      until?.throwIfAborted();
+    const inTime = (): void => until?.throwIfAborted();
+    if (!isInput(method)) return send<T>(method, params, sessionId, inTime);
+    let passed = (): void => undefined;
+    const turn = new Promise<void>((resolve) => {
+      passed = () => {
+        if (last === turn) last = undefined;
+        resolve();
+      };
+    });
+    const leaves = (): void => {
+      inTime();
       if (params?.type === "mousePressed") held = [...held, String(params.button)];
       if (params?.type === "mouseReleased") held = held.filter((each) => each !== params.button);
-      return send<T>(method, params, sessionId, until);
+      passed();
     };
+    // The next one's turn comes once this went out or never will, so it finds
+    // `held` as the page has it, and never waits for this one's answer.
+    const go = (): Promise<T> => send<T>(method, params, sessionId, leaves).finally(passed);
     const before = last ?? stillDone(state);
-    if (!before && !strayFor(state, params)) return holdingStill(state, go);
-    let sent = (): void => undefined;
-    const turn = new Promise<void>((resolve) => {
-      sent = resolve;
-    });
     last = turn;
+    if (!before && !strayFor(state, params)) return holdingStill(state, go);
     await before;
     return holdingStill(state, async () => {
       const forMs = strayFor(state, params);
       if (forMs && !until?.aborted) {
         const point = { x: Number(params?.x), y: Number(params?.y) };
-        await pointerArrives(sendInTime, state.frames, point, held, forMs);
+        const move: SessionSend = (...asked) => send(asked[0], asked[1], asked[2], inTime);
+        await pointerArrives(move, state.frames, point, held, forMs);
       }
-      const answer = go();
-      if (last === turn) last = undefined;
-      sent();
-      return answer;
+      return go();
     });
   };
 }

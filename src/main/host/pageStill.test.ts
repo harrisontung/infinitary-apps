@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { inputAtOnce } from "./offscreenInput";
 import type { ProtocolState } from "./pageProtocol";
 import { inputsBesideStill } from "./pageStill";
 import type { SessionSend } from "./taskBrowserFrames";
@@ -21,7 +22,7 @@ function besideLongStill() {
     still: new Promise<void>(() => undefined),
     besideStill: new Set<Promise<void>>(),
   } as ProtocolState;
-  return { sent, input: inputsBesideStill(send, state) };
+  return { sent, input: inputsBesideStill(inputAtOnce(send), state) };
 }
 
 // docs/task-browser.md, "Pictures for a small view": an input waits for a

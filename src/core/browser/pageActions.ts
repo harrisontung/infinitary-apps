@@ -175,13 +175,19 @@ export class PageActions {
                 `${labelOf(field.entry)} is not an editable text field; no fields were filled.`,
               );
           }
+          const typing = page.until(command.ends);
+          // Finding a field's place scrolls the page to it, so both looks at a field end with the command.
+          const isPlaced = async (target: number): Promise<boolean> => {
+            const box = await typing.box(target);
+            command.ends.throwIfAborted();
+            return box !== null;
+          };
           for (const field of fields) {
-            if (!(await page.box(field.entry.target)))
+            if (!(await isPlaced(field.entry.target)))
               return refused(
                 `${labelOf(field.entry)} is not on the page now; no fields were filled.`,
               );
           }
-          const typing = page.until(command.ends);
           let filled = 0;
           for (const field of fields) {
             if (
@@ -193,7 +199,7 @@ export class PageActions {
                 browser,
                 `Stopped after filling ${filled} fields: the page moved. Read it before filling more.`,
               );
-            if (!(await typing.box(field.entry.target)))
+            if (!(await isPlaced(field.entry.target)))
               return answer(
                 browser,
                 `Stopped after filling ${filled} fields: ${labelOf(field.entry)} is no longer visible.`,

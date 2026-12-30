@@ -258,7 +258,10 @@ export class FakePage implements HostBrowserPage {
     await this.pendingSettle;
   };
   nodes = async () => this.nodeList;
+  /** Each control whose place was asked for, which scrolls the real page to it. */
+  soughtBoxes: number[] = [];
   box = async (target: number) => {
+    this.soughtBoxes.push(target);
     await this.pendingBox;
     return this.boxes.get(target) ?? null;
   };

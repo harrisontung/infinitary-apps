@@ -31,6 +31,7 @@ import {
 } from "@core/host";
 import { TASK_BROWSER_PASTE_MAX } from "@shared/taskBrowser";
 import { EDITOR_DRAWN_MS, editorAround, type PageElement, replaceInEditor } from "./codeEditor";
+import { type InputSend, inputAtOnce } from "./offscreenInput";
 import { quadOf, shownPart } from "./pageBox";
 import { furnishDocument, guardDocument, prepareDocument } from "./pageDocument";
 import { focusedField } from "./pageField";
@@ -232,6 +233,8 @@ export function pngSize(png: Uint8Array): { width: number; height: number } {
  */
 export type ProtocolPage = {
   sendTo: SessionSend;
+  /** How its input goes out where the browser does not find the frame under it (`inputThroughFrames`); `sendTo` when absent. */
+  sendInput?: InputSend;
   events: HostPageEvents;
   /** The browser's refusals: a certificate that did not verify is one. */
   onRefused: HostBrowserOpen["onRefused"];
@@ -1094,7 +1097,7 @@ export type ProtocolCommands = Pick<
 export function protocolCommands(
   page: ProtocolPage,
   state: ProtocolState,
-  sendTo = inputsBesideStill(page.sendTo, state),
+  sendTo = inputsBesideStill(page.sendInput ?? inputAtOnce(page.sendTo), state),
 ): ProtocolCommands {
   const send = pageSend({ ...page, sendTo });
   const { frames } = state;

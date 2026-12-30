@@ -20,9 +20,9 @@ import type { HostBrowserBox } from "@core/host";
  */
 
 /**
- * The protocol, sent to the page's own session or to one of its frames'. An
- * input may wait its turn, so one that must not reach the page after `ends`
- * aborts is checked as it is sent, not as it is asked for.
+ * The protocol, sent to the page's own session or to one of its frames'.
+ * `inputsBesideStill` alone reads `ends`: once it aborts, nothing still
+ * waiting there is sent.
  */
 export type SessionSend = <T = Record<string, unknown>>(
   method: string,

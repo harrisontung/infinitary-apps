@@ -248,6 +248,23 @@ describe('a code editor (docs/task-browser.md, "A code editor")', () => {
     expect(did()).toBe('could not confirm the text in "Name"');
   });
 
+  it("looks for no other field once its command's bound is over, so the page stays where it was scrolled", async () => {
+    const on = await onEditor("replaced");
+    const { page, fire, did } = on;
+    let settle = () => {};
+    page.pendingBox = new Promise<void>((resolve) => {
+      settle = resolve;
+    });
+    const filling = fillThree(on);
+    await vi.waitFor(() => expect(page.soughtBoxes).toEqual([40]));
+    fire(TASK_BROWSER_COMMAND_MS);
+    expect((await filling).refused).toBe("refused");
+    settle();
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(page.soughtBoxes).toEqual([40]);
+    expect(did()).not.toContain("filled");
+  });
+
   it("says it filled every field only once each was", async () => {
     const on = await onEditor("replaced");
     let settle = () => {};
