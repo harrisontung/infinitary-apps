@@ -22,7 +22,13 @@ import {
 import { WORDING_FILE } from "../scripts/generate-review-fingerprints.ts";
 import { LIST_FILE, ORDER_FILE, orderText, STEPS_FOLDER } from "../scripts/migration-order.ts";
 import { changeBase } from "../scripts/review-records.ts";
-import { loadYamlFile, workflowString, workflowValue } from "./helpers/releaseWorkflows.ts";
+import { phoneFile } from "./helpers/phoneFiles";
+import {
+  firstTry,
+  loadYamlFile,
+  workflowString,
+  workflowValue,
+} from "./helpers/releaseWorkflows.ts";
 import { scratchDir } from "./helpers/scratchDirs";
 import { SEAT_TEMPLATES_FILE } from "./helpers/seatTemplates.ts";
 
@@ -192,11 +198,8 @@ it("hands over the phone card pages' whole old layout, a patch over 64 MB that a
   const root = join(dir, "work");
   mkdirSync(root);
   git(root, "init", "-q", "-b", "main");
-  // The four pages at the 19 MB or so each had in that run's batch version, in the committed page's own lines.
-  const page = readFileSync(
-    "ios/Infinitary/InfinitaryApp/CardAssets/CardHost.generated.js",
-    "utf8",
-  );
+  // The four pages at the 19 MB or so each had in that run's batch version, in the written page's own lines.
+  const page = phoneFile("ios/Infinitary/InfinitaryApp/CardAssets/CardHost.generated.js");
   const oldLayout = page.repeat(Math.round(19_000_000 / Buffer.byteLength(page)));
   const pages = [
     "android/app/src/main/assets/cards/CardHost.generated.js",
@@ -261,7 +264,7 @@ it("pushes the regenerated files as one commit on the batch branch, then ends on
       jobs: { "push-regenerated": { steps: Partial<Step>[] } };
     }
   ).jobs["push-regenerated"];
-  const step = job.steps.find((candidate) => candidate.run) as Step;
+  const step = firstTry(job.steps).find((candidate) => candidate.run) as Step;
   const contexts = {
     inputs: { trigger: "Merge batch", head },
     github: { head_ref: "infinitary-batch/one" },

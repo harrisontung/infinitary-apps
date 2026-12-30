@@ -22,7 +22,7 @@ import { launchApp } from "./launch";
 import { encodePng } from "./pictureFixtures";
 import { pastePictures, promptInput } from "./prompt";
 import { readSavedData } from "./savedData";
-import { cardReply, shownCard, shownEntry } from "./stack";
+import { cardLeave, cardReply, shownCard, shownEntry } from "./stack";
 import { focusOn, pressKey } from "./windowKeys";
 
 /**
@@ -31,7 +31,8 @@ import { focusOn, pressKey } from "./windowKeys";
  * makes a one-use link; a Chromium that opens it on this computer pairs,
  * shows the first mate's window, answers a card with a note pointed at in it
  * and a picture, as the app does, and runs a card's own
- * script, with the library and engine it names, and loads its picture from a frame the door serves it, and it
+ * script, with the library and engine it names, and loads its picture from a frame the door serves it, a
+ * pressed card leaves before the press reaches this computer, and it
  * offers no dictation and its Settings leaves out what only the desktop
  * program does, and a card's code that asks for the microphone is refused with
  * nothing asked (docs/browser-door.md, "What stays with the app"); Remove cuts it off at
@@ -145,6 +146,18 @@ test("a browser on this computer pairs with a one-use link, answers a card, and 
     const tab = await browser.newPage();
     const pageErrors: string[] = [];
     tab.on("pageerror", (error) => pageErrors.push(error.message));
+    // What the page sends can be kept from the first mate's computer, so a press is seen before any answer.
+    let holding: (() => void)[] | null = null;
+    await tab.routeWebSocket(
+      (url) => url.pathname === CONNECTION_PATH,
+      (socket) => {
+        const home = socket.connectToServer();
+        socket.onMessage((message) => {
+          if (holding) holding.push(() => home.send(message));
+          else home.send(message);
+        });
+      },
+    );
     await tab.goto(pairing);
     // The window, drawn in the browser, shows the first mate's card.
     await expect(shownCard(tab, TITLE)).toBeVisible({ timeout: 30_000 });
@@ -209,6 +222,34 @@ test("a browser on this computer pairs with a one-use link, answers a card, and 
     await cardBody(tab, SCRIPTED).getByRole("button", { name: "Start microphone" }).click();
     await expect(cardBody(tab, SCRIPTED).locator("#heard")).toHaveText("refused: NotAllowedError");
     await expect(tab.locator("[data-card-capture]")).toHaveCount(0);
+
+    // A pressed card leaves before the first mate's computer hears of it (primitives/predicted-changes.md;
+    // the captain's ask that "almost every action i take has a delay" end across the whole app).
+    const saved = () =>
+      readSavedData(userDataDir, (data) =>
+        data.prepare("SELECT chosen_action, minimized FROM cards WHERE id = ?").get("tide-table"),
+      );
+    for (const { press, leaves } of [
+      { press: cardLeave(tab), leaves: { chosen_action: null, minimized: 1 } },
+      {
+        press: shownEntry(tab).getByRole("button", { name: "Done", exact: true }),
+        leaves: { chosen_action: "done" },
+      },
+    ]) {
+      const before = saved();
+      const held: (() => void)[] = [];
+      holding = held;
+      await press.click();
+      await expect(shownCard(tab, SCRIPTED)).toHaveCount(0);
+      expect(saved()).toEqual(before);
+      holding = null;
+      for (const send of held) send();
+      await expect.poll(saved).toMatchObject(leaves);
+      if (leaves.chosen_action) continue;
+      await tab.evaluate(() => window.infinitary.cards.minimize("tide-table", false));
+      await expect(shownCard(tab, SCRIPTED)).toBeVisible();
+      await expect.poll(saved).not.toMatchObject(leaves);
+    }
 
     // The main window offers no dictation in a browser: the page says no recognizer runs here, so
     // the message box's hint never names the dictation key. The window decides from two reads it

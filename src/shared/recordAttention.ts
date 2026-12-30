@@ -1,11 +1,11 @@
 import { formatList, formatNumber } from "./i18n/format";
 import * as m from "./i18n/messages.generated";
 import { wordedLine } from "./i18n/said";
-import { recordBarOf } from "./recordBar";
+import { recordBarOf } from "./recordBarRule";
 import { PRESSING_STATUS, type TaskStatus, taskStatusOf } from "./taskPresentation";
 import type { TaskDetail, TaskView } from "./tasks";
 import { recordAttentionWaits, taskWaitText, waitStopsOf } from "./taskWaits";
-import { atProviderWords } from "./workPosture";
+import { atProviderWords } from "./workPostureWords";
 
 /**
  * The sentence the task record leads its Info tab with when something is

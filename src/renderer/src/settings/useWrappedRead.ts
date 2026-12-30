@@ -1,4 +1,5 @@
-import type { RecordRefusal, UsageWrapped, UsageWrappedQuery } from "@shared/usageWrapped";
+import type { UsageWrappedQuery } from "@shared/usageReadArgs";
+import type { RecordRefusal, UsageWrapped } from "@shared/usageWrapped";
 import { useEffect, useState } from "react";
 import { appReadExecutor } from "../plugins/reads/appExecutor";
 

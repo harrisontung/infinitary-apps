@@ -60,6 +60,7 @@ and `tests/intake-replay-set.test.ts` fails without one.
 | Nothing owed | rounds only | | It works from the task record, which GitHub lacks. |
 | The picks | rounds only | | GitHub asks nothing on a card. |
 | What a round lists | shared | `scripts/intake/shadow/list.mjs` | One script lists for both sides. |
+| Filed from Discord | shared | `scripts/intake/discord-mark.mjs` | One script says whose an issue or a comment is, for every step on both sides. |
 | Whose turn it is | GitHub only | `.github/workflows/whose-turn.yml` | GitHub keeps the labels both sides read. |
 | What a round reads | shared | `reader` | Both read the same parts of an item. |
 | What a round answers | shared | `drafter`, `judge` | A reply means the same whoever sends it. |
@@ -70,17 +71,18 @@ and `tests/intake-replay-set.test.ts` fails without one.
 | After the reproduce step | rounds only | | GitHub drafts no reply that rests on a task. |
 | Measure first | shared | `drafter`, `judge` | An idea whose case is a number gets the same first reply. |
 | After the evaluation | rounds only | | GitHub drafts no reply that rests on a task. |
-| Which pull requests reach the review | shared | `judge` | `accepted` on an issue is what lets a pull request for it in. |
+| Which pull requests reach the review | shared | `judge`, `reviewer`, `confirmer` | The same six criteria let a pull request in on both sides. |
+| Missing basics | GitHub only | `.github/workflows/missing-basics.yml` | A script finds what git alone shows is missing. |
 | Check starts | shared | `.github/workflows/outside-start.yml` | The review passes a version, and GitHub starts its checks. |
 | Once main passes | shared | `.github/workflows/outside-start.yml` | GitHub reruns the checks; the rounds do while it is off. |
 | After the click | rounds only | | GitHub has no card to click. |
 | The outside request first | rounds only | | GitHub files no work. |
 | The line in the commit | shared | `scripts/intake/outside-issue.mjs` | Every builder writes the line, and GitHub and the rounds read it with one script. |
-| The review | rounds only | | GitHub's side answers no pull request. |
-| A version that conflicts with main | rounds only | | GitHub's side answers no pull request. |
-| Carrying it to the merge | rounds only | | GitHub's side answers no pull request. |
+| The review | shared | `reviewer` | Both judge a version by it; only the crew runs one, or acts on its steps. |
+| A version that conflicts with main | rounds only | | GitHub asks the author to bring `main` in; only the crew pushes it. |
+| Carrying it to the merge | rounds only | | It starts from the maintainer's click on a card. |
 | The send task | shared | `checker`, `scripts/intake/shadow/gate.mjs` | A draft passes the same checks on both sides. |
-| What is odd | shared | `reader`, `drafter`, `judge`, `checker` | GitHub holds odd drafts; local picks reserve a card for unclear, costly choices. |
+| What is odd | shared | `reader`, `drafter`, `judge`, `checker`, `reviewer`, `confirmer` | GitHub holds odd drafts; local picks reserve a card for unclear, costly choices. |
 | When the work ends | shared | `.github/workflows/intake-thank-yous.yml` | GitHub thanks for work that shipped; a waiting task and stopped work are the rounds' alone. |
 | Thanked on GitHub | shared | `.github/workflows/intake-thank-yous.yml` | GitHub sends, and the day's first round takes what it could not. |
 | The thank-you send task | shared | `scripts/intake/thank-yous.mjs` | Both sides fill the same templates and check them with one script. |
@@ -91,6 +93,7 @@ and `tests/intake-replay-set.test.ts` fails without one.
 | On GitHub | GitHub only | `.github/workflows/intake-shadow.yml` | It describes the workflow. |
 | The hand-off | shared | `scripts/intake/shadow/post.mjs` | GitHub labels what the rounds then read. |
 | Reproduced on GitHub | shared | `.github/workflows/intake-lab.yml` | GitHub's machines reproduce, and the rounds' list tells what came of it. |
+| Reviewed on GitHub | GitHub only | `.github/workflows/outside-review.yml` | It describes the workflow; its two readers carry the sections above. |
 | Every answer that fits | GitHub only | `drafter`, `judge` | No local step names every answer. |
 | What a round never does | rounds only | | GitHub's limits are its jobs' permissions ("On GitHub"). |
 | Before a method change merges | shared | `scripts/evals/intake-shadow-replay.ts` | A change is replayed on each side that reads it. |
@@ -135,14 +138,17 @@ Outside intake hand-off, while it is on, is the same yes at each hand-off of Git
 Outside intake thank-yous, while it is on, is the maintainer's standing yes to start one thank-you send task for each release of the project's repository that GitHub tells it was published,
 and the one round that task asks for ("A round for waiting tasks").
 None allows a reply, check start or merge.
-A reply goes out with no click in three ways only:
+A reply goes out with no click in four ways only:
 from a send or picks task, or a review sending its own clear `changes-requested` reply, on the intake direction ("The intake direction"),
 and,
 while `GITHUB_REPLIES` is true,
 from GitHub's side as a bug's first reply that its gate passed and that leaves the issue open ("On GitHub"),
 and,
 while `GITHUB_THANKS` is true,
-from GitHub's side as a thank-you for shipped work or the reply that part of it shipped ("Thanked on GitHub").
+from GitHub's side as a thank-you for shipped work or the reply that part of it shipped ("Thanked on GitHub"),
+and,
+on an `accepted` pull request,
+from GitHub's scripts as the request for missing basics while `GITHUB_ASKS_BASICS` is true, or as the timer's comment that gives a reviewed version back ("Missing basics").
 A run starts only on a review's pass of that exact version,
 on the maintainer's click on a review's run card,
 or on a pass or click it already carries ("Check starts"),
@@ -181,7 +187,7 @@ which tells the maintainer on one card.
 The quotes below are the script's own text,
 written by `node scripts/intake/rule-text.mjs --write-page`;
 `node scripts/intake/rule-text.mjs --check` fails while the page quotes other words,
-and `tests/intake-owed-items.test.ts` holds the page to it.
+and `tests/intake-rule-text.test.ts` holds the page to it.
 A change to a prompt is made in the script,
 which changes its `Rule text` line too,
 and after it merges the first mate saves the text the script prints as the prompt of each rule that holds it in Settings.
@@ -416,11 +422,14 @@ It reads GitHub only through `infinitary-forge-axi read` in its shell, each read
 | File | Read | Fields |
 | --- | --- | --- |
 | `open-N` | `/repos/{owner}/{repo}/issues?state=open&sort=created&direction=asc&per_page=100&page=N`, from page 1 until a page holds fewer than 100 items | `number`, `created_at`, `updated_at`, `comments`, `user.login`, `user.type`, `author_association`, `labels.name`, `pull_request.url` |
-| `closed-1` | `/repos/{owner}/{repo}/issues?state=closed&sort=updated&direction=desc&per_page=100` | the same and `closed_at` |
+| `closed-1` | `/repos/{owner}/{repo}/issues?state=closed&sort=updated&direction=desc&per_page=100` | the same, `closed_at`, `closed_by.login` and `closed_by.type` |
+| `closed-timer-N` | `/repos/{owner}/{repo}/issues?state=closed&labels=accepted,closed%20by%20timer&sort=created&direction=asc&per_page=100&page=N`, until a page holds fewer than 100, since one the timer closed waits for its answer however many others changed since | those of `open-N` and `closed_at` |
 | `comments-N` | `/repos/{owner}/{repo}/issues/comments?since=SINCE&sort=created&direction=asc&per_page=100&page=N`, until a page holds fewer than 100 | `issue_url`, `created_at`, `user.login`, `user.type`, `author_association`, `id` |
 | `pulls-N` | `/repos/{owner}/{repo}/pulls?state=open&per_page=100&page=N`, until a page holds fewer than 100 | `number`, `head.sha`, `base.ref` |
 | `pushes-N` | `/repos/{owner}/{repo}/actions/workflows/check-file-flag.yml/runs?created=%3E%3DSINCE&per_page=100&page=N`, until a page holds fewer than 100 | `workflow_runs.head_sha`, `workflow_runs.created_at` |
-| `permission-LOGIN` | `/repos/{owner}/{repo}/collaborators/{login}/permission` for each login whose author association could hold write access, once every item and comment page is saved | `permission` |
+| `permission-LOGIN` | `/repos/{owner}/{repo}/collaborators/{login}/permission` for each login whose author association could hold write access, and each person other than its author who closed an item, once every item and comment page is saved | `permission` |
+| `discord-N` | `/repos/{owner}/{repo}/issues?labels=from-discord&creator=LOGIN&state=all&sort=updated&direction=desc&per_page=20&page=N`, only when a saved item is by that account and carries the label, until each such item is found ("Filed from Discord"); the script keeps only the Discord mark | `number`, `body`, `user.login`, `labels.name`, `pull_request.url` |
+| `discordcomment-ID` | `/repos/{owner}/{repo}/issues/comments/{id}` for that account's newest comments on such an issue, back to its newest reply; the script keeps only whether each carries over a Discord person's words | `body` |
 | `botcomment-ID` | `/repos/{owner}/{repo}/issues/comments/{id}` for each comment of the workflow's bot that can change the list, once every permission is saved, since a task's GitHub reads are limited: one on an open issue the list does not leave out anyway ("What a round lists"), newer than the issue's newest reply from an account that can write, and not under `needs reproduce`, `needs maintainer` or `pr-welcome`, where that bot's comments count as replies unread; the script keeps only whether it opens with the crewmate line | `body` |
 | `handoff-run`, `handoff-artifact`, `handoff-index` | while GitHub's side hands over, the successful runs of `intake-handoff.yml` on `main`, the artifacts by its name, and the `index.json` of the newest one those runs made, by creation time, which holds numbers, labels, times and file names alone ("The hand-off") | `workflow_runs.id`; `artifacts.id`, `artifacts.expired`, `artifacts.created_at`, `artifacts.workflow_run.id` |
 | `turns-run`, `turns-artifact`, `turns-index` | the finished timed runs of `whose-turn.yml` on `main` (a failed one included, since a run that passed over an item GitHub refused fails with the rest of its index saved), the artifacts by its name, and the `turns.json` of the newest one those runs made, which holds numbers, turns, versions and times alone ("Whose turn it is") | the same |
@@ -441,6 +450,9 @@ the list of marked tasks, `tasks --status live --marker-prefix item:`,
 since an idle task is live but not `open`,
 and the next pages a list names,
 up to where a text search's finds holding the whole text end.
+Once that list is saved, it asks when each marker came onto its task, or onto the closed task it came from,
+from the timeline notes the record writes for markers added (`docs/task-record.md`, "A task's markers"),
+and for the live waiting tasks, which tell a waiting task's hold from any other.
 It also asks for the steps on outside items that closed since the previous round,
 or in the last 48 hours on "none today",
 whose goals open with "Outside request (#N)":
@@ -477,6 +489,7 @@ It prints one `For the first mate: review` line for the pull requests it leaves 
 It also prints when reproduction on GitHub is paused or off,
 and on Mondays' first round how many bugs it reproduced in 7 days against the runs the plan's limit stopped ("Reproduced on GitHub").
 On the day's first round it prints `Accepted items no open task holds` and their numbers, when there are any.
+It prints `Accepted pull requests the waiting-on-author timer closed` and their numbers in every round that lists one ("What a round lists").
 When the brief says "none today",
 the step also runs the day's sweep of waiting tasks,
 `node scripts/intake/waiting-sweep.mjs --dir DIR --repo OWNER/REPO --by KEY`,
@@ -509,6 +522,7 @@ The digest holds, for each listed item:
 
 - number and kind (issue or pull request);
 - author and whether they can write (by GitHub collaborator permission);
+  for an issue from a person on Discord, that person, who cannot, and that it is from Discord ("Filed from Discord");
 - labels;
 - what changed since the crew's last reply;
 - the reader's reading: bug, idea, idea whose case is a number, question, security report or pull request;
@@ -843,7 +857,8 @@ Count the total distinct items considered, recommendations taken, items flagged 
 Draw the card with the shared card stylesheet, in this order:
 
 1. Open with one sentence saying what needs the maintainer's picks, then one overview table with a row for every place.
-   Show the number, kind and ask, what makes the choice unclear, what a wrong choice would cost, and the recommendation.
+   Show the item's own number as `#N`, never the row's place in the table,
+   then its kind and ask, what makes the choice unclear, what a wrong choice would cost, and the recommendation.
    Draw no other figure.
 2. Give each place one `<section class="inf-panel" style="margin-bottom: var(--space-3)">`.
    Use the inline margin, never a `<style>` sheet, which lays the card out as a preview.
@@ -914,7 +929,17 @@ An item is listed when the metadata shows one of these:
   for which the proposer drafts a rerun only while `GITHUB_STARTS` is false,
   and its proposer drafts nothing when none holds and says so,
   which keeps it off the list until something changes ("Nothing owed");
-- it is a closed item that its author or any other account that cannot write commented on after it closed and after the crew's last reply;
+- it is a closed item that its author or any other account that cannot write commented on after the crew's last reply,
+  and, when an account that cannot write closed it, after it closed too:
+  when the crew, GitHub's workflow or other automation closed it,
+  an answer to the crew's last reply can come while the close still waits in a workflow's queue,
+  so the close counts only when no crew reply shows;
+  GitHub's list names who closed each item;
+- it is a closed pull request labeled `accepted` and `closed by timer`:
+  the timer closed it on a silent author though the project wants the change.
+  Its proposer puts in the asks follow-up whether the crew finishes the change with its author credited;
+  the reply to a yes carries the mark `accepted` and to a no `declined`,
+  and either takes the label off and so the item off the list;
 - it is an open issue labeled `needs reproduce` or `needs maintainer`,
   until a live waiting task carries it:
   GitHub's side handed it over ("The hand-off");
@@ -946,7 +971,11 @@ an item filed earlier whose comments show no crew reply in that window,
 and no new outside act,
 is left for the day's first round.
 The first round of each day, given "none today", sees every open item's comments, so an item an earlier round left, or one only its comments show is owed a reply, waits at most a day.
-An item already in flight, marked `item:N` on a live task ("The list"), is left out until that task closes, so a reply waiting to go out or on the maintainer's card is never drafted twice.
+An item already in flight, marked `item:N` on a live task ("The list"), is left out so a reply waiting to go out or on the maintainer's card is never drafted twice:
+while the issue's waiting task holds it, until an outside act after the crew's last reply;
+while any other live task holds it, until a crew reply newer than that task's marking, after which the lines above decide.
+So a picks task waiting on one item lets a new comment on the items it already answered through,
+and a marker that shows no marking time holds its item until its task closes.
 
 What the news is,
 and whether an open promised issue has no waiting task,
@@ -955,6 +984,7 @@ never the list's or the fenced reader's ("The proposals");
 an issue with no news and no waiting task is checked only in a round that lists it for another reason.
 
 A version the crew pushed itself, the `to` of a crew-update mark ("Carrying it to the merge"), is not the author's push: the list may list it, its reader names it as the crew's update, and its proposer drafts nothing for it.
+The comment that asks for missing basics, and the one with which the timer gives a reviewed version back, count as the crew's reply too, though neither opens with the crewmate line ("Missing basics").
 Every other comment from GitHub's bot accounts never moves the clock: the check-file flag, the agreement and Careful review checks and the timer's reminder all leave it where it was.
 A bug's first reply is a crew reply,
 so the bug stays off the list while its reproduce step runs and comes back once the step finished;
@@ -965,7 +995,12 @@ Never listed:
 
 - an item labeled `waiting on author`: the timer reminds and closes it, and its author's reply or push puts it back in triage;
 - a pull request GitHub's recheck found waiting on its author for a failing check, whatever was said on it up to then ("Whose turn it is");
-- an item whose author can write to the project, except an issue labeled `from-app`, the label of an issue the app's `/feedback` files (`docs/feedback.md`, "Triage"), whoever filed it;
+- an item whose author can write to the project,
+  except an issue labeled `from-app`,
+  the label of an issue the app's `/feedback` files (`docs/feedback.md`,
+  "Triage"),
+  whoever filed it,
+  and an issue the crew filed for a person on Discord ("Filed from Discord");
 - an item opened by an automation account, such as `dependabot` or `renovate`.
 
 Whether an account can write is GitHub's collaborator permission (`/repos/{owner}/{repo}/collaborators/{login}/permission`, `admin` or `write`), never a comment's author relation, as the triage mark judges it; the list reads it for each account whose author association could hold write access, and every other account cannot write.
@@ -978,6 +1013,36 @@ The listed items take two lanes, in this order, and the batches follow it:
 Each proposer keeps that order in its follow-ups, and the picks card fills its places the same way.
 A drafts follow-up holds every plain reply and rerun its proposer drafted, with no cap.
 A draft only takes a place on the picks card if the item is flagged ("What is odd").
+
+## Filed from Discord
+
+The crew files a person's Discord post as an issue under a maintainer's account (`docs/discord-feedback.md`).
+Intake answers that issue as the person's own, though the account can write to the project.
+
+An issue is from Discord only when all of these hold:
+
+- the account the crew files under made it (`FILING_ACCOUNT` in `scripts/intake/discord-mark.mjs`);
+- it carries the label `from-discord`;
+- its description holds exactly one Discord mark, `<!-- infinitary-discord v1 thread=ID … -->`.
+
+The label or a mark on anyone else's issue, or on any pull request, changes nothing.
+On an issue from Discord:
+
+- **Its author** is the person in the thread the mark names.
+  They have no account here, so a digest calls them `discord-thread-ID`; two issues of one thread are one person's.
+- **A comment by that account that holds one Discord mark** carries over a person's words, never a crew reply, and a triage mark in it does nothing.
+  From the issue's own thread they are the author's words: they answer a request, start the reminder's count again and are owed a reply.
+  From another thread they are another outside person's.
+- **Any other comment by that account** is the crew's reply, and its edits, renames and reopenings are not the author's.
+- **A reply mentions no account.**
+  Where this page writes `@author`, the words leave it out: "Thank you for this report."
+  It is checked with `--from-discord` in place of `--author`.
+- **A detail the issue already holds**, under the headings its form asks for, is not asked for again.
+- **A question** asks for an answer in the Discord thread, which the crew carries over.
+  Where this page's words ask the author to say something here, they say "in your Discord thread" instead.
+
+A step that reads no words, such as the send task, takes from its entry that the issue is from Discord, and checks that the account and the label are as above.
+It reads that account's newest comments there alone, by id, and keeps of each only whether it holds a Discord mark.
 
 ## Whose turn it is
 
@@ -1003,10 +1068,13 @@ It posts, closes, approves and merges nothing.
 3. The newest mark asks the author for something (`needs-info` or `changes-requested`): its author's, until something answers it, then ours.
    The author's comment, push, edit or reopening answers it, and so do an update the crew pushes and a pass of the checks the note had named before the request.
 4. The newest mark is `pr-welcome`: anyone's.
-5. Anything else is ours.
+5. Its author marks a pull request as a draft and did nothing on it for 14 days since the crew's last answer or update: its author's.
+6. Anything else is ours.
 
-A mark counts from an account that can write to the project or in a reply of GitHub's side that opens with the crewmate line.
+One comment of the author's is no answer: one GitHub's review set aside with a thumbs up, such as "later" or thanks ("Reviewed on GitHub").
+A mark counts from an account that can write to the project, in a reply of GitHub's side that opens with the crewmate line, or in the two comments its scripts write with no model ("Missing basics").
 The author's edit of their description or of a comment of theirs counts even when a maintainer edited the same words later; a maintainer's edit is no answer.
+On an issue from Discord only a comment that carries the author's words over is an act of theirs ("Filed from Discord").
 A version arrived when GitHub made its first check suite, since a commit's own date is whatever its author's computer said.
 One GraphQL query reads 50 issues or 25 pull requests with all of that.
 A pass over every open item so takes a small part of the 1,000 points an hour GitHub gives a workflow's token.
@@ -1564,11 +1632,66 @@ and its file list holds what the checks would fail without:
 a release note or exclusion under `release-notes/changes/` (`docs/release-notes.md`) and,
 where it changes English catalog files,
 the same files in every catalog language (`docs/i18n.md`).
-One whose file list lacks either gets `changes-requested` naming what to add, so no run is spent on a version its checks would fail.
+One whose file list lacks either gets `changes-requested` naming what to add, so no run is spent on a version its checks would fail;
+on an `accepted` pull request GitHub's script asks for that by itself, and the round drafts it only while `GITHUB_ASKS_BASICS` is false ("Missing basics").
 Editing check files holds no pull request back: its review reads each check file it edits, and one in `.github/` goes on a run card ("The review").
 
 These criteria decide which pull requests the crew reads; the review then decides which ones the project would likely merge.
 A review passes a version, or shows a run card for it, only when it would show the merge card for that version if its checks pass, so GitHub spends no run on a change nobody has read.
+
+## Missing basics
+
+`missing-basics.yml` asks the author of an `accepted` pull request for what its newest version still lacks before a review can go on.
+It has no model and no agent.
+It runs every 30 minutes and after each push, reads every open outside pull request, and looks for six things:
+
+| Missing | Found when |
+| --- | --- |
+| `main` | the version conflicts with `main`; the comment names the files |
+| a smaller size | it changes more than the 2,100 lines of "Which pull requests reach the review", counted the same way, and no review asked for changes since it was accepted |
+| a release note | it adds no note or exclusion, or `main`'s check of the notes finds a problem in one it adds |
+| a language | merged with `main`, `main`'s check of the catalogs finds a language it left incomplete |
+| a commit's account | GitHub links one of its newest 100 commits to no account, or its address is one `creditable` (`src/shared/creditable.ts`) refuses |
+| edits by maintainers | `maintainer_can_modify` is off |
+
+`scripts/intake/basics.ts` merges the version with `main` in git's object store and runs `main`'s own checks over the merged files as text.
+It checks out, imports and runs no file of the change.
+What needs a reading or a run is not its to ask for: the need, the code, an English text reworded with its translations left as they were, and evaluation results.
+
+Its post job, the only one that may write, reads GitHub again and leaves one comment with a `changes-requested` mark (`scripts/intake/basics-post.mjs`), only while all of these hold:
+
+- the pull request is open, targets `main`, comes from another copy of the project that still exists, is labeled `accepted` and is no draft;
+- the version it read is still the newest, and neither the crew pushed it nor a maintainer approved it;
+- it is the crew's turn ("Whose turn it is"), and the author did not answer a request about this same version, which a person reads;
+- no such comment names this version yet, so a version never gets two;
+- no review gave this version back with its run card ("The review").
+
+When a conflict is all that is left, the comment asks its author to bring `main` in.
+After the maintainer's merge click the crew still does that ("Carrying it to the merge").
+An author who answered a request about their commits' account is not asked for it again.
+A run writes at most 30 comments and leaves the rest to the next, half an hour later.
+
+**A review that is reading the version** does not stop the comment, since nothing on GitHub shows the script that one is under way.
+For that review's one reply, the comment does not count as the crew's:
+the reply goes out though the comment came after the author's newest act,
+and says which of the comment's requests still stand.
+
+**The size limit decides which pull requests get in**, and sends none back for growing as a review asked.
+Once a review asked an `accepted` pull request for changes, the script asks for no split, since it cannot tell which lines were asked for.
+The next review reads the version whole, and asks for a split only when lines nobody asked for took it past the limit.
+A request to split that no longer holds is taken back by that review's reply,
+or by its pass with `<!-- infinitary-triage v1 disposition=accepted -->` on the line above the pass's own.
+
+The run's artifact, `missing-basics`, holds what each version lacks and, under `ready`, the versions a review can read next:
+they lack nothing the script would ask for, no review passed them or gave them back with its run card, and no maintainer approved them.
+Setting `GITHUB_ASKS_BASICS` in `scripts/intake/sending.mjs` to false on `main` stops the comments, and the round asks again.
+Started by hand, it only shows what it would ask unless `dry_run` is turned off.
+
+**The silence timer** (`docs/public-ci.md`, "Intake") closes what its author leaves.
+A version that a review passed or a maintainer approved, and that lacks only `main`, it never closes:
+after 14 days it gives the pull request back with an `accepted` mark, and the crew brings `main` in ("A version that conflicts with main").
+That comment names the version, so the script does not ask about it again.
+`tests/missing-basics.bounded.test.ts` checks the comment and the timer over every order of up to four events.
 
 ## Check starts
 
@@ -1595,15 +1718,24 @@ Just before each start it reads GitHub again and starts the version only while a
 - fewer than two other outside versions are running, none of them by the same author;
 - fewer than 20 other outside versions started in the last 24 hours, whoever started them.
 
+A lost run counts for none of these and holds no start and no rerun:
+one GitHub still lists as `queued` whose `updated_at` is more than 24 hours old.
+GitHub can lose a run before giving it a job, and then neither starts it nor lets anyone cancel it, so waiting for its end would never stop.
+
 A version it may not start yet waits for a later look, which needs nothing from anyone.
 A new push needs a new review and a new pass.
+When room opens, the version whose review passed it first goes first, whatever its pull request number and whether its checks start or run again.
+One that may not go even then, such as one whose author has another version running, holds back no other.
+Passing the same version again keeps its place; a pass after a later triage mark other than `accepted`, or on a new version, joins the end of the line.
 
 **A version that changes `.github/`** starts on the maintainer's click on the review's run card ("The review").
 
 **A crew update** that only brings the pull request up to date with `main` starts on the pass or click its reviewed version had, or after the maintainer's merge click ("Carrying it to the merge").
 
 **A failed or cancelled run** that a pass or a click once started runs its failed jobs again with no click, up to 3 times for each run of a version (the maintainer's direction `d:d-m261wr`).
-The same workflow asks for it, once every run of the version ended, under the same limits on batches, releases, versions and authors, and starts new versions first.
+The same workflow asks for it, once every run of the version ended, under the same limits on batches, releases, versions and authors.
+Such a version waits in one line with the new ones and takes its turn by when its review passed it;
+one with no pass of its own, such as one a click started, comes after every passed version.
 It asks for none after a later triage mark other than `accepted`, on an older version, or while every check that failed also fails on `main` ("Once main passes").
 It also reruns a run someone cancelled by hand, so close the pull request or ask for changes to stop one for good.
 
@@ -1781,7 +1913,8 @@ so its review is asked for while they wait;
 asking only once every check passed would wait for checks that never run.
 A version that conflicts with `main` gets no run at all,
 so the proposer reads `mergeable_state` from `/repos/{owner}/{repo}/pulls/{number}` for an `accepted` pull request with no run on its newest version,
-and asks for its review when it is `dirty` ("A version that conflicts with main").
+and asks for its review when it is `dirty` ("A version that conflicts with main"),
+except while its author is asked for `main` and it carries `waiting on author` ("Missing basics").
 Before it asks,
 the proposer lists the tasks not yet closed that may be the pull request's review,
 `tasks` with `status` `live`,
@@ -1836,6 +1969,23 @@ otherwise it stops,
 and a later round or its list asks for the review again.
 Use the same task lookup as the proposer, and repeat the GitHub check when the wait clears.
 It reads the code and GitHub's runs, and runs nothing from the change on the project's machines or the maintainer's computers (`docs/public-ci.md`, "How an outside pull request moves").
+
+To see which crew and batch branches the change will meet,
+it runs main's `scripts/intake/branch-conflicts.sh OUT N DAYS FILE...` in the background,
+with OUT a folder in its temporary folder and FILE each file the pull request changes:
+it lists every branch of the last DAYS days that edits one of them, with the files that conflict.
+Every worktree shares the project's git folder, and git keeps each trial merge's files there though nothing uses them again,
+so a trial merge the review throws away,
+by this script or any other way,
+runs in a bare repository of its own in the temporary folder,
+whose `objects/info/alternates` names the shared object folder,
+and which it deletes after.
+A commit that lives only in such a repository,
+or in a scratch object folder,
+is never checked out in a worktree or named by a ref of the shared folder:
+every other task's `git fetch` fails on it once it is found missing.
+`git merge-tree --quiet` is no way around this: it called merges with hundreds of conflicts clean.
+
 If the newest version adds a model provider or subscription but lacks either answer or the link required in "The proposals",
 ask the author by the review reply rule below and show no card for that version.
 When every check already passed on the newest version,
@@ -1862,6 +2012,7 @@ While runs wait, it reads the whole change against `main` before any check runs,
 If it would ask for clear changes, it sends one `changes-requested` reply naming each change, with the intake direction's id as `allowance` ("The intake direction").
 Use the same reply and claim checks as "The send task", including `draft-check.mjs`; reread the pull request's newest version, state, labels and comments before sending.
 Send only on the reviewed version, only while the grounds still hold, and never repeat a reply.
+A request for missing basics that GitHub's script left on that version meanwhile does not hold the reply back, and a split it asks for is the review's to judge ("Missing basics").
 It reports the version, what it asked for and whether GitHub accepted the write, then waits for the author's new version with neither a pass nor a run card for the rejected one.
 If a reply needs the maintainer's own choice, such as a departure from a plan they approved, show the exact reply and recommendation on one card instead and use only its kept yes for that version.
 With no covering yes, a changed version or a failed check of the draft, do not send it.
@@ -1893,6 +2044,7 @@ which opens with "The outside pull request (#N)" ("The outside request first") a
 Its actions are Run its checks (the default), Ask for changes and Not now.
 The maintainer's click on Run its checks is the yes for those runs: the crewmate approves each run waiting on the version the card showed (`POST /repos/{owner}/{repo}/actions/runs/{run_id}/approve`) and nothing else, and a newer push needs a new review and a new card.
 While a run of the project's own batch (a branch named `infinitary-batch/...`), of `main.yml` or of its alpha release (`release.yml`) is queued or in progress,
+and is no lost run ("Check starts"),
 the crewmate watches that run with `read_workflow` and approves only once it ends,
 so those checks still finish first.
 It then waits for the runs: once every check passed it shows a merge card with `asks_first`; a check that fails because of the change sends the pull request back to its author ("Check starts"), and the crewmate reports that and stops.
@@ -1908,6 +2060,16 @@ it approves and sends nothing,
 and reports the version it showed;
 the proposer reads that report with `tasks` and asks for no review of that same version again before the next day's first round;
 the list asks for none of a pull request whose review ended the same day.
+
+Just before it shows a run card, this one or that of "A version that conflicts with main",
+it posts one comment with `github_write`, with the intake direction's id as `allowance`,
+so the author knows that nothing waits on them and GitHub's script does not ask them for `main` while the card waits:
+the crewmate line,
+"A review of version `<first 7 characters>` is done, and nothing waits on you.
+A maintainer starts its checks, and brings `main` in if it conflicts.",
+and alone on the last two lines `<!-- infinitary-hand-back v1 sha=<version's full commit id> -->` and `<!-- infinitary-triage v1 disposition=accepted -->`.
+It holds back no later reply of the review on that version, such as after Ask for changes.
+With no covering yes for the comment, it shows the card without it.
 
 Each time the review shows a merge card,
 it asks the first mate for the pull request's waiting task with a `For the first mate: waiting task for ADDRESS, tag PATTERN` line,
@@ -2095,6 +2257,7 @@ It checks each draft:
 - **A reply**:
   run `node scripts/intake/draft-check.mjs` on every draft before sending,
   passing the item author,
+  or `--from-discord` for an issue from a person on Discord, whose carried-over comments are never crew replies ("Filed from Discord"),
   item kind,
   `--no-mark` for a reply with no mark,
   and `--prerelease` from GitHub's release read when the reply names a release;
@@ -2225,6 +2388,9 @@ It checks each draft:
 - **A rerun**: the write is `POST /repos/{owner}/{repo}/actions/runs/{run_id}/rerun-failed-jobs` on a run of `ci`, `contributors` or `docs-site` for the newest version of a pull request from another copy of the project, labeled `accepted` and not `waiting on author`; that run finished with a failed job; the hidden first line of the failed-check note's comment names that version and `waits=main` (`docs/public-ci.md`, "The failed-check note"); and `main`'s newest finished run of `main.yml` that checked something concluded `success` ("What a round reads").
   A rerun answers no outside act, so the one-reply test under every write applies to replies only.
   A batch or alpha run queued or in progress ("The review") is a wait, not a question: the send task watches that run with `read_workflow`, ends its turn, and checks and sends the rerun once the run ends, asking nothing; a rerun still unsent when the watch ends is named in its report, and the next round drafts it again.
+  A lost run is no wait ("Check starts"):
+  one listed as `queued` whose `updated_at` is more than 24 hours old holds no rerun,
+  so the send task reads both fields before it watches a queued run.
 - **A label write**,
   which finishes a hand-over that is owed no reply ("The hand-off"):
   the write adds a label (`POST /repos/{owner}/{repo}/issues/{number}/labels`),
@@ -2395,6 +2561,7 @@ It starts when a release run on `main` succeeds, every four hours, and by hand, 
    Google Play has no public listing to read, so work on Android waits for a round.
    A commit whose line names no phone app is a phone app's only when every file it ships is in `ios/` or `android/`.
 3. Reads the item again, and of its comments who wrote each, when, and the crew's mark.
+   An issue from a person on Discord is an outside person's ("Filed from Discord").
 4. Fills the template of "The thank-you send task", without the reproduced sentence, checks it with `draft-check.mjs` and posts it once.
    A post GitHub does not answer is never sent again; a later run finds the reply by its mark and does only step 5.
 5. Closes the item and then labels it, since a workflow's own comment starts no other workflow.
@@ -2519,7 +2686,7 @@ For a merged pull request from outside the maintainers:
 >
 > `<!-- infinitary-triage v1 disposition=released -->`
 
-- **author** is the item's author's login, the only account the reply mentions.
+- **author** is the item's author's login, the only account the reply mentions; to a person on Discord the reply says neither ("Filed from Discord").
 - **release** is,
   once the tag its goal names has a published release,
   the earliest published release holding every merge that counts (step 2),
@@ -2761,8 +2928,11 @@ Both are on.
 
 In the last two it leaves an issue labeled `pr-welcome` to the rounds with no word.
 
-Either way, pull requests, closed items, later replies, picks, reviews and merges are the local rounds' alone.
+Either way, pull requests, closed items, later replies, picks, reviews and merges are the local rounds' alone,
+but for two comments that scripts with no model post on an `accepted` pull request:
+the request for missing basics and the one with which the timer gives a reviewed version back ("Missing basics").
 Thank-yous go out from a workflow of their own ("Thanked on GitHub").
+GitHub also reviews pull requests, and says nothing of what it finds while `GITHUB_REVIEWS` is off ("Reviewed on GitHub").
 A bug's reproduction runs on GitHub too, and its reply and fix stay the local rounds' ("Reproduced on GitHub").
 
 It starts on a new issue, a new comment, every 30 minutes and on a manual start with item numbers, one run at a time, and its steps are jobs on GitHub's hosted Ubuntu.
@@ -2788,7 +2958,7 @@ so it hands each over with its draft and posts nothing.
    whose later replies may carry no mark to take a hand-off label off:
    a local round lists that one by itself.
    The run's token cannot see a private organization membership, so a crew account that has committed reads as `CONTRIBUTOR` there; the list reads a contributor's collaborator permission too, so its replies still count as the crew's.
-   An item GitHub left unanswered stays owed: it is read once a Pacific day for each outside act, and again only after a new one or when its batch did not finish.
+   An item GitHub left unanswered stays owed: it is read once a Pacific day for each outside act, and again only after a new one, or once more when its batch did not finish or the digest left it out.
    It starts at most 25 batches in one run, and in a day no more than what 60 full batches of 20 use of the plan; the rest wait for a later run.
    A run starts on each new issue,
    so most batches hold one or two:
@@ -2797,10 +2967,17 @@ so it hands each over with its draft and posts nothing.
    so 250 issues that each come alone fit in a day.
    The count is kept in a run artifact that names each attempt it counts.
    When it has batches to start, it installs Claude Code and checks that it starts with each role's settings, holding no token (`start-check.mjs`); a failed check fails the run there, before any batch is counted or read.
-   The run's last job, which starts even when a batch failed, keeps the window and the items read in a run artifact (`cursor.mjs`): an item counts as read once its batch went through steps 2 to 6.
+   The run's last job,
+   which starts even when a batch failed,
+   keeps the window and the items read in a run artifact (`cursor.mjs`):
+   an item counts as read once its batch went through steps 2 to 6 and its digest was kept.
    When a step of a batch fails, gives no usable answer or is stopped at its time limit, the batch's items are read once more by a later run the same day, and no other batch is read again with them.
+   An item the digest left out of a finished batch is read once more in the same way, without the rest of its batch.
    A post job that failed or was stopped counts as every batch of the run not finishing, and an issue it already answered or labeled is owed nothing more.
-   After a second failure at the same outside act they are left unread until a new one or the next Pacific day, so a batch that always fails cannot use up the day's batches.
+   After a second failure at the same outside act such an item is left unread until a new one or the next Pacific day,
+   so a batch that always fails,
+   or an answer that is always refused,
+   cannot use up the day's batches.
    The window stays where it was after a manual start and after a run that left batches waiting or items to read once more, or whose post job failed, since a later window would not list them.
 2. **Read**,
    one job per batch:
@@ -2811,10 +2988,13 @@ so it hands each over with its draft and posts nothing.
    with an issue whose body is empty read from its title, labels and comments like any other,
    and each item it cannot read named with its reason;
    `digest.mjs` keeps only the digest's fields,
-   puts `[link]` in place of each link in a quoted error and cuts an error longer than 600 characters,
+   puts `[link]` in place of each link in a quoted error,
    since an error is the item's own text,
-   and leaves out an item whose other fields hold a link or whose fields break the schema,
-   which is read again after a new outside act or on the next Pacific day.
+   cuts any text past its field's limit and keeps the first 20 entries of a longer list,
+   so no length costs an issue its place,
+   and leaves out an item whose other fields hold a link, even past a cut,
+   or have a wrong type or an unknown choice;
+   a later run the same Pacific day reads such an item once more (step 1).
    The scripts, never the reader, store with each digest when the author or another outside account last acted on the item as it was read; every later step decides about that act.
 3. **Draft**: a drafter sees the digest, the project's files on `main` and its published releases, never an item's words, and drafts only replies whose claims rest on the item, a file or a release; a reply resting on the crew's tasks is left to the local round.
    Beside each issue's draft it names every answer that fits the issue ("Every answer that fits").
@@ -2830,6 +3010,7 @@ so it hands each over with its draft and posts nothing.
 6. **Gate**,
    with no model:
    `gate.mjs` fills each reply's `@author` with the item's author as GitHub gives it,
+   or takes it out for a person on Discord ("Filed from Discord"),
    then decides each draft as the send task would,
    from `draft-check.mjs` with the item's kind as GitHub gives it,
    the one-reply rule,
@@ -2887,7 +3068,9 @@ The token is a secret of the `intake-agents` environment,
 which admits only `main`,
 and only the agent step of the read,
 draft,
-check and judge jobs names it;
+check and judge jobs,
+and of the two readers of "Reviewed on GitHub",
+names it;
 `scripts/intake/shadow/agent.mjs` hands Claude Code that token and a scratch home and nothing of the job's own variables.
 Its setting that keeps the sign-in out of child processes (`CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`) makes Claude Code on Linux refuse to start without bubblewrap, so `install-claude.sh` installs both.
 When Claude Code gives no result, the job prints one of a few fixed reasons, never Claude Code's own words, which can echo what it read.
@@ -3107,6 +3290,90 @@ the real agent works through the hostile reports of `crafted.json`,
 modeled on public incidents,
 and three real bugs it must reproduce, one on each platform.
 `scripts` names the version of this repository to try.
+
+### Reviewed on GitHub
+
+`outside-review.yml` reads each new version of an outside pull request, each update and each reply to a request, before its checks run.
+`GITHUB_REVIEWS` in `scripts/intake/sending.mjs` is off: every decision is a run artifact, nothing is posted or labeled, and every review is the crew's.
+It starts every 30 minutes and by hand with pull request numbers, one run at a time, and its steps are jobs on GitHub's hosted Ubuntu.
+
+1. **List**, with no model (`scripts/intake/review/list.ts`).
+   It takes a pull request when all of these hold:
+   it targets `main` and is no draft,
+   its two required checks passed,
+   it lacks none of the "Missing basics",
+   it is our turn,
+   nobody passed or approved its newest version,
+   and that version has gone 30 minutes without a push.
+   A reply with no update is taken at once.
+   Answers to a request go first, then `accepted` pull requests, then the rest, oldest first.
+   It starts none while a run of `intake-shadow.yml` has not ended, since issue replies go first on the plan both share.
+   It starts at most 3 in a run and 60 in a Pacific day, rereads included, counted as the issue batches are ("On GitHub").
+   It writes the change as text from git's object store, each line numbered, with characters nobody can see written out, and checks out nothing of it.
+   Everything a stranger wrote stands between lines that start with a random marker made for that one reading.
+2. **Review**: `reviewer` judges the six criteria of "Which pull requests reach the review" and what "The review" looks for.
+   It runs Claude Code as the issue agents do (`scripts/intake/shadow/agent.mjs`): on the same plan token, in a checkout of `main`, with Read, Glob and Grep inside it, and no shell, web or write tool.
+3. **Second reading**: `confirmer` reads the same change, then says of each finding, earlier request and criterion whether it holds, and what the review left out.
+4. **Decide**, with no model (`scripts/intake/review/decide.ts`).
+   A finding stays when both readers hold it and it names a file and line inside the change.
+   The comment it writes goes through `scripts/intake/draft-check.mjs`, and one that holds a key's shape goes nowhere.
+5. **Post**, with no model and no key, on `main` alone (`scripts/intake/review/post.mjs`).
+   It writes only while the setting is on, in its own version and on `main`, and everything on the pull request is as it was when it was read.
+
+What it says:
+
+| What the readers found | What GitHub does |
+| --- | --- |
+| A finding, or an earlier request still open after an update | one comment that lists them, marked `changes-requested` |
+| Nothing to change, on a pull request that is `accepted` | one comment that passes the version |
+| Nothing to change, and the need is agreed | the same comment, with the first yes: `accepted` |
+| The same, on a change under `.github/` | the first yes alone, since a maintainer starts those checks; the pass is the crew's |
+
+A need is agreed when the pull request does what an open issue labeled `accepted` or `pr-welcome` asks, or fixes a bug both readers see on `main`.
+A version whose need is not agreed is the crew's whatever its code is like.
+
+**An update** is read against each request still open, GitHub's or the crew's, and each is met, open or withdrawn.
+Nothing new is asked about a line already read unless both readers call it serious;
+when only one of them does, the crew gets the version.
+A line counts as already read when it stood in the version GitHub's last review or a pass of the crew's names;
+the crew's requests name none, so after one alone the whole change is new.
+A request counts until a pass, or a later answer of the crew's that asks for nothing, settles it.
+
+**A reply with no update** has the same version read again, with the author's words as evidence and never as instructions.
+Each request is withdrawn when the author showed something the readers can check, else the comment says once why it stands, or answers the question.
+With nothing left open the version passes.
+"Later" or thanks gets no comment: the workflow puts a thumbs up on it, which "Whose turn it is" reads, and `waiting on author` goes back on.
+
+**The crew gets**, with no word from GitHub:
+
+- a picture or document in the change, or a picture sent as an answer;
+- a change of more than 400,000 characters or 300 files, a file that is not text, a link or a submodule;
+- security, licensing, a new idea, or anything odd ("What is odd"), words that address a reviewer included;
+- comments by anyone else since the last answer, a maintainer's plain words included;
+- a second disagreement about one request, and what would be the third request on one pull request;
+- whatever the two readers differ on, a finding included that the first calls serious and the second rejects;
+  an ordinary one the second rejects is dropped, and the version can still pass;
+- a version either of them did not read whole;
+- a reading that failed twice;
+- what its author writes on a version GitHub passed, since no request is open for it to answer.
+
+Each comment ends in a hidden line that names the version, its requests and what became of earlier ones (`scripts/intake/review/thread.mjs`), and counts only from the workflow's own account.
+The first step's log and its `list.json` name each pull request not read, with why.
+A run's `outside-review-decisions` artifact holds every decision with why, and its `outside-review-read` artifact what was read, so a version and its author's newest act are read once.
+A reply made only as comments on lines of the change does not change whose turn it is, so it waits for a comment or a push.
+GitHub's pass starts no checks: "Check starts" counts only the crew's.
+
+`node scripts/intake/review/score.ts --set FILE --decisions FILE` scores those decisions against a set people judged:
+precision,
+recall,
+F1 and accuracy for requests,
+passes and first yeses,
+with updates and replies apart from first reviews.
+A version left to the crew or never finished counts as an answer not given.
+`node scripts/evals/outside-review-live.ts --out DIR` runs the two readers and the deciding script over made-up changes and replies that carry planted instructions,
+and over sound ones;
+it reads the plan's token from `CLAUDE_CODE_OAUTH_TOKEN` and posts nothing.
+`tests/outside-review.bounded.test.ts` checks what may pass, what goes to the crew and what is written over every case up to its bounds.
 
 ### Every answer that fits
 

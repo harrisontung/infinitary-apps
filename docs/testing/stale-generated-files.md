@@ -6,17 +6,33 @@ The batch's first job writes such files again (`docs/testing.md`, "The swept bat
 but a practice version never runs that job,
 and a change can be told to rebuild on a batch's version before the job has run on it.
 Such a version fails `pnpm check` by itself, and so does every branch built on it.
+It can fail a test too: one compares the served words with their fingerprints in `src/core/prompts/wording.generated.json`, which a version held stale once two changes had reworded them.
 
 So on a branch the branch check measures from such a version,
-a failed step makes `pnpm check` (`scripts/check.ts`) run the batch's generators in the check's own checkout,
-then run the failed steps once more (INF-16989).
+a failed step runs the batch's generators in its own checkout,
+then runs what failed once more (`scripts/stale-version.ts`).
 Nothing is committed, and a `Generated files written again` notice names the files.
+Three steps do so:
 
-- A step that fails for another reason fails again.
-- When the generators change nothing, no step runs again, so a step that fails now and then is not hidden.
+- `pnpm check` (`scripts/check.ts`) runs its failed steps again (INF-16989).
+- The tests a change reaches (`runReach` in `scripts/unit-repeats.ts`) run each failed Vitest run again, whole, since its report leaves out an error no test caught.
+  Edited test files start their three rounds over when the first round failed; a later round's failure gets no second try, since the first passed on the same files.
+- The browser tests name `setsid --wait node scripts/stale-version.ts bash -e {0}` as their step's shell, as any other step can; `setsid` gives the tests [a session of their own](step-own-session.md).
+
+The rest holds for all three:
+
+- What fails for another reason fails again.
+- When the generators change nothing, nothing runs again, so a failure that comes now and then is not hidden.
 - A branch measured from where it left `main` still fails on a stale file.
+- A check one of the tests starts writes nothing, since the tests beside it read the same files.
 - A plain `ci.yml` request names no version, so its `pnpm check` still fails on one: read its typecheck, and the branch check for the rest.
 - An error the first try annotated stays on the run's page, though the job passed.
+
+The generators read the review records since the branch left `main`, but the test jobs take `main`'s ref and the history away before their tests.
+So the base step keeps that commit in the ref `refs/infinitary/left-main` on a branch built on a version,
+and the second try gives the generators both back, then takes them away again before a test runs.
+
+Journeys, the critical path and the Windows-only tests get no second try: the first two run an app already built with the stale file.
 
 A change rebuilt on such a version leaves a file `.gitattributes` marks `linguist-generated` as the version holds it, in a clash too, even when its own sources change what it holds.
 Running its script there would put the other changes' output in its commit, and reverting that commit alone would then leave `main` out of step.

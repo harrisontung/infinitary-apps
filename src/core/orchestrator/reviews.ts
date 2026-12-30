@@ -1098,9 +1098,9 @@ export class Reviews {
           feed: false,
         });
       } catch (caught) {
-        // The verdict is on the record either way; a close that failed
-        // (a worktree that would not go) is a timeline fact, never a lost
-        // pass - the wake below still says the review passed.
+        // The verdict is on the record either way; a close that failed is a
+        // timeline fact, never a lost pass - the wake below still says the
+        // review passed.
         const message = caught instanceof Error ? caught.message : String(caught);
         if (this.options.tasks.get(task.id)) {
           this.options.tasks.note(

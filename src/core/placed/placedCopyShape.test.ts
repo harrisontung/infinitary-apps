@@ -77,17 +77,15 @@ describe("a stronger-model retry of a task that ran on a computer that runs work
     });
   }
 
-  it("saves the superseded copy's work onto the home's kept ref before the retry is filed, then the copy there is gone", async () => {
+  it("saves the superseded copy's work onto the home's kept ref, then the copy there is gone", async () => {
     const { project, at, home, tip } = await startedWithCommit("t-weaker");
 
     await retry(home, "t-weaker");
 
-    // The commission returns only once the save landed here: the retry reads it next.
+    await expect
+      .poll(() => home.tasks.get("t-weaker"), { timeout: 10_000 })
+      .toMatchObject({ status: "dropped", workspaceState: "removed" });
     expect(await keptHere(project.home, "t-weaker", tip)).toBe(true);
-    expect(home.tasks.get("t-weaker")).toMatchObject({
-      status: "dropped",
-      workspaceState: "removed",
-    });
     await expect.poll(() => at.holds().workingCopies).not.toContain("t-weaker");
   });
 
@@ -101,6 +99,10 @@ describe("a stronger-model retry of a task that ran on a computer that runs work
     await expect.poll(() => home.tasks.get("t-quiet")?.activity).toBe("idle");
 
     await retry(home, "t-quiet");
+
+    await expect
+      .poll(() => home.tasks.get("t-quiet")?.workspaceState, { timeout: 10_000 })
+      .toBe("removed");
 
     const kept = await git(project.home, ["rev-parse", "--verify", keptRefFor("t-quiet")]);
     expect(kept).toMatch(/^[0-9a-f]{40}$/);

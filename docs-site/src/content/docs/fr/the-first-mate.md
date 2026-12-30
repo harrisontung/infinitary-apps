@@ -54,6 +54,16 @@ Dans [toute la conversation](#the-whole-conversation), un message annulé est ba
 Sur un iPhone ou un iPad, la même icône se trouve à côté du message.
 Maintenez le doigt sur le message pour **Annuler votre dernier message** ou **Modifier votre dernier message**, qui remet ses mots dans le champ pour les envoyer à sa place.
 
+### Interrompre votre second {#interrupt-your-first-mate}
+
+Si votre second semble bloqué, arrêtez-le vous-même.
+Pendant qu’il travaille sur votre message, un bouton carré se trouve au bout de la zone de message, juste avant le téléphone ou le bouton d’envoi.
+Appuyez dessus, appuyez sur ⌃C (Ctrl+C sous Linux et Windows) dans la zone de message, ou utilisez **Interrompre votre second** dans la recherche de commandes.
+Il s’arrête en quelques secondes et ne défait rien de ce qu’il a déjà fait, et ce que vous étiez en train d’écrire reste en place.
+Votre message affiche alors **Interrompu**, avec **Réessayer** à côté, qui le redonne à votre second.
+Quand votre second n’a rien dit depuis 3 minutes, une ligne sous la zone de message l’indique, avec un bouton **Interrompre**.
+Les apps iPhone, iPad et Android ont le même bouton, la même ligne et **Réessayer**.
+
 ### Ajouter des images et des fichiers {#add-pictures-and-files}
 
 Faites glisser des fichiers sur la zone de message, ou appuyez sur **Ajouter des fichiers**.
@@ -90,12 +100,12 @@ Un bouton qui attend ton clic, comme une fusion, demande ton oui : ton second l'
 Tout autre chose entre les deux, comme une autre carte qui passe au premier plan ou une carte qui change, éteint la lumière et n'appuie sur rien.
 Quelques boutons restent ton propre clic même alors : toujours autoriser ou rendre un oui permanent, une fusion qui contourne les règles de la branche, une étape que tu lances dans Terminal, garder ou apporter des secrets, et les boutons qui ouvrent les Réglages.
 Avec les modèles en direct de Gemini et Nova Sonic, qui ne marquent pas où commencent tes tours de parole, un bouton qui attend ton clic reste ton clic.
-Lors d’un appel depuis un téléphone, les boutons qui ouvrent les Réglages, vous passent le navigateur d’une tâche ou tranchent une demande de secrets attendent votre clic sur l’ordinateur.
+Lors d’un appel depuis un téléphone, les boutons qui ouvrent les Réglages ou tranchent une demande de secrets attendent votre clic sur l’ordinateur, et celui qui vous passe le navigateur d’une tâche attend que vous le touchiez sur le téléphone.
 Une carte demandée d’après son titre passe devant où qu’elle soit, même si vous l’avez mise de côté ou qu’elle est affichée dans la carte d’une automatisation.
 Inutile de dire son titre exactement : désignez la carte avec vos propres mots, par sa tâche, la clé de sa tâche ou l’endroit où elle se trouve.
 Si vos mots correspondent à plusieurs cartes, il vous demande laquelle vous voulez, et si aucune ne correspond, il vous le dit et nomme la plus proche.
 Lors d’un appel depuis votre ordinateur, demandez à voir vos cartes en liste ou en pile, ou à afficher la conversation. Si les vues sont côte à côte, le clavier passe à la colonne demandée.
-Lors d’un appel depuis votre ordinateur, demandez aussi à voir une partie de la carte devant vous, comme un titre, une section repliée, une question ou une figure : cette partie vient en haut de la carte et se déplie si elle était repliée.
+Lors d’un appel, demandez aussi à voir une partie de la carte devant vous, comme un titre, une section repliée, une question ou une figure : cette partie vient en haut de la carte et se déplie si elle était repliée.
 Citez aussi des mots de cette partie, et votre second les met en évidence. Il ne déplace la carte que lorsque vous demandez à voir quelque chose, et demande quelle partie vous voulez quand deux correspondent.
 Cela marche avec tous les modèles de voix en direct sauf GPT-Live, qui ne fait que parler.
 

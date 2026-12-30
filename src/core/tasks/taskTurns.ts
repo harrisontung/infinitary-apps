@@ -730,6 +730,11 @@ export class TaskTurns {
     retry?: { failures: number; since: number; stuck?: true },
     /** The server's own reason beside `error`, as `turn_failed` carried it. */
     serverReason?: string,
+    /**
+     * The resume token of the conversation this failure left full
+     * (`TaskRuntime.contextSpent`), which `conversationFull` reads back.
+     */
+    spentConversation?: string,
   ): void {
     const at = this.writer.now();
     const problem = said("recordHitProblem", { error });
@@ -751,6 +756,8 @@ export class TaskTurns {
           ...(typed?.refused ? { refused: typed.refused } : {}),
           ...(typed?.bypassWithheld ? { bypassWithheld: true } : {}),
           ...(typed?.contextOverflow ? { contextOverflow: true } : {}),
+          ...(typed?.windowTooSmall ? { windowTooSmall: true } : {}),
+          ...(spentConversation ? { conversationSpent: spentConversation } : {}),
           ...(typed?.startShortage ? { startShortage: true } : {}),
           ...(typed?.replyRefused ? { replyRefused: typed.replyRefused } : {}),
           ...(serverReason ? { serverReason } : {}),
@@ -759,6 +766,19 @@ export class TaskTurns {
       });
     });
     run();
+  }
+
+  /**
+   * The task's conversation is full (`TaskRuntime.contextSpent`), as its
+   * newest failed turn recorded it: the mark outlives an app restart, and
+   * a new conversation on the record ends it, since the token it names is
+   * no longer the task's own.
+   */
+  conversationFull(id: string): boolean {
+    const current = this.writer.store.get(id)?.sessionFile;
+    if (!current) return false;
+    const failed = this.writer.events.latestOfKind(id, "failed");
+    return failed?.data?.conversationSpent === current;
   }
 
   /**

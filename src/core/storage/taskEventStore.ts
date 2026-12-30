@@ -2,13 +2,14 @@ import { SETTLED_BY_REPLY_ACTION_ID } from "@shared/endedCard";
 import type { Parts } from "../turnParts";
 import type { AppDatabase } from "./db";
 import { feedGroups } from "./feedProjection";
-import { hasQueryIndex, indexedBy, indexedByBuilt } from "./indexReadiness";
+import { indexedBy, indexedByBuilt } from "./indexReadiness";
 import { type KeptKeyOf, type KeptNoteKey, type LastingKind, NEWEST_LINE } from "./keptLines";
-import { outsideMarkIn, type RowScrub } from "./outsideDataScrub";
+import type { RowScrub } from "./outsideDataScrub";
 import { presentationRead } from "./presentationReads";
 import { RUN_EVENT, runTaskIds } from "./runTasks";
 import { prepared } from "./statements";
 import { COMPACTION_CANDIDATE } from "./taskEventCompaction";
+import { OUTSIDE_EVENT, taskEventSetFilled } from "./taskEventSets";
 import { taskReadTable } from "./taskRecordFields";
 import { STOP_LINE } from "./taskStopLine";
 
@@ -220,13 +221,6 @@ export const START_GO_REF = "start-go";
  */
 // i18n-exempt: SQL, never shown to a person
 export const START_GO_LINE = `kind IN ('note', 'status') AND ref = '${START_GO_REF}'`;
-
-/**
- * An event that may hold words from outside (`rewriteOutside`), such as an
- * older steer or a call that sent nothing. The `task_events_outside` index
- * repeats this text as its filter.
- */
-export const OUTSIDE_EVENT = `(${outsideMarkIn("text")} OR ${outsideMarkIn("data_json")})`;
 
 /**
  * How many inputs its session read have carried a steer's rows (`notePromptRows`): its
@@ -701,16 +695,17 @@ export class TaskEventStore {
    * Every event holding words from outside, its line and its data written
    * again through `scrub`, which answers each with what is due replaced
    * (docs/task-retention.md, "Words from outside"). Answers the tasks whose
-   * events changed, or undefined while the index of such events is still
-   * being built: without it this reads the whole record.
+   * events changed, or undefined while the set of such events still fills:
+   * without it this reads the whole record.
    */
   rewriteOutside(scrub: RowScrub): Set<string> | undefined {
-    if (!hasQueryIndex(this.db, "task_events_outside")) return undefined;
+    if (!taskEventSetFilled(this.db, "outside")) return undefined;
     const rows = this.db
       .prepare(
         // i18n-exempt: SQL, never shown to a person
         `SELECT id, task_id, at, text, data_json
-         FROM task_events ${indexedBy(this.db, "task_events_outside")} WHERE ${OUTSIDE_EVENT}`,
+         FROM task_events_outside_lines CROSS JOIN task_events ON task_events.id = event_id
+         WHERE ${OUTSIDE_EVENT}`,
       )
       .all() as Pick<Row, "id" | "task_id" | "at" | "text" | "data_json">[];
     // i18n-exempt: SQL, never shown to a person
@@ -1006,18 +1001,25 @@ export class TaskEventStore {
   /**
    * What the `linked` line of the `type` link from `fromId` to `toId` saved
    * under `filed`: whether the write that linked it filed `fromId` too
-   * (`TaskGraph.linkMergeStep`), or undefined for a line that saved neither.
-   * The line sits on `toId` and names `fromId` as its ref.
+   * (`TaskGraph.linkMergeStep`, `TaskGraph.linkFound`), or undefined for a
+   * line that saved neither. The line sits on `toId` and names `fromId` as
+   * its ref. `actor` reads that writer's newest line, which still stands
+   * once another writer's link took the place of its own.
    */
-  linkFiled(toId: string, fromId: string, type: string): boolean | undefined {
+  linkFiled(
+    toId: string,
+    fromId: string,
+    type: string,
+    actor?: TaskEventActor,
+  ): boolean | undefined {
     const row = prepared(
       this.db,
       // i18n-exempt: SQL, never shown to a person
       `SELECT json_type(data_json, '$.filed') AS filed FROM task_events
-       WHERE task_id = ? AND kind = 'linked' AND ref = ?
+       WHERE task_id = ? AND kind = 'linked' AND ref = ? AND actor = coalesce(?, actor)
        AND CASE WHEN json_valid(data_json) THEN json_extract(data_json, '$.type') END = ?
        ORDER BY at DESC, id DESC LIMIT 1`,
-    ).get(toId, fromId, type) as { filed: string | null } | undefined;
+    ).get(toId, fromId, actor ?? null, type) as { filed: string | null } | undefined;
     return row?.filed === "true" ? true : row?.filed === "false" ? false : undefined;
   }
 
@@ -1270,26 +1272,44 @@ export class TaskEventStore {
     return row.n;
   }
 
+  /**
+   * Where a compaction read finds a task's candidates, and the order they
+   * come in: the set of them once it is filled, else every line of the task,
+   * each tested by the rule (taskEventSets.ts).
+   */
+  private compactable(): { from: string; at: string; order: string } {
+    // i18n-exempt: SQL, never shown to a person
+    return taskEventSetFilled(this.db, "compaction")
+      ? {
+          from: "task_events_compactable CROSS JOIN task_events ON task_events.id = event_id WHERE event_task = ?",
+          at: "event_at",
+          order: "event_at, event_id",
+        }
+      : { from: "task_events WHERE task_id = ?", at: "at", order: "at, id" };
+  }
+
   countCompactable(taskId: string): number {
-    const row = prepared(
-      this.db,
-      `SELECT COUNT(*) AS n FROM task_events WHERE task_id = ? AND ${COMPACTABLE}`,
-    ).get(taskId) as { n: number };
-    return row.n;
+    const { from } = this.compactable();
+    const row = prepared(this.db, `SELECT COUNT(*) AS count FROM ${from} AND ${COMPACTABLE}`).get(
+      taskId,
+    ) as { count: number };
+    return row.count;
   }
 
   oldestCompactable(taskId: string, limit: number): TaskEvent[] {
+    const { from, order } = this.compactable();
     const rows = prepared(
       this.db,
-      `SELECT * FROM task_events WHERE task_id = ? AND ${COMPACTABLE} ORDER BY at, id LIMIT ?`,
+      `SELECT task_events.* FROM ${from} AND ${COMPACTABLE} ORDER BY ${order} LIMIT ?`,
     ).all(taskId, limit) as Row[];
     return rows.map(fromRow);
   }
 
   compactableUpTo(taskId: string, at: number): TaskEvent[] {
+    const { from, at: atColumn, order } = this.compactable();
     const rows = prepared(
       this.db,
-      `SELECT * FROM task_events WHERE task_id = ? AND at <= ? AND ${COMPACTABLE} ORDER BY at, id`,
+      `SELECT task_events.* FROM ${from} AND ${atColumn} <= ? AND ${COMPACTABLE} ORDER BY ${order}`,
     ).all(taskId, at) as Row[];
     return rows.map(fromRow);
   }
@@ -1299,10 +1319,11 @@ export class TaskEventStore {
    * read back, in timeline order: it holds that one back itself.
    */
   compactableNewest(taskId: string): TaskEvent[] {
+    const { from, order } = this.compactable();
     const rows = prepared(
       this.db,
       // i18n-exempt: SQL, never shown to a person
-      `SELECT * FROM task_events WHERE task_id = ? AND ${COMPACTABLE} AND (${NEWEST_LINE}) ORDER BY at, id`,
+      `SELECT task_events.* FROM ${from} AND ${COMPACTABLE} AND (${NEWEST_LINE}) ORDER BY ${order}`,
     ).all(taskId) as Row[];
     return rows.map(fromRow);
   }
@@ -1531,7 +1552,7 @@ export class TaskEventStore {
   }
 }
 
-// The partial index excludes provenance and replay journals before a read
+// The compaction set excludes provenance and replay journals before a read
 // visits any payload. A candidate another task reads still stays verbatim.
 const COMPACTABLE = `${COMPACTION_CANDIDATE}
   AND id NOT IN (SELECT event_id FROM task_event_concerns)`;

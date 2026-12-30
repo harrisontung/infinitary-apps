@@ -20,6 +20,7 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | administrative template (Windows) | modelo administrativo | Windows' own Brazilian word; the Group Policy editor's folder is “Modelos Administrativos”. |
 | administrator password | Senha de administrador | The account password for sudo, not a password to sign in over SSH. |
 | advice (on a review's findings) | conselho | The Advise button: "Aconselhar". |
+| adviser (the model an Advise press asks) | conselheiro | On its finding card's Advice block. |
 | agent plugins | plugins de agente | Only the plugins turned on in the person's coding agent; a panel stays "painel". |
 | AI-powered agent (what Google's Gmail and Calendar servers serve) | agente com IA | "agentes de IA" for AI agents in general. |
 | Allow for this task (secrets approval button) | Permitir nesta tarefa | Lets any program in one task use the secret until the task closes. |
@@ -118,6 +119,7 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | folder picker (the computer's own) | seletor de pastas | What Work in a folder on my computer opens; as the file picker is "seletor de arquivos". |
 | font (Settings → Appearance) | fonte | |
 | forget (a computer, on the phone) | Esquecer | Pairs with "Sair" for Leave. |
+| forward (another computer's connection passed on) | encaminhamento | In the administrator guide's section on remote access by kind. |
 | frame (a frame inside a web page) | quadro | In the administrator guide's section on the crew's browser. |
 | Full access | Acesso total | a Crew actions mode |
 | gate | crivo | What work passes before it merges: "passar por um crivo"; never "verificações", which are the checks. |
@@ -176,6 +178,7 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | middle half (Usage, Cost per task) | metade central | The band between the quarter and three-quarter marks of a week's tasks. |
 | Mine (Community's tab, and the mark on the person's own item) | Meus | What the person made, whether or not it is shared; the mark on one item in Find is "Meu". |
 | model | modelo | |
+| Most added (an order of Community's Find) | Mais adicionados | How often people added an item, never how good it is. |
 | mount (a FUSE file system's, on Linux) | montagem | "limite de montagens" for FUSE's limit. |
 | Move to a computer (the button on a task's record) | Mover para um computador | Opens the picker beside Mover para; its confirm button is Mover. |
 | Move without it (a task's move, when the computer it runs on is out of reach) | Mover sem isso | The record's button beside Cancel move; "it" is what stays behind on the other computer. |
@@ -185,6 +188,7 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | Notifications (the phone's Settings row) | Notificações | Under This phone. |
 | On demand / Hard / Normal / Simple (a task's level), Difficulty | Sob demanda / Difícil / Normal / Simples, Dificuldade | How hard the task is, never a reasoning word; On demand is the level the person asks for. |
 | Only this time (secrets approval button) | Só desta vez | Gives the secret to one run. |
+| Order (the menu that sorts Community's Find) | Ordem | Its choices read as orders or as what comes first, whichever the language's own shops use. |
 | out of reach | fora de alcance | |
 | Override (a merge card's state where your words pass a hold) | Exceção | An exception your words make to a hold. |
 | Overruled (the Wrapped number) | Corrigidas | |
@@ -314,6 +318,7 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | user (another user account on this computer) | usuário | "as {user}" is "como {user}", as in "Rodando como outro usuário". |
 | version (replaces SHA, hash) | versão | Feminine, and a bare {version} takes the article: "a {version}", "uma versão mais nova". |
 | video generation, video (Settings > Intelligence list) | geração de vídeos, vídeo | A video a crewmate makes as part of its work; a card's own recording keeps the demo words. |
+| virtual machine (Runs in) | máquina virtual | Tart and its systems keep their own names. |
 | vote (on a shared card's options) | voto, votar | Voting is "a votação". |
 | waiting on others (sub-line under Working) | aguardando outras pessoas | |
 | warm working copy | cópia de trabalho já preparada |  |

@@ -124,6 +124,7 @@ export const LASTING_KEYS: Readonly<Record<string, Keeps>> = {
   reviewTaskId: "beside",
   lastAt: "compacted",
   observation: "drawn",
+  originId: "drawn",
   said: "drawn",
   summary: "drawn",
   checks: "folds",

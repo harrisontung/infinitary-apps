@@ -1,6 +1,7 @@
 import type { DirectionCitation } from "@shared/actions";
 import type { CaptainAllowance } from "@shared/captainAllowances";
-import { anythingElseOf, type Card, mergeEffectOf, requestWriteEffectOf } from "@shared/cards";
+import { mergeEffectOf } from "@shared/cardActionEffects";
+import { anythingElseOf, type Card, requestWriteEffectOf } from "@shared/cards";
 import {
   choiceWords,
   type HoldOverride,

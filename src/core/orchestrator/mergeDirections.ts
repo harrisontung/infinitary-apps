@@ -41,6 +41,7 @@ import {
 import type { DirectionApproval, MergeAuthorization, TaskRecord } from "../storage/taskRecords";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
 import { MergeQuestionReads, type MergeReadsAhead } from "./mergeQuestionReads";
+import { reviewCoversHead } from "./reviewCarry";
 import { mergesInOwnBatch } from "./workShape";
 
 export type MergeDecisionInputs = {
@@ -381,8 +382,11 @@ export class MergeDirections {
         : null,
       batchFix: !!batch && declarationsOf(batch, { taskId: record.id, head }).length > 0,
       care: policy.rigor.value,
-      reviewAtHead:
-        record.delivery?.reviewSha === head ? (record.delivery.reviewVerdict ?? null) : null,
+      reviewAtHead: reviewCoversHead(record.delivery, head)
+        ? "pass"
+        : record.delivery?.reviewSha === head
+          ? (record.delivery.reviewVerdict ?? null)
+          : null,
       directions: this.input
         .directions(repo)
         .map(({ id, revision, text, origin, scope, heard }) => ({

@@ -311,71 +311,6 @@ export function bridgeFor(fork: Pick<NextCallFork, "heldTools">): (line: string)
   return async (line) => (await shell.run({ command: line })).text;
 }
 
-/** A row's links: the client rebuilds a conversation by following them back from its last row. */
-type Linked = Entry & {
-  parentUuid?: string | null;
-  sourceToolAssistantUUID?: string;
-  toolUseResult?: unknown;
-};
-
-/** The row fields a help read copies from the message it comes before, as the client writes them. */
-const ROW_FIELDS = ["sessionId", "cwd", "version", "gitBranch", "userType", "entrypoint", "timestamp"];
-
-/**
- * The fork with the help its seat would have read written into its history: before the
- * message that first runs each task command, a call of `<command> --help` and the real bridge's
- * answer over the session's own version of its tools, the help a session that reads it at a
- * command's first use would have. A command whose help the history already reads gets none. Without these the
- * seat reads a history that ran its commands with no help, so its own help read in the fork is one
- * after the command's first use (`nextCallVerdict`). The rows' ids are drawn from the fork's session
- * id, so a case forks the same way every time.
- */
-export async function withHelpReads(fork: NextCallFork): Promise<NextCallFork> {
-  const helped = new Set<string>();
-  const firstUses = new Map<number, string[]>();
-  const starts = new Map<string, number>();
-  for (const [index, entry] of fork.entries.entries()) {
-    if (entry.type !== "assistant" || entry.isSidechain) continue;
-    const id = entry.message?.id ?? `row-${index}`;
-    if (!starts.has(id)) starts.set(id, index);
-    for (const block of contentOf(entry)) {
-      if (block.type !== "tool_use" || block.name !== CLAUDE_SHELL) continue;
-      for (const reading of readCalls({ name: block.name, input: block.input })) {
-        const command =
-          reading.kind === "app"
-            ? appCommandForTool(reading.tool)?.command
-            : reading.kind === "help" || reading.kind === "home" || reading.kind === "malformed"
-              ? reading.command
-              : undefined;
-        if (!command || helped.has(command)) continue;
-        helped.add(command);
-        if (reading.kind === "help") continue;
-        const at = starts.get(id)!;
-        firstUses.set(at, [...(firstUses.get(at) ?? []), command]);
-      }
-    }
-  }
-  if (firstUses.size === 0) return fork;
-  const bridge = bridgeFor(fork);
-  const entries: Entry[] = [];
-  for (const [index, entry] of fork.entries.entries()) {
-    const commands = firstUses.get(index);
-    if (!commands) {
-      entries.push(entry);
-      continue;
-    }
-    const before = entry as Linked;
-    let parent = before.parentUuid;
-    for (const command of commands) {
-      const read = helpRead(before, command, await bridge(`${command} --help`), parent);
-      entries.push(...read);
-      parent = read[1].uuid ?? parent;
-    }
-    entries.push(before.uuid ? ({ ...before, parentUuid: parent ?? null } as Linked) : entry);
-  }
-  return { ...fork, entries };
-}
-
 /** The client's row where it compacted the session, naming the messages it kept past the summary. */
 type CompactBoundary = Entry & {
   subtype?: string;
@@ -384,9 +319,11 @@ type CompactBoundary = Entry & {
 
 /**
  * Whether the history a fork resumes on still shows the model a help read of the target's
- * command. The client resumes a compacted session from its last compaction boundary, with the
- * summary and the few messages that compaction kept, so a help read before the boundary is out of
- * the model's view even though the history holds it (`nextCallVerdict`).
+ * command. A session served call templates reads help only when a flag is missing, so many
+ * histories hold none, and the fork writes none in. The client resumes a compacted session from
+ * its last compaction boundary, with the summary and the few messages that compaction kept, so a
+ * help read before the boundary is out of the model's view even though the history holds it
+ * (`nextCallVerdict`).
  */
 export function helpInView(fork: Pick<NextCallFork, "entries" | "target">): boolean {
   const command = appCommandForTool(fork.target.tool)?.command;
@@ -412,42 +349,6 @@ export function helpInView(fork: Pick<NextCallFork, "entries" | "target">): bool
           ),
       ),
   );
-}
-
-/** One help read of `command` and its answer `text`, as rows the client writes, before `before`. */
-function helpRead(before: Linked, command: string, text: string, parent: string | null | undefined): [Linked, Linked] {
-  if (/\nCommand exited with code \d+\s*$/.test(text)) throw new Error(`The bridge refused ${command} --help`);
-  const h = createHash("sha256").update(`next-call-help:${before.sessionId ?? ""}:${command}`).digest("hex");
-  const uuid = (from: number) =>
-    `${h.slice(from, from + 8)}-${h.slice(from + 8, from + 12)}-4${h.slice(from + 13, from + 16)}-8${h.slice(from + 17, from + 20)}-${h.slice(from + 20, from + 32)}`;
-  const row = Object.fromEntries(
-    ROW_FIELDS.filter((field) => field in before).map((field) => [field, (before as Record<string, unknown>)[field]]),
-  );
-  const toolId = `toolu_${h.slice(0, 24)}`;
-  const callId = before.uuid ? uuid(0) : undefined;
-  const answerId = before.uuid ? uuid(32) : undefined;
-  return [
-    {
-      ...row,
-      type: "assistant",
-      isSidechain: false,
-      ...(callId ? { uuid: callId, parentUuid: parent ?? null } : {}),
-      message: {
-        role: "assistant",
-        id: `msg_${h.slice(24, 48)}`,
-        ...(before.message?.model ? { model: before.message.model } : {}),
-        content: [{ type: "tool_use", id: toolId, name: CLAUDE_SHELL, input: { command: `${command} --help` } }],
-      },
-    },
-    {
-      ...row,
-      type: "user",
-      isSidechain: false,
-      ...(answerId && callId ? { uuid: answerId, parentUuid: callId, sourceToolAssistantUUID: callId } : {}),
-      message: { role: "user", content: [{ type: "tool_result", tool_use_id: toolId, content: text }] },
-      toolUseResult: { stdout: text, stderr: "", interrupted: false, isImage: false },
-    },
-  ];
 }
 
 /** A recorded app call as the fork's history holds it: its command line and printed answer. */
@@ -906,7 +807,8 @@ export type NextCallRow = {
  * no case makes more than one malformed call after a help read; and no case spends more requests on
  * help than one at its command's first use and none after. A help read counts as a re-read only
  * while the earlier help is in view (the captain's later ruling, INF-11548): past first use, a case
- * whose command's help a compaction hid may read it once, as at first use. A failed fork, or a
+ * whose history shows no help for its command, never read or hidden by a compaction, may read it
+ * once, as at first use. A failed fork, or a
  * miss with no review, leaves the layer unread rather than passed. The rate of matches is said
  * beside the verdict and decides nothing, since no seat holds its tools by name to compare with.
  */
@@ -942,7 +844,7 @@ export function nextCallVerdict(
             ? " at its command's first use"
             : row.helpInView
               ? " with its command's help in view"
-              : " after a compaction hid its command's help"
+              : " with no help for its command in view"
         }`,
       );
   }

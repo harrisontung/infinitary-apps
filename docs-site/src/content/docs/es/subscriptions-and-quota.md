@@ -184,6 +184,8 @@ Cuando ninguna cuenta puede ejecutar un proyecto, su trabajo espera, y una líne
 
 Cuando tienes dos o más cuentas del proveedor que usa tu primer oficial, Configuración te deja elegir en cuál responde tu primer oficial.
 Una etiqueta **primer oficial** marca esa cuenta.
+El trabajo de la tripulación usa esa cuenta en último lugar.
+El trabajo nuevo de la tripulación solo la toma cuando ninguna otra cuenta de ese proveedor puede hacerlo, o mientras a todas las demás que pueden les queda un 10 % o menos y a ella más de un 15 %.
 
 ## Modelos nuevos {#new-models}
 
@@ -200,6 +202,10 @@ En una cuenta de Claude, dice la versión de Claude Code que respondió.
 En cualquier cuenta, nombra cada modelo nuevo en el tablero de modelos y dónde está, o dice que no hay modelos nuevos.
 Una cuenta con sesión iniciada en otra de tus computadoras que ejecuta trabajo ofrece la misma opción bajo el nombre de esa computadora, y la comprobación se hace en esa computadora.
 Si el Infinitary de esa computadora es más antiguo, la opción dice que primero actualices Infinitary allí.
+
+En cuanto cambias tú mismo el nivel de un modelo en **Modelos**, un modelo en **Sin usar** nunca se elige por sí solo.
+Cuando no hay ningún modelo de tus niveles disponible, porque sus cuentas están en pausa, desconectadas o con la sesión cerrada, el trabajo de la tripulación y las revisiones esperan e indican el motivo hasta que uno vuelva, y las preguntas de decisión de Infinitary quedan sin respuesta.
+Un modelo que nombras para una tarea sigue funcionando.
 
 ## Velocidad de la tripulación {#crew-speed}
 

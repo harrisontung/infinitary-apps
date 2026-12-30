@@ -50,6 +50,7 @@ const REASONS = {
   destroyed: "this environment was destroyed",
   otherOwner: "this environment has another owner",
   noStart: "this driver cannot start a stopped environment",
+  noResume: "this driver cannot resume a paused environment",
   noRenewal: "this driver cannot renew a lease",
   otherVersion: (version: string) => `the driver speaks version ${version}`,
   notTheirs: (field: string) => `the driver answered with someone else's environment (${field})`,
@@ -218,6 +219,14 @@ export class DriverHost {
     const { capabilities } = await this.facts();
     if (!capabilities.methods.includes("environment/start")) throw refused("id", REASONS.noStart);
     return this.#request("environment/start", { id, owner: this.#options.owner });
+  }
+
+  /** Resumes a paused environment, with what it held in memory. */
+  async resume(id: string): Promise<Environment> {
+    this.#refuseDestroyed(id);
+    const { capabilities } = await this.facts();
+    if (!capabilities.methods.includes("environment/resume")) throw refused("id", REASONS.noResume);
+    return this.#request("environment/resume", { id, owner: this.#options.owner });
   }
 
   /** Starts the lease's time again. */

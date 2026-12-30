@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { expect, type TestInfo, test } from "@playwright/test";
 import type { CrewmateBrowser, TaskBrowsers } from "../../src/core/browser/taskBrowsers";
 import { TASK_BROWSER_PAGE, taskBrowserPlaceSchema } from "../../src/shared/taskBrowser";
+import { importMetaOf } from "../helpers/cjsBundle";
 import { scratchDir } from "../helpers/scratchDirs";
 import { launchApp } from "./launch";
 import { type Rect, within } from "./layout";
@@ -55,6 +56,7 @@ async function actionsJourney(deviceScaleFactor: number, info: TestInfo): Promis
     bundle: true,
     platform: "node",
     format: "cjs",
+    define: importMetaOf(bundle),
     external: ["electron"],
     tsconfig: "tsconfig.node.json",
     outfile: bundle,

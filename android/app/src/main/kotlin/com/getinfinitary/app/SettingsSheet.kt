@@ -78,6 +78,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.getinfinitary.kit.PhoneChoice
+import com.getinfinitary.kit.PhoneCommunity
 import com.getinfinitary.kit.PhoneContract
 import com.getinfinitary.kit.PhoneCrewGrouping
 import com.getinfinitary.kit.PhoneLook as LookChoice
@@ -177,6 +178,7 @@ fun SettingsSheet(
     val settings = remember(session) { home.settings(session) }
     val community = remember(session) { home.community(session) }
     val communityPage by community.page.collectAsState()
+    val communitySide by community.side.collectAsState()
     var path by rememberSaveable { mutableStateOf(listOf<SettingsDetail>()) }
     val detail = path.lastOrNull()
     val settingsRead = settings?.read?.collectAsState()?.value == true
@@ -266,14 +268,17 @@ fun SettingsSheet(
 
     // Community draws with no answer, so it is drawn again on what this phone knows of the computer.
     LaunchedEffect(community, reach, mac.name) { community.build() }
-    // The public list is asked for once as the page opens; what changes on the computer reads its kept copy.
+    // The public list is asked for once as the page opens, on Find; what changes on the computer reads its kept copy. How
+    // a made item stands follows its share task, which nothing but the work itself tells of.
     val communityOpen = page == SettingsPage.Community
-    val communityOpened = remember { mutableStateOf(false) }
-    LaunchedEffect(community, communityOpen, settingsRevision) {
+    // Saved, since a turned phone or a new appearance draws this sheet anew and must not send the person back to Find.
+    val communityOpened = rememberSaveable { mutableStateOf(false) }
+    val made = communityOpen && communitySide == PhoneCommunity.Side.Mine
+    LaunchedEffect(community, communityOpen, settingsRevision, if (made) board?.seq else null) {
         var fresh = communityOpen && !communityOpened.value
         communityOpened.value = communityOpen
         if (!communityOpen) return@LaunchedEffect
-        if (!fresh) delay(400)
+        if (fresh) community.restart() else delay(400)
         session.follow { community.read(fresh); fresh = false }
     }
 
@@ -403,9 +408,9 @@ fun SettingsSheet(
                 SettingsPage.Community -> {
                     Heading(PhoneMessages.`panelSettingsCommunity`())
                     communityPage?.let { shown ->
-                        CommunityPage(shown, community, changes = changesOff == null) { id ->
+                        CommunityPage(shown, community, changes = changesOff == null) { press, row ->
                             // The sheet's own scope: a person who closes Settings first is not brought to the card.
-                            scope.launch { community.add(id)?.let { card -> if (page == SettingsPage.Community) openCard(card) } }
+                            scope.launch { community.press(press, row)?.let { card -> if (page == SettingsPage.Community) openCard(card) } }
                         }
                     }
                 }

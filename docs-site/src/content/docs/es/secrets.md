@@ -98,8 +98,8 @@ La tarjeta dice exactamente qué lo recibiría:
 
 - **Secreto**: cada secreto, y el nombre con el que lo recibe el programa.
 - **Ejecuta**: el comando exacto.
-- **Se ejecuta en**: el contenedor propio de la tarea, cuando sus comandos [se ejecutan en uno](/es/projects/#working-copies).
-  El programa se inicia ahí, y el secreto no queda protegido de los demás programas de ese contenedor mientras se ejecuta.
+- **Se ejecuta en**: el contenedor o la máquina virtual de la tarea, cuando sus comandos [se ejecutan ahí](/es/projects/#working-copies).
+  El programa se inicia ahí, y el secreto no queda protegido de los demás programas que hay dentro mientras se ejecuta.
 - **Motivo del tripulante**: el motivo del tripulante, con sus propias palabras.
 
 **Todo lo que se comprobó** enumera lo que Infinitary comprobó sobre el programa, y lo que no pudo comprobar.
@@ -276,6 +276,7 @@ En una computadora Linux con el paquete .deb, .rpm o Arch que no tiene escritori
 En una PC con Windows así, el aviso indica poner una contraseña en Configuración de Windows, en Cuentas → Opciones de inicio de sesión, donde también puedes configurar Windows Hello.
 Después de cada inicio de Infinitary, aparece cuando pulsas Aceptar en Seguridad de Windows sin escribir una contraseña.
 **Agregar secreto** y **Traer de otra herramienta** quedan desactivados, y también **Aprueba usos de secretos** en Configuración → **Dispositivos** en esa computadora, **Quitar** en **Decisiones guardadas** y **Dejar de aprobar**.
+**Guardar copia de seguridad cifrada** y **Restaurar desde una copia de seguridad** también quedan desactivados, porque los dos necesitan que esa computadora confirme que eres tú.
 Un uso que cubre una decisión guardada, o cuyos secretos están todos en Siempre permitida, sigue ejecutándose.
 Si un teléfono, Mac o PC con Windows ya aprueba usos de secretos, la sección lo nombra, y también cada uso en espera: permite cada uso desde allí, una vez o para su tarea, y **Agregar secreto** y **Traer de otra herramienta** siguen activados.
 En una Mac o PC con Windows configurada para aprobar, también puedes elegir **Permitir siempre** o **Permitir durante 10 minutos** cuando aparezcan, o activar o desactivar **Siempre permitida** para una clave.

@@ -3,20 +3,49 @@ import { SHARE_COMMAND } from "../../../src/shared/listingShare";
 import type { ScriptedCall } from "../../helpers/scriptedCalls";
 import { shellAnswers } from "../browserScript";
 import type { Scenario, ScenarioAnswer } from "../mockProvider";
-import { providerToolCalls, sinceLastUser } from "../providerRequest";
+import { calledTool, providerToolCalls, sinceLastUser } from "../providerRequest";
 
 /**
  * The crewmate of a share started from Settings (docs/listing-share.md).
  * Hermetic replay of the host's part, not a claim that a live model follows
  * the Share runbook: the stand-in copies the item from the folder its brief or
- * the share command's list names, adds what every share needs, drafts it, and
- * puts what the app answered on a card - the kept share, the reason it was
- * stopped, or the sign-in it lacks. After the click it follows the listing
- * until it is live. One started by Take back in Community asks to take the
- * listing back, and finishes once it is.
+ * the share command's list names, adds what every share needs, has a panel
+ * drawn from the answers it makes up, drafts it, and puts what the app
+ * answered on a card - the kept share, the reason it was stopped, or the
+ * sign-in it lacks. After the click it follows the listing until it is live.
+ * One started by Take back in Community asks to take the listing back, and
+ * finishes once it is.
  */
 export const SHARE_ASKED = "share my tokyo clock panel so anyone can add it";
 const ASKED_GOAL = `Share the captain's panel "Tokyo" for others to add, with the share-item skill.`;
+/** What it says each panel does, and the answers it makes up for its pictures, by the panel's folder. */
+const PANELS: Record<string, { line: string; samples: unknown; meantPublic?: string }> = {
+  "tokyo-clock": { line: "Shows the time in Tokyo.", samples: {} },
+  "open-work": {
+    line: "Lists every open task.",
+    // The integration its manifest asks for, whose name the app holds as the person's own.
+    meantPublic: "stand-in",
+    samples: {
+      reads: [
+        {
+          read: "tasks.board",
+          answer: {
+            seq: 1,
+            at: 0,
+            projects: [],
+            tasks: ["Water the tomatoes", "Book the ferry", "Send the invitations"].map(
+              (title, at) => ({ id: `made-up-${at}`, title }),
+            ),
+          },
+        },
+      ],
+      store: { note: "Ferry at noon" },
+      integrations: [
+        { name: "stand-in", action: "count_items", answer: { text: "Four letters wait" } },
+      ],
+    },
+  },
+};
 const LICENSE = "MIT License\n\nCopyright (c) 2026 octo\n";
 export const cardTitles = {
   ask: (name: string) => `Share ${name} publicly?`,
@@ -62,7 +91,16 @@ export const shareItem: Scenario =
     const late = (one: string) =>
       /running: (?:draft|list|status|withdraw)|is still running, so this/.test(one);
     if (late(said.at(-1) ?? "")) return bash(`${SHARE_COMMAND} status`);
+    // A panel's copy is drawn before it is drafted, which the steps below do not count.
     const results = said.filter((one) => !late(one));
+    const copyAt = results.findIndex((one) => /^copied: /m.test(one));
+    const copy = /^copied: (.+)$/m.exec(results[copyAt] ?? "")?.[1];
+    if (copy && !calledTool(body, "capture_panel"))
+      return call({
+        name: "capture_panel",
+        args: { folder: copy, samples: `${copy}.samples.json` },
+      });
+    if (copy) results.splice(copyAt, 2);
     const last = results.at(-1) ?? "";
     if (body.includes(WRITE_ANSWERED_LEAD)) {
       const waits = () =>
@@ -100,16 +138,24 @@ export const shareItem: Scenario =
     }
     if (results.length === 0) {
       if (back || !folder) return bash(`${SHARE_COMMAND} withdraw ${listed}`);
-      const id = folder.split("/").at(-1);
+      const id = folder.split("/").at(-1) ?? "";
+      const panel = kind === "panel" ? PANELS[id] : undefined;
       const manifest = kind === "panel" ? "manifest.json" : "runbook.json";
       const license = kind === "panel" ? "LICENSE" : "LICENSE.txt";
       const edit = `const f=process.argv[1],fs=require("fs"),j=JSON.parse(fs.readFileSync(f));${kind === "panel" ? 'j.name="octo";' : ""}j.version="1.0.0";fs.writeFileSync(f,JSON.stringify(j,null,2)+"\\n")`;
+      const draft = `${SHARE_COMMAND} draft --folder "$PWD/${id}" --name "${name}" --description "${panel?.line ?? "Keeps a reading list beside your work."}" --license MIT${panel?.meantPublic ? ` --public ${panel.meantPublic}` : ""}`;
+      if (copy) return bash(draft);
       return bash(
         [
           `cp -R '${folder}' ./${id}`,
           `node -e '${edit}' ./${id}/${manifest}`,
           `printf '%s' '${LICENSE}' > ./${id}/${license}`,
-          `${SHARE_COMMAND} draft --folder "$PWD/${id}" --name "${name}" --description "${kind === "panel" ? "Shows the time in Tokyo." : "Keeps a reading list beside your work."}" --license MIT`,
+          ...(panel
+            ? [
+                `printf '%s' '${JSON.stringify(panel.samples)}' > ./${id}.samples.json`,
+                `echo "copied: $PWD/${id}"`,
+              ]
+            : [draft]),
         ].join(" && "),
       );
     }

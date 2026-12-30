@@ -1,10 +1,9 @@
 import { SECRETS_WORDS } from "@shared/secrets";
 import { afterEach, describe, expect, it } from "vitest";
-import { openEnvironmentHere } from "../../../tests/helpers/containersHere";
+import { closeHere, openEnvironmentHere } from "../../../tests/helpers/containersHere";
 import { saveEarlierAllow } from "../../../tests/helpers/earlierDecision";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import type { TaskEnvironments } from "../environments/taskEnvironments";
-import { configureGitRoute } from "../hostEnv";
 import { SECRET_REQUEST_LIFETIME_MS } from "./requests";
 import {
   ask,
@@ -37,10 +36,7 @@ const TASK = "report-task";
 const SIGNER = "approving-mac";
 
 const opened: TaskEnvironments[] = [];
-afterEach(() => {
-  for (const one of opened.splice(0)) one.dispose();
-  configureGitRoute(undefined);
-});
+afterEach(() => closeHere(opened));
 
 async function environmentsAt(provider: string | null) {
   const environments = await openEnvironmentHere(scratchDir("secrets-cloud-"), TASK, provider);

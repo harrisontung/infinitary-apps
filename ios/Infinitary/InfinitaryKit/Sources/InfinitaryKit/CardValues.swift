@@ -190,6 +190,11 @@ public struct PhoneCard: Decodable, Identifiable, Sendable, Equatable {
         return value["theirs"]["story"].text.map { "\(offer):\($0)" } ?? offer
     }
     public var lifecycleID: String? { value["lifecycleId"].text }
+    /// The card's version as the home names it to a call's voice (`cardVersionOf`, `src/shared/cardVersion.ts`).
+    public var version: String? {
+        let offer = offerID ?? "", opening = lifecycleID ?? ""
+        return offer.isEmpty && opening.isEmpty ? nil : "\(offer)/\(opening)"
+    }
     public var currentUpdateID: String? { value["currentUpdateId"].text }
     public var currentUpdateSeen: Bool { value["currentUpdateSeen"].flag }
     public var actions: [PhoneJSON] { value["actions"].list }
@@ -241,7 +246,7 @@ public struct PhoneCard: Decodable, Identifiable, Sendable, Equatable {
     public var isPast: Bool { value["ending"] != .null }
     /// Minimized on the Mac: still open, but off its stack.
     public var minimized: Bool { value["minimized"] == .bool(true) }
-    /// A merge card whose Merge the computer holds behind its change, as the Mac's `mergeHeldOn` (src/shared/cards.ts):
+    /// A merge card whose Merge the computer holds behind its change, as the Mac's `mergeHeldOn` (src/shared/cardStanding.ts):
     /// it asks nothing until its crewmate shows the newer version, so its task never waits on the captain for it.
     /// The search reads the whole body, so ask it last (INF-18779).
     public var mergeHeld: Bool {

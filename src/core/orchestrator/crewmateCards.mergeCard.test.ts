@@ -9,8 +9,10 @@
 
 import { createHash } from "node:crypto";
 import { BATCH_STATUS_WORDS } from "@shared/batches";
+import { mergeEffectOf } from "@shared/cardActionEffects";
 import { DECLINE_ACTION_ID } from "@shared/cardLeave";
-import { type Card, MERGE_HELD_MARK, mergeEffectOf, splitSettleFacts } from "@shared/cards";
+import { MERGE_HELD_MARK } from "@shared/cardStanding";
+import { type Card, splitSettleFacts } from "@shared/cards";
 import type { ChangePresentation } from "@shared/changePresentation";
 import type { DecisionAnswer } from "@shared/decisions";
 import { DomUtils, parseDocument } from "htmlparser2";

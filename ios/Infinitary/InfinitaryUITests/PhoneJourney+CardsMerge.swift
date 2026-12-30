@@ -504,6 +504,7 @@ extension PhoneJourney {
         XCTAssertEqual(close.label, try XCTUnwrap(fixture["close"] as? String))
         XCTAssertFalse(app.buttons["card-action-build"].exists, "An ended card keeps none of its choices")
         let cue = app.buttons["thread-cue"]
+        waitForShownBodyRevealed()
         reveal(cue); tapOnPhone(cue)
         let back = app.descendants(matching: .any).matching(identifier: "card-back").firstMatch
         XCTAssertTrue(back.staticTexts[try XCTUnwrap(fixture["line"] as? String)].waitForPresence(timeout: 10), app.debugDescription)

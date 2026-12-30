@@ -1,23 +1,32 @@
-import type { CardDraft } from "@shared/cardDrafts";
+import { type CardDraft, ENDED_CARD_DRAFTS } from "@shared/cardDrafts";
 import { REVIEW_MODEL_MENU } from "@shared/reviewModels";
 import { contractChange, listsChange } from "./contractChanges";
 
 /**
- * The review button's model pick in a card's draft (`review-model-menu.md`).
- * A view from before the change reads a draft strictly, so a draft holding
- * a pick would leave every draft unreadable there: it is sent without it.
+ * What a card's draft gained after drafts themselves: the review button's
+ * model pick (`review-model-menu.md`) and an ended card's count of picks not
+ * sent (`ended-card-drafts.md`). A view from before either reads a draft
+ * strictly, so one field it does not know would leave every draft unreadable
+ * there: it is sent without it.
  */
 export const REVIEW_MODEL_MENU_CHANGE = contractChange(REVIEW_MODEL_MENU);
+const ENDED_CARD_DRAFTS_CHANGE = contractChange(ENDED_CARD_DRAFTS);
 
-/** One draft as a client reads it: without the pick unless its hello lists the change. */
+/** One draft as a client reads it: without each field whose change its hello does not list. */
 export function draftFor(
   draft: CardDraft,
   changes: readonly string[] | null | undefined,
 ): CardDraft {
-  if (draft.reviewModel === undefined || listsChange(changes, REVIEW_MODEL_MENU_CHANGE))
-    return draft;
-  const { reviewModel: _left, ...kept } = draft;
-  return kept;
+  const { reviewModel, unsentPicks, ...kept } = draft;
+  return {
+    ...kept,
+    ...(reviewModel !== undefined && listsChange(changes, REVIEW_MODEL_MENU_CHANGE)
+      ? { reviewModel }
+      : {}),
+    ...(unsentPicks !== undefined && listsChange(changes, ENDED_CARD_DRAFTS_CHANGE)
+      ? { unsentPicks }
+      : {}),
+  };
 }
 
 /** A drafts read's or a draft change's answer, as `draftFor` sends each draft in it. */
@@ -26,7 +35,6 @@ export function draftsFor(
   value: unknown,
   changes: readonly string[] | null | undefined,
 ): unknown {
-  if (listsChange(changes, REVIEW_MODEL_MENU_CHANGE)) return value;
   if (channel === "inf:cards:drafts" && Array.isArray(value))
     return value.map((draft: CardDraft) => draftFor(draft, changes));
   if (
@@ -37,12 +45,16 @@ export function draftsFor(
     value.draft
   ) {
     const { draft, ...rest } = value as { draft: CardDraft };
-    const { reviewModel: _passed, ...passedKept } =
+    const { reviewModel, ...passedKept } =
       (rest as { passed?: Record<string, unknown> }).passed ?? {};
+    const pick =
+      reviewModel !== undefined && listsChange(changes, REVIEW_MODEL_MENU_CHANGE)
+        ? { reviewModel }
+        : {};
     return {
       ...rest,
       draft: draftFor(draft, changes),
-      ...("passed" in rest ? { passed: passedKept } : {}),
+      ...("passed" in rest ? { passed: { ...passedKept, ...pick } } : {}),
     };
   }
   return value;

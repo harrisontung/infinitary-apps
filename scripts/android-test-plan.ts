@@ -50,6 +50,8 @@ export type AndroidPartRow = {
   settings?: boolean;
   /** The part calls the first mate, so the runner starts its home with a live voice model picked (`tests/helpers/phoneCall.ts`). */
   call?: boolean;
+  /** The part's crewmate is given a browser, so the runner starts its home with the command process that needs (`tests/helpers/phoneBrowser.ts`). */
+  browser?: boolean;
 } & (
   | { devices?: undefined; onlyOn?: undefined }
   | { devices: readonly AndroidTier[]; why: string; onlyOn?: true }
@@ -59,6 +61,7 @@ const TASK_LIST_JOURNEY = "android/app/src/androidTest/kotlin/com/getinfinitary/
 const KEYBOARD_PROBE = "android/app/src/androidTest/kotlin/com/getinfinitary/app/journeys/KeyboardJourney.kt";
 const CARD_BODY = "android/app/src/androidTest/kotlin/com/getinfinitary/app/journeys/CardBodyJourney.kt";
 const TALK_JOURNEY = "android/app/src/androidTest/kotlin/com/getinfinitary/app/journeys/TalkJourney.kt";
+const SETTINGS_JOURNEY = "android/app/src/androidTest/kotlin/com/getinfinitary/app/journeys/SettingsJourney.kt";
 /**
  * The computer's own Settings script (scripts/generate-phone-settings.ts), mostly desktop code the bundle pulls in. The
  * Settings sheet runs it to build the computer's pages whenever it opens on a joined computer in reach, so every part
@@ -113,10 +116,11 @@ export const ANDROID_PARTS = [
   { name: "cards-media", test: "com.getinfinitary.app.journeys.CardsMediaJourney", iphone: "cards-media" },
   { name: "cards-top-bar", test: "com.getinfinitary.app.journeys.CardsTopBarJourney", iphone: "cards-top-bar" },
   { name: "cards-revised-scroll", test: "com.getinfinitary.app.journeys.CardsRevisedScrollJourney", iphone: "cards-revised-scroll" },
+  { name: "cards-end", test: "com.getinfinitary.app.journeys.CardsEndJourney", iphone: "cards-end" },
   { name: "cards-merge", test: "com.getinfinitary.app.journeys.CardsMergeJourney", iphone: "cards-merge" },
-  { name: "cards-swipe", test: "com.getinfinitary.app.journeys.CardsSwipeJourney", iphone: "cards-swipe", owns: [CARD_BODY, SETTINGS_SCRIPT], devices: ["tablet"], why: "Swipe to decide runs on the tablet too, where the deck sits in the wide layout's narrower card column and its 160 dp decide cap and menu lay out beside the sidebar" },
+  { name: "cards-swipe", test: "com.getinfinitary.app.journeys.CardsSwipeJourney", iphone: "cards-swipe", owns: [CARD_BODY, SETTINGS_SCRIPT], devices: ["tablet"], why: "Swipe to decide runs on the tablet too, where the deck sits in the wide layout's narrower card column and its 120 dp decide cap and menu lay out beside the sidebar" },
   { name: "cards-revise", test: "com.getinfinitary.app.journeys.CardsReviseJourney", iphone: "cards-revise" },
-  { name: "cards-drafts", test: "com.getinfinitary.app.journeys.CardsDraftsJourney", iphone: "cards-drafts" },
+  { name: "cards-drafts", test: "com.getinfinitary.app.journeys.CardsDraftsJourney", iphone: "cards-drafts", devices: ["tablet"], why: "an ended card's foot holds its count of picks not sent, Send my answers and Close in the wide layout's card column" },
   { name: "cards-reader", test: "com.getinfinitary.app.journeys.CardsReaderJourney", iphone: "cards-reader" },
   { name: "cards-edges", test: "com.getinfinitary.app.journeys.CardsEdgesJourney", iphone: "cards-edges" },
   { name: "cards-new", test: "com.getinfinitary.app.journeys.CardsNewJourney", iphone: "cards-new" },
@@ -173,7 +177,9 @@ export const ANDROID_PARTS = [
   // The computer's own Settings pages (docs/android.md, "Settings pages in the computer's words"): Intelligence,
   // Automation, Usage, Projects and Runbooks in the words the computer's own script gives, with the changes the phone
   // may make, the script's two engines and a restart after the sandbox dies.
-  { name: "settings-pages", test: "com.getinfinitary.app.journeys.SettingsPagesJourney", iphone: "settings-pages", settings: true, owns: [TALK_JOURNEY, SETTINGS_SCRIPT], devices: ["tablet"], why: "the pages and their choices lay out at the tablet's width beside the wide layout's sidebar, and its keyboard reaches every row" },
+  { name: "settings-pages", test: "com.getinfinitary.app.journeys.SettingsPagesJourney", iphone: "settings-pages", settings: true, owns: [TALK_JOURNEY, SETTINGS_JOURNEY, SETTINGS_SCRIPT], devices: ["tablet"], why: "the pages and their choices lay out at the tablet's width beside the wide layout's sidebar, and its keyboard reaches every row" },
+  // Settings' Community (docs/android/community.md): Find, Added and Mine on the same home's public list and made runbooks.
+  { name: "settings-community", test: "com.getinfinitary.app.journeys.SettingsCommunityJourney", iphone: "settings-community", settings: true, owns: [TALK_JOURNEY, SETTINGS_JOURNEY, SETTINGS_SCRIPT], devices: ["tablet"], why: "the switch and each row's buttons lay out at the tablet's width beside the wide layout's sidebar" },
   // The iPhone's Secrets and take over parts (docs/android.md, "Secrets approvals"): the emulator's screen lock PIN
   // answers the system's question where the simulator's Face ID does. The iPhone checks approvals in its rest part;
   // here they have a part of their own.
@@ -181,6 +187,8 @@ export const ANDROID_PARTS = [
   { name: "cards-secret-bring", test: "com.getinfinitary.app.journeys.CardsSecretBringJourney", iphone: "cards-secret-bring", devices: ["tablet"], why: "a bring card's tick rows and Bring into Secrets lay out in the wide layout's card column beside the sidebar" },
   { name: "secrets-approvals", test: "com.getinfinitary.app.journeys.SecretsApprovalsJourney", owns: [SETTINGS_SCRIPT] },
   { name: "take-over", test: "com.getinfinitary.app.journeys.TakeOverJourney", iphone: "take-over", standby: true },
+  // A task's browser from the phone (docs/android/task-browser.md), in the Chrome on the computer that runs it.
+  { name: "browser", test: "com.getinfinitary.app.journeys.BrowserJourney", iphone: "browser", browser: true, devices: ["tablet"], why: "the page is laid out for the tablet's own room, and a keyboard's Ctrl L types an address" },
   // A move's reach check asked of the phone, and Reach it at another address while the computer is out of reach.
   { name: "move-reach", test: "com.getinfinitary.app.journeys.MoveReachJourney", iphone: "move-reach", reach: true, devices: ["tablet"], why: "Your computer opens as a sheet half the tablet's height, which must open whole as the keyboard comes up for its address field" },
   // The keyboard's room over a card (docs/android.md, "Home cards"): these parts read the screen through `KeyboardJourney`
@@ -235,6 +243,7 @@ export const ANDROID_LANE_FILES = [
   "scripts/phone-files.ts",
   // Imported on the way to writing the app's generated files.
   "scripts/clone-or-copy.ts",
+  "scripts/bench/lock.ts",
   "scripts/github-errors.ts",
   "scripts/moduleRunner.ts",
   ".github/actions/phone-files/action.yml",

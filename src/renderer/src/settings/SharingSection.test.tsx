@@ -149,6 +149,19 @@ describe("SharingSectionView", () => {
     }
   });
 
+  // INF-19745's approved plan: with Diagnostics off nothing is counted, and
+  // "the line in Settings, General, Sharing" says so.
+  it("says an add is counted while Diagnostics can send, and not where it never can", () => {
+    const line = m.settingsSharingAddCount().replaceAll("'", "&#x27;");
+    for (const view of [OFF, ON]) expect(render(view, null)).toContain(line);
+    for (const view of [
+      { ...ON, diagnosticsDestination: null },
+      { ...ON, diagnosticsLocked: true as const },
+      null,
+    ])
+      expect(render(view, null)).not.toContain("data-sharing-add-count");
+  });
+
   // The App Store listing's piece of its approved plan: Settings links the
   // privacy policy, whatever the switches say.
   it("offers the privacy policy beside the switches, with Diagnostics on or off", () => {

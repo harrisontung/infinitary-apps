@@ -389,6 +389,15 @@ export class MergeCardSteps {
         `Story revision ${newest.revision} was prepared for a local merge, before this task's delivery moved where the project lives. Pass story again at this version, keeping its base and title.`,
         "crewmate",
       );
+    // Prepared for where the project lives before this task's delivery moved
+    // to local-only, the story is kept for the local merge from its words.
+    if (local && !localPresentation(newest.destination))
+      return stop(
+        "story",
+        // i18n-exempt: a tool refusal served to the crewmate
+        `Story revision ${newest.revision} was prepared for where the project lives, before this task's delivery moved to local-only. Pass story again at this version, keeping its base and title.`,
+        "crewmate",
+      );
     // A published story follows a later push on its own (INF-2509); one
     // never published, or a local one, needs words at this version.
     const followsPush =

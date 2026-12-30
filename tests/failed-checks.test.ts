@@ -8,7 +8,7 @@ import {
   WORKFLOWS,
 } from "../scripts/failed-checks.mjs";
 import { ACCEPTED, NEEDS_TRIAGE, REQUIRED, WAITING } from "../scripts/intake-labels.mjs";
-import { loadYamlFile, workflowString } from "./helpers/releaseWorkflows";
+import { firstTry, loadYamlFile, workflowString } from "./helpers/releaseWorkflows";
 
 // Piece H of INF-6057's approved plan (the captain's pick "A job on GitHub,
 // within minutes, naming each failed check"): an outside pull request whose
@@ -1049,7 +1049,7 @@ describe("failed-checks.yml", () => {
 
   it("checks out only its scripts from the default branch, on GitHub's machines", () => {
     expect(Object.values(workflow.jobs).map((each) => each["runs-on"])).toEqual(["ubuntu-24.04"]);
-    const checkouts = steps.filter((step) => step.uses?.startsWith("actions/checkout@"));
+    const checkouts = firstTry(steps).filter((step) => step.uses?.startsWith("actions/checkout@"));
     expect(checkouts).toHaveLength(1);
     for (const step of checkouts) {
       expect(Object.keys(step.with ?? {}).toSorted()).toEqual([
@@ -1065,7 +1065,7 @@ describe("failed-checks.yml", () => {
         "scripts/intake-labels.mjs",
       ]);
     }
-    expect(steps.filter((step) => step.run)).toEqual([]);
+    expect(firstTry(steps).filter((step) => step.run)).toEqual([]);
   });
 
   it("holds only action reads and issue and pull request writes, and no secret", () => {

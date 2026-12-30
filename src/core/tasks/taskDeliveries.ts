@@ -28,8 +28,8 @@ import {
   type RequiredActionText,
   requiredActionSchema,
   type StepReceipt,
-  stepWayBackSaid,
 } from "@shared/requiredActions";
+import { stepWayBackSaid } from "@shared/stepWaits";
 import { shortTaskTitle } from "@shared/taskTitle";
 import { cutText } from "@shared/textCut";
 import {
@@ -71,6 +71,7 @@ import { AfterMergeSteps } from "./afterMergeSteps";
 import { decideValidation, recordValidation } from "./liveValidation";
 import { captainMergeCard, clickedShownRevision } from "./mergeClick";
 import { moveOwnBranch, type OwnBranchMove } from "./ownBranchMove";
+import { ownRunsWith } from "./ownRuns";
 import { isWorkWait } from "./sideEffectMoment";
 import { keptStepTag, stepWaits, stepWayBack } from "./stepWaits";
 import { deliveryRetiredAtOrigin } from "./taskDeliveryRetire";
@@ -320,7 +321,21 @@ export class TaskDeliveries {
     ];
     if (elsewhere.some((field) => Object.hasOwn(facts, field)))
       throw new Error("Change evidence cannot write permissions, turn declarations or history.");
-    this.writer.writeDeliveryRecords(id, facts, event);
+    this.writer.writeDeliveryRecords(id, { ...this.ownRunsOf(id, facts), ...facts }, event);
+  }
+
+  /** The runs a write of watches makes the task's own: a watch goes as its run ends, the list stays. */
+  private ownRunsOf(id: string, { runWatches }: ChangeEvidenceUpdate): { ownRuns?: number[] } {
+    if (!runWatches) return {};
+    const { delivery } = this.writer.mustGet(id);
+    // Those before the write too: an older version saved its watches without this list.
+    const watched = [...(delivery?.runWatches ?? []), ...runWatches];
+    return {
+      ownRuns: ownRunsWith(
+        delivery,
+        watched.map((watch) => watch.runId),
+      ),
+    };
   }
 
   /**
@@ -1492,9 +1507,10 @@ export class TaskDeliveries {
     this.writer.writeDeliveryRecords(id, {
       captainAction: { ...action, state: "deferred", ...to },
     });
-    // The captain's Not now: the timeline says what brings the card back, or
-    // that nothing is set to (docs/required-actions.md, "A step's way back").
-    // Every path a Not now takes reaches here, so only the first one notes it.
+    // The captain's Not now, the only caller that gives no state: the timeline
+    // says what brings the card back, or that nothing is set to
+    // (docs/required-actions.md, "A step's way back"). Every path a Not now
+    // takes reaches here, so only the first one notes it.
     if (!to && action.state !== "deferred") {
       const back = stepWayBackSaid(stepWayBack(this.tasks.graph, this.tasks.get(id)));
       this.tasks.note(

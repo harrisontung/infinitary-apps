@@ -32,6 +32,9 @@ The shell stays clear at every height - its hairline alone, never acrylic, never
 In the card overlay (`docs/card-overlay.md`) the same input hangs 12px under the pager, typed only, no wider than the card or 560px, on the overlay's pill surface (`--bg-1`, `--line-1`, `--shadow-2`) so it reads over any scene; the newest round above it stands on the same surface at `--radius-m`.
 
 Rows, top to bottom: the chip row (only when something is attached), the text, and the foot row (only when the draft is multi-line - it holds a line break, wraps, or carries a chip - or while recording).
+While the first mate works, Interrupt stands just before Call or Submit: a neutral 32 px icon button, a filled 10 px rounded square, never red, since nothing is lost.
+Over the empty field it stands on the field's end and the centered hint keeps its place; a hint that would touch it takes a shorter form.
+Once pressed it rests at 0.4 opacity until the turn ends.
 The foot row carries the key hint on the left (`--text-sm`, `--fg-3`, keys as `KeyCap` at the kbd style (`--text-sm`): "⏎ send · ⇧⏎ new line"; inside an open code block "in a code block ⏎ adds a line · ⌘⏎ sends"), then the count, then the send control on the right.
 The text keeps the send control's column clear at every height, so no line re-wraps when the control moves down to the foot row.
 

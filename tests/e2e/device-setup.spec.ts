@@ -19,6 +19,7 @@ import { forgeSignInTitle } from "../../src/shared/forges";
 import { INTEGRATIONS_WORDS } from "../../src/shared/integrations";
 import { signInPlace } from "../../src/shared/signIns";
 import { scratchDir } from "../helpers/scratchDirs";
+import { turnDownDeviceSetup } from "./deviceSetupCard";
 import { cardBody } from "./frames";
 import { type GitHubStub, STUB_USER_CODE, startGitHubStub } from "./githubStub";
 import { FIRST_CONTACT_TIMEOUT_MS } from "./helperContact";
@@ -279,9 +280,7 @@ test("an answered setup card stays closed across reconnect until a setup need ch
 
 test("Not now takes the setup card down for good, and a GitHub project set to run there then raises the GitHub card until the computer signs in", async () => {
   const { page, deviceId } = await homeAndComputer();
-  await expect(shownCard(page, CARD)).toBeVisible();
-  await page.getByRole("button", { name: "Not now", exact: true }).click();
-  await expectNoCard(page, CARD);
+  await turnDownDeviceSetup(page, CARD);
 
   await runProjectThere(page, deviceId);
   await expect(feedLine(page, deviceForgeWaitLine("website's next task", PLACE.who))).toBeVisible();

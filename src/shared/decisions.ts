@@ -612,7 +612,8 @@ export const decisionsViewSchema = z.strictObject({
   uses: z.array(decisionUseViewSchema).optional(),
   /**
    * Whether the pinned offering is the model answering, so the row names
-   * it only while it is. Absent unless a specific model is pinned.
+   * it only while it is. On Auto it is only ever `held`, while no placed
+   * model can answer; otherwise absent.
    */
   pinned: decisionPinStateSchema.optional(),
   /**

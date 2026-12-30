@@ -54,6 +54,16 @@ In [the whole conversation](#the-whole-conversation), a reverted message is stru
 On an iPhone or iPad the same icon sits beside the message.
 Touch and hold the message for **Revert your last message** or **Edit your last message**, which puts its words back in the box to send in its place.
 
+### Interrupt your first mate
+
+If your first mate seems stuck, stop it yourself.
+While it works on your message, a square button sits at the end of the message box, just before the phone or the send button.
+Press it, press ⌃C (Ctrl+C on Linux and Windows) in the message box, or use **Interrupt your first mate** in command search.
+It stops within a few seconds and undoes nothing it already did, and what you were typing stays.
+Your message then reads **Interrupted**, with **Try again** beside it, which gives it to your first mate once more.
+When your first mate has said nothing for 3 minutes, a line under the message box says so, with an **Interrupt** button.
+The iPhone, iPad and Android apps have the same button, line and **Try again**.
+
 ### Add pictures and files
 
 Drag files onto the message box, or press **Add files**.
@@ -89,13 +99,13 @@ When you ask for something none of them does, such as part of what a button woul
 A button that waits for your click, such as a merge, needs your yes: your first mate lights the button, reads it back and asks if you are sure, and presses it only when you say yes next.
 Anything else in between, such as another card coming to the front or the card changing, puts the light out and presses nothing.
 A few buttons stay your own click even then: **Always allow**, **Yes, make it standing**, a merge past the branch rules, a step you run in Terminal, keeping or bringing secrets, and buttons that open Settings.
-On a call from a phone, buttons that open Settings, hand you a task's browser or decide a request for secrets wait for your click on your computer.
+On a call from a phone, buttons that open Settings or decide a request for secrets wait for your click on your computer, and one that hands you a task's browser waits for your tap on the phone.
 With Gemini's live models and Nova Sonic, which do not mark where your turns start, a button that waits for your click stays your click.
 A card you name by its title comes to the front wherever it is, even when you put it aside or it is shown inside an automation's card.
 You need not say its title exactly: name the card in your own words, or by its task, its task's key or where it is.
 When your words fit more than one card, your first mate asks which one you mean, and when none fits, it says so and names the closest.
 On a call from your computer, ask to see your cards as a list or a stack, or to see the conversation. When views stand side by side, the keyboard moves to the column you ask for.
-On a call from your computer, also ask to see part of the card in front, such as a heading, a folded part, a question or a figure: that part comes to the top of the card, opened if it was folded.
+On a call, also ask to see part of the card in front, such as a heading, a folded part, a question or a figure: that part comes to the top of the card, opened if it was folded.
 Name words from it too, and your first mate marks them. It moves the card only when you ask to see something, and asks which part you mean when two fit.
 This works with every live voice model but GPT-Live, which only talks.
 

@@ -474,12 +474,12 @@ describe.skipIf(process.platform === "win32")("a working copy inside its contain
     );
   });
 
-  it("moves the work out for a session whose tools need it on the computer", async () => {
+  it("moves the work out when the next session opens with a shared folder", async () => {
     const { task, cwd, evidence } = await project();
     const here = environments();
     const { enter } = await here.open(task);
     await run(enter, `echo unsaved >draft.txt; echo proof >'${evidence}/proof.txt'`, cwd);
-    const shared = await here.open({ ...task, needsShared: true });
+    const shared = await environments({ copyInside: false }).open(task);
     expect(shared.inside).toBeUndefined();
     expect([...computer.containers.values()].map(({ mounts }) => mounts[0]?.path)).toEqual([cwd]);
     expect(readFileSync(join(cwd, "draft.txt"), "utf8")).toBe("unsaved\n");

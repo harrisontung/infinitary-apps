@@ -184,6 +184,8 @@ Quand aucun compte ne peut faire tourner un projet, son travail attend, et une l
 
 Quand vous avez au moins deux comptes du fournisseur qu’utilise votre second, les Réglages vous laissent choisir celui sur lequel votre second répond.
 Une étiquette **second** signale ce compte.
+Le travail de l’équipage utilise ce compte en dernier.
+Le nouveau travail de l’équipage ne le prend que si aucun autre compte de ce fournisseur ne peut s’en charger, ou tant qu’il reste 10 % ou moins à tous les autres qui le peuvent et plus de 15 % à celui-ci.
 
 ## Nouveaux modèles {#new-models}
 
@@ -200,6 +202,10 @@ Pour un compte Claude, elle indique la version de Claude Code qui a répondu.
 Pour tout compte, elle nomme chaque modèle nouveau sur le tableau des modèles et où il se trouve, ou indique qu’il n’y a aucun nouveau modèle.
 Un compte connecté sur un autre de vos ordinateurs qui exécute du travail propose la même option sous le nom de cet ordinateur, et la vérification se fait sur cet ordinateur.
 Si l’Infinitary de cet ordinateur est plus ancien, l’option vous demande d’abord de mettre Infinitary à jour là-bas.
+
+Dès que vous changez vous-même le niveau d’un modèle dans **Modèles**, un modèle classé dans **Inutilisés** n’est plus jamais choisi de lui-même.
+Quand aucun modèle de vos niveaux n’est disponible, parce que ses comptes sont en pause, déconnectés ou sans session ouverte, le travail de l’équipage et les revues attendent en disant pourquoi jusqu’au retour de l’un d’eux, et les questions de décision d’Infinitary restent sans réponse.
+Un modèle que vous nommez pour une tâche fonctionne toujours.
 
 ## Vitesse de l’équipage {#crew-speed}
 

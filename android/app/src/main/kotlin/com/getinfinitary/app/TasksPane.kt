@@ -254,7 +254,7 @@ fun TasksPane(session: PhoneSession, focus: ProjectFocus, findAsked: Boolean, fo
     /** The ask's own button: Start through the start drawn at the tap, any other move as the Mac sends it, with Drop task's review. */
     fun confirm(ask: RowAsk) {
         asking = null
-        if (ask.op == "start-task") { start(ask.task, ask.op); return }
+        if (ask.op == "start-task" || ask.op == "start-anyway") { start(ask.task, ask.op); return }
         val args = mutableListOf<JsonElement>(JsonPrimitive(ask.task.id), JsonPrimitive(ask.op))
         ask.review?.let { review -> args += JsonObject(review.mapValues { (_, keys) -> JsonArray(keys.map(::JsonPrimitive)) }) }
         run(args)

@@ -444,7 +444,9 @@ export function LiveVoiceGroup({
               menu={
                 entry.source === "gemini" &&
                 geminiKept &&
-                (entry.state === "ready" || liveVoiceListUnread(entry.reason))
+                (entry.state === "ready" ||
+                  entry.reason === "key-rejected" ||
+                  liveVoiceListUnread(entry.reason))
                   ? keyMenu([
                       {
                         id: "key",

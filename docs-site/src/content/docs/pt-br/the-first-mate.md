@@ -54,6 +54,16 @@ Na [conversa inteira](#the-whole-conversation), uma mensagem revertida aparece r
 Em um iPhone ou iPad, o mesmo ícone fica ao lado da mensagem.
 Toque e segure a mensagem para **Reverter sua última mensagem** ou **Editar sua última mensagem**, que devolve as palavras ao campo para enviar no lugar dela.
 
+### Interromper seu imediato {#interrupt-your-first-mate}
+
+Se o seu imediato parecer travado, pare-o por conta própria.
+Enquanto ele trabalha na sua mensagem, há um botão quadrado no fim da caixa de mensagem, logo antes do telefone ou do botão de enviar.
+Pressione-o, pressione ⌃C (Ctrl+C no Linux e no Windows) na caixa de mensagem, ou use **Interromper seu imediato** na busca de comandos.
+Ele para em poucos segundos e não desfaz nada do que já fez, e o que você estava digitando continua lá.
+Sua mensagem mostra então **Interrompida**, com **Tentar de novo** ao lado, que a entrega de novo ao seu imediato.
+Quando seu imediato fica 3 minutos sem dizer nada, uma linha abaixo da caixa de mensagem avisa, com um botão **Interromper**.
+Os apps de iPhone, iPad e Android têm o mesmo botão, a mesma linha e **Tentar de novo**.
+
 ### Adicionar imagens e arquivos {#add-pictures-and-files}
 
 Arraste arquivos para a caixa de mensagem ou pressione **Adicionar arquivos**.
@@ -90,12 +100,12 @@ Um botão que espera o seu clique, como um merge, precisa do seu sim: o seu imed
 Qualquer outra coisa no meio, como outro cartão vindo para a frente ou o cartão mudando, apaga a luz e não aperta nada.
 Alguns botões continuam sendo o seu próprio clique mesmo assim: permitir sempre ou tornar um sim permanente, um merge passando por cima das regras do branch, um passo que você roda no Terminal, guardar ou trazer segredos e botões que abrem os Ajustes.
 Com os modelos ao vivo do Gemini e o Nova Sonic, que não marcam onde começam as suas falas, um botão que espera o seu clique continua sendo o seu clique.
-Numa chamada de um telefone, os botões que abrem os Ajustes, entregam a você o navegador de uma tarefa ou decidem um pedido de segredos esperam o seu clique no computador.
+Numa chamada de um telefone, os botões que abrem os Ajustes ou decidem um pedido de segredos esperam o seu clique no computador, e o que entrega a você o navegador de uma tarefa espera o seu toque no telefone.
 Um cartão que você pede pelo título vem para a frente onde quer que esteja, mesmo que você o tenha deixado de lado ou que ele apareça dentro do cartão de uma automação.
 Você não precisa dizer o título exato: diga o cartão com suas próprias palavras, pela tarefa, pela chave da tarefa ou por onde ele está.
 Se as suas palavras servirem para mais de um cartão, ele pergunta qual você quer, e se nenhum servir, ele avisa e diz o mais próximo.
 Em uma chamada pelo computador, peça para ver os cartões em lista ou em pilha, ou para ver a conversa. Se as visualizações estiverem lado a lado, o foco do teclado vai para a coluna que você pedir.
-Em uma chamada pelo computador, peça também para ver uma parte do cartão à sua frente, como um título, uma seção recolhida, uma pergunta ou uma figura: essa parte vai para o topo do cartão e se abre se estava recolhida.
+Em uma chamada, peça também para ver uma parte do cartão à sua frente, como um título, uma seção recolhida, uma pergunta ou uma figura: essa parte vai para o topo do cartão e se abre se estava recolhida.
 Diga também palavras dessa parte, e seu imediato as destaca. Ele só move o cartão quando você pede para ver algo, e pergunta qual parte você quer quando duas servem.
 Isso funciona com todo modelo de voz ao vivo, menos o GPT-Live, que só conversa.
 

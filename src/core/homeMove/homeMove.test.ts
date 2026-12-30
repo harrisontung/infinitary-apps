@@ -21,6 +21,8 @@ import {
   moveShare,
   type RecordFile,
 } from "@shared/homeMove";
+import { setCurrentLanguage } from "@shared/i18n/current";
+import { loadLanguage } from "@shared/i18n/load";
 import { REMOTE_ACCESS_DISABLED } from "@shared/managedPolicy";
 import { moveOutOfReach } from "@shared/recordBar";
 import Database from "better-sqlite3";
@@ -407,6 +409,56 @@ describe("moving the first mate to a computer that runs work", () => {
     said.incoming = said.incomingAt(undefined, undefined, async () => true);
     expect((await move(old, said).outgoing.ready("mini")).gaps.map((gap) => gap.id)).not.toContain(
       "self-update",
+    );
+  });
+
+  it("words the list in the language the old home speaks", async () => {
+    const old = oldHome();
+    const { outgoing } = move(old, destination(), {
+      appVersion: "0.8.0-alpha.599",
+      providers: () => [
+        { id: "claude", name: "Claude" },
+        { id: "openai-codex", name: "Codex" },
+      ],
+      secretsKept: () => true,
+      integrationsSignedIn: () => [{ name: "Slack" }, { name: "Notion" }],
+      localTasks: async () => [
+        {
+          id: "task-1",
+          handle: 'INF-1 "Fix the footer"',
+          movable: false,
+          refusal: 'INF-1 "Fix the footer" kann nicht umziehen: Ihre Prüfungen laufen.',
+        },
+        { id: "task-2", handle: 'INF-2 "Fix the header"', movable: true },
+      ],
+    });
+    writeFileSync(join(old.project, "draft.md"), "not committed\n");
+    await loadLanguage("de");
+    setCurrentLanguage("de");
+    onTestFinished(() => setCurrentLanguage("en"));
+    const gaps = Object.fromEntries(
+      (await outgoing.ready("mini")).gaps.map((gap) => [gap.id, gap.text]),
+    );
+    expect(gaps.version).toBe(
+      `Auf Mac mini läuft Infinitary ${VERSION} und auf diesem Computer 0.8.0-alpha.599. Bring zuerst beide auf dieselbe Version.`,
+    );
+    expect(gaps["task-task-1"]).toBe(
+      'INF-1 "Fix the footer" kann nicht umziehen: Ihre Prüfungen laufen. Lass sie fertig werden oder stoppe sie, bevor du deinen ersten Offizier umziehst.',
+    );
+    expect(gaps.tasks).toBe(
+      "Eine gestartete Aufgabe zieht zuerst auf Mac mini um und behält ihren Schlüssel, ihren Branch, ihre Dateien und ihr Protokoll.",
+    );
+    expect(gaps["sign-ins"]).toBe(
+      "Du meldest dich auf Mac mini erneut bei Claude und Codex an. Der Umzug kopiert keine Anmeldung, und dein erster Offizier fragt dich dort nach jeder einzelnen.",
+    );
+    expect(gaps.secrets).toBe(
+      "Deine Geheimnisse bleiben auf diesem Computer, versiegelt mit seinem eigenen Schlüsselbund. Füge sie nach dem Umzug auf Mac mini erneut hinzu.",
+    );
+    expect(gaps.integrations).toBe(
+      "Slack und Notion sind nur auf diesem Computer angemeldet. Verbinde sie nach dem Umzug auf Mac mini erneut.",
+    );
+    expect(gaps["uncommitted-r1"]).toBe(
+      `${old.project} hat Änderungen, die nicht committet sind. Der Umzug nimmt jeden Commit und jeden Branch mit und lässt diese Änderungen im Ordner auf diesem Computer.`,
     );
   });
 

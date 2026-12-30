@@ -20,7 +20,7 @@
   "crewmateContainerNoAntigravity": "Antigravity exécute ses commandes sur l’ordinateur lui-même, et les commandes de cette tâche s’exécutent dans un conteneur. Choisissez un autre modèle pour elle.",
   "crewmateContainerStopped": "{runtime} n’est pas lancé sur {computer}, et les commandes de cette tâche s’y exécutent. Lancez-le là-bas, puis réessayez la tâche.",
   "crewmateContainerStoppedHere": "{runtime} n’est pas lancé sur cet ordinateur, et les commandes de cette tâche s’y exécutent. Lancez-le, puis réessayez la tâche.",
-  "crewmateContainerUnread": "Dans le conteneur de cette tâche, Git ne peut pas lire {names} ; le conteneur est donc conservé avec ce qu’il contient.",
+  "crewmateContainerUnread": "Dans le conteneur ou la machine virtuelle de cette tâche, Git ne peut pas lire {names} ; tout y est donc conservé.",
   "crewmateContainerWindows": "{computer} utilise Windows, où Infinitary ne peut pas encore ouvrir de conteneur, et les commandes de cette tâche s’exécutent dans un conteneur. Déplacez la tâche vers un Mac ou un ordinateur Linux.",
   "crewmateContainerWindowsHere": "Cet ordinateur utilise Windows, où Infinitary ne peut pas encore ouvrir de conteneur, et les commandes de cette tâche s’exécutent dans un conteneur. Déplacez la tâche vers un Mac ou un ordinateur Linux.",
   "crewmateCut": {
@@ -52,6 +52,9 @@
   "crewmateFirstmate": "Second",
   "crewmateFold": "replier",
   "crewmateGitTookTooLong": "Git a mis trop de temps à répondre, Infinitary l’a donc arrêté.",
+  "crewmateGuestNoAntigravity": "Antigravity exécute ses commandes sur l’ordinateur lui-même, et les commandes de cette tâche s’exécutent dans une machine virtuelle. Choisissez un autre modèle pour elle.",
+  "crewmateGuestUnsupported": "{computer} ne peut pas ouvrir de machine virtuelle pour les commandes de cette tâche : il faut un Mac avec puce Apple. Déplacez la tâche vers un tel Mac.",
+  "crewmateGuestUnsupportedHere": "Cet ordinateur ne peut pas ouvrir de machine virtuelle pour les commandes de cette tâche : il faut un Mac avec puce Apple. Déplacez la tâche vers un tel Mac.",
   "crewmateIdle": "Au repos",
   "crewmateInterruptHint": "pour interrompre",
   "crewmateModelChoiceKeptCaptain": "vous avez choisi {choice}, ce qui la garde sur {running}",

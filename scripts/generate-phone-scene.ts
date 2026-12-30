@@ -86,7 +86,7 @@ try {
   const { CAPTAIN_BREATH_MS, CrewOrbit, DEFAULT_ORBIT, PLANES_GLYPH_PX, REMOTE_TRIP, WAIT_ARC_RATE } = await runner.import<typeof import("../src/renderer/src/character/crew/orbit.ts")>(join(character, "crew/orbit.ts"));
   const { CORNERS, FIXED_STARS, JITTER, NARROW_STEP_DEG, REACH_DEG, RHO, ROOM_PX, STEP_DEG, skyPlaces } = await runner.import<typeof import("../src/renderer/src/character/crew/fixedStars.ts")>(join(character, "crew/fixedStars.ts"));
   const { CONSTELLATION } = await runner.import<typeof import("../src/renderer/src/character/crew/constellation.ts")>(join(character, "crew/constellation.ts"));
-  const { FIRSTMATE_SESSION_ID } = await runner.import<typeof import("../src/shared/observe.ts")>(join(REPO_ROOT, "src/shared/observe.ts"));
+  const { FIRSTMATE_SESSION_ID } = await runner.import<typeof import("../src/shared/firstmateSession.ts")>(join(REPO_ROOT, "src/shared/firstmateSession.ts"));
   const { DEPENDENCY_VISUAL } = await runner.import<typeof import("../src/shared/dependencyVisual.ts")>(join(REPO_ROOT, "src/shared/dependencyVisual.ts"));
   const { taskFactsOf } = await runner.import<typeof import("../src/shared/taskFacts.ts")>(join(REPO_ROOT, "src/shared/taskFacts.ts"));
   const { taskMatchLine } = await runner.import<typeof import("../src/shared/taskMatch.ts")>(join(REPO_ROOT, "src/shared/taskMatch.ts"));
@@ -97,7 +97,7 @@ try {
   const { clipPlanLine, foldPlan, planCounts } = await runner.import<typeof import("../src/shared/taskPlan.ts")>(join(REPO_ROOT, "src/shared/taskPlan.ts"));
   const { earlierRowsOf, failedStartCount, newFilingCount, NOW_GROUPS, OPEN_BY_DEFAULT, rowsOf, rowTrailing, rowWaitLine, tagChipsOf, wordOf } = await runner.import<NowRows>(join(REPO_ROOT, "src/panels/now/rows.ts"));
   const { failedCountWords, newCountWords } = await runner.import<typeof import("../src/panels/now/words.ts")>(join(REPO_ROOT, "src/panels/now/words.ts"));
-  const { recordBarOf } = await runner.import<typeof import("../src/shared/recordBar.ts")>(join(REPO_ROOT, "src/shared/recordBar.ts"));
+  const { recordBarOf } = await runner.import<typeof import("../src/shared/recordBarRule.ts")>(join(REPO_ROOT, "src/shared/recordBarRule.ts"));
   const { partsSentenceSpeaks, partsStatusOf, recordAttentionOf, recordClosedLineOf } = await runner.import<typeof import("../src/shared/recordAttention.ts")>(join(REPO_ROOT, "src/shared/recordAttention.ts"));
   const { recordStartOf } = await runner.import<typeof import("../src/shared/recordStart.ts")>(join(REPO_ROOT, "src/shared/recordStart.ts"));
   const { taskWaitStatus } = await runner.import<typeof import("../src/shared/taskWaits.ts")>(join(REPO_ROOT, "src/shared/taskWaits.ts"));
@@ -115,7 +115,7 @@ try {
   // JSX in the head), so these name only the shapes this reading takes from them.
   const { taskTabFactsOf, taskTabsOf } = await runner.import<{
     taskTabFactsOf: (task: TaskDetail) => unknown;
-    taskTabsOf: (browser: null, facts: unknown) => Array<{ kind: string; label: string; count?: number }>;
+    taskTabsOf: (browser: TaskDetail["browser"], facts: unknown) => Array<{ kind: string; label: string; count?: number }>;
   }>(join(REPO_ROOT, "src/renderer/src/cards/taskTabs.ts"));
   const { taskFilesOf } = await runner.import<typeof import("../src/shared/taskFiles.ts")>(join(REPO_ROOT, "src/shared/taskFiles.ts"));
   const { TASK_TIME_LANES, taskTimeOf, UNSPLIT_TIME_LANES } = await runner.import<typeof import("../src/shared/taskTime.ts")>(join(REPO_ROOT, "src/shared/taskTime.ts"));
@@ -1123,6 +1123,12 @@ try {
         startNotice: { reason: "This Mac has no subscription that can take this task now.", retries: true },
         queueWait: { line: "Could not start. This Mac has no subscription that can take this task now. · since 4:20 PM", since: now - 40 * min },
         waits: [wait("w-7", "backlog", "Waiting for Start")] }, null],
+      // Each shortage Start now can name: the bar offers it, and asks once in the shortage's own words.
+      ...(["warning", "critical", "memory", "processor"] as const).map((short): [string, Record<string, unknown>, null] => [
+        `queued, waiting for room: ${short}`, { ...unstarted, startPolicy: "when-ready",
+          queueWait: { line: "Waiting for a computer with room", since: now - 6 * min, startNow: { computer: "Harbour Mac", short } } }, null]),
+      ["queued, waiting for something other than room", { ...unstarted, startPolicy: "when-ready",
+        queueWait: { line: "Waiting for a computer with a sign-in", since: now - 6 * min } }, null],
       ["back in the backlog, waiting on a task", { activity: "idle", workPosture: { state: "idle", reason: "dependency" }, backlogSince: now - 15 * min,
         startPolicy: "on-request", blockedBy: ["INF-3010"] }, null],
       ["its browser in your hands", { activity: "idle", workPosture: { state: "idle", reason: "inactive" },
@@ -1213,7 +1219,8 @@ try {
       const question = end && !refusal ? dropQuestionOf(row.key, end, effects, row.openQuestions) : null;
       return { name, row, live: live ? { text: "", since: live.since } : null, bar, pillTone: recordPillToneOf(row),
         status: { mark: read.mark, word: read.word, reason }, notice: start.notice,
-        tabs: taskTabsOf(null, taskTabFactsOf(row)).map((tab) => ({ kind: tab.kind, label: tab.label, count: tab.count })),
+        // The phone draws one tab named Browser for every page, so its pages and titles stay out of the reading.
+        tabs: taskTabsOf(row.browser?.state === "stopped" ? row.browser : row.browser && { ...row.browser, title: "", pages: undefined }, taskTabFactsOf(row)).map((tab) => ({ kind: tab.kind, label: tab.label, count: tab.count })),
         files: filesReading(row),
         crew: crewStateOf(row, live ? { taskId: row.id, text: "", since: live.since } : null),
         attention: recordAttentionOf(row, now),
@@ -1257,6 +1264,12 @@ try {
         workPosture: { state: "idle", reason: "dependency" }, backlogSince: now - 15 * min, blockedBy: ["INF-3101"] })],
       ["queued", row(3110, "Count the buoys", { startPolicy: "when-ready" })],
       ["queued, waiting on a task", row(3111, "Light the buoys", { startPolicy: "when-ready", ...flags(true, false), blockedBy: ["INF-3110"] })],
+      // Each shortage Start now can name, since the phone words the question itself.
+      ...(["warning", "critical", "memory", "processor"] as const).map((short, at): [string, PanelTaskRow] => [
+        `queued, waiting for room: ${short}`, row(3130 + at, "Weigh the anchor", { startPolicy: "when-ready",
+          queueWait: { line: "Waiting for a computer with room", since: now - 6 * min, startNow: { computer: "Harbour Mac", short } } })]),
+      ["queued, waiting for something other than room", row(3134, "Weigh the kedge", { startPolicy: "when-ready",
+        queueWait: { line: "Waiting for a computer with a sign-in", since: now - 6 * min } })],
       ["queued, starting", row(3112, "Ring the bell", { startPolicy: "when-ready", startAttempt: { phase: "preparing", since: now - 5_000 } })],
       // INF-8452: a task handed to the first mate lists under Working with nothing to start or queue.
       ["handed to the first mate", row(3128, "Draft the harbour notice", { startPolicy: "on-request", assignee: "firstmate", firstmate: "handed" })],

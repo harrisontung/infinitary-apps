@@ -27,10 +27,11 @@ export class MergeNotSigned extends SaidError {
 }
 
 /**
- * Writes the merge commits of one local merge, signed when the project's own
- * `commit.gpgsign` asks for it. One lives as long as its merge, so a merge
- * run again past a lock another program held reuses the commit already
- * signed rather than asking the person twice.
+ * Writes the merge commits of one local merge, or a new project's first
+ * commit (`firstCommit.ts`), signed when the project's own `commit.gpgsign`
+ * asks for it. One lives as long as its merge, so a merge run again past a
+ * lock another program held reuses the commit already signed rather than
+ * asking the person twice.
  */
 export class MergeSigner {
   private readonly signed = new Map<string, string>();
@@ -53,7 +54,7 @@ export class MergeSigner {
     return asked === "true";
   }
 
-  /** A merge of `parents` holding `tree`, signed, that no branch names yet. */
+  /** A commit of `parents` (none for a first commit) holding `tree`, signed, that no branch names yet. */
   async commitTree(tree: string, parents: readonly string[], message: string): Promise<string> {
     const key = [tree, ...parents, message].join("\0");
     const already = this.signed.get(key);

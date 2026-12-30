@@ -57,10 +57,10 @@ import kotlinx.serialization.json.JsonArray
  * Activity as the Mac's panel draws it, with the Mac's own words: the newest line at the bottom, each line its dot, its
  * key, its words on two lines at most and its age. The list opens at its newest line and follows each new one while the reader
  * is at the bottom; once they scroll up it stays where they read. A press on a line shows its summary; a press on its
- * key opens the task's record.
+ * key opens the task's record. The summary closes when `homeCleared` changes, as a call's voice moves the card under it.
  */
 @Composable
-fun ActivityPane(session: PhoneSession, focus: ProjectFocus, frosted: Boolean, openTask: (String) -> Unit, modifier: Modifier) {
+fun ActivityPane(session: PhoneSession, focus: ProjectFocus, frosted: Boolean, openTask: (String) -> Unit, modifier: Modifier, homeCleared: Int) {
     val palette = LocalPalette.current
     val feed by session.feed.collectAsState()
     val mac by session.mac.collectAsState()
@@ -69,7 +69,7 @@ fun ActivityPane(session: PhoneSession, focus: ProjectFocus, frosted: Boolean, o
         (feed as? JsonArray).orEmpty().mapNotNull { runCatching { ActivityLine.read(it, mac.name) }.getOrNull() }
     }
     val lines = remember(all, focus.key) { PhoneProjectFocus.lines(all, focus.key) }
-    var summary by remember { mutableStateOf<ActivityLine?>(null) }
+    var summary by remember(homeCleared) { mutableStateOf<ActivityLine?>(null) }
     // Ages move on once a minute, as the Mac's do.
     var now by remember { mutableDoubleStateOf(System.currentTimeMillis().toDouble()) }
     LaunchedEffect(Unit) { while (true) { delay(60_000); now = System.currentTimeMillis().toDouble() } }

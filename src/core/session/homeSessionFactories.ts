@@ -76,6 +76,7 @@ export function startHomeSessionFactories({
         configDirOf: (accountId) => claudeStoreDirOf(vault, accountId) ?? defaultClaudeConfigDir(),
         loginFolders,
         clock,
+        runBash: (input) => jobs.run(input),
         onRateLimit: recordClaudeRateLimit,
         onLimitRefused: homeQuota.limitRefused,
         onServed: (accountId) => vault.noteAccepted(accountId),

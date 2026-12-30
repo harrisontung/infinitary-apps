@@ -285,7 +285,7 @@ export class ProjectContributions {
           if (
             (error instanceof ForgeWriteError && error.outcome === "failed") ||
             (error instanceof ForgeError && error.beforeSend) ||
-            // A spent allowance is the host refusing before it did anything.
+            // A rate limit refusal means the host did not attempt the fork.
             error instanceof ForgeAllowanceSpent
           ) {
             const retry = this.saveRoute(repo.id, { ...route, creationAttempted: false });

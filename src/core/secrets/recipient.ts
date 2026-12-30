@@ -179,11 +179,12 @@ export type Bound = { path: string; sha256: string; copied: boolean };
 
 /**
  * The task's own environment a run starts in (docs/secrets.md, "In a task's
- * environment"): what the person knows it by, and who keeps the machine when
- * it is not one of the person's computers. Every key a saved decision may
- * name holds it, so a decision for a run on the computer never meets one here.
+ * environment"): what the person knows it by, whether it is a virtual
+ * machine, and who keeps the machine when it is not one of the person's
+ * computers. Every key a saved decision may name holds it, so a decision for a
+ * run on the computer never meets one here.
  */
-export type RunsInside = { name: string; provider?: string };
+export type RunsInside = { name: string; guest?: true; provider?: string };
 
 /** Every fact an approval covers. Reasons and labels are not facts; they are shown beside them. */
 export type RecipientFacts = {

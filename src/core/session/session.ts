@@ -378,6 +378,11 @@ export type SessionSpec = {
   projectFilesSkipped?: (files: readonly SkippedProjectFile[]) => void;
   runbookSkills?: RunbookSkillFiles[];
   /**
+   * Told why this conversation goes on without `runbookSkills`, each time it
+   * could not write them to its staging folder (`unstagedRunbookSkills.ts`).
+   */
+  runbookSkillsUnstaged?: (reason: string) => void;
+  /**
    * The runbooks the home served this session, whose text is in its
    * instructions and whose skills are `runbookSkills`: a computer that runs
    * work holds them to its own policy (`sessionPolicy`).

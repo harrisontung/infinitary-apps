@@ -21,9 +21,10 @@ export const BOUNDED_TABLES: Record<string, string> = {
   ask_thread_carries:
     "filled once by its migration with the messages open at the update to one thread per message; nothing adds a row after",
   card_drafts:
-    "rows only for open cards: its triggers delete a card's rows when the card is resolved or removed",
+    "rows only for cards in front of the captain: its triggers delete a card's rows when the card is resolved, closed after it ended there, or removed",
   task_search_queue:
     "TaskSearchIndex.prune deletes the changes the index took in once a second when more than 50 stand; only those and the ones not yet taken in stay",
+  task_event_sets: "one row per timeline set TASK_EVENT_SETS defines (taskEventSets.ts)",
   card_links:
     "CardLinks.create refuses past the allowance's open links (CARD_LINK_ALLOWANCE), CardLinkStore.open deletes expired rows and End link deletes its row",
 };
@@ -76,11 +77,11 @@ export const WALKS: Record<string, { walks: string[]; reason: string }> = {
     reason:
       "The unsafe data readers an agent's record query hides the words of (TaskOwnedShapeStore.readerTasks, once per query): it reads the partial index task_contracts_reader, which holds one entry per task commissioned as an unsafe data reader and none for any other task",
   },
-  "SELECT id, task_id, at, text, data_json FROM task_events INDEXED BY task_events_outside WHERE ((instr(text, 'google-data fence=') > 0 OR instr(text, 'x-data fence=') > 0) OR (instr(data_json, 'google-data fence=') > 0 OR instr(data_json, 'x-data fence=') > 0))":
+  "SELECT id, task_id, at, text, data_json FROM task_events_outside_lines CROSS JOIN task_events ON task_events.id = event_id WHERE ((instr(text, 'google-data fence=') > 0 OR instr(text, 'x-data fence=') > 0) OR (instr(data_json, 'google-data fence=') > 0 OR instr(data_json, 'x-data fence=') > 0))":
     {
-      walks: ["SCAN task_events USING INDEX task_events_outside"],
+      walks: ["SCAN task_events_outside_lines"],
       reason:
-        "The timeline lines that keep Google's or X's words, read when a pass has something due (TaskEventStore.rewriteOutside): it reads the partial index task_events_outside, which holds one entry per line with one of their marks in it and loses it once the words go, so at most the days the words are kept",
+        "The timeline lines that keep Google's or X's words, read when a pass has something due (TaskEventStore.rewriteOutside): it reads the set task_events_outside_lines, which holds one row per line with one of their marks in it and loses it once the words go, so at most the days the words are kept",
     },
   "SELECT task_id FROM task_permissions INDEXED BY task_permissions_outside WHERE (instr(write_asks_json, 'google-data fence=') > 0 OR instr(write_asks_json, 'x-data fence=') > 0)":
     {

@@ -198,6 +198,15 @@ describe("the update ladder", () => {
     expect(step({ ...OFFERED, install: undefined })?.secondary).toBeUndefined();
   });
 
+  // Issue #2494: a copy a Nix configuration installs was named a version and nothing to do.
+  it("says a Nix configuration's copy updates by a new recipe and a rebuild", () => {
+    expect(reads({ ...OFFERED, install: undefined, nixConfiguration: true })).toEqual([
+      `${UPDATE_NOTICES.available("0.1.31")} Checked just now. Your Nix configuration installs this copy: replace its recipe there, then rebuild.`,
+      null,
+      UPDATE_WORDS.check,
+    ]);
+  });
+
   it("shows a package manager's command with Copy command", () => {
     const command = "brew update && brew upgrade --cask infinitary";
     const homebrew = step({ ...OFFERED, install: undefined, upgradeCommand: command });

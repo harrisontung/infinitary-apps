@@ -679,7 +679,10 @@ html[data-panel-dragging] iframe {
 }
 /* The remove zone above the message box, shown while a removable panel is
    held (components/panel/Panel.prompt.md, "Removing a panel"). Under the
-   pointer it turns danger and the ghost and line go. */
+   pointer it turns danger and the ghost and line go. It sits over the
+   conversation's last messages, so both states draw on an opaque surface: the
+   danger tint is translucent and lies over that surface, never over the words
+   behind it. */
 [data-panel-remove-zone] {
   position: fixed;
   z-index: 998;
@@ -691,6 +694,7 @@ html[data-panel-dragging] iframe {
   padding: 0 var(--space-4);
   border: 1px dashed var(--line-2);
   border-radius: var(--radius-l);
+  background: var(--bg-1);
   font-family: var(--font-ui);
   font-size: var(--text-sm);
   color: var(--fg-3);
@@ -707,7 +711,7 @@ html[data-panel-dragging] iframe {
 }
 [data-panel-remove-zone][data-lit] {
   border: 1px solid var(--danger);
-  background: var(--danger-dim);
+  background: linear-gradient(var(--danger-dim), var(--danger-dim)), var(--bg-1);
   color: var(--danger);
 }
 

@@ -134,7 +134,7 @@ extension PhoneJourney {
 
     /// Drags the card's scroller by `travel` points from the height `y`, in the margin beside the words, where a slow
     /// finger's first moments never count as a long press on a word.
-    private func dragInCardMargin(_ scroll: XCUIElement, from y: CGFloat, by travel: CGFloat, speed: CGFloat) {
+    func dragInCardMargin(_ scroll: XCUIElement, from y: CGFloat, by travel: CGFloat, speed: CGFloat) {
         let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: scroll.frame.minX + 8, dy: y))
         start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: travel)),
                     withVelocity: XCUIGestureVelocity(rawValue: speed), thenHoldForDuration: 0.6)
@@ -357,7 +357,7 @@ extension PhoneJourney {
     /// Swipes the card's scroller to one end, until the body holds still across two swipes in a row. Now and then a swipe
     /// reaches the app and scrolls nothing; read as the end, it left the card short of it with the top bar still aside,
     /// and the minus measured the bar's 54 points too high.
-    private func settleCardScroll(_ scroll: XCUIElement, body: XCUIElement, up: Bool) {
+    func settleCardScroll(_ scroll: XCUIElement, body: XCUIElement, up: Bool) {
         var stillSwipes = 0
         for _ in 0..<12 {
             let before = body.exists ? body.frame.minY : scroll.frame.minY

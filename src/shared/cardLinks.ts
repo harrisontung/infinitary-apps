@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Card } from "./cards";
 import { CHANGE_SETTING_OP } from "./settingPress";
-import { SHARED_NAME_MAX } from "./share/sharedCard";
+import { SHARED_NAME_MAX } from "./share/noteLimits";
 
 /**
  * A card shared as a link, as the app keeps and shows it (docs/card-links.md, "Sharing from the app"): the Share

@@ -36,6 +36,7 @@ import { SSH_MESSAGE_VERSION, sshConnectionWords, sshMessageLine } from "@shared
 import type { BuildFlavor } from "@shared/userDataFolders";
 import { UPDATE_RETURN_MS } from "@shared/workUpdate";
 import { thisDeviceSystem } from "../platform";
+import { githubTwin } from "../update/updateSource";
 import { AddressSignIn, RemoteLoginRefusedError, type SignInStep } from "./addressSignIn";
 import { copyCount } from "./appArchive";
 import { asDeviceName } from "./computerName";
@@ -63,6 +64,7 @@ import {
   DOWNLOAD_READY,
   MAC_DOWNLOAD,
   MAC_DOWNLOAD_UPDATE,
+  macDownloadWords,
   readDownloadCount,
   UPDATE_STARTING,
 } from "./remoteDownload";
@@ -639,6 +641,7 @@ export class RemoteLogin {
                   onHomeMacWord(device),
                   download.sha256,
                   download.url,
+                  githubTwin(download.url) ?? "",
                 ],
                 idleTimeoutMs,
                 timeoutMs: backstopMs,
@@ -1054,7 +1057,7 @@ export class RemoteLogin {
               at.deviceId ? { deviceId: at.deviceId } : {},
             );
             const got = await master.session(
-              ["/bin/sh", "-c", MAC_DOWNLOAD, "infinitary", stage, download.sha256, download.url],
+              ["/bin/sh", "-c", MAC_DOWNLOAD, "infinitary", ...macDownloadWords(stage, download)],
               undefined,
               backstopMs,
               {

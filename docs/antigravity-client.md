@@ -87,6 +87,7 @@ It estimates a loaded tool as the UTF-8 bytes of its name, description and input
 Every turn it sorts those items largest first, ties by name, and cuts them until the rest fits; a cut tool is missing from that turn, and calling it answers "tool X is not enabled for server Y".
 Nothing in the protocol names the budget or the cut: this was read from the 1.5.23 program and its own records (issue #324).
 So the server lists each schema bare, and the instructions carry every field description it leaves out, tool by tool (`agyFieldGuide`), since most of a schema's weight is its field descriptions.
+A bare schema also leaves out an inner object's empty `properties`, which says nothing; the whole input keeps its own.
 Every session runs the program in a folder of the app's own, so the person's own Antigravity skills and servers never share the budget ("Instructions").
 A crewmate is served most of the app's tools as commands in its shell,
 outside the budget,

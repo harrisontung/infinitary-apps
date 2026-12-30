@@ -7,7 +7,7 @@
  * inbox (tests/helpers/idleLadderHarness.ts), and reads the feed, the
  * status, the first mate's wakes and the prompts the crewmate was sent.
  */
-import { atProviderWords, workPostureLabel } from "@shared/workPosture";
+import { atProviderWords, workPostureLabel } from "@shared/workPostureWords";
 import { describe, expect, it } from "vitest";
 import { endTurn, fakeCrewmate, fakeCrewTimersEachTest } from "../../../tests/helpers/crewHarness";
 import {
@@ -132,7 +132,7 @@ describe("a crewmate stuck at its provider", () => {
     await failTurn(crewmate, taskId, "upstream 529 overloaded");
     await sweepWhenDue(harness, taskId);
     await failTurn(crewmate, taskId, REFUSAL);
-    expect(inbox.stuck(taskId)).toBeUndefined();
+    expect(inbox.holds.stuck(taskId)).toBeUndefined();
     expect(stuckWakes(ops)).toEqual([]);
     expect(statusOf(harness)).toBe(atProviderWords("retrying"));
     // An outage in the same words, however often, keeps the honest retry.
@@ -140,7 +140,7 @@ describe("a crewmate stuck at its provider", () => {
       await sweepWhenDue(harness, taskId);
       await failTurn(crewmate, taskId, "upstream 529 overloaded");
     }
-    expect(inbox.stuck(taskId)).toBeUndefined();
+    expect(inbox.holds.stuck(taskId)).toBeUndefined();
     expect(stuckWakes(ops)).toEqual([]);
     expect(inbox.pending(taskId, Number.MAX_SAFE_INTEGER)).toHaveLength(1);
   });
@@ -157,7 +157,7 @@ describe("a crewmate stuck at its provider", () => {
       if (refusal > 1) await sweepWhenDue(harness, taskId);
       await failTurn(crewmate, taskId, claudeRefusal(refusal));
     }
-    expect(inbox.stuck(taskId)).toMatchObject({ refusals: STUCK_REFUSAL_LIMIT });
+    expect(inbox.holds.stuck(taskId)).toMatchObject({ refusals: STUCK_REFUSAL_LIMIT });
     expect(stuckWakes(ops)).toHaveLength(1);
     expect(statusOf(harness)).toBe(atProviderWords("stuck"));
   });
@@ -184,10 +184,10 @@ describe("a crewmate stuck at its provider", () => {
     await failTurn(crewmate, taskId, words, tooLarge);
     for (let refusal = 1; refusal <= STUCK_REFUSAL_LIMIT; refusal++) {
       await sweepWhenDue(harness, taskId);
-      expect(inbox.stuck(taskId)).toBeUndefined();
+      expect(inbox.holds.stuck(taskId)).toBeUndefined();
       await failTurn(crewmate, taskId, words, bound);
     }
-    expect(inbox.stuck(taskId)).toMatchObject({ refusals: STUCK_REFUSAL_LIMIT });
+    expect(inbox.holds.stuck(taskId)).toMatchObject({ refusals: STUCK_REFUSAL_LIMIT });
     expect(
       tasks
         .timeline(taskId)
@@ -211,10 +211,10 @@ describe("a crewmate stuck at its provider", () => {
     await settle();
     for (let refusal = 1; refusal <= STUCK_REFUSAL_LIMIT; refusal++) {
       if (refusal > 1) await sweepWhenDue(harness, taskId);
-      expect(inbox.stuck(taskId)).toBeUndefined();
+      expect(inbox.holds.stuck(taskId)).toBeUndefined();
       await failTurn(crewmate, taskId, safetyRefusal(refusal), refused);
     }
-    expect(inbox.stuck(taskId)).toMatchObject({ refusals: STUCK_REFUSAL_LIMIT });
+    expect(inbox.holds.stuck(taskId)).toMatchObject({ refusals: STUCK_REFUSAL_LIMIT });
     expect(statusOf(harness)).toBe(atProviderWords("stuck"));
     // The feed names the refusal as a stuck 400 refusal's line does.
     expect(feedOf(harness).filter((line) => line.startsWith("Stuck at its provider"))).toEqual([
@@ -250,7 +250,7 @@ describe("a crewmate stuck at its provider", () => {
     await settle();
     const prompts = crewmate.promptCalls.length;
     await failTurn(crewmate, taskId, CLAUDE_BYPASS_WITHHELD_TEXT, { bypassWithheld: true });
-    expect(inbox.stuck(taskId)).toMatchObject({ refusals: 1 });
+    expect(inbox.holds.stuck(taskId)).toMatchObject({ refusals: 1 });
     expect(statusOf(harness)).toBe(atProviderWords("stuck"));
     expect(feedOf(harness).at(-1)).toMatch(
       /^Stuck at its provider: a Claude Code policy leaves this crewmate neither permission bypass nor auto mode, so it cannot run commands or edit files, 1 try in a row since .+ - the app stopped retrying, and your first mate is choosing what to do$/,
@@ -326,7 +326,7 @@ describe("a crewmate stuck at its provider", () => {
       if (outage > 1) await sweepWhenDue(harness, taskId);
       await failTurn(crewmate, taskId, safetyRefusal(1));
     }
-    expect(inbox.stuck(taskId)).toBeUndefined();
+    expect(inbox.holds.stuck(taskId)).toBeUndefined();
     expect(statusOf(harness)).toBe(atProviderWords("retrying"));
 
     // One refusal, then a turn that goes through: nothing stays stuck or held.
@@ -334,7 +334,7 @@ describe("a crewmate stuck at its provider", () => {
     await failTurn(crewmate, taskId, safetyRefusal(2), refused);
     await sweepWhenDue(harness, taskId);
     await endTurn(crewmate, taskId, "Finished the handoff.");
-    expect(inbox.stuck(taskId)).toBeUndefined();
+    expect(inbox.holds.stuck(taskId)).toBeUndefined();
     expect(inbox.allFor(taskId)).toEqual([]);
     expect(stuckWakes(ops)).toEqual([]);
     expect(statusOf(harness)).not.toMatch(/at its provider/);
@@ -353,7 +353,7 @@ describe("a crewmate stuck at its provider", () => {
     expect(crewmate.promptCalls).toHaveLength(prompts + 1);
     expect(crewmate.promptCalls.at(-1)).toContain("carry on with the handoff");
     expect(crewmate.promptCalls.at(-1)).toContain("skip the pictures and read the summary");
-    expect(inbox.stuck(taskId)).toBeUndefined();
+    expect(inbox.holds.stuck(taskId)).toBeUndefined();
 
     await failTurn(crewmate, taskId, REFUSAL);
     expect(stuckWakes(ops)).toHaveLength(2);
@@ -363,7 +363,7 @@ describe("a crewmate stuck at its provider", () => {
     await supervisor.steer.steerCrewmate(taskId, "answer with what you have");
     await settle();
     await endTurn(crewmate, taskId, "Read the summary; the handoff is done.");
-    expect(inbox.stuck(taskId)).toBeUndefined();
+    expect(inbox.holds.stuck(taskId)).toBeUndefined();
     expect(inbox.allFor(taskId)).toEqual([]);
     expect(statusOf(harness)).not.toMatch(/at its provider/);
     expect(feedOf(harness)).toContain("Answering again after 4 failed tries at its provider");
@@ -456,7 +456,7 @@ describe("a crewmate stuck at its provider", () => {
     const prompts = crewmate.promptCalls.length;
     await refuseUntilStuck(harness, notSupported);
     expect(crewmate.promptCalls).toHaveLength(prompts + 2);
-    expect(inbox.stuck(taskId)).toMatchObject({ refusals: STUCK_REFUSAL_LIMIT });
+    expect(inbox.holds.stuck(taskId)).toMatchObject({ refusals: STUCK_REFUSAL_LIMIT });
     expect(statusOf(harness)).toBe(atProviderWords("stuck"));
     expect(stuckWakes(ops)).toHaveLength(1);
     expect(stuckWakes(ops)[0]).toContain(notSupported);

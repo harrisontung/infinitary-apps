@@ -15,6 +15,8 @@
   "integrationsAskChangeTitle": "Разрешить изменение в {place}?",
   "integrationsAskDeny": "Не сейчас",
   "integrationsAskFirstLine": "Действия экипажа стоят на «Сначала спрашивать», поэтому каждое изменение или отправка запрашивает ваше разрешение один раз.",
+  "integrationsAskLinks": "Ссылки",
+  "integrationsAskLinksLine": "При нажатии на ссылку в этом письме сначала открывается страница с уведомлением Google. Она ведёт на адрес, который вы видите здесь.",
   "integrationsAskOnce": "Только в этот раз",
   "integrationsAskOnceLine": "Только этот запрос",
   "integrationsAskProject": "Проект",

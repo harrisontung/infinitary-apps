@@ -1382,4 +1382,24 @@ describe("a kept write through a host's sign-in", () => {
     await service.sendAsk("task-2", ask?.id ?? "");
     expect(seen.filter((item) => item.method === "POST")).toHaveLength(1);
   });
+
+  // A stop before its crewmate hears is told at the next start (`CardWriteAsks.tellCutPresses`).
+  it("keeps the click's send marked as a press of its own, untold, with its outcome", async () => {
+    const { service, tasks, writeWithoutProject } = await fixture({
+      accountOfSignIn: () => "5821403",
+    });
+    await writeWithoutProject.run({
+      method: "POST",
+      path: "/repos/octo/meter/issues/1/comments",
+      body: JSON.stringify({ body: "Thanks" }),
+    });
+    const id = tasks.get("task-2")?.delivery?.writeAsks?.at(-1)?.id ?? "";
+    await service.sendAsk("task-2", id);
+    expect(tasks.get("task-2")?.delivery?.writeAsks?.at(-1)).toMatchObject({
+      id,
+      untold: id,
+      outcome: { kind: "answered" },
+    });
+    expect(tasks.delivery.withUntoldPresses().map((task) => task.id)).toEqual(["task-2"]);
+  });
 });

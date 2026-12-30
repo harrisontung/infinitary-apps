@@ -23,6 +23,7 @@ import {
   type UseComputer,
   validInjection,
 } from "./requests";
+import { runsDirOf } from "./runFolder";
 import type { TaskUse } from "./taskUses";
 import type { SecretVault, VaultEntry } from "./vault";
 
@@ -41,6 +42,7 @@ export class UseChecks {
     private readonly host: {
       options: {
         dir: string;
+        runsDir?: string;
         environment: () => NodeJS.ProcessEnv;
         workingCopy?: (task: string) => WorkingCopy | undefined;
         placedCopy?: (task: string, computer: string) => WorkingCopy | undefined;
@@ -87,7 +89,7 @@ export class UseChecks {
       return { problem: "variable" };
     const entries = await this.host.crewEntries(ready, input.env);
     if (!entries) return { problem: "secret" };
-    const runDir = join(this.host.options.dir, "runs", `check-${randomUUID()}`);
+    const runDir = join(runsDirOf(this.host.options), `check-${randomUUID()}`);
     const place = asker ? this.host.options.workingCopy?.(asker.task) : undefined;
     try {
       const run = {
@@ -225,7 +227,7 @@ export class UseChecks {
       !validInjection({ ...input, id: "rehearsal", reason: "Check rules without running" })
     )
       return undefined;
-    const runDir = join(this.host.options.dir, "runs", `rehearsal-${randomUUID()}`);
+    const runDir = join(runsDirOf(this.host.options), `rehearsal-${randomUUID()}`);
     try {
       const recipient = await prepareRecipient(
         { argv: input.argv, cwd: input.cwd, env: input.env },

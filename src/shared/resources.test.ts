@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { inLanguage } from "./i18n/current";
 import { macBookResourcesView } from "./macBookResourceReading";
-import { panelComputerResources, taskResourceWords, validMemoryUsedBytes } from "./resources";
+import { panelComputerResources } from "./panelResources";
+import { taskResourceWords, validMemoryUsedBytes } from "./resources";
 
 describe("panelComputerResources", () => {
   it("gives a panel installed memory, the figure and pressure, and no raw counts", () => {

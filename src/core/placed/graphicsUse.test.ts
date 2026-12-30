@@ -1,8 +1,8 @@
 import { join } from "node:path";
 import { loadSnapshotSchema } from "@shared/load";
+import { panelComputerResources } from "@shared/panelResources";
 import {
   type ComputerResourcesView,
-  panelComputerResources,
   type ResourceObservation,
   resourceObservationSchema,
   taskResourceWords,

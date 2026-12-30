@@ -1,5 +1,6 @@
 import { basename, join } from "node:path";
 import { expect, test } from "@playwright/test";
+import { isGuest, RUNTIME_NAMES } from "../../src/shared/runsIn";
 import { SECRET_INSIDE_WORDS } from "../../src/shared/secretInsideWords";
 import { SECRETS_WORDS } from "../../src/shared/secrets";
 import { cardBody } from "../e2e/frames";
@@ -68,9 +69,11 @@ test("a crewmate's protected run starts inside its container, and no answer to i
     const title = programTitle([{ ref: SECRET_REFERENCE, label: LABEL }], "dash");
     const approval = shownCard(page, title);
     await expect(approval).toBeVisible({ timeout: 4 * 60_000 });
-    const name = { docker: "Docker", podman: "Podman", container: "Apple container" }[RUNTIME];
     await expect(cardBody(page, title).locator("body")).toContainText(
-      SECRET_INSIDE_WORDS.of({ name }, false),
+      SECRET_INSIDE_WORDS.of(
+        { name: RUNTIME_NAMES[RUNTIME], ...(isGuest(RUNTIME) && { guest: true }) },
+        false,
+      ),
     );
     const evidence = process.env.INFINITARY_TASK_EVIDENCE_DIR;
     if (evidence) await regionShot(approval, join(evidence, "secret-run-in-container-after.png"));

@@ -123,6 +123,8 @@
   "commandFirstMatesOpen": "切換大副",
   "commandFirstMatesOpenWords": "大副, 電腦, 切換, 其他",
   "commandFirstMatesShow": "顯示 {name} 上的大副",
+  "commandFirstmateInterrupt": "中斷你的大副",
+  "commandFirstmateInterruptWords": "中斷, 停止, 取消, 結束, 卡住, 當掉, 沒反應, 大副",
   "commandFirstmateReply": "開啟對話",
   "commandFirstmateReplyWords": "對話, 聊天, 歷史, 回覆, 訊息, 卡片",
   "commandFocusCardActions": "前往卡片的按鈕",

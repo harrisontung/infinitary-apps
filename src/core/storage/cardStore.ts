@@ -1,4 +1,5 @@
 import { sentPicturesOf } from "@shared/attachments";
+import { mergeEffectOf } from "@shared/cardActionEffects";
 import { withPictureSizes } from "@shared/cardPictureSizes";
 import {
   type Card,
@@ -18,7 +19,6 @@ import {
   cardWord,
   discardsAsk,
   isMergeDecision,
-  mergeEffectOf,
   oneMergeEffect,
   type PastCard,
   type PastEnding,
@@ -435,6 +435,12 @@ export class CardStore {
     this.db
       .prepare("UPDATE cards SET ended_json = ? WHERE id = ?")
       .run(ended ? JSON.stringify(ended) : null, cardId);
+  }
+
+  /** Puts an ended card aside or brings it back: its row is resolved, so no revision writes it whole (`upsert`). */
+  moveEnded(cardId: string, aside: boolean): void {
+    // i18n-exempt: SQL, never shown
+    prepared(this.db, "UPDATE cards SET minimized = ? WHERE id = ?").run(aside ? 1 : null, cardId);
   }
 
   /**
@@ -1235,6 +1241,10 @@ export class CardStore {
 
   messagesForTask(taskId: string, upTo = Number.MAX_SAFE_INTEGER): CardMessage[] {
     return this.threads.messagesForTask(taskId, upTo);
+  }
+
+  captainRepliedOn(taskId: string, by: number): boolean {
+    return this.threads.captainRepliedOn(taskId, by);
   }
 
   messageById(id: number): CardMessage | undefined {

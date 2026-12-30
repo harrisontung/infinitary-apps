@@ -369,6 +369,9 @@ export class SessionHostOpen {
         projectFilesSkipped: (files) => {
           held.skippedProjectFiles = files;
         },
+        runbookSkillsUnstaged: (reason) => {
+          held.runbookSkillsUnstaged = reason;
+        },
         builtins: "coding",
         // The fence this computer's own factories build, as the home's (`fenced-reader.md`).
         ...(spec.fenced ? { fenced: true as const } : {}),
@@ -405,6 +408,7 @@ export class SessionHostOpen {
         ),
       };
       held.skippedProjectFiles = undefined;
+      held.runbookSkillsUnstaged = undefined;
       let session: ModelSession;
       try {
         session = await factory.open(

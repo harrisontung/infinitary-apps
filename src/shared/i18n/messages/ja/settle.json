@@ -57,6 +57,7 @@
   "settleCannotMerge": "マージできません：{problem}",
   "settleCare": "慎重さ：{care}",
   "settleCareAuthorRecordRest": "@{handle} の Infinitary の記録によるもので、あなたのクルーが設定した慎重さではありません。",
+  "settleChangeClosesOnMerge": "マージで閉じます",
   "settleChangeDraft": "ドラフト · クリックで準備完了にします",
   "settleChangeDraftAgain": "プルリクエストが再びドラフトになっています",
   "settleChangeDraftUnanswered": "準備完了にする要求に応答がなく、まだドラフトのままです",

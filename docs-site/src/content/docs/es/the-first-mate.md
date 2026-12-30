@@ -54,6 +54,16 @@ En [toda la conversación](#the-whole-conversation), un mensaje revertido aparec
 En un iPhone o iPad, el mismo icono aparece junto al mensaje.
 Mantén pulsado el mensaje para **Revertir tu último mensaje** o **Editar tu último mensaje**, que devuelve sus palabras al cuadro para enviarlas en su lugar.
 
+### Interrumpir a tu primer oficial {#interrupt-your-first-mate}
+
+Si tu primer oficial parece atascado, detenlo tú.
+Mientras trabaja en tu mensaje, hay un botón cuadrado al final del cuadro de mensaje, justo antes del teléfono o del botón de enviar.
+Presiónalo, presiona ⌃C (Ctrl+C en Linux y Windows) en el cuadro de mensaje, o usa **Interrumpir a tu primer oficial** en la búsqueda de comandos.
+Se detiene en unos segundos y no deshace nada de lo que ya hizo, y lo que estabas escribiendo se queda.
+Tu mensaje muestra entonces **Interrumpido**, con **Reintentar** al lado, que se lo da otra vez a tu primer oficial.
+Cuando tu primer oficial lleva 3 minutos sin decir nada, una línea debajo del cuadro de mensaje lo indica, con un botón **Interrumpir**.
+Las apps de iPhone, iPad y Android tienen el mismo botón, la misma línea y **Reintentar**.
+
 ### Agregar imágenes y archivos {#add-pictures-and-files}
 
 Arrastra archivos al cuadro de mensaje, o presiona **Agregar archivos**.
@@ -90,12 +100,12 @@ Un botón que espera tu clic, como una fusión, necesita tu sí: tu primer ofici
 Cualquier otra cosa entre medias, como que otra tarjeta pase al frente o que la tarjeta cambie, apaga la luz y no pulsa nada.
 Algunos botones siguen siendo tu propio clic incluso así: permitir siempre o hacer permanente un sí, una fusión saltándose las reglas de la rama, un paso que ejecutas en Terminal, guardar o traer secretos y los botones que abren Ajustes.
 Con los modelos en vivo de Gemini y Nova Sonic, que no marcan dónde empiezan tus turnos de habla, un botón que espera tu clic sigue siendo tu clic.
-En una llamada desde un teléfono, los botones que abren Ajustes, te pasan el navegador de una tarea o deciden una solicitud de secretos esperan tu clic en el ordenador.
+En una llamada desde un teléfono, los botones que abren Ajustes o deciden una solicitud de secretos esperan tu clic en el ordenador, y el que te pasa el navegador de una tarea espera tu toque en el teléfono.
 Una tarjeta que pides por su título pasa al frente esté donde esté, aunque la hayas apartado o se muestre dentro de la tarjeta de una automatización.
 No hace falta que digas el título exacto: nombra la tarjeta con tus propias palabras, por su tarea, la clave de su tarea o dónde está.
 Si tus palabras encajan con más de una tarjeta, te pregunta cuál quieres, y si no encaja ninguna, te lo dice y nombra la más parecida.
 En una llamada desde el ordenador, pide ver las tarjetas en una lista o en una pila, o ver la conversación. Si las vistas están una al lado de la otra, el foco del teclado pasa a la columna que pidas.
-En una llamada desde el ordenador, pide también ver una parte de la tarjeta que tienes delante, como un encabezado, una sección plegada, una pregunta o una figura: esa parte sube al principio de la tarjeta y se abre si estaba plegada.
+En una llamada, pide también ver una parte de la tarjeta que tienes delante, como un encabezado, una sección plegada, una pregunta o una figura: esa parte sube al principio de la tarjeta y se abre si estaba plegada.
 Di también palabras de esa parte y tu primer oficial las marca. Solo mueve la tarjeta cuando pides ver algo, y pregunta qué parte quieres cuando encajan dos.
 Funciona con todos los modelos de voz en directo salvo GPT-Live, que solo habla.
 

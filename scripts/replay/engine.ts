@@ -79,7 +79,7 @@ import { parseTasksQueryText } from "../../src/core/pi/taskTools.ts";
 import { renderWake, type WakeFacts } from "../../src/core/orchestrator/wakes.ts";
 import { FIRSTMATE_EMOTES } from "../../src/shared/emotes.ts";
 import { UNSTATED_TURN_ERROR } from "../../src/shared/events.ts";
-import { FIRSTMATE_SESSION_ID } from "../../src/shared/observe.ts";
+import { FIRSTMATE_SESSION_ID } from "../../src/shared/firstmateSession.ts";
 import { cardIdFromEmitResult } from "../dispatch-corpus/cards.ts";
 import { taskIdFromSpawnResult } from "../extract-dispatch-corpus.ts";
 import {

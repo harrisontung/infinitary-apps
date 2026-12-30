@@ -119,7 +119,12 @@ public enum PhoneRowMoves {
         }
         if task.flags?.held == true { return .refused(PhoneMessages.phoneRowMoveHeldNoDrag()) }
         if hasParts(task) { return .refused(PhoneMessages.phoneRowMovePartsStart()) }
-        if task.startPolicy == "when-ready" { return .refused(PhoneMessages.phoneRowMoveAlreadyQueued()) }
+        if task.startPolicy == "when-ready" {
+            if let room = task.queueWait?.startNow, task.moves?["start-anyway"]?.ok == true {
+                return .ask(op: "start-anyway", sentence: PhoneRecord.startAnywayAsk(room), confirm: PhoneRowMoveWords.startNow)
+            }
+            return .refused(PhoneMessages.phoneRowMoveAlreadyQueued())
+        }
         return .ask(op: "start-task", sentence: PhoneMessages.phoneRowMoveStartAsk(key: key),
                     confirm: PhoneRowMoveWords.start)
     }

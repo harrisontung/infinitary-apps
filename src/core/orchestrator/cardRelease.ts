@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { mergeEffectOf } from "@shared/cardActionEffects";
 import { withAppDecline } from "@shared/cardDecline";
 import type {
   Card,
@@ -7,7 +8,7 @@ import type {
   CardObservationSource,
   CardThread,
 } from "@shared/cards";
-import { cardWord, mergeEffectOf, onStage } from "@shared/cards";
+import { cardWord, onStage } from "@shared/cards";
 import { said } from "@shared/i18n/said";
 import type { CardEvidence } from "./cardEvidence";
 import type { CardAuthorRef, CardServiceHost, CloseOut } from "./cardStackTypes";

@@ -14,7 +14,7 @@ import { DECLINE_ACTION_ID } from "@shared/cardLeave";
 import { onStage } from "@shared/cards";
 import * as m from "@shared/i18n/messages.generated";
 import { REVIEW_ADVICE_ACTION, REVIEW_ADVICE_SOURCE } from "@shared/reviewAdvice";
-import { workPostureLabel } from "@shared/workPosture";
+import { workPostureLabel } from "@shared/workPostureWords";
 import { describe, expect, it, vi } from "vitest";
 import {
   endTurn,
@@ -39,7 +39,7 @@ import { JOB_BOUND_MS } from "./idleLadder";
 import { REVIEW_ADVICE_OPENING } from "./reviewAdviceWords";
 
 fakeCrewTimersEachTest();
-// The card an advisor reads is kept where pasted files are.
+// The card an adviser reads is kept where pasted files are.
 initOverflowDir(scratchDir("review-advice-overflow-"));
 
 const offersAdvise = (card: { actions: { advise?: true }[] } | undefined) =>
@@ -176,20 +176,12 @@ describe("Advise on a Review finding card", () => {
     expect(h.stacked()).toBe(true);
     expect(h.shown()?.seen).toBe(false);
     expect(h.advices().map((advice) => advice.status)).toEqual(["done"]);
-    expect(h.shown()?.body).toContain(
-      m.cardReviewAdviceDone({
-        model: BENCH_MODEL,
-        findings: "1",
-        correct: "0",
-        picks: "1",
-        options: "1",
-      }),
-    );
+    expect(h.shown()?.body).toContain(m.cardAdviserOption({ model: BENCH_MODEL }));
     // Advice that read this very version is not asked for again.
     expect(offersAdvise(h.shown())).toBe(false);
   });
 
-  it("reads Advise again, and still counts what the advice said, once the reviewer revised", async () => {
+  it("reads Advise again, and says what became of its new option, once the reviewer revised", async () => {
     const h = await reviewedFinding();
     h.press();
     await h.briefed();
@@ -197,21 +189,32 @@ describe("Advise on a Review finding card", () => {
     await h.emit({ ...FINDING_CARD, body: FINDING_CARD.body.replace("first two.", "morning's.") });
     await endTurn(h.reviewer, h.reviewId, "Revised the card.");
     expect(h.shown()?.id).toBe(h.cardId);
-    expect(h.shown()?.body).toContain(
-      m.cardReviewAdviceDone({
-        model: BENCH_MODEL,
-        findings: "1",
-        correct: "0",
-        picks: "1",
-        options: "1",
-      }),
-    );
+    expect(h.shown()?.body).toContain(m.cardAdviserOptionLeftOut({ model: BENCH_MODEL }));
     expect(h.shown()?.actions.find((action) => action.advise)?.label).toBe(
       m.cardReviewAdviceAgain(),
     );
   });
 
-  it("comes back at once with the reason when the advisor could not read, and tells the reviewer nothing", async () => {
+  it("keeps what the adviser concluded, and offers no Advise, on the note a withdrawn finding becomes", async () => {
+    const h = await reviewedFinding();
+    h.press();
+    await h.briefed();
+    const [asked] = ADVISED.questions;
+    await h.verdict({
+      ...ADVISED,
+      questions: [{ ...asked, correct: "no", pick: "as-built", new_options: [] }],
+    });
+    await h.emit({ ...FINDING_CARD, body: "<p>The finding is withdrawn.</p>", actions: [] });
+    await endTurn(h.reviewer, h.reviewId, "Withdrew the finding.");
+    const note = h.supervisor.cards.snapshot().find((card) => card.id === h.cardId);
+    expect(note?.body).toContain(m.cardAdviserWrongWithdrawn({ model: BENCH_MODEL }));
+    expect(note?.body).toContain(m.cardAdviserNothingWaits());
+    expect(note?.body).toContain("src/board.ts:40 drops the third tide only in winter.");
+    expect(note?.actions).toEqual([]);
+    expect(note && onStage(note)).toBe(true);
+  });
+
+  it("comes back at once with the reason when the adviser could not read, and tells the reviewer nothing", async () => {
     const h = await reviewedFinding();
     h.press();
     await h.briefed();
@@ -219,7 +222,7 @@ describe("Advise on a Review finding card", () => {
     await h.verdict(ADVICE_BLOCKED);
     expect(h.stacked()).toBe(true);
     expect(h.shown()?.body).toContain(
-      m.cardReviewAdviceBlocked({ reason: ADVICE_BLOCKED.blocked_reason }),
+      m.cardAdviserBlocked({ reason: ADVICE_BLOCKED.blocked_reason }),
     );
     expect(offersAdvise(h.shown())).toBe(true);
     expect(h.reviewer.promptCalls).toHaveLength(before);
@@ -236,12 +239,11 @@ describe("Advise on a Review finding card", () => {
     await h.verdict();
     expect(h.stacked()).toBe(true);
     const body = h.shown()?.body ?? "";
-    expect(body).toContain(m.cardReviewAdviceBlock({ model: BENCH_MODEL }));
-    expect(body).toContain(m.cardReviewAdviceFindingPartly());
+    expect(body).toContain(m.cardAdviserOption({ model: BENCH_MODEL }));
+    expect(body).toContain(m.cardAdviserFindingPartly());
     expect(body).toContain("It fixes the days the board is wrong and changes nothing else.");
-    expect(body).toContain(
-      m.cardReviewAdviceNewOption({ option: "Post the third tide in winter (small)" }),
-    );
+    expect(body).toContain("Post the third tide in winter");
+    expect(body).toContain(m.cardAdviserClosed());
   });
 
   it("shows the advice of an earlier version too when the reviewer closed without hearing it", async () => {
@@ -254,8 +256,9 @@ describe("Advise on a Review finding card", () => {
     await h.verdict();
     expect(h.stacked()).toBe(true);
     const body = h.shown()?.body ?? "";
-    expect(body).toContain(m.cardReviewAdviceEarlier({ model: BENCH_MODEL }));
-    expect(body).toContain(m.cardReviewAdviceBlock({ model: BENCH_MODEL }));
+    expect(body).toContain(m.cardAdviserOption({ model: BENCH_MODEL }));
+    expect(body).toContain(m.cardAdviserEarlier());
+    expect(body).toContain(m.cardAdviserClosed());
     expect(body).toContain("It fixes the days the board is wrong and changes nothing else.");
   });
 
@@ -275,7 +278,7 @@ describe("Advise on a Review finding card", () => {
     await endTurn(h.reviewer, h.reviewId, "Revised the card.");
     await h.closeReview();
     expect(h.shown()?.body).toContain("posts only the morning's.");
-    expect(h.shown()?.body).toContain(m.cardReviewAdviceBlock({ model: BENCH_MODEL }));
+    expect(h.shown()?.body).toContain(m.cardAdviserOption({ model: BENCH_MODEL }));
   });
 
   it("comes back at launch with Advise when the app quit before its advice started", async () => {
@@ -291,7 +294,7 @@ describe("Advise on a Review finding card", () => {
     );
     const card = again.cards.snapshot().find((entry) => entry.id === h.cardId);
     expect(card && onStage(card)).toBe(true);
-    expect(card?.body).toContain(m.cardReviewAdviceStopped());
+    expect(card?.body).toContain(m.cardAdviserStopped());
     expect(offersAdvise(card)).toBe(true);
     expect(again.postures.workPosture(h.tasks.get(h.builderId) as never).advice).toBeUndefined();
   });
@@ -316,7 +319,7 @@ describe("Advise on a Review finding card", () => {
     h.supervisor.cards.showOpenCard(h.cardId);
     await tick();
     expect(h.stacked()).toBe(true);
-    expect(h.shown()?.body).toContain(m.cardReviewAdviceRunning({ model: BENCH_MODEL }));
+    expect(h.shown()?.body).toContain(m.cardAdviserRunning({ model: BENCH_MODEL }));
     h.supervisor.cardActions.act(h.cardId, "send", "chrome", {
       answers: [{ name: "tide", values: ["fix"], changed: true }],
     });
@@ -348,7 +351,7 @@ describe("Advise on a Review finding card", () => {
     await tick();
     expect(h.advices()).toEqual([]);
     expect(h.stacked()).toBe(true);
-    expect(h.shown()?.body).toContain(m.cardReviewAdviceNoModel());
+    expect(h.shown()?.body).toContain(m.cardAdviserNoModel());
   });
 
   it("runs on the model picked on its menu, which tags the reviewer's own", async () => {

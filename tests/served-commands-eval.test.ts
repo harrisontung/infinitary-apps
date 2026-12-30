@@ -58,6 +58,11 @@ vi.mock("../src/core/storage/db.ts", async (importOriginal) => {
         : actual.openInMemoryDatabase(throughVersion),
   };
 });
+// Its cases build real git projects (docs/test-cohorts/served-commands-eval.md).
+vi.setConfig({ testTimeout: 10_000 });
+vi.mock("../src/core/utilityQos", async (importOriginal) =>
+  (await import("./helpers/unclampedQos")).unclampedQos(importOriginal),
+);
 
 // Intent: INF-15557's brief - every evaluated seat reaches the app's tools only as commands, as the
 // app serves them - and INF-9584's approved plan (part eval-arms), which gives a seat with no shell

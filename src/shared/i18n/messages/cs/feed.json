@@ -250,6 +250,8 @@
   "feedPersonalized": "První důstojník · přizpůsobeno: {text}",
   "feedProblem": "Problém: {problem}",
   "feedProblemClientStartShortage": "počítač neměl místo ke spuštění programu člena posádky – zkuste to za chvíli znovu",
+  "feedProblemCrewConversationStopped": "konverzace se pro model příliš prodloužila, a tak se zastavil – zpráva nebo „Nudge“ začne novou",
+  "feedProblemCrewWindowTooSmall": "kontextové okno modelu je pro pokyny člena posádky příliš malé – potřebuje model s větším oknem",
   "feedProblemFirstMateTold": "něco se pokazilo – váš první důstojník o tom ví",
   "feedProblemNamedFirstMateTold": "{problem} – váš první důstojník o tom ví",
   "feedProblemRetriedOnItsOwn": "{problem} – aplikace to sama zkouší znovu",
@@ -344,6 +346,8 @@
     "other": "{project}: zkontrolovány štítky u {count} úkolů; nezkontrolováno kvůli chybějící odpovědi: {missed}."
   },
   "feedUndelivered": "Zpráva nedoručena: {why}",
+  "feedUnrecordedTaskJobs": "Ponechané úlohy na pozadí z úlohy {task}, o které váš první důstojník nemá záznam, dál běží na počítači {name} a jsou uvedeny v Běží dál: {jobs}.",
+  "feedUnrecordedTaskStops": "Počítač {name} spustil příkazy k zastavení úlohy {task}, o které váš první důstojník nemá záznam: {stops}.",
   "feedUnsafeDataReaderReported": "Čtenář nebezpečných dat podal hlášení; jeho znění je v záznamu úkolu.",
   "feedUpdated": "Aktualizováno: {text}",
   "feedWorkHoursCleared": "{who}{computer} znovu kdykoli přijímá práci, kterou mu aplikace sama posílá",

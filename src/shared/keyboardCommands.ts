@@ -1297,6 +1297,21 @@ export const KEYBOARD_COMMANDS = {
     },
     section: "calls",
   },
+  // Ending the first mate's turn (docs/composer.md, "Interrupting your first
+  // mate"): chosen by name anywhere; ⌃C is the message box's own fixed key.
+  "firstmate.interrupt": {
+    get label() {
+      return m.commandFirstmateInterrupt();
+    },
+    scope: "window",
+    runs: "shell",
+    repeat: false,
+    risk: "close",
+    keys: [],
+    get searchWords() {
+      return searchWords(m.commandFirstmateInterruptWords());
+    },
+  },
   // Taking back the newest message within a minute of sending it
   // (docs/composer.md "The last turn"): chosen by name, with no default key.
   "message.take-back": {

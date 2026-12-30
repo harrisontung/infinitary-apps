@@ -309,7 +309,7 @@ describe("CheckWatcher", () => {
   });
 
   // INF-18500: 8 check watches ended on Dec 25, 2026 in a burst refusal. Each
-  // had waited out a spent allowance past its two hours, and the read at the
+  // had waited for a rate limit reset past its two hours, and the read at the
   // reset, sent beside every other watch's, was refused for the burst.
   it("waits through a burst refusal past its two hours, and lets the next answered read decide", async () => {
     const { answer, at, steers, reads, watch, start, tasks } = setup();

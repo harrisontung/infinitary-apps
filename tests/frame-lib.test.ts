@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -35,5 +36,38 @@ describe("the frame realm's library", () => {
     }
     expect(readdirSync(out)).toContain("boot.mjs");
     expect(devJsxCalls(out)).toEqual({});
+  });
+});
+
+describe("the frame realm's library in plain ASCII", () => {
+  // INF-15586: each panel frame holds the lib's scripts, and a script with one
+  // letter past ASCII is held at two bytes a letter. The word catalog's chunk
+  // alone keeps its letters (scripts/frame-lib.ts, holdsCatalog).
+  it("writes every script but the word catalog's chunk in ASCII, pinned as written", async () => {
+    const out = scratchDir("infinitary-frame-lib-ascii-");
+    const pins = await buildFrameLib(join(import.meta.dirname, ".."), out);
+
+    const wide: string[] = [];
+    for (const entry of readdirSync(out, { recursive: true, withFileTypes: true })) {
+      if (!entry.isFile() || !/\.[cm]?js$/.test(entry.name)) continue;
+      const path = join(entry.parentPath, entry.name);
+      if (/[\u{80}-\u{10ffff}]/u.test(readFileSync(path, "utf8")))
+        wide.push(path.slice(out.length + 1));
+    }
+    expect(wide).toHaveLength(1);
+    expect(wide[0]).toMatch(/^chunks\//);
+    // A shared message's Japanese words, which only the catalog carries.
+    const japanese = JSON.parse(
+      readFileSync(join(import.meta.dirname, "../src/shared/i18n/messages/ja/boot.json"), "utf8"),
+    ) as Record<string, string>;
+    expect(readFileSync(join(out, wide[0] ?? ""), "utf8")).toContain(japanese.bootOffRunAgain);
+
+    const files = Object.keys(pins);
+    expect(files).toEqual(expect.arrayContaining(["boot.mjs", "ui.mjs", "viewer/view.mjs"]));
+    expect(files.some((file) => file.startsWith("builtin/"))).toBe(true);
+    for (const [file, pin] of Object.entries(pins)) {
+      const bytes = readFileSync(join(out, file));
+      expect(`sha256-${createHash("sha256").update(bytes).digest("base64")}`, file).toBe(pin);
+    }
   });
 });

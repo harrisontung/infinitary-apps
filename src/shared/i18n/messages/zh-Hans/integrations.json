@@ -15,6 +15,8 @@
   "integrationsAskChangeTitle": "允许在 {place} 上进行更改吗？",
   "integrationsAskDeny": "暂不",
   "integrationsAskFirstLine": "船员操作设为先询问，因此每次更改或发送都会询问你一次。",
+  "integrationsAskLinks": "链接",
+  "integrationsAskLinksLine": "点击这封邮件中的链接会先打开 Google 的提示页面，该页面再通向你在这里看到的地址。",
   "integrationsAskOnce": "仅此一次",
   "integrationsAskOnceLine": "仅这一个请求",
   "integrationsAskProject": "项目",

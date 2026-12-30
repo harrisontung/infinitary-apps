@@ -412,6 +412,7 @@ Its first-mate guide holds every judgment about a beat:
 what to do with each due row,
 the one answer each takes,
 the one heartbeat card,
+the one note about running work something outside has blocked for over a day,
 and the Found line that ends each beat,
 with no tool call after the guide's read when no row needs inspection.
 Self-improvement starts off (`startsOff`) and is one switch for the whole app; the app holds no fact about reviews, and every judgment sits in its guide and skills.
@@ -446,7 +447,13 @@ Its manifest's `offers` also names `cleanup-look`, so the sheet that moves the f
 It names `fseventsd-watch` too, so the home reads no computer's file change service, and raises no notice, card or note about it, while it is off (`docs/fseventsd.md`).
 Disabling it removes both guides through the existing instruction-refresh and new-session doors; pressure facts and the unconditional no-kill instruction remain, and already running conversations keep what they received.
 Moving secrets in holds only the `bring-secrets` skill, with no first-mate or crew section, so no session is served its guidance: a crewmate opens it when its task moves secrets from another tool into Secrets, and reads only the recipe file for that tool (`docs/secrets.md`, "How a move starts").
-Moving from kunchenguid/firstmate supplies the first mate's six-sentence guide and the `from-firstmate` skill (with its layout, mapping, live-work and survey schema files) for moving projects, queued work, standing preferences and secrets files from a `kunchenguid/firstmate` folder without changing that folder (`docs/from-firstmate.md`).
+Moving from kunchenguid/firstmate supplies the first mate's guide,
+with what does the job of each old `kunchenguid/firstmate` command,
+and the `from-firstmate` skill (with its layout,
+mapping,
+live-work and survey schema files) for moving projects,
+queued work,
+standing preferences and secrets files from a `kunchenguid/firstmate` folder without changing that folder (`docs/from-firstmate.md`).
 Feedback supplies the first mate's guide for a `/feedback` request, which starts one feedback task at once with no card, and the `feedback-report` skill, the crewmate's drafting procedure (`docs/feedback.md`).
 Share supplies the first mate's guide for a request to share a panel or runbook, which starts one task at once with no card.
 It also holds the `share-item` skill, the crewmate's procedure from the check to the live listing (`docs/listing-share.md`).

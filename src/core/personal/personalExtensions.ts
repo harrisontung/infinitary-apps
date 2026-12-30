@@ -13,7 +13,6 @@ import {
   DEFAULT_PERSONAL_ORDER,
   DEFAULT_PERSONAL_PLACEMENT,
   manifestCapabilities,
-  PANEL_READ_NAMES,
   type PanelIntegrationsRequest,
   type PanelIntegrationsResponse,
   PERSONAL_REFUSED_MAX,
@@ -23,19 +22,19 @@ import {
   type PersonalInvokeOptions,
   type PersonalInvokeResult,
   type PersonalSnapshot,
-  type PersonalStoreRequest,
   type PersonalStoreResponse,
   PLUGIN_HOST_SUPPORT,
   type PluginSource,
-  personalIdSchema,
   personalManifestSchema,
   presenceSatisfied,
 } from "@shared/personal/manifest";
+import { PANEL_READ_NAMES } from "@shared/personal/panelReadNames";
 import {
   type OffPanel,
   type RemovablePanelSource,
   sameOffPanel,
 } from "@shared/personal/panelRemoval";
+import { type PersonalStoreRequest, personalIdSchema } from "@shared/personal/storeRequest";
 import { type PluginCapabilities, unservableGrants } from "@shared/plugins/manifest";
 import { panelCardsProblem, withoutPanelCards } from "@shared/plugins/panelCards";
 import { offerProblem } from "@shared/plugins/panelOffers";

@@ -250,6 +250,8 @@
   "feedPersonalized": "Pierwszy oficer · spersonalizowano: {text}",
   "feedProblem": "Problem: {problem}",
   "feedProblemClientStartShortage": "komputer nie miał miejsca, by uruchomić program członka załogi – spróbuj ponownie za chwilę",
+  "feedProblemCrewConversationStopped": "rozmowa stała się za długa dla modelu, więc się zatrzymał – wiadomość lub „Ponaglij” zaczyna nową",
+  "feedProblemCrewWindowTooSmall": "okno kontekstu modelu jest za małe na instrukcje członka załogi – potrzebny jest model z większym oknem",
   "feedProblemFirstMateTold": "coś poszło nie tak – twój pierwszy oficer już wie",
   "feedProblemNamedFirstMateTold": "{problem} – twój pierwszy oficer już wie",
   "feedProblemRetriedOnItsOwn": "{problem} – aplikacja sama spróbuje ponownie",
@@ -344,6 +346,8 @@
     "other": "{project}: sprawdzono {count} zadania pod kątem etykiet; bez odpowiedzi i nadal niesprawdzone: {missed}."
   },
   "feedUndelivered": "Wiadomość niedostarczona: {why}",
+  "feedUnrecordedTaskJobs": "Zachowane procesy zadania {task}, o którym twój pierwszy oficer nie ma zapisu, nadal działają na komputerze {name} i są widoczne w Nadal działają: {jobs}.",
+  "feedUnrecordedTaskStops": "Komputer {name} wykonał polecenia zatrzymania zadania {task}, o którym twój pierwszy oficer nie ma zapisu: {stops}.",
   "feedUnsafeDataReaderReported": "Czytnik niebezpiecznych danych złożył raport; jego słowa są w jego dzienniku.",
   "feedUpdated": "Zaktualizowano: {text}",
   "feedWorkHoursCleared": "{who}{computer} znów przyjmuje o każdej porze pracę, którą aplikacja sama mu wysyła",

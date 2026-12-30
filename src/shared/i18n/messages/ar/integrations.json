@@ -15,6 +15,8 @@
   "integrationsAskChangeTitle": "هل تسمح بتغيير على {place}؟",
   "integrationsAskDeny": "ليس الآن",
   "integrationsAskFirstLine": "إجراءات الطاقم مضبوطة على السؤال أولًا، لذلك يطلب كل تغيير أو إرسال إذنك مرة واحدة.",
+  "integrationsAskLinks": "الروابط",
+  "integrationsAskLinksLine": "النقر على رابط في هذه الرسالة يفتح أولًا صفحة تنبيه من Google، وهي تقود إلى العنوان الذي تراه هنا.",
   "integrationsAskOnce": "هذه المرة فقط",
   "integrationsAskOnceLine": "هذا الطلب وحده",
   "integrationsAskProject": "المشروع",

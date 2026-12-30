@@ -80,10 +80,10 @@ export type RefusalState = Pick<
 > & { browserDisabled?: boolean } & Partial<
     Pick<
       ShellState,
+      | "firstmateTurn"
       | "replyNotes"
       | "letThroughCardIds"
       | "letThroughFocus"
-      | "goingAsideCardIds"
       | "cardAnswers"
       | "newPass"
       | "conversation"
@@ -142,6 +142,8 @@ export type WindowFacts = {
    */
   taskEditTags?: boolean;
   answerDoneReady?: boolean;
+  /** The shown card ended with something unsent, so Send my answers stands beside its Close. */
+  answersToSend?: boolean;
   /** The shown card offers Share in its menu (docs/card-links.md). */
   shareReady?: boolean;
   /** The shown card was shared and counts what came in from its links. */
@@ -261,13 +263,15 @@ function questionRefusal(s: RefusalState): string | null {
   return steps > 0 ? null : m.refuseThisCardAsksNoQuestions();
 }
 
-function choiceRefusal(s: RefusalState, index: number): string | null {
+function choiceRefusal(s: RefusalState, facts: WindowFacts, index: number): string | null {
   if (s.view !== "home") return m.refuseSettingsIsOpen();
   if (s.recording) return m.refuseARecordingIsRunning();
   const entry = shownEntry(s);
   if (!entry) return m.refuseNoCardIsShown();
   // A live note's one button counts as its only choice (INF-2794).
-  const choices = entry.actions.length || ("noteDone" in entry && entry.noteDone ? 1 : 0);
+  const choices =
+    entry.actions.length ||
+    ("noteDone" in entry && entry.noteDone ? 1 + (facts.answersToSend ? 1 : 0) : 0);
   if (isHeldEntry(entry) || choices === 0) return m.refuseThisCardHasNoButtons();
   if (index >= choices) return m.refuseThisCardHasNoSuchChoice();
   if (s.pendingCardActions[entry.id]) return m.refuseThisCardIsWorking();
@@ -282,10 +286,10 @@ function choiceRefusals(): {
   ) => string | null;
 } {
   return {
-    "cards.choice-1": (s) => choiceRefusal(s, 0),
-    "cards.choice-2": (s) => choiceRefusal(s, 1),
-    "cards.choice-3": (s) => choiceRefusal(s, 2),
-    "cards.choice-4": (s) => choiceRefusal(s, 3),
+    "cards.choice-1": (s, facts) => choiceRefusal(s, facts, 0),
+    "cards.choice-2": (s, facts) => choiceRefusal(s, facts, 1),
+    "cards.choice-3": (s, facts) => choiceRefusal(s, facts, 2),
+    "cards.choice-4": (s, facts) => choiceRefusal(s, facts, 3),
   };
 }
 
@@ -598,6 +602,13 @@ const REFUSALS: Readonly<
   "call.toggle": (s, facts) => (facts.onCall ? null : callRefusal(s)),
   "call.mute": (s, facts) =>
     facts.onCall ? null : s.callsShown ? m.refuseNoCallIsOn() : m.refuseCallsAreNotInThisBuild(),
+  "firstmate.interrupt": (s) => {
+    if (changesOff(s.thisMac) && isView(s.thisMac)) return changesOffWords(s.thisMac);
+    if (s.firstmateTurn) return null;
+    return s.firstmateTurn === undefined && isView(s.thisMac)
+      ? m.shellCardSearchUpdateThere({ mac: s.thisMac.name })
+      : m.refuseFirstMateNotWorking();
+  },
   // Only the newest message, for a minute after it was sent, from a window that may change things.
   "message.take-back": (s) =>
     changesOff(s.thisMac) && isView(s.thisMac)

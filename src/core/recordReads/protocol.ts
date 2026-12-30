@@ -1,11 +1,5 @@
-import type {
-  UsageQuery,
-  UsageSummary,
-  UsageTaskCosts,
-  UsageTaskCostsQuery,
-  UsageTasks,
-  UsageTasksQuery,
-} from "@shared/usage";
+import type { UsageSummary, UsageTaskCosts, UsageTasks } from "@shared/usage";
+import type { UsageQuery, UsageTaskCostsQuery, UsageTasksQuery } from "@shared/usageReadArgs";
 import type { PlacedWorkAnswer, PlacedWorkRead } from "../routing/placedWork";
 import type { CardSearchSlice, CardSearchSliceAnswer } from "../storage/cardSearch";
 import type { RecentFamilies } from "../storage/costLimitStore";

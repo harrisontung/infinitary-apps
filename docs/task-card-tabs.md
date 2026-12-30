@@ -110,7 +110,14 @@ It reads three things and stores nothing:
   A picture a session holds stays in its file until the tab asks for it (`docs/architecture.md`, "Pictures in an open conversation").
   A transcript whose sessions and record did not move is the same one, and the read is not delivered again (`revision`); it re-reads on the task's events, on each call's start and end and at each turn's end, and each second while it shows, since a call's result lands in the session after the call's own event.
   Each re-read names the revision it holds, and the core answers a transcript that did not move with `{ taskId, revision, unchanged: true }` and no lines, so a long tab carries its lines across only when they changed (`crewmate-transcript-held.md`); a view on a computer whose welcome does not list that change reads without the revision and drops the whole answer as the same one.
-  For each task it follows, the core keeps a print of each line of its latest few transcripts by revision (`TranscriptTails`, `src/core/tasks/crewTranscriptTails.ts`), so a re-read naming one of them after the transcript moved gets `{ taskId, base, earlier, from, lines, revision }`: the index of the first line that differs and the lines from there, and the reader keeps the lines it holds before it (`withTail`, `src/shared/crewTranscript.ts`; `crewmate-transcript-tails.md`).
+  For each task it follows,
+  the core keeps a print of each line of its latest few transcripts by revision (`TranscriptTails`,
+  `src/core/tasks/crewTranscriptTails.ts`),
+  so a re-read naming one of them after the transcript moved gets `{ taskId, base, earlier, from, lines, revision }`:
+  the index of the first line that differs and the lines from there,
+  and the reader keeps the lines it holds before it (`withTail`,
+  `src/shared/transcriptTail.ts`;
+  `crewmate-transcript-tails.md`).
   A working crewmate's new line then costs a view about its own bytes; the window on the home takes these answers, a paired view or phone only when its hello lists that change, and any other reader, or one naming an older revision, gets the whole transcript.
   A reader whose tail does not fit what it holds reads the whole transcript again.
   The revision names each session by its file's name and its follower's generation, which no other follower shares, because the client's own file and the app's copy share a name: when one stands in for the other, the transcript moves too, and never keeps lines from before the swap.

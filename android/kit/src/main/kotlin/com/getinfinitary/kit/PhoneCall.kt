@@ -65,7 +65,9 @@ sealed interface PhoneCallLive {
                 }
                 "working" -> payload["open"].whole?.let(::Working)
                 "move" -> payload["moveId"].text?.let { id ->
-                    payload["move"].text?.let { Move(PhoneVoiceMove(id, it, payload["card"].text, payload["cardId"].text)) }
+                    payload["move"].text?.let {
+                        Move(PhoneVoiceMove(id, it, payload["card"].text, payload["cardId"].text, PhoneVoiceSection.read(payload["section"]), payload["words"].text))
+                    }
                 }
                 "armed" -> Armed(payload["cardId"].text?.let { card -> payload["actionId"].text?.let { PhoneCallArmed(card, it) } })
                 else -> null
@@ -78,16 +80,36 @@ sealed interface PhoneCallLive {
 /**
  * A move a call's voice made on the phone's cards (docs/live-voice.md, "From a phone"): one of the window's card commands
  * by its id, such as `cards.next`, and for `cards.go-to` the card the voice picked from the cards list, by its id
- * (`call-voice-card-ids`) and its exact title.
+ * (`call-voice-card-ids`) and its exact title. For `cards.show-section` it names the section, and `words` a phrase to light
+ * in it (`call-voice-sections`).
  */
-data class PhoneVoiceMove(val id: String, val move: String, val card: String? = null, val cardId: String? = null)
+data class PhoneVoiceMove(
+    val id: String, val move: String, val card: String? = null, val cardId: String? = null, val section: PhoneVoiceSection? = null,
+    val words: String? = null,
+)
+
+/**
+ * A section of a card as the voice read it (docs/live-voice/sections.md): the card and its version, the section's kind and
+ * name, and which it is, from 1, among how many of that kind and name.
+ */
+data class PhoneVoiceSection(val cardId: String, val version: String?, val kind: String, val name: String, val nth: Int = 1, val of: Int = 1) {
+    companion object {
+        internal fun read(value: JsonElement?): PhoneVoiceSection? {
+            return PhoneVoiceSection(
+                value["cardId"].text ?: return null, value["version"].text, value["kind"].text ?: return null,
+                value["name"].text ?: return null, value["nth"].numeric?.toInt() ?: return null, value["of"].numeric?.toInt() ?: return null,
+            )
+        }
+    }
+}
 
 /**
  * What the phone's run of a voice move came to: it ran, with the card in front once it had and, for a card it brought
- * back from being put aside, `aside`; or it moved nothing, with its English words for why.
+ * back from being put aside, `aside`; for a section shown with a phrase, `words` says whether the phrase was `lit` there, is
+ * `missing` from it, or stays `unlit` on a page that lights none; or it moved nothing, with its English words for why.
  */
 sealed interface PhoneVoiceMoved {
-    data class Ran(val card: String?, val from: String? = null) : PhoneVoiceMoved
+    data class Ran(val card: String?, val from: String? = null, val words: String? = null) : PhoneVoiceMoved
     data class Refused(val refusal: String) : PhoneVoiceMoved
 
     /** `inf:call:moved`'s shape (`callMovedSchema`, `src/shared/liveVoice.ts`). */
@@ -98,6 +120,7 @@ sealed interface PhoneVoiceMoved {
                     "ran" to JsonPrimitive(true),
                     "cardId" to (card?.let(::JsonPrimitive) ?: JsonNull),
                     from?.let { "from" to JsonPrimitive(it) },
+                    words?.let { "words" to JsonPrimitive(it) },
                 ).toTypedArray(),
             )
             is Refused -> PhoneJson.obj("ran" to JsonPrimitive(false), "refusal" to JsonPrimitive(refusal.take(300)))
@@ -107,8 +130,21 @@ sealed interface PhoneVoiceMoved {
 /** The button a call's voice got ready on a card, which waits for the captain's yes to its read-back. */
 data class PhoneCallArmed(val card: String, val action: String)
 
-/** The card a voice's Go to a card names, as the window finds it (`goToCard`, `src/renderer/src/call/voiceMove.ts`). */
+/** The card a voice's Go to a card or Show a section names, as the window finds it (`src/renderer/src/call/voiceMove.ts`). */
 object PhoneVoiceMoves {
+    /**
+     * Why a Show a section moves nothing with [front] as the card in front: no card is, the move names no section, or the
+     * section was read on another card or another version of this one. Null when the section is this card's.
+     */
+    fun sectionRefusal(move: PhoneVoiceMove, front: PhoneCard?): String? {
+        if (front == null) return PhoneVoiceMoveRefusal.noCard
+        val section = move.section ?: return PhoneVoiceMoveRefusal.sayWhichSection
+        return if (section.cardId == front.id && section.version == front.version) null else PhoneVoiceMoveRefusal.sectionCardChanged
+    }
+
+    /** The card's page draws no such section; a long name is cut, so the answer fits what the home reads. */
+    fun sectionNotDrawn(section: PhoneVoiceSection): String = PhoneVoiceMoveRefusal.sectionNotDrawn(section.name.take(120))
+
     /**
      * The card with the move's id, or from a home that sends no id the card whose title is the move's title, whatever
      * its case; none when no card is either, so nothing moves.
@@ -301,8 +337,11 @@ class PhoneCall internal constructor(
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     enum class Stage { Idle, Connecting, Live }
-    /** Why a call is over without the captain ending it, or could not start, as the line under the message box says it. */
-    enum class Problem { Dropped, NotStarted, Unavailable, NoModel, Busy, Microphone, Left }
+    /**
+     * Why a call is over without the captain ending it, or could not start, as the line under the message box says it.
+     * `Limited` is the voice model's account at its limit, before or during the call (`call-end-limited`).
+     */
+    enum class Problem { Dropped, NotStarted, Unavailable, Limited, NoModel, Busy, Microphone, Left }
 
     data class Shown(
         /** `Connecting` until the voice answers and the phone's output plays. */
@@ -342,7 +381,7 @@ class PhoneCall internal constructor(
     var audio: PhoneCallAudio? = null
 
     /**
-     * Runs a voice's move on the cards Home shows, as the captain's own controls would; given by Home while it is drawn.
+     * Runs a voice's move on Home's cards, as the captain's own controls would; given by the workspace while it is up.
      * Without it a move answers that no card is in front.
      */
     var mover: (suspend (PhoneVoiceMove) -> PhoneVoiceMoved)? = null
@@ -650,6 +689,7 @@ class PhoneCall internal constructor(
             "hung-up" -> null
             "no-model" -> Problem.NoModel
             "unavailable" -> Problem.Unavailable
+            "limited" -> Problem.Limited
             "busy" -> Problem.Busy
             else -> Problem.NotStarted
         }

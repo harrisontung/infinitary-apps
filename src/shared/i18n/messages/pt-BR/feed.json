@@ -242,6 +242,8 @@
   "feedPersonalized": "Imediato · personalizou: {text}",
   "feedProblem": "Problema: {problem}",
   "feedProblemClientStartShortage": "o computador não tinha espaço para iniciar o programa do tripulante - tente de novo em instantes",
+  "feedProblemCrewConversationStopped": "a conversa ficou longa demais para o modelo, então parou - uma mensagem ou Cutucar inicia uma nova",
+  "feedProblemCrewWindowTooSmall": "a janela de contexto do modelo é pequena demais para as instruções do tripulante - ele precisa de um modelo com uma janela maior",
   "feedProblemFirstMateTold": "algo deu errado - seu imediato foi avisado",
   "feedProblemNamedFirstMateTold": "{problem} - seu imediato foi avisado",
   "feedProblemRetriedOnItsOwn": "{problem} - o app tenta de novo sozinho",
@@ -331,6 +333,8 @@
     "other": "{project}: {count} tarefas verificadas quanto a etiquetas; {missed} ficaram sem resposta e continuam sem verificação."
   },
   "feedUndelivered": "Mensagem não entregue: {why}",
+  "feedUnrecordedTaskJobs": "As rotinas mantidas da tarefa {task}, da qual seu imediato não tem registro, continuam rodando em {name} e aparecem em Continua rodando: {jobs}.",
+  "feedUnrecordedTaskStops": "{name} rodou os comandos de parada da tarefa {task}, da qual seu imediato não tem registro: {stops}.",
   "feedUnsafeDataReaderReported": "O leitor de dados não seguros relatou; as palavras dele estão no registro.",
   "feedUpdated": "Atualizada: {text}",
   "feedWorkHoursCleared": "{who}{computer} volta a aceitar a qualquer hora o trabalho que o app envia para ele por conta própria",

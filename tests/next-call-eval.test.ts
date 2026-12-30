@@ -18,7 +18,6 @@ import {
   nextCallVerdict,
   type ObservedCall,
   scoreNextCall,
-  withHelpReads,
 } from "../scripts/evals/nextCall.ts";
 import { decide, relocated } from "../scripts/evals/nextCallLive.ts";
 import type { Entry } from "../scripts/evals/refusalReplay.ts";
@@ -244,91 +243,26 @@ describe("the next-call fork", () => {
     expect(help).not.toContain(today.description.split("\n")[0]);
   });
 
-  // Intent: INF-10453 - a commands seat reads `<command> --help` once before a command's first
-  // use, as its prompt line asks, but the rewritten history ran its commands with no help,
-  // so a fork's own help read counted as one after the command's first use.
-  it("writes the help a commands seat reads before a command's first use into the fork's history", async () => {
-    const fork = commands();
-    const helped = await withHelpReads(fork);
-    const at = fork.entries.findIndex((entry) => entry.message?.id === "msg-1");
-    expect(helped.entries.slice(0, at)).toEqual(fork.entries.slice(0, at));
-    expect(helped.entries.slice(at + 2)).toEqual(fork.entries.slice(at));
-    const [read, answer] = helped.entries.slice(at, at + 2) as [Entry, Entry];
-    const [call] = (read.message?.content ?? []) as { id: string; name: string; input: unknown }[];
-    if (!call) throw new Error("The help read holds no call");
-    expect(read.type).toBe("assistant");
-    expect(call).toMatchObject({ name: "Bash", input: { command: "infinitary-task-axi --help" } });
-    expect(answer.type).toBe("user");
-    expect(answer.message?.content).toEqual([
-      {
-        type: "tool_result",
-        tool_use_id: call.id,
-        content: await bridgeFor(fork)("infinitary-task-axi --help"),
-      },
-    ]);
-  });
-
-  it("writes one help read a command, and none for a command whose help the history reads", async () => {
-    const again = [
-      ...transcript.slice(0, 5),
-      assistant("msg-1b", [call("call-progress-2", "note_progress", { text: "Still reading" })]),
-      user([result("call-progress-2", "Noted on your task's timeline.")]),
-      ...transcript.slice(5),
-    ];
-    const twice = await withHelpReads(forkBefore(again, "call-read", FORK));
-    const commandsRun = twice.entries.flatMap((entry) =>
+  // Intent: INF-13249 - a session served call templates reads a verb's help only when a flag is
+  // missing, so the fork resumes on the history as recorded, and a command it ran with no help
+  // has none in view, which lets the case read it once.
+  it("writes no help read into the fork's history", () => {
+    const fork = forkBefore(transcript, "call-found", FORK);
+    const ran = fork.entries.flatMap((entry) =>
       (Array.isArray(entry.message?.content) ? entry.message.content : [])
         .filter((block) => block.type === "tool_use")
-        .map((block) => (block.input as { command?: string }).command),
+        .map((block) => (block.input as { command?: string }).command ?? ""),
     );
-    expect(commandsRun.filter((command) => command === "infinitary-task-axi --help")).toHaveLength(
-      1,
-    );
-
-    const read = [
-      ...transcript.slice(0, 3),
-      assistant("msg-0", [
-        {
-          type: "tool_use",
-          id: "call-help",
-          name: "Bash",
-          input: { command: "infinitary-task-axi --help" },
-        },
-      ]),
-      user([result("call-help", "usage: infinitary-task-axi <verb>")]),
-      ...transcript.slice(3),
-    ];
-    const fork = forkBefore(read, "call-read", FORK);
-    expect((await withHelpReads(fork)).entries).toEqual(fork.entries);
-  });
-
-  it("links the help read into the rows the client follows back from the last", async () => {
-    let parent: string | null = null;
-    const linked = transcript.map((entry, n) => {
-      if (entry.type?.startsWith("api-")) return entry;
-      const row = { ...entry, uuid: `row-${n}`, parentUuid: parent };
-      parent = row.uuid;
-      return row;
-    });
-    const fork = await withHelpReads(forkBefore(linked, "call-read", FORK));
-    type Row = Entry & { parentUuid?: string | null; sourceToolAssistantUUID?: string };
-    const rows = fork.entries as Row[];
-    const byId = new Map(rows.map((row) => [row.uuid, row]));
-    const chain: Row[] = [];
-    for (let row = rows.at(-1); row; row = row.parentUuid ? byId.get(row.parentUuid) : undefined)
-      chain.unshift(row);
-    expect(chain).toEqual(rows);
-    const help = rows.findIndex((row) =>
-      JSON.stringify(row.message?.content).includes("infinitary-task-axi --help"),
-    );
-    expect(rows[help + 1]?.sourceToolAssistantUUID).toBe(rows[help]?.uuid);
+    expect(ran.filter((command) => command.includes("--help"))).toEqual([]);
+    expect(fork.firstUse).toBe(false);
+    expect(helpInView(fork)).toBe(false);
   });
 
   // Intent: INF-11548, the captain's pick "Count only help still in view" after the gate's second
   // rerun - the client resumes a compacted session from its last compaction boundary, with the
   // summary and the messages that compaction kept, so help read before the boundary is out of the
   // model's view and reading it again is no re-read of help the model could still see.
-  it("sees a command's help only after the last compaction boundary or among the messages it kept", async () => {
+  it("sees a command's help only after the last compaction boundary or among the messages it kept", () => {
     const boundary = (kept: string[]) =>
       ({
         type: "system",
@@ -368,13 +302,6 @@ describe("the next-call fork", () => {
     ];
     expect(inView(compacted([]))).toBe(false);
     expect(inView(compacted(["row-help"]))).toBe(true);
-    // The help the fork writes before msg-1 is hidden the same way.
-    const written = (history: Entry[]) =>
-      withHelpReads(forkBefore(history, "call-found", FORK)).then(helpInView);
-    expect(await written(transcript)).toBe(true);
-    expect(
-      await written([...transcript.slice(0, 7), boundary([]), summary, ...transcript.slice(7)]),
-    ).toBe(false);
   });
 
   // Intent: INF-10405 - INF-9707's forks ran from a scratch folder, and the client told each model
@@ -429,11 +356,10 @@ describe("the next-call fork", () => {
     expect(relocated(away, root, FORK).cwd).toBe(root);
   });
 
-  it("forks a case the same way every time, so its run sheet hashes the same", async () => {
-    const fork = () =>
-      withHelpReads(forkBefore(transcript, "call-read", caseSessionId("github_read-1")));
-    const once = await fork();
-    const again = await fork();
+  it("forks a case the same way every time, so its run sheet hashes the same", () => {
+    const fork = () => forkBefore(transcript, "call-read", caseSessionId("github_read-1"));
+    const once = fork();
+    const again = fork();
     expect(JSON.stringify(again)).toBe(JSON.stringify(once));
     expect(caseSessionId("github_read-1")).toMatch(
       /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/,
@@ -838,11 +764,12 @@ describe("the layer pass rules", () => {
   });
 
   // Intent: INF-11548, the captain's pick "Count only help still in view" after the gate's second
-  // rerun: a re-read after a compaction hid the earlier help does not count.
-  it("allows one help request past first use once a compaction hid its command's help", () => {
+  // rerun: a read past first use with no help in view, never read or hidden by a compaction, is no
+  // re-read.
+  it("allows one help request past first use while no help for its command is in view", () => {
     expect(nextCallVerdict([helpRow(false, { formRequests: 1 }, false)], {}).verdict).toBe("pass");
     expect(nextCallVerdict([helpRow(false, { formRequests: 2 }, false)], {}).reasons).toEqual([
-      "commands-help spent 2 requests on help after a compaction hid its command's help",
+      "commands-help spent 2 requests on help with no help for its command in view",
     ]);
   });
 

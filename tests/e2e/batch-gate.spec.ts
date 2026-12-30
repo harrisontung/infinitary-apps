@@ -11,7 +11,7 @@ import { TaskService } from "../../src/core/tasks/taskService";
 import { ROW_WORDS } from "../../src/panels/now/words";
 import { BATCH_CHECK, BATCH_STATUS_WORDS, BATCH_WAITING_WORDS } from "../../src/shared/batches";
 import { taskStatusLabel, taskStatusOf } from "../../src/shared/taskPresentation";
-import { workPostureLabel } from "../../src/shared/workPosture";
+import { workPostureLabel } from "../../src/shared/workPostureWords";
 import { scratchDir } from "../helpers/scratchDirs";
 import { seedDelivery } from "../helpers/taskDelivery";
 import { emberRing } from "./crew";

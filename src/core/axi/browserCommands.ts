@@ -215,6 +215,10 @@ export function renderReply(
         "BUSY",
         [
           `Run \`${BROWSER_COMMAND}\` to read the earlier answer once it finishes, then run this again`,
+          ...(reply.ends
+            ? // i18n-exempt: a command refusal read in the crewmate's shell
+              [`\`${BROWSER_COMMAND} stop\` ends it now, and the browser with it`]
+            : []),
         ],
       );
   }
@@ -555,7 +559,7 @@ export function browserCommands(): Record<string, AxiCommand<BrowserConnection>>
     ),
     stop: command(
       "stop",
-      "Stop this task's browser: its pages, history and site data are gone, while the captain's sign-ins this task may use stay for its next browser. A request waiting for the captain is withdrawn.",
+      "Stop this task's browser: its pages, history and site data are gone, while the captain's sign-ins this task may use stay for its next browser. An open or a read still running ends with it. A request waiting for the captain is withdrawn.",
       async (args, browser) => {
         none(args, "stop", "stop");
         return ask(browser, "stop", "close", {}, []);

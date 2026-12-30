@@ -65,6 +65,7 @@ import {
   type UseState,
   validInjection,
 } from "./requests";
+import { homeSecretRunsLeft, runsDirOf } from "./runFolder";
 import { SavedTaskUses } from "./savedTaskUses";
 import { SecretCopies } from "./secretCopies";
 import { putWithCopies, sourceCurrent } from "./secretGiveCopies";
@@ -89,6 +90,8 @@ export type SecretsAvailability = "available" | CustodyRefusal | "tampered";
 export type ProtectedSecretsOptions = {
   /** The owner's private folder, outside every project: `<userData>/secrets`. */
   dir: string;
+  /** Where each use's private folder is made (`homeSecretRunsDir`); absent, inside `dir`. */
+  runsDir?: string;
   custody: SecretCustody;
   /** Absent on a computer that cannot confirm the person (a headless start): human Allow waits. */
   authentication?: FreshAuthentication;
@@ -298,7 +301,8 @@ export class ProtectedSecrets implements SecretsBackend {
   static async open(options: ProtectedSecretsOptions): Promise<ProtectedSecrets> {
     const now = options.now ?? Date.now;
     await mkdir(options.dir, { recursive: true, mode: 0o700 });
-    await rm(join(options.dir, "runs"), { recursive: true, force: true });
+    for (const left of homeSecretRunsLeft(options.dir, runsDirOf(options)))
+      await rm(left, { recursive: true, force: true });
     const home = await openSecretHome(options.dir, options.custody);
     if (typeof home === "string") return new ProtectedSecrets(options, home);
     const keys = await RootKeys.open(home.custody, {
@@ -420,7 +424,7 @@ export class ProtectedSecrets implements SecretsBackend {
     if (!ready || !input.cwd || !(await this.custodyCurrent())) return undefined;
     const entries = await this.crewEntries(ready, input.env);
     if (!entries) return undefined;
-    const runDir = join(this.options.dir, "runs", request);
+    const runDir = join(runsDirOf(this.options), request);
     const base = this.options.environment();
     const place = asker ? this.options.workingCopy?.(asker.task) : undefined;
     const commands = this.options.commandFolders?.() ?? [];

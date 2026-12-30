@@ -8,6 +8,8 @@ import UIKit
 struct PhoneCardShape: InsettableShape {
     var bottomInset: CGFloat = 0
     var inset: CGFloat = 0
+    /// The edge comes down as the pane under it shortens: let go at once, it dipped behind the bottom row and came back.
+    var animatableData: CGFloat { get { bottomInset } set { bottomInset = newValue } }
 
     func path(in rect: CGRect) -> Path {
         var frame = rect
@@ -215,7 +217,7 @@ struct PhoneAfterMerge: View {
 }
 
 /// INF-1524 piece 4: a crewmate's browser on its card, as the Mac's strip names it: Browser, the page's site and who is
-/// driving, read from its task's record. The browser itself stays on the computer. INF-4578 piece 2: a request stays up
+/// driving, read from its task's record. Its button shows the page over the app. INF-4578 piece 2: a request stays up
 /// while the captain holds its page there, so the line reads the record again as the take and the return land, and each
 /// time the computer comes in reach (INF-14068).
 struct PhoneBrowserStrip: View {
@@ -249,13 +251,7 @@ struct PhoneBrowserStrip: View {
         if fact["state"].text == "stopped" {
             line = (site, PhoneCardWords.stopLineWords[fact["stopped"].text ?? ""] ?? ""); return
         }
-        // The Mac's browserDriverOf: who holds it, else the crewmate while its turn runs, else nobody.
-        let driver: String
-        if let control = fact["control"].text { driver = control }
-        else if detail["workPosture"] != .null {
-            driver = detail["workPosture"]["state"].text == "active" && detail["workPosture"]["reason"].text == "turn" ? "crewmate" : "nobody"
-        } else { driver = ["running", "starting"].contains(detail["activity"].text ?? "") ? "crewmate" : "nobody" }
-        line = (site, PhoneCardWords.driverWords[driver] ?? "")
+        line = (site, PhoneCardWords.driverWords[PhoneBrowserFact.driver(detail)] ?? "")
     }
 }
 
@@ -761,9 +757,11 @@ struct PhonePaneClip: Shape {
 
     /// Holds the words for `seconds` while the edge moves `by` points down the screen (up when negative); `done` runs once
     /// the hold ends, or is replaced by a later move.
-    func hold(by: CGFloat, for seconds: Double, done: @escaping () -> Void) {
+    /// While the bar itself moves, `follows` is false: `edgeMoved` moves the words, and the hold only waits the move out.
+    func hold(by: CGFloat, follows: Bool, for seconds: Double, done: @escaping () -> Void) {
         finish()
         guard let scroller, let top = top(of: scroller) else { done(); return }
+        self.follows = follows
         move = by; owed = by; lastTop = top
         until = CACurrentMediaTime() + seconds
         let tick = Tick(self, done: done)
@@ -774,6 +772,55 @@ struct PhonePaneClip: Shape {
         link.preferredFrameRateRange = CAFrameRateRange(minimum: 1, maximum: most, preferred: most)
         link.add(to: .main, forMode: .common)
         self.link = link
+    }
+
+    private var follows = true
+    /// The scroller's top was laid out `by` points lower: the words move with it before the frame is drawn, where the
+    /// display link's own reading comes a frame late and drew the whole card out of place for that frame.
+    func edgeMoved(by: CGFloat) {
+        guard let scroller, by != 0 else { return }
+        let lowest = -scroller.adjustedContentInset.top
+        // With a line under the bar the top moves in two steps, and between them UIKit pulls words at their end back to an end
+        // that is about to move: at rest the second step goes on from where the first left them.
+        let still = !scroller.isTracking && !scroller.isDecelerating
+        let from = still ? kept.flatMap { CACurrentMediaTime() - $0.at < 0.3 ? $0.offset : nil } ?? scroller.contentOffset.y : scroller.contentOffset.y
+        scroller.contentOffset.y = max(from + by, lowest)
+        kept = (scroller.contentOffset.y, CACurrentMediaTime())
+    }
+    private var kept: (offset: CGFloat, at: CFTimeInterval)?
+
+    private var glide: Glide?
+    /// Carries the words `by` points on over `seconds`, beside any hold, until the reader's next touch (`endCarry`).
+    func carry(by: CGFloat, for seconds: Double) {
+        endCarry()
+        glide = scroller.map { Glide($0, by: by, for: seconds) { [weak self] in self?.kept = nil } }
+    }
+    func endCarry() { glide?.link?.invalidate(); glide = nil }
+    @MainActor private final class Glide: NSObject {
+        weak var scroller: UIScrollView?
+        private(set) var link: CADisplayLink?
+        private let by: CGFloat, seconds: Double, moved: () -> Void
+        private var gone: CGFloat = 0, spent: Double = 0, last: CFTimeInterval?
+        init(_ scroller: UIScrollView, by: CGFloat, for seconds: Double, moved: @escaping () -> Void) {
+            self.scroller = scroller; self.by = by; self.seconds = seconds; self.moved = moved
+            super.init()
+            let link = CADisplayLink(target: self, selector: #selector(tick(_:)))
+            link.add(to: .main, forMode: .common)
+            self.link = link
+        }
+        @objc func tick(_ link: CADisplayLink) {
+            guard let scroller else { return link.invalidate() }
+            // Laying out the returning bar and row holds the first frames for 60 ms or more. Timed by the clock, the words then
+            // jumped up to 48 of their 72 points in one frame, so no frame counts for more than a sixtieth of a second.
+            spent += min(max(link.targetTimestamp - (last ?? link.timestamp), 0), 1.0 / 60); last = link.targetTimestamp
+            let part = min(spent / seconds, 1)
+            let to = by * (1 - pow(1 - part, 3))
+            // UIKit rounds every offset to a whole pixel. Counted as asked, the rounding added up to a point over a carry and left
+            // the words past their end, where the next touch sprang them back and its tap pressed nothing.
+            let was = scroller.contentOffset.y
+            scroller.contentOffset.y += to - gone; gone += scroller.contentOffset.y - was; moved()
+            if part >= 1 { link.invalidate() }
+        }
     }
 
     private func top(of scroller: UIScrollView) -> CGFloat? {
@@ -791,6 +838,7 @@ struct PhonePaneClip: Shape {
     }
 
     fileprivate func advance(at time: CFTimeInterval) {
+        guard follows else { if time >= until { finish() }; return }
         guard let scroller, let now = top(of: scroller), let last = lastTop else { return finish() }
         let moved = now - last
         scroll(scroller, by: moved)

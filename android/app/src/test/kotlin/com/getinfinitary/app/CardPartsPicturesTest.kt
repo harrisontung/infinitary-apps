@@ -191,12 +191,14 @@ class CardPartsPicturesTest(private val look: Look) : PhoneScreenFixture() {
         if (english) assertEquals("tides  The evening tide", wordsOf("thread-settings-rows", face = false))
         shot("back-settings")
 
-        // The browser stays on the computer: its button says where to open it. Pressed last, so its notice covers no picture.
+        // The browser's button opens the page's own screen. This computer sends its pages to no phone, so the screen says
+        // what to update in the page's place. Pressed last, since it covers the card.
         compose.onNodeWithTag("thread-return").performClick()
         until { cardShows("card-browser") }
         inCard("card-browser").performScrollTo().performClick()
-        compose.waitForIdle()
-        if (english) assertEquals("Do this on Studio.", session.changeNotice.value?.words)
+        until { shows("browser-update") }
+        if (english) assertEquals("Update Infinitary on Studio to show this task's browser here.", wordsOf("browser-update", face = false))
+        compose.onNodeWithTag("browser-screen").captureRoboImage(File(pictures, "card-parts-browser-update-${look.label}.png").path)
     }
 
     companion object {

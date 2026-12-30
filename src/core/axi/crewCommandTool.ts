@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { request } from "node:http";
 import { STOPS_COMMAND } from "@shared/leftoverPrograms";
 import { LOAD_COMMAND } from "@shared/loadCommand";
+import { type ContainerRuntime, isGuest, RUNTIME_APPS } from "@shared/runsIn";
 import { Type } from "typebox";
 import { BROWSER_COMMAND } from "../browser/commandWords";
 import { SECRET_BRING_FLAGS, SECRETS_COMMAND } from "../secrets/commandWords";
@@ -538,33 +539,39 @@ export function sandboxedCrewSpec(spec: SessionSpec): SessionSpec {
 }
 
 // i18n-exempt: why a session did not open, said to the first mate
-const SANDBOX_AND_CONTAINER = `${SANDBOXED}, and that sandbox cannot start a command in a container. Start this task with another provider's model, or set its project to run in a working copy.`;
+const SANDBOX_AND_CONTAINER = `${SANDBOXED}, and that sandbox cannot start a command in a container or virtual machine. Start this task with another provider's model, or set its project to run in a working copy.`;
 
 // i18n-exempt: served to a crewmate's model in English
-const CONTAINED = "Your shell runs in this task's own container";
+const contained = (place: Place) => `Your shell runs in this task's own ${place}`;
+
+type Place = "container" | "virtual machine";
+// i18n-exempt: served to a crewmate's model in English
+const placeOf = (runtime: ContainerRuntime): Place =>
+  isGuest(runtime) ? "virtual machine" : "container";
 
 /**
- * Why a command may not run for a crewmate whose shell is in a container: one
- * that would start a program on the computer, or that is about a run or a job
- * there. A stop and a page's `--start` run inside, so they pass.
+ * Why a command may not run for a crewmate whose shell is in a container or a
+ * virtual machine: one that would start a program on the computer, or that is
+ * about a run or a job there. A stop and a page's `--start` run inside, so
+ * they pass.
  */
-function outsideContainer(words: readonly string[]): string | undefined {
+function outsideItsPlace(place: Place, words: readonly string[]): string | undefined {
   const [typed = "", verb] = words;
   const command = ownTaskCommand(typed);
   const flags = words.includes("--") ? words.slice(0, words.indexOf("--")) : words;
   if (flags.includes("--help")) return undefined;
   // i18n-exempt: served to a crewmate's model in English
   if (startsProgram(words))
-    return `${CONTAINED}, and Infinitary runs a program's script on the computer, so nothing started: do its parts in turn yourself.`;
+    return `${contained(place)}, and Infinitary runs a program's script on the computer, so nothing started: do its parts in turn yourself.`;
   // i18n-exempt: served to a crewmate's model in English
   if (command === LOAD_COMMAND)
-    return `${CONTAINED}, whose processors and memory were counted once when it started, so no command in it waits in line: run the program in your shell without ${LOAD_COMMAND}.`;
+    return `${contained(place)}, whose processors and memory were counted once when it started, so no command in it waits in line: run the program in your shell without ${LOAD_COMMAND}.`;
   // i18n-exempt: served to a crewmate's model in English
   if (command === STOPS_COMMAND && verb === "keep")
-    return `${CONTAINED}, which goes when the task closes with everything running in it, so no job can be kept past the close.`;
+    return `${contained(place)}, which goes when the task closes with everything running in it, so no job can be kept past the close.`;
   if (command === SECRETS_COMMAND && verb === "bring" && !bringRunsNothing(words.slice(2)))
     // i18n-exempt: served to a crewmate's model in English
-    return `${CONTAINED}, and a source's run would start on the computer, so ${SECRETS_COMMAND} bring takes only a --from whose source is {"file":"<absolute path>"} or {"page":"<ref>"} here, and nothing was asked.`;
+    return `${contained(place)}, and a source's run would start on the computer, so ${SECRETS_COMMAND} bring takes only a --from whose source is {"file":"<absolute path>"} or {"page":"<ref>"} here, and nothing was asked.`;
   return undefined;
 }
 
@@ -576,10 +583,10 @@ const SHARED_FILES =
 const FILES_INSIDE =
   "your working copy and task folders are in it too, at the paths your instructions name: your file tools work there, and an app command finds a file you name there and puts there what it writes. No other file of the computer, no program installed on it and none of its loopback ports are there. The skills your instructions list are on the computer: read them with your file tools, not your shell. A git repository you make inside your working copy is kept only as the commit it is at, so commit work in your own repository or copy it to a task folder.";
 
-/** How a crewmate's shell reads when its commands run in a container (`TaskEnvironments`). */
+/** How a crewmate's shell reads when its commands run in a container or a virtual machine (`TaskEnvironments`). */
 // i18n-exempt: served to a crewmate's model in English
-const containerWords = (runtime: string, files: string) =>
-  `${CONTAINED} (${runtime}, Linux), and ${files} Install what you need inside; it goes when the task closes, and may go when the computer restarts. The shell cannot reach Infinitary: run each line of the app's commands your instructions list through your ${APP_COMMAND_TOOL_NAME} tool, never your shell; it takes the same lines. A page you serve on the container's 127.0.0.1 opens in this task's browser at that address. Git reaches the project's code host with no sign-in inside. Nothing here waits in the line of heavy runs. A protected run with a secret starts inside too: name its program, folder and files by their paths there.`;
+const containerWords = (runtime: ContainerRuntime, files: string) =>
+  `${contained(placeOf(runtime))} (${RUNTIME_APPS[runtime]}, ${runtime === "tart-macos" ? "macOS" : "Linux"}), and ${files} Install what you need inside; it goes when the task closes, and may go when the computer restarts. The shell cannot reach Infinitary: run each line of the app's commands your instructions list through your ${APP_COMMAND_TOOL_NAME} tool, never your shell; it takes the same lines. A page you serve on the ${placeOf(runtime)}'s 127.0.0.1 opens in this task's browser at that address. Git reaches the project's code host with no sign-in inside. Nothing here waits in the line of heavy runs. A protected run with a secret starts inside too: name its program, folder and files by their paths there.`;
 
 /**
  * A crewmate's spec with its commands in a container: every command enters
@@ -589,12 +596,17 @@ const containerWords = (runtime: string, files: string) =>
  */
 export function containedCrewSpec(
   spec: SessionSpec,
-  environment: { enter: string; runtime: string; inside?: InsideFiles },
+  environment: { enter: string; runtime: ContainerRuntime; inside?: InsideFiles },
 ): SessionSpec {
   const { shell } = spec;
+  const place = placeOf(environment.runtime);
   const channel = shell?.env[AXI_ADDRESS_ENV] && shell.env[AXI_KEY_ENV] ? shell : undefined;
   const tool =
-    channel && crewCommandTool(channel, spec.cwd, { why: CONTAINED, refuses: outsideContainer });
+    channel &&
+    crewCommandTool(channel, spec.cwd, {
+      why: contained(place),
+      refuses: (words) => outsideItsPlace(place, words),
+    });
   const added = !tool ? [] : spec.scratch ? serveAnswerFiles([tool], spec.scratch) : [tool];
   return {
     ...spec,

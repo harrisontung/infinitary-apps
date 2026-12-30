@@ -1,21 +1,18 @@
+import { applyTaskBoardDelta } from "@shared/boardDelta";
 import { computerPresenceOf } from "@shared/devices";
 import type { FeedLine } from "@shared/feed";
 import { currentLanguage } from "@shared/i18n/current";
 import { wordedLine } from "@shared/i18n/said";
 import { wordedActivity, wordedCardEndings, wordedRunsOn } from "@shared/i18n/wordedActivity";
 import type { CorePushChannel } from "@shared/ipc";
+import { panelQuotaSnapshot } from "@shared/panelQuota";
+import { panelComputerResources } from "@shared/panelResources";
 import type { PanelFeedLine } from "@shared/personal/contracts";
-import { panelQuotaSnapshot, type QuotaSnapshotView } from "@shared/quota";
-import { type ComputerResourcesView, panelComputerResources } from "@shared/resources";
-import {
-  applyTaskBoardDelta,
-  type ProjectView,
-  type TaskBoard,
-  type TaskBoardDelta,
-  type TaskDetail,
-  type TaskView,
-} from "@shared/tasks";
+import type { QuotaSnapshotView } from "@shared/quota";
+import type { ComputerResourcesView } from "@shared/resources";
+import type { ProjectView, TaskBoard, TaskBoardDelta, TaskDetail, TaskView } from "@shared/tasks";
 import { presentBoard, presentProjects, presentTask } from "@shared/taskWaiting";
+import { windowSeen } from "../../ambient/windowSeen";
 import { useShellStore } from "../../app/store";
 import { type ReadApi, ReadExecutor } from "./executor";
 import { ReadRound } from "./oneTime";
@@ -58,6 +55,9 @@ const PUSHES: Record<Exclude<CorePushChannel, "inf:event">, ReadApi["onPush"]> =
   "inf:policy:worker": (_channel, listener) => window.infinitary.policy.onWorkerChange(listener),
   "inf:models:changed": (_channel, listener) =>
     window.infinitary.models.onChanged(() => listener({ ok: true })),
+  // The turn a window can interrupt: the store subscribes directly.
+  "inf:firstmate:turn": (_channel, listener) =>
+    window.infinitary.conversation.onTurn((turn) => listener({ turn })),
   "inf:cards": (_channel, listener) => window.infinitary.cards.onCards(listener),
   // One card's thread (cards-as-threads phase 1): no read names it - the
   // card layer subscribes directly, because a thread belongs to the card
@@ -316,6 +316,7 @@ export function firstmateReadApi(): ReadApi {
     onPush: (channel, listener) => PUSHES[channel](channel, listener),
     onResync,
     onRetryFailed,
+    seen: windowSeen,
   };
 }
 

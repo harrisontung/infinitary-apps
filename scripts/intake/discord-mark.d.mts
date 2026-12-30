@@ -16,3 +16,9 @@ export function readDiscordMark(body: string | null | undefined): DiscordMark | 
 export function isFromDiscord(issue: MarkedItem, login: string): boolean;
 export function trustedMark(issue: MarkedItem, login: string): DiscordMark | null;
 export function trustedCommentMark(comment: MarkedItem, login: string): DiscordMark | null;
+/** The account the crew files Discord posts under. */
+export const FILING_ACCOUNT: string;
+/** The person on Discord an issue is from, or null for anyone else's issue and for every pull request. */
+export function discordAuthor(item: MarkedItem & { pull_request?: unknown }): string | null;
+/** The person on Discord whose words a comment carries over; null with no `author`, the issue's `discordAuthor`. */
+export function relayedFor(comment: MarkedItem, author: string | null): string | null;

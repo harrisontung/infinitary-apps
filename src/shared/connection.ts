@@ -676,7 +676,7 @@ export const homeFrameSchema = z.union([
     payload: z.unknown(),
     /**
      * On an `inf:event` push whose event changes what Activity holds
-     * (`changesFeed`, `src/shared/feed.ts`), from a home with
+     * (`changesFeed`, `src/shared/feedRule.ts`), from a home with
      * `feed-push-stamp`; absent on every other push.
      */
     changesFeed: z.literal(true).optional(),

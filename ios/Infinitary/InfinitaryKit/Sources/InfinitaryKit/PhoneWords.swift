@@ -73,6 +73,24 @@ public enum PhoneWords {
         return counts[name] == nil ? String(format: "\u{200F}" + message, locale: locale, arguments: fills) : "\u{200F}" + line
     }
 
+    /// What each message fills, its count included, in the order its Apple format numbers them: the Mac's `MESSAGE_FILLS`.
+    static let fills = messageTable.fills
+
+    /// The fill whose count picks each plural message's form.
+    static let counts = messageTable.counts
+
+    /// `messageFills` read once, by bytes: splitting it by characters takes many times as long.
+    private static let messageTable: (fills: [String: [String]], counts: [String: String]) = {
+        var fills: [String: [String]] = [:]
+        var counts: [String: String] = [:]
+        for line in messageFills.utf8.split(separator: UInt8(ascii: "\n")) {
+            let columns = line.split(separator: UInt8(ascii: "\t"), omittingEmptySubsequences: false).map { String(Substring($0)) }
+            fills[columns[0]] = columns[1].utf8.split(separator: UInt8(ascii: ",")).map { String(Substring($0)) }
+            if !columns[2].isEmpty { counts[columns[0]] = columns[2] }
+        }
+        return (fills, counts)
+    }()
+
     /// The parts of a row the phone joins in one text, such as a project's name and where its task runs, as pieces that
     /// each keep a style of their own and joined are the row.
     ///
@@ -159,6 +177,9 @@ public enum PhoneWords {
             guard let note = numbered(said, 0, locale: locale) else { return nil }
             return word(PhoneSaid(m: "feedNoted", a: ["text": .words(note)]), locale: locale)
         }
+        // A list or a tally can stand as the whole fact, such as the Automatic wait naming each computer's reasons.
+        if said.m == PhoneContract.saidList { return list(said, locale: locale) }
+        if said.m == PhoneContract.saidTally { return tally(said, locale: locale) }
         guard let blanks = fills[said.m] else { return nil }
         let count = counts[said.m]
         var filled: [CVarArg] = []
@@ -188,15 +209,17 @@ public enum PhoneWords {
         return format(said.m, filled, locale: locale)
     }
 
-    /// A list fill in the phone's language, as the Mac's `saidList` shapes it and `formatList` words it: the listed
-    /// messages under "0", "1" and on, each with no blanks of its own, or nil when any is not one this catalog words.
+    /// A list in the phone's language, as the Mac's `saidList` shapes it and `formatList` words it: the listed messages
+    /// under "0", "1" and on, each one's own fills under its number and a dot, or nil when the list is empty or any
+    /// message is not one this catalog words.
     private static func list(_ part: PhoneSaid, locale: Locale) -> String? {
         let given = part.a ?? [:]
         var items: [String] = []
-        for at in 0..<given.count {
-            guard case .words(let name)? = given[String(at)], let item = word(PhoneSaid(m: name, a: nil), locale: locale)
-            else { return nil }
+        var at = 0
+        while given[String(at)] != nil {
+            guard let item = numbered(part, at, locale: locale) else { return nil }
             items.append(item)
+            at += 1
         }
         return items.isEmpty ? nil : PhoneFormats.list(items, locale: locale)
     }

@@ -58,13 +58,14 @@ import kotlinx.serialization.json.JsonElement
 /**
  * Where a card's links lead, given once by the workspace that holds Home: a task key opens its record, and an asked line
  * that names a card opens that card on Home, as the iPhone's `onTask` and `openCard` do. Without a workspace, such as in a
- * part drawn alone, the key and line read as plain words.
+ * part drawn alone, the key and line read as plain words and a task's browser has no screen to open on.
  */
 internal class CardOpeners(
     val task: (String) -> Unit,
     val card: (String) -> Unit,
     /** Words a past card's part hands the message box, as From the link's Use in my reply, which a past card has no reply for. */
     val quote: ((String) -> Unit)? = null,
+    val browser: (PhoneBrowserOpening) -> Unit = {},
 )
 
 internal val LocalCardOpeners = compositionLocalOf<CardOpeners?> { null }
@@ -248,14 +249,14 @@ internal fun QuestionBubble(text: String, open: Boolean, onToggle: () -> Unit, t
 
 /**
  * A crewmate's browser on its card, as the iPhone's `PhoneBrowserStrip` (INF-1524 piece 4): Browser, the page's site and
- * who is driving, read from its task's record. The browser itself stays on the computer, so its button says where to open
- * it. The strip reads the record again as the task's activity or record moves (`PhoneRecord.browserLineRead`, INF-4578),
- * so a take and a return land on it, and each time the computer comes in reach (INF-14068).
+ * who is driving, read from its task's record. Its button shows the page over the app (`PhoneBrowserScreen`). The strip
+ * reads the record again as the task's activity or record moves (`PhoneRecord.browserLineRead`, INF-4578), so a take and a
+ * return land on it, and each time the computer comes in reach (INF-14068).
  */
 @Composable
 internal fun CardBrowserStrip(session: PhoneSession, card: PhoneCard, attachment: JsonElement) {
     val palette = LocalPalette.current
-    val computer = session.mac.collectAsState().value.name
+    val openers = LocalCardOpeners.current
     val taskId = attachment["taskId"].text
     val read by session.taskBoard.collectPart(taskId) { board -> PhoneRecord.browserLineRead(board?.tasks?.firstOrNull { it.id == taskId }) }
     var line by remember(attachment) { mutableStateOf<PhoneRecord.BrowserLine?>(null) }
@@ -291,9 +292,9 @@ internal fun CardBrowserStrip(session: PhoneSession, card: PhoneCard, attachment
                 style = PhoneFonts.caption, color = palette.secondary, maxLines = 3, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.testTag("card-browser-line"),
             )
-            if (!attachment["handoff"].flag) {
+            if (!attachment["handoff"].flag && taskId != null) {
                 PhoneButton(attachment["label"].text ?: PhoneMessages.`phoneCardOpenBrowser`(), tag = "card-browser") {
-                    session.say(PhoneMessages.`phoneCardsDoThisOn`(computer = computer), card.id)
+                    openers?.browser?.invoke(PhoneBrowserOpening.of(taskId, card))
                 }
             }
         },

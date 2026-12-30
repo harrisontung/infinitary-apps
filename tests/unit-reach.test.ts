@@ -19,6 +19,7 @@ import { unitFiles } from "../scripts/unit-files.ts";
 import { directUnitReach, TWO_HOP_IMPORTER_CAP } from "../scripts/unit-reach.ts";
 import { PNPM_LOCKFILE } from "../scripts/unit-reach-links.ts";
 import { selectLinuxReach } from "../scripts/unit-repeats.ts";
+import lateReach from "./fixtures/late-unit-reach.json";
 
 // INF-2394 measure 3: exercise the actual consumers that motivated local
 // direct reach, without a synthetic graph or a transitive dependency sweep.
@@ -375,6 +376,23 @@ describe("local direct unit reach", () => {
       expect(directUnitReach(["src/shared/voice.ts"], broke, root)).toEqual([]);
       // An edited reader keeps its own three rounds.
       expect(directUnitReach([owner, ...broke], broke, root)).toEqual([]);
+    },
+  );
+
+  // INF-22089 moved the backoff these tests import out of inboxStore.ts with no test lost: an
+  // edit to the store, or to an owner only it imports, still selects them.
+  it.each(["inboxStore.ts", "laneRefusals.ts"])(
+    "selects the tests that read a lane's rows after a failed turn when %s changes",
+    (file) => {
+      const readers = [
+        "src/core/orchestrator/crewTurns.ownTurnRetry.test.ts",
+        "src/core/orchestrator/crewTurns.startShortage.test.ts",
+        "src/core/orchestrator/firstmateAgent.commandWaits.test.ts",
+      ];
+      expect(directUnitReach([`src/core/storage/${file}`], readers, root, "", noReads)).toEqual(
+        readers,
+      );
+      expect(directUnitReach(["src/shared/voice.ts"], readers, root, "", noReads)).toEqual([]);
     },
   );
 
@@ -1436,6 +1454,44 @@ describe("local direct unit reach", () => {
     ].flatMap(({ changed, readers }) => changed.map((path) => ({ path, readers }))),
   )("selects the Dec 14 audit readers for $path", ({ path, readers }) => {
     expect(directUnitReach([path], readers, root)).toEqual(readers.toSorted());
+  });
+
+  // INF-21240: isolate only the named path from each change the audit blamed.
+  it.each(lateReach.unit)(
+    "selects the Dec 28 audit readers for $fault when $path changes",
+    ({ path, readers }) => {
+      expect(
+        directUnitReach([path], [...readers, "tests/phone-order.test.ts"], root, "", noReads),
+      ).toEqual(readers);
+    },
+  );
+
+  it("routes each of the Dec 28 audit's text-bundled tests to Windows from its own inputs", () => {
+    // INF-17473 and INF-14317: the Electron entries are strings, not module imports.
+    const readers = [...new Set(lateReach.windows.map((entry) => entry.reader))];
+    for (const { path, reader } of lateReach.windows) {
+      expect(directUnitReach([path], readers, root, "", noReads)).toEqual([reader]);
+      expect(selectLinuxReach([path], root).windows).toContain(reader);
+    }
+  });
+
+  it("selects whole catalog quotations but not longer strings around them (INF-20760)", () => {
+    // In 557a207f939 the event label includes " in Discord" in the test, but the field is quoted as-is.
+    const { path, header, event, field } = lateReach.catalog;
+    const reader = "src/renderer/src/settings/automationParts.test.ts";
+    for (const eventPatch of ["", event]) {
+      for (const fieldPatch of ["", field]) {
+        for (const reversed of [false, true]) {
+          const hunks = eventPatch + fieldPatch;
+          const patch =
+            header +
+            (reversed ? hunks.replace(/^[+-]/gm, (sign) => (sign === "+" ? "-" : "+")) : hunks);
+          expect(directUnitReach([path], [reader], root, "", noReads, patch)).toEqual(
+            fieldPatch ? [reader] : [],
+          );
+        }
+      }
+    }
   });
 
   // The app-builder-lib dependency hunk from 31641ea79d (INF-12522) changed asar's API.

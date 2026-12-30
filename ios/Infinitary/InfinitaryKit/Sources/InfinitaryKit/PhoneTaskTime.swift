@@ -111,18 +111,30 @@ public struct PhoneTaskTime: Equatable, Sendable {
     }
 
     /// A length of time in whole minutes, rounded down: `0m`, `under 1m`, `35m`, `3h 12m`, `2d 4h` (`timeWords`).
-    public static func length(_ ms: Double, locale: Locale = PhoneFormats.locale) -> String {
-        if ms <= 0 { return PhoneMessages.taskTimeMinutes(minutes: PhoneFormats.whole(0, locale: locale)) }
-        let minutes = Int((ms / 60_000).rounded(.down))
-        if minutes < 1 { return PhoneMessages.taskTimeUnderMinute() }
-        if minutes < 60 { return PhoneMessages.taskTimeMinutes(minutes: PhoneFormats.whole(minutes, locale: locale)) }
-        let hours = minutes / 60
-        if hours < 24 {
-            return PhoneMessages.taskTimeHoursMinutes(hours: PhoneFormats.whole(hours, locale: locale),
-                                                      minutes: PhoneFormats.whole(minutes % 60, locale: locale))
+    public static func length(_ ms: Double, locale: Locale = PhoneFormats.locale) -> String { length(ms, locale: locale, words: .phone) }
+
+    /// The four messages a length is worded in, the phone's own or a test's in another language.
+    struct LengthWords {
+        let underMinute: () -> String
+        let minutes: (_ minutes: String) -> String
+        let hoursMinutes: (_ hours: String, _ minutes: String) -> String
+        let daysHours: (_ days: String, _ hours: String) -> String
+
+        static var phone: LengthWords {
+            LengthWords(underMinute: { PhoneMessages.taskTimeUnderMinute() }, minutes: { PhoneMessages.taskTimeMinutes(minutes: $0) },
+                        hoursMinutes: { PhoneMessages.taskTimeHoursMinutes(hours: $0, minutes: $1) },
+                        daysHours: { PhoneMessages.taskTimeDaysHours(days: $0, hours: $1) })
         }
-        return PhoneMessages.taskTimeDaysHours(days: PhoneFormats.whole(hours / 24, locale: locale),
-                                               hours: PhoneFormats.whole(hours % 24, locale: locale))
+    }
+
+    static func length(_ ms: Double, locale: Locale, words: LengthWords) -> String {
+        func whole(_ number: Int) -> String { PhoneFormats.whole(number, locale: locale) }
+        if ms <= 0 { return words.minutes(whole(0)) }
+        let minutes = Int((ms / 60_000).rounded(.down))
+        if minutes < 1 { return words.underMinute() }
+        if minutes < 60 { return words.minutes(whole(minutes)) }
+        let hours = minutes / 60
+        return hours < 24 ? words.hoursMinutes(whole(hours), whole(minutes % 60)) : words.daysHours(whole(hours / 24), whole(hours % 24))
     }
 
     private static let day = 24.0 * 60 * 60 * 1000

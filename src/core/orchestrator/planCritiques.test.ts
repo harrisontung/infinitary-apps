@@ -12,6 +12,8 @@
  * once the critique is in.
  */
 
+import { randomBytes } from "node:crypto";
+import type { BrowserPushSubscription } from "@shared/browserPush";
 import { onStage } from "@shared/cards";
 import * as m from "@shared/i18n/messages.generated";
 import {
@@ -20,8 +22,8 @@ import {
   type PlanCritiqueVerdict,
 } from "@shared/planCritique";
 import { asksTheSame } from "@shared/quietRevision";
-import { workPostureLabel } from "@shared/workPosture";
-import { describe, expect, it, vi } from "vitest";
+import { workPostureLabel } from "@shared/workPostureWords";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   askedOn,
   endTurn,
@@ -34,8 +36,12 @@ import {
   tick,
 } from "../../../tests/helpers/crewHarness";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { BrowserPushes } from "../browsers/browserPushes";
+import { newVapidKeys } from "../browsers/webPush";
+import { startHomeNotifier } from "../homeNotifier";
 import { initOverflowDir } from "../overflow";
 import { lintCardShape } from "../pi/cardLint";
+import type { RouteResult } from "../routing/router";
 import type { TaskRecord } from "../storage/taskRecords";
 import { graphFor, type LiveFacts, viewOf } from "../tasks/taskView";
 import { seedProject } from "../workspace/seedProject";
@@ -298,6 +304,139 @@ describe("Critique on a ready plan card", () => {
     await vi.waitFor(() => expect(heard()).toHaveLength(before + 1));
     expect(heard().at(-1)).toContain('"The meter loses its first reading" (high priority,');
     expect(heard().at(-1)).toContain("only what it filed needs you");
+  });
+
+  // INF-20630's review: a return that asks what the card asked read as read through the sighting from before the
+  // press, so no phone or browser heard of it, or a phone's notice was withdrawn as it landed. docs/delivery-rigor.md,
+  // "Critiquing a plan", has it come back "unread, as an arrival with the phones' notice".
+  describe("comes back unread though nothing on it changed, and tells a paired phone and a paired browser", () => {
+    const RELAY = "https://relay.test/v1/push";
+    const SERVICE: BrowserPushSubscription = {
+      endpoint: "https://fcm.googleapis.com/fcm/send/harbour",
+      // A browser's public key, as one hands it (RFC 8291, appendix A).
+      p256dh:
+        "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+      auth: "BTBZMqHH6r4Tts7J_aSIgg",
+    };
+    afterEach(() => vi.unstubAllGlobals());
+
+    /** The plan card, read and sent to its critique, with one phone and one browser paired and someone at a computer. */
+    async function awayOnceRead(beforePress?: (h: Awaited<ReturnType<typeof planned>>) => unknown) {
+      const posts: string[] = [];
+      vi.stubGlobal("fetch", async (url: string) => {
+        posts.push(
+          url === RELAY
+            ? "phone"
+            : url === SERVICE.endpoint
+              ? "browser"
+              : (url.split("/").at(-1) ?? url),
+        );
+        return new Response(null, { status: 204 });
+      });
+      const h = await planned();
+      const phone = {
+        token: "5f3c8e1a9b2d4c6e8f0a1b3c5d7e9f1a2b4c6d8e0f1a3b5c7d9e1f2a4b6c8d0e",
+        environment: "production" as const,
+        grant: `1797811200.${"A".repeat(43)}`,
+        key: randomBytes(32).toString("base64url"),
+        withdrawals: true as const,
+      };
+      const keys = newVapidKeys();
+      const { notifier, someoneHere } = startHomeNotifier({
+        host: { notifications: { supported: () => false, focused: () => false, show: () => {} } },
+        settings: { getNotificationsEnabled: () => true },
+        devices: {
+          pushTargets: () => [{ deviceId: "phone-1", registration: phone }],
+          forgetPush: () => {},
+          letterBoxes: () => [],
+          noteLetterRead: () => {},
+          takeLetter: () => "ignored",
+        },
+        relayUrl: RELAY,
+        browsers: new BrowserPushes({
+          records: {
+            targets: () => [{ browserId: "browser-1", subscription: SERVICE }],
+            subscriptionOf: () => SERVICE,
+            vapidKeys: () => keys,
+            forget: () => {},
+          },
+          allowed: () => true,
+          onProblem: () => {},
+        }),
+        tasks: h.tasks,
+        repos: h.repos,
+        cardStore: h.cardStore,
+        stack: () => h.supervisor.cards.ended.stack(),
+        board: () => undefined,
+        homeName: () => "Mac mini",
+      });
+      /** Lets the core settle and hands on each cards broadcast it made. */
+      const settled = async () => {
+        await tick();
+        for (const cards of h.cardBroadcasts.splice(0)) notifier.observe(cards);
+      };
+      const see = () => {
+        const card = h.shown();
+        if (!card?.lifecycleId || !card.currentUpdateId) throw new Error("no released plan card");
+        h.supervisor.cards.seenUpdate(card.id, card.lifecycleId, card.currentUpdateId);
+      };
+      someoneHere.own(true);
+      await settled();
+      see();
+      await settled();
+      await beforePress?.(h);
+      h.press();
+      await briefed(h.critic);
+      await settled();
+      expect(stacked(h.shown())).toBe(false);
+      const back = async () => {
+        await h.verdict({ verdict: "clear", findings: [], blocked_reason: "" });
+        await endTurn(h.planner, h.taskId, "The critique found nothing.");
+        await settled();
+        expect(stacked(h.shown())).toBe(true);
+        expect(h.shown()?.currentUpdateSeen).toBe(false);
+      };
+      return { posts, back, see, settled, leave: () => someoneHere.own(false) };
+    }
+
+    it("at once when nobody is at a computer, and the phone keeps its notice until the card is seen", async () => {
+      const { posts, back, see, settled, leave } = await awayOnceRead();
+      leave();
+      expect(posts).toEqual([]);
+      await back();
+      await settled();
+      expect(posts.sort()).toEqual(["browser", "phone"]);
+      see();
+      await settled();
+      expect(posts).toEqual(["browser", "phone", "withdraw"]);
+    });
+
+    it("as the last person leaves without seeing it", async () => {
+      const { posts, back, leave } = await awayOnceRead();
+      await back();
+      expect(posts).toEqual([]);
+      leave();
+      expect(posts.sort()).toEqual(["browser", "phone"]);
+    });
+
+    it("when the press came while the planner's newer version, asking the same, still waited", async () => {
+      const { posts, back, leave } = await awayOnceRead(async (h) => {
+        await h.specs[0]?.onCard?.({ ...PLAN, width: "wide" } as never);
+        // The planner's turn has not ended, so the stage still shows the version that was read.
+        expect(h.shown()).toMatchObject({ width: "regular", currentUpdateSeen: true });
+      });
+      leave();
+      await back();
+      expect(posts.sort()).toEqual(["browser", "phone"]);
+    });
+
+    it("never once someone saw it back, though they leave right after", async () => {
+      const { posts, back, see, leave } = await awayOnceRead();
+      await back();
+      see();
+      leave();
+      expect(posts).toEqual([]);
+    });
   });
 
   it("comes back at the planner's close-out after a clear verdict too", async () => {
@@ -831,6 +970,21 @@ describe("Critique on a ready plan card", () => {
     expect(h.shown()?.body).toContain(m.cardPlanCritiqueNoModel());
     expect(h.shown()?.actions.filter((action) => action.critique)).toHaveLength(1);
     expect(stacked(h.shown())).toBe(true);
+  });
+
+  // The captain: while none of a person's placed models is available, no model Not in use reads the plan.
+  it("says no model can take the critique, over the runtime's own, while the person's levels hold none", async () => {
+    const routeResult: RouteResult = { ...UNROUTED.routeResult };
+    const h = await planned(PLAN, { routeResult, accountlessServes: () => true });
+    routeResult.levelsWait = true;
+    h.press();
+    await tick();
+    expect(h.critiques()).toEqual([]);
+    expect(h.tasks.get(h.taskId)?.delivery?.planCritique?.run).toMatchObject({
+      state: "not-run",
+      notRun: "no-model",
+    });
+    expect(h.shown()?.body).toContain(m.cardPlanCritiqueNoModel());
   });
 
   it("names the model the critique ran on when routing chose none", async () => {

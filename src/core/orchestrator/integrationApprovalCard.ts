@@ -101,6 +101,7 @@ export function integrationApprovalCard(
             accountLine(ask),
             `<p>${text(ask.description ?? "")}</p>`,
             `<h3>Why, in ${words}</h3><blockquote>${text(ask.reason ?? "")}</blockquote>`,
+            warningLine(ask),
             ask.once ? askFirstParagraph() : alwaysParagraph(ask),
             writeAskStrip(ask),
           ].join("")) +
@@ -173,6 +174,13 @@ function accountLine(ask: IntegrationAsk): string {
     : "";
 }
 
+/** What the click brings that the request does not show (`IntegrationAsk.warns`), on a card with no rows of facts. */
+export function warningLine(ask: IntegrationAsk): string {
+  return ask.warns
+    ? `<p class="inf-ask-why" data-inf-ask-warns>${escapeCardText(INTEGRATION_ASK_WORDS.linksLine)}</p>`
+    : "";
+}
+
 /**
  * The fold under a card's rows counting the asks on the cards waiting their
  * turn behind it, which come up once the captain answers it
@@ -226,6 +234,9 @@ function scopedAskBody(ask: IntegrationAsk, scope: SavedScope): string {
     ask.description ? `<p>${text(ask.description)}</p>` : "",
     writeAskStrip(ask),
     "</details></dd>",
+    ask.warns
+      ? `<dt>${text(words.links)}</dt><dd data-inf-ask-warns>${text(words.linksLine)}</dd>`
+      : "",
     ask.reason ? `<dt>${text(words.reason)}</dt><dd>${text(ask.reason)}</dd>` : "",
     "</dl>",
     '<dl class="inf-asks-buttons" data-inf-ask-reach>',
@@ -416,6 +427,7 @@ function integrationApprovalsCard(
       "</div>",
       inputLines(ask.input, askKey(ask)),
       ask.reason ? `<p class="inf-ask-why">${text(ask.reason)}</p>` : "",
+      warningLine(ask),
       "</li>",
     ].join(""),
   );

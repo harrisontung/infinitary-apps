@@ -1498,3 +1498,113 @@ describe("a place's own question on its confirmation card", () => {
     );
   });
 });
+
+// INF-18091: a connection replaced while its ask waited left the card up, and
+// the captain's press sent nothing. The ask is withdrawn as the connection
+// goes, never moved to the one that replaced it (INF-947).
+describe("an ask kept for a connection removed or replaced since", () => {
+  const notesAsk = (id: string, connection: string, by?: "firstmate"): IntegrationAsk => ({
+    id,
+    kind: "integration",
+    ...(by ? { by } : {}),
+    integration: "mcp-notes",
+    connection,
+    place: "Notes",
+    action: "add_note",
+    label: "Add a note",
+    description: "Adds a note to the end of the list.",
+    effect: "changes",
+    reason: "Remember the nightly counts.",
+    signature: "add_note:changes",
+    input: JSON.stringify({ text: "Count the night's sign-ups" }),
+    at: 1,
+  });
+
+  function replacedSetup() {
+    const crewmate = fakeCrewmate();
+    const standing = new Set(["c-old", "c-other"]);
+    const send = vi.fn();
+    const h = setup(crewmate, {
+      sendTakenIntegrationAsk: send,
+      integrations: {
+        forTask: () => ({}) as never,
+        standing: { refs: () => standing },
+      },
+    });
+    h.supervisor.setFirstmateHooks({
+      notifyOp: (wake, origin, ref) => {
+        h.inbox.enqueueWake(FIRSTMATE_RECIPIENT, wake, origin, ref);
+      },
+      retryConverse: vi.fn(),
+    });
+    const heard = (from: number) =>
+      [
+        ...crewmate.promptCalls.slice(from),
+        ...crewmate.steer.mock.calls.map(([text]) => String(text)),
+      ].join("\n");
+    return { h, crewmate, standing, send, heard };
+  }
+
+  it("takes its card down before a press, keeps the other connection's ask, and tells the crewmate once", async () => {
+    const { h, crewmate, standing, send, heard } = replacedSetup();
+    const { taskId } = await h.supervisor.intake.commission({
+      title: "Count the nightly sign-ups",
+      intent: intentOf("count the nightly sign-ups"),
+    });
+    await tick();
+    const old = notesAsk("ia-old", "c-old");
+    const other = { ...notesAsk("ia-other", "c-other"), integration: "mcp-other" };
+    for (const kept of [old, other]) {
+      h.tasks.delivery.keepWriteAsk(taskId, kept);
+      h.supervisor.integrationAsks.askIntegration(taskId, kept);
+    }
+    await endTurn(crewmate, taskId, "The notes wait on the captain.");
+    const prompts = crewmate.promptCalls.length;
+    expect(h.supervisor.cards.get("integration-ask-ia-old")).toBeDefined();
+
+    // The key pasted for Notes replaced its connection under the same id.
+    standing.delete("c-old");
+    standing.add("c-new");
+    h.supervisor.integrationAsks.withdrawReplaced();
+    h.supervisor.integrationAsks.withdrawReplaced();
+    await tick();
+
+    expect(h.supervisor.cards.get("integration-ask-ia-old")).toBeUndefined();
+    expect(h.supervisor.cards.get("integration-ask-ia-other")).toBeDefined();
+    const asks = h.tasks.get(taskId)?.delivery?.writeAsks ?? [];
+    expect(asks.find((kept) => kept.id === "ia-old")?.outcome).toEqual({
+      kind: "refused",
+      why: "Notes was removed or replaced since it was asked; ask again",
+    });
+    expect(asks.find((kept) => kept.id === "ia-other")?.sentAt).toBeUndefined();
+    const told = heard(prompts);
+    expect(told).toContain(
+      "the app took ask ia-old (add_note) off the captain's card before anyone chose",
+    );
+    expect(told.split("ask ia-old").length - 1).toBe(1);
+    expect(told).not.toContain("ia-other");
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("takes the first mate's card down and wakes the first mate once", async () => {
+    const { h, standing } = replacedSetup();
+    const cardId = h.supervisor.integrationAsks.askIntegrationForFirstmate(
+      notesAsk("ia-fm", "c-old", "firstmate"),
+    );
+    expect(h.supervisor.cards.get(cardId)).toBeDefined();
+
+    standing.delete("c-old");
+    h.supervisor.integrationAsks.withdrawReplaced();
+    h.supervisor.integrationAsks.withdrawReplaced();
+    await tick();
+
+    expect(h.supervisor.cards.get(cardId)).toBeUndefined();
+    const wakes = h.inbox
+      .allFor(FIRSTMATE_RECIPIENT)
+      .map((row) => renderWake(row))
+      .filter((text) => text.includes("ia-fm"));
+    expect(wakes).toHaveLength(1);
+    expect(wakes[0]).toContain("off the captain's card before anyone chose, and sent nothing");
+    expect(wakes[0]).toContain("To ask again, call the integration again with a reason.");
+  });
+});

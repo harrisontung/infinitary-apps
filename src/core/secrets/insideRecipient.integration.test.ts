@@ -29,12 +29,12 @@ const VALUE = "invented-inside-value";
 
 type Ran = { command: readonly string[]; values: Record<string, string> };
 
-function world() {
+function world(named: Pick<RunEnvironment, "name" | "guest"> = { name: "Docker" }) {
   const cwd = realpathSync(scratchDir("secrets-inside-work-"));
   const runDir = join(scratchDir("secrets-inside-run-"), "run");
   const ran: Ran[] = [];
   const environment: RunEnvironment = {
-    name: "Docker",
+    ...named,
     async exec(command, given: ExecValues = {}) {
       const values = typeof given === "function" ? given() : given;
       if ("REFUSED" in values)
@@ -113,6 +113,14 @@ describe.skipIf(process.platform === "win32")("a protected run inside a task's e
       expect(readdirSync("/tmp")).not.toContain(folder.split("/").at(-1));
     },
   );
+
+  // INF-18978: the card reads whether that place is a virtual machine from these facts.
+  it("says that its place is a virtual machine", BUDGET, async () => {
+    const place = { name: "Tart (Linux)", guest: true } as const;
+    const w = world(place);
+    w.file("send.sh", SCRIPT, 0o755);
+    expect((await bound(w.prepare(["./send.sh"]))).facts.environment).toEqual(place);
+  });
 
   it("runs what was approved when the script changed while its card waited", BUDGET, async () => {
     const w = world();

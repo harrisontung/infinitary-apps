@@ -1,5 +1,6 @@
 import * as m from "@shared/i18n/messages.generated";
-import type { UsageWrapped, UsageWrappedQuery } from "@shared/usageWrapped";
+import type { UsageWrappedQuery } from "@shared/usageReadArgs";
+import type { UsageWrapped } from "@shared/usageWrapped";
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { fakeBridge } from "./bridge";

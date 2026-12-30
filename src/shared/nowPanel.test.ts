@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { type Card, MERGE_HELD_MARK } from "./cards";
+import { MERGE_HELD_MARK } from "./cardStanding";
+import type { Card } from "./cards";
 import { nowGroupOf, nowGroupsOf, taskStatusWord } from "./nowPanel";
 import type { RequiredActionStatus } from "./requiredActions";
 import { taskStatusOf } from "./taskPresentation";

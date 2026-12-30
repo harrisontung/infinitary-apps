@@ -513,6 +513,8 @@ export async function world(
     runsHere?: boolean;
     /** Where the computer's task browsers report on the home. */
     browsers?: Parameters<typeof startPlacedHome>[0]["browsers"];
+    /** The devices list does not have the computer on this Mac. */
+    unlisted?: boolean;
     /** The home's files command, over a scratch home folder (docs/files.md). */
     files?: Parameters<typeof startPlacedHome>[0]["files"];
     /** The program process the home's crew runs programs in (docs/programs.md). */
@@ -573,7 +575,7 @@ export async function world(
       onProblem: () => {},
       interfaces: () => ({}),
       ownUid: 501,
-      ...(options.ubuntu ? { joinsFromAnotherMac: true } : {}),
+      ...(options.ubuntu || options.unlisted ? { joinsFromAnotherMac: true } : {}),
     });
     return pairing;
   };

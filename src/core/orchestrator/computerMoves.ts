@@ -482,6 +482,10 @@ export class ComputerMoves {
     return this.eligibility.moveBlocker(record, replacing)?.();
   }
 
+  private prepareReturnedFiles<T>(taskId: string, restore: () => Promise<T>): Promise<T> {
+    return this.options.prepareReturnedFiles?.(taskId, restore) ?? restore();
+  }
+
   private localMoveFolders(taskId: string): MovedFolders {
     const paths = this.options.paths;
     return {
@@ -676,6 +680,9 @@ export class ComputerMoves {
       );
       return false;
     }
+    // A quit ends the question to a container app here, which then reads as missing: the move waits
+    // for the next launch, which gives its stay back.
+    if (this.host.disposed()) return false;
     if (stands === "unread") {
       this.waitsForAnswer(
         taskId,
@@ -740,7 +747,8 @@ export class ComputerMoves {
           const home = await machines?.homeCopy?.(taskId);
           if (!home) throw new SaidError(saidPart("crewmateMoveHoldsNone"));
           if (home.head !== away.head) throw new SaidError(saidPart("crewmateMoveCommitChanged"));
-          if (move.to !== RUNS_ON_THIS_MAC)
+          if (move.to !== RUNS_ON_THIS_MAC) {
+            await this.prepareReturnedFiles(taskId, async () => {});
             await packHomeCopy(
               home.repoDir,
               home.head,
@@ -748,6 +756,7 @@ export class ComputerMoves {
               this.localMoveFolders(taskId),
               pack,
             );
+          }
           out = { head: home.head, branch: home.branch, repoDir: home.repoDir };
         } else if (move.from === RUNS_ON_THIS_MAC) {
           const cwd = record.worktreeDir || "";
@@ -803,10 +812,11 @@ export class ComputerMoves {
           { moving: out.branch },
         );
         // Its folders here are already the ones a move off a computer out of reach carries.
-        if (!away) {
+        await this.prepareReturnedFiles(taskId, async () => {
+          if (away) return;
           const arrived = await unpackWork(workspace.cwd, pack, this.localMoveFolders(taskId));
           if (arrived.created) this.options.gitCreated?.carryCreated(taskId, arrived.created);
-        }
+        });
         cwd = workspace.cwd;
         branch = workspace.branch;
       } else {
@@ -917,7 +927,7 @@ export class ComputerMoves {
       this.options.tasks.get(taskId)?.backlogSince == null &&
       this.host.runtime(taskId)?.turn.stage !== "stopped" &&
       !this.host.laneHeld(taskId) &&
-      this.options.inbox.stuck(taskId) === undefined
+      this.options.inbox.holds.stuck(taskId) === undefined
     );
   }
 

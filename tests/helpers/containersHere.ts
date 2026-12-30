@@ -27,6 +27,20 @@ exec "$@"
 
 export const RUNTIME_HERE = "docker" as const;
 
+const execs = new Set<Promise<unknown>>();
+
+/**
+ * Lets these go, takes the git route back, and waits for every exec started
+ * here to end: each removes its own temporary folder only then, which this
+ * process has to live to see.
+ */
+export async function closeHere(opened: TaskEnvironments[]): Promise<void> {
+  const gone = opened.splice(0).map((one) => one.dispose());
+  configureGitRoute(undefined);
+  await Promise.all(gone);
+  while (execs.size > 0) await Promise.all(execs);
+}
+
 /**
  * Task environments under `root` over the real container driver, whose
  * runtime is kept in memory and whose exec face runs each command on this
@@ -51,12 +65,24 @@ export function containersHere(root: string, provider: string | null = null) {
       },
     };
   };
-  const hostOf = (stateDir: string, owner: string) => () =>
-    new DriverHost({
+  const hostOf = (stateDir: string, owner: string) => () => {
+    const host = new DriverHost({
       driver: { command: "/bin/sh", args: [exec, RUNTIME_HERE, join(stateDir, RUNTIME_HERE)] },
       owner,
       connect,
     });
+    const start = host.exec.bind(host);
+    host.exec = (...asked) => {
+      const started = start(...asked);
+      const over: Promise<unknown> = started
+        .then(({ ended }) => ended)
+        .catch(() => {})
+        .finally(() => execs.delete(over));
+      execs.add(over);
+      return started;
+    };
+    return host;
+  };
   const stateDir = join(root, "state");
   const options: TaskEnvironmentsOptions = {
     stateDir,
@@ -92,7 +118,7 @@ export function gitRouteHere(port: number, key: string): void {
 
 /**
  * `taskId`'s environment under `root`, open over `containersHere`. The caller
- * disposes the answer and takes the git route back.
+ * ends it with `closeHere`.
  */
 export async function openEnvironmentHere(
   root: string,

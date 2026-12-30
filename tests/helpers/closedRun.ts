@@ -107,6 +107,7 @@ export const CLOSED_STAND_INS: { [K in keyof StandIns]-?: Closed } = {
   },
   startersUrl: setting("STARTERS_URL", at("/infinitary-starters.json")),
   listingsUrl: setting("LISTINGS_URL", at("/listings/index.json")),
+  addCounterUrl: setting("ADD_COUNTER_URL", at("/v1/adds")),
   piCatalogUrl: setting("PI_CATALOG_URL", at("/pi-dev")),
   pushRelayUrl: setting("PUSH_RELAY_URL", at("/v1/push")),
   browserPushService: setting("BROWSER_PUSH_SERVICE", CLOSED_ORIGIN),

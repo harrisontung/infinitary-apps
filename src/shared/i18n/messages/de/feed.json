@@ -234,6 +234,8 @@
   "feedPersonalized": "Erster Offizier · personalisiert: {text}",
   "feedProblem": "Problem: {problem}",
   "feedProblemClientStartShortage": "auf dem Computer war kein Platz, um das Programm des Crewmitglieds zu starten – versuche es gleich erneut",
+  "feedProblemCrewConversationStopped": "die Unterhaltung wurde zu lang für das Modell, deshalb hat es angehalten – eine Nachricht oder Anstoßen beginnt eine neue",
+  "feedProblemCrewWindowTooSmall": "das Kontextfenster des Modells ist zu klein für die Anweisungen des Crewmitglieds – es braucht ein Modell mit größerem Fenster",
   "feedProblemFirstMateTold": "etwas ist schiefgelaufen – dein erster Offizier ist informiert",
   "feedProblemNamedFirstMateTold": "{problem} – dein erster Offizier ist informiert",
   "feedProblemRetriedOnItsOwn": "{problem} – die App versucht es automatisch erneut",
@@ -318,6 +320,8 @@
     "other": "{project}: {count} Aufgaben auf Tags geprüft; {missed} bekamen keine Antwort und bleiben ungeprüft."
   },
   "feedUndelivered": "Nachricht nicht zugestellt: {why}",
+  "feedUnrecordedTaskJobs": "Die behaltenen Jobs der Aufgabe {task}, über die dein erster Offizier keinen Eintrag hat, laufen auf {name} weiter und stehen unter Läuft weiter: {jobs}.",
+  "feedUnrecordedTaskStops": "{name} hat die Stoppbefehle der Aufgabe {task} ausgeführt, über die dein erster Offizier keinen Eintrag hat: {stops}.",
   "feedUnsafeDataReaderReported": "Der Leser unsicherer Daten hat berichtet; seine Worte stehen in seinem Protokoll.",
   "feedUpdated": "Aktualisiert: {text}",
   "feedWorkHoursCleared": "{who}Arbeit, die die App {computer} von sich aus schickt, geht wieder jederzeit",

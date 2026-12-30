@@ -55,6 +55,7 @@ A Dropped work record has only Start again in its next slot unless a replacement
 | Backlog, with parts and no program (its pill reads the most pressing word of its open parts and of the open work under its finished parts, Working or Waiting on you among them) | Drop task | empty | What its open parts wait on: Its last part waits for your Start, FI3-9 is in your backlog. This task closes by itself once its parts close. Several open: Waiting for 2 of its 5 parts, 1 working and 1 in your backlog. Open work under a finished part follows as Under its finished parts: 1 working; with no part of its own open, the title is Waiting for the work under its finished parts. |
 | Queued with parts, or a program | Drop task | empty | Its queue line: Waiting for its parts · since Nov 17, 4:44 PM |
 | Queued, held or not | Drop task | empty - no Start now | - (held: what it waits for and what ends the wait, Waiting for an on demand model, You asked for an on demand model, and no on demand model has allowance now. It starts by itself once one does. Ask your first mate to start it sooner on another model.) |
+| Queued, waiting for room, with a computer refused for room alone | Drop task | `Start now` | Its wait line. The press asks once: Kun's Mac mini is low on memory. Starting this task can slow it down. |
 | Dropped, with no replacement or parts | empty | `Start again` | - |
 | Working | Drop task | `Close as done` | - |
 | Idle | Drop task | `Close as done` | - |
@@ -82,7 +83,8 @@ It won't start, and there is no unfinished work to keep.
 Its record stays." before the work starts, or "Drop FI3-x?
 It ends the task and keeps a copy of its unfinished work." after.
 Cancel (secondary, takes focus) moves into the end slot at the left edge, the sentence (`--text-sm`, `--fg-2`) sits between the two buttons and wraps there on a narrow card, and the danger-outline Drop task takes the next slot at the right edge, so a second click on the same spot cancels; Enter does not approve.
-The confirmation names tasks still waiting on never-started work and says dropping will not start them.
+Start now asks once the same way, naming the computer and what it is short of: Cancel (secondary, takes focus) takes the next slot it was pressed in, and the primary Start now moves into the end slot, so a second click on the same spot cancels.
+The confirmation of Drop task names tasks still waiting on never-started work and says dropping will not start them.
 A parent with open parts is refused in plain words; nothing is written.
 Cancel, or hiding the record card, writes nothing.
 A click is pending until the record moves under it, and competing buttons disable immediately.

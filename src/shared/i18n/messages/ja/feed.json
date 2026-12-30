@@ -226,6 +226,8 @@
   "feedPersonalized": "一等航海士 · パーソナライズ：{text}",
   "feedProblem": "問題：{problem}",
   "feedProblemClientStartShortage": "コンピューターに乗組員のプログラムを起動する余裕がありませんでした - 少し待ってからもう一度お試しください",
+  "feedProblemCrewConversationStopped": "会話がモデルには長くなりすぎたため停止しました - メッセージか「促す」で新しい会話が始まります",
+  "feedProblemCrewWindowTooSmall": "モデルのコンテキストウィンドウが乗組員の指示に対して小さすぎます - より大きなウィンドウのモデルが必要です",
   "feedProblemFirstMateTold": "問題が発生しました - 一等航海士に伝えました",
   "feedProblemNamedFirstMateTold": "{problem} - 一等航海士に伝えました",
   "feedProblemRetriedOnItsOwn": "{problem} - アプリが自動的にもう一度試します",
@@ -305,6 +307,8 @@
     "other": "{project}: {count} 件のタスクのタグを確認しました。{missed} 件は回答がなく、未確認のままです。"
   },
   "feedUndelivered": "メッセージ未送達：{why}",
+  "feedUnrecordedTaskJobs": "一等航海士に記録のないタスク {task} の残したジョブは {name} で実行が続き、継続中のジョブに表示されます: {jobs}。",
+  "feedUnrecordedTaskStops": "{name} がタスク {task} の停止処理を実行しました。一等航海士にはこのタスクの記録がありません: {stops}。",
   "feedUnsafeDataReaderReported": "安全でないデータの読み手が報告しました。その内容は記録にあります。",
   "feedUpdated": "更新：{text}",
   "feedWorkHoursCleared": "{who}{computer} はアプリが自ら送る作業を再びいつでも引き受けます",

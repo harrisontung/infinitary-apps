@@ -388,6 +388,32 @@ export function withMergeLine(body: string, line: string): string {
   return hasMergeLine(body) ? body.replace(MERGE_LINE, () => line) : `${line}${body}`;
 }
 
+/** A card's body with its merging line taken out, as it was before the app took its merge. */
+export function withoutMergeLine(body: string): string {
+  return body.replace(MERGE_LINE, "");
+}
+
+const APPROVAL_ENDED_MARK = "data-approval-ended";
+const APPROVAL_ENDED_LINE = new RegExp(`<p [^>]*${APPROVAL_ENDED_MARK}[^>]*>[\\s\\S]*?</p>`);
+
+/**
+ * The line a merge card ends with once it has its buttons back because the
+ * app's own approval of its merge ended (`CrewmateCardMerges.giveBack`): why,
+ * muted at the end as the card's reason for asking is, since the buttons
+ * already ask. The merging line drops it if the app takes the card again.
+ */
+export function approvalEndedLine(why: string | SaidPart): string {
+  return saidMark(
+    said("mergeApprovalEnded", { why }),
+    "p",
+    `class="inf-muted" style="margin-top: var(--space-4)" ${APPROVAL_ENDED_MARK}`,
+  );
+}
+
+export function withoutApprovalEndedLine(body: string): string {
+  return body.replace(APPROVAL_ENDED_LINE, "");
+}
+
 /**
  * The id of the note an earlier version put up after a merge click
  * (INF-1275). INF-2913 retired the note: a merge click raises no card of the

@@ -98,8 +98,8 @@ La carte indique exactement ce qui le recevrait :
 
 - **Secret** : chaque secret, et le nom sous lequel le programme le reçoit.
 - **Exécute** : la commande exacte.
-- **S’exécute dans** : le conteneur propre à la tâche, quand ses commandes [s’exécutent dans un conteneur](/fr/projects/#working-copies).
-  Le programme y démarre, et le secret n’est pas protégé des autres programmes de ce conteneur pendant l’exécution.
+- **S’exécute dans** : le conteneur ou la machine virtuelle propre à la tâche, quand ses commandes [s’y exécutent](/fr/projects/#working-copies).
+  Le programme y démarre, et le secret n’est pas protégé des autres programmes qui s’y trouvent pendant l’exécution.
 - **Raison de l’équipier** : la raison de l’équipier, dans ses propres mots.
 
 **Tout ce qui a été vérifié** liste ce qu’Infinitary a vérifié sur le programme, et ce qu’il n’a pas pu vérifier.
@@ -276,6 +276,7 @@ Sur un ordinateur Linux avec le paquet .deb, .rpm ou Arch qui n’a pas de burea
 Sur un tel PC Windows, l’avis indique de définir un mot de passe dans Paramètres Windows, sous Comptes → Options de connexion, où vous pouvez aussi configurer Windows Hello.
 Après chaque démarrage d’Infinitary, il apparaît dès que vous cliquez sur OK dans Sécurité Windows sans saisir de mot de passe.
 **Ajouter un secret** et **Importer d’un autre outil** sont désactivés, tout comme **Approuve l’utilisation des secrets** dans Réglages → **Appareils** sur cet ordinateur, **Retirer** dans **Décisions enregistrées** et **Arrêter les approbations**.
+**Enregistrer une sauvegarde chiffrée** et **Restaurer depuis une sauvegarde** sont aussi désactivés, car tous deux ont besoin que cet ordinateur confirme que c’est vous.
 Une utilisation couverte par une décision enregistrée, ou dont tous les secrets sont sur Toujours autorisée, s’exécute toujours.
 Si un téléphone, un Mac ou un PC Windows approuve déjà l’utilisation des secrets, la section le nomme, tout comme chaque utilisation en attente : autorisez chaque utilisation depuis celui-ci, une fois ou pour sa tâche, et **Ajouter un secret** et **Importer d’un autre outil** restent activés.
 Sur un Mac ou un PC Windows configuré pour approuver, vous pouvez aussi choisir **Toujours autoriser** ou **Autoriser pendant 10 minutes** si la carte le propose, ou activer ou désactiver **Toujours autorisée** pour une clé.

@@ -151,7 +151,11 @@ function ownOpenWords(record: TaskRecord, number: number, upstream: boolean): st
     : `its own pull request ${name} is still open. Its merge card merges it: steer its crewmate with ${seatTool("steer_crewmate")} to show it. ${carried}`;
 }
 
-/** What the task's working copy holds, which the close saves. */
+/**
+ * What the task's working copy holds, worded as kept: the close answers
+ * before that is saved, and a copy whose save fails stays, so kept is true
+ * from the answer on.
+ */
 function copySaid(work: { dirty: boolean; unlandedCommits: number }): Said {
   const count = work.unlandedCommits;
   if (count > 0)
@@ -578,7 +582,7 @@ export class DoneClose {
         );
       }
     }
-    // The working copy: what it holds is saved by the close.
+    // The working copy: what it holds is saved behind the close, before the copy goes.
     if (record.worktreeDir || record.branch || record.deviceId) {
       const copies = this.host.copiesOf?.(record.deviceId ?? null);
       const work = await (async () =>

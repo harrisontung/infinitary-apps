@@ -1,6 +1,6 @@
 /**
- * Runs one of the intake shadow's four agents with Claude Code (docs/outside-intake.md, "On
- * GitHub"): the reader with no tools, and the drafter, the judge and the checker with file reads
+ * Runs one of GitHub's intake agents with Claude Code (docs/outside-intake.md, "On GitHub" and
+ * "Reviewed on GitHub"): the reader with no tools, and every other role with file reads
  * inside the checkout alone. No role has a shell, a web tool or a write tool. The answer is refused
  * before it is stored when it holds anything token-shaped, so a steered agent cannot carry the
  * plan's sign-in out through its answer.
@@ -45,12 +45,27 @@ export const ROLES = {
     tools: ["Read", "Glob", "Grep"],
     sections: ["Which bugs the crew takes", "The send task", "What is odd"],
   },
+  reviewer: {
+    model: "claude-opus-5-5",
+    tools: ["Read", "Glob", "Grep"],
+    answer: "review",
+    // A change of 2,100 lines is read whole beside the files of main it touches.
+    timeoutMs: 40 * 60_000,
+    sections: ["Which pull requests reach the review", "The review", "What is odd"],
+  },
+  confirmer: {
+    model: "claude-opus-5-5",
+    tools: ["Read", "Glob", "Grep"],
+    answer: "second",
+    timeoutMs: 40 * 60_000,
+    sections: ["Which pull requests reach the review", "What is odd"],
+  },
 };
 
 /** Tools that run commands, reach the network, write or start other agents; no role holds one. */
 export const FORBIDDEN_TOOLS = ["Bash", "BashOutput", "KillShell", "WebFetch", "WebSearch", "Write", "Edit", "MultiEdit", "NotebookEdit", "Task", "Agent", "Skill", "SlashCommand"];
 
-/** A run longer than this has gone wrong; the job's own time cap is the outer bound. */
+/** A run longer than this has gone wrong, unless its role names its own `timeoutMs`; the job's own time cap is the outer bound. */
 export const AGENT_TIMEOUT_MS = 20 * 60_000;
 
 /** The sections of the method page named by `titles`, each with its subsections, in page order. */
@@ -413,7 +428,7 @@ async function main() {
   });
   const role = values.role;
   if (!ROLES[role] || !values.input || !values.cwd || !values.out || !values.usage || !values.home) {
-    console.error("Usage: agent.mjs --role reader|drafter|judge|checker --input FILE --cwd DIR --home DIR --out FILE --usage FILE [--batch 1,2] [--claude PATH]");
+    console.error(`Usage: agent.mjs --role ${Object.keys(ROLES).join("|")} --input FILE --cwd DIR --home DIR --out FILE --usage FILE [--batch 1,2] [--claude PATH]`);
     process.exit(2);
   }
   const uncounted = uncountedAttempt({ listAttempt: process.env.LIST_ATTEMPT, runAttempt: process.env.GITHUB_RUN_ATTEMPT });
@@ -429,17 +444,18 @@ async function main() {
   const env = claudeEnv({ token: process.env.CLAUDE_CODE_OAUTH_TOKEN, home });
   const input = readFileSync(values.input, "utf8");
   const started = Date.now();
+  const most = ROLES[role].timeoutMs ?? AGENT_TIMEOUT_MS;
   const spent = { tokens: null, turns: null, costUsd: null, denials: null };
   let read;
   let code;
   let stderr;
   for (let attempt = 1; ; attempt++) {
-    // Both attempts share one AGENT_TIMEOUT_MS, so the job's own time cap still holds a second one.
-    ({ code, stderr, read } = await attemptOnce({ claude: values.claude, args, env, cwd, input, role, timeoutMs: AGENT_TIMEOUT_MS - (Date.now() - started) }));
+    // Both attempts share one time cap, so the job's own time cap still holds a second one.
+    ({ code, stderr, read } = await attemptOnce({ claude: values.claude, args, env, cwd, input, role, timeoutMs: most - (Date.now() - started) }));
     addUsage(spent, read);
     // Written after each attempt, so a job its time cap ends during a second one still counts the first.
     writeUsage(values.usage, { role, batch, startedAt, attempts: attempt, code, stderr, read, spent });
-    if (read.error !== UNREADABLE || attempt === 2 || Date.now() - started >= AGENT_TIMEOUT_MS) break;
+    if (read.error !== UNREADABLE || attempt === 2 || Date.now() - started >= most) break;
     console.log(`The ${role}'s answer was not one JSON object; asking once more.`);
   }
   if (read.refused) {

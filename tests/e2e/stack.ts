@@ -560,6 +560,11 @@ export function riskChart(page: Page): RiskChartReader {
 export const cardLeave = (page: Page, scope: Locator = shownEntry(page)) =>
   scope.locator("[data-card-leave]").and(shownEntry(page).locator("[data-card-leave]"));
 
+/** The line on an ended card saying how many picks are not sent, and the button that sends them. */
+export const unsentLine = (page: Page) => shownEntry(page).locator("[data-card-unsent-picks]");
+export const sendAnswers = (page: Page) =>
+  shownEntry(page).getByRole("button", { name: m.cardEndedSendAnswers() });
+
 /** A live note's one footer button, Done or Got it (INF-2794); the minus only puts it aside. */
 export const noteDone = (page: Page, scope: Locator = shownEntry(page)) =>
   scope.locator("[data-note-done]").and(shownEntry(page).locator("[data-note-done]"));

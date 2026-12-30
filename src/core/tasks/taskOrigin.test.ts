@@ -656,6 +656,40 @@ describe("where a card's work came from", () => {
     }
   });
 
+  // INF-21966's approved plan, part filed-list: a task filed for what a change left open says it
+  // was found there and claims none of the captain's words; a task that already had the finding
+  // keeps the line it had.
+  it("names the change a task was filed for, and leaves a task that already had the finding its own line", () => {
+    const { db, tasks, said } = setup();
+    try {
+      seedTask(tasks, { id: "change", title: "Show the true reading", status: "completed" });
+      said("ask-meter", "the meter reads high", "change", "tool:spawn_crewmate", true);
+      seedTask(tasks, { id: "log", title: "Rotate the log on time", status: "queued" });
+      said("ask-log", "the log rotates late", "log", "tool:create_task", true);
+      seedTask(tasks, { id: "plan", title: "Plan the dial", status: "completed" });
+      said("ask-dial", "plan the dial", "plan", "tool:spawn_crewmate", true);
+      // Its line comes from the report it was filed on, which a found task never quotes.
+      seedTask(tasks, { id: "dial", title: "Test the dial", status: "queued" });
+      tasks.capture.saveOrigin("dial", { kind: "report", taskId: "plan" });
+      const before = ["log", "dial"].map((id) => tasks.capture.originAbout(id));
+      expect(before).toMatchObject([{ text: "the log rotates late" }, { text: "plan the dial" }]);
+
+      seedTask(tasks, { id: "needle", title: "Free the needle", status: "queued" });
+      tasks.capture.saveOrigin("needle", { kind: "report", taskId: "change" });
+      expect(tasks.graph.linkFound("needle", "change", true)).toBe(true);
+      for (const id of ["log", "dial"])
+        expect(tasks.graph.linkFound(id, "change", false)).toBe(true);
+
+      expect(tasks.capture.originAbout("needle")).toMatchObject({
+        kind: "from",
+        title: "Show the true reading",
+      });
+      expect(["log", "dial"].map((id) => tasks.capture.originAbout(id))).toEqual(before);
+    } finally {
+      db.close();
+    }
+  });
+
   it("falls back to the card reply's own text and time when no typed ask row names it", () => {
     const { db, tasks, addCard, addReply } = setup();
     try {

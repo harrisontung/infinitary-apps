@@ -1,4 +1,9 @@
-import { CARD_DRAFTS, type CardDraft, cardDraftSchema } from "@shared/cardDrafts";
+import {
+  CARD_DRAFTS,
+  type CardDraft,
+  cardDraftSchema,
+  ENDED_CARD_DRAFTS,
+} from "@shared/cardDrafts";
 import { REVIEW_MODEL_MENU } from "@shared/reviewModels";
 import { expect, it } from "vitest";
 import { connectClient } from "../../../tests/helpers/connectionClient";
@@ -11,7 +16,7 @@ import type { CoreDispatch } from "../dispatcher";
 // listing the change gets it whole.
 
 /** A draft as a window from before the change reads it. */
-const olderDraft = cardDraftSchema.omit({ reviewModel: true });
+const olderDraft = cardDraftSchema.omit({ reviewModel: true, unsentPicks: true });
 
 const draft: CardDraft = {
   cardId: "card-1",
@@ -65,4 +70,22 @@ it("sends a window from before the change each draft without the review model pi
   for (const view of [older, current]) await view.push((push) => push.seq === cursor.seq + 1);
   expect(older.lives).toEqual([{ channel: "inf:cards:draft", payload: withoutPick }]);
   expect(current.lives).toEqual([{ channel: "inf:cards:draft", payload: draft }]);
+});
+
+// `ended-card-drafts.md`: a window from before that change reads a draft strictly too, so it gets
+// an ended card's draft without the count, whichever of the two changes it lists.
+it("sends the count of picks not sent only to a window listing its change", async () => {
+  const ended: CardDraft = { ...withoutPick, unsentPicks: 1 };
+  const at = await home({
+    dispatch: (async (channel) => {
+      if (channel === "inf:cards:drafts") return [ended];
+      throw new Error("Unexpected request");
+    }) as CoreDispatch,
+  });
+  const older = await connectClient(await at.join(), { changes: [CARD_DRAFTS, REVIEW_MODEL_MENU] });
+  const current = await connectClient(await at.join(), {
+    changes: [CARD_DRAFTS, ENDED_CARD_DRAFTS],
+  });
+  expect(await older.invoke("inf:cards:drafts", [])).toEqual([withoutPick]);
+  expect(await current.invoke("inf:cards:drafts", [])).toEqual([ended]);
 });

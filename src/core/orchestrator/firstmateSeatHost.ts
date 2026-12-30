@@ -4,6 +4,8 @@ import type { buildFirstmateTools } from "./firstmateTools";
 
 /** What the first mate's seat borrows from the agent, which runs its turns. */
 export type FirstmateSeatHost = {
+  /** The conversation starts to open, or stopped opening. */
+  openingMoved?(): void;
   now(): number;
   /** A turn is running: a change waits for its idle boundary. */
   running(): boolean;

@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { randomBytes } from "node:crypto";
 import {
   BATCH_BRANCH_PREFIX,
@@ -36,6 +37,7 @@ import {
   requestLinkAtRepo,
 } from "../forge";
 import { awaitingWorkflows } from "../forge/awaitedWorkflows";
+import { callsByBatchLine } from "../forge/callOwners";
 import type { MergeWait } from "../storage/taskRecordTypes";
 import { gitFailure } from "../workspace/git";
 import type { RepoRegistry } from "../workspace/repoRegistry";
@@ -57,6 +59,7 @@ import {
 import { batchCombineInput } from "./combineInput";
 import { replacedWords } from "./commitWords";
 import { BatchControls } from "./controls";
+import { goesUpStands, heldBackFor, wentUp } from "./goesUp";
 import {
   answerHeldBatch,
   type BatchPassedRefusal,
@@ -359,6 +362,8 @@ export class Batches {
   private readonly leftovers: LeftoverBranches;
 
   private readonly options: BatchesOptions;
+  /** Runs work in the context the app started in, outside whichever request asks for it. */
+  private readonly outsideAsks = AsyncLocalStorage.snapshot();
 
   constructor(given: BatchesOptions) {
     const options = turnOptions(given);
@@ -412,7 +417,7 @@ export class Batches {
       save: (repoId, record) => this.save(repoId, record),
       label: (repo, open) => this.label(repo, open),
       atBatchAddress: (repo, open) => this.atBatchAddress(repo, open),
-      recombine: (repo, record, join, options) => this.recombine(repo, record, join, options),
+      recombine: (repo, record, join) => this.recombine(repo, record, join),
       withCurrentApprovals: (repo, record) => this.withCurrentApprovals(repo, record),
       title: (members) => this.stories.title(members),
       settleTold: (record, branch) => this.rebuilds.settleTold(record, branch),
@@ -728,8 +733,8 @@ export class Batches {
       approvedFixInLine: (repo, record) => approvedFixInLine(this.options, repo, record),
       follow: (repo, record) => this.follow(repo, record),
       replaceWaited: (repo, record) => this.merges.replaceWaited(repo, record),
-      recombine: (repo, record, join) => this.recombine(repo, record, join),
-      clashesEnded: (repoId) => this.clashesEnded(repoId),
+      withCurrentApprovals: (repo, record) => this.withCurrentApprovals(repo, record),
+      goUp: (repoId) => this.goingUp(repoId),
       note: (fact) => this.options.note(fact),
       taskNote: (taskId, line) => this.options.taskNote(taskId, line),
       sentBack: (change, sent, earlier) => this.options.sentBack(change, sent, earlier),
@@ -793,8 +798,9 @@ export class Batches {
    * which goes to the next batch; `fix` declares the repair's own change
    * that fix in the same write, or withdraws its declared fix in the same
    * turn (`{ withdraw }`). Refused, by why, when the batch is not
-   * held for its checks at that version, when it waits for a fix after a
-   * send-back, since its version still carries the changes sent back, or
+   * held for its checks at that version, when that version still carries a
+   * change sent back (its send-back's combine has not gone up, or the batch
+   * waits for the fix declared with it), or
    * when the fix it withdraws is not declared there.
    */
   async declarePassed(
@@ -869,7 +875,9 @@ export class Batches {
   pass(repoId: string): Promise<void> {
     const phases = passPhases(repoId, () => this.options.now());
     return this.turns.pass(repoId, () =>
-      this.step(repoId, phases).catch((caught: unknown) => this.turnFailed(repoId, caught)),
+      callsByBatchLine(() => this.step(repoId, phases)).catch((caught: unknown) =>
+        this.turnFailed(repoId, caught),
+      ),
     );
   }
 
@@ -917,7 +925,7 @@ export class Batches {
     run: () => Promise<T>,
     taskId?: string,
   ): Promise<T> {
-    return this.turns.take(repoId, kind, run, taskId);
+    return this.turns.take(repoId, kind, () => callsByBatchLine(run), taskId);
   }
 
   private async step(repoId: string, phases: ReturnType<typeof passPhases>): Promise<void> {
@@ -983,6 +991,9 @@ export class Batches {
       record = await this.unnamedBases.mark(repo, record, "pass");
     lap("rebuilt");
     if (record.open) record = await this.follow(repo, record);
+    // After the reading, so a batch merged or closed by hand, or passed on a rerun, ends what was
+    // asked instead of a failing combine hiding it; this also carries what `replaceWaited` asked.
+    if (record.goesUp) record = await this.goUp(repo, record);
     // Before the line's own work below, which a long line keeps busy for minutes.
     await startDeclaredTrial(this.trials, repoId);
     record = this.record(repoId);
@@ -1516,6 +1527,46 @@ export class Batches {
       ? { ...record, repairSet: basedRecord.repairSet }
       : record;
     return this.pushedBatch(repo, withVerified, result, { branch, at }, forge, heldBack);
+  }
+
+  /**
+   * Carry out the combine the record says goes up (`BatchRecord.goesUp`), in the turn of a
+   * pass or a job, either of which offers it while it reads and starts over when a write
+   * changed the record: the mark is read again from the record then, so the combine is the
+   * same. It ends with the save that records the push, or here once the combine pushed nothing
+   * or no longer stands; a combine that threw, or an app that closed, leaves it for the next
+   * pass.
+   */
+  private async goUp(repo: RepoView, record: BatchRecord): Promise<BatchRecord> {
+    const up = record.goesUp;
+    if (!up) return record;
+    if (goesUpStands(record, up))
+      await this.recombine(repo, record, up.join, { holdBack: heldBackFor(record, up) });
+    const now = this.record(repo.id);
+    return now.goesUp ? this.save(repo.id, wentUp(now)) : now;
+  }
+
+  /**
+   * `goUp` as a job of its own (`BatchTurns.job`), for an answer that saved what goes up and
+   * waits for it: outside the answer's request, whose limit would cut a combine the record
+   * still asks for.
+   */
+  private goingUp(repoId: string): Promise<void> {
+    // Outside the answer's request, yet each host call the combine makes is the batch line's.
+    return this.outsideAsks(() =>
+      this.turns.job(repoId, () =>
+        callsByBatchLine(async () => {
+          const repo = this.options.repos.get(repoId);
+          let record = this.record(repoId);
+          if (!repo || !record.goesUp) return;
+          // A pass that went first may have cut this combine's push: it is carried on, never
+          // combined again over the batch it keeps (`BatchRecord.pushing`).
+          if (record.pushing) record = await resumePush(this.pushes, repo, record);
+          await this.goUp(repo, record);
+          this.clashesEnded(repoId);
+        }),
+      ),
+    );
   }
 
   /** The record and its owners once a combine is on its branch: the batch opens or goes on, and each change left out hears why. */

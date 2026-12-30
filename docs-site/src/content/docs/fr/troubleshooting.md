@@ -70,6 +70,10 @@ D’autres mots sur une tâche disent ce qui la retient :
 - « En attente pendant qu’une autre tâche travaille » : ce Mac manque de mémoire et démarre une seule tâche à la fois, donc celle-ci démarre d’elle-même une fois que la tâche qui y travaille fait une pause ou se termine.
 - « Attend » suivi de quelque chose hors de l’app, comme la version d’un autre projet : une partie d’un plan approuvé démarre quand cela arrive.
 
+Une tâche en attente seulement parce qu’aucun ordinateur n’a assez de mémoire ou de processeurs libres propose **Démarrer maintenant** dans son menu et dans sa fiche.
+L’app demande une fois confirmation, en nommant l’ordinateur et ce qui lui manque, puis y démarre quand même la tâche.
+Vous pouvez aussi dire à votre second de la démarrer quand même.
+
 ## Les vérifications ont échoué sur une demande de tirage {#the-checks-failed-on-a-pull-request}
 
 Quand les vérifications échouent, l’équipier qui a fait la demande de tirage les corrige et apporte une nouvelle version.

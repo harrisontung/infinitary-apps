@@ -1452,7 +1452,7 @@ describe("the task graph (task-system P2)", () => {
       expect(tasks.get("t")).toMatchObject({ title: "Renamed", priority: 0 });
       expect(tasks.timeline("t").map((e) => [e.kind, e.text])).toEqual([
         ["created", 'created "T"'],
-        ["note", 'updated: title "Renamed", priority 0'],
+        ["note", 'updated: title "Renamed" and priority 0'],
       ]);
       expect(tasks.resolve("scr-1")?.id).toBe("t");
       expect(tasks.resolve("t")?.id).toBe("t");

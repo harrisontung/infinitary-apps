@@ -309,6 +309,11 @@ export type EscalationBriefFacts = {
   previousPullRequest?: { number: number; branch: string; url?: string };
 };
 
+/** The line of a retry's brief naming where the earlier attempt's work is saved. */
+export function previousWorkLine(ref: string): string {
+  return `Its branch is gone, but its work is saved in the repository at ${ref} (\`git log ${ref}\`); read or start from it only if it helps, and do not assume it is right.`;
+}
+
 /**
  * The escalation brief: the ordinary intent template plus one section
  * saying what already failed. The captain's words on that result are the
@@ -335,11 +340,7 @@ export function renderEscalationBrief(
       ? `The previous attempt (${previous}) reported:\n${escalation.previousOutcome}`
       : `The previous attempt (${previous}) finished without a report.`,
   ];
-  if (escalation.previousWork) {
-    lines.push(
-      `Its branch is gone, but its work is saved in the repository at ${escalation.previousWork} (\`git log ${escalation.previousWork}\`); read or start from it only if it helps, and do not assume it is right.`,
-    );
-  }
+  if (escalation.previousWork) lines.push(previousWorkLine(escalation.previousWork));
   const pull = escalation.previousPullRequest;
   if (pull) {
     lines.push(
@@ -895,6 +896,23 @@ export function renderLeftQuestions(
  */
 export function renderBranchFromLine(source: { key: string; title: string; ref: string }): string {
   return `Your working copy starts at ${source.key} "${source.title}"'s last commit (${source.ref}), not at the default branch: its commits are already on your branch, so continue from them.`;
+}
+
+/**
+ * The same, for a task whose copy lacks its source's last commit, as when the
+ * source closed after the copy was made and its uncommitted edits were saved:
+ * the copy is at `startedAt`, and `ref` names the later work. The crewmate
+ * brings it in, as it does work carried from another computer. A brief read
+ * again merges nothing twice.
+ */
+export function renderBranchFromEarlierLine(source: {
+  key: string;
+  title: string;
+  ref: string;
+  startedAt: string;
+}): string {
+  // i18n-exempt: served to the task's crewmate in its brief, stays English
+  return `Your working copy starts at commit ${source.startedAt}, which does not hold all of ${source.key} "${source.title}"'s work: its last commit is at ${source.ref}, and your branch lacks it. Your first step, before you read or change anything else: run git merge ${source.ref}, then continue from there. If the merge clashes, keep what ${source.key}'s last commit says.`;
 }
 
 /**

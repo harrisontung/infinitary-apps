@@ -8,7 +8,7 @@ import kotlin.math.max
 
 /**
  * INF-2935 (INF-2928 piece 2): the Mac's task record, read the way its record reads it - the bar (`recordBarOf`,
- * src/shared/recordBar.ts), the pill's tone and status reason (src/renderer/src/cards/recordFooter.ts, RecordCard.tsx,
+ * src/shared/recordBarRule.ts), the pill's tone and status reason (src/renderer/src/cards/recordFooter.ts, RecordCard.tsx,
  * src/shared/taskWaits.ts), the tabs (src/renderer/src/cards/taskTabs.ts), the attention sentence and closed line
  * (src/shared/recordAttention.ts), the captain's words folded under the goal (RecordHead.tsx), Drop task's question
  * (src/shared/recordDrop.ts), the Crewmate tab's state (crewmateState.ts) and the More row (the record frame's
@@ -23,8 +23,8 @@ object PhoneRecord {
 
     /** The next slot, at the bar's trailing edge. */
     enum class Next(val raw: String) {
-        start("start"), tryAgain("try-again"), starting("starting"), startAgain("start-again"), `continue`("continue"),
-        showCard("show-card"), answerDone("answer-done");
+        start("start"), tryAgain("try-again"), starting("starting"), startAgain("start-again"),
+        startAnyway("start-anyway"), `continue`("continue"), showCard("show-card"), answerDone("answer-done");
 
         val label: String get() = PhoneRecordWords.next[raw] ?: raw
 
@@ -33,6 +33,7 @@ object PhoneRecord {
             get() = when (this) {
                 start, tryAgain -> "start-task"
                 startAgain -> "start-again"
+                startAnyway -> "start-anyway"
                 `continue` -> "continue-task"
                 answerDone -> "answer-done"
                 starting, showCard -> null
@@ -101,12 +102,22 @@ object PhoneRecord {
             mark == "starting" -> Next.starting
             !work -> null
             startable -> if (task.startNotice != null) Next.tryAgain else Next.start
+            // Queued work that waits only for a computer with room starts there anyway, asked once (`startAnywayAsk`).
+            task.status == "open" && task.startPolicy == "when-ready" && !parent && task.queueWait?.startNow != null -> Next.startAnyway
             // A held turn crashed the app twice: Continue would replay it, as the Mac's `recordBarOf` says.
             mark == "interrupted" && task.workPosture?.crashHeld != true -> Next.`continue`
             else -> null
         }
         return Bar(if (mark == "starting") null else end, next,
             next == Next.starting || ((next == Next.start || next == Next.tryAgain) && blocked))
+    }
+
+    /** What Start now asks once on a task that waits for room (`startAnywayAsk`). */
+    fun startAnywayAsk(start: PhoneTask.RoomStart): String = when (start.short) {
+        PhoneTask.RoomStart.Short.critical -> PhoneMessages.taskStartAnywayCritical(computer = start.computer)
+        PhoneTask.RoomStart.Short.warning -> PhoneMessages.taskStartAnywayWarning(computer = start.computer)
+        PhoneTask.RoomStart.Short.memory -> PhoneMessages.taskStartAnywayMemory(computer = start.computer)
+        PhoneTask.RoomStart.Short.processor -> PhoneMessages.taskStartAnywayProcessor(computer = start.computer)
     }
 
     // MARK: The top row
@@ -240,6 +251,7 @@ object PhoneRecord {
         data class files(val number: Int) : Tab
         data object activity : Tab
         data object crewmate : Tab
+        data object browser : Tab
 
         val label: String
             get() = when (this) {
@@ -249,6 +261,7 @@ object PhoneRecord {
                 is files -> PhoneMessages.taskTabFiles()
                 activity -> PhoneRecordWords.activity
                 crewmate -> PhoneRecordWords.crewmate
+                browser -> PhoneMessages.phoneCardBrowser()
             }
         val id: String
             get() = when (this) {
@@ -258,6 +271,7 @@ object PhoneRecord {
                 is files -> "files"
                 activity -> "activity"
                 crewmate -> "crewmate"
+                browser -> "browser"
             }
         /** The number beside a tab's name: Cards' and Files'. */
         val count: Int?
@@ -271,10 +285,10 @@ object PhoneRecord {
     /**
      * Info, then Timeline once the record has an Activity line and the computer sent where its time went, Cards with its
      * count once the task showed one, Files with its count once a card held a file, picture, recording or sound clip,
-     * Activity once it has a line, Crewmate once a crewmate ran it; none while there is only Info. The captain placed
-     * Files on INF-9315: "Info, Cards, Files, Activity, Crewmate, Browser", and Timeline next to Info on the plan for
-     * outside request #457. A computer on an older app sends no time, so its records show no Timeline. `files` is the
-     * Files tab's count, `PhoneTaskFiles.list(task.cards).count`.
+     * Activity once it has a line, Crewmate once a crewmate ran it, Browser once its crewmate opened one; none while there
+     * is only Info. The captain placed Files on INF-9315: "Info, Cards, Files, Activity, Crewmate, Browser", and Timeline
+     * next to Info on the plan for outside request #457. A computer on an older app sends no time, so its records show no
+     * Timeline. `files` is the Files tab's count, `PhoneTaskFiles.list(task.cards).count`.
      */
     fun tabs(task: PhoneTask, files: Int): List<Tab> {
         val tabs = mutableListOf<Tab>(Tab.info)
@@ -285,6 +299,7 @@ object PhoneRecord {
         if (files > 0) tabs += Tab.files(files)
         if (activity) tabs += Tab.activity
         if (task.startedAt != null) tabs += Tab.crewmate
+        if (task.browser != null) tabs += Tab.browser
         return if (tabs.size > 1) tabs else emptyList()
     }
 
@@ -662,12 +677,7 @@ object PhoneRecord {
         if (fact.isNull || fact["session"] != attachment["session"] || fact["generation"] != attachment["generation"]) return BrowserLine.Stale
         val site = fact["site"].text
         if (fact["state"].text == "stopped") return BrowserLine.Stopped(site, fact["stopped"].text ?: "")
-        val posture = detail["workPosture"]
-        val driver = fact["control"].text
-            ?: if (!posture.isNull) {
-                if (posture["state"].text == "active" && posture["reason"].text == "turn") "crewmate" else "nobody"
-            } else if (detail["activity"].text == "running" || detail["activity"].text == "starting") "crewmate" else "nobody"
-        return BrowserLine.Driven(site, driver)
+        return BrowserLine.Driven(site, PhoneBrowserFact.driver(detail))
     }
 
     // MARK: The Crewmate tab

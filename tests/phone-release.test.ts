@@ -642,11 +642,12 @@ describe("the dispatched workflow's gate", () => {
       }
       return ran;
     };
-    expect(executeGate("success")).toEqual(["release_request", "upload"]);
+    const checkouts = ["awake-checkout", "checkout"];
+    expect(executeGate("success")).toEqual([...checkouts, "release_request", "upload"]);
     // Either device fails the combined phone job; no failed, skipped, pending or cancelled check signs.
     for (const result of ["failure", "cancelled", "skipped", "pending"])
       expect(executeGate(result)).toEqual([]);
-    expect(executeGate("success", "release_request")).toEqual(["release_request"]);
+    expect(executeGate("success", "release_request")).toEqual([...checkouts, "release_request"]);
     const setup = job.steps.findIndex((step: { uses?: string }) =>
       step.uses?.startsWith("actions/setup-node@"),
     );

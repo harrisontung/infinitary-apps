@@ -41,6 +41,7 @@ export const APPLICATION_SUITES = [
   "reply-progress.spec.ts",
   "row-press-card-appears.spec.ts",
   "self-merge-note.spec.ts",
+  "task-browser-client-certificate.spec.ts",
   "task-browser-form-reload.spec.ts",
   "task-browser-sign-ins.spec.ts",
   "task-browser-user-agent.spec.ts",

@@ -9,6 +9,7 @@ import { seedTask } from "../../../tasks/seedTask";
 import { TaskProtocol } from "../../../tasks/taskProtocol";
 import { TaskService } from "../../../tasks/taskService";
 import { seedProject } from "../../../workspace/seedProject";
+import { FinishedRuns } from "./finishedRuns";
 import { GitHubWorkflows } from "./workflows";
 
 /**
@@ -110,6 +111,14 @@ function setup(run: () => typeof RUN) {
       throw new Error("unexpected archive read");
     },
     async () => "main",
+    {
+      reads: () => {
+        throw new Error("unexpected batched read");
+      },
+      finished: new FinishedRuns(),
+      reader: () => undefined,
+      heard: () => {},
+    },
   );
   const evidence = new WorkflowEvidenceService({
     tasks,

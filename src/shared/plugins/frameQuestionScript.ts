@@ -106,6 +106,8 @@ export const FRAME_QUESTION_SCRIPT = `  // Moving between the body's questions (
     if (typeof key !== "string" || !/^([1-9]|Enter)$/.test(key) || !document.hasFocus()) return;
     var target = document.activeElement;
     if (!questionAt(target) || target.hasAttribute("data-inf-write-in-field")) return;
+    // The captain's own press, which the event made for it here does not say.
+    form.acted = true;
     var init = { key: key, code: key === "Enter" ? "Enter" : "Digit" + key, shiftKey: shift, bubbles: true, cancelable: true, composed: true };
     target.dispatchEvent(new KeyboardEvent("keydown", init));
     target.dispatchEvent(new KeyboardEvent("keyup", init));

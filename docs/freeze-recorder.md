@@ -373,8 +373,8 @@ A task's close (`TaskClosing.closeTask`) runs each of its synchronous parts as a
 - `close-cards`: retiring its cards, placing the outcome and releasing its kept notes.
 - `close-asks`: asking for the first mate's answer check, which runs apart (`answer-check`, "Work outside the pass").
 - `close-broadcast`: scheduling the cards' broadcast and asking the presentation pass for the crew counts.
-- `close-children`: starting the delivery tasks' closes, such as its review's, which run beside the folder cleanup after it.
-- `close-worktree`: starting the working copy's retirement, once the programs holding its folders have ended.
+- `close-children`: starting the delivery tasks' closes, such as its review's.
+- `close-worktree`: starting the working copy's retirement, once the programs holding its folders have ended, which can be after the close has answered.
 - `close-gates`: the sweep of the rows that waited on the task, on a turn of its own (`takeOwnTurn`), since the board update the close set off is often due by then.
 
 A part the close awaits is timed only to its synchronous start, so the waits between parts, such as for the crewmate's stop, are in no step.

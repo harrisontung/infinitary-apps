@@ -43,6 +43,7 @@ import { conversationHeading } from "./lastTurnWords";
 import { conversationFocus, focusHoldsBack, useProjectFocus } from "./projectFocus";
 import type { ConversationEntry, ConversationView } from "./stack";
 import { useShellStore } from "./store";
+import { TryAgain } from "./TryAgain";
 import { replyText } from "./takeBack";
 import "./conversation.css";
 
@@ -119,13 +120,14 @@ function fallbackRounds(turn: LastTurn | null): ConversationRound[] {
   if (!turn) return [];
   const round = (
     id: string,
-    r: Pick<LastTurn, "you" | "reply" | "through" | "spoken" | "files" | "words">,
+    r: Pick<LastTurn, "askId" | "you" | "reply" | "through" | "spoken" | "files" | "words">,
   ) => ({
     id,
     at: 0,
     kind: "message" as const,
     you: r.you,
     reply: r.reply ?? null,
+    ...(r.askId ? { askId: r.askId } : {}),
     ...(r.through ? { through: r.through } : {}),
     ...(r.spoken ? { spoken: true as const } : {}),
     ...(r.files && r.words !== undefined ? { files: r.files, words: r.words } : {}),
@@ -298,12 +300,16 @@ function Mate({
   problem = false,
   working = false,
   who = "firstmate",
+  tryAgain,
 }: {
   words: string | null;
   problem?: boolean;
   working?: boolean;
   who?: "firstmate" | "crewmate";
+  /** The message an interrupt set aside, which these words answer. */
+  tryAgain?: string | undefined;
 }) {
+  const stopping = useShellStore((s) => s.firstmateTurn?.stopping === true);
   return (
     <div className="conversation-mate" data-conversation-mate={who}>
       {who === "firstmate" ? (
@@ -316,8 +322,9 @@ function Mate({
         data-conversation-words=""
         data-state={words === null ? "working" : problem ? "problem" : "reply"}
       >
-        {words ?? m.shellLastTurnWorking()}
+        {words ?? (stopping ? m.shellInterrupting() : m.shellLastTurnWorking())}
       </div>
+      {tryAgain && <TryAgain askId={tryAgain} />}
     </div>
   );
 }
@@ -339,7 +346,9 @@ function TurnView({
   const line = live ? turnLine(live) : null;
   // A request the captain took back says nothing beside one that stands.
   const said = takenBack ? parts : standing;
-  const replies = said.flatMap((part) => (part.reply ? [{ id: part.id, reply: part.reply }] : []));
+  const replies = said.flatMap((part) =>
+    part.reply ? [{ id: part.id, askId: part.askId, reply: part.reply }] : [],
+  );
   const busy = live ? live.turn.working : working;
   return (
     <>
@@ -354,11 +363,12 @@ function TurnView({
           files={parts.findLast((part) => part.files)?.files}
         />
       )}
-      {replies.map(({ id, reply }, index) => (
+      {replies.map(({ id, askId, reply }, index) => (
         <Mate
           key={id}
           words={replyText(reply, reply.words ?? reply.text)}
           problem={reply.problem === true}
+          tryAgain={reply.interrupted && !takenBack ? askId : undefined}
           working={(busy || working) && index === replies.length - 1}
         />
       ))}
@@ -398,6 +408,7 @@ function RoundView({
           <Mate
             words={replyText(reply, reply.words ?? reply.text)}
             problem={reply.problem === true}
+            tryAgain={reply.interrupted && !round.takenBack ? round.askId : undefined}
             working={working}
           />
         ) : working ? (
@@ -436,6 +447,7 @@ function RoundView({
         <Mate
           words={replyText(reply, reply.words ?? reply.text)}
           problem={reply.problem === true}
+          tryAgain={reply.interrupted ? round.askId : undefined}
           working={working}
         />
       ) : working ? (

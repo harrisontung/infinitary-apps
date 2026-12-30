@@ -153,7 +153,9 @@ export type PanelQuotaSnapshot = {
 
 /**
  * One of the moves on a task: the task record's own buttons and the
- * task board's. `start-task` starts it now; `start-again` replaces dropped work; `stop-task` drops started work,
+ * task board's. `start-task` starts it now; `start-again` replaces dropped work; `start-anyway`
+ * starts work that waits for a computer with room, on the one its `queueWait.startNow` names, so ask
+ * the person first (`startAnywayAsk`); `stop-task` drops started work,
  * keeping a copy of what it did; `continue-task` tells an interrupted
  * crewmate to carry on; `drop-task` drops work that never started;
  * `queue-task` lets never-started work start by itself once nothing holds
@@ -163,6 +165,7 @@ export type PanelQuotaSnapshot = {
 export type PanelTaskMove =
   | "start-task"
   | "start-again"
+  | "start-anyway"
   | "stop-task"
   | "continue-task"
   | "drop-task"
@@ -235,7 +238,13 @@ export type PanelTaskRow = {
    */
   waitChain?: { on: string; end?: string; until?: number; update?: true };
   /** The home’s dated start-wait line, also read by the first mate. */
-  queueWait?: { line: string; since?: number; starts?: number };
+  queueWait?: {
+    line: string;
+    since?: number;
+    starts?: number;
+    /** While it waits for a computer with room: the one `start-anyway` starts it on, and what that computer is short of. */
+    startNow?: { computer: string; short: "critical" | "warning" | "memory" | "processor" };
+  };
   /**
    * Started work that went back to the backlog: when it went. It waits for Start with its work
    * kept. Absent otherwise, and on an older home.

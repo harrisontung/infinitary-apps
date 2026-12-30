@@ -670,6 +670,7 @@ A view knows the home answers them when its welcome lists `home-update` or speak
 The home offers only what its own Version row offers:
 a copy updated through Homebrew,
 one whose installation was not confirmed,
+one a Nix configuration installs, whose row says to replace the recipe there and rebuild,
 or one whose installer asks for a password says why in the row and offers nothing from afar (`createHomeUpdates`,
 `src/core/update/homeUpdate.ts`);
 an unconfirmed copy reads no version at all,
@@ -828,6 +829,8 @@ On macOS it dials through macOS's own nc, as every device does (`docs/devices.md
   One that sends a message waits up to 30 seconds for the next connection, asks there whether it arrived,
   and is refused only when it did not or nobody can say (`docs/connection.md`,
   "A message whose answer was lost").
+  A change whose own answer never came is refused with a `LostAnswerError`,
+  so the window keeps its press drawn until a list read after the drop says whether it was done (`primitives/predicted-changes.md`).
   Only a read asked while the device is still reaching the other Mac - at its start, or in the one attempt right after a drop - waits for that attempt.
 - **Catching up**: a welcome that replays sends the missed pushes in order and nothing else is needed.
   A push that skips a number was lost on the way: the link drops that connection and dials again at once from the push it held, so the other Mac replays the rest (`docs/connection.md`, "Catching up").

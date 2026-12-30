@@ -19,7 +19,10 @@ import (
 	"tailscale.com/tstest/integration/testcontrol"
 )
 
-func startTestControl(t *testing.T) string {
+// startTestControl runs a control server that answers every login with a
+// sign-in link, as Tailscale's does, so a test signs each device in through
+// the same link the person would open.
+func startTestControl(t *testing.T) *testcontrol.Server {
 	t.Helper()
 	derpMap := integration.RunDERPAndSTUN(t, t.Logf, "127.0.0.1")
 
@@ -27,19 +30,25 @@ func startTestControl(t *testing.T) string {
 		DERPMap:          derpMap,
 		MagicDNSDomain:   "tail-test.ts.net",
 		AllNodesSameUser: true,
+		RequireAuth:      true,
 	}
 	ctrl.HTTPTestServer = httptest.NewUnstartedServer(ctrl)
 	ctrl.HTTPTestServer.Start()
 	t.Cleanup(ctrl.HTTPTestServer.Close)
-	return ctrl.HTTPTestServer.URL
+	return ctrl
 }
 
-func waitForRunning(t *testing.T, ch <-chan StatusEvent) StatusEvent {
+// waitForRunning completes the sign-in link the bridge shows and waits until
+// it is on the tailnet with an address.
+func waitForRunning(t *testing.T, ctrl *testcontrol.Server, ch <-chan StatusEvent) StatusEvent {
 	t.Helper()
 	deadline := time.After(30 * time.Second)
 	for {
 		select {
 		case ev := <-ch:
+			if ev.BackendState == "NeedsLogin" && ev.AuthURL != "" && !ctrl.CompleteAuth(ev.AuthURL) {
+				t.Fatalf("sign-in link %q is not the test control server's", ev.AuthURL)
+			}
 			if ev.BackendState == "Running" && len(ev.TailscaleIPs) > 0 {
 				return ev
 			}
@@ -50,7 +59,8 @@ func waitForRunning(t *testing.T, ch <-chan StatusEvent) StatusEvent {
 }
 
 func TestBridgeForwardingDialAndTokenAuth(t *testing.T) {
-	controlURL := startTestControl(t)
+	ctrl := startTestControl(t)
+	controlURL := ctrl.HTTPTestServer.URL
 
 	// Private local channel on the home side that receives forwarded Tailscale streams.
 	forwardLn, err := net.Listen("tcp", "127.0.0.1:0")
@@ -131,8 +141,8 @@ func TestBridgeForwardingDialAndTokenAuth(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = peerBridge.Close() })
 
-	homeStatus := waitForRunning(t, homeEvents)
-	_ = waitForRunning(t, peerEvents)
+	homeStatus := waitForRunning(t, ctrl, homeEvents)
+	_ = waitForRunning(t, ctrl, peerEvents)
 
 	if homeStatus.SelfName != "infinitary-home" {
 		t.Fatalf("expected SelfName infinitary-home, got %q", homeStatus.SelfName)
@@ -215,28 +225,42 @@ func TestBridgeForwardingDialAndTokenAuth(t *testing.T) {
 		t.Fatalf("unexpected CertPair error: %v", err)
 	}
 
-	// 4. Logout signs out and restarts interactive login so a fresh sign-in state is emitted.
+	// 4. Logout signs out and restarts interactive login on the same control
+	// server, so a fresh sign-in link is emitted and signing in again brings
+	// the device back under its own name.
+	// The status sink drops lines once its buffer is full, so empty it of the
+	// lines sent since Running before Logout's lines arrive.
+	for len(homeEvents) > 0 {
+		<-homeEvents
+	}
 	logoutCtx, logoutCancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer logoutCancel()
 	if err := homeBridge.Logout(logoutCtx); err != nil {
 		t.Fatalf("Logout failed: %v", err)
 	}
-	deadline := time.Now().Add(10 * time.Second)
-	gotNeedsLogin := false
-	for time.Now().Before(deadline) {
+	signInAgain := time.After(30 * time.Second)
+	for signedOut := false; ; {
+		var ev StatusEvent
 		select {
-		case ev := <-homeEvents:
-			if ev.BackendState == "NeedsLogin" && ev.AuthURL != "" {
-				gotNeedsLogin = true
-			}
-		case <-time.After(100 * time.Millisecond):
+		case ev = <-homeEvents:
+		case <-signInAgain:
+			t.Fatalf("expected a NeedsLogin sign-in link and then Running within 30 s of Logout (saw the link: %v)", signedOut)
 		}
-		if gotNeedsLogin {
+		if ev.BackendState == "NeedsLogin" && ev.AuthURL != "" {
+			if !strings.HasPrefix(ev.AuthURL, controlURL+"/") {
+				t.Fatalf("sign-in link after Logout %q is not on the bridge's control server %s", ev.AuthURL, controlURL)
+			}
+			signedOut = true
+			if !ctrl.CompleteAuth(ev.AuthURL) {
+				t.Fatalf("test control server does not know the sign-in link %q", ev.AuthURL)
+			}
+		}
+		if signedOut && ev.BackendState == "Running" && len(ev.TailscaleIPs) > 0 {
+			if ev.SelfName != "infinitary-home" {
+				t.Fatalf("expected SelfName infinitary-home after signing in again, got %q", ev.SelfName)
+			}
 			break
 		}
-	}
-	if !gotNeedsLogin {
-		t.Fatal("expected NeedsLogin status after Logout")
 	}
 	acceptWG.Wait()
 }
@@ -271,7 +295,8 @@ func proxyRequest(t *testing.T, b *Bridge, req dialRequest) (net.Conn, *bufio.Re
 // a peer's dial reaches the asker's loopback channel under the token, the
 // answer names this device's addresses, and closing the ask stops the listen.
 func TestBridgeListenThroughDialProxy(t *testing.T) {
-	controlURL := startTestControl(t)
+	ctrl := startTestControl(t)
+	controlURL := ctrl.HTTPTestServer.URL
 
 	forwardLn, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -300,7 +325,7 @@ func TestBridgeListenThroughDialProxy(t *testing.T) {
 			t.Fatalf("start %s bridge: %v", name, err)
 		}
 		t.Cleanup(func() { _ = b.Close() })
-		return b, waitForRunning(t, events)
+		return b, waitForRunning(t, ctrl, events)
 	}
 	dest, destStatus := start("infinitary-dest", destToken)
 	peer, _ := start("infinitary-old-home", peerToken)

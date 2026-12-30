@@ -19,6 +19,7 @@ import type { WorkingCopy } from "./recipient";
 import { recoverSeal } from "./recoverSeal";
 import type { SecretAnswerFacts, SecretUseConsent } from "./requesters";
 import type { EndedUseReceipt } from "./requests";
+import { homeSecretRunsDir } from "./runFolder";
 import { SecretsSettings } from "./settings";
 
 /**
@@ -164,6 +165,7 @@ export function startSecrets(options: {
           open: (initialize) =>
             ProtectedSecrets.open({
               dir: join(userData, "secrets"),
+              runsDir: homeSecretRunsDir(userData),
               custody: host.custody,
               ...(host.authentication ? { authentication: host.authentication } : {}),
               environment: hostEnv,

@@ -14,7 +14,7 @@ import type { MergeAuthorization } from "../../src/core/storage/taskRecordTypes"
 import { TaskService } from "../../src/core/tasks/taskService";
 import { gitStarts } from "../../src/core/workspace/gitStarts";
 import { RepoRegistry } from "../../src/core/workspace/repoRegistry";
-import { seedProject } from "../../src/core/workspace/seedProject";
+import { type ProjectSeed, seedProject } from "../../src/core/workspace/seedProject";
 import type { BatchHoldRow } from "../../src/shared/batches";
 import { BatchHostForge, standInGit } from "./batchHost";
 import { freshDatabase } from "./database";
@@ -237,6 +237,10 @@ export function home(
     });
   };
   return {
+    /** Adds another project beside `REPO`. */
+    addProject(seed: ProjectSeed): void {
+      seedProject(db, seed);
+    },
     tasks,
     repos,
     forge,

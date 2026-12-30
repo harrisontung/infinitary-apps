@@ -125,6 +125,7 @@ androidComponents.onVariants { variant ->
 }
 tasks.configureEach {
     if (name.startsWith("merge") && name.endsWith("JniLibFolders")) dependsOn(tailscaleLibrary)
+    if (name == "preBuild") dependsOn(":phoneFiles")
 }
 
 // Credentials come from ANDROID_PUBLISHER_CREDENTIALS, which only android-release.yml's Play jobs set.

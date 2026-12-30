@@ -1,7 +1,7 @@
 import type { ChangeHandle, ChangeRecord } from "@shared/change";
 import { type DecisionCards, decisionCardsFor, taskDecisionCards } from "@shared/decisionCards";
 import type { OverridableHold } from "@shared/holds";
-import { type Said, said, saidLine } from "@shared/i18n/said";
+import { type Said, type SaidPart, said, saidLine } from "@shared/i18n/said";
 import type { ReasoningPick } from "@shared/modelSlots";
 import type { PlacementRequirements } from "@shared/placement";
 import type { RepoView } from "@shared/repos";
@@ -253,9 +253,10 @@ export type UpdateTaskPatch = {
    * `runs_on_ask` - a device id or `this-mac` - or cleared by null, so it
    * follows its parent's or project's again. The crew's placement checks
    * the ask first (`TaskPlacement.runsOnRefusal`) and writes `words`, the
-   * Details row as it now reads, into the timeline.
+   * Details row as it now reads, into the timeline; `said` is the same as
+   * the note's list item (`runsOnChange`).
    */
-  runsOn?: { ask: string | null; words: string };
+  runsOn?: { ask: string | null; words: string; said?: SaidPart };
   title?: string;
   /**
    * A new short title; empty clears it. A new title without one clears the
@@ -696,11 +697,6 @@ export class TaskService {
 
   movingOffComputer(computerId: string): string[] {
     return this.writer.store.shapes.movingOffComputer(computerId);
-  }
-
-  /** The tasks with a copy of their folder on a computer they left (`TaskOwnedShapeStore.withLeftCopies`). */
-  withLeftCopies(): string[] {
-    return this.writer.store.shapes.withLeftCopies();
   }
 
   /** Closed plans whose declared chain was never filed nor reminded of. */

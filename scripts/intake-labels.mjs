@@ -18,6 +18,8 @@ export const ACCEPTED = "accepted";
 export const RELEASED = "released";
 /** On a bug the maintainer's crew does not take or an issue it will not plan, whose change a pull request from anyone is welcome to make. */
 export const PR_WELCOME = "pr-welcome";
+/** On a pull request the waiting-on-author timer closed, until its author's reply opens it again or a maintainer's answer settles it. */
+export const CLOSED_BY_TIMER = "closed by timer";
 /** On a high priority bug from GitHub's side of intake, with or without its first reply; the local round sends the reply it lacks and files its reproduce step. */
 export const NEEDS_REPRODUCE = "needs reproduce";
 /** On an issue GitHub's side of intake left to the local round, for a decision or a reply it will not send. */
@@ -54,6 +56,15 @@ const UPDATE_MARK = /<!-- infinitary-crew-update v1 from=([0-9a-f]{40}) to=([0-9
 export const WRITERS = new Set(["admin", "write"]);
 /** At most this many updates in a row, so a cycle of marks ends. */
 const MOST_UPDATES = 20;
+
+/** The hidden last line of a review's comment that passes one exact version (docs/outside-intake.md, "Check starts"). */
+export const passMark = (sha) => `<!-- infinitary-review-pass v1 sha=${sha} -->`;
+
+/** The version a comment passes, or null. The mark counts only alone on the last line, so a comment quoting one passes nothing. */
+export function readPass(body) {
+  const last = String(body ?? "").trimEnd().split("\n").at(-1);
+  return /^<!-- infinitary-review-pass v1 sha=([0-9a-f]{40}) -->$/.exec(last)?.[1] ?? null;
+}
 
 /** Every update a comment's marks name, as `{from, to}` pairs. */
 export function readUpdates(body) {

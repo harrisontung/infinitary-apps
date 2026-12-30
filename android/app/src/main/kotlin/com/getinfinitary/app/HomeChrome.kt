@@ -160,6 +160,8 @@ class HomeChrome {
             if (by != 0f && follows()) {
                 change { rebase() }
                 panels { rebase() }
+                // The app's own scroll is no reader's flick: timed against the reading before it, it showed the bars again.
+                lastReading = null
                 scroll.dispatchRawDelta(by * density)
             }
         }

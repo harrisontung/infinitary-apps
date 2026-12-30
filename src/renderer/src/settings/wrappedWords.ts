@@ -5,7 +5,8 @@ import {
   formatUsd,
 } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
-import type { RecordRefusal, UsageWrapped, UsageWrappedQuery } from "@shared/usageWrapped";
+import type { UsageWrappedQuery } from "@shared/usageReadArgs";
+import type { RecordRefusal, UsageWrapped } from "@shared/usageWrapped";
 import {
   presentNumbers,
   type WrappedColors,

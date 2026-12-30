@@ -168,6 +168,14 @@ export function SharingSectionView({
         >
           {m.settingsSharingUpdateCheck()}
         </p>
+        {view && view.diagnosticsDestination !== null && !view.diagnosticsLocked && (
+          <p
+            data-sharing-add-count
+            style={{ margin: 0, fontSize: "var(--text-sm)", color: SETTINGS_QUIET_TEXT }}
+          >
+            {m.settingsSharingAddCount()}
+          </p>
+        )}
         <div data-sharing-privacy>
           <Button
             variant="secondary"

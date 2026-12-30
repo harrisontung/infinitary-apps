@@ -123,6 +123,8 @@
   "commandFirstMatesOpen": "Сменить старпома",
   "commandFirstMatesOpenWords": "старпом, компьютер, сменить, другой",
   "commandFirstMatesShow": "Показать вашего старпома на компьютере {name}",
+  "commandFirstmateInterrupt": "Прервать старпома",
+  "commandFirstmateInterruptWords": "прервать, остановить, стоп, отменить, завершить, завис, застрял, старпом",
   "commandFirstmateReply": "Открыть разговор",
   "commandFirstmateReplyWords": "разговор, чат, история, ответить, сообщение, карточки",
   "commandFocusCardActions": "Перейти к кнопкам карточки",

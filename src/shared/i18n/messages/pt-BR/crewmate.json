@@ -20,7 +20,7 @@
   "crewmateContainerNoAntigravity": "O Antigravity roda seus comandos no próprio computador, e os comandos desta tarefa rodam em um contêiner. Escolha outro modelo para ela.",
   "crewmateContainerStopped": "{runtime} não está em execução em {computer}, e os comandos desta tarefa rodam dentro dele. Inicie-o lá e tente a tarefa de novo.",
   "crewmateContainerStoppedHere": "{runtime} não está em execução neste computador, e os comandos desta tarefa rodam dentro dele. Inicie-o e tente a tarefa de novo.",
-  "crewmateContainerUnread": "O Git dentro do contêiner desta tarefa não consegue ler {names}, por isso o contêiner continua com o que há nele.",
+  "crewmateContainerUnread": "O Git dentro do contêiner ou da máquina virtual desta tarefa não consegue ler {names}, por isso tudo continua lá como está.",
   "crewmateContainerWindows": "{computer} usa Windows, onde o Infinitary ainda não consegue abrir um contêiner, e os comandos desta tarefa rodam em um. Mova a tarefa para um Mac ou um computador com Linux.",
   "crewmateContainerWindowsHere": "Este computador usa Windows, onde o Infinitary ainda não consegue abrir um contêiner, e os comandos desta tarefa rodam em um. Mova a tarefa para um Mac ou um computador com Linux.",
   "crewmateCut": {
@@ -52,6 +52,9 @@
   "crewmateFirstmate": "Imediato",
   "crewmateFold": "recolher",
   "crewmateGitTookTooLong": "O Git demorou demais para responder, por isso o Infinitary o interrompeu.",
+  "crewmateGuestNoAntigravity": "O Antigravity roda seus comandos no próprio computador, e os comandos desta tarefa rodam em uma máquina virtual. Escolha outro modelo para ela.",
+  "crewmateGuestUnsupported": "{computer} não consegue abrir uma máquina virtual para os comandos desta tarefa: isso exige um Mac com Apple Silicon. Mova a tarefa para um.",
+  "crewmateGuestUnsupportedHere": "Este computador não consegue abrir uma máquina virtual para os comandos desta tarefa: isso exige um Mac com Apple Silicon. Mova a tarefa para um.",
   "crewmateIdle": "Ocioso",
   "crewmateInterruptHint": "para interromper",
   "crewmateModelChoiceKeptCaptain": "você escolheu {choice}, que a mantém em {running}",

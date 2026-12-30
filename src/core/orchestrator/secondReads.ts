@@ -64,7 +64,7 @@ export function secondReadOffer(
   return run.version === version ? undefined : "again";
 }
 
-/** What a card's line says of a read with no verdict yet or none at all; undefined once it is done. */
+/** What a card says of a read with no verdict yet or none at all; undefined once it is done. */
 export function unfinishedFact(
   run: SecondReadRun,
   words: {
@@ -232,7 +232,7 @@ export function endNotRun<Run extends SecondReadRun>(
     ...run,
     ...end,
     state: "not-run",
-    // The English why the record keeps; the card's line words it from notRun.
+    // The English why the record keeps; the card words it from notRun.
     why: typeof why === "string" ? why : englishOf(why),
     at: host.now(),
   });

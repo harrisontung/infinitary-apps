@@ -1,11 +1,6 @@
 import type { CardNote } from "@shared/cardNotes";
-import {
-  type Card,
-  type CardMessage,
-  cardTakesReplies,
-  splitSettleFacts,
-  takesTaskFacts,
-} from "@shared/cards";
+import { takesTaskFacts } from "@shared/cardStanding";
+import { type Card, type CardMessage, cardTakesReplies, splitSettleFacts } from "@shared/cards";
 import type { DefaultCardSize } from "@shared/preferences";
 import { secretKeepFields } from "@shared/secrets";
 import { dockedCardOf } from "../../cards/browserRequest";

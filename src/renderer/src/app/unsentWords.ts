@@ -1,4 +1,5 @@
 import { pageQueue } from "../cards/markedPictures";
+import { homeCardsOf } from "./predictedCards";
 import { type ShellState, useShellStore } from "./store";
 import { notesTaken, wordsTaken } from "./takenDrafts";
 
@@ -14,8 +15,9 @@ import { notesTaken, wordsTaken } from "./takenDrafts";
  */
 export function holdsUnsentWords(state: ShellState): boolean {
   // A card answered or withdrawn elsewhere left the stack, and what it held
-  // here shows in no field; a page's own queue of notes has no card.
-  const open = new Set(state.cards.map((card) => card.id));
+  // here shows in no field; a page's own queue of notes has no card. A card
+  // only pressed here may come back, so the home's list says which are open.
+  const open = new Set(homeCardsOf(state).map((card) => card.id));
   const page = pageQueue("");
   const shown = <T>(held: Record<string, T>) =>
     Object.entries(held).filter(([owner]) => open.has(owner) || owner.startsWith(page));

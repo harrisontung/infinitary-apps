@@ -6,12 +6,12 @@ import spacing from "../../.claude/skills/infinitary-design/tokens/spacing.css?r
 import typography from "../../.claude/skills/infinitary-design/tokens/typography.css?raw";
 import script from "../../src/renderer/src/plugins/builtin/observe/observe.frame.js?raw";
 import html from "../../src/renderer/src/plugins/builtin/observe/observe.html?raw";
-import {
-  FIRSTMATE_SESSION_ID,
-  type ObserveSessionDetail,
-  type ObserveSessionSummary,
-  type ObserveTurn,
-  type ObserveUsageTotals,
+import { FIRSTMATE_SESSION_ID } from "../../src/shared/firstmateSession";
+import type {
+  ObserveSessionDetail,
+  ObserveSessionSummary,
+  ObserveTurn,
+  ObserveUsageTotals,
 } from "../../src/shared/observe";
 import type { ReadName, ReadResult } from "../../src/shared/reads";
 import { NOTES } from "./notesPanel";

@@ -257,6 +257,27 @@ describe("GitLab pipeline evidence through crewmate tools and the key made there
     );
   });
 
+  // INF-18531's approved plan, part read-together: other hosts keep working one run at a time.
+  it("reads several pipelines one at a time, each as it reads alone", async () => {
+    const { read, seen } = await fixture({
+      route: (req, res) => {
+        if (!req.url?.startsWith(`${PREFIX}/pipelines/11/jobs`)) return false;
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify([{ ...JOB, id: 21, name: "publish", status: "success" }]));
+        return true;
+      },
+    });
+    const alone = [
+      (await read.run({ runId: 10 })).text,
+      (await read.run({ runId: 11 })).text,
+    ] as const;
+    expect(alone[1]).toContain("publish");
+    const reads = seen.splice(0).map(({ path }) => path);
+    const together = (await read.run({ runId: [10, 11] })).text;
+    expect(together).toBe(`=== run 10 ===\n${alone[0]}\n\n=== run 11 ===\n${alone[1]}`);
+    expect(seen.map(({ path }) => path).sort()).toEqual(reads.sort());
+  });
+
   it("preserves GitLab permission and job membership refusals for contributions", async () => {
     const denied = await fixture({ hostedInFork: true, status: 403 });
     expect((await denied.read.run({ runId: PIPELINE.id })).text).toContain(

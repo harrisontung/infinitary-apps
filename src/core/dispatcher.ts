@@ -110,6 +110,7 @@ import { taskRowChannels } from "./tasks/taskRowChannels";
 import { dispatcherHomeUpdates } from "./update/homeUpdateWiring";
 import { createUpdateHold } from "./update/updateHold";
 import { homeViewWindows, pickerAt, type ViewWindows } from "./viewWindows";
+import { firstCommitNotSignedLine } from "./workspace/firstCommit";
 import { projectRefused } from "./workspace/forgeAuth";
 import { projectPageFile } from "./workspace/projectPage";
 
@@ -426,7 +427,16 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     "inf:conversation:last-turn": () => services.tasks.capture.lastTurn(),
     "inf:conversation:thread": (request) => services.tasks.capture.conversation(request),
     "inf:pictures:sent": (owner, number) => services.tasks.capture.sentPicture(owner, number),
-    "inf:conversation:state": () => ({ busy: services.firstmate.isBusy() }),
+    "inf:conversation:state": () => ({
+      busy: services.firstmate.isBusy(),
+      turn: services.firstmate.stop.offer.read(),
+    }),
+    "inf:firstmate:interrupt": async ({ turnId }) => ({
+      outcome: await services.firstmate.stop.interrupt(turnId),
+    }),
+    "inf:firstmate:try-again": ({ askId }) => ({
+      outcome: services.firstmate.stop.tryAgain(askId) ? "trying" : "gone",
+    }),
     "inf:task:abort": async (taskId) => {
       await services.supervisor.sessions.abort(taskId);
       return { ok: true as const };
@@ -487,6 +497,11 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
         const result = await setupWithAccount(services, spec);
         if (result.repo.kind === "personal")
           throw new Error("Your personal workspace is already managed and cannot be added here.");
+        if (result.firstCommitNotSigned)
+          services.broadcastEvent({
+            type: "firstmate_note",
+            ...firstCommitNotSignedLine(result.repo.name, result.firstCommitNotSigned),
+          });
         if (result.created) {
           await services.projectContributions.discover(result.repo.id).catch((error: unknown) => {
             services.broadcastEvent({
@@ -805,12 +820,13 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     },
     "inf:cards:show": (cardId) => {
       const { cards } = services.supervisor;
-      if (cards.has(cardId)) cards.showOpenCard(cardId);
+      const aside = cards.ended.get(cardId)?.minimized === true;
+      if (cards.has(cardId) || aside) cards.showOpenCard(cardId);
       const open = cards.shown(cardId);
       if (open) return withPlaceQuestion(open, services.tasks);
       const past = cards.past(cardId);
       if (!past) throw new Error(`No card ${cardId}. Read its id from the task record.`);
-      services.broadcastEvent({ type: "past_card_shown", cardId });
+      if (!aside) services.broadcastEvent({ type: "past_card_shown", cardId });
       return withPlaceQuestion(past, services.tasks);
     },
     // Pointing, as show-card does (primitives/app-actions.md): the window
@@ -917,6 +933,7 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     "inf:settings:listings:get": (fresh) => services.listings.view(fresh),
     "inf:settings:listings:find": (ask) => services.listings.find(ask),
     "inf:settings:listings:look": (id) => services.listings.look(id),
+    "inf:settings:listings:picture": (ask) => services.listings.picture(ask),
     "inf:settings:listings:add": (id) => services.listings.add(id),
 
     "inf:cards:seen": (cardId, offerId) => {

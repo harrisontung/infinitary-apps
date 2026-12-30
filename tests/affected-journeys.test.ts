@@ -131,7 +131,13 @@ describe("which journeys a change affects", () => {
 
   it("runs every spec that imports a changed helper, including one every spec imports", () => {
     expect(picked({ changed: ["tests/e2e/board.ts"] })).toEqual(["tests/e2e/a.spec.ts"]);
-    expect(picked({ changed: ["tests/e2e/launch.ts"] })).toEqual(specs);
+    const reached = select({
+      changed: ["tests/e2e/launch.ts"],
+      sourceDiff: "",
+      specs: catalog(specs),
+      read,
+    });
+    expect([...reached.keys()].filter((file) => specs.includes(file)).sort()).toEqual(specs);
   });
 
   it("runs every spec that reaches a changed helper outside tests/e2e, through any helper", () => {
@@ -1239,8 +1245,11 @@ describe("complete journey selection", () => {
     expect(pick(["tests/e2e/usage.ts"]).get("tests/e2e/custom-usage.spec.ts")).toEqual([
       "imports tests/e2e/usage.ts, which the change edits",
     ]);
-    // A helper more journeys import than the cap waits for the swept batch.
-    expect(pick(["tests/e2e/launch.ts"]).size).toBe(0);
+    // A helper more journeys import than the cap does not request its ordinary importers.
+    expect([...pick(["tests/e2e/launch.ts"]).keys()].sort()).toEqual([
+      "tests/e2e/tailscale.spec.ts",
+      "tests/e2e/task-browser-booking.spec.ts",
+    ]);
     const firstRun = pick(["src/renderer/src/app/FirstRunGate.tsx"]);
     for (const spec of [
       "tests/e2e/bedrock-provider.spec.ts",
@@ -1427,6 +1436,44 @@ describe("complete journey selection", () => {
     );
   });
 
+  // The Dec 28 audit (INF-21240): isolate each culprit's named path from its other edits.
+  it.each([
+    ["INF-16585", "src/core/orchestrator/intake.ts", "autonomy.spec.ts"],
+    ["INF-16015", "src/shared/preferences.ts", "task-browser-sign-ins.spec.ts"],
+    ["INF-16015", "src/shared/preferences.ts", "integrations-google-accounts.spec.ts"],
+    ["INF-16587", "tests/e2e/launch.ts", "task-browser-booking.spec.ts"],
+    ["INF-16587", "tests/e2e/launch.ts", "tailscale.spec.ts"],
+    ["INF-17793", "src/renderer/src/settings/UpdateChannelRow.tsx", "update-channels.spec.ts"],
+    ["INF-18855", "src/renderer/src/cards/cardReadingPlace.ts", "card-reading-place.spec.ts"],
+  ])(
+    "requests the Dec 28 audit's late journey for %s when %s changes (%s)",
+    (_fault, file, spec) => {
+      const chosen = requested(
+        select({ changed: [file], sourceDiff: "", specs: actualSpecs, read: readRepository }),
+      );
+      expect(chosen.get(`tests/e2e/${spec}`)).toContain(
+        `targeted fallback a request runs for ${file}`,
+      );
+    },
+  );
+
+  // INF-20505: a batch found a refusal that a pressed card's body never heard, in a journey no
+  // branch of the change had run.
+  it.each([
+    "src/renderer/src/app/cardActions.ts",
+    "src/renderer/src/app/predictedCards.ts",
+    "src/renderer/src/app/pressLedger.ts",
+    "src/renderer/src/app/stage/CardLayer.tsx",
+    "src/renderer/src/cards/stageSlots.ts",
+  ])("requests the journey that refuses a press inside a card when %s changes", (file) => {
+    const chosen = requested(
+      select({ changed: [file], sourceDiff: "", specs: actualSpecs, read: readRepository }),
+    );
+    expect(chosen.get("tests/e2e/card-action-feedback.spec.ts")).toContain(
+      `targeted fallback a request runs for ${file}`,
+    );
+  });
+
   // INF-19647's review of one day's late faults, the captain's pick "Start now" for the links
   // that choose the tests four changes broke.
   it.each([
@@ -1482,6 +1529,27 @@ describe("complete journey selection", () => {
       const stack = pick("cardService.ts");
       expect(stack).toContain("tests/e2e/card-threads.spec.ts");
       expect(pick(owner)).toEqual(expect.arrayContaining(stack));
+    },
+  );
+
+  // INF-22089 split these files out of inboxStore.ts with no test lost: each journey an edit to
+  // the store requests stays requested for them.
+  it.each(["laneHolds.ts", "placeholders.ts"])(
+    "requests every journey the inbox store requests when %s changes",
+    (split) => {
+      const pick = (file: string) => [
+        ...requested(
+          select({
+            changed: [`src/core/storage/${file}`],
+            sourceDiff: "",
+            specs: actualSpecs,
+            read: readRepository,
+          }),
+        ).keys(),
+      ];
+      const store = pick("inboxStore.ts");
+      expect(store).toContain("tests/e2e/priority-notice.spec.ts");
+      expect(pick(split)).toEqual(expect.arrayContaining(store));
     },
   );
 

@@ -26,6 +26,7 @@ import {
   fakeCrewmate,
   fakeCrewTimersEachTest,
   intentOf,
+  reboot,
   type SetupExtras,
   setup,
   tick,
@@ -43,6 +44,7 @@ import { STANDING_YES_ACTION_ID } from "./cardYeses";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
 import { integrationApprovalCard } from "./integrationApprovalCard";
 import { writeSentLine } from "./integrationAsks";
+import { renderWake } from "./wakes";
 
 fakeCrewTimersEachTest();
 
@@ -215,6 +217,87 @@ describe("a click on a card, as CardActions takes it", () => {
     ).toEqual({});
     expect(settle).not.toHaveBeenCalled();
     expect(merge).not.toHaveBeenCalled();
+  });
+});
+
+// INF-19301: a stop after the captain's click on a crewmate's own card leaves
+// its one write told once at the next start, and never sent again.
+describe("a crewmate's own card's write over a stop", () => {
+  it.each([
+    { stop: "while it is sent", hold: true, says: "is unknown" },
+    { stop: "after its outcome is kept and before the crewmate hears", hold: false, says: "201" },
+  ])(
+    "tells the crewmate once at the next start what came of it when the app stops $stop",
+    async ({ hold, says }) => {
+      const calls: string[] = [];
+      let tasks: Harness["tasks"] | undefined;
+      // Takes the ask as the app's own sends do (`GithubGatewayService.sendAsk`).
+      const sendWriteAsk = vi.fn(async (taskId: string, askId: string): Promise<WriteAskSent> => {
+        const taken = tasks?.delivery.takeWriteAsk(taskId, askId, askId);
+        if (!taken || !("ask" in taken))
+          return { ok: false, call: "", place: "", outcome: { kind: "refused", why: "taken" } };
+        calls.push(askId);
+        if (hold) return new Promise<never>(() => {});
+        tasks?.delivery.recordWriteAskOutcome(taskId, askId, sent().outcome);
+        return { ...sent(), ask: taken.ask };
+      });
+      const h = await askedWrite({ sendWriteAsk });
+      tasks = h.tasks;
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      // The app is gone before the message is.
+      if (!hold)
+        vi.spyOn(h.supervisor.steer, "steerCrewmate").mockRejectedValueOnce(
+          new Error("the app stopped"),
+        );
+      h.supervisor.cardActions.act(h.cardId, "send");
+      await tick();
+      expect(calls).toEqual(["ask-1"]);
+      expect(h.tasks.delivery.withUntoldPresses().map((task) => task.id)).toEqual([h.taskId]);
+
+      const told: string[] = [];
+      const start = async () => {
+        const app = reboot(
+          { paths: h.paths, db: h.db, workspace: h.workspace },
+          async () => fakeCrewmate(),
+          { sendWriteAsk },
+        );
+        vi.spyOn(app.steer, "steerCrewmate").mockImplementation(async (task, body) => {
+          expect(task).toBe(h.taskId);
+          told.push(renderWake(body as Parameters<typeof renderWake>[0]));
+          return "queued" as never;
+        });
+        app.setFirstmateHooks({ notifyOp: vi.fn(), retryConverse: vi.fn() });
+        await tick();
+        await app.disposeAll();
+      };
+      await start();
+      await start();
+      expect(told).toHaveLength(1);
+      expect(told[0]).toContain("ask ask-1 ");
+      expect(told[0]).toContain(says);
+      expect(sendWriteAsk).toHaveBeenCalledTimes(1);
+      expect(h.tasks.delivery.withUntoldPresses()).toEqual([]);
+      const ask = h.tasks.get(h.taskId)?.delivery?.writeAsks?.find((kept) => kept.id === "ask-1");
+      expect(ask?.outcome?.kind).toBe(hold ? "unknown" : "answered");
+    },
+  );
+
+  it("leaves nothing to tell at the next start once its task closed during the send", async () => {
+    let answer: (value: WriteAskSent) => void = () => {};
+    let tasks: Harness["tasks"] | undefined;
+    const sendWriteAsk = vi.fn((taskId: string, askId: string) => {
+      tasks?.delivery.takeWriteAsk(taskId, askId, askId);
+      return new Promise<WriteAskSent>((resolve) => {
+        answer = resolve;
+      });
+    });
+    const h = await askedWrite({ sendWriteAsk });
+    tasks = h.tasks;
+    h.supervisor.cardActions.act(h.cardId, "send");
+    h.tasks.close(h.taskId, { status: "dropped", reason: "cancelled", actor: "captain" });
+    answer(sent());
+    await tick();
+    expect(h.tasks.delivery.withUntoldPresses()).toEqual([]);
   });
 });
 

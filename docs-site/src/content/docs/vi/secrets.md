@@ -98,8 +98,8 @@ Thẻ cho biết chính xác cái gì sẽ nhận được bí mật:
 
 - **Bí mật**: từng bí mật, và tên mà chương trình nhận nó.
 - **Chạy**: lệnh chính xác.
-- **Chạy trong**: container riêng của tác vụ, khi các lệnh của tác vụ [chạy trong container](/vi/projects/#working-copies).
-  Chương trình khởi động ở đó, và trong lúc nó chạy, bí mật không được che khỏi các chương trình khác trong container ấy.
+- **Chạy trong**: container hoặc máy ảo riêng của tác vụ, khi các lệnh của tác vụ [chạy trong đó](/vi/projects/#working-copies).
+  Chương trình khởi động ở đó, và trong lúc nó chạy, bí mật không được che khỏi các chương trình khác trong đó.
 - **Lý do của thủy thủ**: lý do của thủy thủ, bằng lời của chính nó.
 
 **Mọi thứ đã được kiểm tra** liệt kê những gì Infinitary đã kiểm tra về chương trình, và những gì nó không thể kiểm tra.
@@ -276,6 +276,7 @@ Trên máy tính Linux cài gói .deb, .rpm hoặc gói Arch mà không có màn
 Trên máy tính Windows như vậy, thông báo hướng dẫn đặt mật khẩu trong Cài đặt Windows, mục Tài khoản → Tùy chọn đăng nhập; tại đó bạn cũng có thể thiết lập Windows Hello.
 Sau mỗi lần khởi động Infinitary, thông báo xuất hiện khi bạn bấm OK trong Bảo mật Windows mà không nhập mật khẩu.
 **Thêm bí mật** và **Chuyển từ công cụ khác** bị tắt, cũng như **Duyệt việc dùng bí mật** trong Cài đặt → **Thiết bị** trên máy tính đó, **Gỡ bỏ** trong **Quyết định đã lưu** và **Dừng duyệt**.
+**Lưu bản sao lưu đã mã hóa** và **Khôi phục từ bản sao lưu** cũng bị tắt, vì cả hai đều cần máy tính đó xác nhận đó là bạn.
 Một lần dùng được một quyết định đã lưu bao gồm, hoặc có mọi bí mật đều ở Luôn cho phép, vẫn chạy.
 Nếu một điện thoại, máy Mac hoặc PC Windows đã duyệt việc dùng bí mật, mục này và từng lần dùng đang chờ đều nêu tên thiết bị đó: hãy cho phép từng lần dùng từ đó, một lần hoặc cho tác vụ của nó, và **Thêm bí mật** cùng **Chuyển từ công cụ khác** vẫn bật.
 Trên máy Mac hoặc PC Windows đã thiết lập để duyệt, bạn cũng có thể chọn **Luôn cho phép** hoặc **Cho phép trong 10 phút** khi thẻ có các lựa chọn đó, hoặc bật hay tắt **Luôn cho phép** cho từng khóa.

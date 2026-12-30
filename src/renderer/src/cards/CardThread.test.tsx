@@ -4,6 +4,7 @@ import { said as fact, saidList } from "@shared/i18n/said";
 import type { MouseEvent, ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
+import type { ThreadLine } from "../app/pressLedger";
 import { CardThread, LatestLine, MessageList, settingsRows } from "./CardThread";
 import { threadWaitLine } from "./useThreadWait";
 
@@ -441,4 +442,39 @@ describe("a thread collapsed into its card (FI3-1130)", () => {
     expect(held).not.toContain("can each fix link to its pull request?");
     expect(held).toContain('data-thread-cue-state="">4 messages<');
   });
+
+  // The approved plan's "drawn within one frame": a reply on its way says what it carries, never a blank line.
+  it.each([
+    ["pictures", { pictures: true as const }, "A picture"],
+    ["a file", { files: [{ name: "chart.pdf", bytes: 3 }] }, "chart.pdf"],
+    [
+      "a note",
+      {
+        notes: [
+          {
+            start: 0,
+            key: "p1",
+            kind: "paragraph",
+            excerpt: "Fri 6 to Sun 8",
+            line: 3,
+            comment: "Too early",
+          },
+        ],
+      },
+      "Too early",
+    ],
+    ["answers", { answers: [{ name: "harbour", values: ["north"], changed: true }] }, "1 value"],
+  ] as [string, Partial<ThreadLine>, string][])(
+    "names %s sent with no words, in the thread and collapsed",
+    (_carried, carries, words) => {
+      const line = { ...said(-1, "captain", ""), sending: true as const, ...carries };
+      const cue = renderToStaticMarkup(
+        <LatestLine cardId="c" messages={[line]} onOpen={() => {}} />,
+      );
+      expect(cue.match(/data-thread-cue-said="">([^<]*)</)?.[1]).toContain(words);
+      const open = renderToStaticMarkup(<MessageList messages={[line]} />);
+      expect(open).toContain(words);
+      expect(open).toMatch(/data-thread-sending=""[^>]*>Sending…</);
+    },
+  );
 });

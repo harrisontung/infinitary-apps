@@ -57,6 +57,7 @@
     "src/renderer/src/cards/taskTimeWords.ts",
     "src/renderer/src/plugins/reads/executor.ts",
     "src/renderer/src/plugins/reads/oneTime.ts",
+    "src/renderer/src/plugins/reads/renewWhileSeen.ts",
     "src/renderer/src/plugins/reads/resync.ts",
     "src/renderer/src/cards/cardGeometry.ts",
     "src/renderer/src/cards/cardKeys.ts",
@@ -186,6 +187,7 @@
     "src/renderer/src/plugins/frames/frameLink.ts",
     "src/renderer/src/plugins/frames/frameSubscriptions.ts",
     "src/renderer/src/plugins/frames/namedCardFile.ts",
+    "src/renderer/src/plugins/frames/pageSettling.ts",
     "src/renderer/src/plugins/frames/storeSeen.ts",
     "src/panels/knowledge/graph.ts",
     // The stack the views draw, which the card places' bounded check compares

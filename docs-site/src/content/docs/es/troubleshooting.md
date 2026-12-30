@@ -70,6 +70,10 @@ Otras palabras en una tarea dicen qué la retiene:
 - «Esperando mientras otra tarea trabaja»: ese Mac tiene poca memoria y empieza una tarea a la vez, así que esta empieza por su cuenta cuando la tarea que trabaja allí haga una pausa o termine.
 - «Esperando» y algo fuera de la app, como la versión de otro proyecto: una parte de un plan aprobado empieza cuando eso llegue.
 
+Una tarea en cola que espera solo porque ninguna computadora tiene suficiente memoria o procesadores libres ofrece **Iniciar ahora** en su menú y en su registro.
+La app pregunta una vez, nombra la computadora y lo que le falta, y luego inicia la tarea allí de todos modos.
+También puedes decirle a tu primer oficial que la inicie de todos modos.
+
 ## Las comprobaciones fallaron en una solicitud de incorporación de cambios {#the-checks-failed-on-a-pull-request}
 
 Cuando las comprobaciones fallan, el tripulante que hizo la solicitud de incorporación de cambios las corrige y trae una nueva versión.

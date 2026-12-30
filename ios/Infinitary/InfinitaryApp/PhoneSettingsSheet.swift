@@ -151,7 +151,7 @@ struct PhoneSettingsSheet: View {
         .task { await session.follow { await google?.refresh() } }
         .task(id: watch) { await follow() }
         // Community draws with no answer, so it is drawn again on what this phone knows of the computer.
-        .onChange(of: settings?.community.reach, initial: true) { settings?.community.build() }
+        .onChange(of: settings.map { settings in PhoneCommunity.Side.allCases.map(settings.community.reach) }, initial: true) { settings?.community.build() }
         // A page the computer stopped answering leaves the list, and the sheet with it.
         .onChange(of: shown) { _, shown in
             if let section, !shown.contains(section), !waiting(section) { path = []; settings?.closeRule(); self.section = nil }
@@ -369,8 +369,10 @@ struct PhoneSettingsSheet: View {
     }
 
     private var watch: Watch {
-        Watch(place: Place(section: section, detail: path.last),
-              settings: session.settingsRevision, work: section == .usage ? session.workRevision : 0)
+        // How a made item stands follows its share task, which nothing but the work itself tells of.
+        let works = section == .usage || section == .community && settings?.community.side == .mine
+        return Watch(place: Place(section: section, detail: path.last),
+                     settings: session.settingsRevision, work: works ? session.workRevision : 0)
     }
 
     /// Reads what the page under the top bar shows: at once as it opens, once after a burst of changes settles, and

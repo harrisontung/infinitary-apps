@@ -229,6 +229,7 @@ struct PhoneTasks: View {
             messageContext.openTask = nil
             messageContext.taskID = task.id; selected = task
         }
+        .onChange(of: messageContext.homeCleared) { _, cleared in if !inPlace || cleared.forCard { selected = nil } }
         // INF-3830 piece 3: a panel's tap on a task opens it as a row's tap does (`openTask`), or straight to its record
         // (`openRecord`); closed work the board left out is read first, as for a card's task key. A point that comes
         // before the board is read, as a widget's tap on a cold launch or on another computer does, waits for it. It also
@@ -551,7 +552,7 @@ struct PhoneTasks: View {
     /// The ask's own button: Start through the start the record draws at the tap, any other move as the Mac sends it,
     /// with the review Drop task asked about.
     private func confirm(_ ask: RowAsk) {
-        if ask.op == "start-task" { start(ask.task, move: ask.op); return }
+        if ask.op == "start-task" || ask.op == "start-anyway" { start(ask.task, move: ask.op); return }
         var args: [Any] = [ask.task.id, ask.op]
         if let review = ask.review { args.append(review) }
         run(ask.task, args: args)

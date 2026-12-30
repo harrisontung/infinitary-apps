@@ -247,6 +247,8 @@ export type CrewDelegate = NamedWords & {
     priority?: number;
     /** Writes about the new task, given its id: they commit with its row or not at all. */
     alongside?: (taskId: string) => void;
+    /** The change whose story left open what this task is filed for (`TaskGraph.linkFound`). */
+    foundOn?: string;
   }): Promise<{
     taskId: string;
     /** `queued` for work that waits, otherwise starting behind the answer (INF-3060). */
@@ -748,6 +750,7 @@ export function createCrewTools(delegate: CrewDelegate) {
       priority: Type.Optional(
         Type.Integer({ minimum: 0, maximum: 3, description: "As create_task's priority." }),
       ),
+      found_on: Type.Optional(Type.String({ description: "As create_task's found_on." })),
       shape: Type.Optional(
         Type.Object(
           {
@@ -888,6 +891,7 @@ export function createCrewTools(delegate: CrewDelegate) {
           ? { blockedBy: params.blocked_by }
           : {}),
         ...(params.priority !== undefined ? { priority: params.priority } : {}),
+        ...(params.found_on?.trim() ? { foundOn: params.found_on.trim() } : {}),
         ...(repairsBatch
           ? {
               alongside: (filed: string) => {

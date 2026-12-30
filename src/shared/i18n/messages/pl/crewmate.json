@@ -20,7 +20,7 @@
   "crewmateContainerNoAntigravity": "Antigravity wykonuje swoje polecenia na samym komputerze, a polecenia tego zadania działają w kontenerze. Wybierz dla niego inny model.",
   "crewmateContainerStopped": "Na komputerze {computer} nie działa {runtime}, w którym działają polecenia tego zadania. Uruchom go tam, a potem spróbuj ponownie z tym zadaniem.",
   "crewmateContainerStoppedHere": "Na tym komputerze nie działa {runtime}, w którym działają polecenia tego zadania. Uruchom go, a potem spróbuj ponownie z tym zadaniem.",
-  "crewmateContainerUnread": "Git w kontenerze tego zadania nie może odczytać {names}, dlatego kontener pozostaje wraz z zawartością.",
+  "crewmateContainerUnread": "Git w kontenerze lub maszynie wirtualnej tego zadania nie może odczytać {names}, dlatego całość pozostaje wraz z zawartością.",
   "crewmateContainerWindows": "{computer} działa w systemie Windows, gdzie Infinitary nie umie jeszcze otworzyć kontenera, a polecenia tego zadania działają w kontenerze. Przenieś zadanie na Maca lub komputer z Linuksem.",
   "crewmateContainerWindowsHere": "Ten komputer działa w systemie Windows, gdzie Infinitary nie umie jeszcze otworzyć kontenera, a polecenia tego zadania działają w kontenerze. Przenieś zadanie na Maca lub komputer z Linuksem.",
   "crewmateCut": {
@@ -54,6 +54,9 @@
   "crewmateFirstmate": "Pierwszy oficer",
   "crewmateFold": "zwiń",
   "crewmateGitTookTooLong": "Git zbyt długo nie odpowiadał, więc Infinitary go zatrzymał.",
+  "crewmateGuestNoAntigravity": "Antigravity wykonuje swoje polecenia na samym komputerze, a polecenia tego zadania działają w maszynie wirtualnej. Wybierz dla niego inny model.",
+  "crewmateGuestUnsupported": "{computer} nie może otworzyć maszyny wirtualnej dla poleceń tego zadania: potrzebny jest Mac z układem Apple. Przenieś zadanie na takiego Maca.",
+  "crewmateGuestUnsupportedHere": "Ten komputer nie może otworzyć maszyny wirtualnej dla poleceń tego zadania: potrzebny jest Mac z układem Apple. Przenieś zadanie na takiego Maca.",
   "crewmateIdle": "Bezczynny",
   "crewmateInterruptHint": "aby przerwać",
   "crewmateModelChoiceKeptCaptain": "twój wybór: {choice}, więc zostaje na modelu {running}",

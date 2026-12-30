@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 import java.util.zip.ZipFile
 
 // The phone's logic without Android: the JVM tests build and run it on any computer.
@@ -39,6 +40,10 @@ dependencies {
 // a call Android 10 lacks built and passed every JVM test, then closed the app on the phone (docs/android-build.md,
 // "The Android 10 call check"). The tests and the release check run on a computer and may call what they like.
 animalsniffer { defaultTargets("main") }
+
+// Its sources, words and test files include the phone's generated ones.
+tasks.withType<KotlinCompile>().configureEach { dependsOn(":phoneFiles") }
+tasks.withType<ProcessResources>().configureEach { dependsOn(":phoneFiles") }
 
 tasks.test {
     // The kit replays the fixtures the iPhone kit reads, from that kit's folder: hand-recorded ones such as home.json and

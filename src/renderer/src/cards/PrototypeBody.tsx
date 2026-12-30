@@ -1,4 +1,5 @@
 import { windowFrameDocument, windowFrameText } from "@shared/browserFrames";
+import { isPlayableBody, isPreviewBody, REVISION_TARGETS_MAX } from "@shared/cardBodyShape";
 import { cardNavigationParts } from "@shared/cardParts";
 import {
   cardDataNames,
@@ -11,12 +12,7 @@ import {
   viewablePictures,
 } from "@shared/cardPictures";
 import type { CardWidth } from "@shared/cards";
-import {
-  isPlayableBody,
-  isPreviewBody,
-  REVISION_TARGETS_MAX,
-  splitSettleFacts,
-} from "@shared/cards";
+import { splitSettleFacts } from "@shared/cards";
 import * as m from "@shared/i18n/messages.generated";
 import { wordSaidBody } from "@shared/i18n/said";
 import type {
@@ -28,8 +24,8 @@ import type {
 import { FRAME_ALLOW, FRAME_SANDBOX } from "@shared/plugins/containment";
 import { cardLibraryNames } from "@shared/plugins/frameBodyGuard";
 import { type FrameMount, type FrameTheme, frameTitle } from "@shared/plugins/frameDocument";
+import { frameReads } from "@shared/plugins/frameReads";
 import { frameVoteMessageSchema } from "@shared/plugins/frameVoteScript";
-import { frameReads } from "@shared/reads";
 import { appBodyOf } from "@shared/welcome";
 import {
   useCallback,
@@ -1175,7 +1171,7 @@ function SrcdocCardBody(props: SrcdocProps) {
     shown,
   );
   useCollect(props.collectRef, controllerRef, frameRef);
-  useDraftFill(props.form ? props.cardId : undefined, controllerRef);
+  useDraftFill(props.form ? props.cardId : undefined, controllerRef, props.admit);
   useQuestions(props.questionRef, controllerRef, frameRef);
   useBodyReveal(props, controllerRef, frameRef);
   useAnnotationBridge(
@@ -1352,7 +1348,7 @@ function ScriptedCardBody(props: SrcdocProps) {
     documentKey,
   );
   useCollect(props.collectRef, controllerRef, frameRef);
-  useDraftFill(props.form ? props.cardId : undefined, controllerRef);
+  useDraftFill(props.form ? props.cardId : undefined, controllerRef, props.admit);
   useQuestions(props.questionRef, controllerRef, frameRef);
   useBodyReveal(props, controllerRef, frameRef);
   useAnnotationBridge(

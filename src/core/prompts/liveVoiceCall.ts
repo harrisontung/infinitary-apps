@@ -1,6 +1,6 @@
 import type { QuestionForm } from "@shared/cardQuestions";
 import type { CardSectionKind } from "@shared/cardSectionName";
-import type { LiveVoicePace, VoiceMovePlace } from "@shared/liveVoice";
+import type { LiveVoicePace, SectionWordsShown, VoiceMovePlace } from "@shared/liveVoice";
 import {
   VOICE_CARD_ACTS,
   VOICE_MOVES,
@@ -455,15 +455,18 @@ export function movedResult(
 
 /**
  * What the voice hears once a section is in view: `words` says whether the
- * phrase it named was lit there or was not found in that section.
+ * phrase it named was lit there, was not found in that section, or is there
+ * on a screen that cannot light words.
  */
-export function sectionShownResult(name: string, words?: "lit" | "missing"): string {
+export function sectionShownResult(name: string, words?: SectionWordsShown): string {
   const found =
     words === "lit"
       ? " The words you named are lit there."
       : words === "missing"
         ? " The words you named were not found in that section, so it shows from its top."
-        : "";
+        : words === "unlit"
+          ? " The words you named are in that section, but this screen cannot light words, so it shows from its top."
+          : "";
   return `Done: the section "${name}" of the card in front is in view.${found} Say so in a few words.`;
 }
 

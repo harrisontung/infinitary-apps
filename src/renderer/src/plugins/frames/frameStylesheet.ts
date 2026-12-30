@@ -504,13 +504,31 @@ export const FRAME_BASE_STYLE = `
   .inf-plan-parts .inf-plan-careful { margin-top: var(--space-1); font-size: var(--text-sm); color: var(--fg-2); }
   .inf-plan-parts .inf-plan-careful-why { padding-inline-start: calc(13px + var(--space-2)); color: var(--fg-3); }
   .inf-fact-dot { vertical-align: -1px; margin-inline-end: var(--space-1); }
-  /* A plan card's Critique line (critiqueLine) or a Review finding card's Advice line (adviceLine), the body's last line, just above its reply field and buttons. */
-  .inf-plan-critique, .inf-review-advice { max-width: none; margin: var(--space-4) 0 0; padding-block-start: var(--space-2); border-block-start: 1px solid var(--line-1); font-size: var(--text-sm); color: var(--fg-2); }
-  /* The advice a closed review left unanswered (adviceBlock), as the advisor gave it, above its line. */
-  .inf-review-advice-block { margin: var(--space-4) 0 0; padding: var(--space-3); border: 1px solid var(--line-1); border-radius: var(--radius-m); }
-  .inf-review-advice-block h3 { margin: 0; font-size: var(--text-md); }
-  .inf-review-advice-block p, .inf-review-advice-block ul { margin: var(--space-2) 0 0; }
-  .inf-review-advice-block ul { padding-inline-start: var(--space-4); }
+  /* A plan card's Critique line (critiqueLine), the body's last line, just above its reply field and buttons. */
+  .inf-plan-critique { max-width: none; margin: var(--space-4) 0 0; padding-block-start: var(--space-2); border-block-start: 1px solid var(--line-1); font-size: var(--text-sm); color: var(--fg-2); }
+  /* What an adviser concluded (outcomeBlock), opening the card: the headline leads, and everything under it lines up with its words. Orange marks a difference to weigh, not an error. */
+  .inf-review-advice-block { --inf-outcome-dot: 14px; container-type: inline-size; margin: 0 0 var(--space-3); padding: var(--space-3); border: 1px solid var(--line-2); border-radius: var(--radius-m); background: var(--bg-1); }
+  .inf-review-advice-block[data-state="warn"] { border-color: var(--warn); }
+  .inf-review-advice-block > * + * { margin: var(--space-2) 0 0; margin-inline-start: calc(var(--inf-outcome-dot) + var(--space-2)); }
+  [data-inf-outcome-head] { display: flex; gap: var(--space-2); font-size: var(--text-md); font-weight: 600; line-height: 1.35; color: var(--fg-1); }
+  [data-inf-outcome-head] > svg { flex: none; width: var(--inf-outcome-dot); height: var(--inf-outcome-dot); margin: calc((1lh - var(--inf-outcome-dot)) / 2) 0 0; }
+  .inf-review-advice-block dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px var(--space-3); }
+  .inf-review-advice-block dl > div { display: contents; }
+  .inf-review-advice-block dt { font-size: var(--text-sm); line-height: calc(var(--text-base) * var(--leading-body)); color: var(--fg-3); }
+  .inf-review-advice-block dd { margin: 0; color: var(--fg-1); }
+  .inf-review-advice-block dd p { margin: 2px 0 var(--space-1); color: var(--fg-2); }
+  .inf-review-advice-block > .inf-muted { font-size: var(--text-sm); }
+  .inf-review-advice-block details { padding: 0; border: 0; background: none; font-size: var(--text-sm); }
+  .inf-review-advice-block summary { padding: 0; font-weight: 500; color: var(--fg-2); }
+  .inf-review-advice-block details > :not(summary) { margin: var(--space-2) 0 0; }
+  .inf-review-advice-block [data-inf-outcome-part] { font-weight: 500; color: var(--fg-1); }
+  @container (max-width: 420px) {
+    .inf-review-advice-block > * + * { margin-inline-start: 0; }
+    .inf-review-advice-block :is(dl, dl > div) { display: block; }
+    .inf-review-advice-block dl > div + div { margin-top: var(--space-1); }
+    .inf-review-advice-block :is(dt, dd) { display: inline; }
+    .inf-review-advice-block dt { margin-inline-end: var(--space-2); }
+  }
   /* The rounds a cap counts, after a cell's words (factRoundsSvg), and the word held once the cap stands. */
   .inf-fact-rounds { vertical-align: -1px; margin-inline-start: var(--space-2); }
   .inf-fact-held { color: var(--danger); margin-inline-start: var(--space-1); }
@@ -681,6 +699,23 @@ export const FRAME_BASE_STYLE = `
     margin-inline-start: var(--space-2); white-space: nowrap;
   }
   [data-inf-as-built] { margin-top: var(--space-1); margin-inline-end: var(--space-1); }
+  /* What advice on the card picked and what the card recommended before
+     (tagAdvice): each an empty element drawn from its own words, after the
+     option's. The app's Recommended leads them, so the label's or mark's own
+     pill gives way to it. */
+  [data-inf-advice-tag]::before, [data-inf-advice-pick], [data-inf-advice-was] {
+    content: attr(data-inf-words); display: inline-block; white-space: nowrap; margin-inline-start: var(--space-2);
+    color: var(--fg-2); border: 1px solid var(--line-2); border-radius: var(--radius-pill);
+    padding: 0 var(--space-2); font-family: var(--font-mono); font-size: var(--text-xs);
+  }
+  [data-inf-advice-tag="pick"]::before, [data-inf-advice-pick] { color: var(--fg-1); background: var(--bg-3); border-color: var(--fg-3); }
+  [data-inf-advice-tag="recommended"]::before { display: none; }
+  :is(label[data-inf-recommended-label], label[data-inf-default-label], [data-inf-tradeoff-recommended], [data-inf-tradeoff-default]) [data-inf-advice-tag="recommended"]::before {
+    content: "Recommended"; display: inline-block; color: var(--accent); background: var(--accent-dim); border-color: transparent;
+  }
+  :is(label[data-inf-default-label], [data-inf-tradeoff-default]) [data-inf-advice-tag="recommended"]::before { content: "${DEFAULT_WORDS}"; }
+  label:has(> [data-inf-advice-tag])::after { content: none; }
+  :is([data-inf-advice-pick], [data-inf-advice-was]) { margin: var(--space-1) var(--space-1) 0 0; white-space: normal; }
   /* The tradeoff chart (docs/card-authoring.md, "The tradeoff chart"),
      drawn from the author's table marked data-inf-tradeoff: each option one
      mark that a press picks, the question's own option picked with it. Two
@@ -724,6 +759,7 @@ export const FRAME_BASE_STYLE = `
     padding: 0 var(--space-2); font-family: var(--font-mono); font-size: var(--text-xs);
   }
   [data-inf-tradeoff-default] [data-inf-tradeoff-words]::after { content: "${DEFAULT_WORDS}"; }
+  [data-inf-tradeoff-pick] [data-inf-tradeoff-words]:has(> [data-inf-advice-tag])::after { content: none; }
   [data-inf-tradeoff-chart="radar"] {
     display: grid; gap: var(--space-2);
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
@@ -763,7 +799,7 @@ export const FRAME_BASE_STYLE = `
   [data-inf-tradeoff-cell] > [data-inf-tradeoff-pick] {
     padding: var(--space-1) var(--space-2); font-size: var(--text-sm); overflow-wrap: break-word;
   }
-  [data-inf-tradeoff-cell] [data-inf-tradeoff-words]::before, [data-inf-tradeoff-cell] [data-inf-tradeoff-words]::after {
+  [data-inf-tradeoff-cell] [data-inf-tradeoff-words]::before, [data-inf-tradeoff-cell] [data-inf-tradeoff-words]::after, [data-inf-tradeoff-cell] [data-inf-advice-tag]::before {
     white-space: normal; max-width: 100%;
   }
   /* A narrow plane's cells are too slim for a pill or a ring: a tag becomes
@@ -772,12 +808,13 @@ export const FRAME_BASE_STYLE = `
   [data-inf-tradeoff-plane] { container-type: inline-size; }
   @container (max-width: 480px) {
     [data-inf-tradeoff-cell] > [data-inf-tradeoff-pick] { padding: var(--space-1); }
-    [data-inf-tradeoff-cell] [data-inf-tradeoff-words]::before, [data-inf-tradeoff-cell] [data-inf-tradeoff-words]::after {
+    [data-inf-tradeoff-cell] [data-inf-tradeoff-words]::before, [data-inf-tradeoff-cell] [data-inf-tradeoff-words]::after, [data-inf-tradeoff-cell] [data-inf-advice-tag]::before {
       padding: 0; border: 0; background: none; font-size: 10px;
     }
     [data-inf-tradeoff-cell] [data-inf-tradeoff-words]::before { display: inline; white-space: nowrap; }
     [data-inf-tradeoff-cell] [data-inf-tradeoff-ring] { display: none; }
-    [data-inf-tradeoff-cell] [data-inf-tradeoff-words]::after { display: block; margin: 0; }
+    [data-inf-tradeoff-cell] [data-inf-tradeoff-words]::after, [data-inf-tradeoff-cell] [data-inf-advice-tag]:not([data-inf-advice-tag="recommended"])::before,
+    [data-inf-tradeoff-cell] :is([data-inf-tradeoff-recommended], [data-inf-tradeoff-default]) [data-inf-advice-tag="recommended"]::before { display: block; margin: 0; background: none; }
   }
   [data-inf-tradeoff-recommended][data-inf-tradeoff-pick], [data-inf-tradeoff-default][data-inf-tradeoff-pick] { border-color: var(--accent-dim); }
   [data-inf-tradeoff-pick][data-inf-tradeoff-picked] { border-color: var(--accent); color: var(--fg-1); }

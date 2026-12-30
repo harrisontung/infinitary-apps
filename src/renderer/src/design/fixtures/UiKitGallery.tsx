@@ -99,6 +99,7 @@ export const HELPER_EXPORTS: readonly string[] = [
   "feedRelativeAge",
   "foldForSearch",
   "listEdges",
+  "startAnywayAsk",
   "NOW_GROUPS",
   "NOW_GROUP_LABELS",
   "NOW_GROUP_TITLES",

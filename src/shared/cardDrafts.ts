@@ -5,17 +5,20 @@ import { frameAnswerSchema } from "./plugins/bridge";
 import { storedReviewModelPickSchema } from "./reviewModelPick";
 
 /**
- * An open card's unsent draft, as the first mate's computer keeps it for
+ * A shown card's unsent draft, as the first mate's computer keeps it for
  * every window that shows the card (docs/card-authoring.md, "Unsent picks
  * follow you"): the picks in the card's body by question, the words in the
  * card's own field, the notes waiting to go with them and the model picked on
  * its review button. A draft lasts as
- * long as its card is open and is never read by an agent; nothing it holds
- * is sent until the captain presses a button or sends a reply.
+ * long as its card is open or, ended, still up until they close it, and is
+ * never read by an agent; nothing it holds is sent until the captain presses
+ * a button or sends a reply.
  */
 
 /** The contract change that adds drafts (`src/shared/contract-changes/card-drafts.md`). */
 export const CARD_DRAFTS = "card-drafts";
+/** The contract change that keeps an ended card's draft (`ended-card-drafts.md`). */
+export const ENDED_CARD_DRAFTS = "ended-card-drafts";
 
 const cardIdSchema = z.string().min(1).max(256);
 /** The card's opening a draft belongs to (`Card.lifecycleId`): a card reopened under its id starts a new one. */
@@ -39,10 +42,17 @@ export const cardDraftSchema = z.strictObject({
    * (`review-model-menu.md`); sent only to a window whose hello lists that change.
    */
   reviewModel: storedReviewModelPickSchema.optional(),
+  /**
+   * How many of the picks the captain has not sent, on an ended card only;
+   * the app's own picks, those a reply already sent and those a put-off keeps
+   * for the card's return do not count. Sent
+   * only to a client whose hello lists `ended-card-drafts`.
+   */
+  unsentPicks: z.number().int().nonnegative().max(CARD_MAX_ANSWERS).optional(),
 });
 export type CardDraft = z.infer<typeof cardDraftSchema>;
 
-/** Every open card's draft that holds anything, as a window reads them at each welcome. */
+/** Every shown card's draft that holds anything, as a window reads them at each welcome. */
 export const cardDraftsSchema = z.array(cardDraftSchema);
 
 /**
@@ -78,7 +88,7 @@ export type CardDraftPassed = z.infer<typeof cardDraftPassedSchema>;
 /**
  * The change's answer: the card's draft as it now stands, with the parts a
  * newer change kept it from taking (`passed`), or why nothing was kept - the
- * card is no longer open or opened anew, or its answers would pass what a
+ * card is no longer shown or opened anew, or its answers would pass what a
  * press may send (`CARD_ANSWERS_MAX_BYTES`).
  */
 export const cardDraftChangedSchema = z.union([
@@ -89,4 +99,10 @@ export type CardDraftChanged = z.infer<typeof cardDraftChangedSchema>;
 
 export function emptyDraft(cardId: string): CardDraft {
   return { cardId, revision: 0, answers: [], words: "", notes: [] };
+}
+
+/** Whether an ended card's draft holds anything the captain has not sent, which its Send my answers sends. */
+export function draftUnsent(draft: Pick<CardDraft, "unsentPicks" | "words" | "notes">): boolean {
+  if (draft.unsentPicks === undefined) return false;
+  return draft.unsentPicks > 0 || draft.words.trim().length > 0 || draft.notes.length > 0;
 }

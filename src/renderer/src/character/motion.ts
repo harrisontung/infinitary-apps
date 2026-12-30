@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from "react";
-import { usePresence } from "../ambient/presence";
+import { windowSeen } from "../ambient/windowSeen";
 import { characterBehindCards, onCharacterBehindCardsChange } from "./behindCards";
 import { onReducedMotionChange, prefersReducedMotion } from "./reducedMotion";
 
@@ -9,27 +9,19 @@ export type AnimationLoopOptions = {
 };
 
 /**
- * Whether a figure's drawing can be seen. Chromium marks the page hidden
- * while the window is minimized, hidden, covered or on another Space; on a
- * locked screen, a sleeping display or a screen saver it marks no window
- * hidden, so the main process's presence reading (src/main/presence.ts)
- * covers those.
+ * Whether a figure's drawing can be seen: its window can
+ * (../ambient/windowSeen.ts) and the card stack does not hide it.
  */
 export function figuresSeen(followsCards: boolean): boolean {
-  if (document.hidden || usePresence.getState().away) return false;
-  return !(followsCards && characterBehindCards());
+  return windowSeen.now() && !(followsCards && characterBehindCards());
 }
 
 /** Hears each change of a fact `figuresSeen` reads; returns the unsubscribe. */
 export function onFiguresSeenChange(followsCards: boolean, listener: () => void): () => void {
-  document.addEventListener("visibilitychange", listener);
-  const unbindPresence = usePresence.subscribe((now, before) => {
-    if (now.away !== before.away) listener();
-  });
+  const unbindWindow = windowSeen.onChange(listener);
   const unbindCards = followsCards ? onCharacterBehindCardsChange(listener) : () => undefined;
   return () => {
-    document.removeEventListener("visibilitychange", listener);
-    unbindPresence();
+    unbindWindow();
     unbindCards();
   };
 }

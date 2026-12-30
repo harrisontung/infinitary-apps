@@ -285,7 +285,7 @@ function SearchPanel({
       if (row.refusal !== null) return;
       const now = useShellStore.getState();
       const card = now.cards.find((candidate) => candidate.id === row.brings);
-      if (!card || card.ended) return;
+      if (!card || (card.ended && !card.minimized)) return;
       if (row.release) {
         closeCommandSearch();
         if (now.view !== "home") now.setView("home");

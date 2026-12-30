@@ -41,6 +41,8 @@
   "updateMacNotInstalled": "Không cài được bản cập nhật. Hãy thử lại, hoặc tải ảnh đĩa từ trang phát hành.",
   "updateMacNotStaged": "Bản cập nhật đã tải xuống nhưng không thể chuẩn bị để thay thế bản sao này, nên không có gì thay đổi. Hãy thử lại, hoặc tải ảnh đĩa từ trang phát hành.",
   "updateMacTooOld": "Hãy cài Infinitary trên macOS Monterey trở lên để dùng cập nhật trong ứng dụng.",
+  "updateNixConfiguration": "Cấu hình Nix của bạn cài bản sao này: hãy thay công thức trong đó rồi dựng lại.",
+  "updateNixNotInProfile": "Không hồ sơ Nix nào của tài khoản này có Infinitary nên không có gì thay đổi.",
   "updateNoRelease": "Kênh này chưa có bản phát hành nào.",
   "updateNoneToInstall": "Không có bản cập nhật nào mà ứng dụng này tự cài được.",
   "updateNotFollowed": "Ứng dụng này không còn theo phiên bản đó nữa, nên không có gì được cài đặt.",

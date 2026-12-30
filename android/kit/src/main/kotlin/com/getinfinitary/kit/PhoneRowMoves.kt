@@ -131,7 +131,12 @@ object PhoneRowMoves {
         }
         if (task.flags?.held == true) return Move.refused(PhoneMessages.phoneRowMoveHeldNoDrag())
         if (hasParts(task)) return Move.refused(PhoneMessages.phoneRowMovePartsStart())
-        if (task.startPolicy == "when-ready") return Move.refused(PhoneMessages.phoneRowMoveAlreadyQueued())
+        if (task.startPolicy == "when-ready") {
+            val room = task.queueWait?.startNow
+            return if (room != null && task.moves?.get("start-anyway")?.ok == true)
+                Move.ask("start-anyway", PhoneRecord.startAnywayAsk(room), PhoneRowMoveWords.startNow)
+            else Move.refused(PhoneMessages.phoneRowMoveAlreadyQueued())
+        }
         return Move.ask("start-task", PhoneMessages.phoneRowMoveStartAsk(key = key), PhoneRowMoveWords.start)
     }
 

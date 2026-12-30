@@ -408,41 +408,54 @@ public struct PhoneRunbooksPage: Decodable, Sendable, Equatable {
     public let foot: String
 }
 
-/// Settings → Community as the script answers it: one section per kind of shared item, each whole on its own, and the
-/// project's pages.
+/// Settings → Community as the script answers it: the switch between Find, Added and Mine, the side shown with one section
+/// per kind of item, each whole on its own, and the project's pages under Find.
 public struct PhoneCommunityPage: Decodable, Sendable, Equatable {
-    public struct Item: Decodable, Sendable, Equatable, Identifiable {
+    /// A set of choices under one name, such as the switch, and the one chosen.
+    public struct Choices: Decodable, Sendable, Equatable {
+        public let name: String
+        public let choices: [PhoneChoice]
+        public let value: String
+    }
+    /// The search field, and one kind at a time once there is more than fits.
+    public struct Find: Decodable, Sendable, Equatable {
+        public let label: String
+        public let kinds: Choices?
+    }
+    /// A row's button; `ask` is the question that comes first.
+    public struct Press: Decodable, Sendable, Equatable {
+        public enum Kind: String, Decodable, Sendable { case add, update, turnOn = "turn-on", remove, share, takeBack = "take-back" }
+        public typealias Ask = PhoneRunbooksPage.Press.Ask
+        public let kind: Kind
+        public let id: String
+        /// `runbook` or `panel`.
+        public let item: String
+        public let label: String
+        /// What VoiceOver reads, naming the item.
+        public let name: String
+        public let ask: Ask?
+    }
+    public struct Row: Decodable, Sendable, Equatable, Identifiable {
         public let id: String
         public let name: String
-        /// Its author and version.
-        public let by: String
-        public let description: String
-        /// Why the row has no Add: it is added, or the organization blocks it.
+        public let lines: [String]
+        /// What stands in the place of a button.
         public let state: String?
-        public let add: Button?
-        /// Why its last Add put no card up.
+        /// What is wrong with the item, or why its last press came to nothing.
         public let error: String?
+        public let presses: [Press]
     }
-    /// A button's word and the longer name VoiceOver reads.
-    public struct Button: Decodable, Sendable, Equatable {
-        public let label: String
-        public let name: String
-    }
+    /// The rows a section leaves out: `alone` shows its kind alone, else that kind's next page follows.
     public struct More: Decodable, Sendable, Equatable {
         public let label: String
-        public let shown: Int
+        public let alone: Bool
     }
     public struct Section: Decodable, Sendable, Equatable, Identifiable {
         public let id: String
         public let label: String
         public let empty: String?
-        public let items: [Item]
+        public let rows: [Row]
         public let more: More?
-    }
-    public struct Shared: Decodable, Sendable, Equatable {
-        public let find: String
-        public let none: String?
-        public let sections: [Section]
     }
     public struct Notice: Decodable, Sendable, Equatable {
         public let text: String
@@ -461,8 +474,11 @@ public struct PhoneCommunityPage: Decodable, Sendable, Equatable {
         public let rows: [Link]
     }
     public let summary: String
-    /// Absent on the sample and with a computer too old to answer.
-    public let shared: Shared?
+    /// Absent on the sample, which has only the links.
+    public let sides: Choices?
+    public let find: Find?
     public let notice: Notice?
-    public let links: Links
+    public let none: String?
+    public let sections: [Section]
+    public let links: Links?
 }

@@ -152,6 +152,11 @@ La requête indique la version de la liste déjà reçue, pour qu’une liste in
 Elle ne contient ni compte, ni identifiant, ni décompte, et rien sur vous, votre travail ou ce que vous cherchez.
 GitHub voit l’adresse internet d’où elle vient, comme n’importe quel site web.
 Quand vous ouvrez un élément de la liste ou demandez de l’ajouter, ses fichiers viennent du dépôt public de son auteur sur GitHub.
+Deux autres fichiers à côté de la liste, le nombre d’ajouts de chaque élément et le contenu de chaque procédure, sont lus de la même façon.
+Dans **Communauté**, l’image d’un panneau vient aussi du dépôt de son auteur quand vous faites défiler jusqu’à lui, et le second de ces fichiers dit aussi quelle image est la bonne.
+Quand vous ajoutez un élément alors que **Diagnostics** est activé, Infinitary Labs apprend lequel, par son identifiant public et rien d’autre, afin d’en afficher le total à tout le monde.
+Rien n’est compté quand **Diagnostics** est désactivé, et un décompte qui n’arrive pas est abandonné.
+La carte depuis laquelle vous l’ajoutez précise quand il sera compté.
 
 ## La dictée {#dictation}
 
@@ -202,6 +207,7 @@ Chaque événement transporte la version de l’app et un identifiant d’instal
 L’identifiant n’est lié à rien qui vous concerne ni à votre ordinateur, et il est remplacé chaque fois que Diagnostics est désactivé puis réactivé.
 Aucun texte que vous avez écrit, aucun nom et aucun chemin ne sont envoyés : jamais une conversation, du code ou une carte.
 Votre téléphone n’envoie rien lui-même ; votre ordinateur envoie ses événements sous le même interrupteur.
+Le même interrupteur couvre le décompte de ce qui est ajouté depuis **Communauté** ; voir [Les panneaux et procédures partagés](#shared-panels-and-runbooks).
 
 Pour voir exactement ce qui partirait, ouvrez **Ce qui quitterait cet ordinateur** sous **Partage**.
 Cela affiche l’identifiant d’installation, ce qui attend d’être envoyé, ce qui a été envoyé, et chaque événement que Diagnostics peut envoyer.

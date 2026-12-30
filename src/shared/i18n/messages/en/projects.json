@@ -6,6 +6,8 @@
     "one": "{count} task in {project} now builds locally, without a pull request.",
     "other": "{count} tasks in {project} now build locally, without a pull request."
   },
+  "projectsFirstCommitNotSigned": "Added {name}, but your git signs commits and could not sign the project's first commit, so the app wrote it unsigned under the name Infinitary. Unlock or fix your signing key before the next commit.",
+  "projectsFirstCommitSigningUnanswered": "Added {name}, but your git signs commits and your signing program did not answer within {seconds} seconds, so the app wrote the project's first commit unsigned under the name Infinitary. Unlock it before the next commit.",
   "projectsFolderCopyStranded": "The working copy at {copy} belongs to a project folder that is no longer at {folder}, so it was left as it is. If the folder moved, enter its new location in Settings → Projects.",
   "projectsFolderFollowed": {
     "plural": "count",

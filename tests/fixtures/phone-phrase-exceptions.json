@@ -115,6 +115,10 @@
     {
       "reason": "An iPad's Command hold lists the key that opens the review button's model menu; Android reaches the menu's arrow by Tab and gives it no key.",
       "phrases": ["commandCardsReviewModel"]
+    },
+    {
+      "reason": "On iPhone and iPad a card's minus carries a VoiceOver hint of what it keeps; Android's minus carries a label alone.",
+      "phrases": ["cardEndedAsideRest"]
     }
   ],
   "android": [

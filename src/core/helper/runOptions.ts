@@ -126,7 +126,7 @@ export type StartHelperOptions = {
    */
   silenceGuard?: SilenceGuardHost & { startsAgain: boolean };
   diskDiscovery?: DiskDiscovery | undefined;
-  /** Starts the process that reads a Mac's graphics chip (`HostCapabilities.graphicsProcess`). */
+  /** Starts the program that reads a Mac's graphics chip (`HostCapabilities.graphicsProcess`). */
   graphicsProcess?: HostChildSpawner;
   interfaces?: () => NodeJS.Dict<NetworkInterfaceInfo[]>;
   /**

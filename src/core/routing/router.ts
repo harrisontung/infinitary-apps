@@ -34,6 +34,7 @@ import {
   isDowngrade,
   type PiModelRef,
   type PreferenceMissKind,
+  placedRuntimeModel,
   preferenceMiss,
   preferenceMissKind,
   type RoutingInput,
@@ -74,6 +75,27 @@ export type RouteResult = {
    * model no account serves leaves it unset.
    */
   useOnOnly?: true;
+  /**
+   * Set when nothing could serve because the person's own levels hold no
+   * model available where the task runs (`RoutingRung` "waiting"): the task
+   * waits for one (`levelsHold.ts`), and no model Not in use stands in, the
+   * runtime's own default included. Never beside a model the task names.
+   */
+  levelsWait?: true;
+  /**
+   * The models.json model to open on when nothing was chosen among levels the
+   * person set themselves and they placed one there (`placedRuntimeModel`).
+   * Opened by name: the runtime's own default could be one Not in use.
+   * `servedBucket` says the level it sits at when that is not the one asked.
+   */
+  runtimeModel?: PiModelRef;
+  /**
+   * Set when the levels the person set themselves leave this work no model at
+   * all, whatever emptied them, a spent allowance included: no `choice` and
+   * no `runtimeModel`, so it starts on nothing. Never beside a model the task
+   * names.
+   */
+  ownLevels?: true;
   /** The policy row that asked for this tier (S2), for the record. */
   rule: RuleId;
   /** Why a review's preferred model did not take the turn (`RoutingDecision.preferPassed`). */
@@ -594,6 +616,8 @@ export class Router {
       without,
       useOnOnly,
       levelsLeftOut,
+      levelsWait: !modelId && levels?.rung === "waiting",
+      ownLevels: !modelId && levels?.own === true,
       preferMissing: Boolean(shape.review_model && !prefer),
       pooled,
     };
@@ -612,6 +636,8 @@ export class Router {
       without,
       useOnOnly,
       levelsLeftOut,
+      levelsWait,
+      ownLevels,
       preferMissing,
       pooled,
     } = this.inputFor(prompt, shape, options);
@@ -620,6 +646,19 @@ export class Router {
       decision.preferPassed = "no sign-in serves it here";
       decision.reasons.push(
         `passed over the preferred ${shape.review_model}: ${decision.preferPassed}`,
+      );
+    }
+    const emptied = ownLevels && !decision.choice;
+    // A computer that runs work serves only its own subscriptions.
+    const runtime = emptied && !options.pool ? placedRuntimeModel(input) : undefined;
+    const runtimeModel = runtime?.model;
+    if (runtime) {
+      // Before the withheld cause below, which explains a drop in level.
+      decision.unserveable = undefined;
+      if (runtime.slot !== decision.bucket) decision.servedBucket = runtime.slot;
+      decision.reasons.push(
+        // i18n-exempt: a routing record's reason, read by the first mate's model, never shown as is.
+        `no signed-in model can take it; opening ${runtime.model.provider}/${runtime.model.id}, placed at ${runtime.slot} and served without an account`,
       );
     }
     // The withheld accounts where the task runs: this Mac's, or the pool's own.
@@ -695,8 +734,14 @@ export class Router {
       ...(picturesUnread ? { picturesUnread: true as const } : {}),
       ...(decision.choice ? { choice: decision.choice } : {}),
       ...(decision.preferPassed ? { preferPassed: decision.preferPassed } : {}),
-      // A Settings pin outside the levels may still serve it.
-      ...(useOnOnly || (levelsLeftOut && !decision.choice) ? { useOnOnly: true as const } : {}),
+      // A Settings pin outside the levels may still serve it. With the person's levels holding
+      // nothing at all, allowing the account here would not bring back a placed model.
+      ...((useOnOnly && !levelsWait) || (levelsLeftOut && !decision.choice)
+        ? { useOnOnly: true as const }
+        : {}),
+      ...(levelsWait && !decision.choice ? { levelsWait: true as const } : {}),
+      ...(runtimeModel ? { runtimeModel } : {}),
+      ...(emptied && !runtimeModel ? { ownLevels: true as const } : {}),
       ...(spent ? { spent } : {}),
     };
     // A named model first, then saved pins in their order, then the existing

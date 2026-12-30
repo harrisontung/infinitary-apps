@@ -212,3 +212,23 @@ Bạn theo dõi và tiếp quản nó từ bất kỳ cửa sổ nào, như vớ
 Máy tính đó giữ các trang đã đăng nhập riêng, và danh sách [trang riêng tư](#private-sites) cũng áp dụng ở đó.
 Một trang ở đó yêu cầu một tệp khi bạn đang điều khiển sẽ chờ thủy thủ, vì trình chọn tệp của Infinitary không đến được máy tính đó.
 Xem [Các máy tính khác của bạn](/vi/your-other-computers/).
+
+## Từ điện thoại hoặc máy tính bảng của bạn {#from-your-phone-or-tablet}
+
+Các ứng dụng Infinitary cho iPhone, iPad và Android cũng hiện trình duyệt của tác vụ, nên bạn có thể đăng nhập một trang khi chỉ có điện thoại bên mình.
+Nhấn nút của thẻ yêu cầu, chẳng hạn “Mở trình duyệt và đăng nhập”, hoặc **Mở trình duyệt** trên một thẻ, hoặc chọn **Trình duyệt** trong hồ sơ của tác vụ.
+
+Mỗi lần bạn tiếp quản, điện thoại sẽ hỏi Face ID, vân tay hoặc mật mã của bạn trước.
+Nếu bạn đã tiếp quản trên màn hình khác, điện thoại sẽ hiện trang và hỏi một lần trước khi bạn có thể dùng trang ở đó.
+Sau đó trang được dàn lại cho vừa điện thoại:
+
+- chạm để nhấn, kéo bằng một ngón tay để cuộn, và chụm hoặc mở hai ngón tay để thu phóng hình;
+- chạm vào một ô để nhập, bằng bàn phím và mật khẩu đã lưu của điện thoại;
+- giữ một ngón tay trên trang để sao chép và dán.
+
+**Trả lại quyền điều khiển** hỏi các tác vụ sau được làm gì, như trên máy tính, rồi thủy thủ làm tiếp.
+
+Nếu bạn rời ứng dụng, bạn vẫn giữ quyền điều khiển, và cửa sổ nào của bạn cũng có thể trả lại.
+Trình chuyển ứng dụng không hiện trang đó, và điện thoại không lưu hình của trang hay những gì bạn nhập.
+Để dùng mã khóa hoặc đưa tệp cho trang, hãy tiếp quản từ một máy tính.
+Nếu trang cũng cho đăng nhập bằng mã ngắn, thủy thủ có thể đề nghị cách đó trên thẻ của mình.

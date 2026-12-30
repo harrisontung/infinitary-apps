@@ -20,6 +20,7 @@ import type {
   HostLoadOutcome,
 } from "../host";
 import { hideKeys } from "../keyFormats";
+import type { CertificateAsker } from "./certificateAsk";
 import type { ConnectionGuardHandle, GuardRefusal } from "./connectionGuard";
 import type { CrewmateCommands } from "./crewmateCommands";
 import { opensAnotherApp, originKey, type PageRequest, type pageBlock } from "./destinations";
@@ -331,7 +332,7 @@ export type BrowsersCore = {
   handBackBooks(taskId: string, browser: Browser): void;
   /** The browser goes back to its crewmate, woken once to take a fresh look. */
   handBack(taskId: string, browser: Browser, back: HandBack): void;
-  /** One command at a time per task, in the order they came. */
+  /** One command at a time per task, in the order they came but for a stop that ends the running one. */
   serial<T>(taskId: string, run: () => Promise<T>): Promise<T>;
   /** Whether a name is on the captain's private sites list, as last read. */
   listed(hostname: string): boolean;
@@ -732,4 +733,9 @@ export function heldRefusal(browser: Browser, refusal: GuardRefusal): boolean {
   if (browser.control !== "captain") return false;
   if (refusal.kind === "private") browser.heldPrivate.add(refusal.host);
   return true;
+}
+
+/** Each of a browser's pages waiting for this site ends its load, since nobody answers its question. */
+export function tellPages(browser: Browser, asker: CertificateAsker): void {
+  for (const entry of browser.pages) entry.page?.certificateAsked?.(asker);
 }

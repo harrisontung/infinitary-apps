@@ -77,7 +77,7 @@ export type ClosedTaskFilesOptions = {
    */
   keep?: Pick<
     KeptWorkingFiles,
-    "keptUntil" | "holdsElsewhere" | "keepApart" | "keepThere" | "keptThere"
+    "keptUntil" | "holdsElsewhere" | "keepApart" | "keepThere" | "keptThere" | "homeTempWent"
   >;
 };
 
@@ -322,7 +322,7 @@ export class ClosedTaskFiles {
           const result = await placed.remove(record, keep);
           const there = { deviceId: record.deviceId, closedAt: record.closedAt };
           if (keep) {
-            this.options.keep?.keptThere(record.id, keep, result.keptFiles ?? []);
+            await this.options.keep?.keptThere(record.id, keep, result.keptFiles ?? []);
             this.noteKeptThere(
               record.id,
               keep,
@@ -334,6 +334,7 @@ export class ClosedTaskFiles {
           this.noteRemoved(record.id, result.removedFiles, result.bytes, there);
         }
         await this.remove(record);
+        await this.options.keep?.homeTempWent(record.id);
         this.cleared.add(key);
         this.retry.delete(record.id);
       } catch (caught) {

@@ -161,7 +161,7 @@ A round is one thing the captain did and what came back: a message and the reply
   A press of a button draws Chose “…” in the filled bubble, matching the conversation (INF-9586's plan, option A); a line typed under a card draws in the same filled bubble.
   A line typed under the first mate's own card is also a message: its row keeps the reply line under it.
   On a card round the card's name is the round's button: it opens the conversation at that round like the rest of the row, takes the reply line's label on rest, and lights with its round, never on its own; in a message round that names a card the name is plain text.
-  Putting a card aside, a card taken down, and a choice its author or its script made are not rounds, as in the conversation.
+  Putting a card aside, a card taken down, a choice its author or its script made and Interrupt on the quiet card with nothing in its field are not rounds, as in the conversation.
   The strip reads the conversation's newest rounds (`inf:conversation:thread`,
   the newest 12,
   since a call's turn may hold several) again whenever a message,
@@ -225,7 +225,7 @@ A round is one thing the captain did and what came back: a message and the reply
   A taken-back message draws Reverted in `--fg-3` before its bubble, which drops to 4% with its words struck in `--fg-3`.
   Its line is the undo turn's closing words: that turn reads no message, so the core keeps its line on the message taken back and sends `firstmate_reply` with that message's `askId` (`TakeBacks.replyTargets`), and a window draws it on whichever round holds that message.
   A message withdrawn before any turn read it gets a typed line from the core (`withdrawn` on the reply, `TakeBacks`), which the window words Reverted before your first mate read it; a message a turn was reading keeps no line until the undo turn's arrives.
-  A message whose turn the captain interrupted gets one too (`interrupted` on the reply), worded Interrupted.
+  A message whose turn the captain interrupted gets one too (`interrupted` on the reply), worded Interrupted, with Try again beside it ("Interrupting your first mate").
   A line whose `askId` names neither round is not drawn.
   A round from a core without the change carries no `askId` or `sentAt`, and draws no revert icon.
   The iPhone and iPad app offers the same take back and replacement: the revert icon beside the newest bubble, and a long press on it for Revert your last message and Edit your last message, which recalls the words as Up does (`docs/ios.md`, "Talk and tasks").
@@ -284,6 +284,8 @@ A round is one thing the captain did and what came back: a message and the reply
   Everything draws only the rounds near the card's visible box, however many pages were read ([`docs/renderer.md`](renderer.md), "Long lists"); a round pressed on the strip that is not drawn yet is scrolled to, drawn, then centred and outlined.
   Everything keeps the reader at its newest round as rounds arrive and grow only while they stand there: a scroll up of any length, such as a trackpad's slow stroke, leaves them where it stopped, and scrolling back to the newest round follows again.
   A round is a `captain_asks` row, a `card_observations` action whose actor is the captain, or a `card_messages` line of the captain's; a choice a card's own script made, a card put aside or taken down, and anything an agent did alone are not rounds.
+  Interrupt on the quiet card is none either, as from the message box, so the message it interrupted stays the newest round with Try again;
+  a press that sent words, notes, files or pictures from the card's field is one.
   A line typed under the first mate's own card is saved both as a message and as a card line that message names (`typed_card_id`, `typed_line`), and it draws once, as a line under that card; one saved before that link existed draws twice.
   A card deleted with its task takes its tile rounds with it, and a message typed under a card now gone draws as a plain message.
   A home that cannot answer the read shows the two rounds the strip holds and says only those could be read.
@@ -556,6 +558,33 @@ Settings has no message box, so there the line stands at the foot of the window 
 as it does on each page of the phone layout that covers the message box (`PhoneSaveNotice`).
 It stays until it is dismissed or another line takes its place, and a phone says it in its change notice.
 
+## Interrupting your first mate
+
+The captain can end the first mate's turn from the message box of any computer's window, and from the card overlay's (`src/renderer/src/app/interrupt.ts`).
+The first mate's computer decides what is offered and tells every window (`inf:firstmate:turn`,
+`src/core/orchestrator/interruptOffer.ts`),
+so windows whose clocks differ show the same;
+a window whose first mate's computer is too old to tell shows no control.
+What the press does to the turn is `docs/firstmate-runaway-hardening.md`, "The person's stop"; it undoes nothing the turn already did, and a call goes on.
+
+- **The button** is a neutral 32 px icon button with a filled rounded square, just before Call or Submit, in the foot row of a long draft and beside Submit while recording.
+  It shows at once for a turn that reads the captain's message and after 30 seconds for any other (`INTERRUPT_OFFER_MS`), and stays until the turn ends.
+  Over an empty field it stands on the field's end, so the centered hint does not move; a hint that would run under it takes a shorter form, down to "message" (`hintInset`, `ComposerField`).
+- **The keys.** ⌃C in the message box on a Mac, and Ctrl+C elsewhere while nothing is selected there, since Ctrl+C copies a selection; Esc never interrupts, and holding the key presses once.
+  Interrupt your first mate (`firstmate.interrupt`, `docs/keyboard.md`) does the same from command search and says when the first mate is not working.
+  Both work from the turn's start, before the button shows.
+- **The quiet line.**
+  After 3 minutes without a word (`QUIET_LINE_MS`), a line under the box says for how long, with its own Interrupt (`QuietNotice`).
+  It goes by itself at the first mate's next sign of life, and any other notice keeps its place above it.
+  It never says the app will end the turn, since only a press does.
+- **A press** asks nothing first, names the turn the window showed and puts the cursor in the message box; the draft, its files and its Replaces your last message mark stay.
+  Until the turn ends, the button is at rest and the first mate's line reads Interrupting…
+- **Try again** stands beside Interrupted on the round above the box and in the conversation (`TryAgain`), and puts that message back to the first mate; a press in one window takes it from the others.
+
+A window that may change nothing on its first mate's computer shows none of these.
+
+The iPhone, iPad and Android apps offer the same three in their own message box (`docs/ios.md`, "Talk and tasks"; `docs/android.md`, "The message box and the Conversation").
+
 ## At launch
 
 The window opens with the main message enabled and focused in its first frame, unless a card is in front (`docs/keyboard.md`, "Where focus lands"), so a person can type at once, in every preset.
@@ -618,6 +647,13 @@ Thread messages render with `white-space: pre-wrap`, so a multi-line reply keeps
   Enter sends the replacement,
   Esc keeps the words,
   no mark past the minute or for a refused send),
+  `firstmateAgent.interruptOffer.test.ts` (when a turn is offered and when it is quiet),
+  `tests/browser/interrupt-first-mate.test.tsx` (the Interrupt button's place in the box,
+  its key,
+  the quiet line and Try again),
+  `tests/browser/card-overlay-interrupt.test.tsx` (the same in the overlay's box),
+  `tests/e2e/interrupt-first-mate.spec.ts` (a turn that hangs is ended,
+  then Try again has the message answered),
   `tests/e2e/take-back.spec.ts` (the revert icon,
   Up then Enter,
   the command and the conversation's marks,

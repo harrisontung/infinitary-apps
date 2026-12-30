@@ -7,6 +7,8 @@
     "many": "{count} tâches de {project} se font désormais en local, sans demande de tirage.",
     "other": "{count} tâches de {project} se font désormais en local, sans demande de tirage."
   },
+  "projectsFirstCommitNotSigned": "{name} a été ajouté, mais votre git signe les commits et n’a pas pu signer le premier commit du projet : l’app l’a donc écrit sans signature sous le nom Infinitary. Déverrouillez ou corrigez votre clé de signature avant le prochain commit.",
+  "projectsFirstCommitSigningUnanswered": "{name} a été ajouté, mais votre git signe les commits et votre programme de signature n’a pas répondu en {seconds} secondes : l’app a donc écrit le premier commit du projet sans signature sous le nom Infinitary. Déverrouillez-le avant le prochain commit.",
   "projectsFolderCopyStranded": "La copie de travail dans {copy} appartient à un dossier de projet qui n’est plus dans {folder}, elle a donc été laissée telle quelle. Si le dossier a été déplacé, saisissez son nouvel emplacement dans Réglages → Projets.",
   "projectsFolderFollowed": {
     "plural": "count",

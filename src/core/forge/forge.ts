@@ -392,7 +392,7 @@ export class ForgeError extends Error {
 }
 
 /**
- * GitHub answered a read with a redirect to a repository by its number,
+ * GitHub answered a read with a redirect to a repository by its id,
  * which is how it answers an address a repository moved or was renamed
  * from. The gateway follows no redirect; `path` is where it pointed,
  * relative to the API, for a caller that may read there itself.
@@ -435,7 +435,7 @@ export class ForgeWriteError extends ForgeError {
 
 /**
  * The host refused a call for its rate limit: the sign-in's hourly
- * allowance is spent (a 403 or 429 with no calls left), or GitHub's
+ * rate limit is reached (a 403 or 429 with no calls left), or GitHub's
  * secondary limit holds it (a 403 or 429 with calls left), with the time
  * the host said to call again: a wait on a fact the host gave, not a
  * verdict on what was asked. The host did nothing with the call. Its
@@ -512,7 +512,7 @@ export function allowanceResetOf(caught: unknown): number | undefined {
  */
 export const HOST_WAIT_FLOOR_MS = 60_000;
 /**
- * The longest wait a repeated refusal grows to: the hourly allowance's own
+ * The longest wait a repeated refusal grows to: the hourly rate limit's
  * window, so a host that answers again is read within the hour.
  */
 const HOST_WAIT_CAP_MS = 60 * 60_000;

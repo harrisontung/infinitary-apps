@@ -1,9 +1,6 @@
 import { setCurrentLanguage } from "../../../src/shared/i18n/current";
-import {
-  INSTALLED_PLUGIN_PREFIX,
-  PERSONAL_PLUGIN_PREFIX,
-  type PanelIntegrationsRequest,
-} from "../../../src/shared/personal/manifest";
+import type { PanelIntegrationsRequest } from "../../../src/shared/personal/manifest";
+import { INSTALLED_PLUGIN_PREFIX, PERSONAL_PLUGIN_PREFIX } from "../../../src/shared/personal/storeRequest";
 import { BUILTIN_PLUGIN_ID } from "../../../src/shared/plugins/appPlugin";
 import type { MediatedFetchCall, MediatedFetchResult } from "../../../src/shared/plugins/fetch";
 import { FRAME_SANDBOX, panelFrameCsp } from "../../../src/shared/plugins/containment";
@@ -27,8 +24,8 @@ import {
 } from "../../../src/shared/plugins/panelActionIds";
 import { PANEL_DRAFT_MAX } from "../../../src/shared/personal/contracts";
 import { PANEL_KEPT_FILE_ID } from "../../../src/shared/personal/keptFiles";
-import { settingsShowSchema } from "../../../src/shared/showActions";
-import { panelCardEmitSchema, panelCardIdSchema, panelCardKeptSchema } from "../../../src/shared/plugins/panelCards";
+import { settingsShowSchema } from "../../../src/shared/settingsShow";
+import { panelCardEmitSchema, panelCardIdSchema, panelCardKeptSchema } from "../../../src/shared/plugins/panelCardEmit";
 import { panelSummaryOf } from "../../../src/shared/plugins/panelSummary";
 import { FrameController } from "../../../src/renderer/src/plugins/frames/frameController";
 import { panelStylesheet } from "../../../src/renderer/src/plugins/frames/frameStylesheet";

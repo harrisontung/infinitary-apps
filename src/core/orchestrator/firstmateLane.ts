@@ -196,13 +196,13 @@ export class FirstmateLane {
     // Stuck at its provider, the lane waits for the captain (docs/inbox.md,
     // "Stuck at its provider"): their words that came since answer it, and
     // any other wake joins the rows it keeps rather than asking again.
-    const stuck = this.host.options.inbox.stuck(FIRSTMATE_RECIPIENT);
+    const stuck = this.host.options.inbox.holds.stuck(FIRSTMATE_RECIPIENT);
     if (stuck && stuck.crashes === undefined) {
       if (!rows.some((row) => row.origin === "captain")) {
-        this.host.options.inbox.holdStuck(FIRSTMATE_RECIPIENT);
+        this.host.options.inbox.holds.holdStuck(FIRSTMATE_RECIPIENT);
         return;
       }
-      this.host.options.inbox.unstick(FIRSTMATE_RECIPIENT);
+      this.host.options.inbox.holds.unstick(FIRSTMATE_RECIPIENT);
     }
     const due = laneDue(
       rows.map((row) => ({ row, standing: this.standing(row) })),
@@ -393,7 +393,7 @@ export class FirstmateLane {
    */
   takeCaptainTurn(): void {
     this.clearCoalesceTimer();
-    this.host.options.inbox.unstick(FIRSTMATE_RECIPIENT);
+    this.host.options.inbox.holds.unstick(FIRSTMATE_RECIPIENT);
   }
 
   clearCoalesceTimer(): void {

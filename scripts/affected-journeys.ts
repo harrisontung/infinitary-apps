@@ -202,15 +202,39 @@ const HOST_CARD_PATHS = [
 export const FALLBACKS: readonly { paths: readonly string[]; specs: readonly string[]; request?: true }[] = [
   {
     // The Dec 21 audit (INF-16338): faults the swept batch caught in journeys no import
-    // reaches from these files. Outside intake's work items (INF-14355).
+    // reaches from these files. Outside intake files work items (INF-14355) and
+    // sets their merge autonomy (INF-16585, Dec 28 audit).
     paths: ["src/core/orchestrator/intake.ts"],
-    specs: ["outside-work-items.spec.ts"],
+    specs: ["outside-work-items.spec.ts", "autonomy.spec.ts"],
     request: true,
   },
   {
-    // The crew camera journeys read the saved preferences as the app applies them (INF-14939).
+    // The app applies these saved preferences in the crew camera (INF-14939)
+    // and in browser and Google account sign-ins (INF-16015, Dec 28 audit).
     paths: ["src/shared/preferences.ts"],
-    specs: ["crew-camera-keys.spec.ts", "crew-camera-cursor.spec.ts"],
+    specs: [
+      "crew-camera-keys.spec.ts",
+      "crew-camera-cursor.spec.ts",
+      "task-browser-sign-ins.spec.ts",
+      "integrations-google-accounts.spec.ts",
+    ],
+    request: true,
+  },
+  {
+    // The launch helper is over the importer cap; these two journeys exercise the
+    // setup that broke in INF-16587 (Dec 28 audit).
+    paths: ["tests/e2e/launch.ts"],
+    specs: ["task-browser-booking.spec.ts", "tailscale.spec.ts"],
+    request: true,
+  },
+  {
+    paths: ["src/renderer/src/settings/UpdateChannelRow.tsx"],
+    specs: ["update-channels.spec.ts"],
+    request: true,
+  },
+  {
+    paths: ["src/renderer/src/cards/cardReadingPlace.ts"],
+    specs: ["card-reading-place.spec.ts"],
     request: true,
   },
   {
@@ -242,6 +266,7 @@ export const FALLBACKS: readonly { paths: readonly string[]; specs: readonly str
       "src/core/orchestrator/cardThreadLines.ts",
     ],
     specs: [
+      "card-presses.spec.ts",
       "check-list-card.spec.ts",
       "forge-signin-reads.spec.ts",
       "older-profile-delivery.spec.ts",
@@ -249,6 +274,39 @@ export const FALLBACKS: readonly { paths: readonly string[]; specs: readonly str
       "rebuild-first-in-line.spec.ts",
       "task-move.spec.ts",
       "tasks-search.spec.ts",
+    ],
+    request: true,
+  },
+  {
+    // These journeys reach the inbox store through what imports it, and its lane holds and the
+    // list helper both share only one import further than rule 14 reads
+    // (docs/testing/inbox-store-owners.md).
+    paths: ["src/core/storage/laneHolds.ts", "src/core/storage/placeholders.ts"],
+    specs: [
+      "antigravity-on-computers.spec.ts",
+      "automation-actions.spec.ts",
+      "automation-notes.spec.ts",
+      "automation-panel.spec.ts",
+      "automation-standing.spec.ts",
+      "batch-fit-before-checks.spec.ts",
+      "batch-gate.spec.ts",
+      "check-refresh.spec.ts",
+      "claude-seat-runout.spec.ts",
+      "live-voice-call.spec.ts",
+      "main-thread-freeze.spec.ts",
+      "priority-notice.spec.ts",
+      "project-focus.spec.ts",
+      "rebuild-first-in-line.spec.ts",
+      "run-work-command.spec.ts",
+      "run-work-folder.spec.ts",
+      "run-work-ssh.spec.ts",
+      "run-work-tasks.spec.ts",
+      "run-work-update.spec.ts",
+      "run-work.spec.ts",
+      "silence-guard.spec.ts",
+      "take-back.spec.ts",
+      "task-wait-reason.spec.ts",
+      "window-size.spec.ts",
     ],
     request: true,
   },
@@ -390,7 +448,7 @@ export const FALLBACKS: readonly { paths: readonly string[]; specs: readonly str
       "src/core/placed/computerResourceFeed.ts",
       "src/main/host/resourceMemory.ts",
     ],
-    specs: ["automatic-placement.spec.ts"],
+    specs: ["automatic-placement.spec.ts", "start-anyway.spec.ts"],
   },
   {
     // These journeys meet the first-run screen or its join step on their way
@@ -501,6 +559,19 @@ export const FALLBACKS: readonly { paths: readonly string[]; specs: readonly str
     // The dependency-wait stand-in reads the served prompt, not its builder (INF-10609).
     paths: ["src/core/orchestrator/promptContext.ts"],
     specs: ["dependency-wait.spec.ts"],
+    request: true,
+  },
+  {
+    // The feedback journey presses inside a card's body and refuses it after the card left;
+    // the running app alone joins it to what draws a press and what keeps that body (INF-20505).
+    paths: [
+      "src/renderer/src/app/cardActions.ts",
+      "src/renderer/src/app/predictedCards.ts",
+      "src/renderer/src/app/pressLedger.ts",
+      "src/renderer/src/app/stage/CardLayer.tsx",
+      "src/renderer/src/cards/stageSlots.ts",
+    ],
+    specs: ["card-action-feedback.spec.ts"],
     request: true,
   },
   {

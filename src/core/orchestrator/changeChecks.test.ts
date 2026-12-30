@@ -27,6 +27,7 @@ import {
 } from "../forge";
 import { InboxStore } from "../storage/inboxStore";
 import { TaskStore } from "../storage/taskRecords";
+import { isOwnRun } from "../tasks/ownRuns";
 import { git } from "../workspace/git";
 import { PROJECT_NO_CHECKS_WORDS } from "./changeChecks";
 import { PROJECT_ABSENCE_WORDS } from "./checkChangeTool";
@@ -603,6 +604,19 @@ describe("an absence declaration beside registered check facts (INF-893, INF-155
 
 // Accepted INF-1177 piece 0: exercise the actual crew check interface and saved declarations.
 describe("check facts without host verdicts", () => {
+  // INF-21726's careful note: a hold must not stop a task "from reading the checks they are waiting for".
+  it("keeps the runs its change's failed checks ran in as the task's own, and no passed check's", async () => {
+    const { tasks, repos, service, forge } = setup();
+    await insertDirectPrTask(tasks, repos);
+    forge.atHead.feedbeef = [
+      { name: "unit-tests", state: "failure", run: 41, workflow: 7, event: "pull_request" },
+      { name: "lint", state: "success", run: 42, workflow: 8, event: "pull_request" },
+    ] as ForgeCheck[];
+    await service.checkTool.checkForCrew("ab12cd34");
+    const saved = tasks.get("ab12cd34")?.delivery;
+    expect([41, 42].map((run) => isOwnRun(saved, run))).toEqual([true, false]);
+  });
+
   it("returns raw run identity and movement without a separate crew-readiness prerequisite (INF-1555 F12)", async () => {
     const { tasks, repos, service, forge } = setup();
     await insertDirectPrTask(tasks, repos);

@@ -16,6 +16,7 @@ import {
   forgeSignInTitle,
   LOCAL_PROJECTS_UNAFFECTED,
 } from "@shared/forges";
+import { INTERRUPT_FIRSTMATE_OP } from "@shared/hostOps";
 import * as m from "@shared/i18n/messages.generated";
 import { cardWordsMark, englishOf, type Said, said, saidMark } from "@shared/i18n/said";
 import { INTEGRATIONS_WORDS } from "@shared/integrations";
@@ -823,17 +824,28 @@ export function organizationCard(
 }
 
 /**
- * The Firstmate's own quiet card (P4 extension): informational only,
- * since it holds no control that interrupts the turn.
+ * The Firstmate's own quiet card (P4 extension): it ranks as a note, and its
+ * Interrupt ends the turn `turnId` names and no later one. The app never ends the turn
+ * by itself, so no word of it may promise that.
  */
-export function firstmateQuietCard(body: string): HostCard {
+export function firstmateQuietCard(body: string, turnId?: string): HostCard {
+  const interrupt = said("cardFirstmateQuietInterrupt");
   return hostCard(
     {
       id: FIRSTMATE_QUIET_CARD_ID,
       title: "Your first mate has gone quiet",
       meta: FIRSTMATE_CARD_META,
-      body,
-      actions: [],
+      body: turnId ? `${body}${cardWordsMark([interrupt])}` : body,
+      actions: turnId
+        ? [
+            {
+              id: INTERRUPT_FIRSTMATE_OP,
+              label: englishOf(interrupt),
+              variant: "secondary",
+              effect: { kind: "host", op: INTERRUPT_FIRSTMATE_OP, arg: turnId },
+            },
+          ]
+        : [],
     },
     { note: true },
   );

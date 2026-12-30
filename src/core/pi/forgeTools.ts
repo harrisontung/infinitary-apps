@@ -14,6 +14,7 @@ import {
   MERGE_GUIDANCE_IMPACTS,
   MERGE_REPAIR_IMPACTS,
 } from "@shared/checkRepair";
+import { WORKFLOW_RUNS_A_READ } from "@shared/workflowRuns";
 import { Type } from "typebox";
 import { appTool } from "../axi/appToolWords";
 import { APPROVAL_REASON_WORDS } from "../prompts/approvalReason";
@@ -280,7 +281,7 @@ export const SHOW_MERGE_CARD_TOOL = crewmateTool({
   description: showMergeCardToolDescription(),
   parameters: Type.Object({
     id: Type.String({
-      description: "The merge card's stable kebab-case id, such as merge-footer-fix.",
+      description: "The merge card's stable kebab-case id",
     }),
     // A command's schema is only its help, read when needed, and a bare object
     // here left the shape unread, so it carries the whole shape.
@@ -540,26 +541,47 @@ export const READ_WORKFLOW_TOOL = crewmateTool({
   label: "Read workflow evidence",
   description: [
     "Read project CI evidence via the app's sign-in. runId alone reads name, state, version, link, attempt and latest-attempt jobs/failures.",
+    "List several finished runs, then read them in one call (runId).",
     "A short read watches a running run (up to 3h, 5 runs/task), waking on first failure and completion; end your turn, never sleep or loop (already-read results send no wake).",
-    "jobId with save true saves the job's whole log as a text file in your evidence folder: search it there rather than paging.",
-    "jobId alone reads run/version, steps and numbered log lines from 1-based offset (default 1), up to limit and 20,000 chars (nextOffset continues; offset/limit need jobId). Logs >8 MiB are refused.",
-    "GitHub runId is an Actions run; GitLab is pipeline/job; Bitbucket is build number and 1-based step.",
+    "jobId alone reads run/version, steps and numbered log lines from offset, up to limit and 20,000 chars; save keeps the whole log. Logs >8 MiB are refused.",
     `Find runs via ${appTool("github_read")}: GitHub GET /repos/{owner}/{repo}/actions/runs?head_sha=<full commit id> (untouched main for baseline), GitLab GET /projects/{id}/pipelines?sha=<full commit id>, Bitbucket GET /repositories/{workspace}/{repo_slug}/pipelines?sort=-created_on (match target.commit.hash).`,
     "Bitbucket DC has no runs/logs: read build status links.",
     `Read failed logs before diagnosing ${appTool("check_change")}; missing or expired evidence proves no cause.`,
   ].join(" "),
   parameters: Type.Object({
-    runId: Type.Integer({ minimum: 1 }),
+    // The call template shows the title as --run-id's placeholder (64 characters at most). The
+    // rules sit on the fields, since Antigravity counts a tool's description against its budget
+    // and not a field's (`agyServedTool`).
+    runId: Type.Union(
+      [
+        Type.Integer({ minimum: 1 }),
+        Type.Array(Type.Integer({ minimum: 1 }), { minItems: 1, maxItems: WORKFLOW_RUNS_A_READ }),
+      ],
+      {
+        title: "Repeat; up to 50",
+        description:
+          "One run id, or up to 50 together. For several finished runs, list them first, then give their ids in one call: that takes one request, where each alone takes two. A run not listed or read before costs one more. Each answers as it would alone. A job's log takes one runId. On GitHub it is an Actions run; on GitLab a pipeline, with jobId its job; on Bitbucket a build number, with jobId its 1-based step.",
+      },
+    ),
     jobId: Type.Optional(
       Type.Integer({
         minimum: 1,
-        description: "Job whose log to read; omit for a short run read.",
+        description: "Job id for its log; omit for the run",
       }),
     ),
     save: Type.Optional(
-      Type.Boolean({ description: "Save the job's whole log to search, not page" }),
+      Type.Boolean({
+        description:
+          "With jobId, saves the job's whole log as a text file in your evidence folder: search it there rather than paging.",
+      }),
     ),
-    offset: Type.Optional(Type.Integer({ minimum: 1 })),
+    offset: Type.Optional(
+      Type.Integer({
+        minimum: 1,
+        description:
+          "1-based log line to start from, default 1; nextOffset continues. Needs jobId, as limit does.",
+      }),
+    ),
     // The call template shows this as --limit's placeholder (64 characters at most), so a
     // session sees the cap before its first log read rather than in a refusal.
     limit: Type.Optional(

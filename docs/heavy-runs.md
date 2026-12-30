@@ -48,6 +48,10 @@ so after a restart a run counts from its first reading,
 and its release entry and ended record say so (`countedSinceRestart`,
 "The journal").
 A run that ended before any reading measured it says `peak memory not measured`, naming its declaration, and never prints a made-up figure.
+When the system refuses the process for the peak's request,
+the line goes unsaid and the run still exits with its program's own status:
+an exit trap set before the request keeps it,
+since bash ends the script there with a status of its own (INF-19775).
 The wrapper asks with `peak --caller` and its own process number, the run's recorded caller (on Windows the number it named in its claims), the app answers it without a command process, as it answers claims ([AXI commands](axi-commands.md), "The command process"), and the line answers only the asking task's run.
 A cancelled run's release keeps the cancel as its reason whichever request or pass sees its group end first.
 When the cancel found the run's program still running, the answer's first line is `cancelled: true`, which the wrapper reads and does not print, whichever request or pass sees the group end first ("Cancelling a run").
@@ -645,7 +649,7 @@ since the driver counts a piece of work when it ends.
 The minute lives in memory, so a restart starts it again.
 
 Only a Mac with an Apple chip reads its graphics chip.
-`src/core/placed/macGraphics.ts` asks the system's driver entries through Koffi in one lasting process of its own,
+`scripts/graphics-use.c` asks the system's driver entries in one lasting program of its own,
 so a fault there costs a reading and never the app ([helper/graphics-use.md](helper/graphics-use.md)).
 No reading starts a program:
 the chip's own `Device Utilization %` on `AGXAccelerator`,
@@ -1174,10 +1178,13 @@ holds that a waiting run's answer does not change with a full chip,
 and holds a task's share and a panel's figure,
 absent where the chip does not answer.
 `src/core/placed/macGraphics.integration.test.ts` runs only on a Mac and reads the driver's entries,
-through the process that reads them,
+through the program that reads them,
 beside `ioreg`,
-which prints them.
-`src/core/placed/graphicsReader.integration.test.ts` ends that process in the middle of a read,
+which prints them;
+`src/core/placed/macGraphics.test.ts` hands that program every type of value a property list holds,
+raw data and dates among them,
+at every place it reads.
+`src/core/placed/graphicsReader.integration.test.ts` ends a stand-in for that program in the middle of a read,
 and hangs it there,
 and holds that the process list still comes back without graphics figures;
 `src/core/placed/graphicsReader.bounded.test.ts` checks the reader's rules over every order of six things the process can do.

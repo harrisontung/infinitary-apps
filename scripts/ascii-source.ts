@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import type { Plugin } from "vite";
+import type { Plugin, Rollup } from "vite";
 
 const WIDE = /(\\*)([^\u0000-\u007f])/g;
 const WIDE_LETTER = /[^\u0000-\u007f]/;
@@ -30,14 +30,17 @@ const SCRIPT = /\.[cm]?js$/;
  * every script in its folder and refuses one still holding a letter past
  * ASCII, such as a file copied from the public folder as it is.
  */
-export function asciiSourcePlugin(): Plugin {
+export function asciiSourcePlugin(options: AsciiSourceOptions = {}): Plugin {
+  const kept = new Set<string>();
   return {
     name: "ascii-source",
     generateBundle: {
       order: "post",
       handler(_options, bundle) {
         for (const file of Object.values(bundle)) {
-          if (file.type === "chunk") {
+          if (file.type === "chunk" && options.keep?.(file)) {
+            kept.add(file.fileName);
+          } else if (file.type === "chunk") {
             file.code = ascii(file.code);
           } else if (SCRIPT.test(file.fileName)) {
             const text = typeof file.source === "string" ? file.source : new TextDecoder().decode(file.source);
@@ -49,23 +52,42 @@ export function asciiSourcePlugin(): Plugin {
     writeBundle: {
       order: "post",
       sequential: true,
-      handler(options) {
-        if (!options.dir) return;
-        const wide = wideScripts(options.dir);
-        if (wide.length === 0) return;
-        throw new Error(
-          [
-            "These built scripts hold a letter past ASCII, which V8 keeps at two bytes a letter (docs/architecture.md, \"Loading the main code\"):",
-            ...wide.map(({ file, letter, line }) => `  ${relative(process.cwd(), file)}: ${named(letter)} on line ${line}`),
-            "The bundle's own scripts are escaped already, so each was written outside it, such as a copy from a public folder: write its letters past ASCII as \\uXXXX escapes.",
-          ].join("\n"),
-        );
+      handler(output) {
+        if (!output.dir) return;
+        refuseWideScripts(output.dir, kept);
       },
     },
   };
 }
 
-function ascii(code: string): string {
+type AsciiSourceOptions = {
+  /**
+   * A chunk the build leaves as it is, letters past ASCII included, and the
+   * refusal passes. Only for a chunk whose escaped file costs more than the
+   * memory it saves, such as the frame library's word catalog
+   * (scripts/frame-lib.ts).
+   */
+  keep?: (chunk: Rollup.OutputChunk) => boolean;
+};
+
+/**
+ * Throws, naming each file and its first letter past ASCII, when a script
+ * under `dir` holds one; `kept` names files relative to `dir` that may.
+ */
+export function refuseWideScripts(dir: string, kept: ReadonlySet<string> = new Set()): void {
+  const wide = wideScripts(dir).filter(({ file }) => !kept.has(relative(dir, file).split("\\").join("/")));
+  if (wide.length === 0) return;
+  throw new Error(
+    [
+      "These built scripts hold a letter past ASCII, which V8 keeps at two bytes a letter (docs/architecture.md, \"Loading the main code\"):",
+      ...wide.map(({ file, letter, line }) => `  ${relative(process.cwd(), file)}: ${named(letter)} on line ${line}`),
+      "The bundle's own scripts are escaped already, so each was written outside it, such as a copy from a public folder: write its letters past ASCII as \\uXXXX escapes.",
+    ].join("\n"),
+  );
+}
+
+/** `code` with each letter past ASCII written as a `\uXXXX` escape of the same meaning. */
+export function ascii(code: string): string {
   if (!WIDE_LETTER.test(code)) return code;
   return code.replace(WIDE, (_, slashes: string, letter: string) => {
     const unit = `\\u${letter.charCodeAt(0).toString(16).padStart(4, "0")}`;

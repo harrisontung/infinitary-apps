@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { FIRSTMATE_PERSONA } from "../../src/core/pi/piResources";
 import { openDatabase } from "../../src/core/storage/db";
+import { MERGE_WORDS } from "../../src/shared/vocabulary";
 import { scratchDir } from "../helpers/scratchDirs";
 import { baseEnv } from "../helpers/standInGh";
 import { cardBody } from "./frames";
@@ -13,10 +14,15 @@ import { regionShot } from "./pictures";
 import { seedProject } from "./projectSeed";
 import { promptInput } from "./prompt";
 import { providerMessages } from "./providerRequest";
-import { reportLine } from "./rails";
+import { nowRow, openGroup, openRecord, recordCard, reportLine, showRecordTab } from "./rails";
+import { FILE_TASK_PROMPT_MARKER, fileTask } from "./scenarios/fileTask";
 import { mergeShellTurn } from "./scenarios/mergeShell";
 import {
   CAREFUL_SHORT_STORY_MARKER,
+  FOUND_HELD_TASK,
+  FOUND_NEW_TASK,
+  FOUND_STORY_MARKER,
+  FOUND_STORY_TITLE,
   FULL_STORY_MARKER,
   FULL_STORY_TITLE,
   SHORT_STORY_MARKER,
@@ -67,7 +73,7 @@ async function start(): Promise<LaunchedApp> {
   db.close();
   launched = await launchApp({
     withMockProvider: true,
-    scenarios: [shortStoryCard],
+    scenarios: [shortStoryCard, fileTask],
     userDataDir,
   });
   await resizeWindow(launched.app, launched.page, { width: 1280, height: 1400 });
@@ -166,4 +172,71 @@ test("careful work is told to pass the full story, and nothing is saved", async 
     .toContain("This task is Careful, so its story keeps the full form");
   expect(answers(app, CAREFUL_SHORT_STORY_MARKER).at(-1)).not.toContain("story revision");
   await expect(shownCard(app.page, SHORT_STORY_TITLE)).toHaveCount(0);
+});
+
+/**
+ * The captain's ask that the one-command story change nothing the card shows: what the first mate
+ * files from its open list, or names as already holding a finding, is listed on that change's card.
+ */
+test("the open merge card lists the task filed for a finding and the task that already had one", async () => {
+  test.setTimeout(4 * 60_000);
+  const app = await start();
+  const { page } = app;
+  const board = () => page.evaluate(() => window.infinitary.tasks.board());
+  const titled = async (title: string) =>
+    (await board()).tasks.filter((task) => task.title === title);
+
+  const input = promptInput(page);
+  await input.fill(`${FILE_TASK_PROMPT_MARKER} ${FOUND_HELD_TASK}`);
+  await input.press("Enter");
+  await expect.poll(async () => (await titled(FOUND_HELD_TASK)).length).toBe(1);
+  const [held] = await titled(FOUND_HELD_TASK);
+
+  await commission(page, FOUND_STORY_MARKER);
+  await expect(shownCard(page, FOUND_STORY_TITLE)).toBeVisible({ timeout: 90_000 });
+  await expect.poll(async () => (await titled(FOUND_NEW_TASK)).length, { timeout: 60_000 }).toBe(1);
+  const [filed] = await titled(FOUND_NEW_TASK);
+  const change = (await board()).tasks.find((task) => task.title.includes(FOUND_STORY_MARKER));
+  if (!held || !filed || !change) throw new Error("A task of this journey is not on the board.");
+
+  await showCard(page, FOUND_STORY_TITLE);
+  await stageAtRest(page);
+  const evidence =
+    test.info().repeatEachIndex === 0 ? process.env.INFINITARY_TASK_EVIDENCE_DIR : undefined;
+  await openGroup(page, "backlog");
+  if (evidence) {
+    await regionShot(shownCard(page, FOUND_STORY_TITLE), join(evidence, "found-tasks-card.png"));
+    await regionShot(nowRow(page, filed.key), join(evidence, "found-task-row.png"));
+  }
+  const rows = cardBody(page, FOUND_STORY_TITLE).locator("[data-followup]");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.filter({ hasText: FOUND_NEW_TASK })).toContainText(filed.key);
+  await expect(rows.filter({ hasText: FOUND_HELD_TASK })).toContainText(held.key);
+
+  // The filed task says where it was found; the captain's own task keeps its place on the board.
+  await expect(nowRow(page, filed.key)).toContainText(change.key);
+  await expect(nowRow(page, held.key)).not.toContainText(change.key);
+  await openRecord(page, filed.key, filed.id);
+  await showRecordTab(page, "timeline");
+  if (evidence) await regionShot(recordCard(page), join(evidence, "found-task-timeline.png"));
+  // The filed task's timeline also says whose report it was filed after, so the line is read whole.
+  const holds = `holds what "${change.title}" (${change.key}) left open`;
+  for (const { id } of [filed, held]) {
+    const record = await page.evaluate((task) => window.infinitary.tasks.detail(task), id);
+    expect(record?.events.filter((event) => event.text === holds)).toHaveLength(1);
+  }
+
+  // Both listed tasks are still unstarted, and the merge waits on neither.
+  await showCard(page, FOUND_STORY_TITLE);
+  await stageAtRest(page);
+  await shownCard(page, FOUND_STORY_TITLE)
+    .getByRole("button", { name: MERGE_WORDS.land, exact: true })
+    .click();
+  await expect
+    .poll(async () =>
+      page.evaluate(async (id) => (await window.infinitary.tasks.detail(id))?.status, change.id),
+    )
+    .toBe("done");
+  expect((await titled(FOUND_NEW_TASK)).map((task) => task.status)).toEqual(["open"]);
+  expect((await titled(FOUND_HELD_TASK)).map((task) => task.status)).toEqual(["open"]);
 });

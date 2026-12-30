@@ -1,5 +1,6 @@
 import { CARD_LEAVE, wordedNoteDone } from "@shared/cardLeave";
 import { type Card, cardPresentation, firstmateOwnCard } from "@shared/cards";
+import { endedAsideCornerOf } from "@shared/endedCard";
 import { formatDate, formatTime } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import { type KeyboardEvent, useId, useLayoutEffect, useRef, useState } from "react";
@@ -13,8 +14,10 @@ import { useRestLabel } from "../../design/core/restLabel";
 import { StatusDot } from "../../design/core/StatusDot";
 import { TaskPriorityMark } from "../../design/core/TaskPriorityMark";
 import { TaskKeyText } from "../../design/panel/TaskKey";
+import { endedUnsent } from "../cardDrafts";
 import type { CommandKeys } from "../keyHints";
 import { isHeldEntry, pagedIndex, panelCardTitle, type StackEntry } from "../stack";
+import { useShellStore } from "../store";
 import "./cardList.css";
 
 /**
@@ -588,10 +591,14 @@ function ListRow({
   const mark = rowMark(working, newCard);
   const workingId = `${id}-working`;
   // The row's minus is the entry's own corner: a held view's Hide, a card's
-  // corner words as its head draws them (an ended card's minus closes it).
+  // corner words as its head draws them (an ended card's minus closes it,
+  // or puts it aside while something on it is unsent).
+  const unsent = useShellStore((s) => !held && endedUnsent(s, entry));
   const leave = held
     ? CARD_LEAVE.record.label
-    : (entry.corner?.label ?? CARD_LEAVE[cardPresentation(entry)].label);
+    : unsent
+      ? endedAsideCornerOf().label
+      : (entry.corner?.label ?? CARD_LEAVE[cardPresentation(entry)].label);
   return (
     // The listbox holds the keyboard (`aria-activedescendant`); the pointer
     // presses a row, and its quick actions are the pointer's alone - the

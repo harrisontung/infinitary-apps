@@ -15,6 +15,8 @@
   "integrationsAskChangeTitle": "Povolit změnu ve službě {place}?",
   "integrationsAskDeny": "Teď ne",
   "integrationsAskFirstLine": "Akce posádky jsou nastavené na „Nejdřív se zeptat“, takže se vás aplikace na každou změnu nebo odeslání jednou zeptá.",
+  "integrationsAskLinks": "Odkazy",
+  "integrationsAskLinksLine": "Kliknutí na odkaz v tomto e-mailu nejdřív otevře stránku s upozorněním od Googlu. Ta vede na adresu, kterou vidíte tady.",
   "integrationsAskOnce": "Jen tentokrát",
   "integrationsAskOnceLine": "Jen tento jeden požadavek",
   "integrationsAskProject": "Projekt",

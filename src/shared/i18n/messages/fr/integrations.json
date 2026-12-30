@@ -15,6 +15,8 @@
   "integrationsAskChangeTitle": "Autoriser une modification sur {place} ?",
   "integrationsAskDeny": "Pas maintenant",
   "integrationsAskFirstLine": "Actions de l’équipage est sur Demander d’abord : chaque modification ou envoi demande votre accord une fois.",
+  "integrationsAskLinks": "Liens",
+  "integrationsAskLinksLine": "Un clic sur un lien de cet e-mail ouvre d’abord une page d’avertissement de Google, qui mène à l’adresse affichée ici.",
   "integrationsAskOnce": "Cette fois seulement",
   "integrationsAskOnceLine": "Cette seule requête",
   "integrationsAskProject": "Projet",

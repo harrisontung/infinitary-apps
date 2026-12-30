@@ -6,6 +6,7 @@ import { planCutMacRetry, planMacRetry } from "../scripts/batch-mac-retry.mjs";
 import { SECOND_TRIES } from "../scripts/batch-stop.mjs";
 import { judge, NEVER_PLACED, neverPlaced } from "../scripts/unplaced-jobs.mjs";
 import {
+  firstTry,
   githubScript,
   hookedClient,
   loadYamlFile,
@@ -739,14 +740,16 @@ describe("unplaced-jobs.yml", () => {
 
   it("checks out only its scripts from the default branch, on GitHub's machines", () => {
     expect(Object.values(workflow.jobs).map((each) => each["runs-on"])).toEqual(["ubuntu-24.04"]);
-    const checkouts = job.steps.filter((step) => step.uses?.startsWith("actions/checkout@"));
+    const checkouts = firstTry(job.steps).filter((step) =>
+      step.uses?.startsWith("actions/checkout@"),
+    );
     expect(checkouts).toHaveLength(1);
     expect(checkouts[0]?.with?.["persist-credentials"]).toBe(false);
     expect(String(checkouts[0]?.with?.["sparse-checkout"]).trim().split("\n").toSorted()).toEqual([
       "scripts/batch-pull.mjs",
       "scripts/unplaced-jobs.mjs",
     ]);
-    expect(job.steps.filter((step) => step.run)).toEqual([]);
+    expect(firstTry(job.steps).filter((step) => step.run)).toEqual([]);
   });
 
   it("holds only the rerun, check and pull request reads it needs, and no secret", () => {

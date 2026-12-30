@@ -14,7 +14,7 @@ export function capBatches(
 ): { start: number[][]; waiting: number; usedToday: number; ledger: Ledger };
 export function rerunBatches(
   gh: Pick<GitHubReader, "readAll">,
-  options: { now: number; run: number; attempt: number },
+  options: { now: number; run: number; attempt: number; workflow?: string; list?: string; unit?: RegExp },
 ): Promise<Record<string, number>>;
 export function recount(
   ledger: Ledger | null,

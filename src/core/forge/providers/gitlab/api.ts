@@ -62,8 +62,10 @@ export function parseGitLabApiRequest(
       project !== null &&
       decodeURIComponent(id).toLowerCase() === project.toLowerCase());
   // GitLab reads an id with no slash as a project ID, since every project's path holds one.
+  // With no project of its own to read, a call's limits come from the project it names either way.
   const named = decodeURIComponent(id);
-  const repositoryId = inProject && !isProject && !named.includes("/") ? named : undefined;
+  const repositoryId =
+    inProject && !isProject && (project === null || !named.includes("/")) ? named : undefined;
   const rest = inProject ? restSegments.join("/") : "";
   const decoded = restSegments.map((segment) => decodeURIComponent(segment));
   const base =

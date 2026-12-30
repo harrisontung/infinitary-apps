@@ -960,8 +960,8 @@ export function setup(
     stopPushes(stop: boolean) {
       pushesStop = stop;
     },
-    /** Every push is refused, git writing `stderr`. */
-    refusePushes(stderr: string) {
+    /** Every push is refused, git writing `stderr`; undefined takes them again. */
+    refusePushes(stderr: string | undefined) {
       pushRefusal = stderr;
     },
     /** The next pushes are cut at the time limit, each ending as named. */

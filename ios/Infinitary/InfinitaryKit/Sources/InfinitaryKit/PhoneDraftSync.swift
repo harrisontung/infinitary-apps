@@ -1,6 +1,6 @@
 import Foundation
 
-/// An open card's unsent draft as the first mate's computer keeps it for every screen that shows the card
+/// A shown card's unsent draft as the first mate's computer keeps it for every screen that shows the card
 /// (docs/card-authoring.md, "Unsent picks follow you"; `CardDraft` in src/shared/cardDrafts.ts): the body's answers by
 /// question, the words in the card's own field and the notes waiting to go with them.
 public struct PhoneCardDraft: Equatable, Sendable {
@@ -13,11 +13,15 @@ public struct PhoneCardDraft: Equatable, Sendable {
     public var notes: [PhoneJSON]
     /// The model picked on the card's review button (`PhoneReviewPick`), as the computer keeps it; `.null` is Auto.
     public var reviewModel: PhoneJSON
+    /// On an ended card, how many picks the captain has not sent, as the computer counts them; nil on an open card, and
+    /// from a computer that keeps no ended card's draft.
+    public var unsentPicks: Int?
 
     public init(cardID: String, lifecycle: String? = nil, revision: Int = 0, answers: [PhoneJSON] = [], words: String = "",
-                notes: [PhoneJSON] = [], reviewModel: PhoneJSON = .null) {
+                notes: [PhoneJSON] = [], reviewModel: PhoneJSON = .null, unsentPicks: Int? = nil) {
         self.cardID = cardID; self.lifecycle = lifecycle; self.revision = revision
         self.answers = answers; self.words = words; self.notes = notes; self.reviewModel = reviewModel
+        self.unsentPicks = unsentPicks
     }
 
     /// A draft as the computer sent it; nil for anything else in its place.
@@ -28,7 +32,8 @@ public struct PhoneCardDraft: Equatable, Sendable {
               answers.allSatisfy({ $0["name"].text != nil }) else { return nil }
         if value["lifecycle"] != .null && value["lifecycle"].text == nil { return nil }
         self.init(cardID: cardID, lifecycle: value["lifecycle"].text, revision: Int(revision), answers: answers, words: words,
-                  notes: notes, reviewModel: value["reviewModel"])
+                  notes: notes, reviewModel: value["reviewModel"],
+                  unsentPicks: value["unsentPicks"].numeric.map { Int($0) })
     }
 }
 
@@ -54,12 +59,15 @@ public struct PhoneDraftParts: Equatable, Sendable {
 /// This phone's own state of a card: what it holds, each nil where it holds nothing.
 public struct PhoneDraftLocal: Equatable, Sendable {
     public var answers: [PhoneJSON]?
+    /// The preview settings among `answers` the card's page set itself, by name (`FrameAnswers.pageSet` on the Mac).
+    public var pageSet: Set<String>
     public var words: String?
     public var notes: [PhoneJSON]?
     /// The review button's model pick, `.null` for Auto; nil while the computer reads none, so none is sent or taken.
     public var reviewModel: PhoneJSON?
-    public init(answers: [PhoneJSON]? = nil, words: String? = nil, notes: [PhoneJSON]? = nil, reviewModel: PhoneJSON? = nil) {
-        self.answers = answers; self.words = words; self.notes = notes; self.reviewModel = reviewModel
+    public init(answers: [PhoneJSON]? = nil, pageSet: Set<String> = [], words: String? = nil, notes: [PhoneJSON]? = nil,
+                reviewModel: PhoneJSON? = nil) {
+        self.answers = answers; self.pageSet = pageSet; self.words = words; self.notes = notes; self.reviewModel = reviewModel
     }
 }
 
@@ -73,7 +81,11 @@ public struct PhoneDraftLocal: Equatable, Sendable {
 @MainActor public struct PhoneDraftDeps {
     public var local: @MainActor (String) -> PhoneDraftLocal
     public var opening: @MainActor (String) -> PhoneDraftOpening
+    /// Whether the card ended and is still up.
+    public var ended: @MainActor (String) -> Bool
     public var apply: @MainActor (String, PhoneDraftParts) -> Void
+    /// The picks not sent of the draft the phone just took; nil for an open card's.
+    public var unsentPicks: @MainActor (String, Int?) -> Void
     /// Sends one change (`inf:cards:draft`) and returns the computer's answer; throws when it did not go or its answer
     /// was lost.
     public var send: @MainActor (String, PhoneJSON) async throws -> PhoneJSON
@@ -83,9 +95,11 @@ public struct PhoneDraftLocal: Equatable, Sendable {
     public var later: @MainActor (@escaping @MainActor () -> Void) -> PhoneDraftTimer
 
     public init(local: @escaping @MainActor (String) -> PhoneDraftLocal, opening: @escaping @MainActor (String) -> PhoneDraftOpening,
-                apply: @escaping @MainActor (String, PhoneDraftParts) -> Void, send: @escaping @MainActor (String, PhoneJSON) async throws -> PhoneJSON,
+                ended: @escaping @MainActor (String) -> Bool, apply: @escaping @MainActor (String, PhoneDraftParts) -> Void,
+                unsentPicks: @escaping @MainActor (String, Int?) -> Void, send: @escaping @MainActor (String, PhoneJSON) async throws -> PhoneJSON,
                 canSend: @escaping @MainActor () -> Bool, later: @escaping @MainActor (@escaping @MainActor () -> Void) -> PhoneDraftTimer) {
-        self.local = local; self.opening = opening; self.apply = apply; self.send = send; self.canSend = canSend
+        self.local = local; self.opening = opening; self.ended = ended; self.apply = apply
+        self.unsentPicks = unsentPicks; self.send = send; self.canSend = canSend
         self.later = later
     }
 
@@ -123,6 +137,8 @@ public struct PhoneDraftLocal: Equatable, Sendable {
     final class Flight {
         let parts: Parts
         let bases: [String: Base]
+        /// Ends once the computer answered, or the request did not go.
+        var done: Task<Void, Never>?
         init(parts: Parts, bases: [String: Base]) { self.parts = parts; self.bases = bases }
     }
 
@@ -165,6 +181,8 @@ public struct PhoneDraftLocal: Equatable, Sendable {
             if deps.opening(cardID) == .unknown { continue }
             let read = byCard[cardID]
             if let read, !current(read) { continue }
+            // A computer that keeps no ended card's draft reads none, which says nothing of what the phone shows.
+            if read == nil, deps.ended(cardID) { flush(cardID); continue }
             // A card with no draft has an empty one.
             adopt(read ?? PhoneCardDraft(cardID: cardID))
             flush(cardID)
@@ -181,6 +199,8 @@ public struct PhoneDraftLocal: Equatable, Sendable {
     /// The phone's state of a card changed: each part that now differs from the draft, as it will stand once the request
     /// in flight is kept, waits to go, and one that came back to it goes nowhere. `read` says the body read its answers,
     /// even ones the phone already holds: only such a reading can show the words typed under an answer placed over them.
+    /// A setting the card's page set itself never waits to go: a page that opens with an older draft, or before its draft
+    /// is read, shows its own value, which would replace another screen's newer one.
     public func changed(_ cardID: String, before: PhoneDraftLocal, after: PhoneDraftLocal, read: Bool = false) {
         let was = Self.parts(before, presentOnly: false)
         let now = Self.parts(after, presentOnly: false)
@@ -188,11 +208,13 @@ public struct PhoneDraftLocal: Equatable, Sendable {
         for (part, value) in flying[cardID]?.parts ?? [:] { expected[part] = value }
         // Only the body's first reading after the placing can be one holding it back.
         let held = read ? placed.removeValue(forKey: cardID) ?? [:] : [:]
+        let byPage = Self.pageSet(after)
         var marked = dirty[cardID] ?? [:]
         var moved = false
         for (part, value) in now where was[part] != value {
             if let placing = held[part], was[part] == placing.taken, value == placing.shown { continue }
             moved = true
+            if byPage.contains(part) { marked[part] = nil; continue }
             // The body's first reading has no answer before it, so an authored default is never a pick.
             if Self.isAnswer(part), let before = was[part], !Self.hasPick(before), Self.hasPick(value) {
                 picked[cardID, default: []].insert(part)
@@ -211,6 +233,18 @@ public struct PhoneDraftLocal: Equatable, Sendable {
         heard[cardID] = nil; early[cardID] = nil; dirty[cardID] = nil; picked[cardID] = nil; flying[cardID] = nil
         refused[cardID] = nil; placed[cardID] = nil
         timers.removeValue(forKey: cardID)?.cancel()
+    }
+
+    /// Sends what still waits out the captain's pause on this card and waits for the computer's answers, so what is
+    /// unsent counts a pick made a moment ago, as the Mac's `DraftSync.settle` does.
+    public func settle(_ cardID: String) async {
+        timers.removeValue(forKey: cardID)?.cancel()
+        flush(cardID)
+        while let flight = flying[cardID] {
+            await flight.done?.value
+            // A request that comes back can send the card's next group; one whose owner went never comes back.
+            if flying[cardID] === flight { return }
+        }
     }
 
     private func schedule(_ cardID: String) {
@@ -253,14 +287,19 @@ public struct PhoneDraftLocal: Equatable, Sendable {
 
     private func send(_ cardID: String, change: PhoneJSON, key: PhoneJSON, since: Int, flight: Flight) {
         flying[cardID] = flight
-        // A change that did not go waits out of reach, against the revision it went with.
+        // A change that did not go waits out of reach, against the revision it went with, unless the card's page has since
+        // put its own value in its place.
         let unsent = { [weak self] in
             guard let self else { return }
             var again = self.dirty[cardID] ?? [:]
-            for part in flight.bases.keys where again[part] == nil { again[part] = .at(since) }
+            let byPage = Self.pageSet(self.deps.local(cardID))
+            let now = self.localParts(cardID, presentOnly: false)
+            for (part, value) in flight.parts where again[part] == nil && (!byPage.contains(part) || now[part] == value) {
+                again[part] = .at(since)
+            }
             self.dirty[cardID] = again
         }
-        Task { @MainActor [weak self] in
+        flight.done = Task { @MainActor [weak self] in
             let answer: PhoneJSON
             do { answer = try await self?.deps.send(cardID, change) ?? .null }
             catch {
@@ -324,7 +363,7 @@ public struct PhoneDraftLocal: Equatable, Sendable {
             if was == nil && local[part] == value { continue }
             take[part] = value
         }
-        if !stale { heard[cardID] = draft }
+        if !stale { heard[cardID] = draft; deps.unsentPicks(cardID, draft.unsentPicks) }
         guard !take.isEmpty else { return }
         deps.apply(cardID, Self.draftParts(take))
         notePlaced(cardID, take, local)
@@ -357,6 +396,9 @@ public struct PhoneDraftLocal: Equatable, Sendable {
     static func ownAnswer(_ answer: PhoneJSON) -> Bool {
         !answer["skipped"].flag && (answer["changed"].flag || answer["written"].text != nil)
     }
+
+    /// The parts a card's page set itself, never the captain's own change.
+    private static func pageSet(_ local: PhoneDraftLocal) -> Set<String> { Set(local.pageSet.map(answerPart)) }
 
     /// Whether an answer holds a pick: a skip's Default is the card's, never one.
     static func hasPick(_ answer: PhoneJSON) -> Bool {

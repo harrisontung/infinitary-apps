@@ -81,6 +81,27 @@ Its recipe takes only nixpkgs' own names as arguments and fixes its download ins
 A package file on the computer replaces the download through `overrideAttrs`, as the recipe's header shows.
 Never edit a rendered copy by hand.
 
+### Updating a Nix copy
+
+The update notice's command depends on where the running copy is installed,
+which `readNixProfile` (`src/core/update/nixProfile.ts`) reads with each offer from the manifest of the person's own profile,
+`~/.nix-profile` or `nix/profile` in the state folder.
+
+- **A profile `nix profile` manages** (it holds `manifest.json`): the command installs the new version beside the old one, then removes the old one by its store path.
+  `nix profile` replaces nothing itself, and two packages that share a file conflict at one priority.
+  So the new one takes the first priority from 4 down that no package in the profile holds, which also works where the profile already keeps two copies.
+  The old version leaves only once the new one is installed, so a failed build or a refused checksum keeps it.
+- **A profile `nix-env` manages** (it holds `manifest.nix`): `nix-env -iE` replaces the package of the same name.
+- **A Nix configuration installs it**, the system's or Home Manager's: the notice names no command, since any would install a second copy.
+  It says to replace the recipe there and rebuild (`nixConfiguration`).
+  No manifest of the person's lists such a copy, so it is known by the `infinitary` that a profile starts.
+  That is the system's profile (`/run/current-system/sw`), the account's (`/etc/profiles/per-user`) or the person's own, where Home Manager keeps its packages inside one of its own.
+- **Neither holds it**, as for a copy already updated that is still open: the notice names the version and nothing to do.
+
+The line for another computer (`docs/devices.md`, "Updating a package over the connection") runs there, since this one cannot read that computer's profile.
+Its own `sh` looks through the same two profiles for the one whose `infinitary` its manifest lists, and makes the same choice (`UPDATE_THERE`).
+Where none holds it, the line says so and changes nothing.
+
 ## Git
 
 Linux ships no git of its own (`src/core/workspace/bundledGit.ts`): the crew works through the system's.

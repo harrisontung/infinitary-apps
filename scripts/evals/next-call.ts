@@ -82,7 +82,7 @@ else {
       const listed = JSON.parse(readFileSync(values.cases, "utf8")) as Case[];
       const cases = listed.map((c) => ({ ...c, id: c.label }));
       const forkOf = (c: (typeof cases)[number]) =>
-        next.withHelpReads(next.forkBefore(readEntries(c.session), c.callId, next.caseSessionId(c.id)));
+        next.forkBefore(readEntries(c.session), c.callId, next.caseSessionId(c.id));
       const sheetCases: {
         id: string;
         tool: string;
@@ -93,7 +93,7 @@ else {
         contextTokens: number;
       }[] = [];
       for (const c of cases) {
-        const fork = await forkOf(c);
+        const fork = forkOf(c);
         sheetCases.push({
           id: c.id,
           tool: c.tool,
@@ -157,7 +157,7 @@ else {
       const rows = [];
       for (const [id, answer] of Object.entries(answers)) {
         const c = cases.find((k) => k.id === id)!;
-        const fork = await forkOf(c);
+        const fork = forkOf(c);
         rows.push({
           id,
           tool: answer.tool,

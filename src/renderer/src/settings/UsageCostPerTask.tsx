@@ -10,10 +10,10 @@ import {
   costPoint,
   costSeries,
   costValues,
-  type UsagePeriod,
   type UsageTaskCosts,
   type UsageUnit,
 } from "@shared/usage";
+import type { UsagePeriod } from "@shared/usageReadArgs";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { appReadExecutor } from "../plugins/reads/appExecutor";
 import { SettingError } from "./settingRows";

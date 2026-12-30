@@ -12,6 +12,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import com.getinfinitary.kit.PhoneCall
 import com.getinfinitary.kit.PhoneCallAudio
 import com.getinfinitary.kit.PhoneCallOutput
@@ -25,6 +26,8 @@ import com.getinfinitary.kit.StandInComputer
 import com.getinfinitary.kit.get
 import com.getinfinitary.kit.list
 import com.getinfinitary.kit.text
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -101,6 +104,70 @@ class CallScreensTest : PhoneScreenFixture() {
         says(computer, "kind" to "move", "moveId" to "move-2", "move" to "cards.thread")
         until { computer.answer(); moved(computer, "move-2") != null }
         assertEquals(mapOf("ran" to false, "refusal" to PhoneVoiceMoveRefusal.noThread), moved(computer, "move-2"))
+    }
+
+    /**
+     * INF-16689's plan, part section-moves-phones: a section read on another card, or on another version of the one in front,
+     * moves nothing, and the phone answers why in its own words. `CallJourney` shows a section on a real web view.
+     */
+    @Test fun showsNoSectionOfAnotherCardOrVersion() {
+        val (computer, session) = liveCall()
+        until { session.call.shown.value.stage == PhoneCall.Stage.Live && chartShows() }
+        for ((move, card, version) in listOf(Triple("move-1", "c-buoys", null), Triple("move-2", "c-chart", "a version of its own/"))) {
+            val section = listOfNotNull("cardId" to card, version?.let { "version" to it }, "kind" to "heading", "name" to "Soundings", "nth" to 1, "of" to 1)
+            says(computer, "kind" to "move", "moveId" to move, "move" to "cards.show-section", "section" to section.toMap())
+            until { computer.answer(); moved(computer, move) != null }
+            assertEquals(mapOf("ran" to false, "refusal" to PhoneVoiceMoveRefusal.sectionCardChanged), moved(computer, move))
+        }
+    }
+
+    /**
+     * With another tab open "no card is in front" (docs/live-voice.md, "From a phone"): a section, a scroll, a turn and a
+     * minus are refused and Tasks stays open, while the next new card, going to a card and the next card bring Home forward.
+     */
+    @Test fun actsOnNoCardWithAnotherTabOpen() {
+        val cards = StandInComputer.json(StandInComputer.home.list.map { (it as JsonObject) + mapOf("currentUpdateSeen" to JsonPrimitive(it["id"].text == "c-chart")) })
+        val (computer, session) = liveCall(cards = cards)
+        until { session.call.shown.value.stage == PhoneCall.Stage.Live && chartShows() }
+        var moves = 0
+        fun fromTasks(move: String, vararg fields: Pair<String, Any?>): Map<String, Any?> {
+            compose.onNodeWithTag("tab-tasks").performClick()
+            until { compose.onAllNodesWithTag("card-aside").fetchSemanticsNodes().isEmpty() }
+            val id = "move-${++moves}"
+            says(computer, "kind" to "move", "moveId" to id, "move" to move, *fields)
+            until { computer.answer(); moved(computer, id) != null }
+            return checkNotNull(moved(computer, id))
+        }
+        val section = mapOf("cardId" to "c-chart", "kind" to "heading", "name" to "Soundings", "nth" to 1, "of" to 1)
+        for (move in listOf("cards.show-section", "message.scroll-card-down", "cards.thread", "cards.minimize")) {
+            assertEquals(move, mapOf("ran" to false, "refusal" to PhoneVoiceMoveRefusal.noCard), fromTasks(move, "section" to section))
+            compose.onNodeWithTag("card-aside").assertDoesNotExist()
+        }
+        assertEquals(mapOf("ran" to true, "cardId" to "c-buoys"), fromTasks("cards.next-new"))
+        assertEquals(mapOf("ran" to true, "cardId" to "c-chart"), fromTasks("cards.go-to", "card" to "Chart the northern entrance", "cardId" to "c-chart"))
+        assertTrue(chartShows())
+        assertEquals(mapOf("ran" to true, "cardId" to "c-buoys"), fromTasks("cards.next"))
+    }
+
+    /**
+     * With a task's record open beside Home the computer hears of the task and of no card, so a section is refused until the
+     * voice goes to the card ("With another tab open on a phone", docs/live-voice/sections.md): going there closes the
+     * record, and the computer hears which card is in front.
+     */
+    @Test @Config(qualifiers = WIDE) fun goingToACardClosesTheRecordBesideIt() {
+        val board = StandInComputer.recorded("PhoneTaskList.generated.json")["readings"].list.single { it["name"].text == "several projects" }["board"]!!
+        val task = board["tasks"].list.first { it["parentId"].text != null && it["waitingCardId"].text == null }["id"].text
+        val (computer, session) = liveCall(board = board)
+        until { session.call.shown.value.stage == PhoneCall.Stage.Live && chartShows() }
+        compose.onNodeWithTag("sidebar-tab-tasks").performClick()
+        compose.onNodeWithTag("tasks-list").performScrollToNode(hasTestTag("task-$task"))
+        compose.onNodeWithTag("task-$task").performClick()
+        compose.onNodeWithTag("task-record-title").assertIsDisplayed()
+        until { computer.answer(); told(computer) == JsonNull }
+        says(computer, "kind" to "move", "moveId" to "move-1", "move" to "cards.go-to", "card" to "Chart the northern entrance", "cardId" to "c-chart")
+        until { computer.answer(); moved(computer, "move-1") != null }
+        compose.onNodeWithTag("task-record-title").assertDoesNotExist()
+        until { computer.answer(); told(computer) == JsonPrimitive("c-chart") }
     }
 
     /** The button the voice got ready waits lit for the captain's yes, and goes out when the home puts it out. */
@@ -190,14 +257,15 @@ class CallScreensTest : PhoneScreenFixture() {
         picture("call-older-home-light")
     }
 
-    private fun liveCall(dark: Boolean = false): Pair<StandInComputer, PhoneSession> {
+    private fun liveCall(dark: Boolean = false, cards: JsonElement = StandInComputer.home, board: JsonElement? = null): Pair<StandInComputer, PhoneSession> {
         phoneCallSound = { _, _ -> Silence }
         val computer = StandInComputer(OFFERS + mapOf(
             PhoneRequest.`liveVoice`.raw to StandInComputer.json(mapOf("state" to "ready")),
             PhoneRequest.`callStart`.raw to StandInComputer.json(mapOf("started" to true, "callId" to CALL)),
             PhoneRequest.`callMoved`.raw to StandInComputer.json(true),
-        ))
-        val session = inReach(computer, dark = dark, changes = listOf(PhoneContract.callsOffered, PhoneContract.callVoiceMoves, PhoneContract.callVoiceHeldPresses))
+            PhoneContract.cards to cards,
+        ) + listOfNotNull(board?.let { PhoneRequest.`board`.raw to it }))
+        val session = inReach(computer, dark = dark, cards = cards, changes = listOf(PhoneContract.callsOffered, PhoneContract.callVoiceMoves, PhoneContract.callVoiceHeldPresses))
         until { computer.answer(); session.homeOffersCalls.value }
         compose.onNodeWithTag("call-start").performClick()
         until { computer.answer(); computer.invokes.any { it["channel"].text == PhoneRequest.`callStart`.raw } }
@@ -211,6 +279,10 @@ class CallScreensTest : PhoneScreenFixture() {
 
     /** Home shows Chart the northern entrance, the stack's first card, whose Publish no other card has. */
     private fun chartShows() = compose.onAllNodesWithTag("card-action-publish").fetchSemanticsNodes().isNotEmpty()
+
+    /** The card the phone last told the home is in front, null for none. */
+    private fun told(computer: StandInComputer): JsonElement? =
+        computer.invokes.lastOrNull { it["channel"].text == PhoneRequest.`callCard`.raw }?.let { it["args"].list[1] }
 
     /** What the phone answered the home for a move, as plain values. */
     private fun moved(computer: StandInComputer, moveId: String): Map<String, Any?>? =

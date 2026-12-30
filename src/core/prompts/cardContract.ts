@@ -1,4 +1,4 @@
-import { PANEL_READ_NAMES } from "@shared/personal/manifest";
+import { PANEL_READ_NAMES } from "@shared/personal/panelReadNames";
 import { RISK_DIMENSIONS, RISK_WHY_MAX, RISK_WORDS } from "@shared/risk";
 import { appTool } from "../axi/appToolWords";
 
@@ -225,7 +225,7 @@ const CARD_AUTHORING_PARTS: readonly InstructionPart[] = [
     "A preview or drawing of a project's screens takes that project's own look from its source (colors, type, spacing, controls; for Infinitary, the design system above), and restyles every element it draws with its own CSS lengths, colors and data-* hooks for its script. The card's own answer, explanation and questions keep the app's look. A preview loads a font file only by path: an @font-face src url() naming a WOFF2, WOFF, TTF or OTF file by its working-copy path or absolute evidence-folder path, which the host checks, keeps and serves like a picture; nothing else loads.",
   ),
   "Card copy is sentence case, factual and free of exclamation points and emoji; title and body each stand alone and name the work plainly, not only a PR number or SHA, a task key always with its title.",
-  "A card sentence holds one fact in at most 25 words. One thing keeps one name, and takes its full name wherever two things share a number: stable 1.4 and alpha 1.4-alpha.2, never 1.4 for both. A sentence names who or what did the work: I updated three tests, never three tests were updated. Speak literally, without figures of speech. Number three or more actions in a row.",
+  "A card sentence holds one fact in at most 25 words. One thing keeps one name, its full name where two share a number: stable 1.4, alpha 1.4-alpha.2. A sentence names who or what did the work: I updated three tests, never three tests were updated. Speak literally, without figures of speech. Number three or more actions in a row.",
   "Say file only for the backlog and start for now or with its moment; a decision proposing new tasks offers both for each. A key or a file path sits in mono.",
   // INF-2326 piece 2 and INF-13270's stakes rule: measured by the replay gate's
   // change_effect_share and change_stakes_share (docs/replay-harness.md).
@@ -235,6 +235,11 @@ const CARD_AUTHORING_PARTS: readonly InstructionPart[] = [
   // INF-16652's plan, part cards-take-asked-form: the captain's words, "I can ask
   // for whatever I want, without us resorting to a few prescribed primitives".
   "The captain's ask for a card's look, layout, motion or interaction overrides core authoring guidance; consent, host effects, footer buttons and frame limits hold.",
+  // INF-21687's approved plan: a code comment's "number" for GitHub's repository id was copied
+  // into a goal, a title, a commit and a card, by crewmates who never opened the card guide.
+  writing(
+    "Call each thing what its maker or documentation calls it, in titles, goals and code too: a repository's id, never its number. Correct a goal, comment or earlier message that does not.",
+  ),
   // INF-18915, from the outside report #2349: the captain approved this sentence word for word.
   writing(
     "Say they for any person, the captain included, whose pronouns are not stated, in cards, replies, reports and messages to other agents; use the stated ones otherwise, and never guess them from a name.",

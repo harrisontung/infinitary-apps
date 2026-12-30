@@ -15,9 +15,10 @@ The build needs JDK 17 or later, an Android SDK named by `ANDROID_HOME`, and Go 
 - Kotlin, the Android Gradle plugin and Compose's bill of materials (which picks Material 3) are pinned together; a newer Compose release can raise the compile level again.
 
 A fresh clone holds none of the generated files Gradle reads,
+and every build writes them when they are missing ("Generated files"),
 so run `pnpm install` at the repository's root first,
-which writes them ("Generated files"),
-and `node scripts/phone-files.ts` again after changing what they are written from.
+which installs what their generators run on,
+and `node scripts/phone-files.ts` after changing what they are written from.
 From `android/`, `./gradlew :kit:build :app:assembleDebug` builds both modules and `./gradlew :app:testDebugUnitTest` runs the app's tests in Robolectric on the JVM, with no device or emulator.
 The same run draws each screen's pictures into `android/app/build/outputs/roborazzi/`, since `android/gradle.properties` turns Roborazzi's recording on; no picture is compared with a kept one.
 `PhoneScreensTest` covers joining and the workspace, `PhoneHomeCardScreensTest` covers the Home card stage, and `PhoneSettingsScreensTest` covers Settings and its computer and appearance pages.
@@ -41,7 +42,7 @@ The Android check restores main's build of the library or makes its own (`.githu
 ## Generated files
 
 The same generators that write the iPhone app's files write the Android app's beside them, from the same sources, so the two phones never keep a second copy of the contract, the words or the theme.
-Git holds none of them: `pnpm install` writes them, and so does every job that runs Gradle (`docs/testing/phone-files.md`); `.gitattributes` marks each one generated.
+Git holds none of them: Gradle's `phoneFiles` task runs before each build and writes them unless a whole set is written (`docs/testing/phone-files.md`); `.gitattributes` marks each one generated.
 `scripts/phone-android.ts` names where each lands and how the generators write Kotlin.
 
 - `scripts/generate-phone-contract.ts` writes `PhoneContract.generated.kt` in the kit, the Kotlin twin of the Swift contract: its constants, request and change names, limits, addresses, SSH commands and the words its facts are told in.

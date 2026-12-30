@@ -3,7 +3,6 @@ package com.getinfinitary.app.journeys
 import android.os.Build
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityNodeInfo
-import android.view.inspector.WindowInspector
 import androidx.javascriptengine.JavaScriptSandbox
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
@@ -12,25 +11,21 @@ import androidx.test.uiautomator.UiObject2
 import com.getinfinitary.app.SettingsScript
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
-import org.json.JSONObject
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicInteger
 import java.util.regex.Pattern
 
 /**
  * The `settings-pages` part (scripts/android-test-plan.ts), what the iPhone's `testSettingsPages` checks: Settings shows
  * the computer's Projects, Intelligence, Runbooks, Usage and Automation in the computer's own words (docs/android.md,
  * "Settings pages in the computer's words"), with the changes the phone may make, and signing in, making, changing and
- * deleting stay on the computer. Community (docs/android/community.md) lists the runbooks and panels people share,
- * whose Add raises the computer's consent card here, and the project's own pages, which need no computer.
+ * deleting stay on the computer. Community is the `settings-community` part's; here it is read only as one of the pages a
+ * phone that may only read, larger text and Arabic reach.
  *
  * Data: the test home starts on the Settings data (`tests/helpers/phoneSettings.ts`): four accounts, the allowance
  * readings of three, two projects, a few weeks of recorded usage and four automations, each written by the app's own
- * writers, and reads a public list of two runbooks, one of them added, and two panels from its own loopback address.
+ * writers, and one runbook added from the public list it reads at its own loopback address.
  * Completion: each page shows what the computer holds; each change made here is the computer's own afterwards
  * (`settings-state`); a new allowance reading reaches the open page, after the sandbox the script runs in has died; the
  * arrows, Tab and Enter reach and press every row; a phone that may only read, or that lost its computer, keeps the last
@@ -38,7 +33,7 @@ import java.util.regex.Pattern
  * language. Resources: this part's own emulator and test home; no account, sign-in or signing material.
  */
 @RunWith(AndroidJUnit4::class)
-class SettingsPagesJourney : TalkJourney() {
+class SettingsPagesJourney : SettingsJourney() {
     // The app's own runner as the app left it: reading it sets nothing, so the language it speaks is the app's doing.
     private val script get() = requireNotNull(SettingsScript.running) { "The app made no Settings runner" }
 
@@ -104,7 +99,6 @@ class SettingsPagesJourney : TalkJourney() {
         backToList()
         textSize()
         arabic()
-        community()
         requireEveryFact()
     }
 
@@ -519,72 +513,6 @@ class SettingsPagesJourney : TalkJourney() {
     }
 
     /**
-     * INF-17153's approved plan, "Community on the phone apps": the rows people share with their search, a refused add's
-     * reason, out of reach, and Add, which closes Settings on the computer's own consent card.
-     */
-    private fun community() {
-        tap(By.res("settings-button"))
-        pressRow("community")
-        val recap = By.res("community-item-evening-recap")
-        val clock = By.res("community-item-tokyo-clock")
-        val addRecap = By.res("community-add-evening-recap")
-        fact("A shared runbook names its author, its version and what it does, over the panels") {
-            for (words in listOf("Evening recap", "by ana-r · v1.0.0", "Gathers what each task did today into one evening note.")) {
-                requireWordsIn(recap, words, whole = false)
-            }
-            settingsToTop()
-            val top = settingsReveal(recap, "the shared runbook").visibleBounds.top
-            requireThat(top < settingsReveal(clock, "the shared panel").visibleBounds.top, "A panel stands over the runbooks")
-        }
-        settingsToTop()
-        appearances("settings-community", recap, "the shared runbook")
-
-        val field = By.res("community-find")
-        fact("The search keeps the rows that hold every word, and says when none does") {
-            type(field, "tokyo clock")
-            requireSoon("The runbook still shows for another item's words") { !exists(recap) }
-            settingsReveal(clock, "the panel the words name")
-            type(field, "abacus")
-            requireWordsIn(By.res("community-none"), "Nothing shared matches “abacus”.")
-            still("settings-community-none")
-            requireVisible(field, "the search").text = ""
-            settingsReveal(recap, "the shared runbook once the search is empty")
-        }
-        keyboardDownIfUp()
-        pressWhenOn(By.res("community-add-lost-clock"))
-        fact("An add the computer refuses says why on its row, and no card goes up") {
-            requireWordsIn(By.res("community-error-lost-clock"), "Its files could not be fetched. Try again later.")
-            keeps("shared.asks", "0")
-        }
-
-        home("offline")
-        fact("Out of reach the rows stay, nothing can be added, and the project's pages still open") {
-            settingsReveal(addRecap, "Add on the runbook")
-            requireSoon("Add stayed on out of reach", OUT_OF_REACH_MS + REACH_MS) { device.findObject(addRecap)?.let { !control(it).isEnabled } == true }
-            requireWordsIn(By.res("community-notice"), "Test Mac mini is out of reach, so nothing can be added now.")
-            for (link in listOf("github", "discord", "x")) {
-                requireThat(control(settingsReveal(By.res("community-$link"), "$link's Open")).isEnabled, "$link waits for the computer")
-            }
-        }
-        still("settings-community-away")
-        backInReach { home("online") }
-
-        settingsToTop()
-        pressWhenOn(addRecap)
-        val card = By.res("card-title").text("Add Evening recap?")
-        requireVisible(card, "the runbook's consent card", REACH_MS)
-        requireThat(waitForGone(By.res("settings-sheet")), "Settings stayed over the card")
-        waitForShownBodyRevealed()
-        still("settings-community-card")
-        keeps("shared.asks", "1")
-        keeps("shared.added.evening-recap", "false")
-        CardNodes.reveal(device) { CardNodes.bounds(instrumentation, "card-action-add") }
-        tap(By.res("card-action-add").enabled(true))
-        requireThat(waitForGone(card, REACH_MS), "The consent card stayed after Add it")
-        keeps("shared.added.evening-recap", "true")
-    }
-
-    /**
      * A computer that this phone may only read: the pages still show, and every switch and button is off. The test home
      * then takes the phone back as a computer of its own version.
      */
@@ -653,16 +581,6 @@ class SettingsPagesJourney : TalkJourney() {
         backInReach { home("online") }
         settingsReveal(first, "the first runbook")
         requireSoon("The runbook's switch never came back on once back in reach", REACH_MS) { device.findObject(first)?.isEnabled == true }
-    }
-
-    /**
-     * Runs `restart` on the test home and waits until the phone has reached the home it starts, as TalkDraftsJourney's
-     * switchHome does: a switch's check then waits on the page alone, never on the phone's redial.
-     */
-    private fun backInReach(restart: () -> Unit) {
-        val before = readings().getInt("connections")
-        restart()
-        requireSoon("The phone never reached the test home again", OUT_OF_REACH_MS + REACH_MS) { readings().getInt("connections") > before }
     }
 
     /** At twice the text size every page still reads whole. */
@@ -789,23 +707,6 @@ class SettingsPagesJourney : TalkJourney() {
             meter.contentDescription ?: meter.findObject(By.desc(Pattern.compile(".+")))?.contentDescription.orEmpty()
         }.getOrDefault("")
 
-    private fun rowSays(name: String, words: String) = fact("The $name row says \"$words\"") {
-        requireSoon("The $name row reads \"${wordsIn(device.findObject(By.res("settings-$name")))}\"", 20_000) {
-            words in wordsIn(settingsReveal(By.res("settings-$name"), "the $name row"))
-        }
-    }
-
-    private fun requireWordsIn(selector: BySelector, words: String, whole: Boolean = true) {
-        requireSoon("$selector reads \"${runCatching { wordsIn(device.findObject(selector)) }.getOrDefault("")}\", not \"$words\"", 20_000) {
-            val said = wordsIn(settingsReveal(selector, "$selector"))
-            if (whole) said == words else words in said
-        }
-    }
-
-    /** A choice of a segmented control by its words. */
-    // Compose reports a selected radio button as checked, a selected tab as selected.
-    private val UiObject2.chosen get() = isChecked || isSelected
-
     /**
      * What TalkBack says on focusing this choice: its own words, or those of the one part drawn inside it that holds
      * words. Compose publishes a clickable choice's description on a node of its own within the choice's touch area,
@@ -816,26 +717,6 @@ class SettingsPagesJourney : TalkJourney() {
             device.findObjects(By.desc(Pattern.compile(".+"))).filter { area.contains(it.visibleBounds) }
                 .mapNotNull { it.contentDescription }.singleOrNull()
         }
-
-    // A chosen segment reads as not clickable, so the segment is found by its own tag, never by walking up to a clickable node.
-    private fun segment(control: BySelector, words: String): UiObject2 {
-        val choices = requireVisible(By.copy(control).hasDescendant(By.text(words)), "$words in $control")
-        return choices.findObject(By.res(Pattern.compile(Pattern.quote(choices.resourceName) + "-.+")).hasDescendant(By.text(words)))
-            ?: throw AssertionError("$words in $control has no segment of its own\n${dump()}")
-    }
-
-    private fun choose(control: BySelector, words: String) {
-        settingsReveal(control, "$control")
-        requireSoon("$words in $control never took input", 20_000) { segment(control, words).isEnabled }
-        segment(control, words).tapWhenStill()
-        requireSoon("$words never became the choice in $control", 20_000) { segment(control, words).chosen }
-    }
-
-    private fun pressRow(name: String) {
-        settingsToTop()
-        pressWhenOn(By.res("settings-$name"))
-        requireVisible(By.res("settings-back"), "the $name page", 20_000)
-    }
 
     // The list has no Back, so pressing Back while one shows never goes past the list.
     private fun backToList() {
@@ -888,30 +769,8 @@ class SettingsPagesJourney : TalkJourney() {
         return ids
     }
 
-    /** Presses something once it shows and takes input. */
-    private fun pressWhenOn(selector: BySelector) {
-        settingsReveal(selector, "$selector", 20_000)
-        requireSoon("$selector never took input", 20_000) { device.findObject(selector)?.let { control(it).isEnabled } == true }
-        device.findObject(selector).tapWhenStill()
-    }
-
     private fun pressWhenShown(selector: BySelector) {
         settingsReveal(selector, "$selector").tapWhenStill()
-    }
-
-    /** What the computer holds at a dotted path of `settings-state`, null for nothing there, read once the page showed the change. */
-    private fun keeps(path: String, expected: String?) {
-        var kept: String? = null
-        val same = soon(20_000) {
-            var value: Any? = home("settings-state", method = "GET")
-            for (part in path.split(".")) value = (value as? JSONObject)?.opt(part)
-            kept = when (value) {
-                is Double -> if (value == Math.rint(value)) value.toLong().toString() else value.toString()
-                else -> value?.toString()
-            }
-            kept == expected
-        }
-        requireThat(same, "The computer keeps $path = $kept, not $expected")
     }
 
     private fun key(code: Int) {
@@ -940,23 +799,6 @@ class SettingsPagesJourney : TalkJourney() {
     private fun focusedIn(selector: BySelector): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) instrumentation.uiAutomation.clearCache()
         return device.findObject(selector)?.let { it.isFocused || it.findObject(By.focused(true)) != null } == true
-    }
-
-    // A page's nodes are found once it is laid out, which on an emulator drawing in software can be a frame or more
-    // before the screen shows it: a picture taken then caught the page it left. Each picture waits until every window
-    // of the app has handed the display a frame drawn after this point.
-    private fun still(name: String) {
-        val committed = CountDownLatch(1)
-        instrumentation.runOnMainSync {
-            val windows = WindowInspector.getGlobalWindowViews()
-            val left = AtomicInteger(windows.size)
-            for (window in windows) {
-                window.viewTreeObserver.registerFrameCommitCallback { if (left.decrementAndGet() == 0) committed.countDown() }
-                window.invalidate()
-            }
-        }
-        requireThat(committed.await(WAIT_MS, TimeUnit.MILLISECONDS), "The app never drew a frame for $name")
-        picture(name)
     }
 
     private companion object {

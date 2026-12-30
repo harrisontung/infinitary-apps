@@ -184,6 +184,8 @@ Khi không tài khoản nào được phép chạy một dự án, công việc 
 
 Khi bạn có từ hai tài khoản trở lên của nhà cung cấp mà thuyền phó đang dùng, Cài đặt cho phép bạn chọn tài khoản mà thuyền phó trả lời trên đó.
 Một nhãn **thuyền phó** đánh dấu tài khoản đó.
+Công việc của thủy thủ đoàn dùng tài khoản đó sau cùng.
+Công việc mới của thủy thủ đoàn chỉ dùng tài khoản đó khi không tài khoản nào khác của nhà cung cấp này làm được việc, hoặc trong lúc mọi tài khoản khác làm được đều còn 10% hoặc ít hơn và tài khoản đó còn hơn 15%.
 
 ## Mô hình mới {#new-models}
 
@@ -200,6 +202,10 @@ Với tài khoản Claude, hàng cho biết phiên bản Claude Code đã trả 
 Với mọi tài khoản, hàng nêu từng mô hình mới trên bảng Mô hình và vị trí của nó, hoặc cho biết không có mô hình mới.
 Một tài khoản đã đăng nhập trên một máy tính khác của bạn chạy công việc cũng có mục đó dưới tên máy tính đó, và việc kiểm tra chạy trên máy tính đó.
 Nếu Infinitary trên máy tính đó cũ hơn, mục này nhắc bạn cập nhật Infinitary ở đó trước.
+
+Khi bạn đã tự đổi mức của một mô hình trong **Mô hình**, mô hình trong mục **Không dùng** không bao giờ tự động được chọn.
+Khi không có mô hình nào ở các mức của bạn dùng được, vì tài khoản của chúng đang tạm dừng, đã ngắt kết nối hoặc đã đăng xuất, công việc của thủy thủ đoàn và các lượt rà soát sẽ chờ và nêu lý do cho đến khi có một mô hình trở lại, còn các câu hỏi quyết định của Infinitary chưa được trả lời.
+Mô hình bạn nêu tên cho một nhiệm vụ vẫn chạy.
 
 ## Tốc độ thủy thủ đoàn {#crew-speed}
 

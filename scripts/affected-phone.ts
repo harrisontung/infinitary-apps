@@ -28,7 +28,7 @@ const INPUTS = [
   // INF-1645: the one Xcode and iOS simulator every Mac's phone check uses.
   "scripts/phone-pin.json",
   // Writes the phone's generated files, which the chooser compares between two versions.
-  "scripts/phone-files.ts",
+  "scripts/phone-files.ts", "scripts/clone-or-copy.ts", "scripts/bench/lock.ts",
   ".github/actions/phone-files/action.yml",
   // INF-1596: the sweep of earlier runs' simulators and scratch folders at the gate's start.
   "scripts/phone-leftovers.ts",
@@ -54,7 +54,7 @@ const INPUTS = [
   // photo a part chooses (test-phone.ts's LIBRARY_PHOTO). tests/phone-ci.test.ts holds every module the launcher loads
   // to this list.
   "tests/helpers/phonePhotos.ts", "tests/helpers/budgets.ts", "tests/helpers/loadClock.ts", "tests/helpers/scratchDirs.ts",
-  "tests/helpers/runScratchFolders.ts", "scripts/moduleRunner.ts", "scripts/checks-mode.ts", "scripts/heavy-run-place.ts",
+  "tests/helpers/removeFolder.ts", "tests/helpers/runScratchFolders.ts", "scripts/moduleRunner.ts", "scripts/checks-mode.ts", "scripts/heavy-run-place.ts",
   "scripts/phone-hinge.ts", "scripts/phone-hinge.m", "scripts/phone-face-id.m", "scripts/phone-work.json",
   "release-notes/pictures/activity-settles-setting-runs-light.png",
   // INF-4241 piece 3: the recorded part times the gate shares a device's parts out by.
@@ -78,6 +78,8 @@ const INPUTS = [
   "tests/fixtures/panel-files/reports/",
   // INF-4207 piece 9: the test home's computer that keeps a copy, which the take-over part asks to take over.
   "tests/helpers/phoneTakeOver.ts",
+  // Outside request #1382: the browser part's Google Chrome, local site and scripted crewmate.
+  "tests/helpers/phoneBrowser.ts",
   // INF-4794: the test home's stand-in push relay, which the push part's pushes pass through.
   "tests/helpers/phonePushRelay.ts",
   // INF-5265: the homes part's second computer, which the test home starts in a process of its own.
@@ -280,8 +282,9 @@ function wordsLines(path: string, text: string, changed: readonly number[]): (st
   return changed.map((line) => {
     const at = lines[line - 1]?.trim() ?? "";
     if (quietLine(at)) return "";
+    // A message's function, or its line in the fills table: name and tabs, or a dictionary entry in an earlier version.
     if (path === PHONE_MESSAGES_PATH)
-      return /^public static func `?(\w+)`?\(/.exec(at)?.[1] ?? /^"(\w+)": /.exec(at)?.[1];
+      return (/^public static func `?(\w+)`?\(/.exec(at) ?? /^(\w+)(?:\t|$)/.exec(at) ?? /^"(\w+)": /.exec(at))?.[1];
     if (!path.endsWith("dict")) return /^"(\w+)" = /.exec(at)?.[1];
     // A plural message is the dictionary after its name, two spaces in.
     for (let each = line; each >= 1; each--) {

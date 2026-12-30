@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import type { BatchHoldRow } from "@shared/batches";
 import { isCustomApiProvider } from "@shared/customApi";
 import type { FmEvent } from "@shared/events";
 import { saidLine } from "@shared/i18n/said";
@@ -8,6 +9,7 @@ import { isFolderRepair } from "@shared/routingPolicy";
 import { claudeRunOutTarget } from "../accounts/claudeAccountCardsHost";
 import type { CredentialHealthService } from "../accounts/credentialHealthService";
 import { activateOneActiveAndMoveTasks } from "../accounts/oneActiveSwitch";
+import { readBatches } from "../batches/agentRead";
 import { withoutBrowserAttachment } from "../browser/browserPolicy";
 import type { openTaskChannel, startTaskBrowsers } from "../browser/homeTaskBrowsers";
 import { selectorsAttachment } from "../computers/accountChoice";
@@ -19,6 +21,7 @@ import type { HomeDevices } from "../devices/homeDevices";
 import type { CoreEventSink } from "../events";
 import { type FeedbackHost, taskFeedback } from "../feedback/feedbackCommand";
 import type { startHomeFiles } from "../files/homeFiles";
+import { callsByTask } from "../forge/callOwners";
 import { projectCommitNames } from "../forge/commitAs";
 import type { HomeForges } from "../forge/homeForges";
 import type { HostCapabilities } from "../host";
@@ -26,7 +29,7 @@ import type { HomeIntegrations } from "../integrations/homeIntegrations";
 import type { IntegrationsService } from "../integrations/service";
 import { type JobManager, withJobStop } from "../jobs/jobManager";
 import type { KnowledgeService } from "../knowledge/knowledgeService";
-import { type ShareHost, taskShare } from "../listings/shareCommand";
+import { type ShareHost, taskPanelPreview, taskShare } from "../listings/shareCommand";
 import { takeOwnTurn } from "../ownTurns";
 import type { AppPaths } from "../paths";
 import type { HomePersonal } from "../personal/homePersonal";
@@ -75,7 +78,7 @@ import { resolveCommitName, sessionCommitName } from "../workspace/commitName";
 import type { ProjectContributions } from "../workspace/projectContributions";
 import type { RepoRegistry } from "../workspace/repoRegistry";
 import type { WorkspaceService } from "../workspace/workspaceService";
-import type { CardDrafts } from "./cardDrafts";
+import type { CardDrafts, EndedDrafts } from "./cardDrafts";
 import type { ChangeDelivery } from "./changeDelivery";
 import { CrewSupervisor } from "./crewSupervisor";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
@@ -123,6 +126,7 @@ export function startHomeCrew({
   classifier,
   workspace,
   gitCreated,
+  prepareReturnedFiles,
   repos,
   crewRecords,
   taskTime,
@@ -183,7 +187,10 @@ export function startHomeCrew({
   onCardPlaced,
   later,
   theirStories,
+  boardTasks,
 }: {
+  /** The board's rows as its panels read them, waiting for a board not built yet. */
+  boardTasks: () => Promise<readonly BatchHoldRow[]>;
   theirStories: NonNullable<CrewSupervisorOptions["theirStories"]>;
   /** The app's routed web search (docs/web-search.md). */
   webSearch?: import("../search/webSearchService").HomeWebSearch;
@@ -213,6 +220,7 @@ export function startHomeCrew({
   classifier: DecisionKindClassifier;
   workspace: WorkspaceService;
   gitCreated: CrewSupervisorOptions["gitCreated"];
+  prepareReturnedFiles: NonNullable<CrewSupervisorOptions["prepareReturnedFiles"]>;
   repos: RepoRegistry;
   crewRecords: Pick<ReturnType<typeof startHomeCrewRecords>, "timeline" | "crewTranscripts">;
   taskTime: ReturnType<typeof startHomeTaskProtocol>["taskReads"]["taskTime"];
@@ -246,7 +254,10 @@ export function startHomeCrew({
   githubGateway: GithubGatewayService;
   panelAsks: HomeIntegrations["panelAsks"];
   workflowEvidence: WorkflowEvidenceService;
-  batches: Pick<import("../batches/batches").Batches, "record" | "stackDisposition" | "standing">;
+  batches: Pick<
+    import("../batches/batches").Batches,
+    "record" | "stackDisposition" | "standing" | "checksReading" | "practiceSnapshot"
+  >;
   forgeFor: HomeForges["forgeFor"];
   /** The home's one gate, shared with Automation's watches. */
   watchGate: WatchGate;
@@ -279,7 +290,7 @@ export function startHomeCrew({
   /** Late-bound like it: a crew change, whose counts the presentation's pass announces. */
   crewCountsPass: () => void;
   notifier: Pick<ReturnType<typeof cardNotifiers>, "observe">;
-  cardDrafts: Pick<CardDrafts, "prefill" | "replied" | "kept" | "giveBack">;
+  cardDrafts: Pick<CardDrafts, "prefill" | "replied" | "kept" | "giveBack"> & EndedDrafts;
   emit: CoreEventSink;
   /** Late-bound: the first launch is built after the crew. */
   onCardsChanged: () => void;
@@ -455,6 +466,7 @@ export function startHomeCrew({
     classifier,
     workspace,
     gitCreated,
+    prepareReturnedFiles,
     repos,
     tasks,
     taskTimeline: crewRecords.timeline,
@@ -583,7 +595,11 @@ export function startHomeCrew({
       const kind = tasks.get(taskId)?.delivery?.writeAsks?.find((ask) => ask.id === askId)?.kind;
       if (kind === "integration") return integrations.sendAsk(taskId, askId, choice);
       if (kind === "web")
-        return readerWeb.sendTaken(taskId, tasks.delivery.takeWriteAsk(taskId, askId), choice);
+        return readerWeb.sendTaken(
+          taskId,
+          tasks.delivery.takeWriteAsk(taskId, askId, askId),
+          choice,
+        );
       return githubGateway.sendAsk(taskId, askId);
     },
     // An unsafe data reader's write and web page join the same approval cards:
@@ -601,16 +617,20 @@ export function startHomeCrew({
       changeDelivery.merges.pullState(taskId, prNumber, mergeTask, place),
     mergedStory: (taskId, pull) => changeDelivery.merges.mergedStory(taskId, pull),
     closePullRequest: (taskId) => changeDelivery.merges.close(taskId),
-    checkCi: (taskId) => changeDelivery.checks.readForOffer(taskId),
+    checkCi: (taskId) => callsByTask(taskId, () => changeDelivery.checks.readForOffer(taskId)),
     prepareChange: (taskId, input) => changeDelivery.publication.preparePresentation(taskId, input),
-    openChange: (taskId, input) => changeDelivery.publication.open(taskId, input),
-    mergeCardSteps: (taskId, story) => changeDelivery.mergeCard.walk(taskId, story),
+    openChange: (taskId, input) =>
+      callsByTask(taskId, () => changeDelivery.publication.open(taskId, input)),
+    mergeCardSteps: (taskId, story) =>
+      callsByTask(taskId, () => changeDelivery.mergeCard.walk(taskId, story)),
     completionPresentation: (taskId, revision, selectedRequest) =>
       changeDelivery.publication.completionPresentation(taskId, revision, selectedRequest),
     validateLocalStory: (taskId) => changeDelivery.publication.validateLocalStory(taskId),
-    checkChange: (taskId, input) => changeDelivery.checkTool.checkForCrew(taskId, input),
+    checkChange: (taskId, input) =>
+      callsByTask(taskId, () => changeDelivery.checkTool.checkForCrew(taskId, input)),
     readWorkflow: (taskId, input) => workflowEvidence.read(taskId, input),
-    downloadArtifact: (taskId, input) => workflowEvidence.download(taskId, input),
+    downloadArtifact: (taskId, input) =>
+      callsByTask(taskId, () => workflowEvidence.download(taskId, input)),
     githubRead: (taskId, input) => githubGateway.readForCrew(taskId, input),
     githubWrite: (taskId, input) => githubGateway.write(taskId, input),
     webRead: (taskId, input, signal) => readerWeb.read(taskId, input, signal),
@@ -626,6 +646,7 @@ export function startHomeCrew({
     readNewerRun: (taskId, runId) => workflowEvidence.newerRun(taskId, runId),
     stackDisposition: batches.stackDisposition.bind(batches),
     batchStanding: batches.standing.bind(batches),
+    readBatches: (ask) => readBatches({ repos, batches, tasks, board: boardTasks }, ask),
     readRunBatch: (taskId, run) => runBatchFacts({ tasks, repos, batches, forgeFor }, taskId, run),
     killJobs: (taskId, also) => jobs.killForOwner(taskId, also),
     purgedFolders,
@@ -658,7 +679,14 @@ export function startHomeCrew({
           ...(feedback
             ? { feedback: { forTask: (taskId: string) => taskFeedback(feedback, taskId) } }
             : {}),
-          ...(share ? { share: { forTask: (taskId: string) => taskShare(share, taskId) } } : {}),
+          ...(share
+            ? {
+                share: {
+                  forTask: (taskId: string) => taskShare(share, taskId),
+                  previewPanel: (taskId: string) => taskPanelPreview(share, taskId),
+                },
+              }
+            : {}),
           load: {
             // A crewmate here stops its own background job with its run cancel.
             forTask: (taskId: string) => withJobStop(loadLine.forTask(taskId), jobs, taskId),
@@ -730,6 +758,7 @@ export function startHomeCrew({
     prefillCard: (cardId, lifecycle, answers) => cardDrafts.prefill(cardId, lifecycle, answers),
     emptyCardField: (cardId) => cardDrafts.replied(cardId),
     keptCardDraft: (cardId) => cardDrafts.kept(cardId),
+    endedCardDrafts: cardDrafts,
     giveBackCardDraft: (cardId, lifecycle, draft) =>
       void cardDrafts.giveBack(cardId, lifecycle, draft),
     // One card's thread, whole, after any message lands on it (cards-as-

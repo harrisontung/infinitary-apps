@@ -53,6 +53,15 @@ class EndedCardWordsTest {
         assertEquals("INF-12 a été écartée avant votre réponse, donc rien n’a été fait ici. Votre second : « You no longer want it. »", ended.endedLine)
     }
 
+    /** Any other crew card the close took down, kept for what the captain never sent on it, as `taskClosedLineOf` saves it. */
+    @Test fun aLineForACardThatAskedNothingReadsFromItsFact() {
+        val ended = card(
+            """"ended":{"by":"host","at":1793000003000,"line":"This card ended when INF-12 closed. Nothing on it waits on you.",""" +
+                """"said":{"m":"cardEndedWithTask","a":{"task":"INF-12"}}}""",
+        )
+        assertEquals("Cette carte a pris fin quand INF-12 a été fermée. Rien n’y attend plus de vous.", ended.endedLine)
+    }
+
     @Test fun aCardEndedBeforeItsLinesFactReadsItsSavedLine() {
         val line = "Its crewmate ended this card. Nothing on it waits on you."
         assertEquals(line, card(""""ended":{"by":"crewmate","at":1793000003000,"line":"$line"}""").endedLine)

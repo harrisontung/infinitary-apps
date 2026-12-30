@@ -23,6 +23,7 @@ import type { FirstmateQuiet } from "./firstmateQuiet";
 import type { FirstmateSeat } from "./firstmateSeat";
 import type { FirstmateSteers } from "./firstmateSteers";
 import type { FirstmateTurn, LateTurn } from "./firstmateTurn";
+import { InterruptOffer } from "./interruptOffer";
 import type { TakeBacks } from "./takeBack";
 
 /** A held message has no turn of its own to name: its lane row does. */
@@ -75,7 +76,19 @@ export class FirstmateStop {
   /** Told once the running turn has ended. */
   private turnWaiters: (() => void)[] = [];
 
-  constructor(private readonly host: FirstmateStopHost) {}
+  /** What every window shows of the turn it can interrupt. */
+  readonly offer: InterruptOffer;
+
+  constructor(private readonly host: FirstmateStopHost) {
+    this.offer = new InterruptOffer({
+      now: () => host.now(),
+      interruptible: () => this.interruptible(),
+      stopping: () => this.stopping(),
+      onMessage: () => this.onMessage(),
+      quietMinutes: (startedAt, now) => host.quiet.quietMinutes(startedAt, now),
+      tell: (turn) => host.options.turnTold?.(turn),
+    });
+  }
 
   turnBegan(): void {
     this.turnId = randomUUID();
@@ -161,6 +174,33 @@ export class FirstmateStop {
     this.host.turn.interrupted = undefined;
     this.host.options.broadcastEvent({ type: "firstmate_state", busy: this.host.engaged() });
     this.host.drain();
+  }
+
+  /**
+   * The turn holds a message of the person's or, while a conversation opens, a
+   * client still holds one. A message that only waits for the opening does not
+   * count: its control comes after `INTERRUPT_OFFER_MS`.
+   */
+  private onMessage(): boolean {
+    const { turn, steers } = this.host;
+    return this.host.running()
+      ? turn.liveCaptain !== undefined || turn.read.size > 0
+      : steers.held.length > 0;
+  }
+
+  /**
+   * One watchdog pass over the first mate's own turn, on the supervisor's
+   * shared tick: the 10-minute feed line and 20-minute card a crewmate gets,
+   * then the windows' quiet line.
+   */
+  checkQuiet(now: number, busy: boolean): void {
+    this.host.quiet.check(now, busy, this.interruptible()?.id);
+    this.offer.look(now);
+  }
+
+  /** The turn the captain interrupted, until it has ended. */
+  stopping(): string | undefined {
+    return this.host.running() && this.host.turn.interrupted ? this.turnId : undefined;
   }
 
   /** What the captain's interrupt can end now: the running turn, a conversation opening, or a message its client still holds. */
@@ -255,6 +295,7 @@ export class FirstmateStop {
   }
 
   private saidInterrupted(): void {
+    this.offer.look();
     this.host.options.broadcastEvent({
       type: "firstmate_note",
       ...saidLine(said("feedFirstmateInterrupted")),

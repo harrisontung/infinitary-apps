@@ -1,6 +1,6 @@
-import * as m from "@shared/i18n/messages.generated";
 import { cutText } from "@shared/textCut";
 import { escapeCardText } from "./cardText";
+import { longText } from "./longText";
 
 /**
  * A call's input as an approval card's row shows it (docs/integrations.md,
@@ -105,11 +105,5 @@ function textValue(text: string, fold: string | undefined): string {
   // Run together, so a greeting and its blank line leave room for the words after them.
   const whole = text.replace(/\s+/g, " ").trim();
   const start = cutText(whole, START_CHARS).trimEnd();
-  return [
-    `<details class="inf-ask-long" data-inf-fold="${escapeCardText(fold)}"><summary>`,
-    `<span class="inf-ask-start">${escapeCardText(start)}${start === whole ? "" : "…"}</span>`,
-    `<span class="inf-ask-all">${escapeCardText(m.cardAskShowAll({ count: [...text].length }))}</span>`,
-    `<span class="inf-ask-less">${escapeCardText(m.cardAskedShowLess())}</span>`,
-    `</summary><div>${escapeCardText(text)}</div></details>`,
-  ].join("");
+  return longText(text, start === whole ? start : `${start}…`, fold);
 }

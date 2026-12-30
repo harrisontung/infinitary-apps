@@ -1,4 +1,4 @@
-import type { Quiet, Reviews } from "./in-flight.mjs";
+import type { Hold, Quiet, Reviews } from "./in-flight.mjs";
 import type { LabOff } from "./reproduce/lab.mjs";
 import type { Week } from "./reproduce/week.mjs";
 import type { TurnIndex } from "../turn-labels.mjs";
@@ -9,14 +9,20 @@ export type SavedItem = {
   created_at: string;
   updated_at?: string;
   closed_at?: string;
+  /** Who closed it, as GitHub's list of closed items names them. */
+  closed_by?: { login?: string; type?: string } | null;
   comments?: number;
   user?: { login?: string; type?: string };
   author_association?: string;
   labels?: ({ name: string } | string)[];
   pull_request?: { url?: string };
+  /** The person on Discord the issue is from (`discordAuthor`). */
+  discord?: string;
 };
 export type SavedComment = {
   id?: number;
+  /** It carries over the words of a person on Discord, so it is never the crew's reply. */
+  relay?: boolean;
   /** A reply GitHub's side of intake posted, which counts as the crew's. */
   crewReply?: boolean;
   issue_url?: string;
@@ -38,6 +44,9 @@ export type Saved = {
   handoff?: { run?: number | null; artifact?: number | null; index?: HandoffIndexItem[] | null; lab?: LabNow | null };
   /** The recheck's newest index of whose turn each item is, the same way. */
   turns?: { run?: number | null; artifact?: number | null; index?: TurnIndex | null };
+  /** The issues whose words were read for their Discord mark, by number, and the comments, by id. */
+  discordRead?: number[];
+  commentsRead?: string[];
 };
 export type LabNow = { off: LabOff; week?: Week };
 export type HandoffIndexItem = { number: number; actAt: string | null; file: string | null; reproducedAt?: string };
@@ -60,9 +69,11 @@ export type OwedItems = {
   acts: Record<number, string | null>;
   /** Since when each open item has been owed an answer. */
   owedSince: Record<number, string>;
+  /** Accepted pull requests the waiting-on-author timer closed that no marked reply answered yet. */
+  timedOut: number[];
 };
 export function loginsToRead(saved: Saved): string[];
-export function owedItems(input: Omit<Saved, "turns"> & { turns?: TurnIndex | null; since?: string | null; inFlight?: number[]; quiet?: number[]; local?: LocalSide | null; batchSize?: number }): OwedItems;
+export function owedItems(input: Omit<Saved, "turns"> & { turns?: TurnIndex | null; since?: string | null; inFlight?: (number | Hold)[]; quiet?: number[]; local?: LocalSide | null; batchSize?: number }): OwedItems;
 export function quietItems(input: Pick<Saved, "open" | "pulls"> & { quiet?: Quiet[]; news?: { number: number; at: string }[] }): (Quiet & { head: string })[];
 export function movedByMain(items: { number: number; head: string; since: number }[], cwd: string): Promise<{ moved: Set<number>; untold: Set<number> }>;
 export function reviewsOwed(items: Pick<Quiet, "number" | "review">[], reviews: Reviews, when: { now: number; firstToday: boolean }): number[];
@@ -74,6 +85,13 @@ export function splitDigests<T extends Pick<OwedItems, "batches" | "acts">>(
 export function labNews(index: HandoffIndexItem[] | null | undefined): IssueNews[];
 export function labLines(lab: LabNow | null | undefined, when: { now: number; firstToday: boolean }): string[];
 export function botCommentsToRead(saved: Saved): number[];
+/** Each item and comment with what its Discord mark makes of it, from the words `bodyOf` gives. */
+export function markDiscord<I extends SavedItem, C extends SavedComment>(
+  saved: { open: I[]; closed: I[]; comments: C[] },
+  bodyOf: { item(item: I): string | null | undefined; comment(comment: C): string | null | undefined },
+): { open: I[]; closed: I[]; comments: C[] };
+/** The filing account's comments still to read for whose words they hold, by id. */
+export function relaysToRead(saved: Saved): number[];
 export function parseSaved(text: string, file?: string): unknown;
 export function readSaved(dir: string, refused?: { file: string; reason: string }[]): Required<Saved>;
 export function readsToSave(

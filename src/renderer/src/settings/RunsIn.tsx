@@ -4,6 +4,7 @@ import { type RepoView, runsHereOnly } from "@shared/repos";
 import {
   CONTAINER_RUNTIMES,
   type ContainerRuntime,
+  isGuest,
   type RunsIn,
   type RuntimeFact,
   runsInSchema,
@@ -33,7 +34,7 @@ export function useContainerApps(computer: string | null | undefined): RuntimeFa
   useEffect(() => {
     if (computer === undefined) return;
     let live = true;
-    window.infinitary.devices.containerApps(computer).then(
+    window.infinitary.devices.containerApps(computer, { guests: true }).then(
       (apps) => live && setSaid({ computer, apps }),
       // A home from before this read refuses it, and its options stay unmarked.
       () => live && setSaid({ computer, apps: null }),
@@ -63,8 +64,8 @@ export function ProjectRunsIn({
 /**
  * A project's Runs in (design skill `components/devices/RunsIn`;
  * docs/worker-environments.md, "In the app"): whether its next task's
- * commands run in a working copy on the computer or in a local container. A
- * value this build does not know stays shown, as an option of its own.
+ * commands run in a working copy on the computer, in a local container or in a
+ * virtual machine. A value this build does not know stays shown, as an option of its own.
  */
 export function RunsInControl({
   repo,
@@ -79,7 +80,7 @@ export function RunsInControl({
   const unknown = chosen !== null && !runsInSchema.safeParse(chosen).success;
   const option = (runtime: ContainerRuntime) => {
     const fact = apps?.find((each) => each.runtime === runtime);
-    const mark = fact ? containerAppMark(fact.state) : "";
+    const mark = fact ? containerAppMark(fact) : "";
     return `${runsInLabel(runtime)}${mark && ` · ${mark}`}`;
   };
   return (
@@ -90,13 +91,18 @@ export function RunsInControl({
       onChange={(event) => onChoose(runsInSchema.parse(event.target.value || null))}
     >
       <option value="">{runsInLabel(null)}</option>
-      <optgroup label={m.settingsProjectsRunsInContainer()}>
-        {CONTAINER_RUNTIMES.map((runtime) => (
-          <option key={runtime} value={runtime}>
-            {option(runtime)}
-          </option>
-        ))}
-      </optgroup>
+      {[false, true].map((guests) => (
+        <optgroup
+          key={String(guests)}
+          label={guests ? m.settingsProjectsRunsInGuest() : m.settingsProjectsRunsInContainer()}
+        >
+          {CONTAINER_RUNTIMES.filter((runtime) => isGuest(runtime) === guests).map((runtime) => (
+            <option key={runtime} value={runtime}>
+              {option(runtime)}
+            </option>
+          ))}
+        </optgroup>
+      ))}
       {unknown && (
         <option value={chosen} disabled>
           {runsInLabel(chosen)}

@@ -57,6 +57,7 @@
   "settleCannotMerge": "无法合并：{problem}",
   "settleCare": "{care}把关",
   "settleCareAuthorRecordRest": "来自 @{handle} 的 Infinitary 记录；不是你的船员设定的谨慎程度。",
+  "settleChangeClosesOnMerge": "合并会关闭它",
   "settleChangeDraft": "草稿 · 你点击后会标为就绪",
   "settleChangeDraftAgain": "它的拉取请求又变回了草稿",
   "settleChangeDraftUnanswered": "标为就绪的请求没有得到回应，它仍显示为草稿",

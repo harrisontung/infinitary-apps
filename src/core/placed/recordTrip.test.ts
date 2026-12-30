@@ -8,6 +8,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { rm } from "node:fs/promises";
 import { dirname, join, sep } from "node:path";
 import { SESSION_COPY_FROM_MAX, type WorkOrderRequest, type WorkOrderResponse } from "@shared/work";
 import { PLACED_COPY_CHUNK_BYTES } from "@shared/workIdentity";
@@ -27,7 +28,7 @@ import {
 } from "../antigravity/antigravityFolder";
 import { antigravityCrewHome } from "../antigravity/antigravityHomes";
 import { PlacedTasks } from "../helper/placedTasks";
-import { RecordCopy } from "./recordCopy";
+import { RecordCopy, removeInterruptedReturns } from "./recordCopy";
 import { WorkDevices } from "./workDevices";
 
 /**
@@ -101,6 +102,48 @@ function plainFilesUnder(dir: string): string[] {
     .map((name) => name.split(sep).join("/"))
     .sort();
 }
+
+/** INF-20701: return accepts earlier workers' history, never their machine-local store. */
+it("keeps the live Antigravity store when an earlier worker sends its own", async () => {
+  const root = scratchDir("record-return-legacy-");
+  const recordDir = join(root, "sessions");
+  const store = "antigravity/antigravity-cli/conversations/c1.db";
+  writeFiles(recordDir, [store]);
+  const copy = homeCopy(recordDir, async () => ({
+    files: [piece(store, "earlier worker's conversation"), piece("s1.jsonl", "returned history")],
+    more: false,
+  }));
+  await copy.copyAgain();
+  expect(readFileSync(join(recordDir, store), "utf8")).toBe(`content of ${store}\n`);
+  expect(readFileSync(join(recordDir, "s1.jsonl"), "utf8")).toBe("returned history");
+});
+
+/** INF-20701: an interrupted return cannot leave an unswept second copy in a live task folder. */
+it("continues clearing interrupted returns if a worker's earlier copy cannot be removed", async () => {
+  const root = scratchDir("record-return-boot-");
+  const refused = "message-draft";
+  writeFiles(root, [
+    `${refused}/sessions.returning/sessions/s1.jsonl`,
+    `${TASK}/sessions.returning/sessions/s1.jsonl`,
+    `${TASK}/sessions/s1.jsonl`,
+  ]);
+  const blocked = join(root, refused, "sessions.returning");
+  const failures: unknown[] = [];
+  await removeInterruptedReturns(
+    [join(root, refused, "sessions"), join(root, TASK, "sessions")],
+    (error) => failures.push(error),
+    async (path) => {
+      if (path === blocked) throw Object.assign(new Error("file in use"), { code: "EBUSY" });
+      await rm(path, { recursive: true, force: true });
+    },
+  );
+  expect(failures).toHaveLength(1);
+  expect(existsSync(blocked)).toBe(true);
+  expect(existsSync(join(root, TASK, "sessions.returning"))).toBe(false);
+  expect(readFileSync(join(root, TASK, "sessions/s1.jsonl"), "utf8")).toBe(
+    `content of ${TASK}/sessions/s1.jsonl\n`,
+  );
+});
 
 describe("a placed task's record copied home", () => {
   it.each(LINK_ROWS)(

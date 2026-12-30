@@ -226,6 +226,8 @@
   "feedPersonalized": "大副 · 已个性化：{text}",
   "feedProblem": "问题：{problem}",
   "feedProblemClientStartShortage": "电脑暂时没有余量启动船员的程序——请稍后重试",
+  "feedProblemCrewConversationStopped": "对话对模型来说太长了，所以它停了下来——发一条消息或点“催促”即可开始新对话",
+  "feedProblemCrewWindowTooSmall": "模型的上下文窗口太小，装不下船员的指令——需要换一个窗口更大的模型",
   "feedProblemFirstMateTold": "出了点问题——已告知你的大副",
   "feedProblemNamedFirstMateTold": "{problem}——已告知你的大副",
   "feedProblemRetriedOnItsOwn": "{problem}——应用会自动重试",
@@ -305,6 +307,8 @@
     "other": "{project}：已检查 {count} 个任务的标签；{missed} 个没有得到回答，仍未检查。"
   },
   "feedUndelivered": "消息未送达：{why}",
+  "feedUnrecordedTaskJobs": "你的大副没有记录的任务 {task} 留下的作业仍在 {name} 上运行，列在“持续运行”中：{jobs}。",
+  "feedUnrecordedTaskStops": "{name} 运行了任务 {task} 的停止命令，你的大副没有这个任务的记录：{stops}。",
   "feedUnsafeDataReaderReported": "不安全数据读取者已汇报；内容在它的记录里。",
   "feedUpdated": "已更新：{text}",
   "feedWorkHoursCleared": "{who}{computer} 重新随时接应用自行发给它的工作",

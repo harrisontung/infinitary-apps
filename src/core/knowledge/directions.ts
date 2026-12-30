@@ -1,16 +1,15 @@
 import type {
   KnowledgeDirection,
-  KnowledgeDirectionArgs,
   KnowledgeDirectionChange,
   KnowledgeDirectionChanged,
   KnowledgeDirectionHeard,
   KnowledgeDirectionRead,
   KnowledgeDirectionRow,
   KnowledgeDirections,
-  KnowledgeDirectionsArgs,
   KnowledgeDirectionUntil,
 } from "@shared/knowledge";
 import { servedUntil } from "@shared/knowledge";
+import type { KnowledgeDirectionArgs, KnowledgeDirectionsArgs } from "@shared/knowledgeReadArgs";
 import type { AppDatabase } from "../storage/db";
 import type { DirectionMark, DirectionRow } from "../storage/knowledgeStore";
 import {

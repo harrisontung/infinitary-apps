@@ -57,6 +57,7 @@
   "settleCannotMerge": "無法合併：{problem}",
   "settleCare": "謹慎度：{care}",
   "settleCareAuthorRecordRest": "來自 @{handle} 的 Infinitary 紀錄；不是你的船員設定的謹慎程度。",
+  "settleChangeClosesOnMerge": "合併會關閉它",
   "settleChangeDraft": "草稿 · 你點擊後會標為就緒",
   "settleChangeDraftAgain": "它的 pull request 又變回了草稿",
   "settleChangeDraftUnanswered": "標為就緒的請求沒有得到回應，它仍顯示為草稿",

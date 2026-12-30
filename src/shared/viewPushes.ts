@@ -7,6 +7,7 @@ import type { PushChannel } from "./ipc";
  */
 export const VIEW_PUSHES: ReadonlySet<PushChannel> = new Set<PushChannel>([
   "inf:event",
+  "inf:firstmate:turn",
   "inf:cards",
   "inf:cards:thread",
   "inf:quota",

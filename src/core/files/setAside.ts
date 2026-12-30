@@ -104,10 +104,22 @@ export function changedRefusal(path: string): FileRefusal {
   return new FileRefusal(`${path} changed while it was being read; ask for it again.`);
 }
 
+/**
+ * The words for a path with nothing at it, and for one no computer of this
+ * kind could have, such as a drive's on a Mac. A home reads both off a
+ * computer that runs work (`./sameDisk.ts`), older versions included, so
+ * rewording either needs the old words read there too.
+ */
+export const noFileWords = {
+  nothingAt: (path: string) => `There is nothing at ${path}.`,
+  // i18n-exempt: served to a crewmate in English, and read by a home in these exact words
+  notFull: (path: string) => `Name ${path} by its full path, or from the home folder as ~/...`,
+} as const;
+
 export function unreadable(path: string, error: unknown): FileRefusal {
   return new FileRefusal(
     (error as NodeJS.ErrnoException)?.code === "ENOENT"
-      ? `There is nothing at ${path}.`
+      ? noFileWords.nothingAt(path)
       : `${path} could not be read: ${reasonOf(error)}.`,
   );
 }

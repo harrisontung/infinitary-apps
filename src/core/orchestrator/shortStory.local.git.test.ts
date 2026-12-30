@@ -89,6 +89,8 @@ describe("a change ended with a short story", () => {
       `## Intent\n\nThe meter read high.\n\n## What changed\n\n- The meter shows the true value.\n\n## Verified\n\n- Meter test: 3 passed.\n\n## Risk\n\n- Behavior, medium: Every reading changes.\n\n## Not done\n\n- ${OPEN}`,
     );
     expect(asked(lab)[0]).toContain(OPEN);
+    // What the first mate passes back, so the filed task finds its way onto this change's card.
+    expect(asked(lab)[0]).toContain(`found_on ${lab.at.tasks.get(lab.taskId)?.key}`);
 
     const again = await lab.showMergeCard("merge-meter", await stage(lab));
     expect(again).toContain("Story revision 1 is your report");

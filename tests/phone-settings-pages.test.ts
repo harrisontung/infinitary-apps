@@ -1,15 +1,16 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import vm from "node:vm";
 import { computeNextFire } from "@core/orchestrator/scheduleTimes";
 import type { AutomationList } from "@shared/automation";
-import type { ListedAddAnswer, ListingsView } from "@shared/listings";
+import type { MineItem, ShareStart } from "@shared/listingShare";
+import type { ListedAddAnswer, ListedAsk, ListedFound } from "@shared/listings";
 import type { RunbookView } from "@shared/runbooks";
 import { expect, test, vi } from "vitest";
+import { phoneFile } from "./helpers/phoneFiles";
 import { startPhoneHome } from "./helpers/phoneHome";
 import {
   morningSpec,
   PHONE_ADDED_RUNBOOK,
+  PHONE_MADE,
   PHONE_PROJECT_RUNBOOKS,
   PHONE_SETTINGS_ACCOUNTS,
   PHONE_SETTINGS_PROJECTS,
@@ -92,16 +93,25 @@ type PhoneRunbooks = {
 };
 type PhoneCommunity = {
   summary: string;
-  shared?: {
-    none?: string;
-    sections: {
-      id: string;
-      label: string;
-      items: { id: string; name: string; by: string; add?: unknown; error?: string }[];
-    }[];
-  };
+  sides?: { value: string; choices: { label: string }[] };
+  find?: { kinds?: { value: string; choices: { value: string; label: string }[] } };
   notice?: { text: string; retry?: string };
-  links: { rows: { id: string; line: string; url: string }[] };
+  none?: string;
+  sections: {
+    id: string;
+    label: string;
+    empty?: string;
+    rows: {
+      id: string;
+      name: string;
+      lines: string[];
+      state?: string;
+      error?: string;
+      presses: { kind: string; label: string; name: string; ask?: { question: string } }[];
+    }[];
+    more?: { label: string; alone: boolean };
+  }[];
+  links?: { rows: { id: string; line: string; url: string }[] };
 };
 
 test("the phone's Settings pages say what the computer holds, in the computer's words", async () => {
@@ -113,13 +123,7 @@ test("the phone's Settings pages say what the computer holds, in the computer's 
   });
   try {
     const context = vm.createContext({});
-    vm.runInContext(
-      readFileSync(
-        join(import.meta.dirname, "../ios/Infinitary/InfinitaryApp/SettingsWords.generated.js"),
-        "utf8",
-      ),
-      context,
-    );
+    vm.runInContext(phoneFile("ios/Infinitary/InfinitaryApp/SettingsWords.generated.js"), context);
     const build = vm.runInContext("PhoneSettingsWords.page", context) as (
       name: string,
       input: string,
@@ -151,22 +155,46 @@ test("the phone's Settings pages say what the computer holds, in the computer's 
           now,
         });
       }
-      // Community, as the phone asks it: the list once the page is opened, and Add on two of its items.
-      const shared = await read<ListingsView>("inf:settings:listings:get", [true]);
+      // Community, as the phone asks it: the list once the page is opened, Add on two of its items, what
+      // was added, and what the person made with a press on two of it.
+      const find = (ask: ListedAsk) => read<ListedFound>("inf:settings:listings:find", [ask]);
+      const opened = await find({ words: "", each: true, read: "newest" });
+      const first = await find({ words: "", kind: "runbook" });
+      const found = {
+        opened,
+        clock: await find({ words: "tokyo CLOCK", each: true }),
+        none: await find({ words: "abacus", each: true }),
+        first,
+        second: await find({ words: "", kind: "runbook", after: first.next }),
+      };
       const { starred } = await read<{ starred: boolean }>("inf:star:get");
       const lost = await read<ListedAddAnswer>("inf:settings:listings:add", [PHONE_SHARED.lost]);
       const recap = await read<ListedAddAnswer>("inf:settings:listings:add", [PHONE_SHARED.recap]);
       const cards = await read<{ id: string; title: string }[]>("inf:cards:list");
+      const panels = await read("inf:settings:added-panels:get");
+      const mine = await read<MineItem[]>("inf:settings:listings:mine");
+      const started = [
+        await read<ShareStart>("inf:settings:share", [
+          { kind: "runbook", id: PHONE_MADE.unshared.id },
+        ]),
+        await read<ShareStart>("inf:settings:share", [
+          { kind: "runbook", id: PHONE_MADE.shared.id, ask: "take-back" },
+        ]),
+      ];
+      const sharing = await read<MineItem[]>("inf:settings:listings:mine");
       const community = (change: Record<string, unknown>) =>
         page<PhoneCommunity>("community", {
-          view: shared,
-          reach: "ready",
+          side: "find",
+          reach: { find: "ready", own: "ready" },
           asking: false,
-          failed: false,
+          failed: { find: false, added: false, mine: false },
+          question: { words: "" },
+          answered: { question: { words: "" }, pages: [opened] },
+          runbooks: books,
+          panels,
+          mine,
+          said: {},
           starred,
-          words: "",
-          shown: {},
-          refused: {},
           home: HOME,
           now,
           ...change,
@@ -176,9 +204,12 @@ test("the phone's Settings pages say what the computer holds, in the computer's 
         rules,
         usage,
         community,
+        found,
         lost,
         recap,
         cards,
+        started,
+        sharing,
         intelligence: page<PhoneIntelligence>("intelligence", {
           accounts: await read("inf:accounts:list"),
           snapshot: await read("inf:quota:snapshot"),
@@ -354,37 +385,63 @@ test("the phone's Settings pages say what the computer holds, in the computer's 
     expect(review).toMatchObject({ id: PHONE_PROJECT_RUNBOOKS.review, enabled: false });
     expect(review).not.toHaveProperty("apply");
 
-    // INF-17153's approved plan, "Community on the phone apps": what people share, each row with its
-    // name, author, version and description, then the project's pages.
-    const { community, lost, recap, cards } = pages;
+    // INF-17153's approved plan, "Community on the phone apps", in the sides its tabs' approved plan
+    // asks for: "Yes, Find, Added and Mine on both apps."
+    const { community, found, lost, recap, cards, started, sharing } = pages;
     const open = community({});
     expect(open.summary).toBe("Runbooks and panels people share");
+    expect(open.sides?.choices.map((one) => one.label)).toEqual(["Find", "Added", "Mine"]);
     expect(open.notice).toBeUndefined();
-    expect(open.shared?.sections).toMatchObject([
+    const names = (from: PhoneCommunity) =>
+      from.sections.map((one) => one.rows.map((row) => row.name));
+    // Newest first, runbooks over panels, a few of each and one kind at a time behind the rest.
+    const [listedBooks, listedPanels] = open.sections;
+    expect(listedBooks?.rows[0]).toEqual({
+      id: PHONE_SHARED.recap,
+      name: "Evening recap",
+      lines: ["by ana-r · v1.0.0", "Gathers what each task did today into one evening note."],
+      presses: [
+        {
+          kind: "add",
+          id: PHONE_SHARED.recap,
+          item: "runbook",
+          label: "Add",
+          name: "Add Evening recap",
+        },
+      ],
+    });
+    expect(listedBooks?.rows.slice(1, 3)).toMatchObject([
       {
-        label: "Runbooks",
-        items: [
-          {
-            id: PHONE_SHARED.recap,
-            name: "Evening recap",
-            by: "by ana-r · v1.0.0",
-            description: "Gathers what each task did today into one evening note.",
-            add: { label: "Add", name: "Add Evening recap" },
-          },
-          { id: PHONE_ADDED_RUNBOOK, name: "Standup notes", state: "Added" },
-        ],
+        id: PHONE_ADDED_RUNBOOK,
+        presses: [{ kind: "update", name: "Update Standup notes to version 1.1.0" }],
       },
-      { label: "Panels", items: [{ name: "Tokyo clock" }, { name: "World clocks" }] },
+      { id: PHONE_MADE.shared.id, state: "Mine", presses: [] },
     ]);
-    expect(open.links.rows.map((row) => [row.id, new URL(row.url).host])).toEqual([
+    expect(names(open)[1]?.slice(0, 2).sort()).toEqual(["Tokyo clock", "World clocks"]);
+    expect(open.find?.kinds?.choices.map((one) => one.value)).toEqual(["all", "runbook", "panel"]);
+    expect([listedBooks?.rows.length, listedBooks?.more, listedPanels?.more?.alone]).toEqual([
+      6,
+      { label: "Show all 27 runbooks", alone: true },
+      true,
+    ]);
+    // One kind alone goes on twenty rows at a time.
+    const kind = { words: "", kind: "runbook" };
+    const alone = (...answers: ListedFound[]) =>
+      community({ question: kind, answered: { question: kind, pages: answers } }).sections;
+    expect(alone(found.first)).toMatchObject([{ id: "runbook", more: { alone: false } }]);
+    expect(alone(found.first)[0]?.rows).toHaveLength(20);
+    const all = alone(found.first, found.second);
+    expect(new Set(all[0]?.rows.map((row) => row.id)).size).toBe(27);
+    expect(all[0]?.more).toBeUndefined();
+    expect(open.links?.rows.map((row) => [row.id, new URL(row.url).host])).toEqual([
       ["github", "github.com"],
       ["discord", "discord.gg"],
       ["x", "x.com"],
     ]);
-    const names = (from: PhoneCommunity) =>
-      from.shared?.sections.flatMap((one) => one.items.map((item) => item.name));
-    expect(names(community({ words: "tokyo CLOCK" }))).toEqual(["Tokyo clock"]);
-    expect(community({ words: "abacus" }).shared).toMatchObject({
+    const asked = (words: string, answer: ListedFound) =>
+      community({ question: { words }, answered: { question: { words }, pages: [answer] } });
+    expect(names(asked("tokyo CLOCK", found.clock)).flat()[0]).toBe("Tokyo clock");
+    expect(asked("abacus", found.none)).toMatchObject({
       none: "Nothing shared matches “abacus”.",
       sections: [],
     });
@@ -392,24 +449,116 @@ test("the phone's Settings pages say what the computer holds, in the computer's 
     const card = recap.state === "asking" ? recap.cardId : undefined;
     expect(cards.find((one) => one.id === card)?.title).toBe("Add Evening recap?");
     expect(lost).toEqual({ state: "refused", why: "unfetched" });
-    const refused = community({ refused: { [PHONE_SHARED.lost]: "unfetched" } });
-    expect(refused.shared?.sections[1]?.items[1]).toMatchObject({
-      id: PHONE_SHARED.lost,
-      error: "Its files could not be fetched. Try again later.",
+    const refused = community({ said: { [PHONE_SHARED.lost]: { kind: "add", answer: lost } } });
+    expect(refused.sections[1]?.rows.find((row) => row.id === PHONE_SHARED.lost)?.error).toBe(
+      "Its files could not be fetched. Try again later.",
+    );
+
+    // "Added shows each added item with Update, Turn back on and Remove."
+    const added = community({ side: "added" });
+    expect(added.links).toBeUndefined();
+    expect(added.sections).toMatchObject([
+      {
+        id: "runbook",
+        rows: [{ id: `added-runbook-${PHONE_ADDED_RUNBOOK}`, name: "Standup notes" }],
+      },
+      { id: "panel", empty: "You added no panels yet.", rows: [] },
+    ]);
+    const kinds = (from: PhoneCommunity) =>
+      from.sections.flatMap((one) => one.rows.map((row) => row.presses.map((press) => press.kind)));
+    expect(kinds(added)).toEqual([["update", "remove"]]);
+    expect(added.sections[0]?.rows[0]?.presses[1]?.ask?.question).toContain("Standup notes");
+    const standup = pages.books.find((book) => book.id === PHONE_ADDED_RUNBOOK);
+    const stopped = community({
+      side: "added",
+      runbooks: [{ ...standup, added: { ...standup?.added, withdrawn: "harmful", stopped: true } }],
     });
+    expect(kinds(stopped)).toEqual([["turn-on", "remove"]]);
+    expect(stopped.sections[0]?.rows[0]?.error).toContain("withdrawn from Community as harmful");
+
+    // "Mine shows what the person made and how it is shared", each state in the computer's own words.
+    const made = (from: PhoneCommunity) =>
+      Object.fromEntries(
+        from.sections.flatMap((one) =>
+          one.rows.map((row) => [
+            row.name,
+            [...row.lines, ...row.presses.map((press) => press.label)],
+          ]),
+        ),
+      );
+    const own = community({ side: "mine" });
+    expect(made(own)).toEqual({
+      "Release checklist": ["Shared as version 1.1.0.", "Share new version", "Take back"],
+      "Weekly budget": ["Not shared.", "Share"],
+      "Trip planner": [
+        "You took it back. People who added it keep their copy.",
+        "Share new version",
+      ],
+      "Garden log": [
+        "Its files are gone from your repository, so Community no longer offers it.",
+        "Share new version",
+      ],
+      "Inbox sweeper": ["Withdrawn from Community as harmful."],
+    });
+    expect(own.sections[1]).toMatchObject({
+      id: "panel",
+      empty: "You made no panels yet. Ask the first mate to make one.",
+    });
+    // A press starts the computer's own share task, which the row then says is open.
+    expect(started).toMatchObject([{ started: true }, { started: true }]);
+    expect(made(community({ side: "mine", mine: sharing }))).toMatchObject({
+      "Release checklist": ["Being taken back. A card asks you before anything changes."],
+      "Weekly budget": ["Being shared. A card asks you before anything is public."],
+    });
+    const unsure = { kind: "runbook", ...PHONE_MADE.shared, stands: "signed-out" };
+    expect(made(community({ side: "mine", mine: [unsure] }))["Release checklist"]).toEqual([
+      "Sign in to GitHub in Settings to see whether it is shared.",
+      "Share",
+    ]);
+    const off = {
+      kind: "share",
+      answer: { started: false, why: "runbook-off" },
+    };
+    const budget = `mine-runbook-${PHONE_MADE.unshared.id}`;
+    const answered = community({ side: "mine", said: { [budget]: off } }).sections[0]?.rows;
+    expect(answered?.find((row) => row.id === budget)?.error).toBe(
+      "Turn on the Share runbook in Settings, then try again.",
+    );
+
     // The links need no computer: they stand with nothing read, whatever is between the phone and the list.
+    const unread = { answered: null, runbooks: null, panels: null, mine: null };
     for (const [reach, says] of [
       ["away", `${HOME} is out of reach. What people share shows once it is back.`],
       ["older", `Update Infinitary on ${HOME} to see what people share.`],
       ["sample", undefined],
     ] as const) {
-      const bare = community({ view: null, reach });
+      const bare = community({ ...unread, reach: { find: reach, own: reach } });
       expect(bare.links, reach).toEqual(open.links);
       expect(bare.notice?.text, reach).toBe(says);
-      expect(names(bare) ?? [], reach).toEqual([]);
+      expect(names(bare).flat(), reach).toEqual([]);
     }
-    // Out of reach, what was read stays and the page says why nothing can be added.
-    const away = community({ reach: "away" });
+    // "A computer too old to answer says so in place of the rows", which one that has Find may be for the others.
+    for (const side of ["added", "mine"]) {
+      const older = community({ ...unread, side, reach: { find: "ready", own: "older" } });
+      expect(older.notice, side).toEqual({
+        text: `Update Infinitary on ${HOME} to see what you added and made.`,
+      });
+      expect(older.sections, side).toEqual([]);
+      const away = { find: "away", own: "away" };
+      expect(community({ ...unread, side, reach: away }), side).toMatchObject({
+        notice: {
+          text: `${HOME} is out of reach. What you added and made shows once it is back.`,
+        },
+        sections: [],
+      });
+      // Out of reach, what was read stays and the page says why nothing can be changed.
+      const kept = community({ side, reach: away });
+      expect(names(kept), side).toEqual(names(community({ side })));
+      expect(kept.notice, side).toEqual({
+        text: `${HOME} is out of reach, so nothing can be changed now.`,
+      });
+    }
+    const away = community({ reach: { find: "away", own: "away" } });
     expect(names(away)).toEqual(names(open));
     expect(away.notice).toEqual({
       text: `${HOME} is out of reach, so nothing can be added now.`,

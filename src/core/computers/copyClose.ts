@@ -8,6 +8,20 @@ export type CopyCloseRecord = Pick<TaskService, "get" | "note"> & {
   placement: Pick<TaskService["placement"], "markWorkspaceRemoved" | "releasePlacement">;
 };
 
+/**
+ * Why a closed task's working copy is still there: its work could not be
+ * saved, so nothing was deleted, or its work is saved and the copy itself
+ * could not be removed.
+ */
+export type StayingCopy = {
+  why: "unsaved" | "not-removed";
+  reason: string;
+  /** The computer that runs work holding it, as Devices names it; absent for the home's own. */
+  computer?: string;
+  /** The copy's folder, on the home. */
+  folder?: string;
+};
+
 export type ClosedCopy =
   | { outcome: "removed" }
   /** It stays as it was, and `reason` says why; the record still names it. */
@@ -18,11 +32,11 @@ export type ClosedCopy =
 /**
  * A closed task's working copy goes by the one rule (`retireCopy`, through
  * `retire`) wherever it is, and the task record follows the same way on
- * every computer: removed, with a quiet note naming what was saved first;
- * kept, with a feed line unless `noteKept` is false. `discard`, the
- * person's own discard, removes a copy the rule kept. `there` names the
- * computer that runs work holding it, which the note names and whose
- * placement ends with its copy.
+ * every computer: removed, with a quiet note naming what was saved first, or
+ * kept, which `stays` tells (`tellCopyStays`). `discard`, the person's own
+ * discard, removes a copy the rule kept. `there` names the computer that runs
+ * work holding it, which the note names and whose placement ends with its
+ * copy.
  */
 export async function retireClosedCopy(
   tasks: CopyCloseRecord,
@@ -30,7 +44,7 @@ export async function retireClosedCopy(
   retire: () => Promise<CopyRetirement>,
   options: {
     discard?: () => Promise<void>;
-    noteKept?: boolean;
+    stays?: (copy: StayingCopy) => void;
     there?: { deviceId: string; name: string };
   } = {},
 ): Promise<ClosedCopy> {
@@ -49,12 +63,11 @@ export async function retireClosedCopy(
     }
     // Git was awaited: a concurrent close may have removed it meanwhile.
     if (tasks.get(taskId)?.workspaceState !== "present") return { outcome: "none" };
-    if (options.noteKept !== false)
-      tasks.note(taskId, said("recordNoteHostCopyKept"), {
-        news: true,
-        feed: true,
-        data: { kept: true, reason },
-      });
+    options.stays?.({
+      why: "unsaved",
+      reason,
+      ...(options.there ? { computer: options.there.name } : {}),
+    });
     return { outcome: "kept", reason };
   }
   releaseThere(tasks, taskId, options.there);

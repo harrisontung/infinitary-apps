@@ -1,9 +1,9 @@
+import { applyTaskBoardDelta } from "@shared/boardDelta";
 import { setCurrentLanguage } from "@shared/i18n/current";
 import { SOURCE_LANGUAGE } from "@shared/i18n/languages";
 import { speakLanguage } from "@shared/i18n/load";
 import * as m from "@shared/i18n/messages.generated";
 import { UNCOMPARED_WAIT } from "@shared/placement";
-import { applyTaskBoardDelta } from "@shared/tasks";
 import { afterEach, describe, expect, it } from "vitest";
 import { taskProtocolFixture } from "../../../tests/helpers/taskProtocol";
 

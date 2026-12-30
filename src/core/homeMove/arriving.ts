@@ -50,6 +50,7 @@ import { rewriteDatabases } from "../folderMove/rewrite";
 import { hostEnv } from "../hostEnv";
 import { findProgram } from "../integrations/providers/mcp/program";
 import { pathExists } from "../plainFs";
+import { removeTreeSync } from "../removeWhole";
 import type { SecretCustody } from "../secrets/custody";
 import { keepHalf, keepStandbyLock, readStandbyLock } from "../standby/lock";
 import { git, placeMovedPushes } from "../workspace/git";
@@ -982,7 +983,7 @@ export class IncomingHomeMove {
           if (landing) rmSync(landing, { force: true });
         }
       }
-      for (const clone of state.clones) rmSync(clone, { recursive: true, force: true });
+      for (const clone of state.clones) removeTreeSync(clone);
       const numberFile = join(homeData, "devices", HOME_NUMBER_FILE);
       if (state.homeNumber === null) rmSync(numberFile, { force: true });
       else writeHomeNumber(join(homeData, "devices"), state.homeNumber);

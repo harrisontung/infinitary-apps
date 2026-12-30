@@ -250,6 +250,8 @@
   "feedPersonalized": "Старпом · персонализация: {text}",
   "feedProblem": "Проблема: {problem}",
   "feedProblemClientStartShortage": "на компьютере не было места, чтобы запустить программу члена экипажа — попробуйте снова чуть позже",
+  "feedProblemCrewConversationStopped": "разговор стал слишком длинным для модели, поэтому он остановился — сообщение или «Nudge» начинает новый",
+  "feedProblemCrewWindowTooSmall": "контекстное окно модели слишком мало для инструкций члена экипажа — нужна модель с окном побольше",
   "feedProblemFirstMateTold": "что-то пошло не так — ваш старпом в курсе",
   "feedProblemNamedFirstMateTold": "{problem} — ваш старпом в курсе",
   "feedProblemRetriedOnItsOwn": "{problem} — приложение повторит попытку само",
@@ -344,6 +346,8 @@
     "other": "{project}: {count} задачи проверены на метки; не получили ответа и остались непроверенными: {missed}."
   },
   "feedUndelivered": "Сообщение не доставлено: {why}",
+  "feedUnrecordedTaskJobs": "Оставленные задания задачи {task}, о которой у старпома нет записи, продолжают работать на компьютере {name} и видны в разделе «Продолжают работать»: {jobs}.",
+  "feedUnrecordedTaskStops": "Компьютер {name} выполнил команды остановки задачи {task}, о которой у старпома нет записи: {stops}.",
   "feedUnsafeDataReaderReported": "Читатель небезопасных данных отчитался; его слова — в его журнале.",
   "feedUpdated": "Обновлено: {text}",
   "feedWorkHoursCleared": "{who}{computer} снова берёт в любое время работу, которую приложение само ему отправляет",

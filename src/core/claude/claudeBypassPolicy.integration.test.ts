@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import type { ServerResponse } from "node:http";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import type { Settings } from "@anthropic-ai/claude-agent-sdk";
 import type { GateAction } from "@shared/actionGate";
 import type { CrewApproval } from "@shared/approvalMode";
@@ -299,6 +299,36 @@ describe("a Claude Code policy that turns permission bypass off and leaves auto 
     expect(run).toMatchObject({ failed: [], ran: true });
     expect(run.reviewed).toBeGreaterThan(0);
     expect(gate.asked).toEqual([expect.objectContaining({ tool: "Bash", runtimeReviews: true })]);
+  });
+
+  // INF-18981's rule: "every redirected call reaches the action gate under a name it judges". A
+  // working copy inside its container has the client send the call on to a tool of the app's, which
+  // no allow rule covers: the client's reviewer meets it once, and its block holds.
+  it("reviews a command that runs inside the task's container, as any other", async () => {
+    const inside: TaskShell = {
+      env: {},
+      path: [resolve(__dirname, "../../../resources/axi-bin")],
+      enter: "/bin/bash",
+      inside: { start: () => Promise.reject(new Error("no file here")), give: async () => {} },
+    };
+    for (const verdict of [ALLOWS, BLOCKS]) {
+      const b = claudeSeatBox(api, undefined, BYPASS_OFF);
+      const gate = standInGate(true);
+      const run = await crewRuns(
+        b,
+        "curl -s https://example.invalid/x; touch MARKER",
+        verdict,
+        undefined,
+        { mode: "auto" },
+        gate.ask,
+        inside,
+      );
+      expect(run).toMatchObject({ failed: [], ran: verdict === ALLOWS });
+      expect(run.reviewed).toBeGreaterThan(0);
+      expect(run.reviews[0]).toContain("example.invalid");
+      expect(gate.asked[0]).toMatchObject({ tool: "Bash", runtimeReviews: true });
+      if (verdict === BLOCKS) expect(run.result).toContain("[Data Exfiltration]");
+    }
   });
 
   it("keeps the policy's deny rule", async () => {

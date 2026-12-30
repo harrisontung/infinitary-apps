@@ -60,7 +60,10 @@ OpenRouter and Amazon Bedrock join only while every enabled account of theirs ha
 A budget with no priced reply in its period gives no reading, so its models stay unknown here, never 0%; a connection's copy on a computer that runs work is ranked there by the home's budget row.
 Routing admits such a model by its slot alone (`allowanceless` and `unowned` in `src/core/routing/routingEngine.ts`), in the unknown band, so a measured subscription in the same slot comes first; the account selector then picks the account that serves it, as for any model.
 An install signed in only to OpenRouter has nothing placed, so the slot record's fallback places OpenRouter's listed aliases at medium and a crewmate starts on one under that key (INF-2523).
-Beside a subscription whose starter models are placed, OpenRouter's models arrive off and route only once placed or named; if that subscription's account is withheld, the same fallback reaches them.
+Beside a subscription whose starter models are placed,
+OpenRouter's models arrive off and route only once placed or named;
+if that subscription's account is withheld,
+the same fallback reaches them until the person changes a level themselves ("The fallback" below).
 A provider the app does not offer, such as one in the base engine's own `models.json`, is still never a choice.
 Before any allowance is read, the quota catalog is empty: at launch until the first reading lands, or while none lands.
 Then every offered model's allowance is unknown, never zero, so routing admits a subscription's placed models by their slot alone too, ahead of a model nobody reads in the same slot, as their catalog rows would once a reading came back unknown (INF-2654).
@@ -102,6 +105,42 @@ A premium hint is never premium consent; without the captain's premium ask it fa
 `ongoing` declares that personal-workspace turns continue until explicitly finished, committing routine progress without a first-mate wake.
 The compatibility migration translates the retired `teach` kind into `ongoing: true`, `intelligence: high` and `kind: unclear` while keeping saved records and historical routing decisions.
 Lesson guidance and voice live only in the Lessons runbook (`docs/lessons.md`).
+
+## The fallback
+
+What work runs on while no model in a level is available,
+because every account that serves one is paused,
+disconnected or signed out,
+turns on whether the person ever changed a level themselves (`own` in the `model-slots` record,
+`docs/saved-data/own-levels.md`).
+
+- **They never did:** the starting levels are the app's guess, so routing never stops on them.
+  It goes slotted → starter map virtually → every listed model at medium → the whole signed-in pool (`ModelSlots.routable`'s rung).
+- **They did:** a model under Not in use is one they set aside, so it is never picked on its own, and the work waits (rung `waiting`) until a model in their levels is available, or they place another.
+  A level switched on or off is a change; **Reset to defaults** for every provider takes it back, and a reset of one provider does not.
+
+A model named for the task, a review or a question, a Settings pin included, still runs from outside the levels.
+A spent allowance leaves an account's models available, so it never reaches this and keeps its own rules ("A start a spent allowance stops" below).
+Routing never chooses a model from the person's own models.json, whose allowance nobody reads.
+So when it chose nothing among levels the person set,
+work on this computer opens by name on one they placed at a level it may use (`RouteResult.runtimeModel`),
+at the level it sits at (`servedBucket`),
+so a drop is said and an On demand ask waits as for any other model.
+With none there it does not start (`RouteResult.ownLevels`): the runtime's own default could be a model Not in use.
+What each use does while it waits:
+
+| Use | While it waits |
+| --- | --- |
+| Crew work | The task goes back in line with `LEVELS_WAIT` as its wait, said once in Activity, opens no session - the runtime's own default included - and the ready sweep starts it once a model is back (`src/core/orchestrator/levelsHold.ts`). |
+| A review | The same as crew work, and it still prefers another provider than its builder's (R9) when it starts; the builder's task goes on, and only its merge card waits for the review. |
+| A critique of a plan, advice on a review's findings | Not run, with "no model can take it now" on the card, which offers it again. |
+| A running task whose model is in no level | Its next conversation waits ("A model that left every level" below). |
+| A decision question | Unanswered (`no-model`), as when nothing is signed in, so the work that asked goes on by its own rule for no answer; Settings → Intelligence → Decisions says why (`docs/decision-models.md`). |
+| A program's `ask()` | Answers `null` at once, as it does when no model can answer, and a line on the program's timeline says no model in the levels is available (`docs/programs.md`). |
+| The first mate | Answers still, on the fallback above (`ModelSlots.firstmateRoutable`), since without a model it could not say why the work waits. |
+
+Automatic placement says `LEVELS_WAIT` when every computer it asked was refused for its model and each for this reason, and otherwise the model wait.
+A task it already chose a computer for waits there with the same words.
 
 ## A model that left every level
 
@@ -219,9 +258,9 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
  - **Slots** (`src/core/routing/modelSlots.ts` + `src/shared/modelSlots.ts`): a per-OFFERING record (decision C - the same id can sit in two slots on two providers; never dedupe ids across providers).
    Seeded from `STARTER_SLOTS` on first activation only; a LISTED newcomer from a successful read arrives off unless the map names them, and is announced once, and a listed or kept model a later successful read no longer serves is announced once as gone (`ModelSlots.departures`).
    Off = in no slot.
-   The fallback ladder is slotted → starter map virtually → every listed model at medium → the whole signed-in pool: a shortlist is a preference, never a way to brick routing.
-   The step is chosen with the models Use on keeps from the task still in,
-   so leaving an account out never moves a task down the ladder:
+   With nothing in a level available, routing falls back only while the person never changed a level themselves; once they have, work waits for one of theirs ("The fallback").
+   Either way, what routing stands on is chosen with the models Use on keeps from the task still in,
+   so leaving an account out never brings in a model no level holds:
    with every model of that step left out,
    it waits (`docs/subscriptions-tab.md`,
    "Use on").
@@ -246,8 +285,10 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
    `resolveEscalation` in `workShape.ts` refuses before anything exists - an unknown task, one that never ran ("never on first dispatch"), a lineage past `maxEscalations` (2), or nothing above premium - then `applyEscalation` links the pair `discovered-from`, writes the two `escalated` timeline rows (the rejected attempt's is the move's ONE feed line; the supersede's own close is `feed: false`) and `supersedeAttempt` interrupts the attempt and closes it `dropped`/`superseded` with `escalated_to`, its worktree and branch retired like any close but ALWAYS saved first on its kept ref, which the brief names (O1).
    The spawn is the retry's go (`docs/task-graph.md`,
    "A queued task's go"):
-   its start is claimed before that close first waits and reads the record once the attempt is retired (`DispatchOptions.after`).
+   its start is claimed before that close first waits and reads the record once the attempt is closed (`DispatchOptions.after`).
    Until then a ready sweep passes over the retry: it asks the first mate nothing and waits for nothing, so the ready tasks listed after the retry start.
+   The start then waits until that attempt's working copy has gone or stayed (`docs/task-record.md`,
+   "After the close answers").
    Discard, rework and cancel share a best-effort close of the abandoned attempt’s open pull request; success or a failure is recorded on its timeline, and a host failure never prevents local cleanup.
    A failed turn closes its task but never its pull request, which stays open for the captain to merge, close or carry on in a fresh attempt.
    A stronger-model retry of a failed task leaves that pull request open, and its brief names the pull request, its link and branch, so the fresh crewmate decides whether to build on top of it or overwrite it (`EscalationBriefFacts.previousPullRequest`).
@@ -431,6 +472,31 @@ which the saved snapshot keeps,
 and a refused row carries `oneTaskTaken` when only the task at work or starting there holds it back,
 which the wait's words read (`docs/helper/one-task-short-on-memory.md`).
 `src/core/routing/placementEngine.oneTask.test.ts` checks the rule on recorded readings over every pair of computer states it lists, with every pick and a continued task's computer.
+
+### Starting a task that waits for room
+
+A task waits for room when Automatic finds no computer with enough memory and processors free.
+One start of it can pass that wait: `evaluatePlacement` with `anyway`, whose decision carries `anyway` and what the computer is short of.
+
+- **Who passes it.**
+  The captain's Start now on a task whose current wait is for room (`docs/task-board.md`, "Start now on a task that waits for room"),
+  or the first mate's `override` of the soft hold `room-wait` until the task ends, citing the captain's words (`docs/delivery-rigor.md`).
+  The first mate's `start_now` alone, the ready sweep, a relayed start with no override and the captain's first Start from the backlog all wait for room,
+  so starting many tasks at once never floods a computer.
+  A press covers the one start it asks for; the override covers the task's starts until it ends.
+- **Where it starts.**
+  The ordinary rules choose first, so a computer with room, or a Mac that can take its one task, still wins.
+  Otherwise the computer with the most room among those refused only for room takes it, critical memory pressure included; one macOS reads as critical comes after the rest.
+  A decision model's wait pick starts on the computer it picked, when that one is refused only for room.
+- **What it never passes.**
+  Every other refusal holds: the sign-in, model, system, tools, project access, work hours, a bound computer, a computer out of reach, and a reading that is missing or old.
+  A computer refused for one of those as well as for room is no candidate.
+  The heavy-run line (`docs/heavy-runs.md`) still holds what the started crewmate runs.
+
+A saved wait for room carries `start_now`, the computer such a start would take and what it is short of (`critical`, `warning`, `memory` or `processor`),
+absent when no computer is refused for room alone.
+`queueWaitOf` serves it as `queueWait.startNow`, which every surface's Start now reads.
+`src/core/routing/placementEngine.anyway.test.ts` checks what the start passes, and `src/core/orchestrator/starts.anyway.integration.test.ts` who may pass it.
 
 ## Placed work in the ranking
 

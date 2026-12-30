@@ -533,6 +533,9 @@ tool schemas and output limit already fill its window,
 no history room is left:
 every prompt then ends its turn unsent on the context limit (`NO_HISTORY_ROOM_TEXT`),
 whose words say to choose a model with a larger window or a smaller output limit (issue #1509).
+That failure carries `windowTooSmall`,
+so a crewmate's task opens no fresh conversation for it,
+and the first mate's wake and the feed line say the task needs a model with a larger window (`CrewTurns`, `window-too-small.md`).
 Pi sizes each request and compacts a rolling session from the server's reported count when it sends one.
 When it sends none, the token counts stay zero rather than an invalid number, and Pi compacts from its own character estimate.
 A server overflow is recognized from the error reply and raised as the context refusal Pi already compacts and retries once.

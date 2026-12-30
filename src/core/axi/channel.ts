@@ -23,6 +23,7 @@ import { BROWSER_COMMAND } from "../browser/commandWords";
 import type { CrewmateBrowser } from "../browser/taskBrowsers";
 import type { FeedbackAnswer, TaskFeedback } from "../feedback/feedbackCommand";
 import type { TaskFiles } from "../files/taskFiles";
+import { getWorkDisplay } from "../helper/workDisplay";
 import type { HostChildSpawner } from "../host";
 import {
   INBOX_COMMAND,
@@ -78,6 +79,7 @@ import {
   AXI_KEY_ENV,
   AXI_VERSION_ENV,
   CREW_SHELL_PROGRAM,
+  NO_PAGE_DIR,
   ownTaskCommand,
 } from "./names";
 import { ownPlaceCommands } from "./ownPlace";
@@ -239,6 +241,11 @@ export type AxiChannelOptions = {
   windowsBash?: () => string | undefined;
   /** Platform override for tests; defaults to `hostPlatform()`. */
   platform?: NodeJS.Platform;
+  /**
+   * Whether this process draws on a display of its own that nobody sees
+   * (`getWorkDisplay`, src/core/helper/workDisplay.ts); absent reads it.
+   */
+  ownDisplay?: () => boolean;
 };
 
 export { SHELL_CAP_ENV, SHELL_ID_ENV, SHELL_STARTED_ENV } from "../hostEnv";
@@ -278,18 +285,35 @@ const OPS: ReadonlySet<BrowserOp> = new Set([
   "pages",
 ]);
 
+/** The browser operations a stop ends, as `TaskBrowsers.forTask` ends them: an open and a read. */
+const STOP_ENDS: ReadonlySet<string> = new Set<BrowserOp>(["navigate", "inspect", "pages"]);
+
+function stopsBrowser(message: AxiCallMessage): boolean {
+  if (message.op !== "close") return false;
+  const input = message.input as { page?: unknown; withdraw?: unknown } | undefined;
+  return input?.page === undefined && !input?.withdraw;
+}
+
+type Parked = {
+  command: string;
+  op: AxiCallMessage["op"];
+  work: Promise<OpAnswer>;
+  /** Its place among the channel's operations, in the order they began. */
+  place: number;
+};
+
 type Grant = {
   taskId: string;
   keyFile: string;
   digest: string;
   tools: TaskTools;
   /**
-   * Operations that ran past their shell's limit, oldest first, each kept for
+   * Operations that ran past their shell's limit, in the order they began, each kept for
    * one later command of the same tool: a browser's answer never reaches an
    * integrations command, nor the other way. Overlapping commands can each
    * run past the limit, so one tool can hold several.
    */
-  parked: Map<string, { command: string; work: Promise<OpAnswer> }[]>;
+  parked: Map<string, Parked[]>;
 };
 
 type Outcome = { exitCode: number; stdout: string };
@@ -426,6 +450,8 @@ export class AxiChannel {
   private readonly commands: CommandProcess;
   /** Load claims, receipts and peak requests the host is answering itself, each ended by its grant's revoke or the quit. */
   private readonly hostAnswered = new Map<AbortController, Grant>();
+  /** How many operations have begun, which places each one. */
+  private begun = 0;
   private closed = false;
 
   private constructor(
@@ -489,9 +515,11 @@ export class AxiChannel {
     } else {
       grant.tools = tools;
     }
-    const bash =
-      (this.options.platform ?? hostPlatform()) === "win32"
-        ? (this.options.windowsBash ?? windowsBash)()
+    const platform = this.options.platform ?? hostPlatform();
+    const bash = platform === "win32" ? (this.options.windowsBash ?? windowsBash)() : undefined;
+    const noPage =
+      platform === "linux" && (this.options.ownDisplay ?? (() => getWorkDisplay() !== undefined))()
+        ? join(this.options.binDir, NO_PAGE_DIR)
         : undefined;
     return {
       env: {
@@ -501,8 +529,9 @@ export class AxiChannel {
         ...(bash ? { [AXI_BASH_ENV]: bash } : {}),
         // A new task shell is not nested inside the program that started the app.
         ...(tools.load ? { INFINITARY_LOAD_HOLD: "" } : {}),
+        ...(noPage ? { BROWSER: join(noPage, "xdg-open") } : {}),
       },
-      path: [this.options.binDir],
+      path: noPage ? [this.options.binDir, noPage] : [this.options.binDir],
     };
   }
 
@@ -851,10 +880,18 @@ export class AxiChannel {
         ? `${tool}:${message.command}`
         : tool;
     for (;;) {
-      const parked = grant.parked.get(parkedKey)?.[0];
+      const parked = stopsBrowser(message)
+        ? await this.owedBeforeStop(grant, parkedKey)
+        : grant.parked.get(parkedKey)?.[0];
       if (!parked) break;
       const settled = await within(parked.work, deadline);
-      if (settled === TIMEOUT) return { kind: "busy", command: parked.command };
+      if (settled === TIMEOUT) {
+        return {
+          kind: "busy",
+          command: parked.command,
+          ...(STOP_ENDS.has(parked.op) ? { ends: true as const } : {}),
+        };
+      }
       // Another later command may have read this one back while both waited:
       // an answer is read back once, so this command takes the next kept one.
       const queue = grant.parked.get(parkedKey);
@@ -869,6 +906,8 @@ export class AxiChannel {
         return { kind: "earlier", command: parked.command, answer: settled };
       }
     }
+    this.begun += 1;
+    const place = this.begun;
     const work: Promise<OpAnswer> = (
       tool === LOAD_COMMAND
         ? this.load(grant, message, command.cwd, signal)
@@ -921,12 +960,33 @@ export class AxiChannel {
         : putBy,
     );
     if (settled === TIMEOUT) {
-      const kept = grant.parked.get(parkedKey);
-      if (kept) kept.push({ command: message.command, work });
-      else grant.parked.set(parkedKey, [{ command: message.command, work }]);
+      const kept = grant.parked.get(parkedKey) ?? [];
+      grant.parked.set(parkedKey, kept);
+      kept.push({ command: message.command, op: message.op, work, place });
+      // Two can reach their limits in the other order than they began.
+      kept.sort((a, b) => a.place - b.place);
       return { kind: "running", command: message.command };
     }
     return { kind: "answer", answer: settled };
+  }
+
+  /**
+   * The kept command a browser's stop reads back first: an action or a picture
+   * that finished, or one still running. A stop never waits for an open or a
+   * read, nor for what is queued behind one, which it ends too: past those it
+   * runs, and their answers mean nothing once the browser is gone.
+   */
+  private async owedBeforeStop(grant: Grant, parkedKey: string): Promise<Parked | undefined> {
+    const kept = [...(grant.parked.get(parkedKey) ?? [])];
+    const settled = await Promise.all(
+      kept.map(({ work }) => Promise.race([work, TIMEOUT]).then((first) => first !== TIMEOUT)),
+    );
+    const finished = kept.find(({ op }, at) => settled[at] && !STOP_ENDS.has(op));
+    if (finished) return finished;
+    const running = kept.find((_, at) => !settled[at]);
+    if (running && !STOP_ENDS.has(running.op)) return running;
+    grant.parked.delete(parkedKey);
+    return undefined;
   }
 
   private async load(

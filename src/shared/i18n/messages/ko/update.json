@@ -41,6 +41,8 @@
   "updateMacNotInstalled": "업데이트를 설치하지 못했어요. 다시 시도하거나 릴리스 페이지에서 디스크 이미지를 다운로드하세요.",
   "updateMacNotStaged": "업데이트를 다운로드했지만 이 사본을 대체할 준비를 하지 못해 아무것도 바뀌지 않았어요. 다시 시도하거나 릴리스 페이지에서 디스크 이미지를 다운로드하세요.",
   "updateMacTooOld": "앱 안에서 업데이트하려면 macOS Monterey 이상에 Infinitary를 설치하세요.",
+  "updateNixConfiguration": "이 사본은 Nix 구성이 설치해요. 구성에서 레시피를 바꾼 다음 다시 빌드하세요.",
+  "updateNixNotInProfile": "이 계정의 Nix 프로필에 Infinitary가 없어서 아무것도 바뀌지 않았어요.",
   "updateNoRelease": "이 채널에는 아직 사용할 수 있는 릴리스가 없어요.",
   "updateNoneToInstall": "이 앱이 직접 설치할 수 있는 업데이트가 없어요.",
   "updateNotFollowed": "이 앱은 더 이상 그 버전을 따르지 않아서 아무것도 설치하지 않았어요.",

@@ -69,6 +69,7 @@
   "settleCannotMerge": "Fusion impossible : {problem}",
   "settleCare": "Soin : {care}",
   "settleCareAuthorRecordRest": "D'après le relevé Infinitary de @{handle} ; votre équipage n'a pas fixé ce soin.",
+  "settleChangeClosesOnMerge": "la fusion la ferme",
   "settleChangeDraft": "brouillon · votre clic la marque comme prête",
   "settleChangeDraftAgain": "sa demande de tirage est de nouveau un brouillon",
   "settleChangeDraftUnanswered": "la demande pour la marquer comme prête est restée sans réponse, et elle est toujours en brouillon",

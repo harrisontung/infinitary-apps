@@ -4,7 +4,7 @@ import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { speaksInfinitaryNames } from "@shared/contractFeatures";
 import { preparedPublicationRemote } from "@shared/contributions";
-import { HERE } from "@shared/deviceNames";
+import { HERE, PLACE_SAID } from "@shared/deviceNames";
 import { computerForgeName } from "@shared/deviceSetup";
 import type { FmEvent } from "@shared/events";
 import { forgeOf, withoutSignIn } from "@shared/forge";
@@ -36,7 +36,7 @@ import {
   type FileCheck,
   retireCopy,
 } from "../computers/copies";
-import { type ClosedCopy, retireClosedCopy } from "../computers/copyClose";
+import { type ClosedCopy, retireClosedCopy, type StayingCopy } from "../computers/copyClose";
 import { DeviceOutOfReachError } from "../connection/connection";
 import { ComputerBehindError, contractChange, listsChange } from "../connection/contractChanges";
 import { runtimeRefusal } from "../environments/runtimeFacts";
@@ -143,6 +143,11 @@ export type PlacedCopiesOptions = {
   closeThere: (deviceId: string, taskId: string, orderId?: string) => Promise<unknown>;
   /** A copy a task left on a computer it moved off while out of reach is kept now (`keepAwayCopy`). */
   awayCopyKept?: (taskId: string) => void;
+  /**
+   * A closed task's copy there stays, since its work could not be saved or
+   * that computer refused to remove it (`TaskClosing.tellCopyStays`).
+   */
+  closedCopyStays?: (taskId: string, copy: StayingCopy) => void;
   /** A closed task's work is saved home and its copy there removed (`retire`). */
   workHome?: (taskId: string) => void;
   /**
@@ -197,8 +202,6 @@ export class PlacedCopies {
   private readonly retiredThere = new Set<string>();
   /** Leftover working copies the feed said stay there, by computer and task: said once. */
   private readonly saidLeftover = new Set<string>();
-  /** Closed tasks whose copy the feed said stays there at its close: said once. */
-  private readonly saidKept = new Set<string>();
   /** Closed tasks whose kept copy a contact listed: listed once while this Mac runs, as its own are at boot. */
   private readonly listedKept = new Set<string>();
 
@@ -930,15 +933,12 @@ export class PlacedCopies {
    * the working copy deleted there. A superseded attempt's work is saved
    * even when all of it merged, so the retry's brief names a kept ref that
    * exists (`supersedeAttempt`). A copy whose save fails, or that the
-   * computer refuses to remove, stays there and, with `noteKept`, the feed
-   * says so once, as a copy here does. Answers `waiting` while that computer
-   * is out of reach or a step failed: it is tried again the next time that
-   * computer is back.
+   * computer refuses to remove, stays there and is told once, as a copy here
+   * is (`closedCopyStays`). Answers `waiting` while that computer is out of
+   * reach or a step failed: it is tried again the next time that computer is
+   * back.
    */
-  retire(
-    taskId: string,
-    options: { noteKept?: boolean } = {},
-  ): Promise<ClosedCopy["outcome"] | "waiting"> {
+  retire(taskId: string): Promise<ClosedCopy["outcome"] | "waiting"> {
     return this.serial(taskId, async () => {
       const record = this.options.tasks.get(taskId);
       const deviceId = record?.deviceId;
@@ -949,7 +949,6 @@ export class PlacedCopies {
       if (!this.options.devices.inReach(deviceId)) return "waiting";
       try {
         const repoDir = await this.options.homeRepo(record.repoId ?? null);
-        const noteKept = options.noteKept === true && !this.saidKept.has(taskId);
         const closed = await retireClosedCopy(
           this.options.tasks,
           taskId,
@@ -958,10 +957,12 @@ export class PlacedCopies {
               keepAlways: record.closedReason === "superseded",
               home: async () => repoDir,
             }),
-          { noteKept, there: { deviceId, name: this.options.deviceName(deviceId) } },
+          {
+            stays: (copy) => this.options.closedCopyStays?.(taskId, copy),
+            there: { deviceId, name: this.options.deviceName(deviceId) },
+          },
         );
         if (closed.outcome === "kept") {
-          if (noteKept) this.saidKept.add(taskId);
           // i18n-exempt: the developer log
           this.options.log(`kept ${taskId}'s working copy there: ${closed.reason}`);
           return "kept";
@@ -1183,13 +1184,17 @@ export class PlacedCopies {
       entries.map((entry) =>
         entry.from === deviceId && entry.at === left.at ? { ...entry, kept } : entry,
       ),
-      {
-        text: kept.sha
-          ? `${name} is back: it stopped running this task, and the working copy it left there stays there; what it held that never merged is saved here at ${kept.ref}`
+      saidLine(
+        kept.sha && kept.ref
+          ? said("recordNoteAwayCopyBackSaved", {
+              computer: name,
+              here: PLACE_SAID.here,
+              ref: kept.ref,
+            })
           : status.present
-            ? `${name} is back: it stopped running this task, and the working copy it left there stays there; it held nothing that never merged`
-            : `${name} is back and stopped running this task; it holds no working copy of it`,
-      },
+            ? said("recordNoteAwayCopyBackNothing", { computer: name })
+            : said("recordNoteAwayCopyBackNone", { computer: name }),
+      ),
     );
     this.options.awayCopyKept?.(taskId);
   }
@@ -1244,11 +1249,15 @@ export class PlacedCopies {
           ? { ...entry, kept: { ...entry.kept, removed: this.options.now() } }
           : entry,
       ),
-      {
-        text: kept.sha
-          ? `The working copy this task left on ${name} is removed there; what it held that never merged stays saved here at ${kept.ref}`
-          : `The working copy this task left on ${name} is removed there; it held nothing that never merged`,
-      },
+      saidLine(
+        kept.sha && kept.ref
+          ? said("recordNoteAwayCopyRemovedSaved", {
+              computer: name,
+              here: PLACE_SAID.here,
+              ref: kept.ref,
+            })
+          : said("recordNoteAwayCopyRemovedNothing", { computer: name }),
+      ),
     );
   }
 

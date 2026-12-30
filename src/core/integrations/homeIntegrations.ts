@@ -66,6 +66,8 @@ export type HomeIntegrations = {
   moveKeys: () => Promise<void>;
   /** The panels that offer actions, once they have loaded (docs/integrations.md, "A panel's own actions"). */
   offerPanels: (panels: OfferingPanels) => void;
+  /** What runs once the connections kept changed (`IntegrationsServiceOptions.connectionsChanged`), handed over once the crew exists. */
+  onConnectionsChanged: (run: () => void) => void;
   /** Which conversations received fenced words, and when, so they go when due. */
   outsideReads: OutsideReads;
 };
@@ -216,6 +218,8 @@ export function startHomeIntegrations(options: {
   integrationInbox.pausedThrough(() => integrationSettings.read()[INBOX_ID]?.paused === true);
   const panelAsks = new PanelAsks(paths.integrationsDir);
   let offering: OfferingPanels | undefined;
+  // Set once the crew exists: a sign-in's check can change connections before it does.
+  let connectionsChanged: (() => void) | undefined;
   const integrations: IntegrationsService = new IntegrationsService({
     bindings: [
       githubIntegration({
@@ -278,7 +282,7 @@ export function startHomeIntegrations(options: {
         panelAsks.asking(kept.ask, kept.card);
         return { card: kept.card };
       },
-      take: (taskId, askId) => tasks.delivery.takeWriteAsk(taskId, askId),
+      take: (taskId, askId) => tasks.delivery.takeWriteAsk(taskId, askId, askId),
       record: (taskId, askId, outcome) =>
         tasks.delivery.recordWriteAskOutcome(taskId, askId, outcome),
       // Allow for the rest of this task lives on the task's record (INF-2993).
@@ -329,6 +333,7 @@ export function startHomeIntegrations(options: {
     now,
     push: (view) => options.emit("inf:integrations", view),
     ruleChanged: () => options.crew().integrationAsks.redrawQuestions(),
+    connectionsChanged: () => connectionsChanged?.(),
   });
   integrationsChanged = () => integrations.changed();
   githubGateway.handKeptWritesTo(
@@ -348,6 +353,9 @@ export function startHomeIntegrations(options: {
     offerPanels: (panels) => {
       offering = panels;
       integrationsChanged();
+    },
+    onConnectionsChanged: (run) => {
+      connectionsChanged = run;
     },
     moveKeys: async () => {
       await Promise.all([googleBinding?.moveKeys(), mcpBinding.moveKeys()]);

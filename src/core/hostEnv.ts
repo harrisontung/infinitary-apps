@@ -289,6 +289,14 @@ export type GitRoute = {
     refs: ReadonlySet<string> | "any",
     operation: string,
   ) => { file: string; done: () => void };
+  /** A key for one stop a closed task left, which may only delete `branches` (`GitEndpoint.cleanupKey`). */
+  cleanupKey?: (
+    taskId: string,
+    branches: Readonly<Record<string, readonly string[]>>,
+    lifetimeMs: number,
+  ) => { file: string; done: () => string[] };
+  /** The branches a closed task created through the endpoint, forgotten as they are answered. */
+  takeCreated?: (taskId: string) => Readonly<Record<string, readonly string[]>>;
 };
 
 let gitRoute: GitRoute | undefined;
@@ -401,6 +409,27 @@ export function gitOperationKey(
   if (!gitRoute || refs === undefined) return undefined;
   const key = gitRoute.operationKey(refs, operation);
   return { env: { [GIT_KEY_ENV]: key.file }, done: key.done };
+}
+
+/**
+ * The key one stop a closed task left carries (docs/leftover-programs.md,
+ * "At the close"): it deletes only `branches`, which that task created
+ * through this computer's endpoint, and `done` closes it and answers the
+ * refs the endpoint refused under it, so a stop whose command hid a refusal
+ * still counts as failed. Nothing before the endpoint opens.
+ */
+export function gitCleanupKey(
+  taskId: string,
+  branches: Readonly<Record<string, readonly string[]>>,
+  lifetimeMs: number,
+): { env: NodeJS.ProcessEnv; done: () => string[] } | undefined {
+  const key = gitRoute?.cleanupKey?.(taskId, branches, lifetimeMs);
+  return key ? { env: { [GIT_KEY_ENV]: key.file }, done: key.done } : undefined;
+}
+
+/** The branches a closed task created through this computer's endpoint, which it then forgets. */
+export function takeGitCreated(taskId: string): Readonly<Record<string, readonly string[]>> {
+  return gitRoute?.takeCreated?.(taskId) ?? {};
 }
 
 /**

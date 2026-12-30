@@ -123,6 +123,8 @@
   "commandFirstMatesOpen": "تبديل نائب القبطان",
   "commandFirstMatesOpenWords": "نائب القبطان, كمبيوتر, تبديل, آخر",
   "commandFirstMatesShow": "عرض نائب القبطان على {name}",
+  "commandFirstmateInterrupt": "مقاطعة نائب القبطان",
+  "commandFirstmateInterruptWords": "مقاطعة, إيقاف, إلغاء, إنهاء, عالق, متوقف, نائب القبطان",
   "commandFirstmateReply": "فتح المحادثة",
   "commandFirstmateReplyWords": "محادثة, دردشة, سجل, رد, رسالة, بطاقات",
   "commandFocusCardActions": "الانتقال إلى أزرار البطاقة",

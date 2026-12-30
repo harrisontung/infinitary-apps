@@ -211,5 +211,11 @@ struct PhoneWordsTests {
             "said": .object(["m": .string("cardEndedTaskSentence"), "a": .object(["line": .object(dropped), "sentence": .string("You no longer want it.")])]),
         ]
         #expect(try card(host).endedLine == "INF-12 was dropped before you answered, so nothing here was done. Your first mate: “You no longer want it.”")
+        // Any other crew card the close took down, kept for what the captain never sent on it (`taskClosedLineOf`).
+        let closed: [String: PhoneJSON] = [
+            "by": .string("host"), "at": .number(1_793_000_003_000), "line": .string("La ligne enregistrée"),
+            "said": .object(["m": .string("cardEndedWithTask"), "a": .object(["task": .string("INF-12")])]),
+        ]
+        #expect(try card(closed).endedLine == "This card ended when INF-12 closed. Nothing on it waits on you.")
     }
 }

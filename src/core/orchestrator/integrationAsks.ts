@@ -15,7 +15,7 @@ import {
   type WriteAsk,
   withWriteAsk,
 } from "@shared/writeAsk";
-import { type IntegrationAskTaken, withRan } from "../integrations";
+import { type IntegrationAskTaken, replacedWhy, withRan } from "../integrations";
 import type { TaskRecord } from "../storage/taskRecords";
 import { liveGates } from "../tasks/taskHolds";
 import { TaskService } from "../tasks/taskService";
@@ -27,7 +27,7 @@ import { offeredAsks, readerApprovalCard, readerAskCall } from "./forgeApprovalC
 import type { WriteAskSent } from "./githubGateway";
 import { integrationAheadCard } from "./integrationAheadCard";
 import { askKey, integrationApprovalCard } from "./integrationApprovalCard";
-import { type AnswerAsker, sharedAnswers } from "./sharedAnswers";
+import { type AnswerAsker, askerOf, sharedAnswers } from "./sharedAnswers";
 import type { TypedWake } from "./wakes";
 
 /** What the integration asks reach of the supervisor beyond its options. */
@@ -416,6 +416,93 @@ export class IntegrationAsks {
         this.host.cards.put(open.minimized ? { ...next, minimized: true } : next, { revise: true });
       }
     }
+  }
+
+  /**
+   * Withdraw each waiting integration ask kept for a connection no longer
+   * kept (`IntegrationsService.standing`), as when the connection was
+   * removed, its command edited or it answers for another account: its click
+   * would be refused, so it is refused now, before anyone presses it. Its
+   * card is drawn without it or comes down, the next card of its chain comes
+   * up, and its asker hears once to ask again. A withdrawn ask never moves to
+   * the connection now under its id (INF-947).
+   */
+  withdrawReplaced(): void {
+    const standing = this.options.integrations?.standing?.refs();
+    if (!this.withdrawing || !standing) return;
+    for (const task of this.options.tasks.listLive()) {
+      const stale = (task.delivery?.writeAsks ?? []).filter(
+        (ask) =>
+          ask.kind === "integration" &&
+          ask.sentAt === undefined &&
+          ask.connection !== undefined &&
+          !standing.has(ask.connection),
+      );
+      if (stale.length === 0) continue;
+      const refused = this.options.tasks.delivery.refuseWriteAsks(
+        task.id,
+        stale.map((ask) => {
+          const why = replacedWhy(ask.place);
+          const outcome = withRan(ask, { kind: "refused", why });
+          return { askId: ask.id, why: outcome.kind === "refused" ? outcome.why : why };
+        }),
+      );
+      if (refused.length === 0) continue;
+      for (const card of new Set(refused.map(({ ask }) => cardOf(ask))))
+        if (this.up(card)) this.showAsks(task.id, card);
+      this.showWaiting(task.id);
+      this.tellWithdrawn(task, refused);
+    }
+  }
+
+  /**
+   * Set once the first mate can hear of its own withdrawn asks: until then
+   * a connection's change withdraws nothing, and this start's pass takes
+   * what changed meanwhile or while the app was closed.
+   */
+  private withdrawing = false;
+
+  withdrawFromNowOn(): void {
+    this.withdrawing = true;
+    this.withdrawReplaced();
+  }
+
+  /** The one wake, or a panel's line, for asks `withdrawReplaced` refused on one row. */
+  private tellWithdrawn(
+    task: TaskRecord,
+    refused: readonly { ask: WriteAsk; why: string }[],
+  ): void {
+    const answered = refused.map(({ ask, why }) => ({
+      id: ask.id,
+      sent: {
+        ok: false,
+        ask,
+        call: askCall(ask),
+        place: ask.place,
+        outcome: { kind: "refused" as const, why },
+        withdrawn: true as const,
+      },
+    }));
+    const [first, ...rest] = answered;
+    if (!first) return;
+    if (isPanelAsk(first.sent.ask)) {
+      for (const { id } of answered) this.options.panelAskAnswered?.(id, false);
+      return;
+    }
+    const once = writeAnsweredOnce(first.id);
+    if (first.sent.ask.kind === "integration" && first.sent.ask.by === "firstmate") {
+      this.host.notifyOp(
+        { facts: { ...writeAnsweredOf(first, rest, "firstmate"), to: "firstmate" }, once },
+        "agent",
+        task.id,
+      );
+      return;
+    }
+    void this.host
+      .steer(task.id, { facts: writeAnsweredOf(first, rest, askerOf(task)), once })
+      .catch((caught: unknown) => {
+        console.warn("[crew] withdrawn asks not told:", caught);
+      });
   }
 
   /** Set while start reconciles a task's cards (`showWaiting` with `redraw`). */
@@ -879,6 +966,7 @@ export function writeAnsweredFacts(askId: string, sent: WriteAskSent): WriteAnsw
       : {}),
     ...(sent.allowance ? { allowed: sent.allowance.words } : {}),
     ...(sent.ask?.kind === "web" ? { web: true as const } : {}),
+    ...(sent.withdrawn ? { withdrawn: true as const } : {}),
   };
 }
 

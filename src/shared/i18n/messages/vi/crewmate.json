@@ -20,7 +20,7 @@
   "crewmateContainerNoAntigravity": "Antigravity chạy lệnh ngay trên máy tính, còn các lệnh của tác vụ này chạy trong container. Hãy chọn mô hình khác cho tác vụ.",
   "crewmateContainerStopped": "{runtime} không chạy trên {computer}, mà các lệnh của tác vụ này chạy trong đó. Hãy mở nó ở đó rồi thử lại tác vụ.",
   "crewmateContainerStoppedHere": "{runtime} không chạy trên máy tính này, mà các lệnh của tác vụ này chạy trong đó. Hãy mở nó rồi thử lại tác vụ.",
-  "crewmateContainerUnread": "Git trong container của tác vụ này không đọc được {names}, nên container được giữ lại cùng những gì bên trong.",
+  "crewmateContainerUnread": "Git trong container hoặc máy ảo của tác vụ này không đọc được {names}, nên mọi thứ được giữ lại cùng những gì bên trong.",
   "crewmateContainerWindows": "{computer} chạy Windows, nơi Infinitary chưa mở được container, mà các lệnh của tác vụ này chạy trong container. Hãy chuyển tác vụ sang máy Mac hoặc máy tính Linux.",
   "crewmateContainerWindowsHere": "Máy tính này chạy Windows, nơi Infinitary chưa mở được container, mà các lệnh của tác vụ này chạy trong container. Hãy chuyển tác vụ sang máy Mac hoặc máy tính Linux.",
   "crewmateCut": {
@@ -48,6 +48,9 @@
   "crewmateFirstmate": "Thuyền phó",
   "crewmateFold": "thu gọn",
   "crewmateGitTookTooLong": "Git mất quá nhiều thời gian để trả lời nên Infinitary đã dừng Git.",
+  "crewmateGuestNoAntigravity": "Antigravity chạy lệnh ngay trên máy tính, còn các lệnh của tác vụ này chạy trong máy ảo. Hãy chọn mô hình khác cho tác vụ.",
+  "crewmateGuestUnsupported": "{computer} không mở được máy ảo cho các lệnh của tác vụ này: cần máy Mac có Apple silicon. Hãy chuyển tác vụ sang một máy như vậy.",
+  "crewmateGuestUnsupportedHere": "Máy tính này không mở được máy ảo cho các lệnh của tác vụ này: cần máy Mac có Apple silicon. Hãy chuyển tác vụ sang một máy như vậy.",
   "crewmateIdle": "Đang nghỉ",
   "crewmateInterruptHint": "để ngắt",
   "crewmateModelChoiceKeptCaptain": "bạn đã chọn {choice}, nên tác vụ vẫn ở {running}",

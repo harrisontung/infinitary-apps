@@ -69,6 +69,7 @@
   "settleCannotMerge": "No se puede fusionar: {problem}",
   "settleCare": "Cuidado: {care}",
   "settleCareAuthorRecordRest": "Del registro de Infinitary de @{handle}; tu tripulación no fijó este cuidado.",
+  "settleChangeClosesOnMerge": "la fusión lo cierra",
   "settleChangeDraft": "borrador · tu clic lo marca como listo",
   "settleChangeDraftAgain": "su solicitud de incorporación de cambios vuelve a ser un borrador",
   "settleChangeDraftUnanswered": "la solicitud para marcarlo como listo no recibió respuesta y sigue siendo un borrador",

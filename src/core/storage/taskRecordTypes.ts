@@ -550,7 +550,11 @@ export type ReviewAdviceRun = SecondReadRun & {
   counts?: import("@shared/reviewAdvice").ReviewAdviceCounts;
   /** The option each question recommended when the advice was asked for, by control name. */
   recommended: Record<string, string>;
-  /** What it said, whole, so the card can show it once no reviewer is left to answer it. */
+  /** What the card asked at the press, so the card can say what changed since; absent on a run from before it was kept. */
+  asked?: import("../orchestrator/reviewAdviceDraw").AskedQuestion[];
+  /** The version the card was at when the reviewer was told: a later one is their answer. */
+  toldVersion?: string;
+  /** What it said, whole, which the card's Advice block draws from. */
   questions?: import("@shared/reviewAdvice").AdvisedQuestion[];
 };
 
@@ -911,6 +915,8 @@ export type TaskDelivery = {
   branchAbsence?: import("@shared/mergeReview").AbsentChecksDeclaration & { branch: string };
   /** Non-PR run watches, saved until their named terminal wake or a crewmate outcome read. */
   runWatches?: RunWatch[];
+  /** Runs the task watched, and those its change's failed checks ran in, newest last (`ownRuns.ts`). */
+  ownRuns?: number[];
   /** Contract 4.66's unversioned kept click; retired at boot, never run. */
   mergeOrder?: MergeOrder;
   /**

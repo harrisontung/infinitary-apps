@@ -335,6 +335,8 @@ describe("what the first mate and panels read of Settings, driven through the co
       // The names, what each answers and its args are listed on demand, not in the tool's words.
       const listed = (await state.run({ area: "reads" })).text;
       expect(listed).toMatch(/^- keyboard\.keys: /m);
+      // INF-20846's plan: the first mate looks for the batches here, so the list names their command.
+      expect(listed).toContain("`infinitary-task-axi tasks --batches` answers what it shows");
       expect(listed).toMatch(/^- automation\.history args \{id: string\b.*; run\?: /m);
       expect(await read("accounts.list")).toMatch(/^No read "accounts.list"\. Reads:\n- /);
       expect(await read("automation.history")).toMatch(/refused its args/);

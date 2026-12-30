@@ -1,4 +1,4 @@
-import { mergeEffectOf } from "@shared/cards";
+import { mergeEffectOf } from "@shared/cardActionEffects";
 import { cardWords } from "@shared/cardWords";
 import { decisionCardsFor, taskDecisionCards } from "@shared/decisionCards";
 import { deliveryFactsOf } from "@shared/deliveryFacts";
@@ -10,10 +10,11 @@ import { personalReadOf } from "@shared/personalSet";
 import { failureProblemSaid } from "@shared/plainProblem";
 import { isAllowanceProvider, servedProviderOf } from "@shared/quota";
 import { type Reasoning, reasoningSchema } from "@shared/reasoning";
+import { isUnstartedWork } from "@shared/recordBarRule";
 import { type TaskHold, taskHoldWords } from "@shared/taskHold";
 import { planOf } from "@shared/taskPlan";
 import { effectiveTaskPolicies } from "@shared/taskPolicies";
-import { isUnstartedWork, type TaskDetail, type TaskEventView } from "@shared/tasks";
+import type { TaskDetail, TaskEventView } from "@shared/tasks";
 import { renderSavedAppToolMentions } from "../axi/appToolWords";
 import { openQuestionsOf } from "../orchestrator/lostQuestions";
 import { withoutReaderMarksIn } from "../orchestrator/readerData";

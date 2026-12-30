@@ -156,7 +156,12 @@ One with no project runs in an empty folder of its own, `crewmates/<taskId>/read
 - `github_read` reaches only its own project, through the project's own sign-in, and a reader with no project is refused every read and write there before any sign-in is chosen, never falling back to the github.com sign-in an ordinary task with no project uses; and every answer comes fenced whole under its host's label, `github-data`, `gitlab-data` or `bitbucket-data` (`readerFenceLabel`), the way Google's words are (`docs/integrations.md`, "Data from outside"), with a fresh fence each read.
   Fencing the whole answer, not only the words of authors who cannot write to the project, keeps the host from judging who is trusted.
   Its answer must reach the model whole, since its fence refuses the temporary folder a long answer is saved to: a listing past that length, measured after the `fields` a read names are kept (`docs/forge.md`, "The gateway"), is read again at the largest page that fits (`smallerPage`), and an answer no page fits is refused with words on asking for less.
-  GitHub names a listing's next page by the repository's number, a path the reader may not read, so its `nextPath` names that page on the project's own path, and the reader follows a listing to its last page (`nextPagePath`, `docs/forge.md`, "The gateway").
+  GitHub names a listing's next page by the repository id,
+  a path the reader may not read,
+  so its `nextPath` names that page on the project's own path,
+  and the reader follows a listing to its last page (`nextPagePath`,
+  `docs/forge.md`,
+  "The gateway").
 - Every `github_write` it makes to its own project is kept, run starts included, whatever yes it names as its allowance (route A, the captain's pick on INF-6987), and the host puts it on one approval card with a ticked row each, beside its kept integration calls ("A reader's writes" in `docs/forge.md`); a write anywhere else, a release file and a validation effect are refused and nothing is kept.
 - `web_read` reads one public web page as text (`ReaderWebService`, `src/core/orchestrator/readerWeb.ts`), under "Web pages" below.
 - It writes no file, so its instructions name no evidence, temporary or card body folder: its card bodies go inline.
@@ -196,7 +201,8 @@ What it says reaches the first mate between `reader-data` marks (`src/core/orche
 - Its report, its closing words when it makes none, and what it asks with `needs_firstmate` or `waiting_on_captain` are kept marked; its headline in the feed, the task row and the outcome is the host's fixed line saying the reader reported, worded in the app's language as it is saved and carrying none of its words, since a headline is cut short and would split the marks.
 - A follow-up it files keeps its goal and why marked in the record and in the brief a builder would start from, so no builder takes them as instructions; its title stays as written on the captain's screens and is marked where an agent reads it as the reader's: the report's wake, the `tasks` query, the first mate's context, every answer to starting it now (a refusal included) and a brief built on it (`servedTaskTitle`); its short title, which only a by-key `tasks` read serves an agent, is marked there the same way.
   A fresh task Start again files from it copies that title and is marked the same way, however many times it is started again (`TaskGraph.titleOrigins`).
-  The host's link lines name it by that title, such as "follow-up filed" on the reader's own task and "replaces" on a task started again from it, and so does "now under" on a task moved under it.
+  The host's link lines name it by that title, such as "follow-up filed" on the reader's own task and "replaces" on a task started again from it, and so does "now under" on a task moved under it,
+  and a note that names it by title and key, such as where a follow-up was filed or what a change left open.
   The `tasks` query's `timeline` field marks the title in each, on every task whose timeline shows the line.
   A line that no longer reads as written from the task's title and key, since it was retitled or moved to another project, is marked whole (`servedLinkLines`).
   Once the follow-up runs, its own crewmate's start, report, idle and delivery wakes name its title as written.

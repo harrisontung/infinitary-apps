@@ -313,8 +313,8 @@ function endsWithShortStory(procedure?: CrewmateProcedureFacts): boolean {
  */
 export function shortStoryGuide(guides = false): string {
   const story = `{"title": "fix(cart): keep the total when a line is removed",
- "why": "One sentence: the need this meets.",
- "changed": ["What people using the project gain, 1-5 lines"],
+ "why": "The need this meets, in one or two sentences, for a reader who forgot the work.",
+ "changed": ["What people using the project gain, and how it was before, 1-5 lines"],
  "checked": [{"check": "What you ran or tried", "result": "What it showed"}],
  "risk": {${RISK_DIMENSIONS.map((key) => `"${key}": "low"`).join(", ")}},
  "open": []}`;

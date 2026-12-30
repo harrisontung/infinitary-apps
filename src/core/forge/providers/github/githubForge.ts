@@ -53,12 +53,13 @@ import { CODEOWNERS_PATHS, codeOwnersFor, parseCodeOwners } from "./codeOwners";
 import { readCommitFiles, readOwnComments, readPullComments } from "./comments";
 import { GitHubContributions } from "./contributions";
 import { GitHubDownloads } from "./downloads";
-import { answerFailureOf, failureOf, graphqlDataOf } from "./failures";
+import { answerFailureOf, failureOf, graphqlDataOf, unansweredFailureOf } from "./failures";
 import { EXPLAINED_OPEN_REFUSALS, readOpenRefusalFacts } from "./openRefusal";
 import { readProjectAccess } from "./projectAccess";
 import { checksReadRecord } from "./recordChecks";
 import { GitHubReleaseUploads, githubUploadOrigin } from "./releaseUploads";
 import { REVIEW_QUERY, reviewOfAnswer } from "./reviews";
+import { GitHubRunCalls } from "./runCalls";
 import { GitHubWatchFacts, GitHubWatchReads } from "./watchReads";
 import { GitHubWorkflows } from "./workflows";
 
@@ -220,6 +221,7 @@ export class GitHubForge implements Forge {
   private readonly downloads: GitHubDownloads;
   private readonly uploads: GitHubReleaseUploads;
   private readonly watchFacts: GitHubWatchFacts;
+  private readonly runCalls: GitHubRunCalls;
   private readonly firstReads: FirstReads;
 
   constructor(
@@ -234,7 +236,8 @@ export class GitHubForge implements Forge {
       cursorParams: GITHUB_CURSOR_PARAMS,
       route: (method, raw, bodyBytes) => parseApiRequest(method, raw, this.apiProject(), bodyBytes),
       nextPath: (link, from) => nextPagePath(link, this.base, this.apiProject(), from),
-      call: (method, path, body) => this.apiCall(method, path, body),
+      call: (method, path, body) =>
+        this.runCalls.through(method, path, () => this.apiCall(method, path, body)),
       releaseUpload: (raw, filename) => this.uploads.releaseUploadRoute(raw, filename),
       upload: (route, file) => this.uploads.uploadRelease(route, file),
       repositoryById: (id) => this.repositoryById(id),
@@ -286,12 +289,19 @@ export class GitHubForge implements Forge {
           this.downloads.attachmentBytes(url, maxBytes, this.uploads.standIn()),
       });
     }
+    this.runCalls = new GitHubRunCalls(this.watchFacts, {
+      host: this.host ?? GITHUB_COM,
+      project: () => this.apiProject(),
+      signIn: () => (this as Forge).signInStamp?.(),
+      reads: () => this.watchReads,
+    });
     this.workflows = new GitHubWorkflows(
       () => this.repoPath(),
       (path) => this.request("GET", path),
       (path, maxBytes) => this.downloads.downloadBytes(path, maxBytes),
       (path, size) => this.downloads.archiveRanges(path, size),
       () => this.defaultBranch(),
+      this.runCalls,
     );
   }
 
@@ -513,12 +523,10 @@ export class GitHubForge implements Forge {
   }
 
   private get watchReads(): GitHubWatchReads {
-    const owner = this.owner();
-    const name = this.location.name as string;
     return new GitHubWatchReads({
-      page: `https://${this.host ?? GITHUB_COM}/${owner}/${name}`,
-      owner,
-      name,
+      page: this.runCalls.page(),
+      owner: this.owner(),
+      name: this.location.name as string,
       facts: this.watchFacts,
       graphql: (query) => this.graphql(query),
       run: (id) => this.workflows.run(id),
@@ -974,7 +982,7 @@ export class GitHubForge implements Forge {
         if (caught instanceof ForgeError && caught.failure === "not-found") break;
         // So does a read GitHub failed, such as its server error: the merge it took may still
         // land, so it is never sent again at this version (#1941). A sign-in or a spent
-        // allowance keeps its own kind, so the caller still waits for it.
+        // rate limit refusal keeps its own kind, so the caller still waits for it.
         if (
           caught instanceof ForgeError &&
           caught.failure === "transient" &&
@@ -1695,8 +1703,9 @@ export class GitHubForge implements Forge {
         ...requestAbort(),
       });
     } catch (caught) {
-      const message = caught instanceof Error ? caught.message : String(caught);
-      throw new ForgeError("transient", `could not reach ${this.place}: ${message}`);
+      throw unansweredFailureOf(caught, this.place);
+    } finally {
+      this.runCalls.wrote(method, path);
     }
     observedStatus?.(response.status, response.headers);
     const text = await response.text();

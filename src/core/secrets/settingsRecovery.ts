@@ -148,10 +148,14 @@ export class SecretsRecovery {
       this.host.say(SECRETS_RECOVERY_WORDS.choosing);
       return;
     }
-    // A local restore cannot use another computer's signature. Do not ask for
-    // files when this computer cannot confirm the change.
-    if (kind === "restore-recovery" && !(await owner.protected.canConfirm())) {
-      this.host.say(SECRETS_RECOVERY_WORDS.cannotConfirmRefused);
+    // A local backup or restore cannot use another computer's signature. Do
+    // not ask for files when this computer cannot confirm the change.
+    if (!(await owner.protected.canConfirm())) {
+      this.host.say(
+        kind === "backup-recovery"
+          ? SECRETS_RECOVERY_WORDS.save.refused
+          : SECRETS_RECOVERY_WORDS.cannotConfirmRefused,
+      );
       return;
     }
     this.choosingRecovery = true;

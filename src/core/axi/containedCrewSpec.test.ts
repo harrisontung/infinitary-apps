@@ -1,3 +1,4 @@
+import type { ContainerRuntime } from "@shared/runsIn";
 import { describe, expect, it } from "vitest";
 import { codingSpec } from "../../../tests/helpers/codingSession";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
@@ -17,14 +18,17 @@ const shell: TaskShell = {
   path: [],
 };
 
-const contained = (more: { shell?: TaskShell; tools?: BoundTool[] } = {}) =>
+const contained = (
+  more: { shell?: TaskShell; tools?: BoundTool[] } = {},
+  runtime: ContainerRuntime = "docker",
+) =>
   containedCrewSpec(
     codingSpec({
       binding: { backend: "claude", accountId: "acct-1" },
       cwd: scratchDir("inf-contained-"),
       ...more,
     }),
-    { enter: "/enter/t1", runtime: "Docker" },
+    { enter: "/enter/t1", runtime },
   );
 
 async function answer(command: string): Promise<string> {
@@ -80,6 +84,15 @@ describe("the app's commands of a crewmate whose shell is in a container", () =>
     });
     const spec = contained({ shell, tools: [tool("start_program"), tool("report")] });
     expect(spec.tools.map((one) => one.name)).toEqual(["report", "app_command"]);
+  });
+
+  // INF-18978: a task runs "in a Linux or macOS guest", and its crewmate must know which one it is in.
+  it("names the place and system its shell is in", () => {
+    const told = (runtime: ContainerRuntime) =>
+      contained({ shell }, runtime).instructions.base.match(/own ([a-z ]+ \(.*?\))/)?.[1];
+    expect(told("docker")).toBe("container (Docker, Linux)");
+    expect(told("tart-linux")).toBe("virtual machine (Tart, Linux)");
+    expect(told("tart-macos")).toBe("virtual machine (Tart, macOS)");
   });
 
   it("is refused a session under a policy that sandboxes every command on the computer", () => {

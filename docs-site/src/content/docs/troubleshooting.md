@@ -70,6 +70,10 @@ Other words on a task say what holds it:
 - "Waiting while another task is at work": that Mac is short on memory and starts one task at a time, so this one starts by itself once the task at work there pauses or finishes.
 - "Waiting for" and something outside the app, such as another project's release: a part of an approved plan starts once that comes.
 
+A queued task that waits only because no computer has enough memory or processors free offers **Start now** in its menu and on its record.
+It asks once, naming the computer and how short it is, then starts the task there anyway.
+You can also tell your first mate to start it anyway.
+
 ## The checks failed on a pull request
 
 When the checks fail, the crewmate that made the pull request fixes them and brings a new version.

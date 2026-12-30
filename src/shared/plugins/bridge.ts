@@ -1,20 +1,20 @@
 import { z } from "zod";
-import type { CardSectionKind } from "../cardSectionName";
 import {
   CARD_MAX_ANSWERS,
   CARD_WRITTEN_MAX,
   type CardAnswer,
   type CardQuestion,
   type CardQuestionsGap,
-  type CardWidth,
   cardAnswerSchema,
   cardQuestionsGapSchema,
-} from "../cards";
+} from "../cardAnswers";
+import type { CardSectionKind } from "../cardSectionName";
+import type { CardWidth } from "../cardWidth";
 import type { MoveKey } from "../keyboard";
 import { offeredKeySchema } from "../keyboardOffer";
-import { KNOWLEDGE_ID_EXACT } from "../knowledge";
+import { KNOWLEDGE_ID_EXACT } from "../knowledgeReadArgs";
 import { FRAME_LINK_HREF_MAX } from "../linkify";
-import type { OnScreenKind } from "../privateDetails";
+import type { OnScreenKind } from "../screenPatterns";
 import { TASK_KEY_EXACT } from "../taskKeys";
 import { type CapturePermissions, captureAskSchema } from "./capture";
 import { mediatedFetchRequestSchema } from "./fetch";
@@ -351,6 +351,12 @@ export const frameAnswersSchema = z.object({
   /** Named questions with a control the frame can step to. */
   steps: answerCount.optional(),
   answers: z.array(frameAnswerSchema).max(CARD_MAX_ANSWERS),
+  /**
+   * The preview settings among the answers that the page set itself - as it
+   * opened, from a draft, or with the captain having done nothing in it -
+   * by name. A draft never takes one as the captain's own (INF-21585).
+   */
+  pageSet: z.array(frameAnswerSchema.shape.name).max(CARD_MAX_ANSWERS).optional(),
 });
 /**
  * A reading of the form. The one a footer click asked for (`collect`) also

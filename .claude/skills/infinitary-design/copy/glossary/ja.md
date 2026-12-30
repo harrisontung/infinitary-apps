@@ -21,6 +21,7 @@ A number placeholder sits directly against its counter with no space (「{count}
 | administrative template (Windows) | 管理用テンプレート | Windows's own Japanese name in the Group Policy editor. |
 | administrator password | 管理者パスワード | The account password for sudo, not a password to sign in over SSH. |
 | advice (on a review's findings) | 助言 | The Advise button: "助言". |
+| adviser (the model an Advise press asks) | 助言役 | On its finding card's Advice block. |
 | agent plugins | エージェントプラグイン | Only the plugins turned on in the person's coding agent; a panel stays パネル. |
 | AI-powered agent (what Google's Gmail and Calendar servers serve) | AI エージェント | Plain loanword, with a half-width space after AI. |
 | Allow for this task (secrets approval button) | このタスクで許可 | Lets any program in one task use the secret until the task closes. |
@@ -126,6 +127,7 @@ A number placeholder sits directly against its counter with no space (「{count}
 | folder picker | フォルダの選択画面 | The system window for choosing a folder, as the app's own message names it. |
 | font (Settings → Appearance) | フォント | |
 | forget (a computer, on the phone) | 登録を解除 | Kept apart from 削除 (Remove) and 離脱 (Leave). |
+| forward (another computer's connection passed on) | 転送 | In the administrator guide's section on remote access by kind. |
 | frame (a frame inside a web page) | フレーム | In the administrator guide's section on the crew's browser. |
 | From your projects (Settings → Runbooks group) | プロジェクトから | The group of runbooks a repository keeps in its .infinitary/runbooks folder; 「プロジェクトから：{project}」 for one project. |
 | Full access | フルアクセス | a Crew actions mode |
@@ -189,6 +191,7 @@ A number placeholder sits directly against its counter with no space (「{count}
 | middle half (Usage, Cost per task) | 中間の半分 | The band between the quarter and three-quarter marks of a week's tasks. |
 | Mine (Community's tab, and the mark on the person's own item) | 自作 | What the person made, whether or not it is shared; tab and mark read the same. |
 | model | モデル | Standard. |
+| Most added (an order of Community's Find) | 追加が多い順 | How often people added an item, never how good it is. |
 | Motion (macOS's Accessibility page, macOS 26 and later) | 視差効果 | macOS's own Japanese name for the page, used only in the path to Reduce motion; never モーション. |
 | mount (a FUSE file system's, on Linux) | マウント | |
 | Move to a computer (the button on a task's record) | コンピューターへ移す | Opens the picker beside 移動先; its confirm button is 移す. |
@@ -200,6 +203,7 @@ A number placeholder sits directly against its counter with no space (「{count}
 | Notifications (the phone's Settings row) | 通知 | Under This phone. |
 | On demand / Hard / Normal / Simple (a task's level), Difficulty | オンデマンド / 難しい / 普通 / 簡単, 難易度 | How hard the task is, never a reasoning word; On demand is the level the person asks for. |
 | Only this time (secrets approval button) | 今回のみ | Gives the secret to one run. |
+| Order (the menu that sorts Community's Find) | 並び順 | Its choices read as orders or as what comes first, whichever the language's own shops use. |
 | out of reach | 連絡がつきません | Replaces offline; the short label is the same phrase. |
 | Override (a merge card's state where your words pass a hold) | 保留の解除 | Names what your words do: lift a hold (保留). |
 | Overruled (the Wrapped number) | 推奨を変更 | |
@@ -294,6 +298,7 @@ A number placeholder sits directly against its counter with no space (「{count}
 | tag (a project's name for a kind of task) | タグ | The app's own word and the standard loanword in Japanese software; no plural form. 「タグを付ける」 for tagging a task, 「タグ別」 for By tag. |
 | tailnet (a person's Tailscale network) | Tailscale ネットワーク | Never 「tailnet」, as the Tailscale rows already say. |
 | Take back (a listing the person shared) | 取り下げる | Ends the listing only; copies people added stay, so it never reads as deleting. |
+| Take control / Return control (a task's browser) | 操作を引き継ぐ / 操作を返す | The browser's two buttons, and the words around them, on a computer and on a phone. |
 | task | タスク | Standard in Japanese software. |
 | task board | タスクボード | The Tasks panel's board; 列 for its columns. |
 | task key | タスクキー | The letters tasks are numbered with, such as {key}-1, as Japanese project tools say. |
@@ -325,6 +330,7 @@ A number placeholder sits directly against its counter with no space (「{count}
 | user (another user account on this computer) | ユーザー | "as {user}" is 「{user} として」, as in 「別のユーザーとして実行」. |
 | version (for a SHA) | バージョン | Never ハッシュ or SHA in a sentence. |
 | video generation, video (Settings > Intelligence list) | 動画生成、動画 | A video a crewmate makes as part of its work; a card's own recording keeps the demo words. |
+| virtual machine (Runs in) | 仮想マシン | Tart and its systems keep their own names. |
 | vote (on a shared card's options) | 投票、票 | A count takes 票 with no space: 「{count}票」. |
 | waiting on others (sub-line under Working) | 他の人待ち | |
 | watch (on a crewmate's change while its checks run) | 見守り | 「見守りが終わる」. |

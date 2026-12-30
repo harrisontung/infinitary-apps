@@ -1,5 +1,6 @@
 import { BROWSER_SCHEMES, makerDecides, opensAnotherApp } from "@core/browser/destinations";
 import {
+  CLIENT_CERTIFICATE_REFUSED,
   FORM_RESEND,
   type HostBrowserCookies,
   type HostBrowserOpen,
@@ -119,6 +120,16 @@ export function withHeaders(
   ];
 }
 
+/** Whether a secure address leads to a host and port as a `CONNECT` names them. */
+function leadsTo(address: string, asker: { host: string; port: number }): boolean {
+  const url = URL.parse(address);
+  return (
+    url?.protocol === "https:" &&
+    url.hostname.replace(/^\[(.*)\]$/, "$1") === asker.host &&
+    Number(url.port || 443) === asker.port
+  );
+}
+
 function outcomeOf(wait: LoadWait): HostLoadOutcome {
   const code = wait.certificate ?? wait.failed;
   return code ? { ok: false, code } : { ok: true };
@@ -182,7 +193,7 @@ export type ChromePage = {
 type LoadWait = {
   resolve: (outcome: HostLoadOutcome) => void;
   failed?: string;
-  /** A certificate that did not verify ended the load: Chrome then calls it aborted. */
+  /** A certificate, one that did not verify or one a site asked for, ended the load: Chrome then calls it aborted. */
   certificate?: string;
 };
 
@@ -241,6 +252,8 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
   const makers = new RequestMakers(targetId);
   const documents = new Set<string>();
   const requestUrls = new Map<string, string>();
+  /** Every request with no answer yet, of the page and each frame and worker under it, by its session and id. */
+  const unanswered = new Map<string, { url: string; from: string }>();
   const loadWaits = new Set<LoadWait>();
   const watchAgain = (): void => {
     if (state.watcher) screencast(send, state);
@@ -534,6 +547,38 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
       from,
     );
 
+  const followRequest = (method: string, params: Record<string, unknown>, from: string): void => {
+    const key = `${from} ${String(params.requestId)}`;
+    if (method === "Network.requestWillBeSent") {
+      unanswered.set(key, { url: String((params.request as { url?: string }).url), from });
+    } else if (
+      method === "Network.responseReceived" ||
+      method === "Network.loadingFinished" ||
+      method === "Network.loadingFailed"
+    ) {
+      unanswered.delete(key);
+    } else if (method === "Target.detachedFromTarget") {
+      for (const [held, request] of unanswered) {
+        if (request.from === params.sessionId) unanswered.delete(held);
+      }
+    }
+  };
+
+  /**
+   * Chrome asks in its own window, where nobody answers, and the page answers
+   * nothing until it is asked no more: ending the page's loads takes the
+   * question away, with whatever else the page was still loading.
+   */
+  const certificateAsked = (asker: { host: string; port: number }): void => {
+    const waiting = [...unanswered.values()].find(({ url: at }) => leadsTo(at, asker));
+    if (closed || !waiting) return;
+    if ([...documents].some((id) => leadsTo(requestUrls.get(id) ?? "", asker))) {
+      for (const wait of loadWaits) wait.certificate = CLIENT_CERTIFICATE_REFUSED;
+    }
+    open.onRefused({ kind: "client-certificate", url: waiting.url });
+    void send("Page.stopLoading").catch(() => undefined);
+  };
+
   const message = (method: string, params: Record<string, unknown>, from: string): void => {
     if (method === "Fetch.requestPaused") {
       paused(params, from);
@@ -548,6 +593,7 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
       return;
     }
     const frame = from === sessionId ? undefined : from;
+    followRequest(method, params, from);
     frames.onEvent(method, params);
     makers.onEvent(method, params, from);
     // A frame's or worker's own requests are told only so their maker is known.
@@ -806,6 +852,7 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
       await send("Page.reload");
       return done;
     },
+    certificateAsked,
     settle: async () => {
       if (closed || !loading) return;
       await nextLoad(SETTLE_MS);

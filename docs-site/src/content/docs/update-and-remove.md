@@ -66,6 +66,9 @@ Homebrew quits Infinitary while it replaces it, so open Infinitary again when it
   It needs to be able to change the folder the AppImage is in.
 - **Arch, Omarchy and NixOS** update through their own package manager.
   The notice shows the command, with **Copy command**; run it in a terminal.
+  On NixOS it shows one only for a copy in your own Nix profile.
+  For a copy your Nix configuration installs, it says to replace the recipe there and rebuild; then open Infinitary again.
+  [Update it](/a-computer-with-no-screen/#update-it) has the steps for NixOS.
 
 If installing cannot finish, nothing changes and your crew's work carries on.
 The notice then shows a command that installs the same version by hand.

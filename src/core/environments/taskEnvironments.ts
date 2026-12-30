@@ -5,13 +5,11 @@ import { Duplex } from "node:stream";
 import {
   CONTAINER_RUNTIMES,
   type ContainerRuntime,
+  isGuest,
   RUNTIME_NAMES,
   type RuntimeFact,
 } from "@shared/runsIn";
-import {
-  DEFAULT_CPUS,
-  DEFAULT_MEMORY_MIB,
-} from "../../../worker-environments/drivers/container/driver.ts";
+import { Questions } from "../../../worker-environments/drivers/container/runtimes.ts";
 import { carryServices } from "../../../worker-environments/lib/carry.ts";
 import type { Exec, ExecValues } from "../../../worker-environments/lib/client.ts";
 import { type Start, scriptInside } from "../../../worker-environments/lib/files.ts";
@@ -24,7 +22,7 @@ import type { LeftoverSweep } from "../tasks/leftoverPrograms";
 import { enterInside, forgetInside, type InsideCopy } from "../workspace/insideCopy";
 import { syncTaskClone, withCloneTurn } from "../workspace/taskClone";
 import { pathExists } from "../workspace/worktreeLink";
-import { containerHost } from "./containerDriver";
+import { containerHost, execFace, PROGRAMS } from "./containerDriver";
 import { type ContainerRoom, holdRoom } from "./containerRoom";
 import { dialInside } from "./dialInside";
 import type { DriverHost, HostSpec } from "./driverHost";
@@ -67,14 +65,13 @@ const CROSSES = [
 const WORDS = {
   windows:
     "A container cannot hold a Windows computer's folders at their own paths, so its projects run in a working copy or on another computer",
-  gone: "This task's container is gone",
+  gone: "This task's container or virtual machine is gone",
   closed: "This task has closed",
   noRelay:
-    "The container's image has neither perl nor BusyBox's nc, and git inside needs one of them to reach the code host",
+    "The image has neither perl nor BusyBox's nc, and git inside needs one of them to reach the code host",
   noGitRoute: "Infinitary's git endpoint is not open",
-  needsShared:
-    "This environment keeps the working copy inside (workspace.mode), and Claude's own tools read and write it on the computer. Start this task with another provider's model, or set its project to run in a working copy",
-  noClone: "This task has no working copy of its own to put inside its container",
+  noClone:
+    "This task has no working copy of its own to put inside its container or virtual machine",
 };
 
 export type TaskEnvironmentsOptions = {
@@ -95,6 +92,8 @@ export type TaskEnvironmentsOptions = {
   log?: (line: string) => void;
   /** Keeps every copy inside that can be, though the runtime could share it (`StandIns.copyInside`). */
   copyInside?: boolean;
+  /** Holds the questions to a runtime; one of its own unless given. */
+  questions?: Questions;
   /** Stands in for the driver host in a test. */
   hostOf?: (runtime: ContainerRuntime) => DriverHost;
 };
@@ -108,8 +107,6 @@ export type OpenTask = {
   folders: readonly string[];
   /** Those the app reads only the files of that a command names (`FilesPlace`). */
   lent?: readonly string[];
-  /** The session's own tools read and write the clone on this computer, so it cannot be anywhere else. */
-  needsShared?: boolean;
 };
 
 /** A task's open container. `enter` stands in for `bash`: `enter -c <command>` runs the command inside. */
@@ -124,6 +121,8 @@ export type TaskEnvironment = {
 /** A task's environment by the name a person knows, whose machines it is on when they are not theirs, and its exec. */
 export type InsideTask = {
   name: string;
+  /** It is a virtual machine on one of the person's computers. */
+  guest?: true;
   provider?: string;
   exec: (command: readonly string[], values?: ExecValues) => Promise<Exec>;
 };
@@ -137,7 +136,10 @@ type Live = TaskEnvironment & { host: DriverHost; id: string; stopRelay: () => v
  */
 export class TaskEnvironments {
   readonly #options: TaskEnvironmentsOptions;
-  readonly #hosts = new Map<ContainerRuntime, DriverHost>();
+  /** Every question to a runtime here, for one asked beside these to end with them. */
+  readonly questions: Questions;
+  /** By program, since both kinds of guest are one driver's. */
+  readonly #hosts = new Map<string, DriverHost>();
   readonly #live = new Map<string, Live>();
   readonly #rooms = new Map<string, ContainerRoom>();
   readonly #closing = new Set<string>();
@@ -148,28 +150,34 @@ export class TaskEnvironments {
   readonly #turns = new Map<string, Promise<unknown>>();
 
   readonly #inside: RelayInside;
-  readonly #execScript: string;
 
   constructor(options: TaskEnvironmentsOptions) {
     this.#options = options;
+    this.questions = options.questions ?? new Questions();
     this.#inside = new RelayInside(join(options.scriptsDir, "helpers"));
-    this.#execScript = join(options.scriptsDir, "drivers", "container", "exec.sh");
   }
 
   #newHost(runtime: ContainerRuntime): DriverHost {
-    const { stateDir, owner, log, hostOf } = this.#options;
-    const execScript = this.#execScript;
+    const { stateDir, scriptsDir, owner, log, hostOf } = this.#options;
     return (
       hostOf?.(runtime) ??
-      containerHost({ runtime, stateDir, execScript, owner, ...(log ? { log } : {}) })
+      containerHost({
+        runtime,
+        stateDir,
+        scriptsDir,
+        owner,
+        questions: this.questions,
+        ...(log ? { log } : {}),
+      })
     );
   }
 
   #host(runtime: ContainerRuntime): DriverHost {
-    let host = this.#hosts.get(runtime);
+    const { command } = PROGRAMS[runtime];
+    let host = this.#hosts.get(command);
     if (!host) {
       host = this.#newHost(runtime);
-      this.#hosts.set(runtime, host);
+      this.#hosts.set(command, host);
     }
     return host;
   }
@@ -208,10 +216,13 @@ export class TaskEnvironments {
     });
   }
 
-  #takeRoom(taskId: string, { resources }: HostSpec): ContainerRoom | undefined {
+  #takeRoom(
+    taskId: string,
+    { runtime, spec: { resources } }: Pick<Kept, "runtime" | "spec">,
+  ): ContainerRoom | undefined {
     const load = this.#options.load?.(taskId);
     if (!load) return undefined;
-    const { cpus = DEFAULT_CPUS, memoryMiB = DEFAULT_MEMORY_MIB } = resources ?? {};
+    const { cpus, memoryMiB } = { ...PROGRAMS[runtime].size.usual, ...resources };
     const demand = { cpu: cpus, memoryBytes: memoryMiB * 2 ** 20 };
     const room = holdRoom(taskId, load, demand, this.#options.reading);
     this.#rooms.set(taskId, room);
@@ -225,17 +236,17 @@ export class TaskEnvironments {
     this.#letGo(task.taskId);
     const host = this.#host(task.runtime);
     const file = this.#keptFile(task.taskId);
-    const mode = await this.#copyMode(host, task);
+    const mode = await this.#copyMode(host);
     let kept = await readKept(file);
     const asKept = kept?.runtime === task.runtime && kept.spec.workspace?.mode === mode;
     let environment = kept && asKept ? await found(host, kept) : undefined;
     if (kept && environment) {
       // It already has its processors and memory, so it takes its place in the line and waits for nothing.
-      this.#takeRoom(task.taskId, kept.spec);
+      this.#takeRoom(task.taskId, kept);
     } else {
       if (kept) await this.#end(task.taskId, kept);
       const spec: HostSpec = {
-        ...(await projectBase(task.cwd)),
+        ...(await projectBase(task.cwd, task.runtime)),
         network: { egress: "open" },
         ...(mode === "shared"
           ? {
@@ -245,7 +256,7 @@ export class TaskEnvironments {
           : { workspace: { mode, path: task.cwd } }),
         labels: { task: task.taskId },
       };
-      const room = this.#takeRoom(task.taskId, spec);
+      const room = this.#takeRoom(task.taskId, { runtime: task.runtime, spec });
       // A close that came first found no place in line to give up.
       if (this.#closing.has(task.taskId)) throw new Error(WORDS.closed);
       await room?.given;
@@ -269,12 +280,9 @@ export class TaskEnvironments {
   }
 
   /** Shared where the driver can: a person then sees the files as they change. */
-  async #copyMode(host: DriverHost, task: OpenTask): Promise<"shared" | "inside"> {
+  async #copyMode(host: DriverHost): Promise<"shared" | "inside"> {
     const { workspace } = (await host.facts()).capabilities;
-    const canShare = workspace.includes("shared");
-    if (canShare && (task.needsShared || !this.#options.copyInside)) return "shared";
-    if (task.needsShared) throw new Error(WORDS.needsShared);
-    return "inside";
+    return workspace.includes("shared") && !this.#options.copyInside ? "shared" : "inside";
   }
 
   /** The working copy and the task's folders are inside after this, whatever was before. */
@@ -369,9 +377,7 @@ export class TaskEnvironments {
     const path = this.#enterPath(task.taskId);
     await mkdir(join(this.#options.stateDir, "enter"), { recursive: true, mode: 0o700 });
     const text = enterScript({
-      execScript: this.#execScript,
-      runtime: task.runtime,
-      ledger: join(this.#options.stateDir, task.runtime),
+      face: execFace(task.runtime, this.#options),
       id,
       // The clone is the person's, and a command inside can run as root.
       parameters: [...parameters, "'safe.directory=*'"],
@@ -477,6 +483,7 @@ export class TaskEnvironments {
     const { provider } = await live.host.facts();
     return {
       name: RUNTIME_NAMES[live.runtime],
+      ...(isGuest(live.runtime) && { guest: true }),
       ...(provider === null ? {} : { provider }),
       exec: (command, values) => live.host.exec(live.id, command, values),
     };
@@ -558,8 +565,12 @@ export class TaskEnvironments {
    */
   async sweep(isOpen: (taskId: string) => boolean): Promise<ContainerRuntime[]> {
     const unanswered: ContainerRuntime[] = [];
+    const asked = new Set<string>();
     for (const runtime of CONTAINER_RUNTIMES) {
-      if (!(await pathExists(join(this.#options.stateDir, runtime)))) continue;
+      const { command } = PROGRAMS[runtime];
+      if (asked.has(command)) continue;
+      asked.add(command);
+      if (!(await pathExists(join(this.#options.stateDir, command)))) continue;
       const { state } = await this.fact(runtime);
       if (state === "stopped") unanswered.push(runtime);
       if (state !== "ready") continue;
@@ -585,10 +596,12 @@ export class TaskEnvironments {
     return unanswered;
   }
 
-  /** Lets every relay go when the app quits. Containers stay, for their tasks to find again. */
-  dispose(): void {
+  /** Lets every relay and every question to a runtime go when the app quits, and no question starts after it. Settles once no question runs (`Questions.end`). Containers stay, for their tasks to find again. */
+  dispose(): Promise<void> {
+    const ended = this.questions.end();
     for (const taskId of new Set([...this.#live.keys(), ...this.#rooms.keys()]))
       this.#letGo(taskId);
+    return ended;
   }
 }
 
@@ -670,6 +683,7 @@ async function holding(host: DriverHost, id: string): Promise<Environment | unde
     if (error instanceof EnvironmentError && error.failure.kind === "spec") return undefined;
     throw error;
   }
+  if (environment.state === "paused") return host.resume(id);
   return environment.state === "stopped" ? host.start(id) : environment;
 }
 
@@ -693,9 +707,7 @@ async function writeKept(file: string, kept: Kept): Promise<void> {
 const quoted = (word: string) => `'${word.replaceAll("'", "'\\''")}'`;
 
 function enterScript(of: {
-  execScript: string;
-  runtime: ContainerRuntime;
-  ledger: string;
+  face: readonly string[];
   id: string;
   parameters: readonly string[];
 }): string {
@@ -721,7 +733,7 @@ set --
 for name in ${CROSSES.join(" ")}; do
   eval "[ -z \\"\\\${$name+set}\\" ]" || set -- "$@" --env "$name"
 done
-exec /bin/sh ${quoted(of.execScript)} ${of.runtime} ${quoted(of.ledger)} exec "$@" ${quoted(of.id)} -- \\
+exec /bin/sh ${of.face.map(quoted).join(" ")} exec "$@" ${quoted(of.id)} -- \\
   /bin/sh -c ${quoted(inside)} workenv "$PWD" "$command"
 `;
 }

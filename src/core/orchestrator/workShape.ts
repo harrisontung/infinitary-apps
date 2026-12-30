@@ -877,7 +877,7 @@ export function handOffShape(
  * copy went, read off the timeline's save note (`retireClosedCopy`); none
  * when nothing was saved, its work all merged.
  */
-function keptRefOf(tasks: TaskService, taskId: string): string | undefined {
+export function keptRefOf(tasks: TaskService, taskId: string): string | undefined {
   const saves = tasks
     .timeline(taskId)
     .map((event) => (event.data as { saved?: { ref?: unknown } } | null)?.saved?.ref)

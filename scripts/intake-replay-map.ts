@@ -115,6 +115,7 @@ export const SECTION_TO_STEPS: Readonly<Record<string, readonly IntakeStep[]>> =
   "Nothing owed": ["list", "proposer"],
   "The picks": ["picks", "wake"],
   "What a round lists": ["list", "proposer", "picks"],
+  "Filed from Discord": ["reader", "proposer", "send", "thankyou"],
   // A script decides it; what a round does with the answer is the list's lines.
   "Whose turn it is": [],
   "What a round reads": ["reader", "proposer"],
@@ -127,6 +128,8 @@ export const SECTION_TO_STEPS: Readonly<Record<string, readonly IntakeStep[]>> =
   "Measure first": ["proposer"],
   "After the evaluation": ["proposer"],
   "Which pull requests reach the review": ["reader", "proposer"],
+  // Scripts with no model ask and close; what a round does with it is the list's and the review's lines.
+  "Missing basics": [],
   "Check starts": ["proposer", "send"],
   "Once main passes": ["reader", "proposer"],
   "After the click": ["picks"],
@@ -152,6 +155,8 @@ export const SECTION_TO_STEPS: Readonly<Record<string, readonly IntakeStep[]>> =
   "The hand-off": ["list", "proposer"],
   // A round's own part of it is the list's lines; "After the reproduce step" holds the proposer's.
   "Reproduced on GitHub": ["list"],
+  // It describes GitHub's side, as "On GitHub" does.
+  "Reviewed on GitHub": [],
   // Only GitHub's drafter and judge read it.
   "Every answer that fits": [],
   "Before a method change merges": [],
@@ -210,9 +215,12 @@ export type ReplayPlan = {
   steps: IntakeStep[];
   modules: string[];
   cases: string[];
-  /** GitHub's agents whose prompt holds an edited section; intake-shadow-replay.ts replays them. */
+  /** GitHub's agents whose prompt holds an edited section. */
   agents: string[];
 };
+
+/** The agents that read pull requests: the GitHub cases, all of them issues, replay the others. */
+const PULL_AGENTS = ["reviewer", "confirmer"];
 
 /** GitHub's agents whose prompt holds any of the sections, a named section's subsections included. */
 export function agentsForSections(page: string, sections: readonly string[]): string[] {
@@ -279,12 +287,13 @@ async function main() {
           encoding: "utf8",
         }),
       );
-  const shadow = plan.agents.length ? await githubCases() : [];
+  const [onPulls = [], onIssues = []] = [true, false].map((pulls) => plan.agents.filter((name) => PULL_AGENTS.includes(name) === pulls));
+  const shadow = onIssues.length ? await githubCases() : [];
   if (values.json) {
     console.log(JSON.stringify({ ...plan, githubCases: shadow }, null, 2));
     return;
   }
-  if (plan.cases.length === 0 && shadow.length === 0) {
+  if (plan.cases.length === 0 && plan.agents.length === 0) {
     console.log("No replay cases required for this change.");
     return;
   }
@@ -295,8 +304,9 @@ async function main() {
   console.log(`Steps (${plan.steps.length}): ${plan.steps.join(", ")}`);
   console.log(`Modules:\n${plan.modules.map((m) => `  - ${m}`).join("\n")}`);
   console.log(`Cases (${plan.cases.length}): ${plan.cases.join(", ")}`);
+  if (onPulls.length) console.log(`GitHub's review: ${onPulls.join(", ")}\nIts live run: node scripts/evals/outside-review-live.ts --out DIR`);
   if (!shadow.length) return;
-  console.log(`GitHub agents: ${plan.agents.join(", ")}`);
+  console.log(`GitHub agents: ${onIssues.join(", ")}`);
   console.log("GitHub replay: node scripts/evals/intake-shadow-replay.ts --out DIR");
   console.log(`GitHub cases (${shadow.length}): ${shadow.join(", ")}`);
 }

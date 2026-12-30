@@ -39,6 +39,7 @@ import {
   taskBrowserHandleSchema,
 } from "./taskBrowser";
 import { toolObservationSchema } from "./toolCompletion";
+import { runbookSkillsUnstagedSchema } from "./unstagedRunbookSkills";
 import {
   searchServiceSchema,
   serviceSearchOutcomeSchema,
@@ -237,6 +238,8 @@ export const placedStateSchema = z.object({
   personal: personalVersionSchema.optional(),
   /** What the conversation opened without of the working copy's own files (`project-files-skipped.md`). */
   skippedProjectFiles: z.array(skippedProjectFileSchema).optional(),
+  /** Why it opened without its runbook skills (`runbook-skills-unstaged.md`). */
+  runbookSkillsUnstaged: runbookSkillsUnstagedSchema.optional(),
 });
 export type PlacedState = z.infer<typeof placedStateSchema>;
 

@@ -900,6 +900,7 @@ export class SessionHost {
       ...(held.account ? { accountId: held.account } : {}),
       ...(held.personal ? { personal: held.personal } : {}),
       ...(held.skippedProjectFiles ? { skippedProjectFiles: [...held.skippedProjectFiles] } : {}),
+      ...(held.runbookSkillsUnstaged ? { runbookSkillsUnstaged: held.runbookSkillsUnstaged } : {}),
     };
   }
 

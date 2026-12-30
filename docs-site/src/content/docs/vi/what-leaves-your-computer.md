@@ -152,6 +152,11 @@ Yêu cầu này nêu phiên bản danh sách đang có, nên danh sách không �
 Nó không mang theo tài khoản, ID hay số đếm nào, cũng không có gì về bạn, công việc của bạn hay những gì bạn tìm.
 GitHub thấy địa chỉ internet nơi yêu cầu được gửi đi, như mọi trang web khác.
 Khi bạn mở một mục trong danh sách hoặc yêu cầu thêm mục đó, các tệp của nó đến từ kho công khai của tác giả trên GitHub.
+Hai tệp khác bên cạnh danh sách, số lần mỗi mục được thêm và những gì mỗi quy trình chứa, cũng được đọc theo cách đó.
+Trong **Cộng đồng**, hình ảnh của một bảng cũng đến từ kho của tác giả khi bạn cuộn tới bảng, và tệp thứ hai trong hai tệp đó cũng cho biết hình nào là đúng.
+Khi bạn thêm một mục lúc **Chẩn đoán** đang bật, Infinitary Labs được cho biết đó là mục nào, chỉ bằng ID công khai của nó, để hiển thị tổng số của mục đó cho mọi người.
+Không có gì được tính khi **Chẩn đoán** đang tắt, và một lượt tính không gửi đến được sẽ bị bỏ.
+Thẻ mà bạn dùng để thêm mục cho biết khi nào lượt thêm được tính.
 
 ## Đọc chính tả {#dictation}
 
@@ -202,6 +207,7 @@ Mỗi sự kiện mang phiên bản ứng dụng và một ID cài đặt ngẫu
 ID này không gắn với bất cứ điều gì về bạn hay máy tính của bạn, và được thay mới mỗi khi Chẩn đoán được tắt rồi bật lại.
 Không có chữ nào bạn viết, không có tên và không có đường dẫn nào được gửi: không bao giờ có cuộc trò chuyện, mã nguồn hay thẻ.
 Điện thoại của bạn không tự gửi gì; máy tính của bạn gửi các sự kiện của điện thoại theo cùng công tắc đó.
+Công tắc này cũng áp dụng cho việc đếm những gì được thêm từ **Cộng đồng**; xem [Bảng và quy trình được chia sẻ](#shared-panels-and-runbooks).
 
 Để xem chính xác những gì sẽ được gửi, hãy mở **Những gì sẽ rời khỏi máy tính này** dưới mục **Chia sẻ**.
 Mục này hiển thị ID cài đặt, những gì đang chờ gửi, những gì đã gửi, và mọi sự kiện Chẩn đoán có thể gửi.

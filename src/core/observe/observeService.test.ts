@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ANTIGRAVITY_PROVIDER_ID } from "@shared/antigravity";
-import { FIRSTMATE_SESSION_ID } from "@shared/observe";
+import { FIRSTMATE_SESSION_ID } from "@shared/firstmateSession";
 import type { BackendId } from "@shared/providers";
 import type { WorkShape } from "@shared/routingPolicy";
 import { describe, expect, it } from "vitest";

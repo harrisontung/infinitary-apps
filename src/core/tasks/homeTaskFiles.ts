@@ -10,7 +10,6 @@ import {
   type KeptFilesView,
 } from "@shared/keptFiles";
 import type { WorkOrderResponse } from "@shared/work";
-import type { OutsideReads } from "../integrations/outsideReads";
 import type { Ticker } from "../orchestrator/ticker";
 import type { AppPaths } from "../paths";
 import type { PlacedSessions } from "../placed/placedSessions";
@@ -129,7 +128,7 @@ export function startHomeTaskFiles(
       | "getKeptFilesThere"
       | "setKeptFilesThere"
     >;
-    outsideReads: Pick<OutsideReads, "filesOf" | "removed">;
+    outsideReads: KeptWorkingFilesOptions["outside"];
     holds?: ClosedTaskFilesOptions["holds"];
   },
 ): KeptFilesControl {

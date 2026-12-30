@@ -7,11 +7,18 @@ export const SECRET_INSIDE_WORDS = {
   },
   /** The environment by its app's name, or by its provider, whose computers the secrets then reach. */
   of(
-    { name, provider }: { name: string; provider?: string | undefined },
+    {
+      name,
+      guest,
+      provider,
+    }: { name: string; guest?: true | undefined; provider?: string | undefined },
     /** More than one secret goes in. */
     many: boolean,
   ): string {
-    if (provider === undefined) return m.secretsApprovalInsideLocal({ name });
+    if (provider === undefined)
+      return guest
+        ? m.secretsApprovalInsideGuest({ name })
+        : m.secretsApprovalInsideLocal({ name });
     return many
       ? m.secretsApprovalInsideCloudMany({ provider })
       : m.secretsApprovalInsideCloudOne({ provider });

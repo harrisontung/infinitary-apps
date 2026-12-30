@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { openDatabase } from "../../src/core/storage/db";
 import * as m from "../../src/shared/i18n/messages.generated";
-import { workPostureLabel } from "../../src/shared/workPosture";
+import { workPostureLabel } from "../../src/shared/workPostureWords";
 import { scratchDir } from "../helpers/scratchDirs";
 import { cardBody } from "./frames";
 import { seedRepo } from "./githubStub";

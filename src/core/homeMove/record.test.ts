@@ -103,11 +103,14 @@ describe("the kept jobs and stops in the record", () => {
     expect(all.filter(crossesInMove).sort()).toEqual(["crewmates/task-1/sessions/one.jsonl", jobs]);
   });
 
-  it("is kept in a copy with each task's stops, but without the record of kept jobs", () => {
-    const { userData } = home();
-    expect(recordLooksHere(recordPlaces(userData, null)).look([]).sort()).toEqual([
+  it("is kept in a copy with each task's stops and the record of kept jobs", () => {
+    const { userData, jobs, folder } = home();
+    const copied = recordLooksHere(recordPlaces(userData, null)).look([]);
+    expect(copied.sort()).toEqual([
       "crewmates/task-1/sessions/one.jsonl",
       "crewmates/task-1/stops.json",
+      jobs,
     ]);
+    expect(copied.some((path) => path.startsWith(`${folder}/`))).toBe(false);
   });
 });

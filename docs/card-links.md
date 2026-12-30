@@ -396,7 +396,7 @@ The workflow runs for pushed task branches and pull requests that touch the page
 A pushed branch starts it as `docs/testing/own-files-checks.md` says.
 `tests/share-page-checks.test.ts` reads the production bundle's retained catalog exports and checks their source files against the workflow's path list.
 Playwright's own Firefox starts only there.
-`tests/share-page/frame-focus.spec.ts` runs in a Firefox people run instead, which the Firefox job downloads from Mozilla at a pinned version and checksum:
+`tests/share-page/frame-focus.spec.ts` and `frame-focus-mark.spec.ts` run in a Firefox people run instead, which the Firefox job downloads from Mozilla at a pinned version and checksum:
 in Playwright's own build, focus that goes from a field of the page to a frame is lost to both, the page hears nothing of it and can no longer move it.
 `STOCK_FIREFOX` names that program elsewhere; without it Playwright looks for an installed Firefox.
 The browsers there come from Playwright's own published image for the version the project locks (`mcr.microsoft.com/playwright:v<version>-noble`), which holds every system library they load, so the check downloads no Ubuntu package, a slow package mirror cannot use up its 30 minutes, and a Playwright upgrade moves the image with it.

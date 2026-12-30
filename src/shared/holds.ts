@@ -137,6 +137,14 @@ export const HOLDS = {
     restsOn: "record",
     name: "the heavy-run line",
   },
+  // i18n-exempt: hold words served to the agents in their soft-hold sentence, not shown to a person
+  "room-wait": {
+    appliesWhen: ["start"],
+    endedBy: ["outside"],
+    level: "soft",
+    restsOn: "record",
+    name: "the wait for a computer with room",
+  },
   "cost-limit": {
     appliesWhen: ["run"],
     endedBy: ["captain"],
@@ -462,6 +470,7 @@ const HOLD_SAID = {
   proof: "taskHoldProof",
   story: "taskHoldStory",
   "load-line": "taskHoldLoadLine",
+  "room-wait": "taskHoldRoomWait",
   "cost-limit": "taskHoldCostLimit",
 } as const satisfies Record<OverridableHold, string>;
 const RETIRED_HOLD_SAID = "taskHoldRetired";

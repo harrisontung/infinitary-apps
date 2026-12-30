@@ -15,6 +15,8 @@
   "integrationsAskChangeTitle": "Zezwolić na zmianę w {place}?",
   "integrationsAskDeny": "Nie teraz",
   "integrationsAskFirstLine": "Działania załogi są ustawione na „Najpierw pytaj”, więc każda zmiana lub wysyłka pyta o zgodę jeden raz.",
+  "integrationsAskLinks": "Linki",
+  "integrationsAskLinksLine": "Kliknięcie linku w tym e-mailu najpierw otwiera stronę z ostrzeżeniem Google, która prowadzi do adresu widocznego tutaj.",
   "integrationsAskOnce": "Tylko tym razem",
   "integrationsAskOnceLine": "To jedno żądanie",
   "integrationsAskProject": "Projekt",

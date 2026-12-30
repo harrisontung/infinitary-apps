@@ -1,5 +1,5 @@
 import * as m from "@shared/i18n/messages.generated";
-import { USAGE_WRAPPED_PERIODS, type UsageWrappedQuery } from "@shared/usageWrapped";
+import { USAGE_WRAPPED_PERIODS, type UsageWrappedQuery } from "@shared/usageReadArgs";
 import { wrappedDay } from "@shared/wrappedDoor";
 import {
   drawnDays,

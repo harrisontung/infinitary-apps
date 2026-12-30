@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import { presentationCardBody } from "./forge/presentation";
 import { authorAnswer, CardNotifier, NOTICE_BODY_LIMIT, type NoticeFacts } from "./notifications";
 import { placePlanStrips, planPartsStrip, planStepsPanel } from "./orchestrator/planPartsStrip";
+import { askedQuestions, drawnWithAdvice } from "./orchestrator/reviewAdviceDraw";
 import { pendingMergeLine } from "./orchestrator/settleWords";
 
 function card(overrides: Partial<Card> & { id: string }): Card {
@@ -298,6 +299,54 @@ describe("CardNotifier", () => {
       );
       expect(notice.body).toBe(
         "Give each journey its own port\nTwo journeys read the same port, so one fails when both run at once.",
+      );
+    });
+
+    // INF-22217's approved plan: the app's Advice block opens a finding card, and the notice of
+    // that card still reads the reviewer's own first sentence.
+    it("a finding card shows its reviewer's first sentence, past the Advice block that opens it", () => {
+      const body =
+        '<p>The daily card and the thread both show the line.</p><fieldset><legend>Where should it show?</legend><label><input type="radio" name="where" value="daily" data-inf-recommended> On the daily card</label><label><input type="radio" name="where" value="own"> On a card of its own</label></fieldset>';
+      const asked = askedQuestions({ title: "Show the line once", body, actions: [] });
+      const drawn = drawnWithAdvice(
+        { title: "Show the line once", body, actions: [{ id: "send", label: "Send my choice" }] },
+        {
+          cardId: "finding",
+          version: "v2",
+          run: {
+            reviewerId: "review",
+            version: "v1",
+            state: "done",
+            model: "Grok 5 Heavy",
+            recommended: { where: "daily" },
+            asked,
+            questions: [
+              {
+                question: "where",
+                correct: "yes",
+                evidence: "src/daily.ts:88 adds the line for each card.",
+                pick: "daily",
+                new_options: [],
+                why: "The daily card is where people look first.",
+              },
+            ],
+            at: 1,
+            toldAt: 2,
+            toldVersion: "v1",
+          },
+        },
+        false,
+      ).body;
+      expect(drawn.indexOf("The daily card is where people look first.")).toBeLessThan(
+        drawn.indexOf("The daily card and the thread"),
+      );
+      expect(drawn).toContain("The daily card is where people look first.");
+      const notice = noticeOf(
+        card({ id: "finding", author: "crewmate", title: "Show the line once", body: drawn }),
+        () => ({ project: "infinitary" }),
+      );
+      expect(notice.body).toBe(
+        "Show the line once\nThe daily card and the thread both show the line.",
       );
     });
 

@@ -442,7 +442,12 @@ export function liveVoiceCheckLine(
 export const callStateSchema = z.enum(["connecting", "live", "ended"]);
 export type CallState = z.infer<typeof callStateSchema>;
 
-/** Why a call ended or could not start. */
+/**
+ * Why a call ended or could not start. `limited` is the voice model's account
+ * reaching its credit or quota limit, before or during the call, which the
+ * home names only to a listener that lists `call-end-limited`; any other
+ * hears `failed` or `provider-closed` for it, as before.
+ */
 export const callEndSchema = z.enum([
   "hung-up",
   "no-model",
@@ -451,6 +456,7 @@ export const callEndSchema = z.enum([
   "failed",
   "provider-closed",
   "listener-gone",
+  "limited",
 ]);
 export type CallEnd = z.infer<typeof callEndSchema>;
 
@@ -677,6 +683,13 @@ export const VOICE_MOVE_PLACES = ["aside", "held-back"] as const;
 export type VoiceMovePlace = (typeof VOICE_MOVE_PLACES)[number];
 
 /**
+ * What became of the phrase a section was shown with: lit in it, not found
+ * there, or in it on a page that cannot light words, as an old Android's.
+ */
+export const SECTION_WORDS_SHOWN = ["lit", "missing", "unlit"] as const;
+export type SectionWordsShown = (typeof SECTION_WORDS_SHOWN)[number];
+
+/**
  * What a window's run of a voice move came to: it ran, with the card in
  * front once it had and where that card came from, or the window refused it
  * in its own words.
@@ -688,8 +701,7 @@ export const callMovedSchema = z.discriminatedUnion("ran", [
     from: z.enum(VOICE_MOVE_PLACES).optional(),
     view: voiceViewSchema.optional(),
     column: voiceViewSchema.optional(),
-    /** Whether the phrase a section was shown with was lit in it, or was not found there. */
-    words: z.enum(["lit", "missing"]).optional(),
+    words: z.enum(SECTION_WORDS_SHOWN).optional(),
   }),
   z.strictObject({ ran: z.literal(false), refusal: z.string().min(1).max(300) }),
 ]);

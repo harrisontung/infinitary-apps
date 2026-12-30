@@ -1,22 +1,16 @@
-import type {
-  CardAction,
-  CardAnswer,
-  DropTaskReview,
-  HostEffect,
-  ShellEffect,
-  TaskLifecycleOp,
-  TaskMoveFrom,
-} from "@shared/cards";
+import type { CardAction, CardAnswer, HostEffect, ShellEffect, TaskMoveFrom } from "@shared/cards";
 import { softHoldWords } from "@shared/holds";
 import {
   FSEVENTSD_AUTO_OFF_OP,
   FSEVENTSD_AUTO_RESTART_OP,
   FSEVENTSD_RESTART_OP,
+  INTERRUPT_FIRSTMATE_OP,
 } from "@shared/hostOps";
 import * as m from "@shared/i18n/messages.generated";
 import { type Said, type SaidPart, said, saidLine, saidPart } from "@shared/i18n/said";
 import { slotSchema } from "@shared/modelSlots";
 import { TASK_CARD_VIA } from "@shared/provenance";
+import { isUnstartedWork } from "@shared/recordBarRule";
 import {
   closeDoneClosedRefusal,
   closeDoneMissingRefusal,
@@ -30,18 +24,20 @@ import {
 } from "@shared/recordDrop";
 import { assignedToFirstmate } from "@shared/routingPolicy";
 import { CHANGE_SETTING_OP } from "@shared/settingPress";
+import type { DropTaskReview, TaskLifecycleOp } from "@shared/taskLifecycleOps";
 import type { BacklogStart } from "@shared/taskQueue";
 import {
   queueMissingRefusal,
   queueStartedBacklogRefusal,
   queueStartedRefusal,
 } from "@shared/taskQueue";
-import { type CrewStop, isUnstartedWork } from "@shared/tasks";
+import type { CrewStop } from "@shared/tasks";
 import { TERMINAL_STEP_OP } from "@shared/terminalStep";
 import { inSeatCommands, seatTool } from "../axi/appToolWords";
 import { FIRSTMATE_RECIPIENT } from "../storage/inboxStore";
 import type { TaskRecord } from "../storage/taskRecords";
 import { FIRSTMATE_TASK_CLOSE_WORDS } from "../tasks/firstmateTasks";
+import { startQueueWait } from "../tasks/startQueueWait";
 import { liveGate } from "../tasks/taskHolds";
 import { TaskService } from "../tasks/taskService";
 import { QUEUED_GO_LINE } from "../tasks/taskStarts";
@@ -351,6 +347,9 @@ export class HostOps {
       case "retry-firstmate":
         this.core.hooks().retryConverse();
         return {};
+      case INTERRUPT_FIRSTMATE_OP:
+        if (effect.arg) this.core.hooks().interruptTurn?.(effect.arg);
+        return {};
       case "move-flagship":
         if (effect.arg) this.core.hooks().moveFlagship?.(effect.arg);
         return {};
@@ -625,6 +624,8 @@ export class HostOps {
       }
       case "start-task":
         return this.startOnRequest(taskId, TASK_CARD_VIA, panel);
+      case "start-anyway":
+        return this.startAnyway(taskId, panel);
       case "continue-task":
         return this.continueStuckTask(taskId, TASK_CARD_VIA, panel);
       case "stop-task":
@@ -894,7 +895,7 @@ export class HostOps {
     basis?: BacklogStart,
   ): string {
     // The crash hold keeps the lane's rows back, so the left line waits too.
-    const crashHeld = this.core.options.inbox.stuck(record.id)?.crashes !== undefined;
+    const crashHeld = this.core.options.inbox.holds.stuck(record.id)?.crashes !== undefined;
     const left = this.core.options.tasks.starts.leaveBacklog(record.id, {
       actor,
       ...(from ? { via: from } : {}),
@@ -1339,13 +1340,43 @@ export class HostOps {
       this.core.options.broadcastEvent({ type: "firstmate_note", text: already, taskId });
       return already;
     }
-    this.starting.add(taskId);
-    void this.core.starts
-      .startQueuedNow(taskId, {
+    this.runStart(taskId, () =>
+      this.core.starts.startQueuedNow(taskId, {
         audience: "captain",
         ...(from ? { from } : {}),
         ...(panel ? { panel } : {}),
-      })
+      }),
+    );
+    return undefined;
+  }
+
+  /**
+   * The captain's Start now on a task that waits for a computer with room
+   * (docs/task-board.md, "Start now on a task that waits for room"). The
+   * wait is read again here: a press on a wait that has since changed
+   * starts nothing, since what it asked no longer holds.
+   */
+  private startAnyway(taskId: string, panel?: string): string | undefined {
+    const { tasks } = this.core.options;
+    const record = tasks.get(taskId);
+    if (!record) return queueMissingRefusal(taskId);
+    const refused = this.startRefusal(record, "captain");
+    if (refused) return refused;
+    if (this.starting.has(taskId) || !startQueueWait(tasks, record)?.startNow)
+      return m.taskMoveNoRoomWait();
+    this.runStart(taskId, () =>
+      this.core.starts.startAnyway(record, {
+        from: TASK_CARD_VIA,
+        ...(panel ? { panel } : {}),
+      }),
+    );
+    return undefined;
+  }
+
+  /** Runs an accepted start, marked starting before its first await; one that began no crewmate says why in the feed. */
+  private runStart(taskId: string, start: () => Promise<string>): void {
+    this.starting.add(taskId);
+    void start()
       .finally(() => {
         this.starting.delete(taskId);
       })
@@ -1359,7 +1390,6 @@ export class HostOps {
         this.core.options.broadcastEvent({ type: "firstmate_note", text: result, taskId });
       })
       .catch((caught: unknown) => this.reportCardEffectFailure(taskId, caught));
-    return undefined;
   }
 
   /**
@@ -1375,7 +1405,8 @@ export class HostOps {
     from: "card" | typeof TASK_CARD_VIA,
     panel?: string,
   ): string | undefined {
-    if (this.core.options.inbox.stuck(taskId)?.crashes !== undefined) return m.taskMoveCrashHeld();
+    if (this.core.options.inbox.holds.stuck(taskId)?.crashes !== undefined)
+      return m.taskMoveCrashHeld();
     void this.core.steer
       .steerCrewmate(
         taskId,

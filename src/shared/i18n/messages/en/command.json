@@ -123,6 +123,8 @@
   "commandFirstMatesOpen": "Switch first mate",
   "commandFirstMatesOpenWords": "first mate, computer, switch, other",
   "commandFirstMatesShow": "Show your first mate on {name}",
+  "commandFirstmateInterrupt": "Interrupt your first mate",
+  "commandFirstmateInterruptWords": "interrupt, stop, cancel, end, stuck, unstuck, hung, first mate",
   "commandFirstmateReply": "Open the conversation",
   "commandFirstmateReplyWords": "conversation, chat, history, reply, message, cards",
   "commandFocusCardActions": "Go to the card's buttons",

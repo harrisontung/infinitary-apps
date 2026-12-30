@@ -98,8 +98,8 @@ O cartão diz exatamente o que o receberia:
 
 - **Segredo**: cada segredo, e o nome com que o programa o recebe.
 - **Executa**: o comando exato.
-- **Roda em**: o contêiner próprio da tarefa, quando os comandos dela [rodam em um](/pt-br/projects/#working-copies).
-  O programa inicia ali, e o segredo não fica protegido dos outros programas desse contêiner enquanto ele roda.
+- **Roda em**: o contêiner ou a máquina virtual da própria tarefa, quando os comandos dela [rodam ali](/pt-br/projects/#working-copies).
+  O programa inicia ali, e o segredo não fica protegido dos outros programas que estão ali enquanto ele roda.
 - **Motivo do tripulante**: o motivo do tripulante, com as próprias palavras.
 
 **Tudo o que foi verificado** lista o que o Infinitary verificou sobre o programa, e o que não conseguiu verificar.
@@ -276,6 +276,7 @@ Em um computador Linux com o pacote .deb, .rpm ou Arch que não tem desktop na p
 Em um PC com Windows assim, o aviso indica definir uma senha nas Configurações do Windows, em Contas → Opções de entrada, onde você também pode configurar o Windows Hello.
 Depois de cada início do Infinitary, ele aparece quando você clica em OK em Segurança do Windows sem digitar uma senha.
 **Adicionar segredo** e **Trazer de outra ferramenta** ficam desativados, assim como **Aprova usos de segredos** em Ajustes → **Dispositivos** nesse computador, **Remover** em **Decisões salvas** e **Parar aprovações**.
+**Salvar backup criptografado** e **Restaurar do backup** também ficam desativados, porque os dois precisam que esse computador confirme que é você.
 Um uso coberto por uma decisão salva, ou cujos segredos estão todos em Sempre permitida, continua rodando.
 Se um celular, Mac ou PC com Windows já aprova usos de segredos, a seção diz o nome dele, assim como cada uso em espera: permita cada uso a partir dele, uma vez ou para a tarefa dele, e **Adicionar segredo** e **Trazer de outra ferramenta** continuam ativados.
 Em um Mac ou PC com Windows configurado para aprovar, você também pode escolher **Sempre permitir** ou **Permitir por 10 minutos** quando o cartão oferecer essas opções, ou ativar ou desativar **Sempre permitida** para uma chave.

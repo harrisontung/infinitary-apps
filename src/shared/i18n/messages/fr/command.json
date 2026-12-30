@@ -123,6 +123,8 @@
   "commandFirstMatesOpen": "Changer de second",
   "commandFirstMatesOpenWords": "second, ordinateur, changer, autre",
   "commandFirstMatesShow": "Afficher votre second sur {name}",
+  "commandFirstmateInterrupt": "Interrompre votre second",
+  "commandFirstmateInterruptWords": "interrompre, arrêter, annuler, terminer, bloqué, débloquer, figé, second",
   "commandFirstmateReply": "Ouvrir la conversation",
   "commandFirstmateReplyWords": "conversation, discussion, historique, réponse, message, cartes",
   "commandFocusCardActions": "Aller aux boutons de la carte",

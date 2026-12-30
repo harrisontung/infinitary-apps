@@ -70,6 +70,10 @@ Andere Worte bei einer Aufgabe sagen, was sie aufhält:
 - „Wartet, solange eine andere Aufgabe arbeitet“: Dieser Mac hat wenig Arbeitsspeicher und startet immer nur eine Aufgabe, daher startet diese von selbst, sobald die Aufgabe, die dort arbeitet, pausiert oder fertig ist.
 - „Wartet auf“ und etwas außerhalb der App, etwa das Release eines anderen Projekts: Ein Teil eines genehmigten Plans startet, sobald das eintrifft.
 
+Eine eingereihte Aufgabe, die nur wartet, weil kein Computer genug Arbeitsspeicher oder Prozessoren frei hat, bietet in ihrem Menü und in ihrem Protokoll **Jetzt starten** an.
+Die App fragt einmal nach, nennt den Computer und was ihm fehlt, und startet die Aufgabe dann trotzdem dort.
+Du kannst auch deinem ersten Offizier sagen, dass er sie trotzdem starten soll.
+
 ## Die Überprüfungen eines Pull Requests sind fehlgeschlagen {#the-checks-failed-on-a-pull-request}
 
 Wenn die Überprüfungen fehlschlagen, behebt das Crewmitglied, das den Pull Request erstellt hat, die Fehler und bringt eine neue Version.

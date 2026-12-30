@@ -5,6 +5,8 @@
     "plural": "count",
     "other": "{project} 中的 {count} 個任務現在改為在本機建置，不建立 pull request。"
   },
+  "projectsFirstCommitNotSigned": "已新增 {name}，但你的 git 會簽署提交，卻無法簽署專案的第一個提交，因此應用程式以 Infinitary 的名義寫入了未簽署的提交。請在下一次提交前解鎖或修復你的簽署金鑰。",
+  "projectsFirstCommitSigningUnanswered": "已新增 {name}，但你的 git 會簽署提交，而你的簽署程式沒有在 {seconds} 秒內回應，因此應用程式以 Infinitary 的名義寫入了未簽署的專案第一個提交。請在下一次提交前解鎖它。",
   "projectsFolderCopyStranded": "{copy} 的工作副本屬於一個已不在 {folder} 的專案資料夾，因此保持原樣。如果資料夾已移動，請在「設定 → 專案」輸入它的新位置。",
   "projectsFolderFollowed": {
     "plural": "count",

@@ -115,6 +115,7 @@ import com.getinfinitary.kit.PhoneTurnLine
 import com.getinfinitary.kit.PhoneTurnReadOut
 import com.getinfinitary.kit.PhoneTurnWords
 import com.getinfinitary.kit.TurnMark
+import com.getinfinitary.kit.waitsAsk
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
@@ -171,6 +172,7 @@ fun MessageBox(
     val scope = rememberCoroutineScope()
     val lastTurn by session.lastTurn.collectAsState()
     val busy by session.firstmateBusy.collectAsState()
+    val mateTurn by session.firstmateTurn.collectAsState()
     val sets by session.homeTakesPictureSets.collectAsState()
     val changesOff by session.changesOff.collectAsState()
     val canMessage by session.canMessage.collectAsState()
@@ -241,6 +243,8 @@ fun MessageBox(
 
 
     val canChange = changesOff == null
+    // The turn the box offers to interrupt; a phone that may change nothing offers none.
+    val interruptible = mateTurn?.takeIf { it.offered && canChange }
     // The revert icon and Edit stand beside the newest message the computer named, not one still sending, for the minute
     // it may be taken back. The clock is read on every draw, as on the iPhone, since the strip can be hidden while the
     // minute ends; the tick only draws again when it does.
@@ -368,6 +372,7 @@ fun MessageBox(
         if (!onItsSide) {
             LastRounds(
                 strip, session.call, turnsLeaving, sending != null, busy, cardUp || onTop, openConversation, revertible,
+                stopping = mateTurn?.stopping == true, tryAgain = { ask -> TryAgain(session, ask, PhoneFonts.subheadline, Modifier.heightIn(min = 24.dp).wrapContentHeight()) },
                 revert = { ask -> session.launch { takeBack(ask) } }, edit = ::edit, report = { reportingReply = true },
             )
         }
@@ -422,14 +427,15 @@ fun MessageBox(
                         .padding(start = PhoneTheme.space2, end = if (restsEmpty) 0.dp else PhoneTheme.space2),
                     contentAlignment = if (onTop) Alignment.TopStart else Alignment.CenterStart,
                 ) {
-                    if (text.isEmpty()) Text(
-                        when {
+                    if (text.isEmpty()) {
+                        val hint = when {
                             onCall.on -> PhoneMessages.`phoneCallPlaceholder`()
                             besideRest -> PhoneMessages.`phoneComposerAskPlaceholder`()
                             else -> PhoneMessages.`phoneComposerPlaceholder`()
-                        },
-                        style = PhoneFonts.body, color = palette.muted, maxLines = 1,
-                        overflow = TextOverflow.Ellipsis)
+                        }
+                        // Interrupt takes the field's end, so beside it shorter words stand where those would not fit whole.
+                        FittingHint(if (interruptible == null) listOf(hint) else listOf(hint, PhoneMessages.`shellPromptMessageShortest`()))
+                    }
                     BasicTextField(
                         state = field,
                         textStyle = PhoneFonts.body.copy(color = palette.text).ownDirectionFromLeading(), cursorBrush = SolidColor(palette.accent),
@@ -441,14 +447,15 @@ fun MessageBox(
                             .fillMaxWidth().focusRequester(input).testTag("message-input").tabLeavesField().stylusField(LocalStylus.current)
                             .onFocusChanged { focused = it.isFocused }
                             .onPreviewKeyEvent { event ->
-                                if (event.type == KeyEventType.KeyDown && PhoneKeyCommand.Send.matches(event)) {
-                                    send(); true
-                                } else false
+                                if (event.type != KeyEventType.KeyDown) false
+                                else if (PhoneKeyCommand.Send.matches(event)) { send(); true }
+                                else interruptFromField(event, session, field)
                             },
                     )
                 }
                 // Send's circle is drawn 48 dp wide, Material's minimum touch size, 4 dp past each side of its 40 dp box, so 12 dp
                 // of room beside this circle leaves 8 dp between the two circles.
+                interruptible?.let { InterruptButton(session, it.stopping, after = if (hides) 4.dp else PhoneTheme.space3, modifier = middle) }
                 if (hides) Box(middle) { HideKeyboardButton(circle = 40.dp, width = 40.dp + PhoneTheme.space3 * 2, height = 40.dp) }
                 if (callInSendsPlace) Box(middle) { PhoneCallButton(call) } else if (!restsEmpty) IconButton(
                     onClick = ::send, enabled = canSend,
@@ -470,6 +477,8 @@ fun MessageBox(
         line?.let { Text(it, style = PhoneFonts.caption, color = if (problem != null) palette.warning else palette.secondary, modifier = Modifier.testTag("message-line")) }
         // The computer's own update, while the versions differ or it moves on (docs/android.md, "Updating the computer").
         if (!session.isSample && !short) HomeUpdateControls(session)
+        // Last, so a notice already standing here keeps its place above it.
+        if (!short) QuietNotice(session, canChange)
     }
     if (reportingReply) ReportSheet(session, PhoneOutputReport.Target.Reply) { reportingReply = false }
 }
@@ -505,6 +514,8 @@ private fun LastRounds(
     cardUp: Boolean,
     open: () -> Unit,
     revertible: String?,
+    stopping: Boolean,
+    tryAgain: @Composable (String) -> Unit,
     revert: (String) -> Unit,
     edit: (PhoneConversationRound, String) -> Unit,
     report: () -> Unit,
@@ -542,7 +553,8 @@ private fun LastRounds(
                     leaving = turnsLeaving && shown.isTurn && round == null,
                     open = if (hidden) null else open, moves = moves,
                     report = report.takeIf { !hidden && !(isNewest && sending) && PhoneOutputReport.reportable(round?.reply) },
-                    newest = isNewest,
+                    newest = isNewest, stopping = stopping,
+                    tryAgain = shown.waitsAsk?.takeIf { line is MateLine.Reply && !hidden }?.let { id -> { tryAgain(id) } },
                 )
                 if (isNewest && shown.live?.captions == false) {
                     readOut.ReadsOut("${shown.id} you", shown.words?.takeIf { !it.arriving }?.text)
@@ -602,6 +614,9 @@ private fun Round(
     moves: TakeBackMoves? = null,
     report: (() -> Unit)? = null,
     newest: Boolean = false,
+    stopping: Boolean = false,
+    /** Try again, beside a reply that says Interrupted. */
+    tryAgain: (@Composable () -> Unit)? = null,
 ) {
     val palette = LocalPalette.current
     var menu by remember { mutableStateOf(false) }
@@ -668,7 +683,7 @@ private fun Round(
                         is MateLine.Reply -> line.reply.shown
                         is MateLine.Words -> line.text
                         MateLine.Sending -> PhoneMessages.`phoneCommonSendingEllipsis`()
-                        MateLine.Working -> PhoneMessages.`phoneComposerWorking`()
+                        MateLine.Working -> if (stopping) PhoneMessages.`shellInterrupting`() else PhoneMessages.`phoneComposerWorking`()
                     }
                     val ink = when {
                         reply?.problem == true -> palette.danger
@@ -682,6 +697,10 @@ private fun Round(
                         modifier = Modifier.then(reports).testTag(if (line == MateLine.Sending) "last-turn-sending" else "$tag-reply"),
                     )
                     report?.let { ReplyMenu(replyMenu, { replyMenu = false }, it, tag) }
+                }
+                if (tryAgain != null) {
+                    Spacer(Modifier.size(PhoneTheme.space2))
+                    tryAgain()
                 }
             }
         } else if (card == null) {

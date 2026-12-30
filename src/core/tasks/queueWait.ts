@@ -320,7 +320,8 @@ export function queueWaitOf(
   if (placement) {
     const at = placement.since === undefined ? undefined : Math.max(since, placement.since);
     const wait = placement.said && wordSaid(placement.said);
-    if (!placement.said || !wait) return dated(placement.words, at);
+    const startNow = placement.start_now ? { startNow: placement.start_now } : {};
+    if (!placement.said || !wait) return { ...dated(placement.words, at), ...startNow };
     // A wait saved with its fact is worded whole in each display's language:
     // the phone words `said` and `since` itself (`PhoneTask.QueueWait`).
     return {
@@ -330,6 +331,7 @@ export function queueWaitOf(
           : m.taskQueueWaitSince({ wait, since: sinceWords(at) }),
       said: placement.said,
       ...(at === undefined ? {} : { since: at }),
+      ...startNow,
     };
   }
   return dated(saidPart("taskQueueWaitComputer"), since);

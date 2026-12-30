@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { hostEnv } from "../src/core/hostEnv";
 import { loadYamlFile, root, workflowString, workflowValue } from "./helpers/releaseWorkflows";
 import { scratchDir } from "./helpers/scratchDirs";
+import { provideSetsid, stepCommand } from "./helpers/stepShell";
 import { runWindowsTests } from "./helpers/windowsTestsStep";
 
 /**
@@ -132,6 +133,7 @@ function laneEnds(lane: Lane, call: Record<string, unknown>, runs: string, finis
   );
   // scripts/on-screen.sh asks xvfb-run for a screen, parks the pointer and runs the command after them.
   writeFileSync(join(bin, "xvfb-run"), '#!/bin/sh\nshift 8\nexec "$@"\n', { mode: 0o755 });
+  provideSetsid(bin);
 
   const steps: Record<string, { outcome: string; outputs: Record<string, string> }> = {};
   let failed = false;
@@ -158,9 +160,10 @@ function laneEnds(lane: Lane, call: Record<string, unknown>, runs: string, finis
         workflowString(value, { inputs, steps, runner: { temp } }),
       ]),
     );
-    // GitHub sets pipefail only for a step that names bash as its shell.
-    const flags = step.shell === "bash" ? ["--noprofile", "--norc", "-eo", "pipefail"] : ["-e"];
-    const result = spawnSync("bash", [...flags, "-c", step.run!], {
+    const script = join(temp, "step.sh");
+    writeFileSync(script, step.run!);
+    const [program = "", ...words] = stepCommand(step.shell, script);
+    const result = spawnSync(program, words, {
       cwd: root,
       env: {
         ...hostEnv(),

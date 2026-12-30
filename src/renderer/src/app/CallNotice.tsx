@@ -27,6 +27,7 @@ const LINES: Record<CallProblem, Line> = {
     press: callFirstMate,
   },
   unavailable: { words: m.shellCallUnavailable, ...OPEN_SETTINGS },
+  limited: { words: m.shellCallLimited, ...OPEN_SETTINGS },
   busy: { words: m.shellCallBusy, button: m.shellCallTryAgain, press: callFirstMate },
   "no-model": { words: m.cardOverlayCallNoModel, ...OPEN_SETTINGS },
   "mic-first": { words: m.cardOverlayCallMicFirst, button: null, press: () => {} },

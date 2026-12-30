@@ -52,6 +52,8 @@ export type PhonePushesOptions = {
    * registration, so the refused card goes once more.
    */
   refused?: (deviceId: string) => Promise<boolean>;
+  /** Whether a card still waits to be read, asked before the refused card goes once more; absent, it always goes. */
+  unread?: (cardId: string) => boolean;
   /** Where to post: Infinitary's relay, or a development run's stand-in. */
   relay: string;
   /**
@@ -276,10 +278,11 @@ export class PhonePushes {
     if (sent && registration.withdrawals) this.pushedTo(target, card.cardId, card.push ?? "");
   }
 
-  /** The card the relay refused goes once more, to the registration a letter renewed. */
+  /** The card the relay refused goes once more, to the registration a letter renewed, unless it was read meanwhile. */
   private pushAgain(deviceId: string, card: PhonePushCard): void {
     const target = this.options.targets().find((entry) => entry.deviceId === deviceId);
     if (!target || this.now() < this.relayWaitsUntil) return;
+    if (this.options.unread?.(card.cardId) === false) return;
     this.track(this.pushCard(target, card, false));
   }
 
@@ -554,7 +557,12 @@ export function cardNotifiers(options: {
    * The paired browsers (docs/browser-door.md, "Notifications"), sent the
    * same moments as the phones, held by the same rule; absent, none.
    */
-  browsers?: Pick<BrowserPushes, "any" | "send" | "observe">;
+  browsers?: Pick<BrowserPushes, "any" | "send">;
+  /**
+   * The stack the views draw, as it stands now (`EndedCards.stack`). Whether a card still waits to be
+   * read is asked of it each time a notice goes, never of the last broadcast, which follows a read by up to 60 ms.
+   */
+  stack: () => readonly Card[];
   /** What the record knows about a card, for both notifiers' words. */
   facts?: CardNotifierOptions["facts"];
   /**
@@ -574,6 +582,7 @@ export function cardNotifiers(options: {
   observe: (cards: Card[]) => void;
   /** Starts reading each phone's box: once now, then from the hourly pass. */
   start: () => void;
+  /** The first mate ends: no box is read and no card goes after it. */
   stop: () => void;
 } {
   const { notifications, switchedOn, phones, facts, browsers } = options;
@@ -614,11 +623,17 @@ export function cardNotifiers(options: {
         }
       }
     : undefined;
+  // The stack is read from the record, which closes once the first mate ends, while a later try or a
+  // window's last word can still come: it reads as empty then, so no card goes.
+  let stopped = false;
+  const stack = () => (stopped ? [] : options.stack());
+  const unread = (cardId: string) => !withdrawable(stack().find((card) => card.id === cardId));
   const pushes = new PhonePushes({
     ...relayAccess,
     targets: () => phones.pushTargets(),
     forget: (deviceId, grant) => phones.forgetPush(deviceId, grant),
     refused: (deviceId) => letters.readNow(deviceId),
+    unread,
     relay: options.relay,
     ...(glance ? { glance } : {}),
     onProblem,
@@ -637,8 +652,9 @@ export function cardNotifiers(options: {
     send: (notice) => {
       const said = named(notice);
       pushes.send(said);
-      browsers?.send(said);
+      browsers?.send(said, () => unread(said.cardId));
     },
+    stack,
     words: (card, kind) => noticeFor(card, kind, facts),
     done: withdrawable,
   });
@@ -657,7 +673,6 @@ export function cardNotifiers(options: {
       latest = cards;
       mac.observe(cards);
       phone.observe(cards);
-      browsers?.observe(cards);
       hold.observe(cards);
       // Withdrawals go whether or not someone is at a computer: that is
       // where the captain sees the cards whose notifications the phone removes.
@@ -670,6 +685,7 @@ export function cardNotifiers(options: {
       readLetters();
     },
     stop: () => {
+      stopped = true;
       stopReading?.();
       stopReading = undefined;
     },

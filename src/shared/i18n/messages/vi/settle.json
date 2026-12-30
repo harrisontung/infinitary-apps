@@ -57,6 +57,7 @@
   "settleCannotMerge": "Không thể gộp: {problem}",
   "settleCare": "Độ kỹ lưỡng {care}",
   "settleCareAuthorRecordRest": "Lấy từ bản ghi Infinitary của @{handle}; đội của bạn không đặt mức cẩn thận này.",
+  "settleChangeClosesOnMerge": "việc hợp nhất sẽ đóng nó",
   "settleChangeDraft": "nháp · nhấn sẽ đánh dấu sẵn sàng",
   "settleChangeDraftAgain": "pull request lại đang ở trạng thái nháp",
   "settleChangeDraftUnanswered": "yêu cầu đánh dấu sẵn sàng không nhận được phản hồi và pull request vẫn đang ở trạng thái nháp",

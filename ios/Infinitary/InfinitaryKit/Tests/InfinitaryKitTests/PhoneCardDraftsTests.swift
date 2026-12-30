@@ -11,6 +11,8 @@ import Testing
     /// which runs only when the test says the pause is over.
     @MainActor final class Home {
         var reach = true
+        /// What happens on the phone while a request is on its way.
+        var onTheWay: () -> Void = {}
         var sent: [(card: String, change: PhoneJSON)] = []
         var answer: (String, PhoneJSON) -> PhoneJSON = { card, change in
             .object(["draft": PhoneCardDraftsTests.draft(card, revision: 1, words: change["words"].text ?? "").json])
@@ -19,6 +21,7 @@ import Testing
         lazy var drafts = PhoneCardDrafts(
             send: { [unowned self] card, change in
                 self.sent.append((card, change))
+                self.onTheWay()
                 guard self.reach else { throw PhoneError.unavailable }
                 return self.answer(card, change)
             },
@@ -133,19 +136,77 @@ import Testing
         }
     }
 
+    /// How a card's playable preview takes a setting from another screen: as it is, rounded to tens, or not at all.
+    enum PreviewKind: String, CaseIterable {
+        case applies, rounds, keeps
+        func drawn(_ value: Int) -> Int { self == .rounds ? Int((Double(value) / 10).rounded()) * 10 : value }
+    }
+
+    /// A card page holding a playable preview, as the bridge keeps it (src/shared/plugins/frameScript.ts and
+    /// frameFormScript.ts) under the phone's own rule for `fill` (InfinitaryApp/CardWebView.swift): it starts with the
+    /// draft the phone held as it was made and each change since, shows its own opening value first, and says which
+    /// values it set itself.
+    @MainActor final class Preview {
+        static let opening = 16
+        private(set) var value = Preview.opening
+        private var byPage = true
+        private var open = false
+        private var waiting: [Int]
+        private var posted: PhoneJSON?
+        private let kind: PreviewKind
+        private let drafts: PhoneCardDrafts
+
+        init(_ drafts: PhoneCardDrafts, _ kind: PreviewKind) {
+            self.drafts = drafts; self.kind = kind
+            waiting = [PhoneCardDraftsTests.lookOf(drafts.fill("card-1").list)].compactMap { $0 }
+        }
+
+        func fill(_ answers: PhoneJSON) -> Bool {
+            guard let given = PhoneCardDraftsTests.lookOf(answers.list) else { return open }
+            guard open else { waiting.append(given); return false }
+            take(given)
+            Task { @MainActor in self.post() }
+            return true
+        }
+
+        private func take(_ given: Int) {
+            guard kind != .keeps, kind.drawn(given) != value else { return }
+            value = kind.drawn(given); byPage = true
+        }
+
+        func start() {
+            open = true
+            for given in waiting { take(given) }
+            post()
+        }
+
+        func move(to moved: Int) { value = moved; byPage = false; post() }
+
+        private func post() {
+            let reading: PhoneJSON = .array([PhoneCardDraftsTests.look(value), .bool(byPage)])
+            guard reading != posted else { return }
+            posted = reading
+            drafts.read("card-1", answers: .array([PhoneCardDraftsTests.look(value)]), pageSet: byPage ? ["look"] : [])
+        }
+    }
+
     /// Whether a write reached what the cards view reads.
     final class Rewritten: @unchecked Sendable {
         private(set) var happened = false
         func set() { happened = true }
     }
 
-    static func draft(_ card: String, revision: Int, answers: [PhoneJSON] = [], words: String = "", notes: [PhoneJSON] = [])
-        -> PhoneCardDraft {
-        PhoneCardDraft(cardID: card, lifecycle: "open-1", revision: revision, answers: answers, words: words, notes: notes)
+    static func draft(_ card: String, revision: Int, answers: [PhoneJSON] = [], words: String = "", notes: [PhoneJSON] = [],
+                      unsentPicks: Int? = nil) -> PhoneCardDraft {
+        PhoneCardDraft(cardID: card, lifecycle: "open-1", revision: revision, answers: answers, words: words, notes: notes,
+                       unsentPicks: unsentPicks)
     }
-    static func card(_ id: String, opening: String = "open-1") -> PhoneCard {
-        PhoneCard(trusted: .object(["id": .string(id), "lifecycleId": .string(opening), "title": .string("Pick one"),
-                                    "author": .string("firstmate"), "body": .string("<p>Pick one</p>"), "actions": .array([])]))
+    static func card(_ id: String, opening: String = "open-1", ended: Bool = false) -> PhoneCard {
+        let ending: PhoneJSON = ended ? .object(["by": .string("firstmate"), "at": .number(2000),
+                                                 "line": .string("Your first mate ended this card. Nothing on it waits on you.")]) : .null
+        return PhoneCard(trusted: .object(["id": .string(id), "lifecycleId": .string(opening), "title": .string("Pick one"),
+                                           "author": .string("firstmate"), "body": .string("<p>Pick one</p>"), "actions": .array([]),
+                                           "ended": ending]))
     }
     /// A pick as a card body reads it (`cardAnswerSchema` in src/shared/cardAnswers.ts).
     static func answer(_ name: String, _ value: String) -> PhoneJSON {
@@ -158,6 +219,15 @@ import Testing
     /// The words in the body's own text field for a note to the crew, as the body reads them.
     static func crewNote(_ words: String) -> PhoneJSON {
         .object(["name": .string("crew_note"), "values": .array([.string(words)]), "changed": .bool(true)])
+    }
+
+    /// A preview's setting as its body stages it, and the one among a reading's answers.
+    static func look(_ value: Int) -> PhoneJSON {
+        .object(["name": .string("look"), "values": .array([.string(String(value))]), "labels": .array([.string("\(value)°")]),
+                 "changed": .bool(true), "json": .bool(true)])
+    }
+    static func lookOf(_ answers: [PhoneJSON]) -> Int? {
+        answers.first { $0["name"].text == "look" }?["values"].list.first?.text.flatMap { Int($0) }
     }
 
     /// A note on the body's first paragraph as the phone queues one (`cardNoteSchema` in src/shared/cards.ts).
@@ -471,6 +541,119 @@ import Testing
         #expect(cases == 42)
     }
 
+    /// Formal verification, bounded check (INF-21585's goal: a card page "that opens with an older draft, or before its
+    /// draft is read, never sends its opening staged value over newer answers from another window or phone"): the phone
+    /// sends a preview's setting only when the captain moved it here, and the page shows the newest setting it can apply.
+    /// Every order of the drafts being read, a page opening, another screen's change, the captain's own move and a page
+    /// made anew in its place, with or without a pause past the quiet window before each step after the move, runs on the
+    /// real `PhoneCardDrafts` and `PhoneDraftSync`, for a preview that applies a setting, one that rounds it and one that
+    /// cannot apply it; the page follows the bridge's rules.
+    @Test func aPreviewsSettingGoesOnlyWhenTheCaptainMovedItInEveryOrder() async {
+        let older = 72, newer = 37, moved = 50
+        enum Step: String { case read, open, change, move, again }
+        struct Outcome: Equatable { var sent: [Int]; var shown: Int; var home: Int? }
+        var orders: [[Step]] = []
+        func extend(_ order: [Step], _ left: [Step]) {
+            if order.contains(.read), order.contains(.open) { orders.append(order) }
+            // The captain moves, and a page takes another's place, only once one has opened.
+            for step in left where !((step == .move || step == .again) && !order.contains(.open)) {
+                extend(order + [step], left.filter { $0 != step })
+            }
+        }
+        extend([], [.read, .open, .change, .move, .again])
+        /// What the rule says, worked out from the order alone.
+        func expected(_ kind: PreviewKind, _ order: [Step], _ paused: [Bool]) -> Outcome {
+            var want = Outcome(sent: [], shown: Preview.opening, home: older)
+            var held = older, read = false, open = false, unsent = false
+            func goes() {
+                guard unsent, read else { return }
+                want.sent.append(moved); held = moved; unsent = false
+            }
+            for (at, step) in order.enumerated() {
+                if paused[at] { goes() }
+                switch step {
+                case .read: read = true; goes()
+                case .open: open = true
+                case .change: held = newer
+                case .move: want.shown = moved; unsent = true
+                // A new page that cannot apply a setting puts its own where the move was, so no move is left to send.
+                case .again:
+                    if kind == .keeps { want.shown = Preview.opening; unsent = false } else { want.shown = kind.drawn(want.shown) }
+                }
+                // A page holding the captain's own unsent move, or one that cannot apply a setting, keeps what it shows.
+                if step != .move, open, read, !unsent, kind != .keeps { want.shown = kind.drawn(held) }
+            }
+            goes()
+            want.home = held
+            return want
+        }
+        var failures: [String] = []
+        var cases = 0
+        for kind in PreviewKind.allCases {
+            for order in orders {
+                let after = order.firstIndex(of: .move).map { order.count - $0 - 1 } ?? 0
+                for mask in 0..<(1 << after) {
+                    cases += 1
+                    let paused = order.indices.map { $0 >= order.count - after && mask & (1 << ($0 - order.count + after)) != 0 }
+                    let kept = Kept(Self.draft("card-1", revision: 1, answers: [Self.look(older)]))
+                    let home = Home()
+                    home.answer = { _, change in kept.change(change) }
+                    home.drafts.cards([Self.card("card-1")])
+                    var page = Preview(home.drafts, kind)
+                    var detach = home.drafts.attach("card-1", fill: page.fill)
+                    for (at, step) in order.enumerated() {
+                        if paused[at] { await home.quiet() }
+                        switch step {
+                        case .read: home.drafts.welcome([kept.draft])
+                        case .open: page.start()
+                        case .change: home.drafts.heard(kept.elsewhere([Self.look(newer)]))
+                        case .move: page.move(to: moved)
+                        case .again:
+                            detach()
+                            page = Preview(home.drafts, kind)
+                            detach = home.drafts.attach("card-1", fill: page.fill)
+                            page.start()
+                        }
+                        await home.settle()
+                    }
+                    await home.quiet()
+                    let got = Outcome(sent: home.sent.compactMap { Self.lookOf($0.change["answers"].list) }, shown: page.value,
+                                      home: Self.lookOf(kept.draft.answers))
+                    let want = expected(kind, order, paused)
+                    if got != want {
+                        let steps = order.indices.map { (paused[$0] ? "pause " : "") + order[$0].rawValue }
+                        failures.append("\(kind.rawValue): \(steps.joined(separator: ", ")): \(got), not \(want)")
+                    }
+                    detach()
+                }
+            }
+        }
+        #expect(failures == [])
+        // 86 orders, each with a pause or none before every step after the move (190 cases), for the three previews.
+        #expect(cases == 570)
+    }
+
+    /// INF-21585: a preview's setting that did not arrive goes again only while the card still shows it, since a page made
+    /// since may have put its own value in its place, which would go over another screen's newer one.
+    @Test func aSettingThatDidNotArriveGoesAgainOnlyWhileTheCardShowsIt() async {
+        for reborn in [false, true] {
+            let home = await joined()
+            home.onTheWay = { [unowned home] in
+                if reborn { home.drafts.read("card-1", answers: .array([Self.look(16)]), pageSet: ["look"]) }
+                home.reach = false
+            }
+            home.drafts.read("card-1", answers: .array([Self.look(45)]))
+            await home.quiet()
+            #expect(home.sent.compactMap { Self.lookOf($0.change["answers"].list) } == [45])
+            home.onTheWay = {}
+            home.reach = true
+            home.sent = []
+            home.drafts.welcome([])
+            await home.quiet()
+            #expect(home.sent.compactMap { Self.lookOf($0.change["answers"].list) } == (reborn ? [] : [45]))
+        }
+    }
+
     @Test func aNoteQueuedOnThePhoneGoesAndAnotherScreensNoteShowsHere() async {
         let home = await joined()
         let mine = Self.note("Ask the harbour office first")
@@ -588,6 +771,80 @@ import Testing
         #expect(home.drafts.words["card-1"] == nil)
     }
 
+    /// Intent (docs/card-authoring.md, "What you left on a card that ended"): words typed as the card ends go to its draft,
+    /// and the phone offers Send my answers while a pick, words or a note is not sent, on an ended card only.
+    @Test func anEndedCardKeepsWhatWasTypedAsItEndedAndOffersToSendIt() async {
+        let home = await joined()
+        home.answer = { _, change in
+            .object(["draft": Self.draft("card-1", revision: 2, answers: [Self.south], words: change["words"].text ?? "", unsentPicks: 1).json])
+        }
+        home.drafts.heard(Self.draft("card-1", revision: 1, answers: [Self.south]))
+        #expect(!home.drafts.sendsAnswers("card-1"))
+        home.drafts.type("card-1", words: "After the morning tide")
+        home.drafts.cards([Self.card("card-1", ended: true)])
+        home.drafts.welcome([Self.draft("card-1", revision: 1, answers: [Self.south], unsentPicks: 1)])
+        #expect(home.drafts.words["card-1"] == "After the morning tide")
+        await home.pause()
+        #expect(home.sent.last?.change["words"].text == "After the morning tide")
+        #expect(home.drafts.unsentPicks["card-1"] == 1)
+        #expect(home.drafts.sendsAnswers("card-1"))
+        // The reply took the words, and then the computer counts its picks as sent.
+        home.drafts.type("card-1", words: "")
+        #expect(home.drafts.sendsAnswers("card-1"))
+        home.drafts.heard(Self.draft("card-1", revision: 3, answers: [Self.south], unsentPicks: 0))
+        #expect(!home.drafts.sendsAnswers("card-1"))
+        // Close takes the card from the computer's cards, and all it held here goes with it.
+        home.drafts.cards([])
+        #expect(home.drafts.answers["card-1"] == nil)
+        #expect(home.drafts.unsentPicks["card-1"] == nil)
+    }
+
+    /// Intent (the same section): a computer that keeps no ended card's draft leaves the phone's own picks and words as they
+    /// are, and the phone offers Close alone.
+    @Test func anEndedCardWithNoDraftOnTheComputerKeepsWhatThePhoneHolds() async {
+        let home = await joined()
+        home.drafts.heard(Self.draft("card-1", revision: 1, answers: [Self.south], words: "After the morning tide"))
+        home.drafts.cards([Self.card("card-1", ended: true)])
+        home.drafts.welcome([])
+        await home.pause()
+        #expect(home.drafts.answers["card-1"] == .array([Self.south]))
+        #expect(home.drafts.words["card-1"] == "After the morning tide")
+        #expect(!home.drafts.sendsAnswers("card-1"))
+    }
+
+    /// Intent (the same section): such a computer refuses words typed after the card ended, and the phone keeps them.
+    @Test func wordsTypedAfterACardEndedStayWhenTheComputerKeepsNoDraftForIt() async {
+        let home = await joined()
+        home.answer = { _, _ in .object(["refused": .string("closed")]) }
+        home.drafts.cards([Self.card("card-1", ended: true)])
+        home.drafts.type("card-1", words: "After the morning tide")
+        home.drafts.read("card-1", answers: .array([Self.south]))
+        await home.pause()
+        #expect(home.sent.count == 1)
+        home.drafts.welcome([])
+        await home.pause()
+        #expect(home.drafts.words["card-1"] == "After the morning tide")
+        #expect(home.drafts.answers["card-1"] == .array([Self.south]))
+    }
+
+    /// Intent (the same section, and the captain's pick "Put the card aside with its picks; Close stays below"): an ended
+    /// card's minus puts it aside while anything is unsent. A pick made just before the press goes to the computer first,
+    /// whose count is the phone's only word that it is unsent.
+    @Test func anEndedCardsMinusPutsItAsideWhileAPickJustMadeIsUnsentAndClosesItOnceNothingIs() async {
+        let home = await joined()
+        home.answer = { _, change in
+            .object(["draft": Self.draft("card-1", revision: 2, answers: change["answers"].list, unsentPicks: 1).json])
+        }
+        home.drafts.cards([Self.card("card-1", ended: true)])
+        home.drafts.read("card-1", answers: .array([Self.south]))
+        #expect(home.sent.isEmpty)
+        #expect(await home.drafts.minusPutsAside("card-1"))
+        #expect(home.sent.map { $0.change["answers"] } == [.array([Self.south])])
+        home.drafts.heard(Self.draft("card-1", revision: 3, answers: [Self.south], unsentPicks: 0))
+        #expect(await !home.drafts.minusPutsAside("card-1"))
+        #expect(home.sent.count == 1)
+    }
+
     @Test func aChangeRefusedForItsSizeIsNotSentAgainUnchanged() async {
         let home = await joined()
         home.answer = { _, _ in .object(["refused": .string("too-large")]) }
@@ -627,6 +884,7 @@ private extension PhoneCardDraft {
                                            "answers": .array(answers), "words": .string(words), "notes": .array(notes)]
         if reviewModel != .null { fields["reviewModel"] = reviewModel }
         if let lifecycle { fields["lifecycle"] = .string(lifecycle) }
+        if let unsentPicks { fields["unsentPicks"] = .number(Double(unsentPicks)) }
         return .object(fields)
     }
 }

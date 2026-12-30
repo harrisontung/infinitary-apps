@@ -107,8 +107,11 @@ When its input ends, a driver finishes the requests it has begun and exits, and 
 
 `initialize` comes first on each connection.
 Each optional method a driver answers is named in its capabilities: `environment/stop`, `environment/start`, `environment/pause`, `environment/resume`, `environment/snapshot`, `environment/fork`, `lease/renew`, `file/read`, `file/write`, `port/open`, `network/set` and `template/prepare`.
-This draft has schemas for the five required methods, for `environment/start` and for `lease/renew`.
+This draft has schemas for the five required methods, and for `environment/start`, `environment/pause`, `environment/resume` and `lease/renew`.
 `environment/start` takes an id and its owner, starts a `stopped` environment again with every file it held and a new lease, and returns the environment.
+`environment/pause` takes the same, stops every process of a `ready` environment where it is and keeps its memory, and returns the environment as `paused`.
+`environment/resume` makes it `ready` again, with the same processes, files and variables and a clock that tells the right time.
+Repeating either succeeds, and a command sent to a paused environment fails as the provider's.
 
 An answer to `initialize`:
 
@@ -349,7 +352,9 @@ node kit/run.ts -- node "$PWD/drivers/container/main.ts" --runtime docker
 ```
 
 The driver's command follows `--`.
-The kit needs git here and an image with a shell, git and BusyBox inside, and `--image` names another than its own.
+The kit needs git here, and inside an image with a shell, git and either BusyBox or Perl; `--image` names another than its own.
+For a driver of virtual machines, `--vm-image` names the machine's image and `--os macos` says it is a macOS guest.
+`--beside-vm-image` and `--open-network` are for a computer with room for one such guest, and for a guest that starts slowly without a network; `kit/run.ts` says what each changes.
 It prints a report, `--report PATH` writes it to a file, and it exits with 1 when a check failed.
 
 | Level | What it holds |
@@ -372,10 +377,12 @@ The numbered checks:
 10. Reach one of the orchestrator's services from inside.
 11. Find the environment by owner, then destroy it.
 
-The named checks hold the six rules, the exec face's promises, files over exec, and the start of a stopped environment.
+The named checks hold the six rules, the exec face's promises, files over exec, the start of a stopped environment, and pause then resume.
 An optional capability is checked whenever a driver claims it, and reported as not claimed otherwise.
 
-## The driver in this folder
+## The drivers in this folder
+
+### Containers
 
 [`drivers/container`](drivers/container/main.ts) drives the `docker`, `podman` and Apple `container` command lines.
 It needs Node 24 and no package.
@@ -398,6 +405,26 @@ It keeps one small folder for each id it has seen, under `WORKENV_DRIVER_STATE` 
 That record is how a retired id stays retired, so every process that drives one runtime must share it.
 
 It refuses to pass a variable whose name the runtime's own program reads, such as `PATH`, `HOME` or `DOCKER_HOST`.
+
+### Tart's virtual machines
+
+[`drivers/tart`](drivers/tart/main.ts) drives the `tart` command line on a Mac with Apple silicon, for Linux and macOS guests.
+It needs Node 24 and no package, and an image with Tart's guest agent, as Cirrus Labs' have.
+
+| | Tart 2.42 and later | Before 2.42 |
+| --- | --- | --- |
+| Isolation | `vm` | `vm` |
+| Workspace | `inside` | `inside` |
+| Network | `none`, `open` | `open` |
+| Optional methods | start, pause, resume | start |
+| Refused | a lease, `folders`, `diskMiB`, a list of hosts, every base but `vmImage`, another architecture | the same |
+
+A guest that names no size gets 2 processors and 4096 MiB for Linux, and 4 processors and 8192 MiB for macOS.
+A macOS guest needs at least 4 processors and 4096 MiB.
+Commands run as the image's own user.
+Tart has no labels, so the machine's name holds a digest of its owner, and the driver's folder for the id holds the rest.
+macOS runs at most two macOS guests at a time on one Mac, and a create past that fails as the provider's.
+The driver never changes, stops or deletes a machine or an image it did not make.
 
 ## Security considerations
 

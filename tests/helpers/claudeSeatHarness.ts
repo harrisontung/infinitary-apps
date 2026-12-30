@@ -7,6 +7,7 @@ import { type ResolveClaudeSettings, resolveSettings } from "../../src/core/clau
 import type { ClaudeRateLimit } from "../../src/core/claude/claudeEvents";
 import { locateClaudeTranscriptAsync } from "../../src/core/claude/claudeTranscript";
 import { createClaudeSessionFactory } from "../../src/core/claude/session";
+import { JobManager } from "../../src/core/jobs/jobManager";
 import { TICK_PERIOD_MS } from "../../src/core/orchestrator/ticker";
 import { appPathsFor } from "../../src/core/paths";
 import type { ModelSession, SessionFactory } from "../../src/core/session/session";
@@ -279,8 +280,11 @@ export function claudeSeatBox(api: StubApi, client?: string, policy?: Settings):
   const logs: string[] = [];
   // The boxed client keeps its config (and so its transcripts) in HOME/.claude.
   const configDir = join(home, ".claude");
+  const jobs = new JobManager({ onExit: () => {}, belowUi: false });
+  releases.push(() => jobs.disposeAll());
   const rawSessions = createClaudeSessionFactory({
     configDir,
+    runBash: (input) => jobs.run(input),
     records: (recordDir) => {
       if (recordDir !== claudeDir) throw new Error(`the seat's record is not in ${recordDir}`);
       return store;

@@ -1,3 +1,4 @@
+import { saidPart } from "@shared/i18n/said";
 import { CREWMATE_TOOLS } from "../pi/crewmateTaskTools";
 import type { PlacedHost } from "../placed/crewMachines";
 import { onConversationTurn } from "../session/conversationTurns";
@@ -68,7 +69,7 @@ export class CrewSessionPlacement {
         this.core.restarts.recordRestartOutcome(
           taskId,
           "waiting",
-          "its computer reopened and has not confirmed a new request yet",
+          saidPart("restartWhyComputerReopened"),
         );
         this.core.options.broadcastEvent({
           type: "firstmate_note",

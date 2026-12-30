@@ -43,9 +43,10 @@ const strategy = () => {
   return `${["# Strategy", STRATEGY_LINE, ...sections].join("\n\n")}\n`;
 };
 
-/** draft-check.mjs imports triage-mark.mjs, which imports intake-labels.mjs. */
+/** The seat's scripts and every other module they import: a script whose import is missing there cannot start. */
 const SCRIPT_FILES = [
   ...INTAKE_SCRIPTS.map((name) => `scripts/intake/${name}`),
+  "scripts/intake/discord-mark.mjs",
   "scripts/triage-mark.mjs",
   "scripts/intake-labels.mjs",
 ];
@@ -291,6 +292,7 @@ export async function seedListFiles(folder: string, page: string): Promise<void>
     ...Object.fromEntries(
       [
         ...LIST_SCRIPTS.map((name) => `scripts/intake/${name}`),
+        "scripts/intake/discord-mark.mjs",
         "scripts/intake/outside-issue.mjs",
         "scripts/intake/public-release.mjs",
         "scripts/intake/release-holds.mjs",

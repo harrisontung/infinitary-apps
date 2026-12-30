@@ -123,6 +123,8 @@
   "commandFirstMatesOpen": "Cambiar de primer oficial",
   "commandFirstMatesOpenWords": "primer oficial, ordenador, cambiar, otro",
   "commandFirstMatesShow": "Mostrar tu primer oficial en {name}",
+  "commandFirstmateInterrupt": "Interrumpir a tu primer oficial",
+  "commandFirstmateInterruptWords": "interrumpir, parar, detener, cancelar, terminar, atascado, desatascar, colgado, primer oficial",
   "commandFirstmateReply": "Abrir la conversación",
   "commandFirstmateReplyWords": "conversación, chat, historial, respuesta, mensaje, tarjetas",
   "commandFocusCardActions": "Ir a los botones de la tarjeta",

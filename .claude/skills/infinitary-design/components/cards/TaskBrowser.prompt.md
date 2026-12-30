@@ -238,3 +238,6 @@ The line opens the same width column as a request, with the Crewmate tab's trans
 Command-backslash opens and folds it; Shift-Command-L opens it and focuses the message box.
 The browser keeps showing the page as before, including the notice that the crewmate cannot see it while the captain has control.
 A docked card takes the column instead, and a captain-owned page with no crewmate driving it does not gain a column.
+
+**On a phone.**
+The iPhone, iPad and Android apps show this view as one full screen with the same words, tints and question on return, and no Point at, zoom choice or passkey button (`../devices/PhoneView.prompt.md`, "A task's browser").

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { mergeEffectOf } from "@shared/cardActionEffects";
 import { needsOwnSettings } from "@shared/cardShellClicks";
 import {
   anythingElseOf,
@@ -7,7 +8,6 @@ import {
   type CardAnswer,
   type CardThread,
   cardAnswerer,
-  mergeEffectOf,
   onStage,
   type ShellEffect,
   scriptChooser,
@@ -213,8 +213,13 @@ export class CardActions {
     // captain's command sends words typed elsewhere, a call's voice words it
     // heard, and a view that keeps no drafts sent a field of its own, so the
     // field the draft keeps stays.
-    if (!throughNow() && (!askedFromAView() || askingViewLists(CARD_DRAFTS_CHANGE)))
-      this.core.options.emptyCardField?.(thread.cardId);
+    const field = !throughNow() && (!askedFromAView() || askingViewLists(CARD_DRAFTS_CHANGE));
+    // Before the draft is told: its count reads what the put-off holds.
+    this.core.cards.putOffs.sent(thread.cardId, reply.answers ?? [], field);
+    if (field) this.core.options.emptyCardField?.(thread.cardId);
+    // The answers it sent are sent all the same, so an ended card counts them no more.
+    else if (this.core.cards.ended.has(thread.cardId))
+      this.core.options.endedCardDrafts?.ended(thread.cardId);
     return thread;
   }
 
@@ -890,7 +895,16 @@ export class CardActions {
               reason: "cancelled",
               actor: "captain",
             });
-          else this.core.options.tasks.delivery.deferCaptainAction(card.taskId);
+          // Every other choice closes the offer as a deferral too, but only
+          // Not now puts the step off, so only it writes the timeline's
+          // put-off line; a given state is silent (`deferCaptainAction`).
+          else
+            this.core.options.tasks.delivery.deferCaptainAction(
+              card.taskId,
+              effect?.kind === "host" && effect.op === "defer-required-action"
+                ? undefined
+                : { state: "deferred" },
+            );
         }
       });
     } catch (error) {

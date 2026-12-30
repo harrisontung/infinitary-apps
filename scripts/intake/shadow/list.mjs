@@ -11,7 +11,7 @@ import { parseArgs } from "node:util";
 import { HANDOFF_LABELS, PR_WELCOME } from "../../intake-labels.mjs";
 import { readMethodTemplates } from "../draft-check.mjs";
 import { isBotCrewReply } from "../outside.mjs";
-import { loginsToRead, owedItems } from "../owed-items.mjs";
+import { loginsToRead, markDiscord, owedItems } from "../owed-items.mjs";
 import { GITHUB_HANDS_OVER, onGitHubsList } from "../sending.mjs";
 import { dropAlreadyRead, sinceFrom } from "./cursor.mjs";
 import { DAY_ZONE, dayOf } from "./day.mjs";
@@ -72,15 +72,17 @@ export function capBatches(batches, { ledger, now }) {
  * all jobs deletes a run's artifacts, its ledger among them, but GitHub keeps every attempt's jobs.
  * An outside pull request's run of an edited copy of this workflow is listed too, with any job names
  * it likes, so only this workflow's own runs on main count.
+ * Another workflow with a day's cap names itself, its list job and the jobs that each spend one
+ * (scripts/intake/review/list.ts).
  * Throws when GitHub does not show attempt `attempt` of run `run` among the runs read, as for one
  * made before yesterday: no later list could find what it starts.
  */
-export async function rerunBatches(gh, { now, run, attempt }) {
+export async function rerunBatches(gh, { now, run, attempt, workflow = "intake-shadow.yml", list: listJob = "List owed items", unit = /Read batch \d+$/ }) {
   // From yesterday's date, for a first attempt that waited past midnight; the same all day, so a run
   // that may start batches today stays in every later list's sight.
   const since = new Date(Date.parse(dayOf(now)) - 86_400_000).toISOString().slice(0, 10);
   const runs = await gh.readAll(
-    `/{repo}/actions/workflows/intake-shadow.yml/runs?created=${encodeURIComponent(`>=${since}`)}&per_page=100`,
+    `/{repo}/actions/workflows/${workflow}/runs?created=${encodeURIComponent(`>=${since}`)}&per_page=100`,
     { key: "workflow_runs" },
   );
   if (attempt > 1 && !runs.some((r) => r.id === run && r.run_attempt === attempt))
@@ -88,14 +90,14 @@ export async function rerunBatches(gh, { now, run, attempt }) {
       `Not started: GitHub's runs since ${since} do not show attempt ${attempt} of this one, so its batches could go uncounted. Start a new run instead, with Run workflow on this workflow's page: it lists and counts again.`,
     );
   const started = {};
-  for (const { id } of runs.filter((r) => r.run_attempt > 1 && isOwnRun(r, "intake-shadow.yml"))) {
+  for (const { id } of runs.filter((r) => r.run_attempt > 1 && isOwnRun(r, workflow))) {
     const jobs = await gh.readAll(`/{repo}/actions/runs/${id}/jobs?filter=all&per_page=100`, { key: "jobs" });
-    const lists = jobs.filter((job) => job.name.endsWith("List owed items"));
+    const lists = jobs.filter((job) => job.name.endsWith(listJob));
     for (const list of lists) {
       // Re-run failed jobs copies the list it reuses into the new attempt, with the start it had;
       // agent.mjs starts no agent there.
       const copied = lists.some((l) => l.run_attempt < list.run_attempt && l.started_at === list.started_at);
-      const reads = jobs.filter((job) => job.run_attempt === list.run_attempt && /Read batch \d+$/.test(job.name));
+      const reads = jobs.filter((job) => job.run_attempt === list.run_attempt && unit.test(job.name));
       if (!copied && reads.length && dayOf(Date.parse(reads[0].created_at)) === dayOf(now))
         started[`${id}/${list.run_attempt}`] = reads.length;
     }
@@ -164,7 +166,7 @@ export async function readListMetadata(gh, { since, now }) {
   );
   const { crewmateLine } = readMethodTemplates();
   const marked = comments.map((comment) => (isBotCrewReply(comment, crewmateLine) ? { ...comment, crewReply: true } : comment));
-  const saved = { open, closed, comments: marked, pulls, pushes, permissions: {} };
+  const saved = { ...markDiscord({ open, closed, comments: marked }, { item: (item) => item.body, comment: (comment) => comment.body }), pulls, pushes, permissions: {} };
   for (const login of loginsToRead(saved)) {
     const answer = await gh.read(`/{repo}/collaborators/${encodeURIComponent(login)}/permission`);
     saved.permissions[login] = answer.permission ?? "none";

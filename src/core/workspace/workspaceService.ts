@@ -101,6 +101,7 @@ import {
 } from "./workspaceRefs";
 import { isMatchingWorktree, pruneWorktrees, worktreePlace } from "./worktreePlace";
 import {
+  clearCutMarks,
   copyToTakeBack,
   dropHandoverMark,
   finishIndex,
@@ -871,6 +872,7 @@ export class WorkspaceService {
       if (ownClone) {
         if (!existing) await git(repo, ["branch", "--no-track", branch, base.sha]);
         await markTaskBranch(repo, branch, taskId);
+        if (unindexed) await clearCutMarks(cwd);
         if (leftover || standing) await this.discardDir(cwd);
         await git(repo, ["worktree", "prune"]);
         await makeTaskClone({ cwd, taskId, repoDir: repo, branch });

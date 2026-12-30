@@ -131,6 +131,45 @@ describe("Antigravity's tool budget", () => {
     );
   });
 
+  it("drops an inner object's empty list of fields and nothing else a schema says", () => {
+    // Intent: the first test's ceiling, met by leaving out only what says nothing: a list that
+    // passed it by one token held a merge batch.
+    const open = { type: "object", properties: {}, additionalProperties: true };
+    const parameters = {
+      type: "object",
+      properties: {
+        result: open,
+        rows: { type: "array", items: open },
+        note: {
+          type: "object",
+          properties: { properties: { type: "string" } },
+          additionalProperties: false,
+        },
+      },
+      additionalProperties: false,
+    } as unknown as BoundTool["parameters"];
+    const tool = (name: string, schema: BoundTool["parameters"]) =>
+      ({ name, label: name, description: name, parameters: schema }) as BoundTool;
+    const [filled, empty] = servedBy([
+      tool("save", parameters),
+      tool("list", { type: "object", properties: {} } as unknown as BoundTool["parameters"]),
+    ]);
+    expect(filled?.inputSchema).toEqual({
+      type: "object",
+      properties: {
+        result: { type: "object", additionalProperties: true },
+        rows: { type: "array", items: { type: "object", additionalProperties: true } },
+        note: {
+          type: "object",
+          properties: { properties: { type: "string" } },
+          additionalProperties: false,
+        },
+      },
+      additionalProperties: false,
+    });
+    expect(empty?.inputSchema).toEqual({ type: "object", properties: {} });
+  });
+
   it("reads which of the app's tools the program says it cut, by bare or prefixed name", () => {
     const own = new Set(["emit_card", "card", "report"]);
     expect(

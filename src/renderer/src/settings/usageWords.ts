@@ -15,9 +15,7 @@ import {
   type UsageCategory,
   type UsageDay,
   type UsageModel,
-  type UsagePeriod,
   type UsagePriceSource,
-  type UsageScope,
   type UsageSummary,
   type UsageTask,
   type UsageTaskCost,
@@ -28,6 +26,7 @@ import {
   usageTokens,
   usageValue,
 } from "@shared/usage";
+import type { UsagePeriod, UsageScope } from "@shared/usageReadArgs";
 
 /**
  * Settings → Usage's words and numbers (docs/usage.md; the design skill's

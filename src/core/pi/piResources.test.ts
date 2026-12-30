@@ -505,7 +505,7 @@ describe("the card contract is re-homed by kind (contract v3.6, captain lock 1)"
     // write in an outside standard, and none carries a word list for it.
     const habits = [
       "A card sentence holds one fact in at most 25 words.",
-      "One thing keeps one name, and takes its full name wherever two things share a number",
+      "One thing keeps one name, its full name where two share a number",
       "A sentence names who or what did the work",
       "Speak literally, without figures of speech.",
       "Number three or more actions in a row.",

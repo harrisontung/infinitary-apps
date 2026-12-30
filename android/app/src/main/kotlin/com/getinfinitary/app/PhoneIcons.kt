@@ -66,6 +66,10 @@ object PhoneIcons {
         "keyboard-down", "M4 2h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z",
         "M6 6h.01", "M10 6h.01", "M14 6h.01", "M18 6h.01", "M8 11h8", "m8 19 4 3 4-3",
     )
+    val keyboard = lucide(
+        "keyboard", "M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z",
+        "M6 8h.01", "M10 8h.01", "M14 8h.01", "M18 8h.01", "M8 12h.01", "M12 12h.01", "M16 12h.01", "M7 16h10",
+    )
     val play = lucide("play", "M6 3l14 9-14 9V3z")
     val pause = lucide("pause", "M6 4h4v16H6z", "M14 4h4v16h-4z")
     val replay = lucide("rotate-ccw", "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", "M3 3v5h5")

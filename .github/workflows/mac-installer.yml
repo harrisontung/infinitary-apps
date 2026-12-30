@@ -58,11 +58,13 @@ jobs:
     env:
       SIGN_IDENTITY: &sign-identity "Developer ID Application: Infinitary Labs, Inc. (Y44V95NP6K)"
     steps: &build-steps
-      # A refused checkout waits until GitHub takes the job's token again,
-      # then runs once more (docs/testing.md, "GitHub refusing a job's token").
+      # A checkout GitHub refuses or leaves hanging ends here, waits until
+      # GitHub takes the job's token, then runs once more (docs/testing.md,
+      # "A checkout GitHub refuses or leaves hanging").
       - id: checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &build-checkout
           ref: ${{ inputs.ref }}
           persist-credentials: false
@@ -71,10 +73,21 @@ jobs:
         env:
           TOKEN: ${{ github.token }}
         run: &wait-for-token |
+          # A checkout stopped at its time limit leaves its git running on Linux and
+          # a Mac, where the runner ends only the program it started. End that git
+          # first, or it writes into the folder the next checkout fills.
+          for pid in $(pgrep '^git' 2> /dev/null || true); do
+            folder="$({ readlink "/proc/$pid/cwd" || lsof -a -p "$pid" -d cwd -Fn | sed -n 's/^n//p'; } 2> /dev/null || true)"
+            if [[ "$folder/" == "$(cd "$GITHUB_WORKSPACE" && pwd -P)/"* ]]; then
+              echo "Ending git process $pid, which the stopped checkout left running"
+              kill "$pid" 2> /dev/null || true
+            fi
+          done
           # Asks the address the checkout's fetch reads, with the job's token
           # as the checkout sends it, every 15 seconds for up to 10 minutes,
-          # then lets the checkout try once more. A failure GitHub's token
-          # did not cause, such as a missing commit, is tried again at once.
+          # then lets the checkout try once more. A failure GitHub's token did
+          # not cause, such as a hung fetch or a missing commit, is tried again
+          # at once.
           url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/info/refs?service=git-upload-pack"
           patience="${CHECKOUT_PATIENCE_SECONDS:-600}"
           pause="${CHECKOUT_PAUSE_SECONDS:-15}"
@@ -96,6 +109,7 @@ jobs:
       - name: Check out again
         if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *build-checkout
       - uses: ./.github/actions/pnpm
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -107,8 +121,6 @@ jobs:
         run: node scripts/installer-environment.ts
       - uses: ./.github/actions/electron-download
       - run: pnpm install --frozen-lockfile
-        env:
-          INFINITARY_PHONE_FILES: skip
       - name: Isolate the signing home
         run: |
           echo "INSTALLER_RUNNER_HOME=$HOME" >> "$GITHUB_ENV"
@@ -225,6 +237,7 @@ jobs:
         name: Check out the workflow's own reader
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &reader-checkout
           persist-credentials: false
           sparse-checkout: |
@@ -240,6 +253,7 @@ jobs:
       - name: Check out the workflow's own reader again
         if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *reader-checkout
       - id: read
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
@@ -285,6 +299,7 @@ jobs:
       - id: checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 10
         with: &installed-checkout
           ref: ${{ inputs.ref }}
           fetch-depth: 0
@@ -297,6 +312,7 @@ jobs:
       - name: Check out again
         if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 10
         with: *installed-checkout
       - uses: ./.github/actions/pnpm
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -307,8 +323,6 @@ jobs:
         run: node scripts/installer-environment.ts
       - uses: ./.github/actions/electron-download
       - run: pnpm install --frozen-lockfile
-        env:
-          INFINITARY_PHONE_FILES: skip
       - name: Confirm the native architecture
         run: node -e 'if(process.arch !== "arm64") throw new Error("This runner is not Apple silicon");'
       - name: Verify and reuse the original signed copies without signing

@@ -1,14 +1,25 @@
 import * as m from "@shared/i18n/messages.generated";
-import { LISTED_EACH_ROWS, LISTED_ROWS, LISTED_WORDS_MAX, type ListedRow } from "@shared/listings";
+import { LISTED_WORDS_MAX, type ListedOrder, type ListedRow } from "@shared/listings";
 import type React from "react";
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import { Button } from "../design/core/Button";
 import { GroupedPills } from "../design/core/GroupedPills";
 import { Input } from "../design/core/Input";
 import { focusWithRing } from "../design/focus";
 import { Chevron } from "./Chevron";
-import { noSharedItems, type SharedKind, sharedKindName, staleListWords } from "./communityWords";
-import { useListedStands } from "./ListedStands";
+import {
+  foundHeading,
+  moreWords,
+  noSharedItems,
+  nothingFound,
+  offersKinds,
+  type Question,
+  type SharedKind,
+  sharedKindName,
+  staleListWords,
+} from "./communityWords";
+import { ListedSide, useListedStands } from "./ListedStands";
+import { PanelPicture } from "./PanelPicture";
 import { ROW_GAP, SECTION_GAP, SETTINGS_QUIET_TEXT, SectionLabel } from "./settingRows";
 import type { Community } from "./useCommunity";
 import "./communityLists.css";
@@ -34,14 +45,16 @@ export function CommunityLists({
   const found = answered?.found;
   // The rows drawn answer this one, which trails a key just typed by one answer.
   const words = answered?.question.words.trim() ?? "";
-  const kind = answered?.question.kind;
+  const { kind, order } = answered?.question ?? {};
+  // A list with nothing to put in order needs no menu, and a home older than orders answers none.
+  const orders =
+    found?.orders && Math.max(found.shared.runbook, found.shared.panel) > 1 ? found.orders : [];
   const choose = (next: SharedKind) => {
     find.ask({ ...question, kind: next });
     field.current?.scrollIntoView({ block: "nearest" });
     const pill = pills.current?.querySelector<HTMLElement>(`input[value="${next}"]`);
     if (pill) focusWithRing(pill);
   };
-  const long = found && Math.max(found.shared.runbook, found.shared.panel) > LISTED_EACH_ROWS;
   const nothing = words !== "" && found && found.found.runbook + found.found.panel === 0;
   const kinds: SharedKind[] = kind ? [kind] : ["runbook", "panel"];
   const listOf = (one: SharedKind) => (
@@ -51,6 +64,8 @@ export function CommunityLists({
       total={found?.found[one] ?? 0}
       alone={kind !== undefined}
       searched={words !== ""}
+      order={order}
+      reading={find.readings}
       onOpen={onOpen}
       onChanged={community.changed}
       onAll={() => choose(one)}
@@ -90,30 +105,49 @@ export function CommunityLists({
           {m.communityUpdateThere({ computer: listsOlder })}
         </p>
       )}
-      {listsOlder === null && (long || question.kind) && (
-        <div ref={pills} style={{ marginTop: ROW_GAP }}>
-          <GroupedPills
-            name={m.communityWhichKind()}
-            htmlName="community-kind"
-            value={question.kind ?? "all"}
-            options={[
-              { value: "all", label: m.communityAllKinds() },
-              { value: "runbook", label: m.communityRunbooks() },
-              { value: "panel", label: m.communityPanels() },
-            ]}
-            onChange={(next) =>
-              find.ask({ words: question.words, ...(next === "all" ? {} : { kind: next }) })
-            }
-          />
+      {listsOlder === null && (offersKinds(found, question) || orders.length > 0) && (
+        <div ref={pills} className="fm-shared-asks">
+          {offersKinds(found, question) && (
+            <GroupedPills
+              name={m.communityWhichKind()}
+              htmlName="community-kind"
+              value={question.kind ?? "all"}
+              options={[
+                { value: "all", label: m.communityAllKinds() },
+                { value: "runbook", label: m.communityRunbooks() },
+                { value: "panel", label: m.communityPanels() },
+              ]}
+              onChange={(next) => {
+                const { kind: _kind, ...rest } = question;
+                find.ask({ ...rest, ...(next === "all" ? {} : { kind: next }) });
+              }}
+            />
+          )}
+          {orders.length > 0 && (
+            <label className="fm-shared-order">
+              {m.communityOrder()}
+              <select
+                data-community-order=""
+                value={question.order ?? "newest"}
+                onChange={(event) => {
+                  const next = event.target.value as ListedOrder;
+                  const { order: _order, ...rest } = question;
+                  find.ask({ ...rest, ...(next === "newest" ? {} : { order: next }) });
+                }}
+              >
+                {orders.map((one) => (
+                  <option key={one} value={one}>
+                    {orderWords(one, question.words.trim() !== "")}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
         </div>
       )}
       {listsOlder !== null ? null : nothing ? (
         <p role="status" data-community-none="" style={LINE}>
-          {kind === undefined
-            ? m.communityNoMatch({ words })
-            : kind === "runbook"
-              ? m.communityNoMatchRunbooks({ words })
-              : m.communityNoMatchPanels({ words })}
+          {nothingFound({ words, ...(kind ? { kind } : {}) })}
         </p>
       ) : (
         kinds.map((one) => {
@@ -132,6 +166,13 @@ export function CommunityLists({
       )}
     </div>
   );
+}
+
+/** An order's name; Best match takes Newest's place while words are typed. */
+function orderWords(order: ListedOrder, searched: boolean): string {
+  if (order === "added") return m.communityOrderAdded();
+  if (order === "updated") return m.communityOrderUpdated();
+  return searched ? m.communityOrderBest() : m.communityOrderNewest();
 }
 
 export const LINE: React.CSSProperties = {
@@ -185,6 +226,8 @@ function SharedList({
   total,
   alone,
   searched,
+  order,
+  reading,
   onOpen,
   onChanged,
   onAll,
@@ -198,6 +241,8 @@ function SharedList({
   /** The one kind the person chose, read a page at a time. */
   alone: boolean;
   searched: boolean;
+  order: Question["order"];
+  reading: number;
   onOpen: (item: ListedRow) => void;
   onChanged: () => Promise<unknown>;
   onAll: () => void;
@@ -217,28 +262,23 @@ function SharedList({
   const left = total - rows.length;
   return (
     <section ref={box} aria-label={name}>
-      <SectionLabel>{headingOf({ kind, total, alone, searched }) ?? name}</SectionLabel>
+      <SectionLabel>{foundHeading(kind, total, { alone, searched, order }) ?? name}</SectionLabel>
       {rows.length === 0 ? (
         <p style={{ ...LINE, margin: 0 }}>{empty}</p>
       ) : (
-        <ul
-          style={{
-            listStyle: "none",
-            margin: 0,
-            padding: 0,
-            display: "flex",
-            flexDirection: "column",
-            gap: ROW_GAP,
-          }}
-        >
-          {rows.map((row) => (
-            <SharedRow
-              key={row.id}
-              listing={row}
-              onOpen={() => onOpen(row)}
-              onChanged={onChanged}
-            />
-          ))}
+        <ul className={kind === "panel" ? "fm-shared-tiles" : "fm-shared-rows"}>
+          {rows.map((row) => {
+            const Item = kind === "panel" ? SharedTile : SharedRow;
+            return (
+              <Item
+                key={row.id}
+                listing={row}
+                reading={reading}
+                onOpen={() => onOpen(row)}
+                onChanged={onChanged}
+              />
+            );
+          })}
         </ul>
       )}
       {left > 0 && (
@@ -252,41 +292,20 @@ function SharedList({
             onMore();
           }}
         >
-          {alone
-            ? m.communityShowMoreCount({ count: Math.min(left, LISTED_ROWS) })
-            : kind === "runbook"
-              ? m.communityShowAllRunbooks({ count: total })
-              : m.communityShowAllPanels({ count: total })}
+          {moreWords(kind, total, rows.length, alone)}
         </Button>
       )}
     </section>
   );
 }
 
-/** What the rows under it are and in which order, or nothing when the kind's name alone says it. */
-function headingOf({
-  kind,
-  total,
-  alone,
-  searched,
-}: {
-  kind: SharedKind;
-  total: number;
-  alone: boolean;
-  searched: boolean;
-}): string | undefined {
-  if (total === 0 || (searched && !alone)) return undefined;
-  if (kind === "runbook")
-    return !alone
-      ? m.communityNewestRunbooks()
-      : searched
-        ? m.communityRunbooksBest({ count: total })
-        : m.communityRunbooksNewest({ count: total });
-  return !alone
-    ? m.communityNewestPanels()
-    : searched
-      ? m.communityPanelsBest({ count: total })
-      : m.communityPanelsNewest({ count: total });
+/** What a runbook holds, a kind it has none of left out. */
+function factsOf({ holds }: ListedRow): string[] {
+  return [
+    ...(holds?.skills ? [m.communitySkillCount({ count: holds.skills })] : []),
+    ...(holds?.cardParts ? [m.communityPartCount({ count: holds.cardParts })] : []),
+    ...(holds?.panels ? [m.communityPanelCount({ count: holds.panels })] : []),
+  ];
 }
 
 function SharedRow({
@@ -299,6 +318,7 @@ function SharedRow({
   onChanged: () => Promise<unknown>;
 }) {
   const { control, error, box } = useListedStands(listing, onChanged);
+  const facts = factsOf(listing);
   return (
     <li ref={box} data-setting-row="" data-shared-item={listing.id} className="fm-shared-row">
       <button type="button" className="fm-shared-open" data-shared-open="" onClick={onOpen}>
@@ -309,12 +329,59 @@ function SharedRow({
             {m.communityBy({ author: listing.author, version: listing.version })}
           </span>
         </span>{" "}
-        <bdi className="fm-shared-line">{listing.description}</bdi>
+        <span className="fm-shared-line">
+          <bdi>{listing.description}</bdi>
+          {facts.length > 0 && (
+            <>
+              {" "}
+              <span className="fm-shared-facts" data-shared-facts="">
+                {facts.map((fact) => (
+                  <Fragment key={fact}>
+                    <span>{fact}</span>{" "}
+                  </Fragment>
+                ))}
+              </span>
+            </>
+          )}
+        </span>
       </button>
-      {control}
+      <ListedSide adds={listing.adds}>{control}</ListedSide>
       {error && (
         <div style={{ flex: "0 0 100%", paddingInlineStart: 18, paddingBlockEnd: 14 }}>{error}</div>
       )}
+    </li>
+  );
+}
+
+/** A panel as its picture, with who made it, its line, its adds and Add under it. */
+function SharedTile({
+  listing,
+  reading,
+  onOpen,
+  onChanged,
+}: {
+  listing: ListedRow;
+  reading: number;
+  onOpen: () => void;
+  onChanged: () => Promise<unknown>;
+}) {
+  const { control, error, box } = useListedStands(listing, onChanged);
+  return (
+    <li ref={box} data-setting-row="" data-shared-item={listing.id} className="fm-shared-tile">
+      <button type="button" className="fm-shared-open" data-shared-open="" onClick={onOpen}>
+        <PanelPicture row={listing} reading={reading} />
+        <span className="fm-shared-who">
+          <bdi className="fm-shared-name">{listing.name}</bdi>{" "}
+          <span className="fm-shared-by">
+            {m.communityBy({ author: listing.author, version: listing.version })}
+          </span>
+        </span>{" "}
+        <bdi className="fm-shared-line">{listing.description}</bdi>
+      </button>
+      <div className="fm-shared-tile-foot">
+        <ListedSide adds={listing.adds}>{control}</ListedSide>
+        {error}
+      </div>
     </li>
   );
 }

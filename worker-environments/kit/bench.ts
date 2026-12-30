@@ -10,7 +10,13 @@ import {
   startExec,
 } from "../lib/client.ts";
 import type { Start } from "../lib/files.ts";
-import type { DriverFacts, Environment, EnvironmentSpec, Failure } from "../lib/protocol.ts";
+import type {
+  DriverFacts,
+  Environment,
+  EnvironmentSpec,
+  Failure,
+  Platform,
+} from "../lib/protocol.ts";
 import { EnvironmentError } from "../lib/protocol.ts";
 
 export function expect(holds: unknown, otherwise: string): asserts holds {
@@ -19,10 +25,19 @@ export function expect(holds: unknown, otherwise: string): asserts holds {
 
 export type Ran = ExecEnd & { stdout: string; stderr: string };
 
+/** What the kit's environments start from, all but one: `beside` is for the one that runs next to another. */
+export type Kind = {
+  base: EnvironmentSpec["base"];
+  os: Platform["os"];
+  beside?: EnvironmentSpec["base"];
+  /** Whether each gets a network, and not only where the driver cannot close it. */
+  open: boolean;
+};
+
 /** What every check works with: one driver, a fresh owner, and the environments made under it. */
 export class Bench {
   readonly driver: DriverCommand;
-  readonly image: string;
+  readonly from: Kind;
   readonly connection: DriverConnection;
   readonly owner = `kit-${randomUUID()}`;
   facts!: DriverFacts;
@@ -30,9 +45,9 @@ export class Bench {
   shared!: Environment;
   readonly #others: string[] = [];
 
-  constructor(driver: DriverCommand, image: string) {
+  constructor(driver: DriverCommand, from: Kind) {
     this.driver = driver;
-    this.image = image;
+    this.from = from;
     this.connection = this.connect();
   }
 
@@ -50,15 +65,23 @@ export class Bench {
   spec(more: Partial<EnvironmentSpec> = {}): EnvironmentSpec {
     const { paid, lease } = this.facts.capabilities;
     return {
-      base: { image: this.image },
+      base: this.from.base,
+      platform: { os: this.from.os },
       resources: { cpus: 1, memoryMiB: 512 },
       ...(this.facts.isolation === "none" && { isolation: "none" }),
       // A driver that can close the network gets no more than the kit needs.
-      ...(!this.facts.capabilities.egress.includes("none") && { network: { egress: "open" } }),
+      ...((this.from.open || !this.facts.capabilities.egress.includes("none")) && {
+        network: { egress: "open" },
+      }),
       ...(paid && lease !== "none" && { lease: { seconds: 900 } }),
       labels: { owner: this.owner },
       ...more,
     };
+  }
+
+  /** What the second of two environments that run at once differs in. */
+  beside(): Partial<EnvironmentSpec> {
+    return this.from.beside ? { base: this.from.beside, platform: { os: "linux" } } : {};
   }
 
   create(spec: EnvironmentSpec, id: string = randomUUID()): Promise<Environment> {

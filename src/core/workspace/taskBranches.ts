@@ -347,14 +347,14 @@ export async function markTaskBranch(
   taskId: string,
 ): Promise<void> {
   // Several tasks arriving at one home at once mark their branches together (#1587).
-  await withWorktreeFiles(repoDir, () =>
+  await withWorktreeFiles(repoDir, "mark-task-branch", () =>
     git(repoDir, ["config", `branch.${branch}.${MARK}`, taskId]),
   );
 }
 
 /** Takes the task's mark off `branch`, which stays as an ordinary branch (`adoptTaskBranch`). */
 export async function unmarkTaskBranch(repoDir: string, branch: string): Promise<void> {
-  await withWorktreeFiles(repoDir, () =>
+  await withWorktreeFiles(repoDir, "unmark-task-branch", () =>
     git(repoDir, ["config", "--unset-all", `branch.${branch}.${MARK}`]),
   );
 }

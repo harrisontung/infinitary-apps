@@ -7,7 +7,7 @@
  * inbox; the stand-in session fails with the reader's own error.
  */
 import { recordAttentionOf } from "@shared/recordAttention";
-import { atProviderWords, workPostureLabel } from "@shared/workPosture";
+import { atProviderWords, workPostureLabel } from "@shared/workPostureWords";
 import { describe, expect, it } from "vitest";
 import { fakeCrewTimersEachTest } from "../../../tests/helpers/crewHarness";
 import {
@@ -113,7 +113,7 @@ describe("a crewmate whose custom connection's reply the app refuses", () => {
     const harness = await steered();
     const { crewmate, taskId, tasks, supervisor, inbox, ops } = harness;
     await fail(harness, refusedBy("call-id-reused", true));
-    expect(inbox.stuck(taskId)).toMatchObject({ refusals: 1 });
+    expect(inbox.holds.stuck(taskId)).toMatchObject({ refusals: 1 });
     const [wake] = stuckWakes(ops);
     expect(wake).toContain("a tool call id it had already used in this conversation");
     expect(wake).toContain("No later try in that conversation can pass");
@@ -169,7 +169,7 @@ describe("a crewmate whose custom connection's reply the app refuses", () => {
         await supervisor.watch.sweepInbox(clock.now);
         await settle();
         const tried = crewmate.promptCalls.length - before;
-        if (tried !== (stopped ? 0 : 1) || Boolean(inbox.stuck(taskId)) !== stopped)
+        if (tried !== (stopped ? 0 : 1) || Boolean(inbox.holds.stuck(taskId)) !== stopped)
           wrong.push(`${order.join(" > ")}: ${name} was followed by ${tried} tries`);
         if (stopped) {
           over.add(order.slice(0, at + 1).join(" > "));

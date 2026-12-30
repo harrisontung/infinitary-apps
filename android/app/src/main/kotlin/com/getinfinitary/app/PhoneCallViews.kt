@@ -316,6 +316,7 @@ internal fun PhoneCallNotice(problem: PhoneCall.Problem, computer: String, again
                 PhoneCall.Problem.Dropped -> PhoneMessages.`phoneCallDropped`()
                 PhoneCall.Problem.NotStarted -> PhoneMessages.`phoneCallNotStarted`()
                 PhoneCall.Problem.Unavailable -> PhoneMessages.`phoneCallUnavailable`(`computer` = computer)
+                PhoneCall.Problem.Limited -> PhoneMessages.`phoneCallLimited`(`computer` = computer)
                 PhoneCall.Problem.NoModel -> PhoneMessages.`phoneCallNoModel`(`computer` = computer)
                 PhoneCall.Problem.Busy -> PhoneMessages.`phoneCallBusy`()
                 PhoneCall.Problem.Microphone -> PhoneMessages.`phoneCallMicrophoneOff`()

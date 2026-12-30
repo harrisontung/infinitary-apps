@@ -7,6 +7,10 @@
  *
  * Anyone can type a mark on GitHub, so nothing reads one except through `trustedMark`: on an issue
  * labeled FROM_DISCORD, or a comment on one, that the account the crew files under made.
+ *
+ * Outside intake answers such an issue as an outside person's (docs/outside-intake.md, "Filed from
+ * Discord"). Its every step asks `discordAuthor` and `relayedFor` here, so no two of them differ on
+ * whose an issue or a comment is.
  */
 
 import { FROM_DISCORD } from "../intake-labels.mjs";
@@ -46,3 +50,18 @@ export const trustedMark = (issue, login) => (isFromDiscord(issue, login) ? read
 
 /** The mark of a comment the crew's account wrote on such an issue, or null. */
 export const trustedCommentMark = (comment, login) => (sameLogin(comment?.user?.login, login) ? readDiscordMark(comment.body) : null);
+
+/** The account the crew files Discord posts under, a maintainer's, whose own issues intake leaves alone. */
+export const FILING_ACCOUNT = "kunchenguid";
+
+/** Discord people have no GitHub account, so their thread stands for them: two issues of one thread are one person's. */
+const personOf = (mark) => (mark ? `discord-thread-${mark.thread}` : null);
+
+/** The person on Discord an issue is from, or null for anyone else's issue and for every pull request. */
+export const discordAuthor = (item) => (item?.pull_request ? null : personOf(trustedMark(item ?? {}, FILING_ACCOUNT)));
+
+/**
+ * The person on Discord whose words a comment carries over, or null for a comment of its own
+ * account's. `author` is the issue's `discordAuthor`: with none, no mark in a comment counts.
+ */
+export const relayedFor = (comment, author) => (author ? personOf(trustedCommentMark(comment, FILING_ACCOUNT)) : null);

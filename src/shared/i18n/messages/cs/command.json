@@ -123,6 +123,8 @@
   "commandFirstMatesOpen": "Přepnout prvního důstojníka",
   "commandFirstMatesOpenWords": "první důstojník, počítač, přepnout, jiný",
   "commandFirstMatesShow": "Zobrazit vašeho prvního důstojníka na počítači {name}",
+  "commandFirstmateInterrupt": "Přerušit prvního důstojníka",
+  "commandFirstmateInterruptWords": "přerušit, zastavit, zrušit, ukončit, zaseknutý, uvolnit, první důstojník",
   "commandFirstmateReply": "Otevřít konverzaci",
   "commandFirstmateReplyWords": "konverzace, chat, historie, odpověď, zpráva, karty",
   "commandFocusCardActions": "Přejít na tlačítka karty",

@@ -90,7 +90,12 @@ It is not a separate kind.
 **When a card shows options, the options are that card's actions.**
 
 Such a card is a decision because it has actions: the same chrome, exactly the declared actions, one `default`.
-What reads the body's shape instead is whether it is a playable preview (`isPlayableBody` in `src/shared/cards.ts`: the body carries a `<canvas>` or a `<script>` outside every `<figure>`): the change bars and the revision's question comparison leave it alone, the first mate's on-screen and open-card lines quote no excerpt from it, and an internal step's run card draws it on its own card, never as a row.
+What reads the body's shape instead is whether it is a playable preview (`isPlayableBody` in `src/shared/cardBodyShape.ts`:
+the body carries a `<canvas>` or a `<script>` outside every `<figure>`):
+the change bars and the revision's question comparison leave it alone,
+the first mate's on-screen and open-card lines quote no excerpt from it,
+and an internal step's run card draws it on its own card,
+never as a row.
 A body without one of those is prose, and is held to the prose rules however it is laid out, its own `<style>` sheet included (INF-16969, the captain's pick on INF-16680's review); the first mate's excerpts leave its sheet and scripts out, and a run card's row draws it without its sheet, which would restyle every row.
 A style sheet alone changes only the card's layout (`isPreviewBody`: a sheet, or a playable preview): the card asks to be wide and, maximized, keeps the layout its author wrote ("Card width" below).
 A named control is a question on every card, whatever its shape (INF-8777's approved plan): on a preview it arrives unpicked, a skippable one marks the option a skip sends and is tagged Default, it ends with a Something else row, it is a step for the keys and the footer, and the footer counts it in a decision's words.
@@ -226,12 +231,24 @@ its picks,
 field words,
 queued notes and that model pick,
 read before the write that resolves the card deletes it (`CardDrafts.kept`).
-Every raise, at its moment or on the captain's word, writes it as the new opening's draft (`CardDrafts.giveBack`), over any Recommend defaults pick the raise made, so every window and phone reads it with the card's new opening ("Unsent picks follow you").
+Every raise,
+at its moment or on the captain's word,
+writes it,
+or what its ended card still up has held since,
+as the new opening's draft (`CardDrafts.giveBack`),
+over any Recommend defaults pick the raise made,
+so every window and phone reads it with the card's new opening ("Unsent picks follow you").
 The put-off has no timer or sweep of its own: the moment is whatever Automation can wait for, the captain's ruling that Automation's events are the moments.
 A task's close is awaited whatever closed it, because a close is how a dependency between tasks is said everywhere else; a merge closes its task, and a dropped task brings the question back to the captain just the same.
 A put-off whose rule the captain deletes in Automation waits for their word instead.
 A word put-off comes back only when the captain asks: the first mate's `update_task` with `raise_put_off` raises the task's put-off cards on their words.
-A put-off whose own task closed is let go with its rule, and nothing is raised; the close names its question as one that went unanswered (`docs/task-record.md`, "A question a close takes down").
+A put-off whose own task closed is let go with its rule,
+and nothing is raised,
+though a card put off by the captain's reply stays,
+marked ended,
+while it holds something they never sent ("What you left on a card that ended");
+the close names its question as one that went unanswered (`docs/task-record.md`,
+"A question a close takes down").
 Authors set no reminder of their own for a put-off.
 While a card is put off, `emit_card` under its id is refused, so it never comes back before its moment.
 
@@ -370,7 +387,10 @@ The app's merge decision reads the same declaration at the merge offer.
 
 The app validates the declaration and adds no measurements of the change.
 The assessment rides the card (`Card.risk`, `cards.risk_json`) and the task's delivery facts (`delivery.risk`), and a revision replaces both.
-A self-merging task's story note keeps them the same way; it is the one card with a risk and no actions, which is how the host and the stage know it takes the fact strip (`takesTaskFacts`, `src/shared/cards.ts`).
+A self-merging task's story note keeps them the same way;
+it is the one card with a risk and no actions,
+which is how the host and the stage know it takes the fact strip (`takesTaskFacts`,
+`src/shared/cardStanding.ts`).
 
 **The chart.**
 The card's chrome draws it (`RiskChart` in `src/renderer/src/design/cards/`), never the body: 128 px tall, level with the headline's top and flush with the card's content edge, as wide as its labels need (216 px for the seven names), with rings 80 px across (`riskRadarGeometry`).
@@ -857,6 +877,7 @@ Two headings draw one plane, the first heading up and the second across, with ea
 Each option shows once, on the chart: when every row's option has a label, the chart stands where the first option's row stood (the label itself, or the element around it such as a `div.inf-row`, so a flex row never narrows the chart), each mark in its label's own words, and the labels and their controls leave view (`data-inf-tradeoff-charted`) while staying in the form.
 A write-in or any option without a row keeps its own row, after the chart.
 The As built pill sits on the option marked `data-inf-current` and the Recommended pill, or Default on a question the captain may skip, on the one marked `data-inf-recommended`, whose shape takes the accent.
+On a finding card back from its advice, Was recommended and Adviser's pick follow them (`docs/delivery-rigor.md`, "Advising on review findings").
 Each mark's ring takes its control's shape: round for a radio, and a box with 3px corners for a checkbox (`data-inf-tradeoff-ring="box"`), which fills with the accent and a check when picked, so a question that lets the captain pick several still reads that way on the chart.
 A press on an option's mark picks the question's own option, and the mark shows it picked (`FRAME_TAG_SCRIPT`); the option's own control stays the keyboard's way to reach and pick it, its mark drawing the focus, so the chart adds no stop to the Tab order and is hidden from screen readers, which read the controls and the table.
 Under Vim or tmux keys, the card cursor treats a mark's words as its option: `{`, `}` and 1 to 9 land on them, and Space and Enter pick the option (`docs/keyboard.md`, "Selecting words by keys").
@@ -1350,7 +1371,9 @@ The host side (`src/shared/plugins/bridge.ts`, `FrameController`, `StackedCard` 
 - Reading an ordinary completed note acknowledges its message and gives a live crewmate author its next turn, without completing the task.
   A crewmate that already declared its work finished gets no turn, unless words rode the press: the first mate is woken for its close instead (`IdleLadder.finishedRead`, INF-2718).
   A marked saved answer instead keeps its acknowledgement and task ending for explicit Done on the note or its record.
-  An author's withdrawal or an explicit task ending can still retire a card and its draft.
+  An author's withdrawal or an explicit task ending ends a card the captain had seen,
+  which keeps its draft until they send it or close it ("What you left on a card that ended");
+  a card they never opened or picked on leaves with nothing to keep.
 
 What this gives up against host-drawn questions, stated so nobody rediscovers it: two authors' questions can look different, nothing lints a missing recommendation, an option without a bound `<label>` reads as its value alone, and a Something else row's words are the author's to get right.
 The frame stylesheet dresses a plain `fieldset`, `legend`, radio and checkbox rows and a `textarea` on-brand; an author restyles them freely.
@@ -1420,7 +1443,11 @@ INF-924 made that box and the reply row one field, on the captain's Approve and 
   On a merge or discard the app runs the click and the first mate reads the words on the card's resolutions line, because the crewmate's task closes.
   A note's own Done or Got it carries them the same way on `inf:cards:note-done`'s third argument, sent only when the field holds something; the core presses the note first and then sends the words as the captain's reply under it, to its author, or to the first mate when Done closed its task (`CardActions.replyWithNotePress`), because a reply waiting under the note would keep Done from closing the task.
   An ended card's Close is the same button: its words go as the reply its field sends, then it closes.
-  Its corner minus, which also reads Close, goes through that press while the field holds words, on the Mac and the phone.
+  Its corner minus reads Close too while nothing on the card is unsent,
+  and puts it aside otherwise ("What you left on a card that ended");
+  where the first mate's computer keeps no draft of an ended card,
+  it goes through that press while the field holds words,
+  on the Mac and the phone.
   A press whose card is gone, or no longer a note, is refused when it carries words, so they stay in the field.
   A read that carries words reaches a crewmate that already reported finished in the same turn as the words, and the first mate is asked to close once that turn ends.
   A view refuses such a press itself, in plain words, while its home lacks the `note-done-words` change.
@@ -1472,7 +1499,11 @@ Nothing in a draft is sent to anyone until the captain presses a button or sends
   `words`,
   `notes` or `review-model` (JSON null once a window takes the button back to Auto),
   each with the draft revision that last changed it.
-  The table's triggers delete a card's draft in the same write that resolves or removes the card, and a change for a card that is no longer open is refused (`closed`), so a draft never comes back after the card closes; a put-off card's draft is kept on its put-off instead and given back when it comes back ("Not until").
+  The table's triggers delete a card's draft in the same write that resolves or removes the card,
+  and a change for a card that is no longer open is refused (`closed`),
+  so a draft never comes back after the card closes;
+  an ended card keeps its draft until the captain closes it ("What you left on a card that ended"),
+  and a put-off card's draft is kept on its put-off and given back when it comes back ("Not until").
   A draft belongs to one opening of its card (`lifecycle`, the card's `lifecycleId`; none for a card written before openings were kept): a change that names another opening than the card's own is refused as closed, and a window takes no draft of another opening.
   A window drops the picks, words and notes it holds for a card whose opening changed, while it ran or since it last saved the card's draft, before the card's body draws, so the reopened card starts with none but what the first mate's computer gave the new opening, such as a put-off card's draft.
   A change whose answers would pass what a press may send, in size (`CARD_ANSWERS_MAX_BYTES`) or in questions (`CARD_MAX_ANSWERS`), is refused whole (`too-large`); the window sends it again only once it changes, and the card's other changes still go.
@@ -1495,6 +1526,11 @@ Nothing in a draft is sent to anyone until the captain presses a button or sends
   A preview's staged setting, live or at a birth (after a restart too), goes through the `apply` the preview staged it with, and a press sends only what the preview stages back, so it sends what the preview shows.
   While the captain types in one of the preview's own text fields, a live setting waits like a typed question, and any words typed there after it arrived drop it, even where the preview stages them only later.
   A preview that staged a setting with no `apply`, or whose `apply` refuses or fails on it, keeps what it shows and sends (`src/shared/plugins/frameFormScript.ts`).
+  A setting the page set itself - as it opened, from a draft, or later with the captain having done nothing in it - never goes to the draft.
+  Each reading names those settings (`pageSet`), so a page that opens with an older draft, or before its draft is read, sends nothing over another window's newer one (INF-21585).
+  A key the window hands the page, such as the card cursor's or a movement command's, is the captain's act there as much as a press inside it.
+  A page cannot tell an opening setting it stages late, after the captain has pressed or scrolled in it, from a move of theirs, so that one goes.
+  A page whose form has not started, such as one prepared off screen, takes every change as it starts, so it shows the newest draft once it comes forward.
   Another window's words wait the same way while this window's field holds focus in a focused window, and whatever waits goes when the card leaves the window.
 - A window whose home lacks the `card-drafts` change keeps its picks and words to itself, as before.
 - A window or phone whose hello does not list `review-model-menu` gets every draft without its model pick,
@@ -1553,9 +1589,24 @@ Prefer closing an obsolete card over stacking a correction, and prefer revising 
 ### A card its author ended while the captain had seen it
 
 The record ends a withdrawn card at once, whoever ended it: its row resolves, its gate lifts, its question counts as unanswered, and every reader in the crew reads it as closed (INF-3071).
-When the captain had seen the card in its current lifecycle, and it was on the stage and not put aside, the stack keeps drawing it in its place, marked ended, until the captain closes it; one they never saw leaves as before.
+When the captain had seen the card in its current lifecycle,
+and it was on the stage and not put aside,
+the stack keeps drawing it in its place,
+marked ended,
+until the captain closes it;
+any other leaves as before,
+unless it holds what they entered and have not sent ("What you left on a card that ended").
 `EndedCards` (`src/core/orchestrator/endedCards.ts`) holds those cards, saved on the resolved row's `ended_json` so a restart keeps them, and only `EndedCards.stack`, the stack the views read and are pushed, adds them; `CardService.snapshot` never does.
-An ended card carries `ended` (who ended it, the reason, when, and the thread's app line from `endedLineOf` in `src/shared/endedCard.ts`, saved in English beside the fact it was worded from, which each view words in its own language), no actions, a note's one button reading Close, and a corner that closes it too.
+An ended card carries `ended` (who ended it,
+the reason,
+when,
+and the thread's app line from `endedLineOf` in `src/shared/endedCard.ts`,
+saved in English beside the fact it was worded from,
+which each view words in its own language),
+no actions,
+a note's one button reading Close,
+and a corner that closes it too,
+or puts it aside while something on it is unsent.
 Close tells nobody: the past card still reads "Withdrawn by its author".
 A reply under an ended card goes to its author, or to the first mate once its task has closed, as under an open card.
 Its author answers it as under an open card: the first mate's turn names the card in its about line, its closing words land in the card's thread, a line naming the captain's message with `answers_message` answers it, and the answer check names the card by its title (`EndedCards.get` beside the open stack).
@@ -1565,27 +1616,123 @@ A crewmate's sign-off (`reply` with `signs_off`, `docs/card-threads.md` "Signing
 A decision its author marked as settled by the captain's reply (`settles`, `docs/card-threads.md` "Settled by your reply") ends the same way, its ended line "Settled by your reply" with the author's words in place of the withdrawal's (`settledLineOf`).
 `close_card`'s reason is the line the captain reads, so its parameter asks for one plain line written for them, and its answer says when the card stays up.
 
+### What you left on a card that ended
+
+What the captain entered on a card - picks,
+words in its field,
+queued notes and a review model pick - lasts until they send it or close the card,
+however the card ended (INF-19801's approved plan;
+an outside report of eight cards whose unsent picks went when their author withdrew them).
+
+- `EndedCards.keep` is the one rule for every ending:
+  a withdrawal,
+  a sign-off,
+  a settlement by the captain's reply and a task's close,
+  which keeps any crew card that holds something unsent,
+  a note as much as a question ("A question its task's close took down").
+  In the write that resolves the card it puts the card's `card_drafts` rows back as they were, so every window reads them under the same revision and opening, and a restart keeps them.
+  They go when the captain closes the ended card, when the card's row goes and when its id opens anew.
+- While the ended card is up, `CardDrafts` takes changes to it as it does for an open card, so words typed as the card ends are kept.
+  The field moves beside the card as its thread opens there, and takes its focus and caret with it (`src/renderer/src/cards/CardThread.tsx`).
+  A window never blanks what it holds for an ended card because the draft was refused or missing:
+  a first mate's computer from before this rule keeps no such draft,
+  and the window then keeps its own picks and shows Close alone,
+  as before.
+- A card that is put aside, off the stage or not seen since it opened stays only when it holds the captain's own unsent entries.
+  One put aside stays put aside, marked ended, and comes back as any card put aside does.
+  One without them leaves, as before.
+  A pick Recommend defaults made (`app:` rows) is not the captain's own and keeps nothing,
+  and neither does a text they only opened to read (`answersQuestion`, `src/shared/cardAnswers.ts`).
+- Two endings still end what was entered with the card:
+  the captain's own Drop task,
+  whose confirm line named each question first,
+  and the end of one of the app's own cards,
+  such as an approval or a sign-in.
+- What no save has reached cannot keep a card up: a window or phone saves 0.4 seconds after an entry, once the captain pauses, or when it reaches the first mate's computer again.
+  So a crew card that asked nothing leaves with its first entry when its task closes before that save.
+- The ended card's minus puts it aside while it holds something unsent, and says so (`endedAsideCornerOf`, `src/shared/endedCard.ts`); Close alone ends it.
+  With nothing unsent the minus is Close, since an empty ended card has nothing to come back for.
+  The window (`endedUnsent` and `onceDraftsSettle`,
+  `src/renderer/src/app/cardDrafts.ts`),
+  the phones (`minusPutsAside` in each kit) and the core,
+  for a view that still sends the close (`EndedCards.leftByCaptain`),
+  follow the one rule,
+  each after a pick made a moment ago has reached the computer.
+  Put every card aside does the same to each ended card (`putEndedAside`, `src/renderer/src/app/stackActions.ts`).
+  `EndedCards.move` takes an ended card aside only while it holds something unsent.
+  Files and pictures are in no draft: an ended card whose field holds only those stays on the stack through Put every card aside, and its own minus sends them with the Close.
+- `CardDraft.unsentPicks` counts the picks that differ from the newest answers the captain sent under this opening of the card (`sentAnswers`, `src/core/storage/cardEvidenceStore.ts`).
+  While it is above zero,
+  or the field holds words or a note is queued,
+  the footer shows Send my answers on the first choice key and Close on the second,
+  with a line saying how many picks are not sent and that Close deletes them.
+  Send my answers is one reply on the ordinary reply path, to the card's author, or to the first mate once its task has closed; the card stays up for the answer, then shows Close alone.
+- A card its author put off by the captain's reply comes back with what they left ("Not until"),
+  so its ended card still up keeps the draft too, but counts only a pick newer than the put-off's.
+  What they enter there after the put-off is unsent like any other,
+  and the card comes back with the ended card's draft while that card is up, since it is the newer one (`CardService`, the put-offs' `raise`).
+  A reply from it also replaces what the put-off held with what was sent (`PutOffs.sent`),
+  so after its Close neither the return nor the task's close reads an older pick or sent words as unsent.
+  When its task closes first,
+  nothing brings the card back,
+  so the ended card still up counts all of it (`putOffsEndedWith`),
+  and one the captain had closed or never seen stays ended and put aside.
+  A Not until choice sent its answers, so a card it put off holds nothing unsent then.
+- No agent can tell that anything was left.
+  The draft stays in `card_drafts`,
+  never on the card,
+  in a call's note to the voice (`homeVoiceCardHost`, `src/core/call/homeCardActs.ts`),
+  `ended_json`,
+  `EndedCards.get`,
+  the card's evidence,
+  a published view or an export,
+  and `close_card` answers the same whether a card held something or not;
+  an ended card that stays only for what it holds is said to have left, one put aside after it ended reads as still in front (`EndedCards.told`),
+  and the first mate's card moves leave an ended card put aside out of the cards off the stack (`offStack`, `src/shared/cardMoveActions.ts`).
+- `endedDraft.bounded.test.ts` runs every order of a pick,
+  a withdrawal,
+  a late change,
+  a restart and a close up to its bound,
+  and shorter bounds with a task's close, on a question and on a card that asked nothing, the ended card put aside and brought back, and a put-off by the captain's reply.
+  `endedWithTask.bounded.test.ts` runs every way a task closes over every kind of card, with words typed on it and without.
+
+`close_card`'s description tells every author to revise the card when they want to ask its question again, since a revision keeps what was entered on it.
+
 ### A question its task's close took down
 
 A task can end before the captain answers its question: it fails, another task takes it over, or someone else closes it.
 The record closes that question with the task (`docs/task-record.md`, "A question a close takes down").
-When the captain had seen it, and it was on the stage and not put aside, the stack keeps drawing it by the rule above, ended by the app (`ended.by` `host`).
+When the captain had seen it,
+and it was on the stage and not put aside,
+or when it holds what they entered and have not sent ("What you left on a card that ended"),
+the stack keeps drawing it by the rule above,
+ended by the app (`ended.by` `host`).
 Its line names the task,
 how it ended and that nothing on the card was done,
 then the first mate's closing sentence when it gave one (`taskEndedLineOf`,
 `src/shared/endedCard.ts`):
 "INF-12 failed before you answered,
 so nothing here was done."
-`questionsEndedWith` (`src/core/orchestrator/endedWithTask.ts`) is the one reader of which cards stay and what their line says, and `CardService.retireTaskCards` the one place they end.
-These do not stay:
+`cardsEndedWith` (`src/core/orchestrator/endedWithTask.ts`) is the one reader of which cards stay and what their line says,
+and `CardService.retireTaskCards` the one place they end,
+but for the task's put-off cards (`putOffsEndedWith`),
+which take the line of a question the close took down as one still up does,
+a reviewer's put-off question naming the work it asks about.
+These never stay:
 
-- the captain's own Drop task, whose confirm line named each question first;
-- a card they never saw, put aside or put off;
-- the app's own cards, such as an approval;
+- any card of a task the captain dropped themselves, since the confirm line named each question first;
+- the app's own cards, such as an approval.
+
+These stay only while they hold something the captain entered and has not sent:
+
+- a question they never saw, put aside or put off by their reply;
 - a merge card once the work merged;
 - a note, and a step only the captain can do.
 
-Such a card stands in for the task's closing note, so one ending never leaves two cards (`standsForClose`, `src/core/orchestrator/endedWithTask.ts`, read by `TaskClosing.placeOutcome`).
+The last two asked nothing the close left undone, so their line says only that the card ended with its task (`taskClosedLineOf`): "This card ended when INF-12 closed.
+Nothing on it waits on you."
+
+A question they had seen stands in for the task's closing note, so one ending never leaves two cards (`standsForClose`, `src/core/orchestrator/endedWithTask.ts`, read by `TaskClosing.placeOutcome`).
 When that note would have answered the captain's message,
 the newest of the task's ended questions answers it in the note's place:
 the saved row keeps `ended.answers`,
@@ -1630,6 +1777,10 @@ another end,
 a direction retired or no longer in the captain's words,
 a merge question turned off,
 or a task set to ask first.
+When such an end leaves the version on offer to the captain,
+the note gets its merge card's buttons back and ends with why the app's approval ended,
+so it is a merge card again and reaches the stack (`docs/delivery-rigor.md`,
+"Changing policy on open work").
 The crewmate's merge card for the newer version revises the held note under its own id (`CrewmateCards.heldNote`):
 approved,
 it stays off the stack for its merge;
@@ -1935,8 +2086,7 @@ The visual rules are the design skill's (`components/cards/ResponseCard.prompt.m
   The name of a host picture copy (a fresh random name on every call),
   the host's fact strip and follow-up rows,
   a plan card's Critique line and button,
-  and a Review finding card's Advice line,
-  advice block and Advise button (`docs/delivery-rigor.md`,
+  and a Review finding card's Advice block and Advise button (`docs/delivery-rigor.md`,
   "Critiquing a plan" and "Advising on review findings") are ignored.
 - **What the captain sees.**
   The snapshot carries `Card.changes`: when the shown version was written, how many parts are new and how many of the seen version's parts are gone, and where each new part starts in the body.
@@ -2012,6 +2162,7 @@ The visual rules are the design skill's (`components/cards/ResponseCard.prompt.m
      The merge's link says whether it filed the task or set one that already existed to start (`TaskGraph.mergesThatFiled`, INF-5647), so an existing task keeps its own line even when the merge linked it in the millisecond it was filed.
      A message whose only effect on a task was a merge or other settle, an interruption, or a sweep across several tasks it did not file or start is never quoted.
   5. The walk names, and never quotes, the task a crewmate found a follow-up on (`file_followup`, the `discovered-from` link a crewmate writes, `foundOn` in `src/core/tasks/taskOrigin.ts`, INF-10811): a follow-up records a defect or risk found outside that task's work, so the message that started that work never asked for it, as a message's own work leaves a crewmate's follow-ups out (`docs/task-capture.md`, "How a message ends").
+     A task the first mate filed for what a change's story left open (`found_on`) reads the same way; one that already existed when it was named keeps its own line.
      With no origin saved on the follow-up itself and no message aimed at it alone, its cards read "From" the task it was found on, even when the first mate started it on that task's report.
      A program a crewmate started is part of its own work, which waits on it, so the program and its parts still read the message that started the crewmate's task; so does a takeover branched from the task it continues, through the work it took over.
 - **What the app saves.**
@@ -2106,7 +2257,7 @@ which asks another model whether each finding is right and which option to pick;
 the reviewer then revises this same card,
 moving `data-inf-recommended`,
 adding an option with its tradeoff row or withdrawing a finding,
-and folds the advice under Advice (`docs/delivery-rigor.md`,
+and folds what it did about each point, while the host shows the advice itself in a block at the card's top (`docs/delivery-rigor.md`,
 "Advising on review findings").
 The first mate may still pass `review_task_id` with its builder's `task_id` when it puts a blocked review to the captain (INF-63, accepted direction B); the host refuses a missing or unrelated review, and the card is the first mate's own, headed first mate with no task key (INF-2714).
 The native phone reader shows the same label without running the body or offering buttons.

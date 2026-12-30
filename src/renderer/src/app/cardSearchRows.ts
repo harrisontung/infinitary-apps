@@ -41,7 +41,7 @@ export type CardSearchFacts = {
 type State = "shown" | "new" | "aside" | "held" | "waiting" | "away";
 
 export function searchableCard(card: Card): boolean {
-  return !card.ended && (card.minimized === true || onStage(card));
+  return card.minimized === true || (!card.ended && onStage(card));
 }
 
 /** A card put aside or away comes forward only through a change, which a view with changes off cannot send. */

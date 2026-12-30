@@ -29,6 +29,8 @@ export const MAC_UNIT_FILES = [
   "src/core/placed/loadPeak.integration.test.ts",
   // The graphics driver's entries beside the ioreg that prints them.
   "src/core/placed/macGraphics.integration.test.ts",
+  // The graphics program, which only a Mac builds, over CoreFoundation's own values.
+  "src/core/placed/macGraphics.test.ts",
   // APFS cloning and macOS filesystem behavior.
   "src/core/folderMove/copy.test.ts",
   "src/core/folderMove/move.test.ts",
@@ -50,6 +52,7 @@ export const MAC_UNIT_FILES = [
   "src/core/workspace/worktreeSeeds.integration.test.ts",
   "src/core/devices/relay.test.ts",
   "src/core/devices/remoteLogin.test.ts",
+  "src/core/devices/macDownloadSources.integration.test.ts",
   "src/core/devices/remoteLoginDownload.test.ts",
   "src/core/devices/remoteLoginForward.test.ts",
   "src/core/devices/remoteLoginFound.test.ts",

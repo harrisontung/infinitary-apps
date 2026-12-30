@@ -11,6 +11,7 @@
   "refuseEachNewCardWasAlreadyShown": "Ya se mostró cada tarjeta nueva",
   "refuseEveryProjectIsShown": "Ya se muestran todos los proyectos",
   "refuseFirstMateCannotControl": "Este ordenador no puede controlarlo",
+  "refuseFirstMateNotWorking": "Tu primer oficial no está trabajando",
   "refuseFirstMateShownNow": "Ya se muestra",
   "refuseInfinitaryCouldNotConfirmHowThisCopy": "Infinitary no pudo confirmar cómo se instaló esta copia",
   "refuseNoCallIsOn": "No hay ninguna llamada en curso",

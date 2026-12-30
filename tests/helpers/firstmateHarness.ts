@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { ACTIONS, actionRefusal } from "@shared/actions";
 import type { Card } from "@shared/cards";
 import type { FmEvent, FmUsage } from "@shared/events";
-import type { KnowledgeDirectionChange, KnowledgeDirectionsArgs } from "@shared/knowledge";
+import type { KnowledgeDirectionChange } from "@shared/knowledge";
+import type { KnowledgeDirectionsArgs } from "@shared/knowledgeReadArgs";
 import type { PersonalSnapshot } from "@shared/personal/manifest";
 import type { PanelMounts } from "@shared/personal/mounts";
 import type { ModelsCatalogView, Slot } from "@shared/quota";
@@ -325,6 +326,8 @@ export function setup(
     oldestLineJob?: ConstructorParameters<typeof CrewSupervisor>[0]["oldestLineJob"];
     failCreate?: string;
     onCaptainTurnAccepted?: () => void;
+    /** Hears the turn every window can interrupt (`InterruptOffer`). */
+    turnTold?: ConstructorParameters<typeof FirstmateAgent>[0]["turnTold"];
     /** A live call's hook for the first mate's words said before its turn ends (`Calls.say`). */
     sayOnCall?: ConstructorParameters<typeof FirstmateAgent>[0]["sayOnCall"];
     /** The turn the answer check waits for, as the app wires it; absent, it runs from its wait's own timer. */
@@ -494,6 +497,7 @@ export function setup(
         options.onTurnSettled?.(outcome);
       },
       onCaptainTurnAccepted: options.onCaptainTurnAccepted,
+      ...(options.turnTold ? { turnTold: options.turnTold } : {}),
       personalize: {
         preferences,
         personal: () => options.personal ?? { extensions: [] },

@@ -123,6 +123,8 @@
   "commandFirstMatesOpen": "Przełącz pierwszego oficera",
   "commandFirstMatesOpenWords": "pierwszy oficer, komputer, przełącz, inny",
   "commandFirstMatesShow": "Pokaż swojego pierwszego oficera na komputerze {name}",
+  "commandFirstmateInterrupt": "Przerwij pracę pierwszego oficera",
+  "commandFirstmateInterruptWords": "przerwij, zatrzymaj, anuluj, zakończ, utknął, zawieszony, odblokuj, pierwszy oficer",
   "commandFirstmateReply": "Otwórz rozmowę",
   "commandFirstmateReplyWords": "rozmowa, czat, historia, odpowiedź, wiadomość, karty",
   "commandFocusCardActions": "Przejdź do przycisków karty",

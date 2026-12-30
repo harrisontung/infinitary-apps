@@ -184,6 +184,8 @@ Quando nenhuma conta pode rodar um projeto, o trabalho dele espera, e uma linha 
 
 Quando você tem duas ou mais contas do provedor que seu imediato usa, os Ajustes deixam você escolher em qual delas seu imediato responde.
 Uma etiqueta **imediato** marca essa conta.
+O trabalho da tripulação usa essa conta por último.
+O novo trabalho da tripulação só a usa quando nenhuma outra conta desse provedor pode fazer o trabalho, ou enquanto todas as outras que podem têm 10% ou menos restante e ela tem mais de 15%.
 
 ## Modelos novos {#new-models}
 
@@ -200,6 +202,10 @@ Em uma conta do Claude, ela diz a versão do Claude Code que respondeu.
 Em qualquer conta, ela nomeia cada modelo novo no quadro de modelos e onde ele está, ou diz que não há modelos novos.
 Uma conta conectada em outro computador seu que executa trabalho oferece a mesma opção sob o nome desse computador, e a verificação acontece nesse computador.
 Se o Infinitary desse computador for mais antigo, a opção diz para você atualizar o Infinitary lá primeiro.
+
+Depois que você muda o nível de um modelo em **Modelos**, um modelo em **Sem uso** nunca é escolhido sozinho.
+Quando nenhum modelo dos seus níveis está disponível, porque as contas dele estão pausadas, desconectadas ou sem login, o trabalho da tripulação e as revisões esperam e dizem o motivo até um voltar, e as perguntas de decisão do Infinitary ficam sem resposta.
+Um modelo que você nomeia para uma tarefa continua rodando.
 
 ## Velocidade da tripulação {#crew-speed}
 

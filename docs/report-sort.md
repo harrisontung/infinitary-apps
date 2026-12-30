@@ -347,7 +347,9 @@ so a rule above marked "may ride" still goes at once when the report carries som
 
 ## Reports that woke nobody
 
-A report call the sort leaves quiet, or one a later call in its turn replaced, still says something the first mate has not heard (#2004).
+A report call the sort leaves quiet still says something the first mate has not heard (#2004);
+a later call in the same turn joins its words rather than replacing them (`docs/task-record.md`,
+"A typed result and where a working copy starts").
 The task keeps count of them, and its next report wake names them, so nothing wakes for a routine report and nothing in one is lost.
 
 - **What is kept.**

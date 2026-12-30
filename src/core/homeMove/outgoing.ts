@@ -56,7 +56,10 @@ export type LocalTask = {
   id: string;
   /** Its key and title, as a line names it. */
   handle: string;
-  /** Whether it moves to the move's destination now; otherwise `refusal` says why, naming it. */
+  /**
+   * Whether it moves to the move's destination now; otherwise `refusal` says
+   * why, naming it, in the language this home speaks when it is read.
+   */
   movable: boolean;
   refusal?: string;
   /**
@@ -379,11 +382,11 @@ export class OutgoingHomeMove {
     const gaps: HomeMoveGap[] = [];
     const words = HOME_MOVE_WORDS;
     if (!computer?.runsWork) {
-      gaps.push({ id: "not-work", level: "blocks", text: words.notWork(name) });
+      gaps.push({ id: "not-work", level: "blocks", text: words.notWork(shown) });
       return { deviceId, name: name.slice(0, 160), gaps, secrets };
     }
     if (!this.host.speaksMove(deviceId)) {
-      gaps.push({ id: "out-of-reach", level: "blocks", text: words.outOfReach(name) });
+      gaps.push({ id: "out-of-reach", level: "blocks", text: words.outOfReach(shown) });
       return { deviceId, name, gaps, secrets };
     }
     let facts: HomeMoveFacts;
@@ -391,7 +394,7 @@ export class OutgoingHomeMove {
     try {
       facts = homeMoveFactsSchema.parse(await this.host.ask(deviceId, HOME_READY_ORDER, []));
     } catch {
-      gaps.push({ id: "out-of-reach", level: "blocks", text: words.outOfReach(name) });
+      gaps.push({ id: "out-of-reach", level: "blocks", text: words.outOfReach(shown) });
       return { deviceId, name, gaps, secrets };
     }
     if (this.running) gaps.push({ id: "moving", level: "blocks", text: words.alreadyMoving });
@@ -399,17 +402,17 @@ export class OutgoingHomeMove {
       gaps.push({
         id: "version",
         level: "blocks",
-        text: words.version(name, facts.appVersion, this.host.appVersion),
+        text: words.version(shown, facts.appVersion, this.host.appVersion),
       });
     if (facts.firstMateRunning)
-      gaps.push({ id: "first-mate-there", level: "blocks", text: words.firstMateThere(name) });
+      gaps.push({ id: "first-mate-there", level: "blocks", text: words.firstMateThere(shown) });
     if (!facts.background)
-      gaps.push({ id: "background", level: "blocks", text: words.noBackground(name) });
+      gaps.push({ id: "background", level: "blocks", text: words.noBackground(shown) });
     const canGiveAddress = this.host.speaksAddedAddress?.(deviceId) === true;
     const given = canGiveAddress ? address : undefined;
     let addressCheck: HomeMoveReady["addressCheck"];
     if (facts.addresses.length === 0)
-      gaps.push({ id: "addresses", level: "blocks", text: words.noAddresses(name) });
+      gaps.push({ id: "addresses", level: "blocks", text: words.noAddresses(shown) });
     let reached: string | undefined;
     let devices: DialFound[] | undefined;
     if (facts.addresses.length) {
@@ -425,7 +428,7 @@ export class OutgoingHomeMove {
         ));
         if (given) addressCheck = checkedAddress(reach, given);
       } catch {
-        gaps.push({ id: "out-of-reach", level: "blocks", text: words.outOfReach(name) });
+        gaps.push({ id: "out-of-reach", level: "blocks", text: words.outOfReach(shown) });
         return { deviceId, name, gaps, secrets };
       }
       [reached] = reach.answered;
@@ -489,17 +492,17 @@ export class OutgoingHomeMove {
     }
     const moving = tasks.filter((task) => task.movable);
     if (moving.length)
-      gaps.push({ id: "tasks", level: "notes", text: words.tasksMoveFirst(moving.length, name) });
+      gaps.push({ id: "tasks", level: "notes", text: words.tasksMoveFirst(moving.length, shown) });
     if (facts.ownRecord)
-      gaps.push({ id: "own-record", level: "notes", text: words.ownRecord(name) });
+      gaps.push({ id: "own-record", level: "notes", text: words.ownRecord(shown) });
     if (facts.selfUpdate === false)
       gaps.push({
         id: "self-update",
         level: "notes",
         tone: "warn",
-        text: words.noSelfUpdate(name),
+        text: words.noSelfUpdate(shown),
       });
-    const signIns = await signInsLine(this.host, deviceId, name);
+    const signIns = await signInsLine(this.host, deviceId, shown);
     gaps.push(...signIns.gaps);
     for (const computer of overSsh)
       gaps.push({
@@ -528,7 +531,7 @@ export class OutgoingHomeMove {
         level: "notes",
         text:
           secrets === "copy"
-            ? words.secretsGo(name)
+            ? words.secretsGo(shown)
             : secrets === "move" || secrets === "sign"
               ? words.secretsMove(
                   shown,
@@ -538,7 +541,7 @@ export class OutgoingHomeMove {
                 )
               : stay
                 ? words.secretsStay(shown, stay)
-                : words.secrets(name),
+                : words.secrets(shown),
       });
     }
     // An integration that is a host's own sign-in, as GitHub's is, is named
@@ -554,7 +557,7 @@ export class OutgoingHomeMove {
       gaps.push({
         id: "integrations",
         level: "notes",
-        text: words.integrations(name, integrations),
+        text: words.integrations(shown, integrations),
       });
     gaps.push(...(await programsMissing(this.host, deviceId, name)));
     for (const project of await this.uncommitted())

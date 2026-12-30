@@ -48,6 +48,7 @@ import { fencedPiReadTools } from "./fencedTools";
 import { insidePiTools } from "./insideTools";
 import { LOCAL_CONTEXT_RESERVE } from "./ollamaStream";
 import { PiOneShotSession } from "./oneShotSession";
+import { ownedPiSearchTools, ownedSearchTool } from "./ownedSearch";
 import { gatePiCalls } from "./piGate";
 import { createCrewmateResourceLoader } from "./piResourceLoader";
 import { sentRequests } from "./requestClock";
@@ -421,7 +422,7 @@ async function openCoding(
   const shellCalls = new ShellCalls({ workingCopy: spec.cwd });
   // A fenced session has only reads confined to its working copy: none of
   // Pi's own set, and no shell.
-  const customTools: ToolDefinition[] = [
+  const given: ToolDefinition[] = [
     ...piToolsOf(spec.tools),
     ...ownTools,
     ...(spec.fenced ? fencedPiReadTools(spec.cwd) : []),
@@ -451,6 +452,16 @@ async function openCoding(
         ]
       : []),
   ];
+  // Pi's grep and find start rg and fd from this app, where no working
+  // folder may name the task (fd starts in the app's own folder), so they
+  // are run as this session's own, as its shell commands are (`ownedSearch`).
+  const givenNames = new Set(given.map((tool) => tool.name));
+  const customTools = spec.fenced
+    ? given
+    : [
+        ...given.map((tool) => ownedSearchTool(tool, spec.owner)),
+        ...ownedPiSearchTools(spec.cwd, spec.owner).filter((tool) => !givenNames.has(tool.name)),
+      ];
   const runtime = binding.runtime;
   const routedModel = spec.model ? runtime.getModel(spec.model.provider, spec.model.id) : undefined;
   const level = spec.thinking.level;

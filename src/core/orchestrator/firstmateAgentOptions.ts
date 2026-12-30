@@ -2,6 +2,7 @@ import type { ActionActor, ActionName } from "@shared/actions";
 import type { CutOff } from "@shared/authFailure";
 import type { TurnFailureReason, TurnTrigger } from "@shared/diagnostics";
 import type { FmEvent, FmUsage } from "@shared/events";
+import type { FirstmateTurnView } from "@shared/firstmateTurn";
 import type { ForgeSignInState } from "@shared/forges";
 import type { ModelSlotsView } from "@shared/modelSlots";
 import type { ModelsCatalogView, QuotaSnapshotView, Slot } from "@shared/quota";
@@ -139,7 +140,7 @@ export type FirstmateAgentOptions = {
   offeredModels?: () => Pick<ModelSlotsView, "models" | "byName">;
   /**
    * Whether routing stands on the person's own placements
-   * (`ModelSlots.routable().rung`) or a fallback rung when nothing placed is
+   * (`ModelSlots.routable().rung`), waits for one, or stands on a fallback rung when nothing placed is
    * available; omitted reads as placed (tests).
    */
   routingRung?: () => RoutingRung;
@@ -210,6 +211,8 @@ export type FirstmateAgentOptions = {
    */
   secretAsks?: SecretAskReach;
   broadcastEvent: (event: FmEvent) => void;
+  /** The turn a window can interrupt reads differently, null once none runs. Absent in tests of anything else. */
+  turnTold?: (turn: FirstmateTurnView | null) => void;
   /** Synchronous acceptance witness; applies to main input and card-thread turns alike. */
   onCaptainTurnAccepted?: () => void;
   correctionCase?: (request: CorrectionCaseRequest) => Promise<unknown>;

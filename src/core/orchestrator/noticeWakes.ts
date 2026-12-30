@@ -18,6 +18,7 @@ import {
 } from "@shared/captainAllowances";
 import { HERE } from "@shared/deviceNames";
 import type { DiskGrowth, DiskPause } from "@shared/diskResources";
+import { formatDurationShort } from "@shared/durationWords";
 import {
   directionOverrideEndedWords,
   directionOverrideWords,
@@ -28,11 +29,11 @@ import {
 import { type LeftoversReport, leftoversKept, leftoversParts } from "@shared/leftoverPrograms";
 import type { PanelFailingRead } from "@shared/personal/manifest";
 import type { PlanCritiqueFinding } from "@shared/planCritique";
-import { formatDurationShort } from "@shared/quotaSignals";
 import type { FseventsdReading } from "@shared/resources";
 import type { AdvisedQuestion } from "@shared/reviewAdvice";
 import type { EffectiveTaskPolicies } from "@shared/taskPolicies";
 import { appTool, seatTool } from "../axi/appToolWords";
+import type { StayingCopy } from "../computers/copyClose";
 import type { CorrectionInput, CorrectionReview } from "../decisions/correctionTypes";
 import type { ForgeReadiness } from "../forge";
 import type { FreezeLine } from "../freeze/freezeRecorder";
@@ -407,6 +408,21 @@ export type NoticeFacts =
     }
   | {
       /**
+       * A closed task's working copy is still there after its close
+       * answered (`tellCopyStays`): its work could not be saved, so nothing
+       * was deleted, or its work is saved and the copy could not be removed.
+       */
+      kind: "closed-copy-stays";
+      task: WakeKeyedTask;
+      why: StayingCopy["why"];
+      reason: string;
+      /** The computer that runs work holding it, as Devices names it; absent for the home's own. */
+      computer?: string;
+      /** The copy's folder, on the home. */
+      folder?: string;
+    }
+  | {
+      /**
        * The task left a computer that runs work while still open, as a move
        * off it does, and the close of its conversation there ran its stops,
        * ended programs or left a kept job running (docs/leftover-programs.md,
@@ -494,7 +510,7 @@ export type NoticeFacts =
       /**
        * The advice on a reviewer's Review finding card, told to that reviewer
        * once (docs/delivery-rigor.md "Advising on review findings"): the
-       * advisor's typed answers, the model it ran on, the words the captain
+       * adviser's typed answers, the model it ran on, the words the captain
        * sent with the press, and whether it read an earlier version than the
        * card shows.
        */
@@ -1141,6 +1157,7 @@ export const NOTICE_WORDS: KindWords<NoticeFacts> = {
   "batch-start-failed": (facts) => renderBatchStartFailed(facts),
   "batch-unmerged": (facts) => renderBatchUnmerged(facts),
   "away-copy-kept": (facts) => awayCopyKeptWords(facts),
+  "closed-copy-stays": (facts) => closedCopyStaysWords(facts),
   "computer-move-ended": (facts) => moveEndedWords(facts),
   "left-computer-leftovers": (facts) => leftComputerWords(facts),
   "work-handed-over": ({ running }) =>
@@ -1271,6 +1288,26 @@ function awayCopyKeptWords(facts: Extract<NoticeFacts, { kind: "away-copy-kept" 
       ? `What it held that never merged - its later commits and its uncommitted edits, saved as one commit ${facts.kept.sha.slice(0, 7)} - is in your project's repository at ${facts.kept.ref}. Compare it with your working copy (git diff HEAD ${facts.kept.ref}) and take what your task still needs; nothing of it is applied for you.`
       : `What it held that never merged - its later commits and its uncommitted edits, saved as one commit ${facts.kept.sha.slice(0, 7)} - is kept at ${facts.kept.ref} in your project on the computer the first mate lives on, which your working copy cannot reach. If your task still needs it, report that with needs_firstmate, naming the ref.`;
   return `${facts.computer}, which your task moved off while it was out of reach, is back. Its conversation there is closed, so it no longer runs your task. ${copy}. ${held} Keep working without restarting; this notice changes nothing else.`;
+}
+
+/**
+ * What the first mate is told of a closed task's working copy that stays.
+ * Discarding a closed task's copy again removes it with whatever it holds, so
+ * a copy whose work is not saved goes only on the captain's yes.
+ */
+function closedCopyStaysWords(facts: Extract<NoticeFacts, { kind: "closed-copy-stays" }>): string {
+  const { task, computer, folder } = facts;
+  const where = computer ? ` on ${computer}` : folder ? `, at ${folder}` : "";
+  // i18n-exempt: operational guidance served only to the first mate's model
+  const again = computer ? `the next time ${computer} is back` : "at its next start";
+  const words =
+    facts.why === "unsaved"
+      ? // i18n-exempt: operational guidance served only to the first mate's model
+        `its work could not be saved first, so nothing was deleted, and the app tries again ${again}. ${seatTool("settle_task")} discard on ${task.key} removes the copy with that work in it, so ask the captain on one card before you do that`
+      : // i18n-exempt: operational guidance served only to the first mate's model
+        `nothing it held is lost, but the copy itself could not be removed. The app tries again ${again}; ${seatTool("settle_task")} discard on ${task.key} tries sooner`;
+  // i18n-exempt: operational guidance served only to the first mate's model
+  return `[fm-op] ${task.key} "${task.title}" is closed, and its working copy stays${where}: ${words}. The reason given: ${facts.reason}`;
 }
 
 /**

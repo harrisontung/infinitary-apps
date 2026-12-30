@@ -487,6 +487,7 @@ export class CrewTurns {
     task.lastTurnError = undefined;
     task.lastTurnCutOff = undefined;
     task.lastTurnContextOverflow = undefined;
+    task.lastTurnWindowTooSmall = undefined;
     task.lastTurnTooLong = undefined;
     task.lastTurnStartShortage = undefined;
     task.lastTurnRefused = undefined;
@@ -899,7 +900,7 @@ export class CrewTurns {
     task.lastTurnUnexpected = undefined;
     // A turn that ended with the app still up breaks a run of unexpected
     // ends under the lane's turns (docs/inbox.md, "A turn the app stops under twice").
-    if (!cut && !cutByUpdate) this.core.options.inbox.answered(task.id);
+    if (!cut && !cutByUpdate) this.core.options.inbox.holds.answered(task.id);
     let crashHeld = false;
     const providerError = paused || cut ? undefined : task.lastTurnError;
     // Disconnect is a host decision, not a loss of credentials. Keep the
@@ -912,8 +913,11 @@ export class CrewTurns {
     // one fresh conversation, as the first mate's does; a second one, in
     // that fresh conversation, is the first mate's to act on, and whatever
     // wakes the task next opens another fresh conversation rather than
-    // failing in this one again (`contextSpent`).
+    // failing in this one again (`contextSpent`). A window too small for any
+    // conversation fails a fresh one the same way, so it gets neither: the
+    // first mate hears at once that only a larger-window model can help.
     const overflowed = providerError !== undefined && task.lastTurnContextOverflow === true;
+    const windowTooSmall = overflowed && task.lastTurnWindowTooSmall === true;
     const tooLong = providerError !== undefined ? task.lastTurnTooLong : undefined;
     // The words the stuck count compares a refusal by: the backend's typed
     // refusal of the conversation, whose words name a fresh message each
@@ -935,15 +939,16 @@ export class CrewTurns {
     task.lastTurnError = undefined;
     task.lastTurnCutOff = undefined;
     task.lastTurnContextOverflow = undefined;
+    task.lastTurnWindowTooSmall = undefined;
     task.lastTurnTooLong = undefined;
     task.lastTurnStartShortage = undefined;
     task.lastTurnRefused = undefined;
     task.lastTurnServerReason = undefined;
     task.lastTurnReplyRefused = undefined;
     task.lastTurnBypassWithheld = undefined;
-    const recoverContext = overflowed && !task.contextRecovered;
+    const recoverContext = overflowed && !windowTooSmall && !task.contextRecovered;
     if (!providerError && !paused && !cut) task.contextRecovered = undefined;
-    if (overflowed && !recoverContext) task.contextSpent = true;
+    if (overflowed && !recoverContext && !windowTooSmall) task.contextSpent = true;
     // A cut-off is a fact about the account, not only this turn: it stands
     // there until a fact changes (docs/quota.md "Typed cut-offs"). A turn on
     // another computer met it on that computer's own sign-in, which records
@@ -1025,7 +1030,7 @@ export class CrewTurns {
       !disconnecting &&
       providerError !== undefined &&
       isSignInFailure(task.session?.controlProfile, providerError, cutOff);
-    const outage = this.core.options.inbox.outage(task.id);
+    const outage = this.core.options.inbox.holds.outage(task.id);
     const inFlight = task.turn.takeRows();
     // A turn the client began by itself, such as after a background
     // command's notice, carries no lane row, so the honest retry below would
@@ -1110,7 +1115,7 @@ export class CrewTurns {
           task.heardRows ?? new Set(),
         );
         // A spent allowance is not asked again before its reset.
-        released = this.core.options.inbox.releaseAfterProviderFailure(
+        released = this.core.options.inbox.holds.releaseAfterProviderFailure(
           inFlight,
           cutOff?.class === "no_headroom" && cutOff.resetsAt !== undefined
             ? { notBefore: cutOff.resetsAt }
@@ -1128,7 +1133,7 @@ export class CrewTurns {
         // As the home's own quit: each goes again, its attempt given back
         // and the cut said (`resetInFlight`).
         // The second unexpected end in a row there holds the lane instead.
-        crashHeld = this.core.options.inbox.releaseCut(inFlight, { unexpected }).held;
+        crashHeld = this.core.options.inbox.holds.releaseCut(inFlight, { unexpected }).held;
       } else if (cutByUpdate) {
         // Cut before it ended there: its words go again, due once its
         // computer is back, with no attempt spent.
@@ -1157,13 +1162,13 @@ export class CrewTurns {
     const firstFailure = !retrying || outage.failures === 0;
     const stuckAt = refusalsToStop({ bypassWithheld, replyRefused });
     const stuck = retrying && !cutOff && released !== undefined && released.refusals >= stuckAt;
-    if (stuck) this.core.options.inbox.holdStuck(task.id);
+    if (stuck) this.core.options.inbox.holds.holdStuck(task.id);
     // The outage as it stands after this failure, for the feed line.
     const retry =
       retrying && released && !cutOff
         ? {
             failures: released.failures,
-            since: this.core.options.inbox.outage(task.id).since ?? this.core.now(),
+            since: this.core.options.inbox.holds.outage(task.id).since ?? this.core.now(),
             ...(stuck ? { stuck: true as const } : {}),
           }
         : undefined;
@@ -1271,6 +1276,7 @@ export class CrewTurns {
         // So is the context limit: the line says the crewmate goes on in a new
         // conversation, which a fresh one or the next wake opens, whatever the words.
         if (overflowed) typed = { ...typed, contextOverflow: true };
+        if (windowTooSmall) typed = { ...typed, windowTooSmall: true };
         // So is a client the system had no room to start, whatever words the client library used.
         if (startShortage) typed = { ...typed, startShortage: true };
         tasks.turns.recordTurnFailure(
@@ -1279,6 +1285,8 @@ export class CrewTurns {
           typed,
           retry,
           providerError !== undefined ? serverReason : undefined,
+          // The record keeps the mark, so a relaunch still opens a new conversation.
+          task.contextSpent ? (tasks.get(task.id)?.sessionFile ?? undefined) : undefined,
         );
         return undefined;
       }
@@ -1436,9 +1444,11 @@ export class CrewTurns {
               ...(serverReason ? { serverReason } : {}),
               ...(keptReport ? { keptReport } : {}),
               ...(sameAccount ? { sameAccount } : {}),
-              ...(task.contextSpent
-                ? { conversationFull: this.core.options.tasks.get(task.id)?.key || task.id }
-                : {}),
+              ...(windowTooSmall
+                ? { windowTooSmall: this.core.options.tasks.get(task.id)?.key || task.id }
+                : task.contextSpent
+                  ? { conversationFull: this.core.options.tasks.get(task.id)?.key || task.id }
+                  : {}),
             },
           };
       if (signInFailure) {

@@ -95,14 +95,14 @@ class PhoneCallTest {
         @OptIn(ExperimentalCoroutinesApi::class)
         fun passes(ms: Long) { scheduler.advanceTimeBy(ms); scheduler.runCurrent() }
         fun press(card: String? = null) { call.start(card); settle() }
-        /** Answers the oldest thing owed. */
-        fun answer(yes: Boolean = true) {
+        /** Answers the oldest thing owed; a refused start says [reason]. */
+        fun answer(yes: Boolean = true, reason: String = "busy") {
             when {
                 sound.asked.isNotEmpty() -> sound.asked.removeFirst().complete(yes)
                 sound.opening.isNotEmpty() -> sound.opening.removeFirst().let { if (yes) it.complete(Unit) else it.completeExceptionally(PhoneError.Unavailable) }
                 home.voices.isNotEmpty() -> home.voices.removeFirst().complete(if (yes) "ready" else "unavailable")
                 home.starts.isNotEmpty() -> home.starts.removeFirst()
-                    .complete(if (yes) PhoneCallStarted(true, home.started.last()) else PhoneCallStarted(false, reason = "busy"))
+                    .complete(if (yes) PhoneCallStarted(true, home.started.last()) else PhoneCallStarted(false, reason = reason))
             }
             settle()
         }
@@ -346,6 +346,8 @@ class PhoneCallTest {
         assertTrue("The greeting lists the voices' providers", hello["changes"].list.any { it.text == PhoneContract.liveVoiceSources })
         // INF-15533's plan, part voice-phone-calls: the home sends this phone's call the voice's moves and lights.
         assertTrue("The greeting lists the voice's moves", hello["changes"].list.any { it.text == PhoneContract.callVoiceMoves })
+        // INF-16689's plan, part section-moves-phones: the home offers this phone's voice Show a section.
+        assertTrue("The greeting lists sections", hello["changes"].list.any { it.text == PhoneContract.callVoiceSections })
         assertTrue("The greeting lists held presses", hello["changes"].list.any { it.text == PhoneContract.callVoiceHeldPresses })
         // INF-17557: the home sends this phone's call between the parts of a long board.
         assertTrue("The greeting lists a call between parts", hello["changes"].list.any { it.text == PhoneContract.callBetweenParts })
@@ -425,10 +427,56 @@ class PhoneCallTest {
         assertNull(PhoneVoiceMoves.goTo(move(null), cards))
     }
 
+    // Formal verification, bounded (INF-16689's plan, part section-moves-phones): "a show-section move brings into view
+    // only the section the voice named, on the version of the card it was told, or moves nothing and says why". Every pair
+    // of two cards' ids and four versions each, as the one the voice read and the one in front, and no card in front.
+    // `tests/browser/phone-card-sections.test.ts` holds the page's half.
+    @Test fun showsASectionOnlyOnTheCardAndVersionTheVoiceRead() {
+        // The offer and the opening a card carries, beside its version as `cardVersionOf` (`src/shared/cardVersion.ts`) words it.
+        val versions = listOf(
+            Triple(null, null, null), Triple("offer-1", null, "offer-1/"), Triple(null, "life-1", "/life-1"),
+            Triple("offer-1", "life-1", "offer-1/life-1"),
+        )
+        val read = listOf("card-plan", "card-other").flatMap { id -> versions.map { id to it } }
+        fun card(id: String, offer: String?, opening: String?) = PhoneCard.read(
+            PhoneJson.parse(
+                """{"id":"$id","title":"Where markers are stored","body":"<p>One row per marker.</p>","author":"crewmate","priority":1,""" +
+                    """"createdAt":1,"actions":[]${offer?.let { ""","offerId":"$it"""" }.orEmpty()}${opening?.let { ""","lifecycleId":"$it"""" }.orEmpty()}}""",
+            ),
+        )
+        var shows = 0
+        for ((id, told) in read) {
+            val move = PhoneVoiceMove("m", "cards.show-section", section = PhoneVoiceSection(id, told.third, "fold", "Storage format"))
+            for ((front, now) in read) {
+                val same = id == front && told.third == now.third
+                assertEquals(
+                    "$id $told with $front $now in front",
+                    if (same) null else PhoneVoiceMoveRefusal.sectionCardChanged,
+                    PhoneVoiceMoves.sectionRefusal(move, card(front, now.first, now.second)),
+                )
+                if (same) shows += 1
+            }
+            assertEquals(PhoneVoiceMoveRefusal.noCard, PhoneVoiceMoves.sectionRefusal(move, null))
+        }
+        assertEquals(8, shows)
+        assertEquals(
+            PhoneVoiceMoveRefusal.sayWhichSection,
+            PhoneVoiceMoves.sectionRefusal(PhoneVoiceMove("m", "cards.show-section"), card("card-plan", null, null)),
+        )
+    }
+
+    // The home reads a refusal of up to 300 characters (`callMovedSchema`), and a section's name may be 400.
+    @Test fun namesTheSectionThePageDoesNotDrawInWordsTheHomeReads() {
+        fun words(name: String) = PhoneVoiceMoves.sectionNotDrawn(PhoneVoiceSection("card-plan", null, "heading", name))
+        assertTrue(words("Storage format").contains("Storage format"))
+        assertTrue(words("n".repeat(400)).length <= 300)
+    }
+
     // The home reads `inf:call:moved` strictly (`callMovedSchema`), so each answer has exactly the window's shape.
     @Test fun answersAMoveInTheShapeTheHomeReads() {
         assertEquals(PhoneJson.parse("""{"ran":true,"cardId":"card-release","from":"aside"}"""), PhoneVoiceMoved.Ran("card-release", "aside").payload)
         assertEquals(PhoneJson.parse("""{"ran":true,"cardId":null}"""), PhoneVoiceMoved.Ran(null).payload)
+        assertEquals(PhoneJson.parse("""{"ran":true,"cardId":"card-plan","words":"lit"}"""), PhoneVoiceMoved.Ran("card-plan", words = "lit").payload)
         assertEquals(PhoneJson.parse("""{"ran":false,"refusal":"No card is new"}"""), PhoneVoiceMoved.Refused(PhoneVoiceMoveRefusal.noNewCard).payload)
     }
 
@@ -531,6 +579,9 @@ class PhoneCallTest {
         assertEquals(PhoneCall.Problem.NotStarted, problem { call.dropped() })
         assertEquals(PhoneCall.Problem.Dropped, problem { answers(true, true, true, true); push(PhoneCallLive.Ended("provider-closed")) })
         assertNull(problem { answers(true, true, true, true); push(PhoneCallLive.Ended("hung-up")) })
+        // INF-16949: the voice model's account at its limit, before the call came on or during it.
+        assertEquals(PhoneCall.Problem.Limited, problem { answers(true, true); answer(false, reason = "limited") })
+        assertEquals(PhoneCall.Problem.Limited, problem { answers(true, true, true, true); push(PhoneCallLive.Ended("limited")) })
         assertEquals(PhoneCall.Problem.Left, problem { answers(true, true, true, true); call.left() })
         assertEquals(PhoneCall.Problem.Dropped, problem { answers(true, true, true, true); sound.lost?.invoke() })
         // The phone took the sound away while it opened, so the call never came on.
@@ -684,6 +735,15 @@ class PhoneCallTest {
             read("""{"callId":"c","kind":"move","moveId":"m","move":"cards.go-to","card":"Release","cardId":"card-r"}"""),
         )
         assertEquals(PhoneCallLive.Move(PhoneVoiceMove("m", "cards.next")), read("""{"callId":"c","kind":"move","moveId":"m","move":"cards.next"}"""))
+        assertEquals(
+            PhoneCallLive.Move(
+                PhoneVoiceMove(
+                    "m", "cards.show-section", section = PhoneVoiceSection("card-plan", "offer-1/life-1", "fold", "Storage format", 1, 2),
+                    words = "One row per marker",
+                ),
+            ),
+            read("""{"callId":"c","kind":"move","moveId":"m","move":"cards.show-section","section":{"cardId":"card-plan","version":"offer-1/life-1","kind":"fold","name":"Storage format","nth":1,"of":2},"words":"One row per marker"}"""),
+        )
         assertEquals(
             PhoneCallLive.Armed(PhoneCallArmed("card-footer", "merge")),
             read("""{"callId":"c","kind":"armed","cardId":"card-footer","actionId":"merge"}"""),

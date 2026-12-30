@@ -26,7 +26,12 @@ One command in its shell, `infinitary-browser-axi`, on Pi and the Claude client 
 - `upload` gives a page that asked for a file one from the task's working copy ("A page that asks for a file").
 - `screenshot` photographs the visible page, the whole page, or with `--uid` one element's visible part, into the task's evidence folder, where the crewmate opens it with its read tool; once the captain has handed the browser back it needs `--reason` ("A signed-in page").
 - A file a page downloads is saved in the task's evidence folder, and the next answer says where ("A download").
-- `stop` stops the browser, and `closepage` closes only a second page; `pages`, `console` and `network` read the browser's pages and the page's lists.
+- `stop` stops the browser at once,
+  ending an open or a read still running and any command asked before it,
+  which each say so;
+  an action or a picture that began finishes first,
+  and a stop never ends a browser the captain holds (`crewmateTurns.ts`).
+- `closepage` closes only a second page; `pages`, `console` and `network` read the browser's pages and the page's lists.
 
 Beside it, that crewmate's `emit_card` takes `browser_button`, the label of a card's door to the browser ("From a card" below), with `browser_page` when that door opens a page from the task's project ("A page from the project" below), and `browser_handoff` with an action whose effect opens the browser for the captain ("Asking for help" below), which is also how it asks the captain to make a final submission ("A final submission" below); no other crewmate's schema has either.
 
@@ -44,9 +49,25 @@ The refused task is remembered on that computer until it opens a browser or clos
 A browser still starting holds its room, so two opens racing for the last one never both get it, and a start that fails gives its room back and wakes the waiting crewmates as a stop does.
 The app's quit wakes nobody, and a task that moved to another computer forgets its refusal on this one, so it is not woken for room here, even after it moves back.
 One command runs at a time per task, in the order they came, and each answers within 30 seconds, in words when the page did not finish.
+The crewmate's `stop` alone goes ahead:
+it ends an open or a read still running and every command waiting,
+lets an action or a picture already begun finish first,
+and never overtakes a step of the captain's (`CrewmateTurns`, `src/core/browser/crewmateTurns.ts`).
 
 `TaskBrowsers` (`src/core/browser/taskBrowsers.ts`) is the one owner of every task browser and every word a crewmate reads from one.
-It composes its parts over one typed core (`BrowsersCore`, `browserRecord.ts`, with each browser's record): the crewmate's commands (`crewmateCommands.ts`), the input actions (`pageActions.ts`), signed-in sites (`savedSignInGrants.ts`), each browser's notices (`pageNotices.ts`), the files it writes to the evidence folder (`evidenceFiles.ts`), a site's asks (`siteAsks.ts`), whether anything answers at a page's loopback address (`pageOutages.ts`), who holds a browser and its crewmate's request for help (`browserControl.ts`) and what each of its pages does, a second page included (`pageEvents.ts`).
+It composes its parts over one typed core (`BrowsersCore`,
+`browserRecord.ts`,
+with each browser's record):
+the crewmate's commands (`crewmateCommands.ts`),
+the input actions (`pageActions.ts`),
+signed-in sites (`savedSignInGrants.ts`),
+each browser's notices (`pageNotices.ts`),
+the files it writes to the evidence folder (`evidenceFiles.ts`),
+a site's asks (`siteAsks.ts`),
+whether anything answers at a page's loopback address (`pageOutages.ts`),
+what its crewmate asked and its stop ends (`crewmateTurns.ts`),
+who holds a browser and its crewmate's request for help (`browserControl.ts`) and what each of its pages does,
+a second page included (`pageEvents.ts`).
 Callers drive every browser through `TaskBrowsers`, and import the shapes and words they share from the part that owns them.
 
 ## Finding pages without the browser
@@ -145,7 +166,7 @@ The browser also refuses, and tells the crewmate once:
 
 - a certificate that does not verify: nothing from that site loads, and the browser never goes past it;
 - a site's own sign-in box (HTTP authentication), which it never answers, so the crewmate asks the captain on a card;
-- a request for a client certificate, which it never offers;
+- a request for a client certificate, which it never offers: an open whose page needs one answers that it did not open and why;
 - a passkey request ("A passkey request").
 
 Nothing a page asks for ever opens in the person's own browser or another app by itself:
@@ -234,9 +255,28 @@ The first mate never adds one: when a crewmate's report names a private site the
 
 The home keeps the list in one file (`PrivateSites`, `src/core/browser/privateSites.ts`, `private-sites.json`) and is its one writer.
 The list is one for every computer: a computer that runs work asks the home for it (`inf:work:private-sites`) before each of its crewmate's opens and keeps no copy, and while the home does not answer, the last list it read stands, empty at first.
-A browser here reads the same file before each open.
-Each add or Remove reaches open browsers at once (`PrivateSites.onChange`): the home gives its own browsers the new list and sends it to each computer with an open task browser (`inf:task-browser:private-sites`), and every browser's guard ends the connections it holds to a name no longer listed (`ConnectionGuardHandle.recheck`), so a removed site stops loading at once, on every page.
+A browser here reads the same file before each open and after each change.
+Word of each add or Remove goes out at once (`PrivateSites.onChange`):
+the home gives its own browsers the new list and sends it to each computer with an open task browser,
+or that asked for the list,
+since a browser starting there is not heard open yet (`inf:task-browser:private-sites`,
+`PlacedBrowsers.holdsSites`),
+and every browser's guard ends the connections it holds to a name no longer listed (`ConnectionGuardHandle.recheck`),
+so a removed site stops loading at once,
+on every page.
 A computer out of reach at the change takes the list when the home hears from it again (`PlacedBrowsers.reached`), and the guard checks the list again once a dial ends, so a Remove that lands mid-dial ends that connection too.
+An answer and a change's order can cross on the way (`docs/connection.md`,
+"Pacing and liveness"),
+so a computer that runs work takes an answer whole only when it asked after every order it has heard and no later question's answer is kept (`HomeAnswers`,
+`src/core/browser/homeAnswers.ts`).
+Until then a list that arrives only takes sites away (`privateSitesOnBoth`,
+`src/shared/privateSites.ts`),
+and the computer asks again at once, for a task with an open browser or else for the task it last asked for,
+whose browser may still be starting:
+a removed site stays blocked whichever arrives first,
+and an added one is reached a round trip after its order.
+`src/core/browser/privateSites.arrivals.bounded.test.ts` checks this over every order in which two changes and one open, or one change and two opens, can cross,
+and over every point at which a first browser's engine can finish starting among two changes.
 Every computer admitted to work on the current contract includes this order; an older computer must update before it can run work.
 
 A listed name is still resolved and checked by the guard.
@@ -291,6 +331,8 @@ The refusal names both ways on, since only the crewmate can tell whose page it i
 The list is a floor, never a claim that nothing else is a check: a check drawn in the page itself, or from another issuer, reads as an ordinary control, and the crewmate's guidance still keeps it to the captain.
 
 The host reads a frame from the page's own site in the page's own session, and a frame from another site, which the browser runs apart from the page, through a session of its own that it attaches as the frame starts and lets run only once it is prepared as the page is (`PageFrames`, `src/main/host/taskBrowserFrames.ts`).
+The built-in engine attaches to a page's frames alone (`ProtocolPage.framesOnly`): a page's workers run without its protocol, and the session's own hooks ask the core about their requests.
+Chrome's protocol asks the core about each worker's requests, so that engine attaches to workers too ("Installed browser engines").
 Each element inside such a frame gets a number of its own for the core, its frame's place and the browser's own number in one (`PageFrames.targetOf`), so the core's actions stay the same for every element.
 A frame element's box is measured in its frame and moved by where the frame sits on the page, cut to the part of the frame the page shows; a click lands at that point through the page's own input, and typing goes to the element the frame focused.
 
@@ -940,6 +982,10 @@ After it the field draws the page's host in mono, the rest of its address quiete
 
 The page reaches the view as pictures, never as itself.
 While a view watches (`inf:browser:watch`, a core request every view may ask), the host streams the hidden page's own pictures over the browser's protocol - one when watching starts and one each time the page changes - and sends each to that viewer alone on `inf:browser:frame`; the view draws the newest on a canvas, fitted to its width or at the page's own size.
+Chrome may send a picture at the old size last when a page is resized as it loads,
+so while the newest is not the page's size the host asks for the stream again,
+a quarter second apart and at most eight times (`keepToSize`,
+`src/main/host/pageProtocol.ts`).
 The core keeps each viewer's watches (`BrowserViews`, `src/core/browser/browserViews.ts`): a window on the first mate's computer, or the connection of a computer that controls it, which gets its pictures as `live` frames (`docs/connection.md`, "Live pushes") and hands them to its own windows that watch (`docs/view.md`, "A task's browser on a view").
 The page never enters the app's window, so the app's own menus, More's included, draw over it, and nothing the captain does in the view reaches the page.
 A window that unwatches, loads another document, closes or whose page dies, or a connection that drops, stops its pictures.
@@ -950,6 +996,7 @@ The page lays out at 1280 by 800 (`TASK_BROWSER_PAGE`) unless the captain maximi
 Maximized, the view gives the page its room: the place under its row and the browser's lines, above its foot line, which it asks for on `inf:browser:size`, a core request every view may ask, and asks again when the window's size settles.
 The sharing notice and a refusal line take room from the page, which fits under them.
 The core lays every page of the task's browser out at that size (`TaskBrowsers.sizeView`): its window, its viewport, its pictures and every point the captain presses, and a browser, a second page or Open again that opens while the view stays maximized opens at it.
+A page still opening as the size changes, such as one a sign-in moves to the kept profile, takes the new size once it is there.
 A resize waits only for a click the crewmate's command is making, and a click waits for a resize, so the page never moves between a command finding a control and pressing it; a read, a wait or a load goes on at the new size.
 Restore, Hide or a window that stops watching gives the page back its own size.
 Only a viewer that watches the task may ask, and a size is between 320 by 240 and 3840 by 2400 (`TASK_BROWSER_PAGE_MIN`, `TASK_BROWSER_PAGE_MAX`).
@@ -966,7 +1013,7 @@ Both are core requests every view may ask.
 ### Pictures for a small view
 
 A small view, such as a phone, gives its watch options (`paced-browser-pictures`, `src/shared/contract-changes/`), and its pictures come paced, with the focused field's kind and a sharp still.
-No phone app asks for them yet.
+The iPhone, iPad and Android apps ask for them ("From a phone" below).
 A watch without options, as every window's is, gets the page's stream as it comes, with neither.
 
 - `everyMs` is the shortest time between two pictures, at least 100 (`TASK_BROWSER_PICTURE_GAP_MIN_MS`), so at most ten a second.
@@ -1012,6 +1059,53 @@ A watch without options, as every window's is, gets the page's stream as it come
 One page serves every watch: the shortest interval any of them asked for and a still when any wants one, then each viewer's own pace (`BrowserViews`).
 A view that asks again changes its options, keeps the room it gave the page, and is sent the page as it is now.
 A shorter interval counts at once, from the last picture sent.
+
+### From a phone
+
+The iPhone,
+iPad and Android apps show a task's browser and take it over with the same core requests as a window (`PhoneBrowserPage` in each kit;
+the screens are in [`ios.md`](ios.md),
+"A task's browser",
+and [`android.md`](android.md),
+"A task's browser").
+It opens from a request card's open-browser action, a card's door and the Browser tab of the task's record.
+
+- **Watching** asks for paced pictures, at most one every 150 ms, and draws the page at the size the crewmate works at, fitted, with a pinch to zoom the picture alone.
+- **Taking control** first asks for Face ID, a fingerprint or the device's passcode, afresh each time (the captain's choice `confirm_control` on INF-18544's plan).
+  The check runs before Take control and before a request card's press, since that press itself takes the page (`PhoneBrowserGate`); a no, or a device with no lock, sends nothing.
+  The check is the device's own: the computer hears only the take.
+- **A page the captain holds from another screen** is watched at its own size,
+  with no input,
+  no site's ask and no Return control,
+  until the captain presses Take control there and confirms once (their choice `held_page` on INF-20286's card).
+  `PhoneBrowserHolds` keeps what was confirmed in memory for as long as the app runs, so coming back to the page asks nothing.
+  The fact numbers the captain's holds of a browser (`hold`),
+  so a page returned and taken again elsewhere asks again;
+  a computer that runs work without `numbered-browser-holds` sends no number,
+  and the phone then asks again only when it read the page between the two.
+- **While the captain holds it**,
+  the page is laid out for the phone's room (`inf:browser:size`),
+  and again each time the app comes back to the front;
+  the keyboard covers part of the picture and never resizes the page,
+  so the picture moves to keep the focused field in sight.
+  A return gives the page back its own size.
+- **Input** is the view's own:
+  a tap is a move,
+  a press and a release at that point of the page,
+  one finger scrolls as a wheel,
+  and words the keyboard commits go as the paste command with the words on it (`clipboard`),
+  so no key event spells them;
+  Return,
+  Tab and Backspace go as keys.
+  Nothing is sent unless the captain holds the page and the screen shows it.
+- **The keyboard** opens for the focused field with the content type of its kind (`field` above),
+  so the device offers its saved passwords and the code a message brought;
+  it neither corrects nor learns what is typed there.
+- **Leaving the app** stops the watch, drops the picture and covers the app switcher's own picture of the app; control stays with the captain, and any window can return it.
+  Pictures and typed words are held in memory alone, and no log names them.
+- **A first mate without `paced-browser-pictures`** shows "Update Infinitary on <computer> to show this task's browser here." in place of the page, and the phone asks it for nothing.
+
+A phone has no passkey for the page, no Point at on it and no file to give it; the page's words for a passkey say to look for another way, as on another computer.
 
 ## From a card
 
@@ -1413,8 +1507,23 @@ A browser the captain held while Remove took a site off the list reopens out of 
 Every Return control from the kept profile then leaves the browser only the sign-in pages its entries name (`SavedSignInGrants.reconcileReturned`), so after one that kept nothing - an abandoned sign-in, a site that holds nothing, a page that changed sites or a failed read - none of the pages the captain passed through, a shared sign-in service included, opens in the kept profile again; outside that reopen the page it was left on stays, never reloaded, since it may be a sign-in's one-time return address.
 
 **Where the list lives.**
-`WebSignIns` (`src/core/browser/webSignIns.ts`) is the one writer over `userData/web-sign-ins/`: a 0700 folder with one 0600 file per site, named by a digest of the site, holding the site, when the captain signed in there, which entry it is (`id`), its optional `automatic` rule, the sign-in pages passed through (`via`), the other names under its site that task browsers opened with it (`opened`) and its optional `failedAt`.
+`WebSignIns` (`src/core/browser/webSignIns.ts`) is the one writer over `userData/web-sign-ins/`:
+a 0700 folder with one 0600 file per site,
+named by a digest of the site,
+holding the site,
+when the captain signed in there,
+which entry it is (`id`),
+its optional `automatic` rule,
+the sign-in pages passed through (`via`) and its optional `failedAt`.
+An entry from before also names what task browsers opened under its site (`opened`), which Remove still reads and nothing adds to.
 It holds no cookie and no page storage.
+Beside them,
+one 0600 text file per computer that kept the profile (`shown-<id>.txt`) names every site the kept profile loaded as a page or in a page's frame (`WebSignIns.shown`),
+one line each,
+never an address,
+a page its site's own service worker answered included,
+whoever drove the browser and whether or not the site is signed in, until Remove all.
+Remove needs it, since a browser keeps what a site stored inside another site's page apart and Chrome never tells whose page that was (`docs/saved-data/sites-shown.md`).
 A file from before, a copy of a site's cookies and page storage (version 1), retires: the list deletes it unread the first time it meets it, and Settings never shows it.
 `TaskBrowsers` is its only caller, and each computer keeps its own.
 One lookup finds the entry for a page (`WebSignIns.find`): one whose site is the page's or a name above it, or whose pages passed through hold the page's site, the one also covering the browser's first address first, then one the page lies under, then the newest.
@@ -1476,7 +1585,19 @@ General never lists them.
 In Secrets, each row shows the site’s current rule and opens to the rule control and Remove.
 The list is per computer: this computer's first, under its name once other computers are listed, then each computer that runs work, with its own sites, or a line saying it could not be asked (`WebsiteSignInsSection`, `src/renderer/src/settings/`, read with `inf:browser:sign-ins`, which answers `available: false` where this build keeps no task browsers).
 Each row shows the site with when the captain signed in there, its rule as a `Later tasks` choice and Remove.
-Remove (`inf:browser:sign-ins:remove`, `SavedSignInGrants.remove`) takes the site off that computer's list, drops its grant and recomputes the sign-in pages passed through from the entries left on every affected running browser (including one whose passed-through pages named it), reopens each kept browser's open page out of the kept profile unless its remaining grants allow every open page (reopening in the kept profile if only another open page was disallowed, and leaving a browser the captain holds until Return control), and clears the site in that computer's kept profile - its cookies, its own origins' page storage, and those of the sign-in pages it passed through and the other names under its site task browsers opened with it, where no other entry names them - so every browser using it is signed out at once, a line goes on each such task's timeline, and each crewmate is told on its next command.
+Remove (`inf:browser:sign-ins:remove`,
+`SavedSignInGrants.remove`) takes the site off that computer's list,
+drops its grant and recomputes the sign-in pages passed through from the entries left on every affected running browser (including one whose passed-through pages named it),
+reopens each kept browser's open page out of the kept profile unless its remaining grants allow every open page (reopening in the kept profile if only another open page was disallowed,
+and leaving a browser the captain holds until Return control),
+and clears the site in that computer's kept profile - its cookies,
+its own origins' page storage,
+on its own pages and inside every other site's,
+and those of the sign-in pages it passed through and the other names under both the kept profile showed,
+whatever their port,
+unless another entry names or covers them (one that covers the removed site too claims nothing) - so every browser using it is signed out at once,
+a line goes on each such task's timeline,
+and each crewmate is told on its next command.
 Under each computer's list, Remove all (`inf:browser:sign-ins:remove-all`, `SavedSignInGrants.removeAll`) signs that computer out of every site, including sign-ins in the kept profile that never reached the list, such as a site whose sign-in the captain abandoned or one passed through on the way: it empties the list and takes every browser's allowances at once, before anything waits, so no open finds its way back in, reopens every browser in the kept profile in an empty context of its own, signed out, then empties the kept profile - the built-in engine's partition of every cookie and every origin's site data, and Chrome's by stopping its kept Chrome and deleting its profile folder, by its path when Chrome is not switched on - and each crewmate whose browser could use a sign-in is told on its next command.
 The list, the rule (`inf:browser:sign-ins:automatic`), Remove and Remove all are core requests the captain asks from any window that controls the first mate; the first mate never changes a rule or removes a site.
 
@@ -1679,7 +1800,13 @@ It uses its installed browser identity and does not suppress its automation indi
   or on Linux no window (`src/main/host/chrome/chromeEngine.ts`).
   Closing the browser ends the context and everything it held.
   The kept profile runs in a separate process whose default context keeps its sign-ins on disk ("Signed-in sites").
+  Remove takes each cookie out of the partition Chrome keeps it in (`HostCookie.partitionKey`),
+  so one the site set inside another site's page goes too;
+  the built-in engine takes a cookie out of every partition by its name and address.
   Remove clears a site's page storage there through a page's session, an open page's or a blank one held at its start for it, since Chrome answers the browser's own session with an internal error.
+  Chrome keeps what a site stored inside another site's page apart from what it stored on its own pages, clears it only one such page's site at a time and never lists them,
+  so Remove names every site the kept profile showed and every site a cookie's partition names (`src/main/host/chrome/embeddedStorage.ts`);
+  the built-in engine clears a site inside every page at once (`clearData` with `origin-in-all-contexts`).
   Chrome encrypts them there with its own fixed stand-in key (`--use-mock-keychain` on a Mac, `--password-store=basic` on Linux), never one the system keeps, so they are as safe as the computer's login and its disk; Remove all deletes both installed browsers’ kept profiles.
   Chrome binds no site's sign-in to a key in the computer's keychain (device-bound sessions, which Google's sign-in starts, are off), so a sign-in leaves nothing there and never raises the keychain's own dialog.
 - Chrome on Linux has no window: it draws to memory (`windowless` in `chromeArguments.ts`).
@@ -1752,7 +1879,22 @@ It uses its installed browser identity and does not suppress its automation indi
   the pictures and the picture stream,
   the in-page dropdown rule and the protocol messages the core hears - live in one module (`src/main/host/pageProtocol.ts`),
   with what each document gets before its own script runs beside it (`src/main/host/pageDocument.ts`).
-- Chrome's protocol has no way to pick a client certificate, so Chrome asks in its own window, where nobody answers.
+- Chrome's protocol names no event for a site's request for a client certificate, and Chrome asks in its own window, where nobody answers.
+  The browser's connection guard hears it instead (`src/core/browser/certificateAsk.ts`):
+  asked for a certificate,
+  Chrome drops the connection right after the server answers its hello,
+  and connects again within milliseconds when the computer holds none the site takes,
+  or not until someone answers.
+  A connection dropped there with none to the same host and port in the next two seconds is Chrome's question,
+  so the page waiting for that site stops loading,
+  which takes the question away,
+  and the refusal is told to the core as the built-in engine's is.
+  A site that only offers to take a certificate is refused the same way when the computer holds one it takes, since Chrome cannot be told to go on without; the built-in engine opens it with none.
+  The guard reads record headers for it,
+  never what a connection carries,
+  and a site that answers nothing at all shows no such sign:
+  its open ends at the command's own bound,
+  or at the crewmate's stop.
 
 ### Google's sign-in
 
@@ -1840,6 +1982,21 @@ A download goes to its `downloads/` folder and adds one line to the timeline ("A
 `destinations.test.ts`, `outline.test.ts` and `taskBrowsers.reading.test.ts` beside the modules hold the policy, the outline and the browsers' lifecycle against a stand-in page (`tests/helpers/taskBrowserStandIn.ts`), which every `taskBrowsers.*.test.ts` file shares.
 `outline.test.ts` also holds a ref's book in every ref, kept across reads and numbered on its first, a bare control number naming nothing, and the words that refuse a ref by where it came from.
 It also holds that, once the captain has held the page, typed text reads hidden - in typed fields, a list that completes as one types and an editable part of the page - unless it is just what the crewmate typed, while a chosen option still reads, that the hidden fields are all named, and that a search never reads what is hidden.
+`taskBrowsers.stop.test.ts` holds a crewmate's stop in every order of up to three commands before it,
+over a page that never loads and a browser still starting:
+every command is answered,
+none leaves or later opens a browser,
+a click that began finishes first,
+and a browser the captain took stays.
+`certificateAsk.test.ts` holds how the guard hears a request for a client certificate,
+over each order of records Chrome showed,
+however either side's bytes arrive split,
+and through the real guard to a site that asks.
+`chromeEngine.clientCertificate.integration.test.ts` and `tests/e2e/task-browser-client-certificate.spec.ts` open such a site in the installed Chrome and the built-in engine on Linux,
+whose home holds a stand-in certificate the site takes (`tests/helpers/clientCertificateSite.ts`):
+one answer,
+no certificate sent,
+and a browser that still reads and stops.
 `taskBrowsers.typedNames.test.ts` holds that no name repeats that text either,
 in every way a crewmate or Point at reads a page,
 over a page recorded from the engine (`tests/helpers/typedNamesPage.ts`),
@@ -1919,6 +2076,10 @@ a page gets no window it did not stop for,
 and the page goes on when the window closes or cannot be prepared,
 and past a `debugger` statement of its own.
 `tests/e2e/task-browser-frames.spec.ts` drives the real core and Electron host on a page whose form sits in a frame from another site: the frame reads under its site's line, the crewmate types into its field and sends it with Enter, the page believes it is in front, and a passkey request in the frame ends as not allowed before a second passes on the frame's own clock, with its notice.
+It also opens a page in the built-in engine that starts every kind of worker, one of them in that frame:
+each runs and reports to its site,
+none reaches a server the crewmate did not open,
+and the protocol attached to the frame alone.
 `wheelScroll.test.ts` holds that a wheel does not return until that scroller's scroll has ended, and that a page already at that edge does not wait.
 `tests/e2e/task-browser-actions.spec.ts` exercises the real core delegate and Electron host in the hermetic launcher:
 hover reveals a menu,
@@ -1981,7 +2142,10 @@ pictures of a long scrolled page,
 the visible part,
 the whole page from its top and one element,
 taken without the window ever showing and with the page's size and scroll put back,
-and a watched page made larger whose stream's pictures come at its new size,
+a watched page made larger whose stream's pictures come at its new size,
+Remove signing a site out of its frame on another site's page while that page's own sign-ins stay,
+with the kept profile's Chrome running and with it stopped,
+and taking a site's cookies out of every partition and no other site's in a 120-cookie bounded check,
 and the real task browsers on it sending each top-level page,
 a redirect's hop,
 a refused page and a download with its hash to a local collector (`docs/audit-stream.md`).
@@ -2219,13 +2383,40 @@ and that the captain's row never says the crewmate read the hidden page.
 `cardActions.browser.test.ts` holds that a request card pauses the browser before it goes up, that the captain's click takes the card's own browser and tells the crewmate nothing, that a click or a signed-in site's grant whose browser ended with a quit, or stopped and was replaced, steers the crewmate once with that fact and the feed line and never names the signed-in site, that a browser in the captain's hands is never nudged, the request's refusals, and the one wake on return; `wakes.test.ts` its words, `reportSort.test.ts` the witness, `cardTool.test.ts` the parameter and the first mate's refusal, and `taskFacts.test.ts`, `CardAttachment.test.tsx`, `cardActions.test.ts` and `stackActions.test.ts` the record's words, the strip's tint and its missing button, and the view the action opens.
 `cardActions.browser.test.ts` also holds that a return takes down the request card naming that browser, leaves a card that asked nothing and one naming an older browser, and wakes the crewmate only once.
 The first journey in `tests/e2e/task-browser-handoff.spec.ts` has a crewmate ask the captain to sign in on a local account page: its card's strip reads paused for your help with no button beside the card's action and its browser refuses the crewmate, the card's key opens the record, whose Open shows the paused page and says so, Open browser and sign in hands the captain the page with no word to the crewmate and puts the window's focus on it, the captain types into the page's focused Email field with no click first and signs in with real clicks and typing on the view's picture while no file under the app's data and no model call holds the captain's password, Hide resumes nothing and the sharing notice stays visible before handback, and Return control wakes the crewmate once - its old ref refused, its fresh look leading with the return, the page signed in, and nothing the page logged or asked for in the captain's time reaching it - and its picture of the signed-in page is refused without a reason and taken with one, which its record names.
-`webSignIns.test.ts` holds the list - its folder's and files' modes, one entry per site with no cookie or page storage in it, the rule bound to the entry Settings showed, a mark only on the entry it was given, a copy from before deleted unread, a broken file read as nothing - and which cookies make up a site's sign-in.
+`webSignIns.test.ts` holds the list - its folder's and files' modes,
+one entry per site with no cookie or page storage in it,
+the rule bound to the entry Settings showed,
+a mark only on the entry it was given,
+a copy from before deleted unread,
+a broken file read as nothing;
+the sites the kept profile showed,
+across restarts,
+a line cut short,
+a refused write and a first mate's move;
+and which cookies make up a site's sign-in.
 `taskBrowsers.signIns.test.ts` holds signed-in sites against the stand-in page: a sign-in request opens the kept profile and one without it does not, a site holding nothing is not listed, a second task granted the site is signed in with nothing copied while a third is signed out, a kept browser opens only its allowed sites and the pages passed through, its own navigation and second pages elsewhere leave for an empty context, the rule opens the site without a card, a request is offered the site only while its browser may not use it, a grant is refused to a browser not waiting or stale or with nothing listed, a site that turned it away is marked, Remove clears its cookies and page storage in the kept profile (keeping a sign-in page another entry still names), drops grants and passed-through pages on running browsers and reopens disallowed pages out of the kept profile (closing a disallowed second page while keeping a remaining grant, and reconciling a captain-held browser at Return control with its notice carried to the crewmate while leaving an abandoned sign-in's Return control in place), and a 180-case bounded check verifies single-site removal across grant, shared-via, page and control combinations; an abandoned sign-in's Return control drops the pages it passed through, so a shared sign-in service opens signed out while the sign-in's return address is loaded once, and a 48-case bounded check verifies that Return control from the kept profile leaves only the task's entries and their sign-in pages across earlier grants, pages passed through and how the return ended; `placedBrowsers.test.ts` holds the same orders to a computer that runs work.
 `taskBrowsers.signIns.test.ts` also holds a sign-in request from a computer that runs work, crossing the home as a card and back as an order, kept in the kept profile past its browser's stop.
-`taskBrowsers.signInSites.test.ts` holds a sign-in made on a separate sign-in page under a company's name: the question names the whole site, the entry is kept under it (or under the page's name when the question named only that), later tasks stopped on the sign-in page or a sibling page find it, Remove clears a sibling page's storage, and a task keeps what it may use across its crewmate's stop, the idle stop, a restart and the captain's page from the project, until Stop browser, Remove or its close.
+`taskBrowsers.signInSites.test.ts` holds a sign-in made on a separate sign-in page under a company's name:
+the question names the whole site,
+the entry is kept under it (or under the page's name when the question named only that),
+later tasks stopped on the sign-in page or a sibling page find it,
+Remove clears a sibling page's storage,
+at any port and where a service worker answered the page,
+and what the site and the names under it stored inside every page the kept profile showed,
+keeping a name another entry covers and clearing what it still knows where the list of names cannot be read,
+and a task keeps what it may use across its crewmate's stop,
+the idle stop,
+a restart and the captain's page from the project,
+until Stop browser,
+Remove or its close.
 `cardActions.browser.test.ts` holds the request card's added default and relabeled action, a card left as declared with nothing listed, a crewmate's declared signed-in site never carried, the sign-in mark carried to the request, the click's grant and its feed line when refused, and the saved wake; `wakes.test.ts` its words, `taskBrowser.test.ts` the foot line, `WebsiteSignInsSection.test.tsx` the Settings rows per computer with the rule, and `core.boot.test.ts` the gate.
 The first journey in `tests/e2e/task-browser-saved-sign-ins.spec.ts` has a crewmate's sign-in request open a club page whose server keeps its sign-in in a cookie in the kept profile, the captain sign in, keep `Ask me each time` while returning control, and find the site in Settings with its rule while the list holds no cookie and no file the password; a second task's own browser then reads the page signed out, its request offers `Use my <site> sign-in` as its default beside `Sign in myself`, and that one click signs the page in with nothing copied and wakes the crewmate, which reads it signed in while no model call holds the password; Remove in Settings then signs that browser out.
-A journey beside it has a club page that keeps its sign-in in local storage kept under `Use it without asking`, so a second task's own open is signed in with no card, and Remove clears that storage; a third has the crewmate mark a sign-in the club turned away, so the next request leads with `Sign in myself`.
+A journey beside it has a club page that keeps its sign-in in local storage kept under `Use it without asking`,
+so a second task's own open is signed in with no card,
+and Remove clears that storage on its own page and inside a shop's page,
+whose own private file stays until Remove all;
+a third has the crewmate mark a sign-in the club turned away,
+so the next request leads with `Sign in myself`.
 `tests/e2e/task-browser-sign-ins.spec.ts` has the rule changed in Settings → Secrets by keys outlive a restart, sign a later task's own open in, change back to `Ask me each time` from the view's Manage without signing out the open browser, and Remove sign it out.
 The third journey in `tests/e2e/task-browser-view.spec.ts` has a crewmate meet a site whose certificate no one trusts and read the refusal, then click Pay on a local shop whose bank's check opens as the browser's second page: the view names each page Browser and its title on the card's tabs, which watching cannot use, and draws the check's own pixels; once approved the check closes itself, the crewmate is back on the shop, which says it was paid, the second page's tab goes, and Stop browser closes it all.
 The second journey in `tests/e2e/task-browser-handoff.spec.ts` has the captain take a browser from the view while its crewmate's wait on the page runs: that wait answers in full and the crewmate's next command refuses, the captain maximizes the view and signs in on the page at its new size with an invented account that no file and no model call holds, Hide resumes nothing, and Return control wakes the crewmate once.

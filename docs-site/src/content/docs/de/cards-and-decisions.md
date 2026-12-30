@@ -132,6 +132,11 @@ Die Karte verlässt „Wartet auf dich“, und dieselbe Karte kommt zu diesem Ze
 Deine Auswahl und alles, was du getippt hast, kommen mit ihr zurück.
 Hattest du sie gesehen, bleibt sie vor dir, markiert mit „Durch deine Antwort verschoben bis 16:30“ oder dem, was sie zurückbringt, und einem **Schließen**.
 
+Wenn der Verfasser eine Karte zurückzieht oder ihre Arbeit endet, bevor du geantwortet hast, bleibt erhalten, was du darauf ausgewählt oder getippt hast, auch nach einem Neustart.
+Die Karte sagt, wie viele Auswahlen nicht gesendet sind, und zeigt **Meine Antworten senden** neben **Schließen**.
+**Meine Antworten senden** schickt sie dem Verfasser als eine Antwort; **Schließen** löscht die nicht gesendeten Auswahlen und sendet, was du getippt hast, als Antwort.
+Du kannst eine solche Karte mit allem darauf beiseitelegen, und eine, die du schon beiseitegelegt hattest, bleibt dort und ist als beendet markiert.
+
 ## Auf einen Teil einer Karte zeigen {#pointing-at-part-of-a-card}
 
 Um zu sagen, um welchen Teil einer Karte es dir geht, zeig darauf.
@@ -313,7 +318,8 @@ Deckt ihr Eintrag die angebotene Version schon ab, fragt **Sorgfältig prüfen**
 **Die Schaltflächen.**
 **Pull Request zusammenführen** führt ihn zusammen, **Sorgfältig prüfen** bittet zuerst um ein unabhängiges Review, und **Verwerfen** bittet um Bestätigung, bevor die Aufgabe ohne Zusammenführen endet.
 Deine Arbeit bleibt gespeichert.
-**Sorgfältig prüfen** erscheint auch in einem Projekt, das von selbst zusammenführt, wenn das Crewmitglied dir diese Zusammenführung nach einer deiner Vorgaben überlässt.
+**Sorgfältig prüfen** erscheint auch in einem Projekt, das von selbst zusammenführt, sobald eine Zusammenführung auf deinen Klick wartet, etwa wenn eine deiner Vorgaben sie dir überlässt oder Infinitary nicht erkennen kann, was deine Vorgaben dazu sagen.
+Führt Infinitary die Änderung danach selbst zusammen, verschwinden die Schaltflächen der Karte.
 Wenn der Host des Projekts noch das Review einer Person braucht, heißt die Schaltfläche **Zusammenführen, sobald genehmigt**: Dein Klick bleibt bestehen, die Aufgabe wartet auf die genannten Reviewer, und die Änderung wird zusammengeführt, sobald sie zustimmen. Wenn GitHub deiner Anmeldung erlaubt, ohne das Review zusammenzuführen, bleibt die Schaltfläche **Pull Request zusammenführen**, die Zeile **Genehmigung** sagt, dass deine Anmeldung ohne sie zusammenführen darf, und dein Klick führt sofort zusammen.
 Wenn das Zusammenführen in einem Projekt ein Review braucht, öffnet sich sein Pull Request als Entwurf, und die Schaltfläche lautet **Zum Review senden**: Dein Klick markiert ihn als bereit für die Reviewer, die die Karte nennt, oder die Karte sagt, wer zustimmen darf, wenn der Host niemanden fragt, und die Änderung wird zusammengeführt, sobald sie genehmigt ist.
 Unter [Deine erste Aufgabe](/de/your-first-task/) steht, was jede Schaltfläche tut, während die Überprüfungen laufen oder nachdem sie fehlgeschlagen sind.
@@ -343,7 +349,9 @@ Wenn ein unabhängiges Review deine Wahl braucht, hat seine Karte **Befund im Re
 Drück ihn, damit ein anderes Modell die Befunde abwägt, bevor du antwortest: Es liest die Änderung, die Karte, deine Worte und die Berichte, nie das Gespräch des Prüfers oder des Erbauers, und sagt zu jeder Frage, ob der Befund stimmt, welche Option es wählen würde und ob eine bessere fehlt.
 Nichts wird beantwortet oder geschlossen.
 Die Karte verlässt deinen Stapel und kommt zurück, sobald der Prüfer auf den Rat geantwortet hat, oder sofort, wenn die Beratung nicht laufen konnte; du kannst sie auf denselben Wegen vorher öffnen wie einen Plan, der für seine Kritik weg ist.
-Der Prüfer überarbeitet dieselbe Karte: Wo er zustimmt, verschiebt er seine Empfehlung, ergänzt eine Option oder zieht einen Befund zurück, wo nicht, sagt er warum, und er nimmt den Rat zusammengeklappt in die Karte auf.
+Der Prüfer überarbeitet dieselbe Karte: Wo er zustimmt, verschiebt er seine Empfehlung, ergänzt eine Option oder zieht einen Befund zurück, wo nicht, sagt er warum.
+Die Karte beginnt dann mit dem, was der Berater gesagt hat: ob er zustimmt, welche Option er wählt und warum, und was der Prüfer geändert hat.
+Die Wahl des Beraters ist auch an dieser Option markiert, und was er geprüft hat, ist eingeklappt.
 Ist das Review schon geschlossen, zeigt die Karte den Rat so, wie er gegeben wurde.
 Nachdem sich die Karte geändert hat, heißt der Knopf **Erneut beraten**.
 Automatisch entscheiden und Wischen drücken ihn nie.

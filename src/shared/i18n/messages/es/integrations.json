@@ -15,6 +15,8 @@
   "integrationsAskChangeTitle": "¿Permitir un cambio en {place}?",
   "integrationsAskDeny": "Ahora no",
   "integrationsAskFirstLine": "Acciones de la tripulación está en Preguntar antes, así que cada cambio o envío te pregunta una vez.",
+  "integrationsAskLinks": "Enlaces",
+  "integrationsAskLinksLine": "Un clic en un enlace de este correo abre primero una página de aviso de Google, que lleva a la dirección que ves aquí.",
   "integrationsAskOnce": "Solo esta vez",
   "integrationsAskOnceLine": "Solo esta solicitud",
   "integrationsAskProject": "Proyecto",

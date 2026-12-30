@@ -5,6 +5,8 @@
     "plural": "count",
     "other": "{project} のタスク{count}件は、プルリクエストを作らずにローカルで作業するようになりました。"
   },
+  "projectsFirstCommitNotSigned": "{name} を追加しましたが、git はコミットに署名する設定で、プロジェクトの最初のコミットに署名できなかったため、アプリが Infinitary の名前で署名なしで書き込みました。次のコミットの前に署名キーのロックを解除するか修正してください",
+  "projectsFirstCommitSigningUnanswered": "{name} を追加しましたが、git はコミットに署名する設定で、署名プログラムが {seconds} 秒以内に応答しなかったため、アプリがプロジェクトの最初のコミットを Infinitary の名前で署名なしで書き込みました。次のコミットの前にロックを解除してください",
   "projectsFolderCopyStranded": "{copy} の作業コピーが属するプロジェクトのフォルダが {folder} にないため、そのまま残しました。フォルダを移動した場合は、「設定 → プロジェクト」で新しい場所を入力してください。",
   "projectsFolderFollowed": {
     "plural": "count",

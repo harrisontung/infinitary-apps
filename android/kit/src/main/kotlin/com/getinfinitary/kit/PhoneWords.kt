@@ -190,6 +190,9 @@ object PhoneWords {
     fun word(said: PhoneSaid): String? {
         // A note is the app's own wording, so it stays bare, as a part does below.
         if (said.m == PhoneContract.saidNoted) return numbered(said, 0)?.let { worded("feedNoted", listOf(it), null) }
+        // A list or a tally can stand as the whole fact, such as the Automatic wait naming each computer's reasons.
+        if (said.m == PhoneContract.saidList) return list(said)
+        if (said.m == PhoneContract.saidTally) return tally(said)
         val blanks = fills(said.m) ?: return null
         val count = count(said.m)
         val filled = mutableListOf<Any>()
@@ -220,15 +223,14 @@ object PhoneWords {
     }
 
     /**
-     * A list fill in the app's language, as the Mac's `saidList` shapes it and `formatList` words it: the listed messages
-     * under "0", "1" and on, each with no blanks of its own, or null when any is not one this catalog words.
+     * A list in the app's language, as the Mac's `saidList` shapes it and `formatList` words it: the listed messages under
+     * "0", "1" and on, each one's own fills under its number and a dot, or null when the list is empty or any message is
+     * not one this catalog words.
      */
     private fun list(part: PhoneSaid): String? {
         val given = part.a.orEmpty()
-        val items = (0 until given.size).map { at ->
-            val name = (given[at.toString()] as? PhoneSaid.Fill.words)?.words ?: return null
-            word(PhoneSaid(name)) ?: return null
-        }
+        val items = mutableListOf<String>()
+        while (given[items.size.toString()] != null) items += numbered(part, items.size) ?: return null
         return if (items.isEmpty()) null else PhoneFormats.list(items)
     }
 

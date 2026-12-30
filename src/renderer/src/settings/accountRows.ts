@@ -8,6 +8,7 @@ import {
   CLAUDE_GATEWAY_LABEL,
 } from "@shared/claudeAccess";
 import { awayWord } from "@shared/devices";
+import { formatDurationShort } from "@shared/durationWords";
 import { formatTime } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import {
@@ -23,7 +24,7 @@ import {
   isSensedProvider,
   type QuotaProviderView,
 } from "@shared/quota";
-import { formatDurationShort, providerScopes, windowSignals } from "@shared/quotaSignals";
+import { providerScopes, windowSignals } from "@shared/quotaSignals";
 import type { DeviceSignIns } from "@shared/signIns";
 import type { StatusDotTone } from "../design/core/StatusDot";
 import {

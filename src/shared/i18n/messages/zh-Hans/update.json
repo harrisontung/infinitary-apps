@@ -41,6 +41,8 @@
   "updateMacNotInstalled": "无法安装更新。请重试，或从发布页面下载磁盘映像。",
   "updateMacNotStaged": "更新已下载，但无法准备好替换这份副本，所以没有任何变化。请重试，或从发布页面下载磁盘映像。",
   "updateMacTooOld": "要使用应用内更新，请在 macOS Monterey 或更高版本上安装 Infinitary。",
+  "updateNixConfiguration": "此副本由你的 Nix 配置安装：请在配置中替换它的配方，然后重新构建。",
+  "updateNixNotInProfile": "此账户的 Nix 配置文件（profile）中没有 Infinitary，所以没有任何更改。",
   "updateNoRelease": "此渠道还没有可用的版本。",
   "updateNoneToInstall": "没有这个应用能自行安装的更新。",
   "updateNotFollowed": "此应用不再跟随该版本，所以没有安装任何内容。",

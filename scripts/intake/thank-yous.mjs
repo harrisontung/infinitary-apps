@@ -13,6 +13,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isRegistryItem, PR_WELCOME, RELEASED } from "../intake-labels.mjs";
 import { applyDisposition, readMark } from "../triage-mark.mjs";
+import { discordAuthor, relayedFor } from "./discord-mark.mjs";
 import { checkDraft, readMethodTemplates, renderThankYouBody, renderWelcomeRelease } from "./draft-check.mjs";
 import { isComplete, outsideIssueWork } from "./outside-issue.mjs";
 import { isAutomation, isBotCrewReply, loginOf, WRITES } from "./outside.mjs";
@@ -49,20 +50,21 @@ export function permissionReader(gh) {
 export async function readItem(gh, number, canWrite) {
   const { crewmateLine } = readMethodTemplates();
   const issue = await gh.read(`/{repo}/issues/${number}`);
+  const onDiscord = discordAuthor(issue);
   const comments = [];
   for (const comment of await gh.readAll(`/{repo}/issues/${number}/comments?per_page=${PAGE}`)) {
     const byWorkflow = isBotCrewReply(comment, crewmateLine);
     // Any other bot's note counts on neither side.
     if (!byWorkflow && isAutomation(comment)) continue;
-    const crew = byWorkflow || (await canWrite(loginOf(comment)));
+    const crew = byWorkflow || (!relayedFor(comment, onDiscord) && (await canWrite(loginOf(comment))));
     comments.push({ crew, at: Date.parse(comment.created_at), mark: crew ? readMark(comment.body) : null });
   }
   const labels = (issue.labels ?? []).map((label) => (typeof label === "string" ? label : label.name));
   return {
     number,
     kind: issue.pull_request ? "pull" : "issue",
-    author: loginOf(issue),
-    outside: !isAutomation(issue) && (labels.includes(FROM_APP) || !(await canWrite(loginOf(issue)))),
+    author: onDiscord ? null : loginOf(issue),
+    outside: !isAutomation(issue) && (onDiscord !== null || labels.includes(FROM_APP) || !(await canWrite(loginOf(issue)))),
     state: issue.state,
     stateReason: issue.state_reason ?? null,
     locked: Boolean(issue.locked),
@@ -113,7 +115,7 @@ export function judge({ item, work, out }) {
 /** The reply for a judged item, checked as the send task checks it; throws rather than hand back one that fails. */
 export function draftFor({ item, step, repository }) {
   const { release } = step;
-  const facts = { author: item.author, release: release.name, releaseUrl: release.url, prerelease: release.prerelease };
+  const facts = { author: item.author, fromDiscord: item.author === null, release: release.name, releaseUrl: release.url, prerelease: release.prerelease };
   const templates = readMethodTemplates();
   const part = step.do === "part";
   const draft = part

@@ -9,8 +9,8 @@
 
 import type { CutOffClass } from "@shared/authFailure";
 import type { ReplyRefused } from "@shared/customReplyRules";
+import { formatDurationShort } from "@shared/durationWords";
 import type { Slot } from "@shared/modelSlots";
-import { formatDurationShort } from "@shared/quotaSignals";
 import { seatTool } from "../axi/appToolWords";
 import { formatServedLocalTime } from "../prompts/timeZone";
 import type { KindWords, TypedWake, WakeFacts, WakeTask } from "./wakes";

@@ -15,6 +15,8 @@
   "integrationsAskChangeTitle": "{place} での変更を許可しますか？",
   "integrationsAskDeny": "今はしない",
   "integrationsAskFirstLine": "乗組員の操作が「先に確認」なので、変更や送信は毎回一度ずつ確認します。",
+  "integrationsAskLinks": "リンク",
+  "integrationsAskLinksLine": "このメールのリンクをクリックすると、まず Google の通知ページが開きます。そのページから、ここに表示されているアドレスに進みます。",
   "integrationsAskOnce": "今回のみ",
   "integrationsAskOnceLine": "このリクエストのみ",
   "integrationsAskProject": "プロジェクト",

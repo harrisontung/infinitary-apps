@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { FILING_ACCOUNT, writeDiscordMark } from "../scripts/intake/discord-mark.mjs";
 import { readMethodTemplates } from "../scripts/intake/draft-check.mjs";
 import {
   isComplete,
@@ -75,6 +76,7 @@ type Thing = {
   everReleased: boolean;
   /** When someone opened it again. */
   reopened: number[];
+  body: string;
 };
 const thing = (over: Partial<Thing> = {}): Thing => ({
   number: 412,
@@ -87,6 +89,7 @@ const thing = (over: Partial<Thing> = {}): Thing => ({
   comments: [],
   everReleased: false,
   reopened: [],
+  body: "",
   ...over,
 });
 const crewSays = (at: number, mark?: string, login = MAINTAINER): Said => ({
@@ -138,6 +141,7 @@ function gitHubWith(
       state_reason: item.reason,
       created_at: iso(FILED),
       user: { login: item.author, type: "User" },
+      body: item.body,
       labels: [...item.labels].map((name) => ({ name })),
       ...(item.pull ? { pull_request: { merged_at: item.merged ? iso(MERGED) : null } } : {}),
     }),
@@ -162,13 +166,14 @@ const run = (
     items = [{ number: 412, work: whole, out }] as Candidate[],
     on = async () => true,
     preview = false,
+    mayWrite = canWrite,
   } = {},
 ) =>
   thankAll({
     ...api,
     ...project,
     items,
-    canWrite,
+    canWrite: mayWrite,
     preview,
     mainSetting: on,
     pause: async () => {},
@@ -364,6 +369,28 @@ describe("the reply", () => {
     ]);
     expect((await run(api))[0]?.outcome).toBe("skip");
     expect(thanks(item)).toBe(1);
+  });
+
+  // INF-20737's approved plan, part 3: a person on Discord is thanked like any other, and no
+  // GitHub account is mentioned to them; the maintainer's own issue is still thanked for nothing.
+  it("thanks a person on Discord with no account named, and never the maintainer's own issue", async () => {
+    const target = { thread: "1452000000000000001", message: "1452000000000000009", matter: 1 };
+    const filed = (labels: string[]) =>
+      thing({
+        author: FILING_ACCOUNT,
+        labels: new Set(["bug", ...labels]),
+        body: `The board stays empty.\n\n${writeDiscordMark(target)}`,
+        comments: [crewSays(FILED + HOUR, "accepted")],
+      });
+    const mayWrite = async (login: string) => [MAINTAINER, FILING_ACCOUNT].includes(login);
+    const told = async (item: Thing) => (await run(gitHubWith(item), { mayWrite }))[0]?.outcome;
+    const fromDiscord = filed(["from-discord"]);
+    expect(await told(fromDiscord)).toBe("thanked");
+    expect(fromDiscord.comments.at(-1)?.body).toContain(
+      `\n\nThank you for this report. The work it led to shipped in [v0.8.23-alpha.278](${release.url}).`,
+    );
+    expect(fromDiscord.comments.at(-1)?.body).not.toContain("@");
+    expect(await told(filed([]))).toBe("skip");
   });
 
   it("thanks a merged outside pull request and leaves its state alone", async () => {

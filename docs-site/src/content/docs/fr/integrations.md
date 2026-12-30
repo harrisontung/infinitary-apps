@@ -135,6 +135,9 @@ Google vous demande lui-même avant que votre second ou votre équipage ne lise 
 Les lectures et les modifications de Google commencent donc sur **Google demande** : Infinitary ne demande pas, et la question de Google est la seule.
 Les libellés, les brouillons et les modifications de vos propres événements, documents et feuilles de calcul passent alors sans question.
 Envoyer un message commence toujours sur **Vous demande**, donc Infinitary demande avant chaque envoi.
+Après votre oui, Infinitary enregistre le message comme brouillon, relit ce que Gmail a gardé et n’envoie ce brouillon que si son destinataire reçoit les mots que vous avez approuvés.
+Le nom d’un site web part sous forme de lien, avec ces mêmes mots, et un clic dessus ouvre d’abord une page d’avertissement de Google, qui mène à l’adresse : le serveur de Gmail pour les agents d’IA place cette page derrière chaque lien, et la carte d’approbation le dit.
+Si Gmail a changé autre chose, rien n’est envoyé : la tâche dit quels mots ont changé et où se trouve le brouillon ; vous le corrigez dans Gmail et l’envoyez de là.
 Mettez n’importe quelle action sur **Vous demande** pour qu’Infinitary demande aussi avant ; **Autoriser pour cette tâche** couvre alors un document ou une feuille de calcul.
 
 Quand Google demande, Infinitary affiche la question sur une carte qui nomme Gmail, Agenda, Drive, Docs ou Sheets comme demandeur, avec la raison donnée par votre second ou votre équipier, et chaque choix de Google sous forme de bouton, dans les mots de Google.

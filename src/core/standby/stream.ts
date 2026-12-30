@@ -42,8 +42,8 @@ import {
   CLAUDE_PREFIX,
   DATABASE_SIDECARS,
   hashFile,
+  KEPT_JOBS_RECORD,
   listRecordInTurns,
-  MOVE_ONLY_ROOTS,
   RECORD_ROOTS,
   SKIPPED_IN_TASK,
   signInStays,
@@ -75,6 +75,11 @@ export type StandbyStreamHost = {
   speaksCopy: (deviceId: string) => boolean;
   /** Its version lists `standby-copy-packs`, so a full copy's files cross in packs; none from before. */
   speaksPacks?: (deviceId: string) => boolean;
+  /**
+   * Its version lists `standby-kept-jobs`, so its copy takes the record of
+   * kept jobs, which one from before would take for its own on a takeover.
+   */
+  speaksKeptJobs?: (deviceId: string) => boolean;
   /** Hears each computer come into reach and go; answers its own unsubscribe. */
   onReach: (listener: (deviceId: string) => void) => () => void;
   /**
@@ -1182,6 +1187,12 @@ export class StandbyStream {
       if (hello.stream === this.stream && hello.seq >= oldest && hello.seq <= this.seq) {
         follower.ack = hello.seq;
         follower.ackAt = hello.at;
+        // A copy that took up the change since the record was last touched
+        // has no record of kept jobs yet: it is touched again for it.
+        if (this.active && this.carries(follower, KEPT_JOBS_RECORD)) {
+          this.dirty.add(KEPT_JOBS_RECORD);
+          this.schedule();
+        }
       } else {
         follower.copyAt = hello.at ?? follower.copyAt;
         await this.fullCopy(follower);
@@ -1262,6 +1273,7 @@ export class StandbyStream {
         continue;
       }
       if (lastTouch.get(entry.path) !== entry.seq) continue;
+      if (!this.carries(follower, entry.path)) continue;
       const change = await this.fileChange(follower, entry, sentNow);
       if (change) {
         changes.push(change);
@@ -1283,6 +1295,11 @@ export class StandbyStream {
       if (sent) follower.sent.set(path, sent);
       else follower.sent.delete(path);
     }
+  }
+
+  /** Whether the copy on that computer takes the record's file at `path`. */
+  private carries(follower: Follower, path: string): boolean {
+    return path !== KEPT_JOBS_RECORD || (this.host.speaksKeptJobs?.(follower.deviceId) ?? false);
   }
 
   /** What a touched file is now, as a change: gone, added to, or whole. */
@@ -1509,7 +1526,7 @@ export class StandbyStream {
       const pages = new Set(this.pagesPaths());
       const listed = (
         await listRecordInTurns(this.host.userData, this.host.claudeDir, this.walkOptions())
-      ).filter((entry) => !pages.has(entry.path) && !MOVE_ONLY_ROOTS.includes(entry.path));
+      ).filter((entry) => !pages.has(entry.path) && this.carries(follower, entry.path));
       going();
       this.recordBytes =
         listed.reduce((sum, entry) => sum + entry.size, 0) +

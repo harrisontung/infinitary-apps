@@ -98,8 +98,8 @@ The card says exactly what would receive it:
 
 - **Secret**: each secret, and the name the program gets it under.
 - **Runs**: the exact command.
-- **Runs inside**: the task's own container, when its commands [run in one](/projects/#working-copies).
-  The program starts there, and other programs in that container are not kept from the secret while it runs.
+- **Runs inside**: the task's own container or virtual machine, when its commands [run in one](/projects/#working-copies).
+  The program starts there, and other programs in it are not kept from the secret while it runs.
 - **Crewmate's reason**: the crewmate's reason, in its own words.
 
 **Everything that was checked** lists what Infinitary checked about the program, and what it could not check.
@@ -276,6 +276,7 @@ On a Linux computer with the .deb, .rpm or Arch package that has no desktop at i
 On such a Windows PC, the notice names setting a password in Windows Settings, under Accounts → Sign-in options, where you can set up Windows Hello too.
 After each start of Infinitary, it appears once you press OK in Windows Security without typing a password.
 **Add secret** and **Move from another tool** are off, and so are **Approves secret uses** in Settings → **Devices** on that computer, **Remove** in **Saved decisions** and **Stop approvals**.
+**Save encrypted backup** and **Restore from backup** are off too, since each needs that computer to confirm it is you.
 A use a saved decision covers, or whose secrets are all Always allowed, still runs.
 If a phone, Mac or Windows PC already approves secret uses, the section names it, and so does each waiting use: allow each use from there, once or for its task, and **Add secret** and **Move from another tool** stay on.
 On an approving Mac or Windows PC, you can also choose **Always allow** or **Allow for 10 minutes** when offered, or turn **Always allowed** on or off for a key.

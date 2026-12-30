@@ -274,7 +274,8 @@ A move counts only from the captain's own click or key in the board's page, and 
   It takes started work at once too, from Working or Back to backlog on a Working tile's menu (INF-2062): its turn stops, its work stays, and nothing wakes it until Start ("A started task in the backlog").
 - Queued, or Queue it on a Backlog row's menu, takes never-started work with no parts: `queue-task`, at once while a blocker or hold stands, and after asking once when it could start at once.
 - Working, or Start now on a Backlog row's menu, is the record's Start (`start-task`): it asks once, and refuses blocked, held, parent, queued, started and closed work.
-  Started work in the backlog is the exception: Start asks once and picks it up again.
+  Queued work that waits for a computer with room is the first exception ("Start now on a task that waits for room").
+  Started work in the backlog is the second: Start asks once and picks it up again.
 - Waiting on you is never a target: only a reachable ready decision puts a task there.
 - Done · 7d is not a column on the Board, so it takes no drop.
   Show the card, on a waiting tile's menu, brings the task's waiting card forward, its merge card included; the card's own button merges, the board never does.
@@ -347,6 +348,25 @@ Focus then goes at once to the task where the view draws it now, or else to the 
 
 The ⋯ menu, on a tile's hover or focus, offers what a drag does: Open record (`point.openRecord`); Show the card while a decision waits; Continue on interrupted work, but not on a turn held after the app stopped under it twice (`docs/inbox.md`); Back to backlog on started work; Queue it or Back to backlog and Start now on open work and on started work in the backlog, each with a sub-line saying what it does; Pin or Unpin, at once, which keeps the task at the top of the Tasks panel whatever its state (`tasks.pin`, INF-3127), after the moves so a move keeps its place in the menu; then Drop task, last, in danger (`boardMenuOf`).
 An entry that cannot run stays listed, dim, with its reason under it, and each one does exactly what the matching drop does, its confirmation included.
+
+### Start now on a task that waits for room
+
+A queued task whose current wait is for room offers Start now, on its tile's menu and by a drag to Working, as the primary button of its record's bar, and in both phone apps.
+It is its own move,
+`start-anyway` (`taskMovesOf`),
+offered when the served wait names the computer it would start on (`queueWait.startNow`;
+`docs/routing.md`,
+"Starting a task that waits for room");
+`start-task` keeps refusing queued work,
+so an older phone or window offers nothing there.
+It asks once, naming that computer and what it is short of (`startAnywayAsk`, `src/shared/recordBar.ts`), such as "Kun's Mac mini is low on memory.
+Starting this task can slow it down."
+An ask whose computer or shortage changes while it is open goes away, so a press always answers what it read.
+The press runs `HostOps.runTaskOp` with `start-anyway`, which starts the task without asking the first mate first, and refuses in words once the task no longer waits for room.
+Placement judges every computer again at the press, so the task starts on a computer that has room by then.
+A press that still finds every computer refused for something else leaves the task queued with that wait's words.
+From the keyboard, Move the selected task opens the menu, and the ask puts focus on Cancel.
+On the record, here and on both phones, Cancel takes the spot Start now was pressed in, so a second click or tap there never starts the task.
 
 The live line under the body (`role="status"`) says what each move did or why it was refused.
 A Start the host refuses comes back to it as well as to the feed.

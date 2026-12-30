@@ -8,6 +8,7 @@ import * as m from "@shared/i18n/messages.generated";
 import type { WorkInvokeChannel } from "@shared/ipc";
 import { CLAUDE_PROVIDER_ID, CODEX_PROVIDER_ID, GROK_PROVIDER_ID } from "@shared/providers";
 import type { PlacedSpec } from "@shared/work";
+import type { Questions } from "../../../worker-environments/drivers/container/runtimes.ts";
 import { checkMissingLogin } from "../accounts/loginMissing";
 import { ANTIGRAVITY_CONTROL_PROFILE } from "../antigravity/session";
 import { computerSizeStandIn } from "../browser/browserLimit";
@@ -31,6 +32,7 @@ import { createPiSessionFactory } from "../pi/sessionFactory";
 import { diskPausesAt } from "../placed/diskPauses";
 import { type AccountPool, AccountSelector } from "../routing/accountRouter";
 import { exaFreeUrl } from "../search/exaSearch";
+import { workSecretRunsDir, workSecretRunsLeft } from "../secrets/runFolder";
 import type { SessionBinding, SessionFactories } from "../session/session";
 import { grokVideoStandIns, readStandIns } from "../standIns";
 import { placedLeftovers } from "../tasks/leftoverPrograms";
@@ -242,6 +244,8 @@ export type Conversations = {
   host: SessionHost;
   /** This computer's task browsers, where it has a browser engine (docs/task-browser.md, "On another computer"). */
   browsers?: ComputerBrowsers;
+  /** What the containers here ask a container app, which a stop ends as it begins: `close` can wait on a save first. */
+  containerAsks?: Questions;
   close: () => Promise<void>;
 };
 
@@ -348,6 +352,19 @@ export async function startConversations(options: {
   // and client hygiene ride its ticks, as on the home.
   const ticker = new Ticker();
   ticker.start();
+  const tasks = options.tasks;
+  const environments = options.resourcesDir
+    ? computerEnvironments({
+        dataDir: options.dataDir,
+        resourcesDir: options.resourcesDir,
+        folderOf: (task) => tasks.folders(task).root,
+        // A clone is made only for a task that runs in one.
+        runsInside: (task) => taskCloneAt(tasks.folders(task).work) !== null,
+        ...(options.load ? { load: options.load } : {}),
+        ...(options.sample ? { sample: options.sample } : {}),
+        log: (line) => log(`environments: ${line}`),
+      })
+    : undefined;
   // Its clones and pushes answer where a project lives with this
   // computer's own sign-in there, when it has one, through its git endpoint.
   const gitRoute = await options.gitRoute?.catch(() => undefined);
@@ -362,6 +379,7 @@ export async function startConversations(options: {
     knownHosts: () => computerKnownHosts(options.dataDir),
     ...(options.projectAccounts ? { projectAccounts: options.projectAccounts } : {}),
     ...(options.projectBlock ? { projectBlock: options.projectBlock } : {}),
+    ...(environments ? { runtimeFact: (runtime) => environments.fact(runtime) } : {}),
   });
   // Here a task owns the branch the home named for its working copy, and a
   // project's working branch is the one the home named with it, both kept
@@ -376,7 +394,6 @@ export async function startConversations(options: {
     accountFor: (owner, forgeHost, repository) => copies.accountFor(owner, forgeHost, repository),
   });
   copies.sweep();
-  const tasks = options.tasks;
   let host: SessionHost | undefined;
   const jobs = new JobManager({
     // Each job's row in its task's folder, so the next start can tell the
@@ -390,18 +407,6 @@ export async function startConversations(options: {
     // character; on a separate Mac, at the run's own priority.
     belowUi: options.belowUi,
   });
-  const environments = options.resourcesDir
-    ? computerEnvironments({
-        dataDir: options.dataDir,
-        resourcesDir: options.resourcesDir,
-        folderOf: (task) => tasks.folders(task).root,
-        // A clone is made only for a task that runs in one.
-        runsInside: (task) => taskCloneAt(tasks.folders(task).work) !== null,
-        ...(options.load ? { load: options.load } : {}),
-        ...(options.sample ? { sample: options.sample } : {}),
-        log: (line) => log(`environments: ${line}`),
-      })
-    : undefined;
   // Each task's own browser, here beside its shell (docs/task-browser.md,
   // "On another computer"); with no channel, no crewmate here has one.
   const parts = options.browser;
@@ -440,12 +445,13 @@ export async function startConversations(options: {
           return undefined;
         })
       : undefined;
-  // The private copies a Secrets use binds here, in this app's own folder:
-  // those an earlier run of this app left go before any use binds again.
-  const secretRunsDir = join(options.dataDir, "secret-runs");
-  await rm(secretRunsDir, { recursive: true, force: true }).catch((error: unknown) =>
-    log(`could not remove the Secrets runs an earlier start left: ${messageOf(error)}`),
-  );
+  // The private copies a Secrets use binds here: those an earlier run of this
+  // app left go before any use binds again.
+  const secretRunsDir = workSecretRunsDir(options.dataDir);
+  for (const left of workSecretRunsLeft(options.dataDir, secretRunsDir))
+    await rm(left, { recursive: true, force: true }).catch((error: unknown) =>
+      log(`could not remove the Secrets runs an earlier start left: ${messageOf(error)}`),
+    );
   await removeEarlierCommandOutput().catch((error: unknown) =>
     // i18n-exempt: a line in this computer's own log, read in English like its others
     log(`could not remove the command output an earlier version left: ${messageOf(error)}`),
@@ -512,6 +518,7 @@ export async function startConversations(options: {
         configDirOf: claudeFolders.folderOf,
         loginFolders: claudeFolders.all,
         clock: ticker,
+        runBash: (input) => jobs.run(input),
         env: () => hostEnv(PLACED_CLAUDE_ENV),
         onServed: (accountId) => {
           const loaded = options.signedIn?.();
@@ -644,6 +651,7 @@ export async function startConversations(options: {
   return {
     host: held,
     ...(browsers ? { browsers } : {}),
+    ...(environments ? { containerAsks: environments.questions } : {}),
     close: async () => {
       droppingPersonal?.stop();
       const closing = held.close();
@@ -653,8 +661,9 @@ export async function startConversations(options: {
       // a frozen Claude client's kill rides its ticks.
       browsers?.closeAll();
       jobs.disposeAll();
-      environments?.dispose();
+      const asksEnded = environments?.dispose();
       await closing;
+      await asksEnded;
       ticker.stop();
     },
   };

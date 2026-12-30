@@ -332,6 +332,7 @@ export async function prepareInside(
     delivery: "environment",
     environment: {
       name: environment.name,
+      ...(environment.guest && { guest: true }),
       ...(environment.provider !== undefined ? { provider: environment.provider } : {}),
     },
   };

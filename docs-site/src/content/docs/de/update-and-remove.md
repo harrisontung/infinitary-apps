@@ -66,6 +66,9 @@ Homebrew beendet Infinitary, während es es ersetzt, öffne Infinitary also wied
   Es muss den Ordner ändern können, in dem das AppImage liegt.
 - **Arch, Omarchy und NixOS** werden über ihre eigene Paketverwaltung aktualisiert.
   Der Hinweis zeigt den Befehl, mit **Befehl kopieren**; führ ihn in einem Terminal aus.
+  Unter NixOS zeigt er nur für eine Kopie in deinem eigenen Nix-Profil einen Befehl.
+  Bei einer Kopie, die deine Nix-Konfiguration installiert, sagt er dir, dass du dort das Rezept ersetzen und neu bauen sollst; öffne Infinitary danach wieder.
+  Die Schritte für NixOS stehen unter [Aktualisieren](/de/a-computer-with-no-screen/#update-it).
 
 Wenn das Installieren nicht abgeschlossen werden kann, ändert sich nichts, und die Arbeit deiner Crew läuft weiter.
 Der Hinweis zeigt dann einen Befehl, der dieselbe Version von Hand installiert.

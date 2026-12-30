@@ -1,6 +1,7 @@
 import { proposedQuestions } from "@shared/cardQuestions";
 import { type Card, type CardAnswer, cardAnswersSchema, cardPresentation } from "@shared/cards";
 import { type UsageAmount, usageTokens } from "@shared/usage";
+import type { UsageWrappedQuery } from "@shared/usageReadArgs";
 import {
   CREW_GAP_MS,
   keptRecommendation,
@@ -8,7 +9,6 @@ import {
   PEAK_CREW_WINDOW_MS,
   type UsageWrapped,
   type UsageWrappedModel,
-  type UsageWrappedQuery,
   wholeShares,
 } from "@shared/usageWrapped";
 import { declaredChoice } from "./cardRowEnding";

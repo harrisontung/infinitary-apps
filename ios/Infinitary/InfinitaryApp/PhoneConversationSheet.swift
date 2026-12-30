@@ -172,7 +172,7 @@ struct PhoneConversationSheet: View {
                     let before = index > 0 ? oldestFirst[index - 1] : nil
                     PhoneConversationRoundView(shown: round, before: before,
                                                working: session.firstmateBusy && round.id == newestMessage,
-                                               call: session.call, openCard: openCard)
+                                               session: session, openCard: openCard)
                         .id(round.id)
                 }
             }
@@ -264,7 +264,7 @@ private struct PhoneConversationRoundView: View {
     let shown: PhoneShownRound
     let before: PhoneShownRound?
     let working: Bool
-    let call: PhoneCall
+    let session: ReadOnlySession
     let openCard: (String) -> Void
     @State private var showsReplaced = false
 
@@ -302,7 +302,7 @@ private struct PhoneConversationRoundView: View {
         if let answer = round.answer {
             mate(answer.text, problem: false, crewmate: answer.who == "crewmate", working: working)
         } else if let reply = round.reply {
-            mate(reply.whole, problem: reply.problem == true, crewmate: false, working: working)
+            mate(reply.whole, problem: reply.problem == true, crewmate: false, working: working, tryAgain: round.waitsAsk)
         } else if working {
             mate(nil, problem: false, crewmate: false, working: true)
         }
@@ -311,7 +311,8 @@ private struct PhoneConversationRoundView: View {
     @ViewBuilder
     private var turn: some View {
         let words = shown.words
-        let replies = shown.standing.compactMap(\.reply)
+        let answered = shown.standing.filter { $0.reply != nil }
+        let replies = answered.compactMap(\.reply)
         let busy = working || shown.live?.turn.working == true
         if words?.text.isEmpty != true || shown.live?.heard == true {
             you(words.map { $0.text.isEmpty ? Text(verbatim: " ") : Text($0.parts.inked) }
@@ -319,7 +320,8 @@ private struct PhoneConversationRoundView: View {
                 round: shown.round, spoken: true, hearing: words?.text.isEmpty == true && shown.live?.turn.hearing == true)
         }
         ForEach(replies.indices, id: \.self) { index in
-            mate(replies[index].whole, problem: replies[index].problem == true, crewmate: false, working: busy && index == replies.count - 1)
+            mate(replies[index].whole, problem: replies[index].problem == true, crewmate: false, working: busy && index == replies.count - 1,
+                 tryAgain: answered[index].waitsAsk)
         }
         if replies.isEmpty {
             switch shown.live.flatMap(PhoneCallTurns.line) {
@@ -345,7 +347,7 @@ private struct PhoneConversationRoundView: View {
                     }
                     if let words {
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            if spoken { PhoneSpokenMark(hearing: hearing ? call : nil) }
+                            if spoken { PhoneSpokenMark(hearing: hearing ? session.call : nil) }
                             words.font(PhoneFont.callout).strikethrough(struck)
                                 .foregroundStyle(struck ? PhoneTheme.muted : PhoneTheme.text).textSelection(.enabled)
                                 .accessibilityIdentifier("conversation-you")
@@ -374,17 +376,21 @@ private struct PhoneConversationRoundView: View {
         }
     }
 
-    private func mate(_ words: String?, problem: Bool, crewmate: Bool, working: Bool) -> some View {
+    private func mate(_ words: String?, problem: Bool, crewmate: Bool, working: Bool, tryAgain: String? = nil) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: PhoneTheme.space2) {
             if crewmate {
                 Text(PhoneMessages.shellConversationCrewmate()).font(PhoneFont.mono).foregroundStyle(PhoneTheme.muted)
             } else {
                 MateMark(working: working, still: false).frame(width: 16, height: 16).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 3 }
             }
-            Text(words ?? PhoneMessages.phoneComposerWorking()).font(PhoneFont.callout)
+            Text(words ?? (session.firstmateTurn?.isStopping == true ? PhoneMessages.shellInterrupting() : PhoneMessages.phoneComposerWorking())).font(PhoneFont.callout)
                 .foregroundStyle(words == nil ? PhoneTheme.muted : problem ? PhoneTheme.danger : PhoneTheme.text)
-                .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                .textSelection(.enabled).frame(maxWidth: tryAgain == nil ? .infinity : nil, alignment: .leading)
                 .accessibilityIdentifier("conversation-words")
+            if let tryAgain {
+                PhoneTryAgain(session: session, ask: tryAgain).font(PhoneFont.callout)
+                Spacer(minLength: 0)
+            }
         }
     }
 }

@@ -293,6 +293,28 @@ describe("a tile's ⋯ menu", () => {
     });
   });
 
+  // Intent: INF-18586's goal: the board menu of "a task whose current wait is for room" offers
+  // Start now, and asks once, "naming the computer and its memory level".
+  it("offers Start now on queued work that waits for room, asking once with the computer named", () => {
+    const waits = task({
+      startPolicy: "when-ready",
+      queueWait: {
+        line: "Waiting for a computer with enough spare memory",
+        startNow: { computer: "Kun's Mac mini", short: "warning" },
+      },
+    });
+    const entry = boardMenuOf(waits, "queued", NO_CARD).find(
+      (each) => "id" in each && each.id === "start",
+    );
+    expect(entry).toMatchObject({ label: "Start now", target: "working", disabled: false });
+    expect(move(waits, "working")).toEqual({
+      kind: "ask",
+      op: "start-anyway",
+      sentence: "Kun's Mac mini is low on memory. Starting this task can slow it down.",
+      confirm: "Start now",
+    });
+  });
+
   it("offers Show the card on waiting work and Continue on interrupted work, and nothing on closed work", () => {
     expect(labels(boardMenuOf(waiting, "waiting", NO_CARD))).toEqual([
       "Open record",

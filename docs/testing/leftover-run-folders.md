@@ -22,6 +22,10 @@ and the next run on the computer clears the ones whose run has ended (`tests/hel
   The next run's sweep ends a program still there and fails naming it.
   So a case of `tests/run-temp-root.test.ts` that expects a leftover program reads it from the run that listed them: the fixture run, or up to three plain runs after it.
 
+On Linux one `rmSync` can also return with most of a folder still there and throw nothing:
+it stops at a file another program took away first, such as git's lock as its background upkeep ends.
+So a run's folder and a test's own go through `removeFolder` (`tests/helpers/removeFolder.ts`), which asks again until the folder is gone.
+
 `rmSync` waits between its `maxRetries` tries only for whole seconds: with the default `retryDelay` of 100 ms it tries again at once.
 
 `tests/run-temp-root.test.ts` drives each of these through real runs, the folder nothing can clear on a Mac alone.

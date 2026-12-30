@@ -3,7 +3,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { tmpdir } from "node:os";
+import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Readable, Writable } from "node:stream";
 import { promisify } from "node:util";
@@ -48,6 +48,13 @@ async function git(folder: string, ...args: string[]): Promise<string> {
   return stdout.trim();
 }
 
+/** Prints the digest of its input alone. macOS names the program otherwise. */
+const DIGEST =
+  "digest() { if command -v sha256sum >/dev/null; then sha256sum; else shasum -a 256; fi | cut -d ' ' -f 1; };";
+/** Every command line inside. */
+const COMMAND_LINES =
+  'if [ -d /proc/self ]; then cat /proc/[0-9]*/cmdline | tr "\\0" " "; else ps -A -ww -o command=; fi';
+
 /** Ends an exec process whose command has started a child: neither may run on. */
 async function endsWithItsExec(bench: Bench, id: string): Promise<void> {
   const beat = "(while :; do echo beat; echo beat >>/tmp/beats; sleep 0.1; done) & sleep 600";
@@ -57,7 +64,7 @@ async function endsWithItsExec(bench: Bench, id: string): Promise<void> {
   const { failure } = await ended;
   expect(!failure, "an ended command was called the driver's failure");
   const count = await bench.sh(id, "wc -l </tmp/beats; sleep 0.5; wc -l </tmp/beats");
-  const [before, after] = count.split("\n");
+  const [before, after] = count.split("\n").map(Number);
   expect(before === after, "what the command started is still running");
 }
 
@@ -71,6 +78,7 @@ async function putWorker(bench: Bench): Promise<void> {
   await put(`${WORKER_HOME}/worker.sh`, await source("./worker.sh"));
   await put(`${WORKER_HOME}/attach.sh`, await source("../helpers/attach.sh"));
   await put(`${WORKER_HOME}/relay.sh`, await source("../helpers/relay.sh"));
+  await put(`${WORKER_HOME}/relay.pl`, await source("../helpers/relay.pl"));
   const task = { id: "task-1", instructions: "Say each step, then stop.", grants: [] };
   requireShape(task, "task.schema.json", "task");
   await put(`${WORKER_HOME}/task.json`, JSON.stringify(task));
@@ -208,7 +216,7 @@ const numbered: Check[] = [
       const { id } = bench.shared;
       const digest = await bench.sh(
         id,
-        "head -c 1048576 /dev/urandom >big.bin && sha256sum big.bin | cut -d ' ' -f 1",
+        `${DIGEST} head -c 1048576 /dev/urandom >big.bin && digest <big.bin`,
       );
       const from = performance.now();
       const { child, ended } = await bench.start(id, ["cat", "big.bin"]);
@@ -242,10 +250,7 @@ const numbered: Check[] = [
           "main:refs/heads/work",
         );
         await bench.sh(bench.shared.id, "cd repo && git checkout --quiet work");
-        const inside = await bench.sh(
-          bench.shared.id,
-          "sha256sum <repo/seed.bin | cut -d ' ' -f 1",
-        );
+        const inside = await bench.sh(bench.shared.id, `${DIGEST} digest <repo/seed.bin`);
         expect(
           inside === sha256(await readFile(join(folder, "seed.bin"))),
           "the file differs inside",
@@ -360,13 +365,12 @@ const numbered: Check[] = [
       const server = createServer((_request, response) => response.end(page));
       await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
       const { port } = server.address() as AddressInfo;
+      // Only BusyBox's nc can listen for a program.
+      const choose = `if nc --help 2>&1 | grep -q BusyBox; then exec sh ${WORKER_HOME}/relay.sh "$@"; fi
+        exec perl ${WORKER_HOME}/relay.pl "$@"`;
       const relay = async (service: string, inside: number) => {
-        const { child, ended } = await bench.start(id, [
-          "sh",
-          `${WORKER_HOME}/relay.sh`,
-          service,
-          String(inside),
-        ]);
+        const command = ["sh", "-c", choose, "relay", service, String(inside)];
+        const { child, ended } = await bench.start(id, command);
         const streams = { output: child.stdout as Readable, input: child.stdin as Writable };
         const carried = carryServices(streams, { page: port });
         return async () => {
@@ -380,16 +384,19 @@ const numbered: Check[] = [
           (await bench.run(id, ["sh", "-c", "nc -z 127.0.0.1 8791 && nc -z 127.0.0.1 8792"]))
             .code === 0;
         await until(listening, 10, "the relay's port");
-        const get = (inside: number) => `wget -q -T 10 -O - http://127.0.0.1:${inside}/`;
+        // curl first: GNU's wget asks 20 times.
+        const get = (inside: number) => `fetch http://127.0.0.1:${inside}/`;
+        const fetch =
+          "fetch() { if command -v curl >/dev/null; then curl -sf -m 10 $1; else wget -q -T 10 -O - $1; fi; };";
         const digests = await bench.sh(
           id,
-          `${get(8791)} | sha256sum >one & ${get(8791)} | sha256sum >two; wait; cat one two | cut -d ' ' -f 1`,
+          `${DIGEST} ${fetch} ${get(8791)} | digest >one & ${get(8791)} | digest >two; wait; cat one two`,
         );
         expect(
           digests === `${sha256(page)}\n${sha256(page)}`,
           "the service's answer differs inside",
         );
-        const other = await bench.run(id, ["sh", "-c", get(8792)]);
+        const other = await bench.run(id, ["sh", "-c", `${fetch} ${get(8792)}`]);
         expect(other.code !== 0 && other.stdout === "", "a service nobody granted answered");
         return "two connections at once, and a service without a grant stayed closed";
       } finally {
@@ -437,6 +444,7 @@ function beyond(bench: Bench): [string, Partial<EnvironmentSpec>][] {
     [true, "resources.cpus", { resources: { cpus: 100_000 } }],
     [true, "resources.memoryMiB", { resources: { memoryMiB: 1_000_000_000 } }],
     [!capabilities.disk, "resources.diskMiB", { resources: { diskMiB: 10_240 } }],
+    [!capabilities.base.includes("image"), "base.image", { base: { image: "any" } }],
     [!capabilities.base.includes("template"), "base.template", { base: { template: "any" } }],
     [!capabilities.base.includes("vmImage"), "base.vmImage", { base: { vmImage: "any" } }],
     [
@@ -454,6 +462,11 @@ function beyond(bench: Bench): [string, Partial<EnvironmentSpec>][] {
     [isolation === "none", "isolation", { isolation: "container" }],
     [capabilities.lease === "none", "lease", { lease: { seconds: 60 } }],
     [!has("windows", "amd64"), "platform.os", { platform: { os: "windows" } }],
+    [
+      !has("linux", "arm64") && !has("linux", "amd64"),
+      "platform.os",
+      { platform: { os: "linux" } },
+    ],
     [!has("macos", "arm64"), "platform.os", { platform: { os: "macos" } }],
     [
       !capabilities.workspace.includes("shared"),
@@ -519,7 +532,7 @@ const rules: Check[] = [
       const other = bench.otherOwner();
       const [mine, theirs] = await Promise.all([
         bench.create(bench.spec()),
-        bench.create(bench.spec({ labels: { owner: other } })),
+        bench.create(bench.spec({ ...bench.beside(), labels: { owner: other } })),
       ]);
       const listed = await bench.list();
       expect(
@@ -585,14 +598,14 @@ const rules: Check[] = [
       const [cpus, memory] = (
         await bench.sh(
           id,
-          `cat /sys/fs/cgroup/cpu.max 2>/dev/null | awk '{ print $1 == "max" ? 1e9 : $1 / $2 }' | grep . || nproc
+          `if [ ! -d /proc/self ]; then sysctl -n hw.ncpu hw.memsize; exit; fi
+          { awk '$1 != "max" { print $1 / $2 }' /sys/fs/cgroup/cpu.max 2>/dev/null; nproc; } | sort -n | head -n 1
           { cat /sys/fs/cgroup/memory.max 2>/dev/null; awk '/MemTotal/ { printf "%.0f\\n", $2 * 1024 }' /proc/meminfo; } | grep -v max | sort -n | head -n 1`,
         )
       )
         .split("\n")
         .map(Number) as [number, number];
-      const processors = Math.min(cpus, Number(await bench.sh(id, "nproc")));
-      expect(processors <= size.cpus, `it may use ${processors} processors`);
+      expect(cpus <= size.cpus, `it may use ${cpus} processors`);
       expect(memory <= size.memoryMiB * 2 ** 20, `it may use ${memory} bytes`);
       return `${size.cpus} processors and ${size.memoryMiB} MiB`;
     },
@@ -622,7 +635,7 @@ const rules: Check[] = [
       const secret = randomUUID();
       const said = await bench.sh(
         id,
-        'printf %s "$KIT_TOKEN" | sha256sum | cut -d " " -f 1; cat /proc/[0-9]*/cmdline | tr "\\0" " "',
+        `${DIGEST} printf %s "$KIT_TOKEN" | digest; ${COMMAND_LINES}`,
         { values: { KIT_TOKEN: secret } },
       );
       expect(said.startsWith(sha256(secret)), "the command did not get the value");
@@ -682,17 +695,41 @@ const rules: Check[] = [
     async run(bench) {
       const { id, egress } = await bench.create(bench.spec({ network: { egress: "none" } }));
       expect(egress === "none", "it reports a network");
-      const others = await bench.sh(
+      // A guest keeps its network card, which then leads nowhere.
+      if (bench.facts.isolation !== "vm") {
+        const others = await bench.sh(
+          id,
+          'ls /sys/class/net | while read -r one; do cat /sys/class/net/$one/flags /dev/null | sed "s/^/$one /"; done',
+        );
+        const up = others
+          .split("\n")
+          .map((line) => line.split(" ") as [string, string])
+          .filter(([name, flags]) => name !== "lo" && (Number(flags) & 1) === 1);
+        expect(up.length === 0, `${up.map(([name]) => name).join(", ")} is up`);
+      }
+      const routes = await bench.sh(
         id,
-        'ls /sys/class/net | while read -r one; do cat /sys/class/net/$one/flags /dev/null | sed "s/^/$one /"; done',
+        `if [ -d /proc/self ]; then
+          awk 'NR > 1 && $2 == "00000000"' /proc/net/route
+          awk '$1 ~ /^0+$/ && $2 == "00" && $10 != "lo"' /proc/net/ipv6_route 2>/dev/null
+          true
+        else netstat -rn -f inet | awk '$1 == "default"'; fi`,
       );
-      const up = others
-        .split("\n")
-        .map((line) => line.split(" ") as [string, string])
-        .filter(([name, flags]) => name !== "lo" && (Number(flags) & 1) === 1);
-      expect(up.length === 0, `${up.map(([name]) => name).join(", ")} is up`);
-      const routes = await bench.sh(id, "tail -n +2 /proc/net/route");
       expect(routes === "", "it has a route out");
+      const server = createServer((_request, response) => response.end());
+      await new Promise<void>((resolve) => server.listen(0, resolve));
+      const { port } = server.address() as AddressInfo;
+      const mine = Object.values(networkInterfaces())
+        .flatMap((all) => all ?? [])
+        .filter(({ family, internal }) => family === "IPv4" && !internal);
+      try {
+        for (const { address } of mine) {
+          const reach = await bench.run(id, ["nc", "-z", "-w", "3", address, String(port)]);
+          expect(reach.code !== 0, "it reaches this computer");
+        }
+      } finally {
+        server.close();
+      }
       return undefined;
     },
   },
@@ -835,19 +872,92 @@ const rules: Check[] = [
     id: "start",
     level: "core",
     title: "A stopped environment starts again with its files",
-    claimed: ({ capabilities }) =>
-      capabilities.methods.includes("environment/start") && capabilities.lease !== "none",
+    claimed: ({ capabilities, isolation }) =>
+      capabilities.methods.includes("environment/start") &&
+      (capabilities.lease !== "none" || isolation === "vm"),
     async run(bench) {
       const seconds = 4;
-      const { id } = await bench.create(bench.spec({ lease: { seconds } }));
+      const leased = bench.facts.capabilities.lease !== "none";
+      const { id } = await bench.create(bench.spec(leased ? { lease: { seconds } } : {}));
       await bench.sh(id, "echo kept >kept.txt");
+      // Without a lease a guest is turned off from inside, and its stream drops as it goes.
+      if (!leased) {
+        await bench.run(id, ["sh", "-c", "sync; exec $(command -v sudo) shutdown -h now"]);
+      }
       const state = async () => (await bench.connection.request("environment/get", { id })).state;
-      await until(async () => (await state()) === "stopped", seconds + 15, "the end of the lease");
+      const turnedOff = async () => (await state()) === "stopped";
+      await until(turnedOff, leased ? seconds + 15 : 60, "its end");
       const { owner } = bench;
       const again = await bench.connection.request("environment/start", { id, owner });
       expect(again.state === "ready", `its state is ${again.state}`);
       expect((await bench.sh(id, "cat kept.txt")) === "kept", "its file is gone");
       return undefined;
+    },
+  },
+  {
+    id: "pause",
+    level: "core",
+    title: "A paused environment goes on where it was, and only for its owner",
+    claimed: ({ capabilities }) => capabilities.methods.includes("environment/pause"),
+    async run(bench) {
+      const { owner, connection } = bench;
+      const { id } = await bench.create(bench.spec());
+      // It holds the word in its memory alone until it is asked for it.
+      const word = randomUUID();
+      const holds =
+        'read -r word <"$1"; rm "$1"; while [ ! -e /tmp/kit-ask ]; do sleep 0.2; done; echo "$word" >/tmp/kit-said';
+      await bench.sh(id, "cat >/tmp/kit-word", { input: `${word}\n` });
+      await startWithJournal(bench.starter(id), "/tmp/kit-paused", [
+        ...["sh", "-c", holds],
+        ...["holds", "/tmp/kit-word"],
+      ]);
+      const held = async () => (await bench.run(id, ["test", "-e", "/tmp/kit-word"])).code === 1;
+      await until(held, 10, "the program's start");
+
+      const stranger = { id, owner: bench.otherOwner() };
+      const notPaused = await failureOfCall(
+        connection.request("environment/pause", stranger),
+        "another owner's pause",
+      );
+      expect(notPaused.field === "owner", `it was refused as ${notPaused.field}`);
+      const from = performance.now();
+      const paused = await Promise.all(
+        [1, 2].map(() => connection.request("environment/pause", { id, owner })),
+      );
+      const pausing = ms(from);
+      expect(
+        paused.every(({ state }) => state === "paused"),
+        "it is not paused",
+      );
+      expect(
+        (await bench.list()).some((one) => one.id === id && one.state === "paused"),
+        "it is not listed as paused",
+      );
+      expect((await bench.run(id, ["true"])).failure, "a command ran in it");
+      const notResumed = await failureOfCall(
+        connection.request("environment/resume", stranger),
+        "another owner's resume",
+      );
+      expect(notResumed.field === "owner", `it was refused as ${notResumed.field}`);
+      // Longer than the clock may be wrong by, below.
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+
+      const back = performance.now();
+      const resumed = await Promise.all(
+        [1, 2].map(() => connection.request("environment/resume", { id, owner })),
+      );
+      const resuming = ms(back);
+      expect(
+        resumed.every(({ state }) => state === "ready"),
+        "it did not go on",
+      );
+      const clock = Number(await bench.sh(id, "date +%s"));
+      const behind = Math.abs(Date.now() / 1000 - clock);
+      expect(behind < 3, `its clock is ${Math.round(behind)} s off`);
+      await bench.sh(id, "touch /tmp/kit-ask");
+      const said = async () => (await bench.run(id, ["cat", "/tmp/kit-said"])).stdout.trim();
+      await until(async () => (await said()) === word, 10, "the held word");
+      return `paused in ${pausing}, went on in ${resuming}`;
     },
   },
   {
@@ -858,13 +968,17 @@ const rules: Check[] = [
       const { failure } = await bench.run(randomUUID(), ["true"]);
       expect(failure, "an exec in no environment gave no failure");
       requireShape(failure, "driver.schema.json#/$defs/failure", "failure");
-      const spec = bench.spec({
-        base: { image: bench.image.replace(/@.*|:[^/:]*$|$/, `@sha256:${"0".repeat(64)}`) },
-      });
-      if (bench.facts.capabilities.base.includes("image")) {
-        const missing = await failureOfCall(bench.create(spec), "an image nobody has");
-        expect(missing.kind !== "task", "a missing image was called the task's failure");
-      }
+      const { image, vmImage } = bench.from.base;
+      const nobodys = (image ?? vmImage ?? "").replace(
+        /@.*|:[^/:]*$|$/,
+        `@sha256:${"0".repeat(64)}`,
+      );
+      const base = image === undefined ? { vmImage: nobodys } : { image: nobodys };
+      const missing = await failureOfCall(
+        bench.create(bench.spec({ base })),
+        "an image nobody has",
+      );
+      expect(missing.kind !== "task", "a missing image was called the task's failure");
       return undefined;
     },
   },

@@ -303,6 +303,7 @@ jobs:
       # them equal and runs it.
       - name: Check a branch of this project holds the requested version
         if: github.event_name == 'workflow_dispatch' && github.workflow == 'verify'
+        timeout-minutes: 5
         env:
           VERSION: ${{ inputs.ref }}
           SERVER: ${{ github.server_url }}
@@ -347,13 +348,15 @@ jobs:
             exit 1
           fi
           echo "Branch $holder holds $VERSION."
-      # The workflow's own lane catalog. A refused checkout waits until
-      # GitHub takes the job's token again, then runs once more
-      # (docs/testing.md, "GitHub refusing a job's token").
+      # The workflow's own lane catalog. A checkout GitHub refuses or leaves
+      # hanging ends here, waits until GitHub takes the job's token, then runs
+      # once more (docs/testing.md, "A checkout GitHub refuses or leaves
+      # hanging").
       - id: lanes-checkout
         if: inputs.lanes != ''
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &lanes-checkout
           persist-credentials: false
           sparse-checkout: scripts/check-lanes.mjs
@@ -363,10 +366,21 @@ jobs:
         env:
           TOKEN: ${{ github.token }}
         run: &wait-for-token |
+          # A checkout stopped at its time limit leaves its git running on Linux and
+          # a Mac, where the runner ends only the program it started. End that git
+          # first, or it writes into the folder the next checkout fills.
+          for pid in $(pgrep '^git' 2> /dev/null || true); do
+            folder="$({ readlink "/proc/$pid/cwd" || lsof -a -p "$pid" -d cwd -Fn | sed -n 's/^n//p'; } 2> /dev/null || true)"
+            if [[ "$folder/" == "$(cd "$GITHUB_WORKSPACE" && pwd -P)/"* ]]; then
+              echo "Ending git process $pid, which the stopped checkout left running"
+              kill "$pid" 2> /dev/null || true
+            fi
+          done
           # Asks the address the checkout's fetch reads, with the job's token
           # as the checkout sends it, every 15 seconds for up to 10 minutes,
-          # then lets the checkout try once more. A failure GitHub's token
-          # did not cause, such as a missing commit, is tried again at once.
+          # then lets the checkout try once more. A failure GitHub's token did
+          # not cause, such as a hung fetch or a missing commit, is tried again
+          # at once.
           url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/info/refs?service=git-upload-pack"
           patience="${CHECKOUT_PATIENCE_SECONDS:-600}"
           pause="${CHECKOUT_PAUSE_SECONDS:-15}"
@@ -388,6 +402,7 @@ jobs:
       - name: Check out the lane catalog again
         if: ${{ !cancelled() && steps.lanes-checkout.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *lanes-checkout
       # The parallel and desktop journeys run as the lane matrix below splits
       # them: seven and thirteen jobs where GitHub's Macs take them, one and two on
@@ -516,14 +531,16 @@ jobs:
       # Fetch only that action, start the assertion, then check out the tree
       # the rest of the job runs in. The assertion is .github/actions/keep-mac-awake
       # (also used by the signing job); it is not copied here.
-      # A refused checkout waits until GitHub takes the job's token again,
-      # then runs once more (docs/testing.md, "GitHub refusing a job's token"),
+      # A checkout GitHub refuses or leaves hanging ends here, waits until
+      # GitHub takes the job's token, then runs once more (docs/testing.md,
+      # "A checkout GitHub refuses or leaves hanging"),
       # from the runner's temporary folder, since the default one may not exist.
       - id: awake-checkout
         name: Checkout the keep-awake action
         if: matrix.lane != 'linux-checks'
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &lane-awake-checkout
           ref: ${{ inputs.ref || github.ref }}
           sparse-checkout: .github/actions/keep-mac-awake
@@ -537,6 +554,7 @@ jobs:
       - name: Checkout the keep-awake action again
         if: ${{ !cancelled() && steps.awake-checkout.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *lane-awake-checkout
       - name: Keep the Mac awake
         if: matrix.lane != 'linux-checks'
@@ -544,6 +562,7 @@ jobs:
       - id: checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &lane-checkout
           ref: ${{ inputs.ref || github.ref }}
           path: Application Support/firstmate
@@ -556,6 +575,7 @@ jobs:
       - name: Check out again
         if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *lane-checkout
       - uses: ./Application Support/firstmate/.github/actions/pnpm
         with:
@@ -577,8 +597,6 @@ jobs:
         # Scope Node headers to this install, never to Electron rebuilds.
         env:
           NPM_PACKAGE_CONFIG_NODE_GYP_NODEDIR: ${{ env.INFINITARY_NODE_HEADERS }}
-          # Only the lanes that run the checks and the unit tests read the phone's generated files.
-          INFINITARY_PHONE_FILES: ${{ matrix.lane != 'linux-checks' && matrix.lane != 'mac-unit' && 'skip' || '' }}
       - uses: ./Application Support/firstmate/.github/actions/prove-node-headers
         if: matrix.lane == 'linux-checks'
         with:
@@ -597,6 +615,9 @@ jobs:
         run: pnpm typecheck
       - if: ${{ !cancelled() && matrix.lane == 'linux-checks' && steps.install.outcome == 'success' }}
         run: pnpm check
+        # ci.yml's code checks say why, as for each Linux step below that runs tests.
+        shell: &own-session setsid --wait bash --noprofile --norc -eo pipefail {0}
+        timeout-minutes: 15
       - if: ${{ !cancelled() && matrix.lane == 'linux-checks' && steps.install.outcome == 'success' }}
         run: pnpm lint:adherence
       - name: Set up Go for Tailscale helper tests
@@ -1087,6 +1108,7 @@ jobs:
       - id: checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &linux-tests-checkout
           ref: ${{ inputs.ref || github.ref }}
           path: Application Support/firstmate
@@ -1099,6 +1121,7 @@ jobs:
       - name: Check out again
         if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *linux-tests-checkout
       - uses: ./Application Support/firstmate/.github/actions/pnpm
         with:
@@ -1127,6 +1150,7 @@ jobs:
         if: matrix.tests == 'Integration tests'
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &linux-test-tools-checkout
           ref: ${{ github.workflow_sha }}
           path: .verify-tooling
@@ -1144,6 +1168,7 @@ jobs:
       - name: Check out Linux integration test tools again
         if: ${{ !cancelled() && steps.linux-test-tools-checkout.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *linux-test-tools-checkout
       - uses: ./.verify-tooling/.github/actions/linux-test-tools
         if: matrix.tests == 'Integration tests'
@@ -1154,8 +1179,8 @@ jobs:
       # is kept for the confirm below, which reads the failed files from it.
       - id: tests
         run: pnpm test $PROJECTS --shard="$SHARD/$SHARDS" 2>&1 | tee "$RUNNER_TEMP/linux-tests.log"
-        # GitHub's bash shell sets pipefail, so the step fails when the tests do.
-        shell: bash
+        # pipefail: the step fails when the tests do, not when the tee does.
+        shell: *own-session
         # shellcheck disable=SC2086 # one word per project flag
         timeout-minutes: 60
         continue-on-error: ${{ inputs.confirm_in_group == true }}
@@ -1203,6 +1228,7 @@ jobs:
       - name: Confirm the failed test files, three rounds
         if: ${{ !cancelled() && inputs.confirm_in_group && steps.tests.outcome == 'failure' && steps.confirm-read.outcome == 'success' }}
         timeout-minutes: 30
+        shell: *own-session
         env:
           FILES: ${{ steps.confirm-read.outputs.files }}
         run: |
@@ -1271,11 +1297,13 @@ jobs:
     # then the three rounds' 60.
     timeout-minutes: 150
     steps:
-      # A refused checkout waits until GitHub takes the job's token again,
-      # then runs once more (docs/testing.md, "GitHub refusing a job's token").
+      # A checkout GitHub refuses or leaves hanging ends here, waits until
+      # GitHub takes the job's token, then runs once more (docs/testing.md,
+      # "A checkout GitHub refuses or leaves hanging").
       - id: reader-checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &confirm-reader-checkout
           ref: ${{ inputs.ref || github.ref }}
           # The failure reader, the job names it reads the run by, and the
@@ -1294,6 +1322,7 @@ jobs:
       - name: Check out again
         if: ${{ !cancelled() && steps.reader-checkout.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *confirm-reader-checkout
       # GitHub answered this step's read of the run's jobs 502 after about
       # ten seconds, and the step, which sent each read once, failed the
@@ -1321,6 +1350,7 @@ jobs:
         if: steps.read.outputs.found == 'confirm'
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         continue-on-error: true
+        timeout-minutes: 5
         with: &confirm-checkout
           ref: ${{ inputs.ref || github.ref }}
           path: Application Support/firstmate
@@ -1332,6 +1362,7 @@ jobs:
       - name: Check out again
         if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
         with: *confirm-checkout
       # The batch watch must distinguish a completed matrix from a partial job listing.
       - name: "Confirm failed files (matrix size: ${{ strategy.job-total }})"

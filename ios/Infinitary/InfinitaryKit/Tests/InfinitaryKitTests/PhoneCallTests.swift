@@ -76,8 +76,8 @@ import Testing
             }
         }
         func press(card: String? = nil) async { Task { await call.start(card: card) }; await settle() }
-        /// Answers the oldest thing owed.
-        func answer(_ yes: Bool = true) async {
+        /// Answers the oldest thing owed; a refused start says `reason`.
+        func answer(_ yes: Bool = true, reason: String = "busy") async {
             if !sound.asked.isEmpty { sound.asked.removeFirst().resume(returning: yes) }
             else if !sound.opening.isEmpty {
                 let opening = sound.opening.removeFirst()
@@ -87,7 +87,7 @@ import Testing
                 case .voice(let voice): voice.resume(returning: yes ? "ready" : "unavailable")
                 case .start(let start):
                     start.resume(returning: yes ? PhoneCallStarted(started: true, callId: home.started.last)
-                        : PhoneCallStarted(started: false, reason: "busy"))
+                        : PhoneCallStarted(started: false, reason: reason))
                 }
             }
             await settle()
@@ -220,6 +220,8 @@ import Testing
         // INF-15533's plan, part voice-phone-calls: the home sends this phone's call the voice's moves and lights.
         #expect(computer.phoneReads.contains(PhoneContract.callVoiceMoves))
         #expect(computer.phoneReads.contains(PhoneContract.callVoiceHeldPresses))
+        // INF-16689's plan, part section-moves-phones: the home offers this phone's voice Show a section.
+        #expect(computer.phoneReads.contains(PhoneContract.callVoiceSections))
         // INF-17557: the home sends this phone's call between the parts of a long board.
         #expect(computer.phoneReads.contains(PhoneContract.callBetweenParts))
         // INF-15922's plan, part call-turns-phones: the home sends this phone's call its turns.
@@ -304,9 +306,10 @@ import Testing
         }
         /// The computer answers what it heard, or only the first pieces of it, and the phone has read the answers.
         func answer(first count: Int = .max) async throws { try computer.answerSpeech(first: count); try await answersRead() }
-        /// The phone sends and reads in order, so once this read has its answer, all speech before it has left and every
-        /// answer before it is counted.
-        private func answersRead() async throws { _ = try await session.liveVoiceState() }
+        /// The call sends each piece from a task of its own, so this read leaves from one made after it: asked for at
+        /// once, it would leave first. The phone sends and reads in order, so once it has its answer, all speech before
+        /// it has reached the computer and every answer before it is counted.
+        private func answersRead() async throws { _ = try await Task { try await session.liveVoiceState() }.value }
         func end() { session.call.hangUp(); session.stop() }
     }
 
@@ -448,6 +451,7 @@ import Testing
         }
         #expect(try json(.ran(card: "card-release", from: "aside")) == ["ran": true, "cardId": "card-release", "from": "aside"])
         #expect(try json(.ran(card: nil)) == ["ran": true, "cardId": NSNull()])
+        #expect(try json(.ran(card: "card-plan", words: "lit")) == ["ran": true, "cardId": "card-plan", "words": "lit"])
         #expect(try json(.refused(PhoneVoiceMoveRefusal.noNewCard)) == ["ran": false, "refusal": "No card is new"])
     }
 
@@ -464,6 +468,49 @@ import Testing
         #expect(PhoneVoiceMoves.goTo(move(" pick the RELEASE day "), among: cards) == "card-release")
         #expect(PhoneVoiceMoves.goTo(move("release day"), among: cards) == nil)
         #expect(PhoneVoiceMoves.goTo(move(nil), among: cards) == nil)
+    }
+
+    // Formal verification, bounded (INF-16689's plan, part section-moves-phones): "a show-section move brings into view
+    // only the section the voice named, on the version of the card it was told, or moves nothing and says why". Every pair
+    // of two cards' ids and four versions each, as the one the voice read and the one in front, and no card in front.
+    // `tests/browser/phone-card-sections.test.ts` holds the page's half.
+    @Test func showsASectionOnlyOnTheCardAndVersionTheVoiceRead() throws {
+        // The offer and the opening a card carries, beside its version as `cardVersionOf` (`src/shared/cardVersion.ts`) words it.
+        let versions: [(offer: String?, opening: String?, named: String?)] = [
+            (nil, nil, nil), ("offer-1", nil, "offer-1/"), (nil, "life-1", "/life-1"), ("offer-1", "life-1", "offer-1/life-1"),
+        ]
+        let read = ["card-plan", "card-other"].flatMap { id in versions.map { (id: id, version: $0) } }
+        func card(_ one: (id: String, version: (offer: String?, opening: String?, named: String?))) throws -> PhoneCard {
+            var fields: [String: Any] = ["id": one.id, "title": "Where markers are stored", "body": "<p>One row per marker.</p>",
+                                         "author": "crewmate", "priority": 1, "createdAt": 1, "actions": [Any]()]
+            fields["offerId"] = one.version.offer
+            fields["lifecycleId"] = one.version.opening
+            return try JSONDecoder().decode(PhoneCard.self, from: JSONSerialization.data(withJSONObject: fields))
+        }
+        var shows = 0
+        for told in read {
+            let section = PhoneVoiceSection(cardID: told.id, version: told.version.named, kind: "fold", name: "Storage format")
+            let move = PhoneVoiceMove(id: "m", move: "cards.show-section", section: section)
+            for front in read {
+                let same = told.id == front.id && told.version.named == front.version.named
+                #expect(PhoneVoiceMoves.sectionRefusal(move, front: try card(front))
+                    == (same ? nil : PhoneVoiceMoveRefusal.sectionCardChanged), "\(told) with \(front) in front")
+                if same { shows += 1 }
+            }
+            #expect(PhoneVoiceMoves.sectionRefusal(move, front: nil) == PhoneVoiceMoveRefusal.noCard)
+        }
+        #expect(shows == 8)
+        #expect(PhoneVoiceMoves.sectionRefusal(PhoneVoiceMove(id: "m", move: "cards.show-section"), front: try card(read[0]))
+            == PhoneVoiceMoveRefusal.sayWhichSection)
+    }
+
+    // The home reads a refusal of up to 300 characters (`callMovedSchema`), and a section's name may be 400.
+    @Test func namesTheSectionThePageDoesNotDrawInWordsTheHomeReads() {
+        func words(_ name: String) -> String {
+            PhoneVoiceMoves.sectionNotDrawn(PhoneVoiceSection(cardID: "card-plan", version: nil, kind: "heading", name: name))
+        }
+        #expect(words("Storage format").contains("Storage format"))
+        #expect(words(String(repeating: "n", count: 400)).count <= 300)
     }
 
     static func silent(_ pcm: Data) -> Bool { pcm.allSatisfy { $0 == 0 } }
@@ -574,6 +621,9 @@ import Testing
         #expect(await problem { bench in bench.call.dropped() } == .notStarted)
         #expect(await problem { for _ in 0..<4 { await $0.answer() }; $0.push(.ended("provider-closed")) } == .dropped)
         #expect(await problem { for _ in 0..<4 { await $0.answer() }; $0.push(.ended("hung-up")) } == nil)
+        // INF-16949: the voice model's account at its limit, before the call came on or during it.
+        #expect(await problem { await $0.answer(); await $0.answer(); await $0.answer(false, reason: "limited") } == .limited)
+        #expect(await problem { for _ in 0..<4 { await $0.answer() }; $0.push(.ended("limited")) } == .limited)
         #expect(await problem { for _ in 0..<4 { await $0.answer() }; $0.call.left() } == .left)
         #expect(await problem { for _ in 0..<4 { await $0.answer() }; $0.sound.lost?() } == .dropped)
         // The phone took the sound away while it opened, so the call never came on.
@@ -724,6 +774,10 @@ import Testing
         #expect(try read(#"{"callId":"c","kind":"move","moveId":"m","move":"cards.go-to","card":"Release","cardId":"card-r"}"#)
             == .move(PhoneVoiceMove(id: "m", move: "cards.go-to", card: "Release", cardID: "card-r")))
         #expect(try read(#"{"callId":"c","kind":"move","moveId":"m","move":"cards.next"}"#) == .move(PhoneVoiceMove(id: "m", move: "cards.next")))
+        #expect(try read(#"{"callId":"c","kind":"move","moveId":"m","move":"cards.show-section","section":{"cardId":"card-plan","version":"offer-1/life-1","kind":"fold","name":"Storage format","nth":1,"of":2},"words":"One row per marker"}"#)
+            == .move(PhoneVoiceMove(id: "m", move: "cards.show-section",
+                                    section: PhoneVoiceSection(cardID: "card-plan", version: "offer-1/life-1", kind: "fold", name: "Storage format", nth: 1, of: 2),
+                                    words: "One row per marker")))
         #expect(try read(#"{"callId":"c","kind":"armed","cardId":"card-footer","actionId":"merge"}"#)
             == .armed(PhoneCallArmed(card: "card-footer", action: "merge")))
         #expect(try read(#"{"callId":"c","kind":"armed","cardId":null}"#) == .armed(nil))

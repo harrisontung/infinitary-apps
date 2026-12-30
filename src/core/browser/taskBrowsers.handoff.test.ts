@@ -363,7 +363,7 @@ describe('taking control and handing it back (docs/task-browser.md, "Taking cont
     page.pendingSettle = load.promise;
     const giving = browsers.returnControl("t1", handle);
     await new Promise((resolve) => setImmediate(resolve));
-    expect(browsers.fact("t1")).toMatchObject({ control: "captain" });
+    expect(browsers.fact("t1")).toMatchObject({ control: "captain", hold: 1 });
     expect(returned).toEqual([]);
     load.resolve();
     expect(await giving).toEqual({ ok: true });
@@ -392,8 +392,10 @@ describe('taking control and handing it back (docs/task-browser.md, "Taking cont
     expect(browsers.fact("t1")).toMatchObject({ did: "fresh look at the page" });
     await browser.inspect({});
     expect(browsers.fact("t1")).toMatchObject({ did: "read the page" });
-    // Each return is a wake of its own.
+    // Each return is a wake of its own, and each hold is numbered, so a phone that confirmed one asks again for the next
+    // (outside request #1382; the captain's "Ask once, when this phone opens a page it did not take").
     await browsers.takeControl("t1", handle);
+    expect(browsers.fact("t1")).toMatchObject({ control: "captain", hold: 2 });
     await browsers.returnControl("t1", handle);
     expect(returned.map((entry) => entry.returned.once)).toEqual([
       `browser-returned:${browsers.session}:1:1`,

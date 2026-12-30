@@ -8,7 +8,7 @@
 
 import type { BatchRecord } from "@shared/batches";
 import { type Card, withAnythingElse } from "@shared/cards";
-import { formatDurationShort } from "@shared/quotaSignals";
+import { formatDurationShort } from "@shared/durationWords";
 import { describe, expect, it, vi } from "vitest";
 import {
   askedOn,

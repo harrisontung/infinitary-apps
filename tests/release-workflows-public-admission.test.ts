@@ -46,7 +46,9 @@ describe("public CI admission", () => {
       const jobs = jobsOf(path);
       return Object.keys(jobs).filter((name) => {
         const job = jobs[name];
-        if (job?.needs) return false;
+        // On a pull request the list job is skipped, not queued: its
+        // browser dependants start without a list or any upstream runner.
+        if (job?.needs && name !== "browser-tests") return false;
         return !job?.if || workflowValue(job.if, { github, inputs: { sweep: false } });
       });
     });

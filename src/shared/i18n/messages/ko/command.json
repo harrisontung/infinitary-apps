@@ -123,6 +123,8 @@
   "commandFirstMatesOpen": "일등항해사 전환",
   "commandFirstMatesOpenWords": "일등항해사, 컴퓨터, 전환, 다른",
   "commandFirstMatesShow": "{name}의 일등항해사 표시",
+  "commandFirstmateInterrupt": "일등항해사 중단하기",
+  "commandFirstmateInterruptWords": "중단, 멈추기, 정지, 취소, 종료, 막힘, 멈춤, 일등항해사",
   "commandFirstmateReply": "대화 열기",
   "commandFirstmateReplyWords": "대화, 채팅, 기록, 답장, 메시지, 카드",
   "commandFocusCardActions": "카드 버튼으로 이동",

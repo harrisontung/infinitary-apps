@@ -19,21 +19,17 @@ import {
   withoutSignIn,
 } from "./cloneSettings";
 import { fetchFailureKind } from "./fetchFailure";
-import {
-  GitCleanups,
-  ONLY_WORKTREE_PRUNING,
-  packLeftLooseObjects,
-  WITHOUT_WORKTREE_PRUNING,
-} from "./gitCleanup";
-import { HOOKS_OFF, searchPathHooksOff } from "./gitHooksOff";
+import { cleanUp, GitCleanups } from "./gitCleanup";
+import { fileHooksOff, HOOKS_OFF, searchPathHooksOff } from "./gitHooksOff";
 import { removeLeftOverLocks } from "./gitLeftOverLocks";
 import { runGitProcess } from "./gitProcess";
 import { gitStarts } from "./gitStarts";
 
 /**
- * The one identity the app commits under for itself (a fresh fleet init, the
- * personal workspace's managed files) and for the batch's scratch commits:
- * never a user's, never a global config write. The address is plain, with no
+ * The one identity the app commits under for itself (a new project's first
+ * commit that the person's git does not sign, the personal workspace's
+ * managed files) and for the batch's scratch commits: never a user's, never
+ * a global config write. The address is plain, with no
  * account on any forge behind it, so where a project lives links these
  * commits to nobody.
  */
@@ -138,7 +134,12 @@ export async function git(
     args = asked.args;
   }
   if (args[0] === "worktree" || deletesBranch(args))
-    return withWorktreeFiles(repoDir, () => runGit(repoDir, args, options), options);
+    return withWorktreeFiles(
+      repoDir,
+      args[0] === "worktree" ? `worktree-${args[1]}` : "branch-delete",
+      () => runGit(repoDir, args, options),
+      options,
+    );
   if (commandOf(args) !== "fetch") return runGit(repoDir, args, options);
   const fetch = () => runGit(repoDir, args, { ...options, noCleanup: true });
   const said = await fetch().catch(async (caught: unknown) => {
@@ -194,38 +195,11 @@ const READS = new Set([
 ]);
 
 const cleanups = new GitCleanups({
-  clean: async (gitFolder) => {
-    const wanted = await runGit(
-      gitFolder,
-      ["config", "--type=bool", "--default=true", "--get", "maintenance.auto"],
-      {},
-    );
-    // Git reads this setting only where a command of its own starts the cleanup.
-    if (wanted === "false") return;
-    // Before git 2.47 the cleanup puts itself in the background unless told not to, and says nothing of how it ended.
-    const maintain = async (only: readonly string[]) => {
-      const run = () =>
-        runGit(
-          gitFolder,
-          [...only, "-c", "gc.autoDetach=false", "maintenance", "run", "--auto", "--quiet"],
-          { ownGroup: true },
-        );
-      try {
-        await run();
-      } catch (caught) {
-        // Read only once a cleanup failed: a project with many branches has a file for each.
-        const removed = await removeLeftOverLocks(gitFolder);
-        if (removed.length === 0) throw caught;
-        console.warn(
-          `[workspace] cleaning up ${gitFolder}: removed ${removed.join(", ")}, left by a stopped git; trying again`,
-        );
-        await run();
-      }
-    };
-    await maintain(WITHOUT_WORKTREE_PRUNING);
-    await withWorktreeFiles(gitFolder, () => maintain(ONLY_WORKTREE_PRUNING));
-    await packLeftLooseObjects(gitFolder, (args) => runGit(gitFolder, args, { ownGroup: true }));
-  },
+  clean: (gitFolder) =>
+    cleanUp(gitFolder, {
+      run: (args) => runGit(gitFolder, args, { ownGroup: true }),
+      queued: (prune) => withWorktreeFiles(gitFolder, "cleanup-worktree-prune", prune),
+    }),
   onFailure: (gitFolder, caught, waitMs) =>
     console.warn(
       `[workspace] cleaning up ${gitFolder}: ${gitFailure(caught)}; not again for ${waitMs / 3_600_000} h`,
@@ -273,21 +247,41 @@ export async function gitFolderOf(
   );
 }
 
+const LONG_HOLD_MS = 5_000;
+
 /**
  * Canonical-common-directory queue for worktree operations, task remote
  * writes, task branch marks and branch deletions: git locks `.git/config` for
  * each write and fails a second writer, at once before git 2.56 and after a
  * second's wait since. Never call it, or `git` for a command it queues, from
  * inside a queued `run`, which would wait on itself.
+ *
+ * The queue has no time limit and every start and close of the project's
+ * tasks waits in it, so a `run` that holds it for `LONG_HOLD_MS` or more is
+ * logged by `what`, the only record of what the others waited for.
  */
 export async function withWorktreeFiles<T>(
   repoDir: string,
+  what: string,
   run: () => Promise<T>,
   options: NonNullable<Parameters<typeof git>[2]> = {},
 ): Promise<T> {
   const common = await gitFolderOf(repoDir, options);
   const previous = worktreeCommands.get(common) ?? Promise.resolve();
-  const command = previous.catch(() => {}).then(run);
+  const command = previous
+    .catch(() => {})
+    .then(async () => {
+      const startedAt = performance.now();
+      try {
+        return await run();
+      } finally {
+        const heldMs = performance.now() - startedAt;
+        if (heldMs >= LONG_HOLD_MS)
+          console.warn(
+            `[workspace] ${what} held the worktree queue of ${common} for ${Math.round(heldMs / 1000)} s`,
+          );
+      }
+    });
   worktreeCommands.set(common, command);
   try {
     return await command;
@@ -332,7 +326,7 @@ export function inheritWorktreeRemotes(
   remote?: { origin: string; pushOrigin?: string },
   assignedBranch?: string,
 ): Promise<void> {
-  return withWorktreeFiles(repo, async () => {
+  return withWorktreeFiles(repo, "bind-task-remote", async () => {
     const branch = assignedBranch ?? (await git(dir, ["branch", "--show-current"]));
     if (!branch) throw new Error("The task working copy has no branch to bind.");
     const name = taskRemoteName(branch);
@@ -376,7 +370,7 @@ export function inheritWorktreeRemotes(
 
 /** Release only this app task's remote and tracking refs when its tree is retired. */
 export function releaseTaskRemote(repo: string, branch: string): Promise<void> {
-  return withWorktreeFiles(repo, async () => {
+  return withWorktreeFiles(repo, "release-task-remote", async () => {
     const name = taskRemoteName(branch);
     if (!(await configValues(repo, [], `remote.${name}.url`)).length) return;
     if (
@@ -389,7 +383,7 @@ export function releaseTaskRemote(repo: string, branch: string): Promise<void> {
 
 /** Save a temporary folder push override and its original values in native private Git config. */
 export function setManagedOriginPush(repo: string, push: string): Promise<void> {
-  return withWorktreeFiles(repo, async () => {
+  return withWorktreeFiles(repo, "set-origin-push", async () => {
     const file = await git(repo, ["rev-parse", "--path-format=absolute", "--git-path", "config"]);
     await editGitConfig(
       file,
@@ -414,7 +408,7 @@ export function setManagedOriginPush(repo: string, push: string): Promise<void> 
 }
 
 export function clearManagedOriginPush(repo: string): Promise<void> {
-  return withWorktreeFiles(repo, async () => {
+  return withWorktreeFiles(repo, "clear-origin-push", async () => {
     const file = await git(repo, ["rev-parse", "--path-format=absolute", "--git-path", "config"]);
     await editGitConfig(file, async (lock) => {
       const scope = ["--file", lock];
@@ -475,7 +469,7 @@ export function placeMovedPushes(
       `\tcontributionPushPrevious = ${gitConfigValue(JSON.stringify(managed.previous))}`,
     );
   if (!lines.length) return Promise.resolve();
-  return withWorktreeFiles(repo, async () => {
+  return withWorktreeFiles(repo, "place-moved-pushes", async () => {
     const file = await git(repo, ["rev-parse", "--path-format=absolute", "--git-path", "config"]);
     await editGitConfig(file, (lock) => appendFile(lock, `\n${lines.join("\n")}\n`), true);
   });
@@ -642,10 +636,12 @@ async function startGit(
   // A push carries a key for itself alone; any other command fetches with the key every child carries.
   const key = gitOperationKey(operationRefs(args), args.join(" ").slice(0, 120));
   // Worktree/commit plumbing must not stall on user hooks or signing (a local
-  // merge signs by asking for it, under its own time limit: `signedMerge.ts`),
+  // merge and a new project's first commit sign by asking for it, under their
+  // own time limit: `signedMerge.ts`, `firstCommit.ts`),
   // and a host the app signs in to answers only through its git endpoint (`hostEnv.ts`).
   const parameters = [
     ...(options.ownSigning ? [] : ["'commit.gpgsign=false'"]),
+    fileHooksOff(),
     ...HOOKS_OFF,
     ...hooksOff,
     // A person's own settings can ask for these, and each would act on a clone by its own.

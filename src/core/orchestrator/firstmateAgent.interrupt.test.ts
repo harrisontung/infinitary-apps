@@ -24,6 +24,7 @@ import {
   InboxStore,
   WAKE_COALESCE_MS,
 } from "../storage/inboxStore";
+import { LaneHolds } from "../storage/laneHolds";
 import { FIRSTMATE_FAILURE_CARD_ID } from "./hostCards";
 import { TURN_ROWS } from "./routineWakes";
 import { OPENING_LIMIT_MS } from "./seatOpening";
@@ -701,7 +702,7 @@ describe("a fault in the record keeping at a turn's end", () => {
     const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
     const f = app();
     await f.agent.converse(MESSAGE);
-    const fault = vi.spyOn(InboxStore.prototype, "endOutage").mockImplementation(locked);
+    const fault = vi.spyOn(LaneHolds.prototype, "endOutage").mockImplementation(locked);
     await f.finish();
     fault.mockRestore();
     expect(f.agent.isBusy()).toBe(false);

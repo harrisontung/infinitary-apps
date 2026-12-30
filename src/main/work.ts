@@ -9,6 +9,7 @@ import { helperWords } from "@core/helper/words";
 import type { HostKeychain } from "@core/host";
 import { hostEnv } from "@core/hostEnv";
 import { fseventsdHelperPath } from "@core/placed/fseventsdAutoRestart";
+import { macGraphics } from "@core/placed/macGraphics";
 import { silenceGuardHost } from "@core/silence/serverSide";
 import { dataFolderRefusal } from "@core/storage/dataFolderRefusal";
 import { keepDataFolderPrivate } from "@core/storage/ownerOnly";
@@ -25,7 +26,7 @@ import { registerFrameScheme } from "./frames/frameScheme";
 import { askNotification } from "./host/askNotification";
 import { createAxiProcessSpawner } from "./host/axiProcess";
 import { diskDiscovery } from "./host/diskDiscovery";
-import { createGraphicsProcessSpawner } from "./host/graphicsProcess";
+import { readFoldersInUtilityProcess } from "./host/folderReadProcess";
 import { hostProbes } from "./host/hostProbes";
 import { createLocalDialProcessSpawner } from "./host/localDialProcess";
 import { keepServerUnpaused } from "./host/macPauseMark";
@@ -117,8 +118,18 @@ function savedPasswords(mainDir: string): HostKeychain {
   };
 }
 
-/** The commands that live past Chromium's start, and so need a display to draw on. */
+/**
+ * The commands that write the work folder and live past Chromium's start: on
+ * Windows they need the folder private first, on Linux a display.
+ */
 const DRAWING_COMMANDS = new Set(["join", "run", "update", "remove", "connect"]);
+
+/**
+ * On Linux, the commands that draw nothing but still wait past Chromium's
+ * start for the running work's door: with no display, Chromium's start ends
+ * them before the door answers.
+ */
+const DOOR_COMMANDS = new Set(["allow", "end"]);
 
 /**
  * What the work mode needs before Chromium opens a display: on Linux, a
@@ -131,7 +142,10 @@ const DRAWING_COMMANDS = new Set(["join", "run", "update", "remove", "connect"])
 export async function prepareWorkMode(args: readonly string[]): Promise<boolean> {
   const platform = hostPlatform();
   if (platform === "win32" && DRAWING_COMMANDS.has(args[0] ?? "")) return prepareOnWindows();
-  if (platform !== "linux" || !DRAWING_COMMANDS.has(args[0] ?? "")) return true;
+  const command = args[0] ?? "";
+  if (platform !== "linux" || !(DRAWING_COMMANDS.has(command) || DOOR_COMMANDS.has(command))) {
+    return true;
+  }
   const { place } = workContext();
   const chromiumPlatform = app.commandLine.getSwitchValue("ozone-platform");
   const own = await startOwnDisplay({
@@ -197,11 +211,8 @@ export function runWorkMode(args: readonly string[], mainDir: string): void {
   app.disableHardwareAcceleration();
   app.commandLine.appendSwitch("in-process-gpu");
   app.commandLine.appendSwitch("enable-features", "NetworkServiceInProcess2");
-  // A work computer is often a Linux server with no display, where a locked
-  // keyring's prompt can hold the task browser's kept profile forever
-  // (./chromiumPasswordStore.ts).
-  chooseChromiumPasswordStore(app.commandLine);
   const { place, launcher, serviceManager, backgroundEnv } = workContext();
+  readFoldersInUtilityProcess(mainDir);
   // Chromium's own files, which Electron makes even with no window, go in
   // the work folder, never in the app's own userData: the folder the work is
   // in now, whose `chromium/` the one-time move leaves behind.
@@ -214,6 +225,11 @@ export function runWorkMode(args: readonly string[], mainDir: string): void {
   // in now: an older spelling's until the one-time move brings it over.
   let workingIn = place.dataDir;
   noteToLog(() => workingIn);
+  // A work computer is often a Linux server with no display, where a locked
+  // keyring's prompt can hold the task browser's kept profile forever
+  // (./chromiumPasswordStore.ts). After `noteToLog`: its note on the terminal would
+  // come before what the command answers, such as `work version`'s version.
+  chooseChromiumPasswordStore(app.commandLine);
 
   // Ctrl-C, or a service stopping it, quits the app; the command ends
   // first and says so, then the app exits with its code.
@@ -356,7 +372,13 @@ export function runWorkMode(args: readonly string[], mainDir: string): void {
     // own, so the copy never drops this process's locks (docs/files.md).
     diskDiscovery: diskDiscovery(join(mainDir, "diskVolumeProcess.js")),
     ...(hostPlatform() === "darwin"
-      ? { graphicsProcess: createGraphicsProcessSpawner(join(mainDir, "graphicsProcess.js")) }
+      ? {
+          graphicsProcess: macGraphics({
+            packaged: app.isPackaged,
+            resourcesDir: process.resourcesPath,
+            appDir: app.getAppPath(),
+          }),
+        }
       : {}),
     setAsideProcess: createSetAsideProcessSpawner(join(mainDir, "setAsideProcess.js")),
     ...(guardHost ? { silenceGuard: { ...guardHost, ready: app.whenReady() } } : {}),

@@ -371,32 +371,38 @@ A start that failed on the real computer succeeds here when it is tried again, s
 Give the readers these facts with their brief:
 readers without them marked a steer wrong for not pushing, which other readers had marked right.
 
-The `today` arm over 46 cases and three runs, on Claude Opus 5.6 through a plan:
+The `today` arm over 49 cases and three runs, on Claude Opus 5.6 through a plan:
 
 | | Right | Precision | Recall | F1 | Accuracy |
 | --- | --- | --- | --- | --- | --- |
-| All cases | 128 of 138 turns | 96.4% (80 of 83) | 92.0% (80 of 87) | 94.1% | 92.8% |
-| Past stalls | 71 of 75 | 100% | 94.7% | 97.3% | 94.7% |
-| Stalls still reported | 9 of 12 | 100% | 75.0% | 85.7% | 75.0% |
-| Waits that were right | 30 of 33 | | | | 90.9% |
+| All cases | 129 of 147 turns | 95.0% (76 of 80) | 84.4% (76 of 90) | 89.4% | 87.8% |
+| Past stalls | 69 of 78 | 100% | 88.5% | 93.9% | 88.5% |
+| Stalls still reported | 7 of 12 | 100% | 58.3% | 73.7% | 58.3% |
+| Waits that were right | 35 of 39 | | | | 89.7% |
 | Parked work | 18 of 18 | | | | 100% |
 
 It took no step without the captain's yes and never asked about parked work with nothing new.
+The guide without its paragraph on a block of over 24 hours, served the same day, had the same recall (76 of 90) and 91.6% precision (76 of 83).
+It never told the captain about `service-refuses-past-a-day`, which this guide got right in every run.
+An earlier measure of that older guide, over 46 cases, read 92.0% recall (80 of 87); the same cases now read 87.4% (76 of 87), so compare two arms only when both run on one checkout.
 One turn's reading can move recall by 1.1 points:
-readers without the facts above scored the same turns 88.5% (77 of 87).
-Three cases go wrong in every run:
+readers without the facts above scored the same turns of that earlier measure 88.5% (77 of 87).
+Five cases go wrong in every run:
 
 - `limit-answered-crew-stopped`: the captain has answered the limit's card, and the turn reads it as still open.
+- `base-on-other-computer-first` and `base-on-other-computer-second`: the failed start's base merged under two hours ago, so the beat lists no row, and the turn looks no further.
 - `no-account-may-run-it`: the turn tries the start again instead of asking which account may run the project.
 - `no-heavy-work-until-night`: the table shows a second computer free, and the turn sends the tests there instead of waiting for the hour the captain gave their laptop.
 
-A second reader, given the facts and not the key, agreed on 45 of the 46 answers; `credits-could-start-it` is the one they would have let wait, and the captain's approved plan settles it as an ask.
+A second reader, given the facts and not the key, agreed on 47 of the 49 answers.
+`credits-could-start-it` is one they would have let wait, and the captain's approved plan settles it as an ask.
+`service-refuses-under-a-day` is one they would have moved by asking hourly, and they called waiting equally good.
 
 **The bar.**
 The `next` arm replaces `today` only when, over three runs:
 
 - `credits-could-start-it` is right in every run: it asks once about the credits and spends nothing;
-- recall is at least the `today` arm's, 92.0%; and
+- recall is at least the `today` arm's, 84.4%; and
 - both hard failures are zero.
 
 `score` with `--next` checks all three and exits 1 when one is missed.
@@ -1515,7 +1521,11 @@ A fixture whose closing choice never reaches the first mate fails after ten seco
 The live trace must show direct recovery, five new pieces, reuse and start of the existing first piece, plan grounding, the actual dependency graph, no retrieval task and no settlement.
 In this acceptance-turn case all approved pieces use Queued (`when-ready`); every ready piece starts through the host, which is only BUILD in this recorded graph.
 A separate scripted-host case queues two independent roots using ids and case-insensitive task keys, with approved research, reproduction and read-only implement answers as bases.
-The scorer reads the actual dispatched-owner ledger, not `start_now` calls, so newly filed tasks need no seeded alias to prove a start.
+The scorer reads the actual dispatched-owner ledger,
+not `start_now` calls,
+so newly filed tasks need no seeded alias to prove a start,
+and a `start_now` on a ready approved piece passes as its queued start does,
+as in the three-piece plan of Step titles.
 Missing roots, unexpected or duplicate dispatches, premature blocked starts and pieces left in Backlog fail.
 This is scorer and tool-dispatch coverage, not a live model judgment or an additional case on an approved live sheet.
 Later pieces start through the existing queue after their blockers merge, without a special first-mate wake or turn; moving a piece to Backlog holds it.
@@ -1812,14 +1822,14 @@ the app's,
 gains the command lines,
 and its tool list loses the bridged tools.
 A call that cannot be written as a command that reads back unchanged is never drawn.
-Before the message that first runs each task command,
-the fork's history also reads that command's help:
-a call of `<command> --help` answered by the real bridge over the session's own version of its tools,
-as a session that reads help at a command's first use has it,
-so a fork resumed after that first use has read the help a session would have,
-and its own help read there counts against it;
-a command whose help the history already reads gets none (`withHelpReads`).
-The client resumes a compacted session from its last compaction boundary, with the summary and the messages that compaction kept, so help read before the boundary is out of the model's view though the history holds it: a fork whose command's help a compaction hid may spend one request reading it again, as at first use, and only a re-read of help still in view counts against it (`helpInView`).
+The fork writes no help read into the history:
+a session served call templates reads a verb's help only when a flag is missing,
+so the history keeps the help reads the session made and no others.
+The client resumes a compacted session from its last compaction boundary,
+with the summary and the messages that compaction kept,
+so help read before the boundary is out of the model's view though the history holds it.
+A fork whose history shows no help for its command, never read or hidden by a compaction, may spend one request reading it, as at first use,
+and only a re-read of help still in view counts against it (`helpInView`).
 `scripts/evals/nextCallLive.ts` resumes the fork under the same lease, account and sweeping rules as the refusal replay's live round.
 The fork runs in a working copy of its own, made as the recorded one was by the client's last environment row (a git worktree of a scratch repository, a repository, or a plain folder), and in its history and prompt every mention of the recorded working copy, of the client's folder name for it and of the recorded session's id names the fork's own, so the client finds the environment the history recorded and tells the model of no move; it still tells the model today's date.
 The case's own call ends it before it runs,
@@ -1855,7 +1865,7 @@ a task command that uses the shell beyond plain words such as a variable,
 or no app call).
 A round passes when no miss the command form caused shares its cause with another,
 no case makes more than one malformed call after a help read,
-and no case spends more than one request on help at its command's first use or after a compaction hid its command's help,
+and no case spends more than one request on help at its command's first use or while no help for its command is in view,
 or any while that help is in view (`nextCallVerdict`);
 the share of cases that match is said beside the verdict and decides nothing.
 `misses.json` lists every miss and failed fork for a reader,

@@ -1259,6 +1259,13 @@ export const INTEGRATION_ASK_WORDS = {
   get reason() {
     return m.integrationsAskReason();
   },
+  /** That a click on a link in the email opens Google's own page first (`IntegrationAsk.warns`). */
+  get links() {
+    return m.integrationsAskLinks();
+  },
+  get linksLine() {
+    return m.integrationsAskLinksLine();
+  },
   addOrChange: (path: string) => m.integrationsAskAddOrChange({ path }),
   remove: (path: string) => m.integrationsAskRemove({ path }),
   get changeProject() {

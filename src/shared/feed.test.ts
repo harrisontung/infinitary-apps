@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { runsOnDoneSaid } from "./actions";
 import type { FmEvent } from "./events";
-import { changesFeed, FEED_EVENT_TYPES, feedLineFrom, feedRelativeAge, feedRunOf } from "./feed";
+import { feedLineFrom, feedRelativeAge } from "./feed";
+import { changesFeed, FEED_EVENT_TYPES, feedRunOf } from "./feedRule";
+import { FIRSTMATE_SESSION_ID } from "./firstmateSession";
 import { setCurrentLanguage } from "./i18n/current";
 import { englishOf, said } from "./i18n/said";
-import { FIRSTMATE_SESSION_ID } from "./observe";
 import type { RepoView } from "./repos";
 
 /**

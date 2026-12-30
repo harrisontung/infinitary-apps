@@ -133,26 +133,6 @@ export class TaskOwnedShapeStore {
   }
 
   /**
-   * The tasks with a copy of their folder still on a computer they left while
-   * it was out of reach, open or closed, through the sparse
-   * `task_placement_requests_away_copies` index and composing no record: the
-   * pass over words from outside asks each minute.
-   */
-  withLeftCopies(): string[] {
-    if (!this.exists()) return [];
-    return prepared(
-      this.db,
-      // i18n-exempt: SQL, never shown to a person
-      `SELECT task_id FROM task_placement_requests
-       WHERE json_type(value_json, '$.away_copies') = 'array'
-         AND EXISTS (SELECT 1 FROM json_each(value_json, '$.away_copies')
-           WHERE json_type(value, '$.kept.removed') IS NULL)`,
-    )
-      .pluck()
-      .all() as string[];
-  }
-
-  /**
    * The tasks whose move off this computer waits for its safe pause, except
    * one asked while it was out of reach, which leaves it as it is, through
    * the sparse `task_placement_requests_computer_move` index and composing no

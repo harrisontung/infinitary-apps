@@ -8,6 +8,7 @@ import {
   type ResponseCard,
 } from "@shared/crewResponses";
 import type { CrewStopOwner } from "@shared/crewStopOwners";
+import { reportSummary } from "@shared/feed";
 import { STANDING_WORDS_FROM } from "@shared/holds";
 import {
   checkApproval,
@@ -608,14 +609,21 @@ export class ReportIntake {
       }),
       () => {},
     );
-    task.explicitReport = report;
-    task.explicitSummary = summary?.replace(/\s+/g, " ").trim() || undefined;
+    // A later report in one turn joins the earlier ones, in the order sent: a
+    // correction sent after a full report must not leave the outcome and the
+    // reports field with the correction alone (INF-20745). Only the words
+    // join; the summary, declarations and result are the newest call's.
+    const earlier = task.explicitReport;
+    const joined = earlier !== undefined && earlier !== report;
+    task.explicitReport = joined ? `${earlier}\n\n${report}` : report;
+    task.explicitSummary = heldSummary || (joined ? reportSummary(report) : undefined);
     task.explicitDeclared = declaration;
     task.explicitHeard = this.host.verdictHeard(task.id);
     task.explicitCall = this.options.tasks.turns.reportCallsMade(task.id);
     this.host.noteTaskActivity(task);
     if (responseReceipts.length) this.host.pokeInbox();
     const receipt = ["Reported."];
+    if (joined) receipt.push(JOINED_REPORT_RECEIPT);
     const cut = wholeAsksReceipt(
       declaration?.whole,
       this.options.tasks.get(task.id)?.key || task.id,
@@ -1230,6 +1238,11 @@ export function wholeAsksReceipt(
 function declaresBesideValidation(declaration: Omit<ReportDeclaration, "validation">): boolean {
   return Object.values(declaration).some((value) => value !== undefined);
 }
+
+/** What a second report call in one turn is told it adds to (`recordExplicitReport`). */
+// i18n-exempt: a receipt served to the crewmate's model, never shown to a person
+export const JOINED_REPORT_RECEIPT =
+  "Your earlier report in this turn stays before this one in your task's outcome and its reports field; the summary, declarations and result are this report's, and a further report in this turn adds to both.";
 
 /** A report's words, trimmed, or a refusal with the fix. */
 function reportWords(text: string): string {

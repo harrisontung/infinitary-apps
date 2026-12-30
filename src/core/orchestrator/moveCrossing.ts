@@ -325,7 +325,10 @@ export const MOVE_CROSSING = {
   },
   stops: {
     store: "Registered stops",
-    where: { taskFolder: ["stops.json", "leftovers.json"], computerFolders: [".left-behind"] },
+    where: {
+      taskFolder: ["stops.json", "leftovers.json", "stops-left-with.json"],
+      computerFolders: [".left-behind"],
+    },
     computer: {
       ends: "the close of the old copy there runs them; what they could not stop may still run there, with no record a cleanup look finds, since the task's folder there is removed after that close, and the crewmate is told to name it in its report",
       told: "the stops you registered there, which ran when the task's conversation there closed",
@@ -335,7 +338,7 @@ export const MOVE_CROSSING = {
         "they stay in the task's folder on the first mate's computer and run at the task's close, but for those registered in a container, which run in it before the old copy's retire destroys it",
       told: "the stops you registered there, which run at your task's close",
       toldInContainer:
-        "the stops you registered there, which run at your task's close, or in your container there before it goes",
+        "the stops you registered there, which run at your task's close, or in your container or virtual machine there before it goes",
     },
     away: {
       ends: "the close of the kept copy runs them once that computer is back",

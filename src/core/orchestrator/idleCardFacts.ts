@@ -1,5 +1,6 @@
 import { type CardPlace, keepsCaptainTurn, shownToCaptain } from "@shared/cardPlace";
-import { type Card, cardWord, mergeHeldOn } from "@shared/cards";
+import { mergeHeldOn } from "@shared/cardStanding";
+import { type Card, cardWord } from "@shared/cards";
 import { cardEmitter } from "./cardIds";
 import { asksAbout } from "./reviewCard";
 

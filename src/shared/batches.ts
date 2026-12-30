@@ -18,6 +18,7 @@ export {
   leftOutNext,
   waitsByItself,
 } from "./batchNextStep.ts";
+export { creditable } from "./creditable.ts";
 
 /**
  * Batches of your own (docs/forge.md, "Batches of your own"): one person's
@@ -721,6 +722,26 @@ export const batchPushingSchema = z.object({
 });
 export type BatchPushing = z.infer<typeof batchPushingSchema>;
 
+/**
+ * A combine someone asked for that has not reached its push yet (docs/forge.md, "Batches of your
+ * own"): Try again on the batch held at `head`, the combine a send-back asks of the rest of that
+ * batch, or the batch whose pull request was closed to replace a merge the host waited on, whose
+ * `members` go up again. Saved with the answer that asked for it, so the combine can offer its
+ * turn and start over, and the next pass still carries it out after the app closed. The save
+ * that records the push's result ends it (`combined`), as does a later answer that holds the
+ * batch for a fix or a declared pass. An older app drops it.
+ */
+export const batchGoesUpSchema = z.object({
+  join: z.enum(["retry", "fixes", "line"]),
+  /** The batch branch it combines again; for `line`, the one that was closed. */
+  branch: z.string(),
+  /** The held version Try again or the send-back answered. */
+  head: z.string().optional(),
+  /** The closed batch's own changes, which alone go up while new batches are paused. */
+  members: z.array(z.string()).optional(),
+});
+export type BatchGoesUp = z.infer<typeof batchGoesUpSchema>;
+
 const batchRecordShape = z.object({
   line: z.array(batchChangeSchema),
   open: openBatchSchema.optional(),
@@ -822,6 +843,7 @@ const batchRecordShape = z.object({
   /** What the last check of the line read, written after each change's try. An older app ignores it. */
   checked: batchCheckedSchema.optional(),
   pushing: batchPushingSchema.optional(),
+  goesUp: batchGoesUpSchema.optional(),
 });
 /**
  * An interface, not an alias, with the schema typed by it, so the IPC contract that embeds a
@@ -1311,43 +1333,6 @@ export function mergeWayFor(
   if (members === 1 && ways.squash) return "squash";
   return undefined;
 }
-
-/**
- * Whether an address can belong to someone who could be credited: not the
- * app's own (`infinitary@localhost`), with a dot after the `@`, not under a
- * name reserved for examples, tests or a local network (RFC 2606, RFC 6761,
- * RFC 6762), such as the stand-in names a test or an unset git writes, and
- * not a known AI model's or bot's (`MODEL_ADDRESSES`), since the captain
- * chose that a batch's commit credits people, never a model.
- */
-export function creditable(email: string): boolean {
-  const address = email.toLowerCase();
-  const at = address.lastIndexOf("@");
-  const domain = address.slice(at + 1);
-  if (at < 1 || !domain.includes(".")) return false;
-  if (RESERVED_DOMAINS.includes(domain)) return false;
-  if (MODEL_ADDRESSES.includes(address)) return false;
-  // GitHub's address for an app's bot account, such as `github-actions[bot]`, and for Copilot.
-  const local = address.slice(0, at);
-  if (
-    domain === "users.noreply.github.com" &&
-    (local.endsWith("[bot]") || /^(\d+\+)?copilot$/.test(local))
-  )
-    return false;
-  return !RESERVED_ENDINGS.some((ending) => domain.endsWith(ending));
-}
-
-/** The addresses AI coding tools write in a commit's `Co-authored-by` line or as its author. */
-const MODEL_ADDRESSES: readonly string[] = ["noreply@anthropic.com", "cursoragent@cursor.com"];
-
-const RESERVED_DOMAINS: readonly string[] = ["example.com", "example.net", "example.org"];
-const RESERVED_ENDINGS: readonly string[] = [
-  ".example",
-  ".invalid",
-  ".local",
-  ".localhost",
-  ".test",
-];
 
 /** A credited person as a `Co-authored-by` value. */
 export function creditValue(person: CreditPerson): string {

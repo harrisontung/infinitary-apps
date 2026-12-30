@@ -520,11 +520,19 @@ import XCTest
         XCTAssertTrue(cardHeading(title).waitForPresence(timeout: 10))
     }
 
-    // A missing WebView is not a ready card. The shown pane and its separate facts host publish their own draw.
-    func waitForShownBodyRevealed(facts: Bool = false) {
-        let signal = facts ? "facts-drawn" : "frame-drawn"
+    // A missing WebView is not a ready card, so the shown pane publishes its body's draw. A merge card's facts strip is a
+    // second page in the same foot as the choices: it stands closed in the tree by the time the body is drawn, and draws
+    // later. Its height can then move the choices from the foot into the scroller, which builds each of them again, and a
+    // choice found before that move has no tap point after it, which XCTest records as a failure. So a card that holds a
+    // strip is drawn only once its strip is.
+    func waitForShownBodyRevealed() {
+        waitForCardMarker("frame-drawn", timeout: 10)
+        if app.webViews["card-facts"].exists { waitForCardMarker("facts-drawn", timeout: 20) }
+    }
+
+    private func waitForCardMarker(_ signal: String, timeout: TimeInterval) {
         let drawn = app.descendants(matching: .any).matching(identifier: signal).firstMatch
-        XCTAssertTrue(drawn.waitForPresence(timeout: facts ? 20 : 10), "The shown card never reported \(signal)\n\(app.debugDescription)")
+        XCTAssertTrue(drawn.waitForPresence(timeout: timeout), "The shown card never reported \(signal)\n\(app.debugDescription)")
     }
 
     func reveal(_ element: XCUIElement) {

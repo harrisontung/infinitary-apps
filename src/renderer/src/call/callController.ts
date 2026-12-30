@@ -22,6 +22,8 @@ import { broughtBack, runVoiceMove, shownCardArriving } from "./voiceMove";
 /**
  * Why a call is over without the captain ending it, as the line under the
  * message box says it: a call that was on dropped, or one could not start.
+ * The account's limit reads as `limited` before or during the call alike,
+ * since only another model or more credit helps either.
  * Two lines are the card overlay's alone, which opens no Settings and no
  * question of macOS: no live voice model is picked (`no-model`), and macOS
  * has not asked for the microphone yet (`mic-first`).
@@ -31,6 +33,7 @@ export type CallProblem =
   | "not-started"
   | "unavailable"
   | "busy"
+  | "limited"
   | "no-model"
   | "mic-first";
 
@@ -533,7 +536,7 @@ const ARRIVAL_WAIT_MS = 1_500;
  */
 function problemOf(reason: CallEnd, wasLive: boolean): CallProblem | null {
   if (reason === "hung-up" || reason === "no-model") return null;
-  if (reason === "unavailable" || reason === "busy") return reason;
+  if (reason === "unavailable" || reason === "busy" || reason === "limited") return reason;
   return wasLive ? "dropped" : "not-started";
 }
 

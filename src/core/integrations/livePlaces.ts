@@ -10,9 +10,9 @@ import { textFilesUnder } from "./textFiles";
  * `src/core/core.outsidePlaces.integration.test.ts` fails on words left
  * anywhere it does not name.
  *
- * An old copy is no place of this list: what a move or a join set aside
- * (`SetAsideWords`), what a task moved elsewhere left behind, and freed
- * space inside a database file stay until they are removed themselves.
+ * An old copy is no place of this list: what a move or a join set aside,
+ * what a task moved elsewhere left behind, and freed space inside a
+ * database file stay until they are removed themselves.
  *
  * A path is read under its `root`. `*` is one name or part of one, never a
  * link, and a last `**` every text file below.

@@ -41,6 +41,11 @@ It looks in Git for Windows' Program Files folders, then in its install for one 
 The app uses the first one it finds: its children find that `git` on their search path (`src/core/hostEnv.ts`), and Pi runs commands in its Git Bash (`src/core/pi/windowsBash.ts`).
 Nothing changes the PC's own search path or Git settings.
 
+The app's own git turns hook files off (`src/core/workspace/gitHooksOff.ts`): it points `core.hooksPath` at the null device, `/dev/null` on a Mac or Linux and `NUL` on Windows.
+Git LFS writes its hook scripts wherever that setting points, and on Windows it takes `/dev/null` for a `dev\null` folder in the project.
+An empty folder of the app's own would not do: Git LFS would fill it, and git would run what it holds.
+`src/core/workspace/gitLfsHooksOff.integration.test.ts` clones a Git LFS project this way, on Windows too (`.github/windows-tests/lfs-hooks-off.yml`).
+
 With no suitable Git, the app asks once in a system dialog whether to install Git for Windows (`src/main/windowsGitSetup.ts`), with Install Git for Windows and Quit.
 On the person's yes it downloads the pinned release, `GIT_FOR_WINDOWS` in `src/core/windowsGit.ts`, from Git for Windows' own GitHub releases.
 Before running it, the app checks the download's SHA-256 against the pinned one and reads its Authenticode signature through Windows PowerShell: the signature must be valid and name Git for Windows' publisher.
@@ -176,7 +181,17 @@ which goes on with its list when they all pass ([alpha](alpha.md),
 "Failed alpha checks").
 A call that names `tests`, as a pushed branch's check does for the Windows-only tests its change reaches (`docs/testing.md`, "What a pull request runs"), builds nothing, so the fresh Windows 11 check skips too, and `tests` runs only the named files, each alone, every one though another failed.
 It runs `src/core/policy/readPolicy.registry.integration.test.ts`, which reads a policy from the machine's real registry (`docs/managed-policy.md`), `src/core/hooks/hookRunner.integration.test.ts`, which runs hooks whose program is missing under the real `cmd.exe` ([hooks](hooks.md), "Where it runs"), and `src/core/integrations/providers/mcp/windowsRuns.integration.test.ts`, which starts MCP servers from Runs lines written as a person on Windows writes them ([integrations](integrations.md), "MCP servers"); Each test the job runs is one file in `.github/windows-tests/` with its name, its test file and why it runs there, so a new test adds a file; `scripts/windows-paths.ts` counts those entries and the test files they name as the check's own, so a change to one runs the Windows check.
-It also runs `src/core/terminalStep/wrapper.integration.test.ts`, a terminal step's PowerShell wrapper under the real Windows PowerShell ([required actions](required-actions.md), "A step that runs in your terminal"), and `src/core/helper/updateTrial.windows.integration.test.ts`, which runs a Windows PC's own copy under the real Windows: the update's PowerShell watcher in every order of the trial's actors, a copy unpacked by `tar.exe` into an owner-only folder, and a script started outside the program that asked (`docs/helper.md`, "A Windows PC's own copy").
+It also runs `src/core/terminalStep/wrapper.integration.test.ts`,
+a terminal step's PowerShell wrapper under the real Windows PowerShell ([required actions](required-actions.md),
+"A step that runs in your terminal"),
+`src/core/terminalStep/opener.integration.test.ts`,
+which opens a terminal step through the Windows PowerShell fallback from a folder whose path holds `&` and reads the wrapper's pid file,
+and `src/core/helper/updateTrial.windows.integration.test.ts`,
+which runs a Windows PC's own copy under the real Windows:
+the update's PowerShell watcher in every order of the trial's actors,
+a copy unpacked by `tar.exe` into an owner-only folder,
+and a script started outside the program that asked (`docs/helper.md`,
+"A Windows PC's own copy").
 And it runs `src/main/windowsPowerShell.integration.test.ts`, which reads a data folder's access list and an installer's signature through the app's own Windows PowerShell calls with the module path PowerShell 7 hands its children ("Windows PowerShell" above).
 It also runs `src/core/placed/windowsJobRestart.integration.test.ts`, which reopens a heavy run's job by its name after the program that made it exited ([heavy runs](heavy-runs.md), "On Windows"), and `src/core/jobs/jobStop.integration.test.ts`, which stops a task's background job whose heavy run runs in Git Bash by its id, by its task's end and by the app's quit, and reads Windows' own process list for anything left ([heavy runs](heavy-runs.md), "Cancelling a run").
 And `src/main/awakeHold.windows.integration.test.ts` runs the stay-awake hold in a real Electron and reads it from `powercfg /requests` while work runs, after it ends and after the app quits (`docs/helper.md`, "Staying awake while it works"); Windows shows that list only to an administrator, as the hosted machine's account is, so the case fails on a standard account such as `vars.WINDOWS_RUNNER` may name.
@@ -186,10 +201,18 @@ It takes the built-in task browser's pictures in a real Electron, one after anot
 It runs `src/main/host/panelCapture.windows.integration.test.ts` too ([personal panels](personal-panels.md), "Build, live").
 It photographs a docked personal panel in both themes in a real Electron, beside the app's window shown and minimized.
 It runs `src/main/crashFile.windows.integration.test.ts` too, where a run in a real Electron lets go of its crash files and Windows deletes the folder they are in (`docs/crash-file.md`).
+It runs `src/core/removeWhole.windows.integration.test.ts` too,
+which finishes a reset,
+changes a kept personal set and deletes folders holding junctions inside the Electron the app ships (`docs/reset.md`,
+"Your projects").
 It runs `src/core/helper/windowsHeldTask.windows.integration.test.ts` too, the PowerShell that starts a PC's work while Windows holds the start back (`docs/helper/a-start-windows-holds-back.md`).
 It runs `src/core/placed/loadCancel.windows.integration.test.ts` too, which cancels a heavy run of a native program and one of a Git Bash script by its id through the real launcher under Git Bash and expects each to exit 143 with the ended line ([heavy runs](heavy-runs.md), "Cancelling a run").
 Every job first unpacks Git for Windows' portable build, pinned by its SHA-256, and put it first on their own steps' search path, so the job's bash, git and curl are that release's: the places' own Git 2.45.2 has a curl that refuses a plain download (exit 43), and the fresh machine has no Git.
-Each job's checkout then waits while GitHub refuses the job's token and checks out once more, as every checkout a release reaches does (`docs/testing.md`, "GitHub refusing a job's token"); the wait runs in that Git Bash, in the PowerShell job too.
+A checkout GitHub refuses or leaves hanging then waits and checks out once more,
+as every checkout does (`docs/testing.md`,
+"A checkout GitHub refuses or leaves hanging");
+the wait runs in that Git Bash,
+in the PowerShell job too.
 The project's composite actions are bash, which that Git Bash runs; the pnpm action writes a `.cmd` shim beside each sh one on Windows, so PowerShell steps find `pnpm` too.
 Each job takes those actions, and the Electron zip reader the build runs, from a sparse checkout of the workflow's own commit in `.release-tooling`, and runs them against the source: a stable's source is its alpha's commit, which may predate an action the workflow uses (`tests/release-workflows-windows-actions.test.ts`).
 

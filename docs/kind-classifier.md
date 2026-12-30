@@ -20,7 +20,8 @@ Three other shapes are never classified, because the captain's table decides the
 | `premium_ask` | R1a | `skipped:premium-ask` |
 | `escalation` (S4's rung) | R1b | `skipped:escalation` |
 
-A row whose `kind_source` already carries one of the classifier prefixes is never classified again (`kindEstablished`): the classifier is consulted at most once per row, ever.
+A row whose `kind_source` already carries one of the classifier prefixes is never classified again (`kindEstablished`): the classifier answers at most once per row, ever.
+The one exception is `classifier-failed:no-model`, where no model was asked: a row that waited for a model is classified when it starts.
 The first mate may declare the kind on spawn or create; the row records `firstmate:declared` and the classifier is not asked.
 The host no longer reads the text of a relayed plan or lesson line to decide its kind.
 A declared kind is an establishment just as a classifier answer is, so queued dispatch keeps it.
@@ -84,7 +85,7 @@ Every failure wears the same coat - `unclear`, which R8 routes high, exactly as 
 |---|---|
 | `classifier:<provider>/<model>` | a kind was read off the model |
 | `classifier-abstained:<provider>/<model>` | the model itself answered `unclear` |
-| `classifier-failed:no-model` | nothing signed in could serve the call |
+| `classifier-failed:no-model` | nothing in the levels could serve the call, so nobody was asked and the row's next start asks |
 | `classifier-failed:provider` | the turn came back a provider error (a typed cut-off among them, recorded on the account too) |
 | `classifier-failed:timeout` | the 15s wall clock, which covers creating the session as well as its turn - the spawn path's own deadline (`AbortSignal.timeout`, which runs out first) or the adapter's |
 | `classifier-failed:aborted` | the caller cancelled the call |

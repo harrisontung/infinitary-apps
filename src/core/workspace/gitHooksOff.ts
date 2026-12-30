@@ -1,3 +1,4 @@
+import { hostPlatformProfile } from "../platform";
 import { GitTookTooLong, runGitProcess } from "./gitProcess";
 import { gitStarts } from "./gitStarts";
 
@@ -51,11 +52,17 @@ const GIT_HOOK_EVENTS = [
   "post-index-change",
 ] as const;
 
-/** The `GIT_CONFIG_PARAMETERS` entries that turn hooks off without reading what is configured. */
-export const HOOKS_OFF: readonly string[] = [
-  "'core.hooksPath=/dev/null'",
-  ...GIT_HOOK_EVENTS.map((event) => `'hook.${event}.enabled=false'`),
-];
+// Git LFS writes hook scripts to core.hooksPath and treats /dev/null as a
+// project folder on Windows. The native null device keeps it from writing them.
+export function fileHooksOff(): string {
+  const nullDevice = hostPlatformProfile().windows ? "NUL" : "/dev/null";
+  return `'core.hooksPath=${nullDevice}'`;
+}
+
+/** The event settings that turn configured hooks off without reading the configuration. */
+export const HOOKS_OFF: readonly string[] = GIT_HOOK_EVENTS.map(
+  (event) => `'hook.${event}.enabled=false'`,
+);
 
 /**
  * The entry that turns one configured hook off. The key is quoted apart from

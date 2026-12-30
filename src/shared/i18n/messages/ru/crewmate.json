@@ -20,7 +20,7 @@
   "crewmateContainerNoAntigravity": "Antigravity выполняет свои команды на самом компьютере, а команды этой задачи выполняются в контейнере. Выберите для неё другую модель.",
   "crewmateContainerStopped": "На компьютере {computer} не запущен {runtime}, а команды этой задачи выполняются в нём. Запустите его там и попробуйте задачу снова.",
   "crewmateContainerStoppedHere": "На этом компьютере не запущен {runtime}, а команды этой задачи выполняются в нём. Запустите его и попробуйте задачу снова.",
-  "crewmateContainerUnread": "Git в контейнере этой задачи не может прочитать {names}, поэтому контейнер остаётся вместе с содержимым.",
+  "crewmateContainerUnread": "Git в контейнере или виртуальной машине этой задачи не может прочитать {names}, поэтому всё остаётся там вместе с содержимым.",
   "crewmateContainerWindows": "{computer} работает на Windows, где Infinitary пока не может открыть контейнер, а команды этой задачи выполняются в контейнере. Перенесите задачу на Mac или компьютер с Linux.",
   "crewmateContainerWindowsHere": "Этот компьютер работает на Windows, где Infinitary пока не может открыть контейнер, а команды этой задачи выполняются в контейнере. Перенесите задачу на Mac или компьютер с Linux.",
   "crewmateCut": {
@@ -54,6 +54,9 @@
   "crewmateFirstmate": "Старпом",
   "crewmateFold": "свернуть",
   "crewmateGitTookTooLong": "Git слишком долго не отвечал, поэтому Infinitary остановил его.",
+  "crewmateGuestNoAntigravity": "Antigravity выполняет свои команды на самом компьютере, а команды этой задачи выполняются в виртуальной машине. Выберите для неё другую модель.",
+  "crewmateGuestUnsupported": "{computer} не может открыть виртуальную машину для команд этой задачи: нужен Mac с чипом Apple. Перенесите задачу на такой Mac.",
+  "crewmateGuestUnsupportedHere": "Этот компьютер не может открыть виртуальную машину для команд этой задачи: нужен Mac с чипом Apple. Перенесите задачу на такой Mac.",
   "crewmateIdle": "Свободен",
   "crewmateInterruptHint": "— прервать",
   "crewmateModelChoiceKeptCaptain": "вы выбрали {choice}, и задача остаётся на {running}",

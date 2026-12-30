@@ -46,7 +46,12 @@ import {
   SH,
   TOKEN,
 } from "./secretsFixtures";
-import { launchSecrets, type SecretsJourneyGlobal, secretsArea } from "./secretsHarness";
+import {
+  launchSecrets,
+  type SecretsJourneyGlobal,
+  secretsArea,
+  secretsStatus,
+} from "./secretsHarness";
 import { settingsSection } from "./settings";
 import { cardMeta, shownCard } from "./stack";
 import { focusOn, pressKey, runFromSearch } from "./windowKeys";
@@ -751,7 +756,7 @@ test("recovery controls keep files private and restore without replaying history
     await section.getByLabel(SECRETS_WORDS.name, { exact: true }).fill(LABEL);
     await section.getByLabel(SECRETS_WORDS.value, { exact: true }).fill(TOKEN);
     await pressKey(section.getByRole("button", { name: SECRETS_WORDS.save, exact: true }), "Enter");
-    await expect(section.getByRole("status")).toHaveText(SECRETS_WORDS.saved);
+    await expect(secretsStatus(section)).toHaveText(SECRETS_WORDS.saved);
     const original = await app.evaluate(
       (_electron, { cwd, ref, reason }) =>
         (globalThis as SecretsJourneyGlobal).secretsJourney.onTurn(async (core) => {
@@ -783,14 +788,14 @@ test("recovery controls keep files private and restore without replaying history
     await pressKey(area, "Tab");
     await expect(backup).toBeFocused();
     await pressKey(backup, "Enter");
-    await expect(section.getByRole("status")).toHaveText(SECRETS_RECOVERY_WORDS.save.saved);
+    await expect(secretsStatus(section)).toHaveText(SECRETS_RECOVERY_WORDS.save.saved);
     await pressKey(backup, "Tab");
     await expect(restore).toBeFocused();
     await app.evaluate(() => {
       (globalThis as SecretsJourneyGlobal).secretsJourney.confirmation = false;
     });
     await pressKey(restore, "Enter");
-    await expect(section.getByRole("status")).toHaveText(SECRETS_RECOVERY_WORDS.restore.refused);
+    await expect(secretsStatus(section)).toHaveText(SECRETS_RECOVERY_WORDS.restore.refused);
     expect(
       await app.evaluate(() =>
         (globalThis as SecretsJourneyGlobal).secretsJourney.onTurn(async (core) =>
@@ -802,7 +807,7 @@ test("recovery controls keep files private and restore without replaying history
       (globalThis as SecretsJourneyGlobal).secretsJourney.confirmation = true;
     });
     await pressKey(restore, "Enter");
-    await expect(section.getByRole("status")).toHaveText(SECRETS_RECOVERY_WORDS.restore.restored);
+    await expect(secretsStatus(section)).toHaveText(SECRETS_RECOVERY_WORDS.restore.restored);
     const current = await app.evaluate(() =>
       (globalThis as SecretsJourneyGlobal).secretsJourney.onTurn(async (core) =>
         core.services.secrets.view(),
@@ -832,7 +837,7 @@ test("recovery controls keep files private and restore without replaying history
     await expect(section).toContainText(SECRET_QUESTION_WORDS.historyDeleted);
     await secretsArea(page, "copy");
     await pressKey(restore, "Enter");
-    await expect(section.getByRole("status")).toHaveText(SECRETS_RECOVERY_WORDS.restore.restored);
+    await expect(secretsStatus(section)).toHaveText(SECRETS_RECOVERY_WORDS.restore.restored);
     await secretsArea(page, "history");
     await expect(history).toContainText(SECRETS_RECOVERY_WORDS.recoveredHistory);
   } finally {
@@ -896,13 +901,13 @@ test("items a removed data folder left in custody start Secrets over by keys aft
 
     await confirm(false);
     await pressKey(startOver, "Enter");
-    await expect(section.getByRole("status")).toHaveText(SECRETS_RECOVERY_WORDS.startOver.refused);
+    await expect(secretsStatus(section)).toHaveText(SECRETS_RECOVERY_WORDS.startOver.refused);
     await expect(section.getByText(SECRETS_RECOVERY_WORDS.needed(), { exact: true })).toBeVisible();
     expect(await confirmations()).toBe(1);
 
     await confirm(true);
     await pressKey(startOver, "Enter");
-    await expect(section.getByRole("status")).toHaveText(SECRETS_RECOVERY_WORDS.startOver.started);
+    await expect(secretsStatus(section)).toHaveText(SECRETS_RECOVERY_WORDS.startOver.started);
     await expect(startOver).toHaveCount(0);
     expect(await confirmations()).toBe(2);
     expect(
@@ -917,7 +922,7 @@ test("items a removed data folder left in custody start Secrets over by keys aft
     await section.getByLabel(SECRETS_WORDS.name, { exact: true }).fill(LABEL);
     await section.getByLabel(SECRETS_WORDS.value, { exact: true }).fill(TOKEN);
     await pressKey(section.getByRole("button", { name: SECRETS_WORDS.save, exact: true }), "Enter");
-    await expect(section.getByRole("status")).toHaveText(SECRETS_WORDS.saved);
+    await expect(secretsStatus(section)).toHaveText(SECRETS_WORDS.saved);
   } finally {
     await launched.close();
   }

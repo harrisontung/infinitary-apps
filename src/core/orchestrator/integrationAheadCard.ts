@@ -19,6 +19,7 @@ import {
   moreWaitingFold,
   rowTag,
   screenedWords,
+  warningLine,
   withMono,
 } from "./integrationApprovalCard";
 
@@ -53,6 +54,7 @@ export function integrationAheadCard(
       `<label class="inf-ask-out"><input type="checkbox" name="${text(allowFieldOf(ask.id))}" value="${ALLOW_VALUE}" checked> ${text(AHEAD_CARD_WORDS.allow)}</label>`,
       "</div>",
       !shared && ask.reason ? `<p class="inf-ask-why">${text(ask.reason)}</p>` : "",
+      warningLine(ask),
       `<details class="inf-grants-more" data-inf-ask-whole><summary>${text(AHEAD_CARD_WORDS.example)}</summary>`,
       ask.description ? `<p>${text(ask.description)}</p>` : "",
       `<div data-inf-call>${inputLines(ask.input, listed.length > 1 ? askKey(ask) : undefined)}</div>`,

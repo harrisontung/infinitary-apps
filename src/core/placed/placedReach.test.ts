@@ -1111,7 +1111,7 @@ describe("a task that runs on a computer that runs work", () => {
             failures: 1,
             deliveredAt: null,
           });
-          expect(at.home().inbox.outage(taskId).failures).toBe(1);
+          expect(at.home().inbox.holds.outage(taskId).failures).toBe(1);
           return;
         }
         const requests = claude.served().slice(before);
@@ -1183,7 +1183,7 @@ describe("a task that runs on a computer that runs work", () => {
         await expect
           .poll(() => home.tasks.get(taskId))
           .toMatchObject({ status: "active", activity: "idle" });
-        expect(home.inbox.outage(taskId).failures).toBe(1);
+        expect(home.inbox.holds.outage(taskId).failures).toBe(1);
         expect(home.inbox.allFor(taskId)).toContainEqual(
           expect.objectContaining({ id: originalId, text: guidance, failures: 1, attempts: 0 }),
         );

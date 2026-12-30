@@ -305,6 +305,7 @@ function signatureOf(task: PanelTaskRow): string {
     task.children,
     task.waitingCardId,
     task.captainWait ?? false,
+    task.queueWait?.startNow ?? null,
     task.startedAt,
     task.updatedAt,
   ]);

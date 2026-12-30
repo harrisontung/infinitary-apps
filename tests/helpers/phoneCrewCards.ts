@@ -162,6 +162,43 @@ async function raiseCopyCard(core: Core): Promise<{ title: string; text: string 
 }
 
 /**
+ * INF-20685: a first mate's note several screens long whose one button comes after its words, as on the card the
+ * captain scrolled to its end. A short note beside it keeps the pager in the bottom row. Answers the long one's title.
+ */
+async function raiseCardEnd(core: Core): Promise<{ title: string }> {
+  await clearPhoneCards(core);
+  const title = "The harbour survey is finished";
+  const readings = [
+    "north pier",
+    "south pier",
+    "ferry slip",
+    "fuel dock",
+    "inner basin",
+    "sea wall",
+  ]
+    .map(
+      (place) =>
+        `<h3>The ${place}</h3><p>The launch passed the ${place} twice, once on the flood and once on the ebb, and both passes agree to the nearest tenth of a metre.</p><p>The chart keeps its depth there, and the buoy beside it stays where it is until the spring survey.</p>`,
+    )
+    .join("");
+  core.services.supervisor.addFirstmateCard({
+    id: "phone-card-end-short",
+    title: "The tide table is up to date",
+    body: "<p>The harbour office posted this week's tide table.</p>",
+    actions: [],
+  });
+  core.services.supervisor.addFirstmateCard({
+    id: "phone-card-end",
+    title,
+    body: `<p>The crew sounded every berth this week, and the chart office has the readings.</p>${readings}<p>The next survey leaves after the spring tides.</p>`,
+    actions: [],
+  });
+  core.services.supervisor.cards.closeOut({ kind: "firstmate" }, "turn-end");
+  core.services.supervisor.cards.flushBroadcast();
+  return { title };
+}
+
+/**
  * INF-16705's approved plan, part 1: a merge card about a pull request a
  * contributor opened on github.com, whose description carried the author's
  * own Infinitary Careful record for the version on offer. The home holds a
@@ -462,6 +499,7 @@ export const CREW_CARD_FIXTURES: Record<string, (core: Core) => Promise<unknown>
   "approval-card-joins": async (core) => joinApprovalCard(core),
   "default-card": (core) => raiseDefaultCard(core),
   "copy-card": raiseCopyCard,
+  "card-end": raiseCardEnd,
   "their-card": (core) => raiseTheirCard(core),
   "their-long-card": (core) => raiseTheirCard(core, true),
   "preview-default-card": (core) => raiseDefaultCard(core, true),

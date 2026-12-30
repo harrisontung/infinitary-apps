@@ -336,6 +336,7 @@ export class FirstmateAgent {
     this.seat = new FirstmateSeat(options, {
       now: () => this.now(),
       running: () => this.engaged(),
+      openingMoved: () => this.stop.offer.look(),
       tools: (writingModel, over) => buildFirstmateTools(this.toolHost(over), writingModel),
       waitingOn: () => this.commandWaits.waitingOn(),
       sequences: () => this.context.servedSequences(),
@@ -414,6 +415,7 @@ export class FirstmateAgent {
       serveTurn: (session, input) => this.serveTurn(session, input, this.lastThinking),
       turnThrew: (error) => this.turnThrew(error),
       endTurn: (session, threw) => this.endTurn(session, threw, undefined),
+      turnMoved: () => this.stop.offer.look(),
       drain: () => void this.drainInbox(),
       replay: (event) => this.sessionEvent(event),
     });
@@ -535,6 +537,7 @@ export class FirstmateAgent {
       redeemSavedReset: (accountKey) => this.options.redeemSavedReset?.(accountKey) ?? "sign-in",
       turnOnSavedResets: (accountKey) => this.options.turnOnSavedResets?.(accountKey) ?? "sign-in",
       checkQuiet: (now) => this.checkQuiet(now),
+      interruptTurn: (turnId) => void this.stop.interrupt(turnId),
       pokeInbox: () => this.pokeInbox(),
     });
     // After the hooks: `commandOpen` says which messages a lost command's wake still answers.
@@ -889,7 +892,7 @@ export class FirstmateAgent {
    */
   private cannotAnswerNow(): string | undefined {
     if (this.seat.paused) return "your first mate is paused";
-    if (this.options.inbox.outage(FIRSTMATE_RECIPIENT).failures > 0)
+    if (this.options.inbox.holds.outage(FIRSTMATE_RECIPIENT).failures > 0)
       return "your first mate is waiting out a provider outage";
     return undefined;
   }
@@ -960,6 +963,7 @@ export class FirstmateAgent {
   dispose(): Promise<void> {
     this.disposed = true;
     this.cancelAnswerCheck?.();
+    this.stop.offer.clear();
     this.lane.clearCoalesceTimer();
     return this.seat.dispose();
   }
@@ -1402,6 +1406,7 @@ export class FirstmateAgent {
       input,
     });
     this.options.broadcastEvent({ type: "firstmate_state", busy: true });
+    this.stop.offer.look();
   }
 
   private turnThrew(message: string): void {
@@ -1445,12 +1450,14 @@ export class FirstmateAgent {
       }
     });
     this.stop.turnEnded();
+    this.stop.offer.look();
     this.ownTurns.turnClosed();
   }
 
   private sessionEvent(event: SessionEvent): void {
     this.stop.heard(event);
     if (!this.ownTurns.takes(event)) this.events.onSessionEvent(event);
+    this.stop.offer.look();
   }
 
   /**
@@ -1479,7 +1486,7 @@ export class FirstmateAgent {
     if (inboxRows && inboxRows.length > 0) {
       const ids = inboxRows.map((row) => row.id);
       if (end.kind === "failed") {
-        this.options.inbox.releaseAfterProviderFailure(
+        this.options.inbox.holds.releaseAfterProviderFailure(
           ids,
           cutOff?.resetsAt !== undefined ? { notBefore: cutOff.resetsAt } : {},
         );
@@ -1502,7 +1509,7 @@ export class FirstmateAgent {
       this.options.inbox.ack(began);
     }
     // The provider answered: whatever was backing off on this lane is due now.
-    if (!failed) this.options.inbox.endOutage(FIRSTMATE_RECIPIENT);
+    if (!failed) this.options.inbox.holds.endOutage(FIRSTMATE_RECIPIENT);
     this.steers.holdInQuestion(session);
     // The captain's live words ride no row until here.
     const live = this.turn.liveCaptain;
@@ -1524,7 +1531,7 @@ export class FirstmateAgent {
       const ids = words.map((entry) => this.steers.park(entry));
       if (!pausing) {
         this.options.inbox.markDelivered(ids);
-        this.options.inbox.releaseAfterProviderFailure(
+        this.options.inbox.holds.releaseAfterProviderFailure(
           ids,
           cutOff?.resetsAt !== undefined ? { notBefore: cutOff.resetsAt } : {},
         );
@@ -1608,7 +1615,7 @@ export class FirstmateAgent {
         "agent",
       );
       // The changed conversation, like Retry, makes the kept words due now.
-      this.options.inbox.endOutage(FIRSTMATE_RECIPIENT);
+      this.options.inbox.holds.endOutage(FIRSTMATE_RECIPIENT);
       this.options.broadcastEvent({
         type: "firstmate_note",
         ...(spent.line ?? {
@@ -1762,12 +1769,8 @@ export class FirstmateAgent {
     if (admitted) void this.drainInbox();
   }
 
-  /**
-   * One watchdog pass over the orchestrator's own turn, on the supervisor's
-   * shared tick: the 10-minute feed line and 20-minute card a crewmate gets.
-   */
   checkQuiet(now: number): void {
-    this.quiet.check(now, this.isBusy());
+    this.stop.checkQuiet(now, this.isBusy());
   }
 
   /** Every drain of the lane, its own coalescing re-poke included, passes here (`FirstmateLane.drainInbox`). */

@@ -12,7 +12,7 @@ import {
   UPDATE_CHANNEL_MARKER,
   type UpdateChannelMarker,
 } from "./updateChannels";
-import { downloadFromSources } from "./updateSource";
+import { downloadFromSources, type SourcesOptions } from "./updateSource";
 
 /**
  * Why an update did not install, in words the update panel shows as they
@@ -35,6 +35,8 @@ export type DownloadCheckedOptions = {
   onProgress?: (received: number, total?: number) => void;
   /** Stops the download, which then throws, leaving nothing of it. */
   signal?: AbortSignal;
+  /** The most bytes it takes before it stops, as it does for any other failure. */
+  maxBytes?: number;
 };
 
 /**
@@ -70,6 +72,10 @@ export async function downloadChecked(
     transform(chunk: Buffer, _encoding, done) {
       hash.update(chunk);
       received += chunk.length;
+      if (options.maxBytes !== undefined && received > options.maxBytes) {
+        done(new Error("The download is larger than any build."));
+        return;
+      }
       options.onProgress?.(received, total);
       done(null, chunk);
     },
@@ -99,23 +105,29 @@ export async function downloadChecked(
 }
 
 /**
- * Downloads this copy's own update as `downloadChecked` does, from our host
- * or, when it crawls or fails, from GitHub's copy of the same file
- * (`updateSource.ts`). The published SHA-256 decides either way.
+ * Downloads an update as `downloadChecked` does, from our host or, when it
+ * crawls or fails, from GitHub's copy of the same file (`updateSource.ts`).
+ * The published SHA-256 decides either way. A move starts the count again.
  */
 export function downloadUpdate(
   fetchImpl: typeof fetch,
   download: BuildDownload,
   file: string,
+  options: DownloadCheckedOptions & Pick<SourcesOptions, "homeSends"> = {},
 ): Promise<void> {
   return downloadFromSources({
     url: download.url,
-    signal: new AbortController().signal,
+    signal: options.signal ?? new AbortController().signal,
     fetchImpl,
+    ...(options.homeSends ? { homeSends: true } : {}),
     download: (url, signal, onReceived) =>
       downloadChecked(fetchImpl, { ...download, url }, file, {
         signal,
-        onProgress: (bytes, total) => onReceived({ bytes, ...(total ? { total } : {}) }),
+        ...(options.maxBytes === undefined ? {} : { maxBytes: options.maxBytes }),
+        onProgress: (bytes, total) => {
+          onReceived({ bytes, ...(total ? { total } : {}) });
+          options.onProgress?.(bytes, total);
+        },
       }),
     failure: (error) =>
       error instanceof UpdateChecksumProblem

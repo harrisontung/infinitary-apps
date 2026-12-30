@@ -399,7 +399,10 @@ The first mate stores each setting once and tells the window, the window applies
   which lends its handle and lets the prompt come in front;
   with no window open the prompt stands on its own (`docs/secrets.md`,
   "Trusted approvals").
-  A crewmate's `capture_panel` is photographed by this window's program, which draws the panels, and with no window open the capture says no window was found (`docs/personal-panels.md`, "Placed on the rail").
+  A crewmate's `capture_panel` with an `id` is photographed by this window's program,
+  which draws the panels,
+  and with no window open the capture says no window was found (`docs/personal-panels.md`,
+  "Placed on the rail").
   The window tells the first mate when it comes to the front, which refreshes a stale reading of the plan's allowance (`inf:own-window:focused`), and when dictation's first-use microphone step is done (`inf:voice:primed`).
   It also says when it comes to the front and when it leaves it (`inf:window:front`), and whether someone is at this computer (`inf:window:someone-here`), at each change and again at each welcome: the first mate's program has no window of its own, so this is how its phone sender knows the captain is here and holds a card's push until they leave (`docs/phone-push.md`, "When the computer sends").
   The first mate forgets both when the window's connection drops, and tells the window when the captain acted on a phone (`inf:window:captain-on-phone`).

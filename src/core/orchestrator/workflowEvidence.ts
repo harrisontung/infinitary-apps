@@ -6,24 +6,30 @@ import { HERE } from "@shared/deviceNames";
 import { forgeOf } from "@shared/forge";
 import { said } from "@shared/i18n/said";
 import { cutText } from "@shared/textCut";
+import { WORKFLOW_RUNS_A_READ } from "@shared/workflowRuns";
+import { LEFT_OUT_RUNS, runHeading } from "../axi/appToolAnswers";
 import { appTool } from "../axi/appToolWords";
 import {
+  allowanceResetOf,
   type DownloadArtifactInput,
   type Forge,
   ForgeError,
   type ForgeRepo,
   type ReadWorkflowInput,
   type WorkflowArtifact,
+  type WorkflowJob,
   type WorkflowJobLine,
   type WorkflowJobList,
   type WorkflowRun,
 } from "../forge";
+import { logItem, readingRun, readingRuns, runItem } from "../forge/hostCalls";
 import { type JobLog, KeptJobLogs } from "../forge/jobLogs";
 import { type ForgeWorkflows, WORKFLOW_ARTIFACT_MAX_BYTES } from "../forge/workflows";
 import { zipFile } from "../forge/zipFile";
 import { isUnder, packedBytes, type ZipEntry, zipEntries, zipOf } from "../forge/zipParts";
 import { evidenceDirectory, writeEvidenceFile } from "../tasks/evidenceFile";
 import { sha256OfFile } from "../tasks/handoverFiles";
+import { isOwnRun } from "../tasks/ownRuns";
 import { TaskService } from "../tasks/taskService";
 import { ArtifactFolderError, writeArtifact } from "../workspace/artifacts";
 import type { RepoRegistry } from "../workspace/repoRegistry";
@@ -54,6 +60,10 @@ export type ArtifactElsewhere = (
 
 /** The short read stops naming jobs past this, and says how many it left out. */
 const SHORT_READ_MAX_CHARS = 20_000;
+/** A read of many runs stops before the run that would pass this, and names those it left out. */
+export const MANY_RUNS_MAX_CHARS = 400_000;
+/** Runs left out of a batched read that are read by themselves at once. */
+const RUNS_AT_ONCE = 5;
 
 /** Task-scoped, read-only host evidence. It never changes CI state or spends a repair. */
 export class WorkflowEvidenceService {
@@ -84,29 +94,31 @@ export class WorkflowEvidenceService {
   /**
    * A run's short read when no job is named, otherwise one job's log lines.
    * github_read still lists runs by version; this read lists that run's jobs.
+   * Several runs are read together where the host can (`ForgeWorkflows.runs`).
    */
   async read(taskId: string, input: ReadWorkflowInput): Promise<string> {
     return this.answer(async () => {
       const context = this.context(taskId);
-      const runId = integer(input.runId, "runId");
+      const runIds = runIdsOf(input);
+      const runId = runIds[0] as number;
+      if (runIds.length > 1) return this.readMany(taskId, context, runIds);
       if (input.save && (!input.jobId || input.offset !== undefined || input.limit !== undefined))
         throw new ForgeError(
           "refused",
           "save takes jobId and saves that job's whole log, without offset or limit.",
         );
       if (input.jobId === undefined) {
-        const { run, workflows } = await this.resolveRun(context, runId);
-        const list = await workflows.jobs(runId);
-        return `${formatShortRunRead(run, list)}\n${this.observe(taskId, { run, list })}`;
+        const reading = await this.readAlone(taskId, context, runId);
+        return `${formatShortRunRead(reading.run, reading.list)}\n${this.observe(taskId, reading)}`;
       }
       const jobId = integer(input.jobId, "jobId");
       const offset = integer(input.offset ?? 1, "offset");
       const limit = integer(input.limit ?? 200, "limit", 1, 500);
       if (input.save) this.refuseUnlessFilesReach(context.deviceId);
-      // Read on every page, kept log or not: it proves this sign-in still
-      // reads the run, and GitHub does not count an unchanged answer.
-      const { run, workflows, logsOf } = await this.resolveRun(context, runId);
-      const { job, text } = await this.jobLog(workflows, logsOf, run, jobId);
+      const { run, job, text } = await this.asking(taskId, context, runId, jobId, async () => {
+        const value = await this.readLog(context, runId, jobId);
+        return { value, finished: value.job.conclusion !== null };
+      });
       const lines = text.split(/\r?\n/);
       if (input.save) {
         const saved = await this.saveLog(taskId, context.deviceId, runId, jobId, text);
@@ -140,23 +152,155 @@ export class WorkflowEvidenceService {
     });
   }
 
+  /** Each run's short read as it reads alone, one after another; a run that cannot be read says why in its place. */
+  private async readMany(
+    taskId: string,
+    context: RunContext,
+    runIds: readonly number[],
+  ): Promise<string> {
+    const together = await this.readTogether(taskId, context, runIds);
+    const readings = new Map<number, RunReading | string>(together);
+    const alone = runIds.filter((id) => !together.has(id));
+    let spent: string | undefined;
+    for (let from = 0; from < alone.length; from += RUNS_AT_ONCE)
+      await Promise.all(
+        alone.slice(from, from + RUNS_AT_ONCE).map(async (id) => {
+          try {
+            readings.set(id, spent ?? (await this.readAlone(taskId, context, id)));
+          } catch (caught) {
+            const why = refusalWords(caught);
+            if (allowanceResetOf(caught) !== undefined) spent = why;
+            readings.set(id, why);
+          }
+        }),
+      );
+    const parts: string[] = [];
+    let chars = 0;
+    for (const [at, id] of runIds.entries()) {
+      const reading = readings.get(id) as RunReading | string;
+      const read =
+        typeof reading === "string" ? reading : formatShortRunRead(reading.run, reading.list);
+      if (parts.length > 0 && chars + read.length > MANY_RUNS_MAX_CHARS) {
+        parts.push(`${LEFT_OUT_RUNS}${runIds.slice(at).join(", ")}`);
+        break;
+      }
+      chars += read.length;
+      // Only a run this answer shows counts as read, which ends its watch's wakes.
+      const watch = typeof reading === "string" ? "" : `\n${this.observe(taskId, reading)}`;
+      parts.push(`${runHeading(id)}\n${read}${watch}`);
+    }
+    return parts.join("\n\n");
+  }
+
+  /**
+   * The finished runs among these that the host reads in one request, asked for
+   * as one read of them all. One that is held answers none of them, so each
+   * then asks alone, where the task's own runs and those it already read go on.
+   */
+  private async readTogether(
+    taskId: string,
+    context: RunContext,
+    runIds: readonly number[],
+  ): Promise<Map<number, RunReading>> {
+    const { workflows, forge } = context;
+    if (!workflows.runs) return new Map();
+    const itemsOf = (ids: Iterable<number>) =>
+      [...ids].flatMap((id) => this.bulkItem(taskId, context, id) ?? []);
+    return readingRuns(
+      { caller: taskId, place: placeOf(forge), items: itemsOf(runIds) },
+      async () => {
+        const value = (await workflows.runs?.(runIds)) ?? new Map<number, RunReading>();
+        return { value, finished: itemsOf(value.keys()) };
+      },
+    );
+  }
+
+  private readAlone(taskId: string, context: RunContext, runId: number): Promise<RunReading> {
+    return this.asking(taskId, context, runId, undefined, async () => {
+      const value = await this.readRun(context, runId);
+      return { value, finished: runFinished(value.run) };
+    });
+  }
+
+  private async readRun(context: RunContext, runId: number): Promise<RunReading> {
+    const { run, workflows } = await this.resolveRun(context, runId);
+    return { run, list: await workflows.jobs(runId) };
+  }
+
+  /**
+   * A job's log with its run. A finished job in a run's list this sign-in
+   * read lately takes its download alone, which proves the sign-in still
+   * reads it. A kept log has no download, so its run is read on every page;
+   * GitHub does not count an unchanged answer.
+   */
+  private async readLog(
+    context: RunContext,
+    runId: number,
+    jobId: number,
+  ): Promise<JobLog & { run: WorkflowRun }> {
+    for (const source of [context, context.forkSource?.()]) {
+      if (!source?.workflows.knownJob) continue;
+      if (source.logsOf && this.jobLogs.holds(logKey(source.logsOf, runId, jobId))) break;
+      const known = await source.workflows.knownJob(runId, jobId);
+      if (!known) continue;
+      const { workflows, logsOf } = source;
+      const log = await this.jobLog(workflows, logsOf, known.run, jobId, known.job);
+      return { run: known.run, ...log };
+    }
+    const { run, workflows, logsOf } = await this.resolveRun(context, runId);
+    return { run, ...(await this.jobLog(workflows, logsOf, run, jobId)) };
+  }
+
+  /**
+   * One read of a run, or of a job's log, as the task's own calls, each asking
+   * before it is sent (`readingRun`).
+   */
+  private asking<T>(
+    taskId: string,
+    context: RunContext,
+    runId: number,
+    jobId: number | undefined,
+    read: () => Promise<{ value: T; finished: boolean }>,
+  ): Promise<T> {
+    const item = this.bulkItem(taskId, context, runId, jobId);
+    return readingRun({ caller: taskId, place: placeOf(context.forge), item }, read);
+  }
+
+  /** The run or log as bulk reading counts it; none for the task's own run and a log already kept. */
+  private bulkItem(
+    taskId: string,
+    { forge, project, logsOf, forkSource }: RunContext,
+    runId: number,
+    jobId?: number,
+  ): string | undefined {
+    if (isOwnRun(this.options.tasks.get(taskId)?.delivery, runId)) return undefined;
+    // Bitbucket numbers its runs within a project and its steps within a run.
+    const within = forge.kind === "bitbucket" ? project : undefined;
+    if (jobId === undefined) return runItem(runId, within);
+    const kept = [logsOf, forkSource?.()?.logsOf].some(
+      (of) => of !== undefined && this.jobLogs.holds(logKey(of, runId, jobId)),
+    );
+    return kept ? undefined : logItem(jobId, within && `${within}:${runId}`);
+  }
+
   /** A job's log, from the kept ones where nothing can have changed it since. */
   private jobLog(
     workflows: ForgeWorkflows,
     logsOf: string | undefined,
     run: WorkflowRun,
     jobId: number,
+    known?: WorkflowJob,
   ): Promise<JobLog> {
-    const download = () => workflows.jobLog(run.id, jobId);
+    const download = () => workflows.jobLog(run.id, jobId, known);
     if (logsOf === undefined) return download();
-    const job = [logsOf, run.id, jobId];
+    const key = logKey(logsOf, run.id, jobId);
     if (workflows.rerunKeepsJobIds) {
       // The job's number alone would answer a rerun with the log before it, so
       // the key holds the attempt and its end, and a run still going is not kept.
       if (run.conclusion === null || run.finishedAt === undefined) return download();
-      job.push(run.attempt, run.finishedAt);
+      return this.jobLogs.of(`${key}\n${run.attempt}\n${run.finishedAt}`, download);
     }
-    return this.jobLogs.of(job.join("\n"), download);
+    return this.jobLogs.of(key, download);
   }
 
   /** Saves a job's whole log into task evidence; the same log saved again answers the file already there. */
@@ -229,8 +373,7 @@ export class WorkflowEvidenceService {
 
   /** The supervisor reads through the same project/sign-in context, without gateway calls or CI facts. */
   async readWatched(taskId: string, runId: number): Promise<RunReading> {
-    const { run, workflows } = await this.resolveRun(this.context(taskId), runId);
-    return { run, list: await workflows.jobs(runId) };
+    return this.readRun(this.context(taskId), runId);
   }
 
   /** The newer run that took a cancelled run's place, through the same project and sign-in. */
@@ -544,7 +687,7 @@ export class WorkflowEvidenceService {
 
   /** Resolve the run before any dependent read; job/artifact refusals never trigger a repository switch. */
   private async resolveRun(
-    context: RunSource & { forkSource?: () => RunSource | undefined },
+    context: RunContext,
     runId: number,
   ): Promise<RunSource & { run: WorkflowRun }> {
     const { workflows, logsOf, forkSource } = context;
@@ -576,14 +719,33 @@ export class WorkflowEvidenceService {
     try {
       return await run();
     } catch (caught) {
-      if (caught instanceof ForgeError)
-        return `Cannot read workflow evidence (${caught.failure}): ${caught.message}`;
-      if ((caught as NodeJS.ErrnoException).code === "EEXIST")
-        return "Cannot download artifact: the destination already exists; it was not overwritten.";
-      // File/fetch errors are not a channel for sign-in material or signed URLs.
-      return "Cannot read workflow evidence: the working copy or download is unavailable.";
+      return refusalWords(caught);
     }
   }
+}
+
+function refusalWords(caught: unknown): string {
+  if (caught instanceof ForgeError)
+    return `Cannot read workflow evidence (${caught.failure}): ${caught.message}`;
+  if ((caught as NodeJS.ErrnoException).code === "EEXIST")
+    return "Cannot download artifact: the destination already exists; it was not overwritten.";
+  // File/fetch errors are not a channel for sign-in material or signed URLs.
+  return "Cannot read workflow evidence: the working copy or download is unavailable.";
+}
+
+/** The runs a read names, each once; only a short read takes several. */
+function runIdsOf(input: ReadWorkflowInput): number[] {
+  const named = input.runIds ?? [input.runId].flat();
+  const ids = [...new Set(named.map((id) => integer(id, "runId")))];
+  if (ids.length === 0 || ids.length > WORKFLOW_RUNS_A_READ)
+    throw new ForgeError("refused", `runId takes 1 to ${WORKFLOW_RUNS_A_READ} runs a read.`);
+  const { jobId, offset, limit, save } = input;
+  if (ids.length > 1 && (save || [jobId, offset, limit].some((given) => given !== undefined)))
+    throw new ForgeError(
+      "refused",
+      "Several runs take a short read alone. For a job's log give its one runId with jobId.",
+    );
+  return ids;
 }
 
 /** One repository's workflow reads, and whose kept job logs they answer from. */
@@ -592,6 +754,16 @@ type RunSource = {
   /** The sign-in and the repository a kept log belongs to; none is kept without both. */
   logsOf: string | undefined;
 };
+/** Where a task's runs are read: its project, then the fork a run missing there is tried in. */
+type RunContext = RunSource & {
+  forge: Forge;
+  project: ReturnType<typeof publicationPlace>;
+  forkSource?: () => RunSource | undefined;
+};
+
+function logKey(logsOf: string, runId: number, jobId: number): string {
+  return [logsOf, runId, jobId].join("\n");
+}
 
 function runSourceOf(forge: Forge, origin: string | null | undefined): RunSource | undefined {
   return forge.workflows && { workflows: forge.workflows, logsOf: logsOf(forge, origin) };
@@ -655,6 +827,8 @@ function formatListing(
     ...(next < files.length ? [`nextOffset: ${next + 1}`] : []),
   ].join("\n");
 }
+
+const placeOf = (forge: Forge): string => forge.place ?? forge.host ?? "";
 
 function formatShortRunRead(run: WorkflowRun, list: WorkflowJobList): string {
   const header = [

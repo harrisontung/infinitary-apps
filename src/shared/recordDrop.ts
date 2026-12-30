@@ -1,7 +1,7 @@
-import type { DropTaskReview } from "./cards";
 import * as m from "./i18n/messages.generated.ts";
 import { englishOf, type Said, said } from "./i18n/said.ts";
-import type { RecordBarEnd } from "./recordBar";
+import type { RecordBarEnd } from "./recordBarRule";
+import type { DropTaskReview } from "./taskLifecycleOps";
 import type { DropEffects } from "./tasks";
 
 /**

@@ -69,6 +69,7 @@
   "settleCannotMerge": "Não é possível mesclar: {problem}",
   "settleCare": "Cuidado {care}",
   "settleCareAuthorRecordRest": "Do registro do Infinitary de @{handle}; sua tripulação não definiu este cuidado.",
+  "settleChangeClosesOnMerge": "o merge o fecha",
   "settleChangeDraft": "rascunho · seu clique o marca como pronto",
   "settleChangeDraftAgain": "a solicitação de pull dela voltou a ser um rascunho",
   "settleChangeDraftUnanswered": "o pedido para marcá-lo como pronto ficou sem resposta, e ele ainda aparece como rascunho",

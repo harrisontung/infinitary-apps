@@ -5,7 +5,7 @@ import type { ResolvedSettings, ResolveSettingsOptions } from "@anthropic-ai/cla
 import type { ClaudeAccessSource } from "@shared/claudeAccess";
 import { loginPathCapture } from "../hostEnv";
 import { hostPlatform } from "../platform";
-import { refusePolicyPrefix } from "./claudeCrewShell";
+import { refusePolicyEscape } from "./claudeCrewShell";
 import { type ClaudeModePolicy, claudeModePolicy } from "./claudePermissionMode";
 import { claudeConfigFile, defaultClaudeConfigDir } from "./claudeQuota";
 
@@ -210,16 +210,17 @@ export async function readClaudeWorkSettings(
 /**
  * The policy a conversation's client starts under, `bypassOff` once that
  * client refused the bypass mode. A policy that would keep a contained task's
- * commands out of its container refuses the start (`refusePolicyPrefix`).
+ * commands out of its container, or that its calls would escape, refuses the
+ * start (`refusePolicyEscape`).
  */
 export async function sessionPolicy(
   deps: { resolveWorkSettings?: ResolveClaudeSettings },
   configDir: string,
-  shell: Parameters<typeof refusePolicyPrefix>[0],
+  shell: Parameters<typeof refusePolicyEscape>[0],
   bypassRefused: boolean,
 ): Promise<ClaudeModePolicy> {
   const read = await readClaudeWorkSettings(deps.resolveWorkSettings, configDir);
-  refusePolicyPrefix(shell, read);
+  refusePolicyEscape(shell, read);
   return bypassRefused ? { ...read, bypassOff: true } : read;
 }
 

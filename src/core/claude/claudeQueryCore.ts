@@ -1,6 +1,7 @@
 import type { Options, Query, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import type { FmEvent } from "@shared/events";
 import { servedTextBlocks } from "@shared/servedFrame";
+import type { JobManager } from "../jobs/jobManager";
 import type { SessionClock } from "../session/bounds";
 import type { ControlProfile, SessionImage } from "../session/session";
 import { bareToolName } from "../storage/sessionReader";
@@ -141,6 +142,11 @@ export type ClaudeSessionDeps = {
    */
   network?: () => Promise<ClaudeNetwork>;
   resolveWorkSettings?: ResolveClaudeSettings;
+  /**
+   * Runs the commands of a session whose working copy is inside an
+   * environment (`ClaudeInsideTools`). Absent, no such session opens.
+   */
+  runBash?: JobManager["run"];
 };
 
 export function configDirFor(deps: ClaudeSessionDeps, accountId: string): string {

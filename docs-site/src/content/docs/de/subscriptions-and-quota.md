@@ -184,6 +184,8 @@ Darf kein Konto ein Projekt ausführen, wartet seine Arbeit, und eine Zeile in d
 
 Wenn du zwei oder mehr Konten des Anbieters hast, den dein erster Offizier nutzt, lässt dich Einstellungen wählen, auf welchem dein erster Offizier antwortet.
 Ein Etikett **Offizier** markiert dieses Konto.
+Crew-Arbeit nutzt dieses Konto zuletzt.
+Neue Crew-Arbeit nimmt es nur, wenn kein anderes Konto dieses Anbieters die Arbeit übernehmen kann, oder solange jedes andere, das es kann, noch 10 % oder weniger hat und dieses Konto mehr als 15 %.
 
 ## Neue Modelle {#new-models}
 
@@ -200,6 +202,10 @@ Bei einem Claude-Konto nennt sie die Claude-Code-Version, die geantwortet hat.
 Bei jedem Konto nennt sie jedes Modell, das auf der Modelltafel neu ist, und wo es steht, oder sagt, dass es keine neuen Modelle gibt.
 Ein Konto, das auf einem anderen deiner Computer angemeldet ist, der Arbeit ausführt, bietet denselben Eintrag unter dem Namen dieses Computers an, und die Prüfung läuft auf diesem Computer.
 Ist Infinitary auf diesem Computer älter, sagt der Eintrag, dass du Infinitary dort zuerst aktualisieren sollst.
+
+Sobald du in **Modelle** selbst die Stufe eines Modells änderst, wird ein Modell unter **Nicht in Gebrauch** nie mehr von selbst gewählt.
+Ist kein Modell auf deinen Stufen verfügbar, weil seine Konten pausiert, getrennt oder abgemeldet sind, warten Crew-Arbeit und Reviews und nennen den Grund, bis eines zurück ist, und die Entscheidungsfragen von Infinitary bleiben unbeantwortet.
+Ein Modell, das du für eine Aufgabe nennst, läuft weiterhin.
 
 ## Crew-Tempo {#crew-speed}
 

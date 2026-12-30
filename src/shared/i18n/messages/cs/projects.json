@@ -8,6 +8,8 @@
     "many": "{count} úkolu v projektu {project} se teď zpracuje lokálně, bez pull requestu.",
     "other": "{count} úkolů v projektu {project} se teď zpracuje lokálně, bez pull requestu."
   },
+  "projectsFirstCommitNotSigned": "Projekt {name} je přidán, ale váš git podepisuje commity a první commit projektu nedokázal podepsat, takže ho aplikace zapsala nepodepsaný pod jménem Infinitary. Před dalším commitem odemkněte nebo opravte svůj podpisový klíč.",
+  "projectsFirstCommitSigningUnanswered": "Projekt {name} je přidán, ale váš git podepisuje commity a váš podepisovací program neodpověděl do {seconds} sekund, takže aplikace zapsala první commit projektu nepodepsaný pod jménem Infinitary. Před dalším commitem ho odemkněte.",
   "projectsFolderCopyStranded": "Pracovní kopie {copy} patří ke složce projektu, která už není na místě {folder}, takže zůstala beze změny. Pokud se složka přesunula, zadejte její nové umístění v Nastavení → Projekty.",
   "projectsFolderFollowed": {
     "plural": "count",

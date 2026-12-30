@@ -15,7 +15,7 @@ test("a disposable home publishes the scene facts without device-management data
     const response = await fetch(`${home.url}/scene-fixture`, { method: "POST" });
     const scene = await response.json();
     expect(response.ok, JSON.stringify(scene)).toBe(true);
-    expect(scene.conversation).toEqual({ busy: false });
+    expect(scene.conversation).toEqual({ busy: false, turn: null });
     expect(scene.computers).toEqual([{ id: scene.computer, name: "Scene Mac", inReach: false }]);
     expect(
       new Set(

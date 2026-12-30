@@ -355,19 +355,21 @@ describe("the Duo and iPad passes of a branch request", () => {
     expect(stars.parts).toEqual(["rest"]);
     expect(stars.devices).toEqual(["ipad", "iphone"]);
     expect([stars.ipad, stars.duo]).toEqual([["rest"], []]);
-    // Settings' sheet, which 19 parts open, the fold part among them.
+    // Settings' sheet, which 20 parts open, the fold part among them.
     const sheet = "ios/Infinitary/InfinitaryApp/PhoneSettingsSheet.swift";
     const reach = partReach([sheet], "", [], () => undefined);
     const parts = requestedParts([sheet], reach).map(({ part }) => part);
     const plan = chooseRequest(parts, reach, { screens: true });
     expect([...plan.ipadParts].sort()).toEqual([
       "big-home",
+      "call",
       "cards-swipe",
       "join-read",
       "move-reach",
       "panels",
       "rest",
       "sample",
+      "settings-community",
       "settings-pages",
       "talk-compose",
     ]);
@@ -1161,7 +1163,6 @@ describe("INF-3379's recorded phone requests", () => {
       "card-questions",
       "panels-files",
       "panels-folded",
-      "call",
       "weak-link",
       "sent-rows",
     ]);
@@ -1461,8 +1462,8 @@ describe("a card or panel host's own code", () => {
   });
 
   it("keeps every owner when the change edits card code a host carries", () => {
-    // abc79d10773 changed src/shared/cards.ts, which a card's face is built from.
-    const { paths } = cases["abc79d10773"]!;
+    // fa1d20d79bc counted and held a long Something else answer: src/shared/cardAnswers.ts and the frame's form script.
+    const { paths } = cases["fa1d20d79bc"]!;
     expect(hostCodeReach(card, paths, modules)).toBeUndefined();
     expect(hostCodeReach(panel, paths, modules)).toBeUndefined();
   });

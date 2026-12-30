@@ -4,13 +4,14 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import react from "@vitejs/plugin-react";
 import { build, type Plugin, type Rollup, runnerImport } from "vite";
-import { inlineCatalogPlugin } from "./generate-messages";
+import { ascii, asciiSourcePlugin, refuseWideScripts } from "./ascii-source";
+import { COMPILED_PATH, inlineCatalogPlugin } from "./generate-messages";
 import {
   BUILTIN_FRAME_PANELS,
   builtinPanelDir,
   builtinPanelSource,
+  FILE_VIEWER_LIB_DIR,
 } from "../src/shared/plugins/frameLib";
-import { FILE_VIEWER_LIB_DIR } from "../src/shared/fileViewer";
 
 /**
  * The frame realm's library, built with the app (one plugin vehicle, Phase A
@@ -55,6 +56,24 @@ const ENTRIES: Record<string, string> = {
   ui: "src/renderer/src/frameRealm/entries/ui.ts",
 };
 
+/**
+ * Whether `chunk` holds the word catalog, the one lib script written with its
+ * letters past ASCII as they are. Every other script under `out/frame-lib/`
+ * is plain ASCII, as the main build's are (docs/architecture.md, "Loading the
+ * main code"), which halves the memory its source takes in each frame. The
+ * catalog chunk holds nearly all of the lib's letters past ASCII, every
+ * language's words: escaped, it saved 7% of its memory while its file grew
+ * by half and compiled in about 1.7 times as long.
+ */
+function holdsCatalog(root: string, chunk: Rollup.OutputChunk): boolean {
+  const catalog = slashes(resolve(root, COMPILED_PATH));
+  return chunk.moduleIds.some((id) => slashes(id.split("?")[0] ?? "") === catalog);
+}
+
+function slashes(path: string): string {
+  return path.split("\\").join("/");
+}
+
 function sha256(text: string | Uint8Array): string {
   return `sha256-${createHash("sha256").update(text).digest("base64")}`;
 }
@@ -70,7 +89,11 @@ export async function buildFrameLib(root: string, outDir: string): Promise<Recor
     // A frame's document speaks its language from its first draw, so the lib
     // keeps every language of the few messages it words, with nothing to load
     // (docs/i18n.md, "The catalog").
-    plugins: [react(), inlineCatalogPlugin(root)],
+    plugins: [
+      react(),
+      inlineCatalogPlugin(root),
+      asciiSourcePlugin({ keep: (chunk) => holdsCatalog(root, chunk) }),
+    ],
     // electron-vite dev sets NODE_ENV=development before this build, and
     // Vite then compiles JSX to React's development-only `jsxDEV`, which the
     // production React below leaves undefined: every panel threw. The lib's
@@ -108,21 +131,27 @@ export async function buildFrameLib(root: string, outDir: string): Promise<Recor
   });
   const outputs = (Array.isArray(output) ? output : [output]) as Rollup.RollupOutput[];
   const pins: Record<string, string> = {};
+  const catalog = new Set<string>();
   for (const file of outputs.flatMap((result) => result.output)) {
     if (file.type !== "chunk") {
       // The shell serves modules and nothing else; an asset here would be a
       // file no panel could load, so the build says so instead of shipping it.
       throw new Error(`the frame lib emitted a non-module file: ${file.fileName}`);
     }
+    if (holdsCatalog(root, file)) catalog.add(file.fileName);
     pins[file.fileName] = sha256(file.code);
   }
-  for (const [file, bytes] of await compileAppPanels(root)) {
+  for (const [file, compiled] of await compileAppPanels(root)) {
     const target = join(outDir, file);
+    const bytes = /\.[cm]?js$/.test(file)
+      ? new TextEncoder().encode(ascii(new TextDecoder().decode(compiled)))
+      : compiled;
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, bytes);
     pins[file] = sha256(bytes);
   }
   Object.assign(pins, await buildFileViewer(root, join(outDir, FILE_VIEWER_LIB_DIR)));
+  refuseWideScripts(outDir, catalog);
   return pins;
 }
 
@@ -141,6 +170,7 @@ async function buildFileViewer(root: string, outDir: string): Promise<Record<str
     mode: "production",
     logLevel: "warn",
     publicDir: false,
+    plugins: [asciiSourcePlugin()],
     resolve: { alias: { "@shared": resolve(root, "src/shared") } },
     define: { "process.env.NODE_ENV": JSON.stringify("production") },
     build: {

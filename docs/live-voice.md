@@ -87,7 +87,7 @@ A pick the first mate's computer refuses shows a line beside its row.
 
 The key is a Secrets entry of its own (consumer `live-voice`, `docs/secrets.md`), added through a write-only dialog; nothing reads it back.
 The dialog stays open until the save answers, and a key Secrets could not keep says so inside it.
-Replace and Remove sit in the menu on Google's row while a key is kept.
+Replace and Remove sit in the menu on Google's row while a key is kept, one Google refused included, whose row also keeps Replace the Gemini key as its step.
 It stays apart from the Gemini key Decisions keeps (`docs/decision-models.md`), each spent only through its own broker in Secrets.
 While Decisions keeps one and Google's row is locked for its key,
 the row says that key is kept apart and Live voice spends only a key added here;
@@ -392,7 +392,7 @@ and never one that stays the click (`voiceHoldOf`);
 the note and the press read this one rule.
 As in the window, the card's recommended button waits while a required question has no answer, and the voice hears which question and to press that button after its answer only if the person asked for the button too (`unanswered` in `CARD_ACT_REFUSALS`), since Gemini 4 Live, told "Pick Deck.", pressed the pick and Save the name together, was told to pick first, and then picked and pressed Save; a question the body opens answered (a checked option, a select's opening value, a prefilled field) counts as answered until the person changes it.
 A press sends each question the person left untouched as a click does (`docs/card-authoring.md`): its opening answer, unchanged, or for a question the person may skip, its Default, marked skipped.
-On a phone's call the voice also leaves to the computer the buttons the phone's own tap leaves there, whatever the read-back: a Settings door, a task's browser hand-off and a Secrets decision (`leftToTheComputer`, `voiceCardActs.ts`); the card note marks them as the person's click, and a press is refused with words naming the computer (`onTheComputer`).
+On a phone's call the voice also leaves to the computer a Settings door and a Secrets decision, and leaves a task's browser hand-off to the person's tap (`docs/live-voice/phone-buttons.md`).
 Each refusal is served to the voice in English (`CARD_ACT_REFUSALS`, `liveVoiceCall.ts`).
 
 ### Buttons held for the click
@@ -641,15 +641,36 @@ While the message box is out of sight a small chip stands for the row.
 A message said on a call wears a voice mark before its bubble.
 
 **Cards.**
-A phone's hello lists `call-voice-moves` and `call-voice-held-presses`, so its call's voice moves through the phone's own cards and answers the card in front ("Moving through the cards", "Answering the card in front").
-`PhoneCall` runs each move it hears, one at a time, through the app's `mover`, and answers on `inf:call:moved`, unless the call ended meanwhile; with no Home drawn it answers that no card is in front.
-Each app runs a move as the person's own chevron, New, minus, card turn, scroll or record tab does (`PhoneVoiceMoves.swift` on iOS, `PhoneVoiceMover` in `PhoneVoiceMoves.kt` on Android), and brings Home forward first.
+A phone's hello lists `call-voice-moves`,
+`call-voice-held-presses` and `call-voice-sections`,
+so its call's voice moves through the phone's own cards,
+answers the card in front and shows a section of it ("Moving through the cards",
+"Answering the card in front";
+`docs/live-voice/sections.md`,
+"On a phone").
+`PhoneCall` runs each move it hears,
+one at a time,
+through the app's `mover`,
+and answers on `inf:call:moved`,
+unless the call ended meanwhile;
+with no `mover`,
+which Home gives on iOS once it first draws and the workspace gives on Android,
+it answers that no card is in front.
+Each app runs a move as the person's own chevron,
+New,
+minus,
+card turn,
+scroll or record tab does (`PhoneVoiceMoves.swift` on iOS,
+`PhoneVoiceMover` in `PhoneVoiceMoves.kt` on Android);
+`docs/live-voice/sections.md`,
+"With another tab open on a phone",
+says which moves run from there.
 Its hello lists `call-voice-card-ids` too,
 so Go to a card finds the card by the id the call names,
 or by its whole title from an older home (`PhoneVoiceMoves.goTo` in each kit),
 brings back a card put aside and lets through one the project focus holds back;
 a card the phone does not hold moves nothing.
-A card's tabs open the task's record at that tab; the phone has no Browser tab, maximizing needs the window's size control, and a turn needs a thread, so those moves are refused in the phone's own English words (`PHONE_VOICE_MOVE_REFUSALS`, `src/shared/voiceMoves.ts`, generated into both kits as `PhoneVoiceMoveRefusal`).
+A card's tabs, Browser among them, open the task's record at that tab; the moves a phone refuses are in `docs/live-voice/phone-buttons.md`.
 An answer that waits for a card to reach or leave the front waits up to two seconds, as the window's does.
 The button the voice got ready shows the chosen accent edge and says it waits for the person's yes (`armed` in `PhoneCall`), until the home puts it out or the call ends.
 Picks and words the voice made show through the card's draft, as another screen's do.

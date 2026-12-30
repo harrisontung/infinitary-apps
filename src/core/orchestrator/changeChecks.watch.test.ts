@@ -416,9 +416,9 @@ ${said}`);
     );
   });
 
-  // INF-2149: a spent hourly allowance ended every watch as unreadable and woke every crewmate,
+  // INF-2149: reaching the hourly rate limit ended every watch as unreadable and woke every crewmate,
   // so each reset began with a burst of re-armed watches. The watch now waits for GitHub's reset.
-  it("keeps a watch standing through a spent allowance and reads again at GitHub's reset", async () => {
+  it("keeps a watch standing through a rate limit refusal and reads again at GitHub's reset", async () => {
     const { tasks, repos, service, forge } = setup();
     await insertDirectPrTask(tasks, repos);
     forge.states = ["pending"];

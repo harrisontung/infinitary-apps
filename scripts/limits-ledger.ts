@@ -14,6 +14,18 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
     LISTED_WORDS_MAX: physical(
       "the search field takes no more than 200 characters; the person deletes words to type others",
     ),
+    LISTED_PICTURE_BYTES_MAX: outside(
+      "the registry refuses a larger picture, so a record naming one is not its own; the panel shows its name in place of a picture",
+    ),
+  },
+  // A shared panel's pictures, drawn from made-up answers (docs/listing-share.md, "A panel's pictures").
+  "src/shared/panelPreview.ts": {
+    PANEL_PREVIEW_MAX_CSS_HEIGHT: physical(
+      "the window draws no taller; the picture is cut at the bottom and the answer says so, and shorter samples show the whole panel",
+    ),
+    SAMPLES_MAX: physical(
+      "a samples file answers 200 reads and 200 calls; one entry with no args answers every ask of its name",
+    ),
   },
   // A person's hooks cross the connection with each prompt and their kept
   // copies travel in the personal set (docs/hooks.md); the list and each
@@ -34,11 +46,17 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
       "a longer command is listed as Not run, shown cut; the person moves it into a script the command names",
     ),
   },
+  // A conversation's state carries the error with each message from a computer that runs work.
+  "src/shared/unstagedRunbookSkills.ts": {
+    RUNBOOK_SKILLS_UNSTAGED_MAX: physical(
+      "a longer error is cut to its first 1,000 characters; the whole error is in the session's log",
+    ),
+  },
   "src/shared/reviewAdvice.ts": {
     // The approved plan for Advise on review findings: up to two new options a question.
     NEW_OPTIONS_MAX: {
       rests: "consent",
-      way: "an advisor that sees more than two better options offers its best two; the person still writes any other answer in on the card",
+      way: "an adviser that sees more than two better options offers its best two; the person still writes any other answer in on the card",
     },
   },
   // A voice pass on a graphics card takes seconds; one on Microsoft's software
@@ -314,6 +332,7 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
   },
   "src/main/host/panelCapture.ts": {
     CAPTURE_STABLE_MAX_POLLS: physical("photographs the last measured box anyway"),
+    CAPTURE_RENEWED_MAX_POLLS: physical("photographs the page on screen anyway, with the waiting one left out"),
   },
   "src/main/host/chrome/chromeEngine.ts": {
     MIN_CHROME_MAJOR: outside("an older Chrome opens the task browser in the built-in engine, logged as too-old"),
@@ -376,12 +395,14 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
   },
   "src/shared/cards.ts": {
     CARD_CHANGE_MARKS_MAX: physical("past it new parts are counted in the line, not drawn as bars"),
-    REVISION_TARGETS_MAX: physical("past it the revision offers one Whole card target"),
     TURN_IMAGES_MAX: physical(
       "the first 4 ride with the words; a crewmate gets the rest in its hand-over folder, named by path, and the first mate a line saying how many more came",
     ),
     TURN_IMAGE_MAX_BYTES: physical("refused out loud naming 5 MB; the picture is not added"),
     CARD_OBSERVATION_NOTE_MAX: physical("clipped in the observation; the card's resolution keeps the reason"),
+  },
+  "src/shared/cardBodyShape.ts": {
+    REVISION_TARGETS_MAX: physical("past it the revision offers one Whole card target"),
   },
   "src/shared/pictureSets.ts": {
     MESSAGE_PICTURES_MAX_BYTES: physical(
@@ -504,6 +525,8 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
   },
   "src/shared/knowledge.ts": {
     KNOWLEDGE_GRAPH_LIMITS: physical("shown beside total; focus or Find narrows the graph"),
+  },
+  "src/shared/knowledgeReadArgs.ts": {
     QUERY_MAX: physical("none yet: a longer Find is refused at the IPC check, unnamed"),
     KNOWLEDGE_REFS_MAX: physical("ids past 32 stay plain text, unlinked"),
   },
@@ -513,10 +536,12 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
   "src/shared/personal/manifest.ts": {
     MIN_BACKGROUND_INTERVAL_MS: physical("clamped up to 60 s; the panel's snapshot shows the clamped cadence"),
     PERSONAL_STORE_MAX_BYTES: physical("the write throws naming the cap; delete something first"),
-    PERSONAL_STORE_VALUE_MAX_BYTES: physical("the write throws naming the bound; nothing changes"),
-    PERSONAL_STORE_KEY_MAX_LENGTH: physical("the write throws naming the bound; nothing changes"),
     PERSONAL_REFUSED_MAX: physical("the panels past it are named in the panel log alone"),
     PANEL_FAILING_ANSWER_MAX: physical("cut short with an ellipsis; the rest of the answer is not kept"),
+  },
+  "src/shared/personal/storeRequest.ts": {
+    PERSONAL_STORE_VALUE_MAX_BYTES: physical("the write throws naming the bound; nothing changes"),
+    PERSONAL_STORE_KEY_MAX_LENGTH: physical("the write throws naming the bound; nothing changes"),
   },
   "src/shared/personal/mounts.ts": {
     PANEL_MOUNT_WHY_MAX: physical("clipped with an ellipsis at the window; the rest is not sent"),
@@ -550,6 +575,8 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
   },
   "src/shared/share/sharedCard.ts": {
     SHARED_CARD_MAX_BYTES: outside("the share service refuses a larger sealed card; share a card with smaller pictures"),
+  },
+  "src/shared/share/noteLimits.ts": {
     SHARED_NOTE_MAX: outside("a longer note would pass the share service's sealed note bound; the box stops there, so reply to go on"),
     SHARED_NAME_MAX: outside("a longer name would pass the share service's sealed note bound beside a whole note; the box stops there"),
   },
@@ -594,6 +621,8 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
   },
   "src/shared/plugins/panelCards.ts": {
     PANEL_HEADER_MAX: physical("manifest refused with the issue at header; the panel does not load"),
+  },
+  "src/shared/plugins/panelCardEmit.ts": {
     PANEL_CARD_DATA_MAX_BYTES: physical("refused in words naming the bound; send smaller data"),
     PANEL_CARD_KEPT_MAX_BYTES: physical("refused in words naming the bound; keep less"),
   },
@@ -661,11 +690,13 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
     },
   },
   "src/shared/usage.ts": {
-    USAGE_TASKS_MAX: physical("none yet: Show more stops at 5,000; older tasks are not listed"),
     COST_MIN_TASKS: {
       rests: "consent",
       way: "the captain's approved Cost per task plan; a thinner window reads too few tasks and its count, never 0",
     },
+  },
+  "src/shared/usageReadArgs.ts": {
+    USAGE_TASKS_MAX: physical("none yet: Show more stops at 5,000; older tasks are not listed"),
   },
   "src/shared/sessionOrders.ts": {
     // The count of pictures a computer that runs work takes in one prompt or steer, by its schema.

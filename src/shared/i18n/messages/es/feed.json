@@ -242,6 +242,8 @@
   "feedPersonalized": "Primer oficial · personalizó: {text}",
   "feedProblem": "Problema: {problem}",
   "feedProblemClientStartShortage": "la computadora no tenía espacio para iniciar el programa del tripulante: inténtalo de nuevo en un momento",
+  "feedProblemCrewConversationStopped": "la conversación se volvió demasiado larga para el modelo, así que se detuvo: un mensaje o Empujar inicia una nueva",
+  "feedProblemCrewWindowTooSmall": "la ventana de contexto del modelo es demasiado pequeña para las instrucciones del tripulante: necesita un modelo con una ventana más grande",
   "feedProblemFirstMateTold": "algo salió mal: tu primer oficial ya lo sabe",
   "feedProblemNamedFirstMateTold": "{problem}: tu primer oficial ya lo sabe",
   "feedProblemRetriedOnItsOwn": "{problem}: la app lo vuelve a intentar sola",
@@ -331,6 +333,8 @@
     "other": "{project}: se revisaron {count} tareas en busca de etiquetas; {missed} no recibieron respuesta y siguen sin revisar."
   },
   "feedUndelivered": "Mensaje no entregado: {why}",
+  "feedUnrecordedTaskJobs": "Los trabajos conservados de la tarea {task}, de la que tu primer oficial no tiene registro, siguen en marcha en {name} y aparecen en Sigue en marcha: {jobs}.",
+  "feedUnrecordedTaskStops": "{name} ejecutó las detenciones de la tarea {task}, de la que tu primer oficial no tiene registro: {stops}.",
   "feedUnsafeDataReaderReported": "El lector de datos no seguros informó; sus palabras están en su registro.",
   "feedUpdated": "Actualización: {text}",
   "feedWorkHoursCleared": "{who}{computer} vuelve a aceptar en cualquier momento el trabajo que la app le envía por su cuenta",

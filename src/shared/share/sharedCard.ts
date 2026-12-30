@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { frameAnnotationTargetSchema } from "../plugins/bridge";
 import { VOTE_QUESTIONS_MAX } from "../plugins/frameVoteScript";
+import { SHARED_NAME_MAX, SHARED_NOTE_MAX } from "./noteLimits.ts";
 import { type ShareKeys, voteDigest } from "./sealing";
 
 /**
@@ -19,11 +20,6 @@ const LINK_KEY = /^[A-Za-z0-9_-]{43}$/;
 
 /** The most a shared card's sealed bytes may be; the share service refuses more (docs/share-service.md, "Limits"). */
 export const SHARED_CARD_MAX_BYTES = 25 * 1024 * 1024;
-/** The longest note, in characters: written in any language's words, with a name and its place, it fits the share service's sealed note bound, and the page shows the service's refusal of anything past it. */
-export const SHARED_NOTE_MAX = 2_000;
-/** The longest name a person may type for themselves. */
-export const SHARED_NAME_MAX = 60;
-
 /**
  * The link the page was opened with: its id and key, or why it cannot open. A link pasted without its part after `#`
  * is incomplete; one whose key is not 32 bytes was cut or changed on the way.

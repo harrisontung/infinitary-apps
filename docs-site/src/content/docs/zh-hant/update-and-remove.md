@@ -66,6 +66,9 @@ Homebrew 替換 Infinitary 時會先結束它，所以完成後請再打開 Infi
   它需要能更動 AppImage 所在的資料夾。
 - **Arch、Omarchy 和 NixOS** 透過它們自己的套件管理工具更新。
   通知會顯示指令，並附上 **複製指令**；請在終端機裡執行它。
+  在 NixOS 上，只有位於你自己的 Nix 設定檔（profile）中的副本才會顯示指令。
+  對於由你的 Nix 設定安裝的副本，通知會提示你在設定中替換配方並重新建置；之後請重新打開 Infinitary。
+  NixOS 的步驟見[更新](/zh-hant/a-computer-with-no-screen/#update-it)。
 
 如果安裝沒辦法完成，什麼都不會改變，船員的工作也會照常進行。
 這時通知會顯示一個能手動安裝同一版本的指令。

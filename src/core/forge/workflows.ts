@@ -142,7 +142,26 @@ export interface ForgeWorkflows {
   newerRun(id: number): Promise<WorkflowRun | undefined>;
   /** Latest-attempt jobs: GitHub `?filter=latest`, GitLab's list with retried jobs left out. */
   jobs(runId: number): Promise<WorkflowJobList>;
-  jobLog(runId: number, jobId: number): Promise<{ job: WorkflowJob; text: string }>;
+  /** `known` is the job as `knownJob` gave it, which leaves only the log to read. */
+  jobLog(
+    runId: number,
+    jobId: number,
+    known?: WorkflowJob,
+  ): Promise<{ job: WorkflowJob; text: string }>;
+  /**
+   * Finished runs read together, each as `run` and `jobs` read it; one still
+   * going, or not answered whole, is not in the answer and takes those reads.
+   * Absent on a host that answers one run at a time.
+   */
+  runs?(ids: readonly number[]): Promise<Map<number, { run: WorkflowRun; list: WorkflowJobList }>>;
+  /**
+   * A finished job this sign-in read lately in run `runId`'s own list, with
+   * its run; none where the job was not in that list, or the run is not known.
+   */
+  knownJob?(
+    runId: number,
+    jobId: number,
+  ): Promise<{ run: WorkflowRun; job: WorkflowJob } | undefined>;
   download(
     runId: number,
     artifactId: number,
@@ -166,7 +185,10 @@ export type ArchiveRanges = {
 };
 
 export type ReadWorkflowInput = {
-  runId: number;
+  /** Several only for a short read. */
+  runId: number | number[];
+  /** Every run of a read of several, `runId` the first, as a computer that runs work sends them (`read-many-runs.md`). */
+  runIds?: number[];
   /** Omit for the short read of the run and its jobs. */
   jobId?: number;
   offset?: number;

@@ -15,6 +15,7 @@ import {
 } from "../scripts/batch-stop.mjs";
 import { runJobs } from "./helpers/ciJobNames.ts";
 import {
+  firstTry,
   githubScript,
   loadYamlFile,
   root,
@@ -675,7 +676,7 @@ describe("batch-checks.yml stops at a failed code check", () => {
     const steps: Record<string, string> = {};
     // The watch's own step in the run's first attempt, on PR #1790's reading
     // once its first confirm failed again, so it stops on its first reading.
-    await githubScript(watcher.steps![1]!.with!.script!, [
+    await githubScript(firstTry(watcher.steps!)[1]!.with!.script!, [
       "github",
       "context",
       "core",

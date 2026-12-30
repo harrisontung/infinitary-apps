@@ -1,5 +1,6 @@
+import { isPlayableBody } from "./cardBodyShape";
 import { cardFormKey } from "./cardQuestions";
-import { type CardAction, isPlayableBody } from "./cards";
+import type { CardAction } from "./cards";
 import { asksSecondRead } from "./reviewAdvice";
 
 /**
@@ -23,15 +24,15 @@ export const CRITIQUE_LINE =
   /<p class="inf-plan-critique" data-inf-plan-critique[^>]*>(?:<svg class="inf-fact-dot"[^>]*>(?:(?!<\/svg>)[\s\S])*<\/svg><span [^>]*>[^<]*<\/span>|[^<]*)<\/p>/;
 
 /**
- * A Review finding card's Advice line and the advice shown unchanged above
- * it, as the host draws them (`adviceLine` and `adviceBlock` in
- * `src/core/orchestrator/reviewAdviceDraw.ts`). The block holds no section
- * of its own, so its first close tag ends it.
+ * A Review finding card's Advice block as the host draws it (`adviceBlock`
+ * in `src/core/orchestrator/reviewAdviceDraw.ts`). It holds no section of its
+ * own, so its first close tag ends it.
  */
-export const ADVICE_LINE =
-  /<p class="inf-review-advice" data-inf-review-advice[^>]*>(?:(?!<\/p>)[\s\S])*<\/p>/;
 export const ADVICE_BLOCK =
   /<section class="inf-review-advice-block" data-inf-review-advice-block[^>]*>(?:(?!<\/section>)[\s\S])*<\/section>/;
+/** The one line of counts a card saved before the block carries at its end, which its next draw takes off. */
+export const ADVICE_LINE =
+  /<p class="inf-review-advice" data-inf-review-advice[^>]*>(?:(?!<\/p>)[\s\S])*<\/p>/;
 
 /** A body without the host's Critique or Advice, which the app redraws as they run and the author never writes. */
 function authoredBody(body: string): string {

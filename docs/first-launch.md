@@ -47,6 +47,7 @@ Until the sign-in's first step comes back, the band says "Connecting Claude" wit
 An add whose first step has not come within a minute (`FIRST_STEP_MS`, `src/renderer/src/accounts/signInFlight.ts`) ends there, in Settings → Intelligence too: the band says the provider did not answer, so its sign-in never started, with Try again, and the home is asked to stop whatever may still run.
 `tests/browser/first-launch-connecting.test.tsx` drives both Cancels against a home that never answers, and `signInFlight.test.ts` the limit.
 While the gate is up the input is hidden, since nobody can type yet, and the band takes its room, so every line of a step shows (INF-17677).
+It wears a mark, `data-gate-up`, that the styles read (`docs/renderer.md`, "Styles that follow a state").
 The input comes back when the gate closes, with any words already in it.
 A card takes the stage from the gate, so the input then shows, disabled, and its own line ("connect a subscription first") says why nobody can type.
 The last turn of a gate that reopens over a conversation comes down to the hidden input's foot (`--last-turn-foot`), and the band ends above it.
@@ -75,6 +76,7 @@ A person with only Claude on this Mac completes the first launch on it: the Clau
 
 The gate is **derived, never flagged**: `FirstRunService` (`src/core/ firstRun.ts`) reads it as "no routable model can answer the first mate" - its provider's role and an account the seat can stand on (`Flagship.servesFirstmate`), the exact pre-flight `resolveModel` (`firstmateModelPick.ts`) performs before a session can be built.
 The routing ladder it reads walks only the providers that can answer the first mate (`ModelSlots.firstmateRoutable`), so Antigravity, which runs crewmates only, never hides another subscription with its starter levels: an Antigravity account beside an OpenRouter key closes the gate on the key alone.
+It keeps its fallback whoever set the levels, so accounts the person set aside still let the first mate answer while the crew's work waits (`docs/routing.md`, "The fallback").
 It is true on a fresh install, false the moment an account that can serve the first mate signs in - Codex, Grok, Claude, Kimi Code, Copilot, OpenCode Go, OpenRouter with an API key, or Amazon Bedrock with your AWS sign-in (or a custom provider in the app's `models.json` exists, which is how dev and every other e2e run, or the dev-only local seat of `docs/local-orchestrator.md` is set) - and true again if the last such account is ever removed or cannot run (a Claude login with no Claude Code, which the stage names).
 A provider outside the catalog counts only when the app's `models.json` defines it or the app's auth file saves its key (`PiAuthService.customProviderModels`).
 Pi alone would also serve a built-in provider whose key it finds in the process environment, such as `OPENAI_API_KEY`.

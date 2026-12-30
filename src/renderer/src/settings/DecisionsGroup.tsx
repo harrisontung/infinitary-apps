@@ -228,7 +228,10 @@ export function DecisionsGroup({
     }
     // A placed model that is gone is never named: its id may be all that is left.
     if (pinned === "fallback") return m.settingsDecisionsChosenFallback();
-    if (pinned === "held") return m.settingsDecisionsChosenHeld();
+    if (pinned === "held")
+      return answerer.kind === "adapted" && answerer.offering === "auto"
+        ? m.settingsDecisionsAutoHeld()
+        : m.settingsDecisionsChosenHeld();
     return undefined;
   })();
 

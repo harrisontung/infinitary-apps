@@ -3,6 +3,7 @@ import { ANTIGRAVITY_PROVIDER_ID } from "@shared/antigravity";
 import { awayWord } from "@shared/devices";
 import * as m from "@shared/i18n/messages.generated";
 import { catalogEntry } from "@shared/providers";
+import { RUNTIME_NAMES } from "@shared/runsIn";
 import type { PlacedSpec, WorkOrderChannel, WorkOrderResponse } from "@shared/work";
 import { DeviceOutOfReachError } from "../connection/connection";
 import {
@@ -46,13 +47,13 @@ import {
   PERSONAL_HOOKS,
   POLICY_SKILL_SWITCHES,
   PROJECT_RUNBOOKS,
-  PROJECT_RUNS_IN,
   providerSpeedThere,
   type ReopenProgress,
   readyPlacedPrompt,
   reopenedSpec,
   requireGrantRefresh,
   runbooksThere,
+  runsInChange,
   sameModel,
   servesProjectRunbook,
   takesSpeed,
@@ -129,11 +130,11 @@ export class PlacedOpens {
         deviceId,
         FENCED_READER,
       );
-    if (spec.runsIn && !this.reach.listsChange(deviceId, PROJECT_RUNS_IN))
+    if (spec.runsIn && !this.reach.listsChange(deviceId, runsInChange(spec.runsIn)))
       throw new ComputerBehindError(
-        `${this.reach.nameOf(deviceId)} must be updated before it can run this task's commands in a container.`,
+        `${this.reach.nameOf(deviceId)} must be updated before it can run this task's commands in ${RUNTIME_NAMES[spec.runsIn]}.`,
         deviceId,
-        PROJECT_RUNS_IN,
+        runsInChange(spec.runsIn),
       );
     const behind = appCommandsRefusal(
       spec,
@@ -297,6 +298,7 @@ export class PlacedOpens {
         hooks: () =>
           this.reach.listsChange(deviceId, PERSONAL_HOOKS) ? hooksNow(spec) : undefined,
         projectFilesSkipped: (files) => spec.projectFilesSkipped?.(files),
+        runbookSkillsUnstaged: (reason) => spec.runbookSkillsUnstaged?.(reason),
         inReach: () => this.options.devices.inReach(deviceId),
         takesIdleLetGo: () => this.reach.listsChange(deviceId, IDLE_LET_GO),
         takesFirstSteer: () => this.reach.listsChange(deviceId, STEER_FIRST),

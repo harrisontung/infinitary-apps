@@ -581,7 +581,12 @@ It checks every digest again, runs or reads the source as a bring here does, rea
 The home judges each value again (empty, larger than 1 MiB or not text), seals the ticked ones and tells the asker as it does for a bring here; a delivery for another run, computer or a bring that ended keeps nothing.
 The values cross only the authenticated work route, as base64 strings that JavaScript cannot fill with zeros, and the home answers `inf:work:secret-bring` outside the call ledger, so no delivery is kept there.
 A press waits at most the request lifetime for the delivery and then ends the bring `failed` with words saying the computer did not send it; once the home hears that the task's conversation there closed or restarted, each of its waiting brings ends `withdrawn`.
-A bring with `uses` works there too when the home lists `secret-bring-uses-elsewhere` (INF-11366's plan, part 7): that computer binds the program as a bring here binds one, from private copies in its app's `secret-runs` folder with its output captured and no file argument, and sends the bound recipient with `bring` (`unlock`), whose `env` is the mapping.
+A bring with `uses` works there too when the home lists `secret-bring-uses-elsewhere` (INF-11366's plan,
+part 7):
+that computer binds the program as a bring here binds one,
+from private copies in its app's own run folder ("Where a run's folder is") with its output captured and no file argument,
+and sends the bound recipient with `bring` (`unlock`),
+whose `env` is the mapping.
 The home prepares the same one-time use with those facts (`ProtectedSecrets.prepareBringElsewhere`): the same card rows, saved Never decisions on that computer's run, a saved Allow that never skips the confirmation, and the same approval where Bring into Secrets is pressed.
 After that confirmation, the home's last authorization check hands the keys to the press's run (`SecretBrings.handThere`), and the next `next` call receives them once, in base64 beside the run (`keys`), after the check holds once more; the same call asked again after a cut-off receives them again, and any other call receives none.
 That computer starts only the program it bound, with the keys in its environment, after checking every digest again, fills the key buffers with zeros, reads only the asked names from what it printed, and delivers them as any bring there does; its private copies go when the bring ends.
@@ -916,12 +921,46 @@ Any other ask, such as the same task running another program or the same program
 A use's card id then names the use that first raised it, so a window reads which use a card is from the approvals' `card` field, never from its id.
 When a task closes, each use still waiting that only closed tasks asked for ends `cancelled` (`SecretsSettings.taskClosed`, called from the task record's changes in `src/core/secrets/wiring.ts`).
 
+### Commands on a card
+
+Every command a Secrets card shows is drawn one way (`commandDrawn` in `commandText.ts`):
+the Runs row of the one-use card and of the card that gives a kept secret to a program,
+a row of a shared card,
+the Arguments line of Everything that was checked,
+and the Runs line of the card for bringing secrets in.
+It reads as a shell reads it, each argument that needs quotes in single quotes and never with backslashes, and keeps every line break and space.
+The Runs row and a shared card's row name a file under the run's folder by its path from there; the Arguments line gives every path whole.
+A command past 6 lines or 540 characters shows its first 4 lines,
+line breaks kept,
+over a line naming how many characters open,
+and one press opens the whole text (`longText.ts`,
+the fold integration cards use too);
+a text the person opened stays open when the card is drawn again.
+A shared card's row puts its command under the facts that say who asks, for what and why, so a long one never moves them or the row's Allow box out of view.
+Each card carries the drawing's style itself (`COMMAND_STYLE`), since a phone or a window of an earlier version brings its own frame stylesheet.
+`commandText.bounded.test.ts` reads back every script of up to four pieces,
+line breaks,
+quotes,
+comments and markup among them,
+as the arguments drawn,
+and `tests/browser/secret-card-command.test.ts` reads the laid-out lines on each of these cards.
+
 ### Uses that wait together
 
 Crew uses waiting on this computer at the same time share one Secrets card, whatever task asked (INF-10968's plan, part 1, for the outside request #901, and its answer that the card is shared by every task).
 A crew use that finds a card of crew uses up joins it as a row; a use no task asked for, such as an app service's, keeps a card of its own, and so does a crew use while a press on that card is still being answered (`UseCards.joinable`).
 One card lists at most `SECRET_CARD_ROWS` (8) rows; a use that finds every card full raises its own, which later uses join.
-A card with one row is the one-use card above; with more, it draws the integration-ask shape (`secretRowsBody` in `approvalCard.ts`, the `inf-asks` frame classes): a numbered row per use naming its program, its secrets, the reason in the requester's words, its task and this computer, a box named `inf-secret-allow-<request>` that comes ticked, and a tally counting the ticked rows.
+A card with one row is the one-use card above;
+with more,
+it draws the integration-ask shape (`secretRowsBody` in `approvalCard.ts`,
+the `inf-asks` frame classes):
+a numbered row per use naming its program beside its Allow box,
+then its secrets,
+the reason in the requester's words,
+its task and this computer,
+and its command last ("Commands on a card"),
+a box named `inf-secret-allow-<request>` that comes ticked,
+and a tally counting the ticked rows.
 The card belongs to its task while one task asked every row, and to no task otherwise; then every task it lists waits on the captain while it is up (`ListedTasks` in `src/core/tasks/listedTasks.ts`, which `asksAbout` reads for every reader of the cards about a task: the idle ladder's captain gate, a report's wait on the captain, and the merge and close holds), so no listed task's crewmate is woken as idle, no listed task merges or closes past its waiting use, and the card files no operation row of its own; the card's every exit, an answer included, releases them.
 
 A press answers exactly the rows its drawing listed (`answersForRows` in `answersForRows.ts`).
@@ -936,6 +975,7 @@ once this press has started every ticked row.
 Allow for each task and Always allow show only when every row offers them; phones keep the computer-only link for Always allow.
 Not now refuses every row it listed without asking the system.
 A row that ends, by a cancel, its task closing or a fact it binds changing, leaves the card, which is drawn again with the rest or taken down with the last.
+A card taken down is first drawn once more without the line saying a system prompt is open, since that prompt has ended and the closed card stays readable (`takeDown` in `useOffers.ts`).
 In Settings, Review request on any row brings its shared card forward, and Cancel request ends only that row.
 
 An approving phone, Mac or Windows PC answers the card with one press, one confirmation there (Face ID or Touch ID, Touch ID or the Mac's password, or Windows Hello, never a password) and one signature over every row its press did not read unticked, in the card's order (`infinitary-secrets-decision/2`, "Remote decisions"; INF-10968's plan, part 2).
@@ -1141,6 +1181,9 @@ As the program ends, the recipient counts what it left in the private folder: ev
 The receipt carries that number as `filesRemoved`, in `status`, in the journal's line for the end and in the crewmate's message when the use ends, never a name or content; a run that left none, or whose folder could not be read or removed, carries no number.
 A program the recipient started that outlives it may save more after the count, and those files go uncounted.
 Settings and Use history do not show the number.
+A program that finds its folder in a way that misreads the path saves outside that folder,
+where nothing counts or removes the file,
+so the folder's path is one a file address spells as it is ("Where a run's folder is").
 On a computer that runs work, the count is made there and crosses with `ended`, and the home's check answer says `inPlace: true` for a run the task's allowance covers, each only to a side that lists `secret-run-files`.
 
 On Windows the same rules hold, with four differences.
@@ -1150,6 +1193,30 @@ A name is found as that name with `.exe` or `.com`, looked up in Git Bash's own 
 The program starts with that same order as its `PATH`, so a script finds `cat`, `grep` or `sed` as it would in Git Bash.
 A `#!` line's POSIX interpreter names Git Bash's own program in that Git (`/bin/sh` and `/usr/bin/bash` are its `usr\bin\sh.exe` and `usr\bin\bash.exe`), so a script written for Git Bash runs as it would there.
 The base variables add what a Windows program needs to start and find its folders (`WINDOWS_RECIPIENT_VARIABLES`: `SystemRoot`, `PATHEXT`, `USERPROFILE`, `APPDATA`, `TEMP` and the rest), read from the host in any case, and a mapping onto one of them in any case is refused, since Windows reads a variable's name in any case.
+
+### Where a run's folder is
+
+A use's private folder is made inside the app's own data folder,
+`<userData>/secrets/runs`,
+or `secret-runs` in the data folder of a computer that runs work,
+unless that path has a character a file address spells another way,
+as it writes a space `%20` ([`../src/core/secrets/runFolder.ts`](../src/core/secrets/runFolder.ts)).
+A script that takes its own folder from its file address (`new URL("./out", import.meta.url).pathname`), or a shell script that leaves it unquoted, saves outside a folder so named.
+
+- **On a Mac** the data folder is always under `Application Support`,
+  so the folders are made in `~/Library/Infinitary/secret-runs/<mark>`,
+  where the mark is a digest of the path they would have had inside the data folder.
+  Each data folder so has its own, and one install's sweep never removes another's runs.
+  `~/Library` is closed to other accounts, and the app makes each folder below it for its owner alone.
+  It is not in `~/Library/Caches` or the temporary folder, which the system or a cleaning tool may empty while a run waits days for its card.
+- **On Linux and Windows** nothing moves: the default data folder's path holds a space only where the account's home folder does, and then the person has no folder of their own without one.
+  A script there that misreads such a path still saves outside the private folder.
+
+A script that Allow for this task or Always allowed starts where it is reads the project's own path, so a project folder with a space in its path keeps the same limit.
+Each start removes the folders a previous process left,
+in this place and in the one inside the data folder that an earlier version used;
+a removal ("Removed" in `docs/helper.md`) and a reset take both too.
+The app never removes a folder a script made outside them, since it may hold a result someone wants.
 
 ### Why a run failed
 
@@ -1195,6 +1262,10 @@ Secrets stays on there, because its storage also keeps the app's own sign-ins, w
   asking again for one already waiting answers that it waits,
   since its card can still finish.
 - Settings -> Devices in this computer's own window turns off Approves secret uses with the same note, and Remove on a saved decision and Stop approvals are off too, because each saves under this computer's own confirmation; a phone's offered key raises no code card (`enroll`) unless an eligible controlling computer turned its switch on and takes the confirmation ("Setting up from a computer that controls it").
+- Settings -> Secrets -> Backup and restore turns off Save encrypted backup and Restore from backup with the same note,
+  in this computer's own window and in a window on another computer that cannot sign the recovery itself (`secretsLocalRecoveryCannotConfirm`),
+  and the controller answers both before any file chooser or system prompt (`SecretsRecovery.recoveryAction`),
+  since a local backup or restore saves under this computer's own confirmation.
 - Where storage needs recovery, a local Restore from backup or Start over still needs local confirmation.
   A paired Mac or Windows PC can sign instead if the running owner still holds its verified enrollment, except when replacing a failed Linux seal.
   Replacing that seal with a backup or an empty home always needs local confirmation.
@@ -1209,7 +1280,14 @@ The use card that offers only Not now ("Saved decisions") remains for a computer
 
 A crewmate on a computer that runs work asks for a use as one here does, and Secrets on the home decides it (INF-4207's plan, piece 6).
 The home must take such uses (`takesSecretUses`: the computer takes secrets and lists `secret-uses-elsewhere`), and the task's spec then carries `secretUses`, which grants that computer's command `SecretUsesThere` (`src/core/helper/secretUses.ts`).
-It binds the recipient there, where the program runs, in a private folder of that computer's app (`secret-runs`), and sends the bound facts to the home with `inf:work:secret-use`: `check`, `inject`, `status`, `cancel` and how a run `ended`.
+It binds the recipient there,
+where the program runs,
+in a private folder of that computer's app ("Where a run's folder is"),
+and sends the bound facts to the home with `inf:work:secret-use`:
+`check`,
+`inject`,
+`status`,
+`cancel` and how a run `ended`.
 The home answers through `SecretsSettings.elsewhere`, served by `SecretUsesElsewhere` (`elsewhere.ts`), for the task and computer the work route names, never the request's words.
 `ProtectedSecrets.prepareElsewhere` makes the same checks, journal lines, card, saved decisions and history as a use here, and the card and history name the computer ("On computer", `computer` on a history use).
 A run inside the task's working copy there has two keys (`elsewhereOperations`): its project key first, which an exact-run decision saved before names and which follows the project to every computer ("A decision that follows the project"), and the computer-bound key second, so a decision saved before keeps matching; a run whose program or interpreter now runs in place although the person could change it adds the keys it had when it ran from a copy, which that computer names to a home that lists `secret-first-run-in-place` ("The recipient").
@@ -1260,7 +1338,11 @@ as a program of the same user is not on the computer:
 it can read the process's variables,
 and it can change a file between the last comparison and the start.
 
-The environment is one of the run's bound facts (`RecipientFacts.environment`): its name, and its `provider` when its machine is not one of the person's computers, as its driver says in its facts.
+The environment is one of the run's bound facts (`RecipientFacts.environment`):
+its name,
+`guest` when it is a virtual machine,
+and its `provider` when its machine is not one of the person's computers,
+as its driver says in its facts.
 So a decision saved for a run on the computer never covers the same run in an environment, and the card says where the run starts.
 
 **In a local container or virtual machine** the value stays on the person's computers, and every saved decision applies as for any other run.
@@ -1293,7 +1375,7 @@ The app opens Secrets once as it starts (`SecretsSettings.resumeUses`), as the S
 A Settings refresh reads the journal history once and uses that snapshot to supply details for restored receipts.
 Where custody is locked at start, they are told when it next opens.
 The same intent ID then answers its earlier receipt instead of running again, so a restart never replays a use.
-Private folders a previous process left are removed at start.
+Private folders a previous process left are removed at start ("Where a run's folder is").
 Truncating the journal's last lines is not detected.
 A fold (`UseJournal.foldIfDue`) runs in the journal's writer turn, at open and after a line that ends a use, once `FOLD_SIGN_IN_USES_AT` uses wait to be counted ("History").
 It replaces the counted uses' lines with one `counted` line for each service, secrets, reason and day, adding up any such line already there and listing the requests of the uses it counts (`requests`), keeps every other line as written, and chains the checks again from the first line.

@@ -333,6 +333,38 @@ describe("a task set at its start to merge by itself under a direction", () => {
     expect(h.forge.merges).toEqual([]);
   });
 
+  // INF-20428, the captain's pick "Give the buttons back, and say why the approval ended": the
+  // card the app took kept saying it merges on its own, with no button, until a new card came.
+  it("gives the card its buttons back, saying why, once a ban recorded meanwhile ends the approval, and the captain's click merges it", async () => {
+    const { h, card, record, settling, hear } = await offered(
+      "none",
+      { value: "none", outcome: "answered" },
+      { [NEW.id]: "bans-all" },
+      { waiting: true },
+    );
+    h.forge.states = ["pending"];
+    settling?.release();
+    for (let i = 0; i < 20; i++) await tick();
+    expect(h.authorization()).toMatchObject({ status: "standing", issuer: "autonomy" });
+    expect(card()?.actions).toEqual([]);
+    expect(card()?.body).toContain("Merges on its own");
+    record();
+    hear();
+    await vi.waitFor(() => expect(h.authorization()).toMatchObject({ status: "revoked" }));
+    await vi.waitFor(() =>
+      expect(card()?.actions.some((action) => action.effect?.kind === "merge")).toBe(true),
+    );
+    expect(card()?.body).not.toContain("Merges on its own");
+    expect(card()?.body).toContain(
+      "The app's approval of this merge ended: direction d:d-meter-new leaves this merge to you.",
+    );
+    expect(card()?.body).toContain("The PR is ready.");
+    h.forge.states = ["success"];
+    const merge = card()?.actions.find((action) => action.effect?.kind === "merge");
+    h.supervisor.cardActions.act(card()?.id ?? "", merge?.id ?? "");
+    await vi.waitFor(() => expect(h.forge.merges).toEqual([APPROVED]));
+  });
+
   it("merges when another direction forbids only merges the question says this is not", async () => {
     const { h } = await offered(
       "none",

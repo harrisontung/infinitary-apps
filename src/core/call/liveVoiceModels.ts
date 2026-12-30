@@ -644,6 +644,11 @@ export class LiveVoiceModels {
       detector,
       events,
       ...(this.options.quietTimes ? { times: this.options.quietTimes } : {}),
+      limited: (error) =>
+        error instanceof NoVoice &&
+        typeof error.why === "object" &&
+        "reason" in error.why &&
+        error.why.reason === "limited",
     });
     if (!first) throw new NoVoice({ outcome: "unreachable", reason: "network" });
     return { ...first, session: this.restyled(session) };

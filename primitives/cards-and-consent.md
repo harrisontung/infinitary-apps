@@ -17,7 +17,18 @@ Any first mate or crewmate may write on a card it did not author, as itself and 
 
 Use a card for a decision the work waits on, a finished outcome, a plan or preview to approve, a host-held effect such as a merge, or a captain-only step after merging (required actions).
 Never raise a progress, CI-wait or status card: those are feed lines.
-The host raises four cards about work: the run card that lists the questions of the crew's own work an automation rule's runs led to, one per rule (`docs/automation.md`, "A run's card"), the idle ladder's stall card, after two ignored wakes (captain, 2026-09-26; `docs/report-sort.md`), the next-move check's card about a part of begun work that still waits for a start after the first mate was told (`docs/report-sort.md`, "The next-move check"), and the first mate's closing note on started work it closed without the captain's click (INF-547; `docs/card-authoring.md`).
+The host raises four cards about work:
+the run card that lists the crew's questions about what an automation rule's runs found,
+one per rule (`docs/automation.md`,
+"A run's card"),
+the idle ladder's stall card,
+after two ignored wakes (captain,
+2026-09-26;
+`docs/report-sort.md`),
+the next-move check's card about a part of begun work that still waits for a start after the first mate was told (`docs/report-sort.md`,
+"The next-move check"),
+and the first mate's closing note on started work it closed without the captain's click (INF-547;
+`docs/card-authoring.md`).
 Every other host moment (a refused settle, a dead gate, a quiet crewmate) is a feed line plus one wake, not a card.
 Do not build a feature-specific button kind, card kind, stamp or runner: a new feature declares actions and, where the host must act, one of the existing effects.
 Do not build a second path for granting consent (a confirm dialog in a panel, a frame-side button that settles, an agent tool that merges): consent is a click on a card's host chrome.
@@ -42,7 +53,11 @@ A question that needs a structured answer uses the questions in the body ([decis
   offers and `card_observations`),
   [`hostCards.ts`](../src/core/orchestrator/hostCards.ts) (the cards the host builds itself) and [`settleCardFacts.ts`](../src/core/orchestrator/settleCardFacts.ts) (a settle card's facts from the record).
   A thread line keeps who wrote it when that is not the card's answerer, the captain message it answers, whether it was written after the card closed, and the response it carries (`card_messages.contributor_json`, `answers_message`, `clarification`, `response_id`); `card_contributions` keeps each write on someone else's card with its operation id, writer, task, reason, time and typed result.
-- The wire shape, actions and effects: `cardSchema`, `cardActionSchema`, `cardPresentation` and `isPreviewBody` in [`src/shared/cards.ts`](../src/shared/cards.ts).
+- The wire shape,
+  actions and effects:
+  `cardSchema`,
+  `cardActionSchema` and `cardPresentation` in [`src/shared/cards.ts`](../src/shared/cards.ts),
+  and `isPreviewBody` in [`src/shared/cardBodyShape.ts`](../src/shared/cardBodyShape.ts).
 - Agent entry: `emit_card` ([`src/core/pi/cardTool.ts`](../src/core/pi/cardTool.ts)), the crewmate's `reply(card_id, text)`, and `close_card` for an author's own card.
 - A write on someone else's card: `tasks card` reads it first (`CardService.cardRead`); `emit_card` with `expected_revision` revises it and without it writes its `reply` alone (`CardService.contribute`); a crewmate's `reply` writes a line (`CardService.replyAs`); `answers_message` names the captain message a line ends, and `operation_id` returns the first result when sent again.
 - A required action's words: the first mate's `update_task revise_required_action` and the crewmate's `revise_required_action`, through `CardService.reviseRequiredAction` to `TaskService.delivery.reviseRequiredAction` (`docs/required-actions.md`, "Correcting the words").

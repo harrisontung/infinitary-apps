@@ -18,7 +18,7 @@ and `banned`, where another direction forbids this one.
 An older build cannot read either reason, so it drops the answer's `start` and reads the rest of the row.
 A banned answer names the ban as its choice too, so an older build still leaves that merge to the person.
 
-An answer names all three questions' versions, such as `merge15+reading11+words2`.
+An answer names all three questions' versions, such as `merge16+reading11+words2`.
 One recorded at an earlier version is never reused:
 an approval waiting under a direction is asked again at the same version,
 and one a task's start set goes on where the cited direction's words read as permitting merges and no direction forbids any,

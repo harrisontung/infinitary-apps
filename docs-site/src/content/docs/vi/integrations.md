@@ -135,6 +135,9 @@ Google tự hỏi bạn trước khi thuyền phó hoặc thủy thủ đoàn c�
 Vì vậy các thao tác đọc và thay đổi của Google bắt đầu ở **Google hỏi**: Infinitary không hỏi, và câu hỏi của Google là câu hỏi duy nhất.
 Khi đó, nhãn, thư nháp và thay đổi trên sự kiện, tài liệu và trang tính của riêng bạn được thực hiện mà không hỏi.
 Gửi thư vẫn bắt đầu ở **Hỏi bạn**, nên Infinitary hỏi trước mỗi lần gửi.
+Sau khi bạn đồng ý, Infinitary lưu thư thành thư nháp, đọc lại những gì Gmail đã giữ, và chỉ gửi thư nháp đó nếu người nhận thấy đúng những từ bạn đã duyệt.
+Tên trang web được gửi dưới dạng liên kết với chính những từ đó, và khi nhấn vào, trang thông báo của Google mở ra trước rồi dẫn đến địa chỉ: máy chủ Gmail dành cho tác nhân AI đặt trang này sau mọi liên kết, và thẻ phê duyệt có nói rõ.
+Nếu Gmail đổi bất cứ điều gì khác thì không có gì được gửi: tác vụ cho biết những từ nào đã đổi và thư nháp ở đâu, còn bạn sửa thư trong Gmail và gửi từ đó.
 Đặt bất kỳ thao tác nào về **Hỏi bạn** để Infinitary cũng hỏi trước; khi đó **Cho phép trong tác vụ này** áp dụng cho một tài liệu hoặc một trang tính.
 
 Khi Google hỏi, Infinitary hiển thị câu hỏi trên một thẻ ghi Gmail, Lịch, Drive, Tài liệu hoặc Trang tính là bên đang hỏi, kèm lý do thuyền phó hoặc thủy thủ của bạn đưa ra, mỗi lựa chọn của Google là một nút riêng, bằng lời của Google.

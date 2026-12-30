@@ -427,7 +427,26 @@ A Linux home with none to send still makes it, since a Linux computer with Infin
   The script is the same every time and names no value; every value is its own quoted word after it, so nothing a name holds can change what runs.
   On a system Infinitary does not run on (`uname -s` and `uname -m`: anything but a Mac, or Linux on x64 or ARM64) it stops before anything else: "Infinitary does not run on this computer's system.", "It runs on Macs, and on Linux computers with an x64 or ARM64 chip." and "Nothing changed on this computer."
   On Linux it then looks for Infinitary installed there, in three ways in this order (captain's picks on INF-1181).
-  Where it is installed - the Ubuntu package's program (`UBUNTU_PACKAGE_BIN`) or an `infinitary` on the search path - it downloads nothing: it asks that copy its `work version`, and where it is not this Mac's version it stops with "The Infinitary installed on this computer is not version 0.13.0, which MacBook Pro runs.", then the one line that updates the package where `dpkg-query` knows an `infinitary` package ("Update it with this line, then run this command again:" and `linuxUpdateCommand`'s line), or "Update it to version 0.13.0, then run this command again.", and "Nothing changed on this computer."
+  Where it is installed - the Ubuntu package's program (`UBUNTU_PACKAGE_BIN`) or an `infinitary` on the search path - it downloads nothing:
+  it asks that copy its `work version`,
+  reads the version from the line that starts with "Infinitary " and a digit,
+  past any note printed before it,
+  and where it is not this Mac's version it stops with "The Infinitary installed on this computer is not version 0.13.0,
+  which MacBook Pro runs.",
+  then the one line that updates the package where `dpkg-query` knows an `infinitary` package ("Update it with this line,
+  then run this command again:"
+  and `linuxUpdateCommand`'s line),
+  or "Update it to version 0.13.0,
+  then run this command again.",
+  and "Nothing changed on this computer."
+  A copy that names no version could not start,
+  as in a container that keeps it from making its sandbox,
+  so no update is offered:
+  the command says "The Infinitary installed on this computer could not start.",
+  then "It said:"
+  and what that copy printed,
+  when it printed anything,
+  and "Nothing changed on this computer."
   Otherwise it starts that copy as `work join <link>`, which asks its own yes (`docs/helper.md`, "Joining").
   On Ubuntu 24.04 or 26.04 (`/etc/os-release`, `UBUNTU_PACKAGE_RELEASES`) with none installed, it asks `sudo -n true` before its yes, and an account sudo refuses outright, which is any answer but sudo's words that it needs the password (`SUDO_ASKS_PASSWORD_CASE`, as the look reads them), stops with "Infinitary is not installed on this computer, and this account cannot install software.", "Use an account that can, or install the Infinitary package for this system, then run this command again." and "Nothing changed on this computer."
   After its yes it gets the Ubuntu package from this Mac with the link's code (`package: "deb"` on `FETCH_APP_PATH`), which answers its SHA-256 in `FETCH_APP_SHA256_HEADER`, says "Installing Infinitary, which may ask for this account's password.", and installs it with `sudo apt-get install`, which asks the password on the terminal; a wrong password or a refused install says "Could not install Infinitary on this computer." and "Nothing changed on this computer.".
@@ -449,7 +468,14 @@ A Linux home with none to send still makes it, since a Linux computer with Infin
   Only after a yes does it get Infinitary.
   On a Mac, when this Mac's version is published, the command first asks this Mac whether its code is still open, which sends nothing and spends nothing (`check`, below), then downloads that version there itself from its public release over HTTPS with the instructions a Mac reached by its address runs (`MAC_DOWNLOAD`, below, "Downloading on a Mac reached by its address"): its own curl, the published SHA-256, its own ditto and its own codesign against the release's publisher.
   Its count rewrites one Terminal line in place, "Downloading Infinitary… 200.6 MB of 401.1 MB", or "200.6 MB so far" when the release states no size, and the line ends ", done." once the copy is checked and unpacked.
-  The download stops after two minutes with no byte moving, or once what is left of the link is only what a copy from this Mac needs on a slow network, so that copy and the join still finish in time (captain's choice on INF-369): a minute to unpack it and join, plus the download's stated size at 1 MB a second, since this Mac's copy is the same app, compressed alike.
+  A crawl moves it to GitHub's copy, or ends it for this Mac's copy (below, "Two places for a paired computer's download").
+  The download also stops after two minutes with no byte moving,
+  or once what is left of the link is only what a copy from this Mac needs on a slow network,
+  so that copy and the join still finish in time (captain's choice on INF-369):
+  a minute to unpack it and join,
+  plus the download's stated size at 1 MB a second,
+  since this Mac's copy is the same app,
+  compressed alike.
   One that failed or stopped says "Could not download Infinitary, so getting it from MacBook Pro instead.", and one that did not match its checksum or publisher "The download did not match, so getting Infinitary from MacBook Pro instead.".
   Otherwise - a development or unpublished version, Linux, or after that line - it gets Infinitary from this Mac with the link's code, naming its own system and chip ("Getting Infinitary from MacBook Pro… done."), unpacks it in a temporary folder - a Mac the home's gzipped tar, or a published zip with its own ditto; Linux keeps the AppImage as it came, in its own cache folder rather than a shared `/tmp`.
   Either way it starts that copy as `work join --fetched <app> <link>`, which joins without asking again and keeps the copy (`docs/helper.md`, "Joining").
@@ -683,6 +709,11 @@ Any other computer gets the copy of Infinitary published for its system at this 
 Its SHA-256 is the one the tap's builds file names for this version, written after the release fetched every file back; a version the file no longer names, once a newer one is published, is checked against the `.sha256` its release publishes beside the file.
 The feed says "Getting Infinitary for Studio's system from its published release, and checking it." while it is got, and the row still reads "Preparing Infinitary for Studio…".
 Bytes that do not match are refused as `build-unverified` and kept nowhere; a tap that cannot be reached, or a version with no such build, is `no-build`.
+When the download host crawls or fails,
+this computer gets the file from GitHub's copy by the rule its own update follows,
+one way back included,
+since no other computer holds that build (`docs/alpha.md`,
+"An update that crawls").
 Matching bytes are kept in `devices/builds/<version>/<system>-<chip>/`, checked again against the published checksum each time they are sent, used as they are when the tap cannot be reached, and deleted once another version's are kept.
 The other computer checks the copy against the same SHA-256 when it arrives (`sha256sum`, or a Mac's `shasum`), so a copy cut short is never kept.
 The same build answers a computer that names its system where it gets Infinitary (above, "Getting Infinitary from this Mac"): the command run on a Linux computer, and a computer updated over the connection, which this computer gets and checks before it asks the update order, so its copy starts at once.
@@ -769,9 +800,14 @@ The window asks its first mate for the step with `JoinAtOptions.reach`, and besi
 
 Whether a computer joins from this Mac itself is this Mac's own finding, never the device's word (`onThisMac`, below, "The saved list").
 A connection forwarded through SSH reaches this Mac from its own loopback, so for a Mac added by its address the socket cannot tell; the look tells instead, before the link exists (`placeLocalityChallenge`, `src/core/devices/locality.ts`).
-This Mac leaves a fresh token in a file of its own under `/tmp`, which only this Mac has and which every user on this Mac can read, and the look reads that path there.
+This Mac leaves a fresh token in a file of its own under `/tmp`,
+or a Windows PC in its shared app data folder (`everyUsersFolder`,
+`src/core/platform.ts`),
+which only this computer has and which every user on it can read,
+and the look reads that path there.
 The token read back means the other end is this Mac, as the captain's user or another one; anything else is another Mac.
 The file goes once the look ends, holds no secret, and nothing names this Mac's hardware.
+The files command leaves the same folder for a computer that runs work to list (`docs/files/another-user.md`, "How the home knows").
 The link carries what the look found (`locality`), and pairing reads it in place of where the device's socket dialed from.
 So the user Infinitary runs as on this Mac is still refused (`same-user`), another user here is still this Mac, and another Mac whose user has the same number joins.
 It guards a mistake, as `same-user` always has: code already running as the captain could answer either way.
@@ -1070,6 +1106,15 @@ An address the welcome no longer offers is dropped then, and the grant is writte
 Each dial tries the address that answered last alone, then every address the grant keeps at once, then, when none answered with this Mac's key, every address heard announcing Infinitary on the local network at once beside the one that answered last (`dialHome`, `src/core/devices/dial.ts`; above, "Announcing to devices").
 Listening asks the system's Bonjour - macOS's own `dns-sd -B` then `-L`, Avahi's `avahi-browse --resolve` on Linux, Windows' own network browsing on Windows (below), or a development run's `INFINITARY_DNS_SD` stand-in - and sends nothing (`homeFinder`, `src/core/devices/findHome.ts`); a computer with none of them has no last way to try.
 A dial that stops - its connection closed, as when the app quits, or another address came - ends the listening with it and stops each run it started, so none outlives the app (`DialOptions.find`, `HomeLink.close`).
+Each run of a listening program has ten seconds of its own (`RUN_LIMIT_MS`,
+`src/core/devices/findHome.ts`),
+since the next try waits for the listening to end and `avahi-browse --terminate` never ends when a home takes its announcement back,
+as it does when it quits,
+while its address is being looked up.
+A run that passes them is stopped and what it heard until then is dialed;
+on a Mac or Linux one that ignores the stop is killed a second later (`runDnsSd`,
+`src/core/devices/dnsSd.ts`),
+and on Windows the stop itself ends it.
 The first address that answers with this Mac's key wins and the others are closed; one that answers with another key is refused with `HomeKeyMismatchError` and nothing of it is kept, as at the address that answered last, so another computer that took this Mac's old address or announces Infinitary under its name is never taken for it.
 The address that answered is kept as `at`, dialed first from then on.
 How often a device tries again stays as it was (`HomeLink`'s retry steps).
@@ -1142,6 +1187,9 @@ Pairing and its key checks are left as they are: the new home shows the same key
 
 Before the move starts, the switch opens the Ready list under the row: each gap on that computer, asked of it with `inf:home:ready` (`homeMoveFactsSchema`, `src/shared/homeMove.ts`).
 A gap that keeps the move from starting shows in `--warn`: that computer is out of reach or runs a version without the change, the two run different versions, a first mate of its own already answers there, it cannot start the first mate in the background, it offers no address another device could reach, it answers at none of the addresses it offers (below), it lacks the room the move writes, this computer lacks the room to prepare it, or a started task here cannot move now, or cannot move to that computer, and its own reason says why.
+The old home words each line from the catalog in the language it speaks (`HOME_MOVE_WORDS`, `src/core/homeMove/words.ts`).
+A started task's reason is worded from the saved fact its refusal carries (`taskMoveRefusal`, `src/core/homeMove/taskRefusal.ts`).
+A window that controls the old home names it where a line says this computer (`hereAs`).
 Each address that computer offers is checked, not counted: the old home asks it `inf:home:reach` (contract change `home-move-reach`, `src/core/homeMove/reach.ts`), and it listens for 60 seconds at each of them, at that address's port, with TLS 1.3 and the key it joined with, closing each connection once its handshake ends (`ReachListener`).
 It answers each address with why it could not listen there (not its own address now, another program holds the port, or any other refusal), and its own firewall that may keep devices out, read as a home reads its own (below, "A home's firewall").
 With its built-in Tailscale on, that computer also listens on its Tailscale device at the same port for the same 60 seconds, through whichever process holds that device: the helper's dial proxy takes a listen ask (`listen`, `forwardAddr` on loopback) and holds it while the asking connection stays open, forwarding each connection it hears to the asker with the proxy's token (`listenTailscaleProxy`, `src/core/tailscale/tailscaleService.ts`; `handleListen`, `tailscale-helper/bridge.go`).
@@ -1431,6 +1479,12 @@ It runs inside the arrive, after the record is placed and before the first mate 
 
 1. The service stops each conversation it holds where nothing is lost, as before an update (`saveForHandOver`, `src/core/helper/updateSaves.ts`), and from then on loads none and answers only the move's orders.
 2. Its sign-ins move into the first mate's stores (`src/core/homeMove/handOverSignIns.ts`): each subscription keeps its account id and folder, so its Claude folder and saved password item still match; where both stores hold the same provider and login, the first mate's account stays, and the service's id is answered as it.
+   A row's login is what its own side's reads last saved there:
+   a Claude login's digest,
+   and for Codex a hash of the ChatGPT account and user ids its token names,
+   saved by each allowance read (`codexLoginHash`,
+   `src/core/quota/providers/codex.ts`).
+   A row with no login, such as a Codex sign-in whose allowance was never read, is never the same as another, so both rows stay.
    A host where projects live both hold keeps the first mate's sign-in; the service's goes aside with the rest of its folder.
    Its kept browser profiles move where the first mate lacks one, and with them the records of the sites signed in there.
    No sign-in's contents are read: only the account list's rows, which hold none.
@@ -1525,6 +1579,11 @@ A computer an earlier version moved the first mate away from is taken the same w
 No sign-in's contents are read: only the account list's rows, which hold none, and the work log names only counts.
 Every change on disk is noted first in the work folder's `taking-sign-ins.json` (`HandOverJournal`): a failure takes all of it back at once, and a run that ended part way takes it back at its next start before it tries again, so the work half starts with all of them or with its own.
 What that next start finds made again where it puts a sign-in back goes to the work folder's `sign-ins-made-since/`, and the files command refuses it, as it refuses the work half's signed-in sites (`docs/files.md`, "What is refused").
+The kept working files the first mate left in the main data folder come into the work folder's `kept-files/` at the same start,
+by the same rules,
+so Settings still lists them and the chosen time and Remove still end them (`takeKeptFilesLeftHere`;
+`docs/task-retention.md`,
+"Kept files on a computer a first mate leaves").
 
 After a move,
 it also keeps the jobs the first mate ran itself there running,
@@ -1918,6 +1977,7 @@ The work lays the copy out as a move's files, cloned where the disk can and copi
 It takes itself off `devices/standbys.json`, writes which takeover this is in `devices/take-over.json`, and arrives as a move's destination does (`IncomingHomeMove.takeOver`), with the next home number: one more than the highest the home or this computer heard.
 Each project is cloned again from its first remote, origin where it has one, or begun empty when it has none, and each remote then pushes where it did on the old home, as after a move (`placeMovedPushes`), so a project set to push to a fork still does.
 The first mate and its schedules then resume from the copy; sign-ins and Secrets are added again, as after a move ("What stays").
+Each kept job the old home ran itself is listed under its way back, and each task's stops registered there stay its own, so none runs on this computer (`docs/leftover-programs.md`, "A takeover").
 A failure leaves the copy and says why.
 
 ### Every device follows
@@ -1947,6 +2007,7 @@ At start, and while any copy is out of its reach, the home dials each such copy 
 It looks again after a second, then five, fifteen and sixty seconds, staying at a minute, and at once when a copy's reach changes; nothing promotes by itself.
 A home there with a higher number took over while this one was away: this home lists the newest task feed lines it saved after that copy's time, which never reached it, beside its record (`never-sent.json`), sets its record aside as after a move, and opens as a Mac of the new home with the way back as its grant, running work and keeping a copy from then on: its Runs your first mate is off and its Can run your first mate and Can control on.
 Controlling in Settings shows what never reached the new home, with each task and time.
+Its work takes each task's stops and keeps from the record it set aside, and the new home runs those stops there (`docs/leftover-programs.md`, "A takeover").
 A home that took over dials as the Mac it was before, whose grant it set aside on arriving, since another copy lists that Mac and not its way back.
 
 ### Two homes with one number
@@ -2185,6 +2246,7 @@ Devices and one rewritten feed line say "Mac mini is downloading Infinitary… 2
 If fetching, checking or unpacking fails, this computer immediately sends its own copy, explains the fallback and counts bytes sent for Add and Update.
 The row clears the failed download count and returns to preparing while this computer gets the fallback build, before the sent count begins.
 A development, unpublished or offline version sends its copy directly.
+A crawl moves the download to GitHub's copy, or ends it for this computer's copy (below, "Two places for a paired computer's download").
 Two minutes without byte movement stops a Mac transfer; heartbeats never renew that deadline, and moving transfers have no thirty-minute ceiling.
 The idle clock ends when the transfer finishes, before signature checking, unpacking and start work.
 Preparation, the home's own fallback fetch, and silent start/join work use the existing thirty-minute backstop instead.
@@ -2201,6 +2263,39 @@ For Update from a direct download, the remote instructions wait for the home's a
 The home commits to that start before sending the acknowledgement, so a lost reply cannot trigger a second update.
 Only download/check/unpack failure retries; once that start is acknowledged, its result is never retried as a fetch failure.
 Linux keeps its current delivery path, and a Mac a command added downloads over the connection instead (below, "Downloading over the connection").
+
+### Two places for a paired computer's download
+
+A Mac or Windows PC that downloads Infinitary for itself,
+whether added by its address,
+by a command or updated over the connection,
+has the download host,
+then the same file on GitHub,
+and last the copy this computer sends.
+`src/core/update/updateSource.ts` owns the rule and its numbers (`docs/alpha.md`, "An update that crawls"); its `homeSends` is what differs here:
+
+- **No way back.**
+  A download that moved to GitHub never returns to the download host: a crawl or a failure there ends it, and this computer sends its copy.
+- **A crawl GitHub does not better.**
+  When GitHub tests no faster,
+  or the address has no copy there,
+  the download ends for this computer's copy only where that copy,
+  taken to arrive at 1 MB a second (`HOME_COPY_BYTES_PER_SECOND`),
+  passes the same comparison:
+  three times as fast,
+  and the whole file sooner than the rest of this one.
+  One nearly done therefore finishes where it is, and is looked at again after ten minutes.
+- **What never moves.**
+  A file that does not match its checksum or its publisher, from either place, and a disk that computer cannot write.
+
+Windows runs the rule itself (`downloadWindows`, `src/core/helper/update.ts`).
+A Mac runs it as shell (`MAC_DOWNLOAD`,
+`src/core/devices/remoteDownload.ts`),
+since a Mac being added has no Infinitary yet;
+its numbers are written in from `updateSource.ts`,
+and a test compares its choice with `worthMoving` over a grid of speeds and sizes.
+Each side works out GitHub's address from the one it was given (`githubTwin`), so the download order keeps its shape, and a computer on an earlier version downloads as it did.
+A move starts the count from the beginning, and no row or feed line names the place.
 
 ### Updating over the connection
 
@@ -2249,7 +2344,7 @@ A Windows PC that runs work for another computer and whose hello lists `windows-
 1. Before its crew's work is saved, this computer looks up its version's Windows zip, `Infinitary-<version>-windows-x64.zip`, among the release's downloads (`HomeDevices.download`, `windowsDownload`, `src/core/devices/farBuilds.ts`).
    No zip published says "No Windows copy of Infinitary 0.1.29 is published, so nothing changed there.", downloads it cannot reach say "The downloads of Infinitary 0.1.29 could not be reached, so nothing changed there.", and either says "Update Mac mini again later, once Infinitary 0.1.29 for Windows can be downloaded." under it, with nothing paused or sent.
 2. It asks the download order with the zip's address and SHA-256 (below, "Downloading over the connection"): the PC downloads it itself, checks it and keeps it as a new copy, with the feed counting its download.
-3. A download that failed or did not match falls back to the update order, which sends the same published zip, checked against its SHA-256 here before it is sent (`windowsZip`, `prepare`).
+3. A download that crawled, failed or did not match falls back to the update order, which sends the same published zip, checked against its SHA-256 here before it is sent (`windowsZip`, `prepare`).
 4. Its run ends, Task Scheduler starts the new copy, and the update reads its return as for any other computer; a copy that does not reach this computer in time goes back by itself (below, "A copy that does not start").
 
 The PC's first update keeps its first copy in place of the installed app its work started, and the app open there follows this computer's version by its own installer from then on (`docs/view.md`, "Following the home's version"), which leaves the copy running.
@@ -2345,7 +2440,11 @@ One on an older contract keeps the update order alone, now counted, and takes th
    The row and one feed line rewritten in place say "Mac mini is downloading Infinitary… 200.6 MB of 401.1 MB", or "200.6 MB so far" with no stated size; the first empty count says nothing.
    The download order's own answer carries the last count, so the line ends on it even when a second's asking missed it, and a count that arrives after that answer is not said.
 5. Checked and unpacked, the copy is kept as the update order keeps this Mac's, and that computer answers `{ restarts }` with its last count; only that answer has the feed say "Starting Infinitary on Mac mini.", and its run ends for its background to start it again, as above.
-6. A download that failed, stopped after two minutes with no byte moving, or did not match its checksum or publisher answers `fallback` with nothing there changed, and so does any other failure the download order answers.
+6. A download that failed,
+   crawled with no better place,
+   stopped after two minutes with no byte moving,
+   or did not match its checksum or publisher answers `fallback` with nothing there changed,
+   and so does any other failure the download order answers.
    Heartbeats never renew the two minutes; checking and unpacking what arrived have the update's thirty-minute backstop instead.
    The feed says "Mac mini could not download Infinitary, so this computer is sending its copy." or "Mac mini's download did not match, so this computer is sending its copy.", the row returns to updating, and this Mac asks the update order at once, its send counted as above.
 7. A connection that drops while the download runs does not stop it (captain's choice on INF-369: this Mac reconnects and follows the running download until the new version is up).
@@ -2866,7 +2965,7 @@ A link that expires with nothing paired stops the listener.
 | A page or a document opens a link | The Mac does not handle the join scheme. The phone treats an opened link as a proposal and requires confirmation before sending it; it always joins as a view, never a computer that runs work. |
 | Someone on the same network sees the announcement | While a phone or a computer that dials this one at an address is on the list, or a direct computer invitation is open, any network this computer is on, public Wi-Fi included, learns that Infinitary runs here, this computer's name and the connection's port. It carries no key and no secret, and learning it joins nothing: a device still needs an open link and the home's pin. A device looking for its home dials what it hears and refuses any computer that does not answer with the home's key, keeping nothing of it. |
 | A device says `system` to change what it becomes | The word can only narrow a link for a Mac to a `view`; it never widens, and a link for another user refuses it. Whether a device is a phone is fixed by the first system it declares (at pairing, or at its first hello for a device paired before systems were kept): a later hello never changes it, and the home reset and Secrets page checks read that kept record. |
-| Work run as another macOS user on this Mac reads the captain's files | Nothing in the app: macOS opens every home folder to every user on the Mac, outside private folders such as Desktop, Documents and Library, so that user reads the rest of the captain's home folder. The card, the Terminal question and Devices say so, and the app changes no permission (the captain's pick on FI3-862, words only). The files command reaches no further: it reads a home file for that user's tasks as that user, never inside those private folders (`docs/files.md`, "Another user on this Mac"). |
+| Work run as another macOS user on this Mac reads the captain's files | Nothing in the app: macOS opens every home folder to every user on the Mac, outside private folders such as Desktop, Documents and Library, so that user reads the rest of the captain's home folder. The card, the Terminal question and Devices say so, and the app changes no permission (the captain's pick on FI3-862, words only). The files command reaches no further: it reads a home file for that user's tasks as that user, never inside those private folders, and no file on any other computer (`docs/files.md`, "Another user on this Mac"). |
 | Work run as the captain on the home Mac | A computer that runs work dialing from this Mac as the home's own macOS user is refused (`same-user`): its work would read and change everything the captain can. Where it dialed from is read off the socket; the user is its own word, so this guards a mistake, and code already running as the captain is out of pairing's reach (below). |
 | Someone else sees a link: on the clipboard, in a message, in a screen share, or pasted into a conversation | It works once, for ten minutes, for the kind set at home; that bound is the guard. If someone else uses it first, the device it was meant for is refused as `used`, and the other one is on the list to Remove. |
 | Guessing a link | Its code is 256 random bits, kept only as a hash and found by lookup. |
@@ -3065,7 +3164,28 @@ A link that expires with nothing paired stops the listener.
 - `tests/e2e/devices-links.spec.ts`: the captain asks the first mate to connect a Mac, clicks Make a link on its card, a device joins with the link from the tab, its row says it controls this first mate until it goes, Remove cuts it off, and no card, feed line, record or saved file holds the link.
 - `src/core/devices/homeLink.test.ts` and `tests/e2e/view.spec.ts`: Leave from the device, and the app joining as a view (`docs/view.md`).
 - `src/core/devices/pairing.test.ts`, "joins another Mac as a Mac", "keeps the kind of a computer that finds this Mac again" and "hands Leave from a Mac that runs work to Remove"; `src/core/connection/connection.test.ts`, "lets a Mac hold its window's view and its work at once" and "cuts a device whose hello says it does what its kind never does"; `src/core/devices/computers.test.ts`, a Mac's one row; and `tests/e2e/view.spec.ts`, "a Mac joined at its first launch also runs that Mac's work": the kinds and what each connection may do.
-- `src/core/devices/joinCommand.test.ts`: the command for another Mac run by the Mac's own `/bin/sh`, curl and tar in a UTF-8 locale, against the real pairing and connection and a stand-in bundle - asked first, the app got with the link and started to join, nothing left behind; a no, a Mac out of reach or not that Mac, and a used, expired or stopped command; a name that cannot change what runs; the same command on a stand-in Linux computer, stopped before anything where it cannot make a user namespace and asking as before where it can, naming the one line that installs what it lacks, joining with an installed copy and stopping on another version with or without its update line, installing the Ubuntu package after the yes with a password and installing nothing with a wrong one or an account that cannot, and keeping the work on after logout or printing the sudo line; the command for another user; and `/firstmate` itself, for a work link only and never spending it.
+- `src/core/devices/joinCommand.test.ts`:
+  the command for another Mac run by the Mac's own `/bin/sh`,
+  curl and tar in a UTF-8 locale,
+  against the real pairing and connection and a stand-in bundle - asked first,
+  the app got with the link and started to join,
+  nothing left behind;
+  a no,
+  a Mac out of reach or not that Mac,
+  and a used,
+  expired or stopped command;
+  a name that cannot change what runs;
+  the same command on a stand-in Linux computer,
+  stopped before anything where it cannot make a user namespace and asking as before where it can,
+  naming the one line that installs what it lacks,
+  joining with an installed copy,
+  one that prints a note before its version included,
+  stopping on another version with or without its update line and on a copy that cannot start with its own error,
+  installing the Ubuntu package after the yes with a password and installing nothing with a wrong one or an account that cannot,
+  and keeping the work on after logout or printing the sudo line;
+  the command for another user;
+  and `/firstmate` itself,
+  for a work link only and never spending it.
 - `src/core/devices/pairing.test.ts` also holds `opened`; `src/core/devices/pairingRecords.test.ts` holds last seen, waiting to remove, and listening for a computer removed out of reach; `src/core/placed/placedComputers.test.ts`, "removing a computer that runs work", Remove over the real supervisor, record, Pi and connection - in reach, when back, and now.
 - `src/renderer/src/settings/DevicesTab.test.tsx` the rows, panels and questions; `src/shared/devices.test.ts` the words; `src/core/orchestrator/firstmateAgent.handoffs.test.ts` the command and remove cards.
 - `tests/e2e/devices-command.spec.ts`, the first test: another user joins with a command made from the first mate's card, Devices lists what it runs, out of reach Remove waits and Keep it takes that back, and Remove takes it off with its project run here.
@@ -3080,7 +3200,11 @@ A link that expires with nothing paired stops the listener.
 - `src/core/devices/nearby.test.ts`: Macs nearby against dns-sd's own lines in memory - each Mac asked its name once, four at a time, this Mac left out and nothing listed before its names are read, a Mac gone from every interface taken off, macOS's policy-denied answer said and a Mac that answers after listed, another error or an ended run said as could not look, a browse that ran its time followed by another with no blink, and nothing running once stopped or a minute after the last ask, and the short browse a move's reach check reads macOS's refusal from, anything else reading as not refused; `src/core/devices/dnsSd.test.ts` the same through a stand-in program, every run gone once stopped.
   `src/shared/nearbyMacs.test.ts`: the address a Mac fills in and which Macs read as on your list; `src/renderer/src/settings/DevicesTab.test.tsx`: the list, its states and its keys.
 - `src/core/devices/homeRoutes.test.ts`: against the real pairing and connection on loopback, a device keeps every address the welcome offers and comes back at one once its own is gone, a computer that runs work finds its home by the announcement once no address it keeps answers, and a route answering with another key is refused whether kept or heard, and nothing of it is kept.
-- `src/core/devices/findHome.test.ts`: what dns-sd's browse and lookup and Avahi's resolved lines say of where each computer announcing Infinitary can be reached, and nothing when macOS does not let it look.
+- `src/core/devices/findHome.test.ts`:
+  what dns-sd's browse and lookup and Avahi's resolved lines say of where each computer announcing Infinitary can be reached,
+  nothing when macOS does not let it look,
+  and a program that never ends stopped with what it heard kept;
+  `src/core/devices/dnsSd.test.ts` a run that ignores its stop ended all the same.
 - `tests/e2e/view-home-moved.spec.ts`: a Mac controlling another finds it at its new address by its announcement and refuses another computer announcing Infinitary (`docs/view.md`).
 - `src/core/devices/announce.test.ts`: this Mac announces itself over Bonjour while a phone or a computer that dials it at an address is on the list, or a direct invitation is open, never for one on this computer or on its own SSH, once, under its own name at the connection's port, stops when neither remains, starts again after a run that ended by itself, and starts nothing once disposed, and a Linux home asks `avahi-publish` for the same; `src/core/devices/dnsSd.test.ts` the held run ending dns-sd when stopped.
   `src/core/devices/pairing.test.ts`: a phone joins as a `view` by a link for a Mac or an older `view`, is refused a link for another user here, finds the home again, and is never a computer that runs work.
@@ -3114,6 +3238,16 @@ A link that expires with nothing paired stops the listener.
 - `src/core/devices/computerUpdate.test.ts` and `src/core/devices/computerUpdateTrial.test.ts`: the list saying another version, and Update over the real connection, pairing and work mode composition - the copy got with the computer's own key and kept, its send counted, no saving strip for a computer whose turns are stopped from here, another user here getting nothing, the run started again on this Mac's version, not back in time or by hand, every refusal, and (`computerUpdateTrial.test.ts`) the rename hand-off and a copy that exits at start: the computer goes back to the copy it kept, this Mac names that version once and refuses to send it again, while a copy that reaches this Mac lets the previous one go.
 - `src/core/devices/computerUpdateLimit.test.ts`: the save's limit over the real connection - what still runs there cut at 2 minutes and the computer updated, for an update a click asks and one the app starts by itself; `src/core/devices/packageConnectionUpdate.test.ts`: the same cut before a package installs over the connection.
 - `src/core/devices/computerUpdateDownload.test.ts`: on a Mac, a Mac a command added downloading from a stand-in release over local HTTPS: its count in one line toward the release's size, the downloaded copy kept; a download that does not match its checksum or publisher, cannot be got, or stops with nothing moving falls back to a counted send with nothing left of it; a dropped connection followed to the new version, with the order asked again answering `updating`; an update asked while a download runs following it with no fallback; a run stopped part way coming back on its old version and sent this Mac's copy; one not heard from again said to have maybe updated; and an older contract kept on the update order.
+- `src/core/devices/macDownloadSources.integration.test.ts`:
+  on a Mac,
+  the real instructions with a stand-in curl and clock:
+  every pairing of how the download host and GitHub can answer ends with the published file or with this Mac's copy to send,
+  and the shell's choice agrees with `worthMoving`;
+  `src/core/update/updateSource.test.ts`,
+  "a paired computer's two places":
+  the same pairings of the rule Windows runs;
+  `src/core/devices/windowsWorkCopy.test.ts`:
+  a crawl at both places answers the fallback.
 - `src/core/devices/joinCommand.test.ts`, "when this Mac's version is published": the command downloads it there with its count rewriting one line and joins with it, getting nothing from this Mac; falls back to this Mac's copy when the download does not match or cannot be got, or once only the time a copy of its size needs is left of the link, and downloads while more is left even under two minutes; and says a used or expired command before it downloads anything.
 - `tests/e2e/devices-command.spec.ts`, "a computer on another version": the app brings an older one to this Mac's version by itself, its row following the update and no card asking, and one too old gets the card and, from Match, the command; `tests/e2e/run-work.spec.ts`, "updated over the connection": the built app gets the home's Infinitary with its own key, keeps it and ends for its background.
 - `tests/e2e/devices.spec.ts`, "a Mac a command added downloads its update": Devices' command names the published download, and the update the app starts by itself as the Mac connects on an older version counts the download in its row and one rewritten feed line, or falls back to a counted send when it does not match.

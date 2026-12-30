@@ -148,6 +148,10 @@ export type ComposerSlice = {
    * withdraws, stops or undoes it, and the round draws taken back.
    */
   takeBackLast: () => Promise<void>;
+  /** Ends the first mate's turn this window shows and puts the cursor in the message box; the draft stays. */
+  interruptFirstmate: () => Promise<void>;
+  /** Puts a message an interrupt set aside back to the first mate. */
+  tryAgain: (askId: string) => Promise<void>;
   /**
    * Puts words at the head of the Firstmate input and focuses it right after
    * them, for the captain to finish; what was already typed stays after them,
@@ -415,6 +419,21 @@ export function composerSlice(set: ShellSet, get: ShellGet): ComposerSlice {
         lastTurn: markedTakenBack(now.lastTurn, newest.askId),
         ...(now.replacing === newest.askId ? { replacing: null } : {}),
       }));
+    },
+    interruptFirstmate: async () => {
+      const s = get();
+      const turn = s.firstmateTurn;
+      if (!turn || changesOff(s.thisMac)) return;
+      if (s.view === "home") s.focusMainMessage();
+      if (turn.stopping) return;
+      // Its home tells every window that the turn is ending, this one too; out of reach, nothing changed.
+      await window.infinitary.conversation.interrupt(turn.id).catch(() => null);
+    },
+    tryAgain: async (askId) => {
+      if (changesOff(get().thisMac)) return;
+      const result = await window.infinitary.conversation.tryAgain(askId).catch(() => null);
+      // A message another window sent on already is drawn so here too.
+      if (result) await get().loadTriedAgain();
     },
     beginDraft: (text) =>
       set((s) => {

@@ -702,6 +702,12 @@ export const repoSetupResultSchema = z.object({
   created: z.boolean(),
   initializedGit: z.boolean().optional(),
   createdInitialCommit: z.boolean().optional(),
+  /**
+   * The person's git signs commits, and the first commit could not be signed
+   * (`unanswered`: the signer gave no answer in time), so it was written
+   * unsigned under the app's name (`src/core/workspace/firstCommit.ts`).
+   */
+  firstCommitNotSigned: z.object({ unanswered: z.boolean() }).optional(),
   accountAccessFailed: projectAccountChoicesSchema.optional(),
   /**
    * The folder a removed project left in the projects folder, linked where it

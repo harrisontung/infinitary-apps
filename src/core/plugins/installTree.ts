@@ -4,11 +4,10 @@ import { join, relative } from "node:path";
 import type { PersonalManifest } from "@shared/personal/contracts";
 import {
   manifestCapabilities,
-  PERSONAL_ID_MAX_LENGTH,
-  PERSONAL_ID_PATTERN,
   PLUGIN_HOST_SUPPORT,
   personalManifestSchema,
 } from "@shared/personal/manifest";
+import { PERSONAL_ID_MAX_LENGTH, PERSONAL_ID_PATTERN } from "@shared/personal/storeRequest";
 import { type PluginCapabilities, unservableGrants } from "@shared/plugins/manifest";
 import { panelCardsProblem } from "@shared/plugins/panelCards";
 import { type RunbookManifest, runbookPanelId } from "@shared/runbooks";

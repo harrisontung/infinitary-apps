@@ -9,7 +9,7 @@ import {
 import type { EmittedAction } from "@core/session/tools";
 import { seedTask } from "@core/tasks/seedTask";
 import { textOf } from "@shared/cardHeadings";
-import { ADVICE_LINE, CRITIQUE_LINE } from "@shared/quietRevision";
+import { CRITIQUE_LINE } from "@shared/quietRevision";
 import { REVIEW_CAREFULLY_WORDS } from "@shared/vocabulary";
 import { parseDocument } from "htmlparser2";
 import { MOCK_MODEL_ID, MOCK_MODEL_LABEL, MOCK_PROVIDER_ID } from "../e2e/mockModels";
@@ -528,13 +528,16 @@ function hostLine(core: Core, cardId: string, pattern: RegExp): string | null {
     : null;
 }
 
-/** The finding card's advice as the computer recorded it: its state once an Advise press arrived, else none, and its line. */
+/** The Advice block's headline, which the phone shows as one line of the body. */
+const ADVICE_HEADLINE = /<div data-inf-outcome-head>(?:(?!<\/div>)[\s\S])*<\/div>/;
+
+/** The finding card's advice as the computer recorded it: its state once an Advise press arrived, else none, and its headline. */
 function swipeFindingAdvice(core: Core): { advice: string | null; line: string | null } {
   const id = seededCardIds.get(core)?.get(reviewer.cardId) ?? "";
   const builder = core.services.tasks.get(reviewer.builderId);
   return {
     advice: reviewAdviceOf(builder, id)?.run?.state ?? null,
-    line: hostLine(core, reviewer.cardId, ADVICE_LINE),
+    line: hostLine(core, reviewer.cardId, ADVICE_HEADLINE),
   };
 }
 

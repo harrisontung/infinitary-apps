@@ -146,7 +146,7 @@ class PhoneTaskFacts(task: PhoneTask, modelName: (String) -> String, unreadable:
         internal val atProviderWords: Map<String, String>
             get() = mapOf("retrying" to PhoneMessages.phoneTaskFactsProviderRetrying(), "stuck" to PhoneMessages.phoneTaskFactsProviderStuck())
 
-        /** The Mac's `formatDurationShort` (src/shared/quotaSignals.ts): whole minutes as 2d 3h, 1h 35m or 4m. */
+        /** The Mac's `formatDurationShort` (src/shared/durationWords.ts): whole minutes as 2d 3h, 1h 35m or 4m. */
         internal fun durationShort(ms: Double): String = PhoneFormats.durationShort(ms)
 
         /**
@@ -581,7 +581,7 @@ class PhoneTaskFacts(task: PhoneTask, modelName: (String) -> String, unreadable:
     }
 }
 
-/** Whether an open step asks the captain now, as the Mac's `stepAsksCaptain` reads it (src/shared/requiredActions.ts). */
+/** Whether an open step asks the captain now, as the Mac's `stepAsksCaptain` reads it (src/shared/stepWaits.ts). */
 fun stepAsksCaptain(required: PhoneTask.RequiredAction): Boolean =
     required.state != "blocked"
 
@@ -595,7 +595,7 @@ internal fun stepStatusWords(required: PhoneTask.RequiredAction): String {
     }
 }
 
-/** What brings a step's card up, as the Mac's `stepWayBackWords` reads it (src/shared/requiredActions.ts). */
+/** What brings a step's card up, as the Mac's `stepWayBackWords` reads it (src/shared/stepWaits.ts). */
 internal fun stepWayBackWords(wayBack: PhoneTask.WayBack): String? = when (wayBack.kind) {
     "event" -> PhoneMessages.taskStatusStepBackOnEvent(wayBack.event ?: "")
     "work" -> PhoneMessages.taskStatusStepBackOnWork((wayBack.work ?: emptyList()).joinToString(", "))

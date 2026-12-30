@@ -317,7 +317,7 @@ Reach every control with Tab, or the arrows inside a list, and draw the focus ri
 
 ## Presence and what the host owns
 
-A panel keeps running while its dock is collapsed, until it is let go after a minute out of
+A panel keeps running while its dock is collapsed, until it is let go after 15 seconds out of
 sight in a window at rest: `rail.collapsed` says so, and
 `rail.summarize([{ text: "2 waiting", strong: true }, { text: "1 working" }])` (at most three
 parts of at most 32 characters, `null` to clear) is drawn in its collapsed header. One part may
@@ -327,10 +327,12 @@ title's place while it shows, rises in when its words change, and opens the pane
 A part may be an age, `{ since: line.at }` (milliseconds since 1970): the app draws it as now,
 3m, 2h or 1d and keeps it current, so never tick an age yourself.
 
-Out of sight for a minute while nobody touches the window, the panel's page may be let go and
+Out of sight for 15 seconds while nobody touches the window, the panel's page may be let go and
 born again when it shows, when the window is touched, when a read it held changes, or when its
 store changes. While it is let go its own timers stop, so draw a clock with an age part and let
-a background task or a read change what the header says. Keep
+a background task or a read change what the header says. A page that has read nothing yet
+knows nothing: call `rail.summarize`, `null` included, and `rail.show(false)` only once its
+first reads have answered, so the header keeps the last page's words until then. Keep
 what a person would expect to find again with `rail.keep(value)` (JSON of at most 4,096 bytes,
 such as an open group, a search's words or the focused row) and start from `rail.kept`, read
 once as the page is born: `useState(() => rail?.kept ?? null)`.
@@ -511,7 +513,7 @@ Two places, and the skill for the data source you need (`github-prs`, `quota`,
   not mountable - fix it. A **warning** names the nearest token - take it. A
   **note** is a shape worth a second thought. When the extension does not
   compile, the compiler's verdict follows the findings.
-- `{{tool:capture_panel}}` screenshots the panel at rail width, dark and light. While
+- `{{tool:capture_panel}}` with the panel's `id` screenshots the panel at rail width, dark and light. While
   you work it photographs your draft, drawn out of sight; the captain's rail
   keeps the version he had. Look at both. A panel that reads well in dark and
   turns to mud in light is not done; that is almost always a raw color.

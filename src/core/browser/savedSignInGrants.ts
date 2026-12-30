@@ -21,7 +21,9 @@ import {
   siteOf,
 } from "./browserRecord";
 import { browserCommand } from "./commandWords";
+import type { PageRequest } from "./destinations";
 import {
+  atOrUnder,
   cookiesOfSite,
   coversSite,
   namesPage,
@@ -45,10 +47,12 @@ export type SignInStore = Pick<
   | "get"
   | "find"
   | "record"
-  | "opened"
   | "remove"
   | "markFailed"
   | "allowAutomatic"
+  | "shown"
+  | "shownSites"
+  | "forgetShown"
 >;
 
 /** Whether an address is a web page's, whose site an allowance names. */
@@ -284,21 +288,13 @@ export class SavedSignInGrants {
   }
 
   /**
-   * A page the crewmate's browser opened in the kept profile: a name under
-   * a signed-in site it may use joins that entry's opened names, so the
-   * captain's Remove clears its page storage too.
+   * A page or a frame the kept profile is about to load, or a page it loaded,
+   * whoever drives it: Remove finds by this what its site keeps, on its own
+   * pages and inside other sites'.
    */
-  openedKept(browser: Browser, url: string): void {
-    const store = this.core.options.signIns;
-    if (!store || !isWebAddress(url) || browser.saved.size === 0) return;
-    const site = signInSite(siteOf(url));
-    const id = [...browser.saved].find(([saved]) => sameSignInSite(saved, site))?.[1];
-    if (!id) return;
-    try {
-      store.opened(id, site);
-    } catch {
-      // A list that cannot be written now leaves the name for the next page it opens.
-    }
+  shownKept(request: PageRequest): void {
+    if (!isWebAddress(request.url)) return;
+    this.core.options.signIns?.shown(siteOf(request.url), request.topLevel ? "page" : "frame");
   }
 
   /**
@@ -546,8 +542,10 @@ export class SavedSignInGrants {
    * unless its remaining grants allow the address (a browser the captain holds
    * waits for Return control), and the kept profile signs out of it - its
    * cookies, and its own origins' page storage, with those of the sign-in pages
-   * it passed through and the names under it task browsers opened, where no
-   * other entry names them; each affected crewmate is told on its next command.
+   * it passed through and the names under it the profile showed, on their own
+   * pages and inside any other site's. A name another entry holds, or that lies
+   * under one it holds, is that sign-in's and stays. Each affected crewmate is
+   * told on its next command.
    */
   async remove(site: string): Promise<TaskBrowserCommandResult> {
     const key = signInSite(site);
@@ -601,15 +599,27 @@ export class SavedSignInGrants {
         ...(record.opened ?? []),
       ]),
     );
+    // A name that covers the removed site too claims nothing, or names under this one would stay.
+    const claiming = [...others].filter((other) => !atOrUnder(key, other));
+    const anothers = (one: string): boolean =>
+      others.has(one) || claiming.some((other) => atOrUnder(one, other));
     const sites = [
       key,
-      ...[...(removed?.via ?? []), ...(removed?.opened ?? [])].filter((one) => !others.has(one)),
+      ...[...(removed?.via ?? []), ...(removed?.opened ?? [])].filter((one) => !anothers(one)),
     ];
-    let failed = false;
+    const shown = await store?.shownSites();
+    const names = [...(shown?.sites ?? [])];
+    const under = names
+      .map(([one]) => one)
+      .filter((one) => sites.some((site) => atOrUnder(one, site)) && !anothers(one));
+    const pages = names.filter(([, as]) => as === "page").map(([one]) => one);
+    let failed = shown?.unread ?? false;
     try {
       await this.core.options.host.kept?.forget(
         (cookies) => sites.flatMap((one) => cookiesOfSite(cookies, one)),
-        sites.flatMap(siteOrigins),
+        [...new Set([...sites, ...under])].flatMap(siteOrigins),
+        // The entries' own names too: their pages may have been open before this list was kept.
+        [...new Set([...pages, ...others, ...sites])].flatMap(siteOrigins),
       );
     } catch {
       failed = true;
@@ -624,7 +634,7 @@ export class SavedSignInGrants {
     return failed
       ? {
           ok: false,
-          text: `${HERE.This} removed ${key} from the list, but could not sign the kept profile out of it. Remove it again.`,
+          text: `${HERE.This} removed ${key} from the list, but could not clear everything it kept there. Remove all clears the rest, with every other sign-in.`,
         }
       : { ok: true };
   }
@@ -661,6 +671,7 @@ export class SavedSignInGrants {
     let failed = false;
     try {
       await this.core.options.host.kept?.forgetAll();
+      await store?.forgetShown();
     } catch {
       failed = true;
     }

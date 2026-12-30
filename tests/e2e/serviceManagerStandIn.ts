@@ -17,8 +17,8 @@ import { scratchDir } from "../helpers/scratchDirs";
  * is given, as the window that starts the command asks it to (docs/run.md,
  * "The window starts it"), so no journey loads a real agent or starts a
  * real service. A job runs under a small supervisor that starts it again
- * after a failed exit and never after a clean one, as the agent and the
- * unit the window writes ask (`bootPlist`, `bootUnit`). It writes down
+ * after a failed exit and never after a clean one or a stop, as the agent and
+ * the unit the window writes ask (`bootPlist`, `bootUnit`). It writes down
  * each run it started, by its process number, and each start or stop it
  * was asked for, and ends its supervisors when the journey ends. A run is
  * signalled only by the supervisor that started it, named by its run number
@@ -26,6 +26,9 @@ import { scratchDir } from "../helpers/scratchDirs";
  * signal reaches a process that took an ended run's number; a stop goes
  * through the supervisor too, and is said done only once it exited.
  */
+
+/** How long a supervisor waits before it starts a failed job again. */
+export const RESTART_MS = 1_000;
 
 /** The supervisor and its job, in the stand-in's own program; `__STATE__` is its folder. */
 const PROGRAM = String.raw`
@@ -202,6 +205,9 @@ function supervise(label) {
   const switches = existsSync(switchFile) ? JSON.parse(readFileSync(switchFile, "utf8")) : [];
   const at = switches.length ? job.words.indexOf("run") : job.words.length;
   const start = () => {
+    // A restart can come due in the turn that took a stop, before the exit that stop queued: a run
+    // started then would outlive this supervisor, with nothing left to end it.
+    if (stopping) return;
     // Its own process group, as launchd and systemd start a job's program in a session of its own.
     // A launch that fails, as launchd counts one: a run of its own that exits 78 (INF-7226's macOS reading).
     if (existsSync(join(STATE, "fail-launches"))) child = spawn(process.execPath, ["-e", "process.exit(78)"], { stdio: "inherit", detached: true });
@@ -212,7 +218,7 @@ function supervise(label) {
       appendFileSync(join(STATE, label + ".exits"), String(code) + "\n");
       if (stopping || (code === 0 && !kicked && racedRun(label) !== gen)) { rmSync(pidFile(label), { force: true }); process.exit(0); }
       kicked = false;
-      setTimeout(start, 1000);
+      setTimeout(start, ${RESTART_MS});
     });
   };
   const live = () => child !== null && child.exitCode === null && child.signalCode === null;

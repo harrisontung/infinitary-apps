@@ -75,6 +75,7 @@
   "settleCannotMerge": "Nie można scalić: {problem}",
   "settleCare": "Staranność: {care}",
   "settleCareAuthorRecordRest": "Z zapisu Infinitary od @{handle}; twoja załoga nie ustawiła tej staranności.",
+  "settleChangeClosesOnMerge": "scalenie go zamknie",
   "settleChangeDraft": "wersja robocza · twoje kliknięcie oznaczy ją jako gotową",
   "settleChangeDraftAgain": "jej pull request jest znów wersją roboczą",
   "settleChangeDraftUnanswered": "prośba o oznaczenie jako gotowy pozostała bez odpowiedzi i pull request nadal jest wersją roboczą",

@@ -306,25 +306,41 @@ data class PhoneRunbooksPage(
     @Serializable data class Group(val id: String, val label: String, val empty: String? = null, val books: List<Book>)
 }
 
-/** Settings → Community: one section per kind of shared item, each whole on its own, and the project's pages. */
+/**
+ * Settings → Community: the switch between Find, Added and Mine, the side shown with one section per kind of item, each
+ * whole on its own, and the project's pages under Find.
+ */
 @Serializable
 data class PhoneCommunityPage(
     val summary: String,
-    /** Absent on the sample and with a computer too old to answer. */
-    val shared: Shared? = null,
+    /** Absent on the sample, which has only the links. */
+    val sides: Choices? = null,
+    val find: Find? = null,
     val notice: Notice? = null,
-    val links: Links,
+    val none: String? = null,
+    val sections: List<Section>,
+    val links: Links? = null,
 ) {
-    /** `by` is its author and version; `state` says why the row has no Add, and `error` why its last Add put no card up. */
-    @Serializable data class Item(
-        val id: String, val name: String, val by: String, val description: String,
-        val state: String? = null, val add: Button? = null, val error: String? = null,
+    /** A set of choices under one name, such as the switch, and the one chosen. */
+    @Serializable data class Choices(val name: String, val choices: List<PhoneChoice>, val value: String)
+    /** The search field, and one kind at a time once there is more than fits. */
+    @Serializable data class Find(val label: String, val kinds: Choices? = null)
+    /**
+     * A row's button: `item` is `runbook` or `panel`, `name` what TalkBack reads, naming the item, and `ask` the question
+     * that comes first.
+     */
+    @Serializable data class Press(
+        val kind: String, val id: String, val item: String, val label: String, val name: String,
+        val ask: PhoneRunbooksPage.Ask? = null,
     )
-    /** A button's word and the longer name TalkBack reads. */
-    @Serializable data class Button(val label: String, val name: String)
-    @Serializable data class More(val label: String, val shown: Int)
-    @Serializable data class Section(val id: String, val label: String, val empty: String? = null, val items: List<Item>, val more: More? = null)
-    @Serializable data class Shared(val find: String, val none: String? = null, val sections: List<Section>)
+    /** `state` stands in the place of a button, and `error` says what is wrong or why the last press came to nothing. */
+    @Serializable data class Row(
+        val id: String, val name: String, val lines: List<String>, val state: String? = null, val error: String? = null,
+        val presses: List<Press>,
+    )
+    /** The rows a section leaves out: `alone` shows its kind alone, else that kind's next page follows. */
+    @Serializable data class More(val label: String, val alone: Boolean)
+    @Serializable data class Section(val id: String, val label: String, val empty: String? = null, val rows: List<Row>, val more: More? = null)
     @Serializable data class Notice(val text: String, val retry: String? = null)
     @Serializable data class Link(val id: String, val title: String, val line: String, val url: String, val name: String)
     @Serializable data class Links(val label: String, val open: String, val rows: List<Link>)

@@ -74,8 +74,9 @@ import type { SettingsStore } from "../storage/settingsStore";
 import { prepared } from "../storage/statements";
 import { branchWhereProjectLives } from "./branchWhereProjectLives";
 import { cloneProject } from "./clone";
+import { writeFirstCommit } from "./firstCommit";
 import { FolderArrivals } from "./folderArrivals";
-import { APP_GIT_IDENTITY, git, isGitRepo } from "./git";
+import { git, isGitRepo } from "./git";
 import { HELD, heldFoldersWords, pathKindWithin } from "./heldReads";
 import { RepoAccounts } from "./repoAccounts";
 import { forgetBatch, readBatch, saveBatchText } from "./repoBatches";
@@ -182,6 +183,8 @@ export type RepoRegistryOptions = {
    * (`Runbooks.offers`); absent, the deliveries follow the host alone.
    */
   batchesOffered?: () => boolean;
+  /** How long a new project's first commit waits on the person's signer; a local merge's limit when absent. */
+  signingWaitMs?: number;
 };
 
 export type { RepoSetupResult, RepoSetupSpec } from "@shared/repos";
@@ -610,7 +613,7 @@ export class RepoRegistry {
     const target = join(parent, repoName);
     const folder = await this.arrivals.copy(there, target);
     this.linkFromFleetRoot(parent, repoName);
-    const createdInitialCommit = await this.ensureInitialCommit(target);
+    const firstCommit = await this.ensureInitialCommit(target);
     const repo = await this.insertReading({
       name: repoName,
       path: target,
@@ -623,7 +626,7 @@ export class RepoRegistry {
       repo,
       created: true,
       copiedFrom: { computer: there.source.name, folder },
-      ...(createdInitialCommit ? { createdInitialCommit } : {}),
+      ...firstCommit,
     };
   }
 
@@ -1409,7 +1412,7 @@ export class RepoRegistry {
     if (left) {
       const index = join(this.fleetRoot, left.name);
       if (left.path !== index) linkFolder(left.path, index);
-      const createdInitialCommit = await this.ensureInitialCommit(left.path);
+      const firstCommit = await this.ensureInitialCommit(left.path);
       const repo = await this.insertReading({
         name: left.name,
         path: left.path,
@@ -1423,7 +1426,7 @@ export class RepoRegistry {
         repo,
         created: true,
         leftFolder: left.path,
-        ...(createdInitialCommit ? { createdInitialCommit } : {}),
+        ...firstCommit,
       };
     }
     const repoName = this.uniqueName(name ?? nameFromOrigin(origin), parent);
@@ -1433,7 +1436,7 @@ export class RepoRegistry {
     );
     this.linkFromFleetRoot(parent, repoName);
     // An empty remote's answer here: seed it like init so task worktrees can branch.
-    const createdInitialCommit = cloned.empty && (await this.ensureInitialCommit(target));
+    const firstCommit = cloned.empty ? await this.ensureInitialCommit(target) : {};
     const repo = await this.insertReading({
       name: repoName,
       path: target,
@@ -1443,7 +1446,7 @@ export class RepoRegistry {
       ...place,
       account: into.account,
     });
-    return { repo, created: true, ...(createdInitialCommit ? { createdInitialCommit } : {}) };
+    return { repo, created: true, ...firstCommit };
   }
 
   private async init(nameRaw: string, into: Into): Promise<RepoSetupResult> {
@@ -1461,7 +1464,7 @@ export class RepoRegistry {
     const target = join(parent, name);
     await git(parent, ["init", "-b", "main", name]);
     this.linkFromFleetRoot(parent, name);
-    const createdInitialCommit = await this.ensureInitialCommit(target);
+    const firstCommit = await this.ensureInitialCommit(target);
     const repo = this.insert({
       name,
       path: target,
@@ -1470,7 +1473,7 @@ export class RepoRegistry {
       delivery: "local-only",
       ...place,
     });
-    return { repo, created: true, ...(createdInitialCommit ? { createdInitialCommit } : {}) };
+    return { repo, created: true, ...firstCommit };
   }
 
   private async adopt(
@@ -1496,7 +1499,7 @@ export class RepoRegistry {
 
     const initializedGit = !(await isGitRepo(path));
     if (initializedGit) await git(path, ["init", "-b", "main"]);
-    const createdInitialCommit = await this.ensureInitialCommit(path);
+    const firstCommit = await this.ensureInitialCommit(path);
     const origin = await git(path, ["config", "--get", "remote.origin.url"])
       .then((url) => url || null)
       .catch(() => null);
@@ -1517,7 +1520,7 @@ export class RepoRegistry {
       repo,
       created: true,
       ...(initializedGit ? { initializedGit } : {}),
-      ...(createdInitialCommit ? { createdInitialCommit } : {}),
+      ...firstCommit,
       ...(left ? { leftFolder: left } : {}),
     };
   }
@@ -1636,24 +1639,18 @@ export class RepoRegistry {
     return { ...repo, forgeAccount: account };
   }
 
-  /** Seed history for worktrees without including or consuming the person's staged files. */
-  private async ensureInitialCommit(dir: string): Promise<boolean> {
-    try {
-      await git(dir, ["rev-parse", "--verify", "HEAD"]);
-      return false;
-    } catch {
-      await git(dir, [
-        ...APP_GIT_IDENTITY,
-        "commit",
-        // --allow-empty permits an empty commit but still includes the index.
-        // --only with no paths ignores it, including when HEAD is unborn.
-        "--only",
-        "--allow-empty",
-        "-m",
-        "initialize fleet project",
-      ]);
-      return true;
-    }
+  /** The first commit `writeFirstCommit` wrote, as a setup's answer says it. */
+  private async ensureInitialCommit(
+    dir: string,
+  ): Promise<Pick<RepoSetupResult, "createdInitialCommit" | "firstCommitNotSigned">> {
+    const first = await writeFirstCommit(dir, this.options.signingWaitMs);
+    if (!first.created) return {};
+    return {
+      createdInitialCommit: true,
+      ...(first.notSigned
+        ? { firstCommitNotSigned: { unanswered: first.notSigned.unanswered } }
+        : {}),
+    };
   }
 
   /**

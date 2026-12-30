@@ -173,6 +173,7 @@ export class CardReplies {
         ...(feedback ? { owesNoAnswer: true as const } : {}),
       },
     );
+    this.core.cards.ended.replied(id);
     if (toFirstmate) {
       // The message keeps the line it was typed as (INF-6115 piece 3), and
       // its receipt the captain's own words whenever the text the first mate
@@ -326,6 +327,7 @@ export class CardReplies {
       undefined,
       carried?.attachedFiles,
     );
+    this.core.cards.putOffs.sent(cardId, [], true);
   }
 
   /**

@@ -13,8 +13,14 @@ export type RoundRow = {
   line?: string | null;
   number?: number | null;
 };
+/**
+ * One live task's hold on one item: when it was marked, in milliseconds, or null when the record
+ * shows no marking, and whether that task is the item's waiting task.
+ */
+export type Hold = { number: number; key: string; markedAt: number | null; waiting: boolean };
 export type InFlight = {
   items: number[];
+  holds: Hold[];
   tasks: { key: string; title: string; items: number[] }[];
   news: { number: number; at: string }[];
   waiting: number[];
@@ -31,5 +37,5 @@ export function roundsFrom(rows: RoundRow[]): { quiet: Quiet[]; reviews: Reviews
 export function parseTaskAnswer(text: string, file?: string): TaskAnswer;
 export type TaskRow = { key: string; status: string; title: string; waiting?: string };
 export function waitingRows(answers: Record<string, TaskAnswer | unknown[]>, file: string): { rows: TaskRow[]; read?: { file: string; command: string } };
-export function inFlightFrom(answers: Record<string, TaskAnswer>, options?: { newsSince?: string | null; waitingTasks?: boolean; rounds?: boolean; accepted?: number[] | null }): InFlight;
+export function inFlightFrom(answers: Record<string, TaskAnswer>, options?: { newsSince?: string | null; waitingTasks?: boolean; markings?: boolean; rounds?: boolean; accepted?: number[] | null }): InFlight;
 export function readTaskAnswers(dir: string): Record<string, TaskAnswer>;

@@ -89,6 +89,9 @@ class PhoneCard private constructor(val value: JsonObject, internal val worded: 
      */
     val faceId: String get() = (offerId ?: body).let { offer -> value["theirs"]["story"].text?.let { "$offer:$it" } ?: offer }
     val lifecycleId: String? get() = value["lifecycleId"].text
+    /** The card's version as the home names it to a call's voice (`cardVersionOf`, `src/shared/cardVersion.ts`). */
+    val version: String?
+        get() = if (offerId.isNullOrEmpty() && lifecycleId.isNullOrEmpty()) null else "${offerId.orEmpty()}/${lifecycleId.orEmpty()}"
     val currentUpdateId: String? get() = value["currentUpdateId"].text
     val currentUpdateSeen: Boolean get() = value["currentUpdateSeen"].flag
     val actions: List<JsonElement> get() = value["actions"].list
@@ -125,7 +128,7 @@ class PhoneCard private constructor(val value: JsonObject, internal val worded: 
     val minimized: Boolean get() = value["minimized"].flag
 
     /**
-     * A merge card whose Merge the computer holds behind its change, as the Mac's `mergeHeldOn` (src/shared/cards.ts) and
+     * A merge card whose Merge the computer holds behind its change, as the Mac's `mergeHeldOn` (src/shared/cardStanding.ts) and
      * the iPhone's `mergeHeld`: it asks nothing until its crewmate shows the newer version, so its task never waits on the
      * captain for it.
      */

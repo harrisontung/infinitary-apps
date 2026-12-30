@@ -1306,7 +1306,8 @@ export function firstSentence(text: string): string {
 
 /** A flag's type in a help row: its allowed values, its JSON shape, or its type with limits. */
 function helpType(field: FieldDescriptor): string {
-  if (field.kind === "json") return shapeText(field.schema);
+  // Only the whole shape carries the limits of a field that takes one item or a list.
+  if (field.kind === "json" || field.oneOrMany) return shapeText(field.schema);
   const values = field.values?.join("|");
   if (values) return field.kind === "scalar-array" ? `(${values})[]` : values;
   return typeWords(field.schema);

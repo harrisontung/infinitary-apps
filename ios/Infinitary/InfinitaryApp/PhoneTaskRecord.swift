@@ -21,6 +21,8 @@ struct PhoneTaskRecord: View {
     @State private var crewUnreadable = false
     @State private var live: PhoneCrewLive?
     @State private var tab = "info"
+    /// The record may itself be in a sheet, so its page opens over it from here.
+    @State private var browser: PhoneBrowserOpening?
     /// The Files tab's thumbnails by served name, kept here so a return to the tab draws them without reading again.
     @State private var fileThumbnails: [String: UIImage] = [:]
     @State private var draft = ""
@@ -39,6 +41,8 @@ struct PhoneTaskRecord: View {
     @State private var readProblem: String?
     /// Drop task asks once, in the bar, before it drops.
     @State private var dropping = false
+    /// The start Start now asked about: another computer or shortage, or none, puts the ask away.
+    @State private var askedStart: PhoneTask.RoomStart?
     @State private var sent = 0
     @State private var wordsOpen = false
     @State private var moreOpen = false
@@ -73,6 +77,9 @@ struct PhoneTaskRecord: View {
                     case "files": PhoneTaskFilesView(task: task, session: session, thumbnails: $fileThumbnails) { id in
                         if let card = task.cards?.first(where: { $0.id == id }) { show(card) }
                     }
+                    case "browser": PhoneBrowserTab(task: task, session: session, covered: browser != nil || messageContext.browser != nil) {
+                        browser = PhoneBrowserOpening(task: task.id)
+                    }
                     case "activity": activityContent
                     case "crewmate": crewContent
                     default: TimelineView(.periodic(from: .now, by: 60)) { clock in infoContent(now: clock.date.timeIntervalSince1970 * 1000) }
@@ -95,6 +102,9 @@ struct PhoneTaskRecord: View {
             .phoneOneRowBar()
             // INF-589 item 12: a soft tap once the computer accepts a change from the record.
             .sensoryFeedback(.phone, trigger: sent)
+            .fullScreenCover(item: $browser) { opening in
+                PhoneBrowserScreen(opening: opening, session: session) { browser = nil }
+            }
             .onAppear { messageContext.taskID = initial.id }
             // A call's voice opens a tab of the record in front, as the Mac's record tab keys do.
             .onChange(of: messageContext.voiceTab, initial: true) { _, asked in
@@ -598,6 +608,20 @@ struct PhoneTaskRecord: View {
                     choice(PhoneRecordWords.dropTask, id: "drop-confirm", kind: .danger) { drop(end) }
                 }
             }
+        } else if bar.next == .startAnyway, let start = askedStart, start == task.queueWait?.startNow {
+            VStack(alignment: .leading, spacing: PhoneTheme.space2) {
+                Text(PhoneRecord.startAnywayAsk(start)).font(PhoneFont.callout).foregroundStyle(PhoneTheme.secondary)
+                    .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("start-anyway-question")
+                // Cancel takes the pressed Start now's spot, so a second tap there never starts the task.
+                PhoneChoiceRow {
+                    choice(PhoneRecord.Next.startAnyway.label, id: "start-anyway-confirm", kind: .primary) {
+                        askedStart = nil
+                        change(.start(task: task.id, move: "start-anyway"), .run, args: [task.id, "start-anyway"], from: "start-anyway")
+                    }.layoutValue(key: PhoneChoiceRow.Leading.self, value: true)
+                    Button(PhoneRecordWords.dropCancel) { askedStart = nil }.buttonStyle(PhoneChoiceStyle(.secondary))
+                        .disabled(busy).keyboardShortcut(.cancelAction).accessibilityIdentifier("start-anyway-cancel")
+                }
+            }
         } else {
             if let notice = PhoneRecord.startNotice(task) {
                 Text(notice).font(PhoneFont.callout).foregroundStyle(PhoneTheme.warning)
@@ -632,6 +656,8 @@ struct PhoneTaskRecord: View {
             }.accessibilityHint(PhoneCardWords.doneRest(task.key))
         case .startAgain:
             choice(label, id: "start-again", kind: .primary) { run("start-again") }.disabled(blocked)
+        case .startAnyway:
+            choice(label, id: "start-anyway", kind: .primary) { askedStart = task.queueWait?.startNow }
         case .start, .tryAgain, .continue:
             let move = next.move ?? "start-task"
             choice(label, id: move, kind: .primary) {

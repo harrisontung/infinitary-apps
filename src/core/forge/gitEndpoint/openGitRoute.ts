@@ -112,6 +112,8 @@ export async function openGitRoute(options: {
     taskKey: (taskId) => endpoint.taskKey(taskId),
     fetchKey: () => endpoint.fetchKey(),
     operationKey: (refs, operation) => endpoint.operationKey(refs, operation),
+    cleanupKey: (taskId, branches, lifetimeMs) => endpoint.cleanupKey(taskId, branches, lifetimeMs),
+    takeCreated: (taskId) => endpoint.takeCreated(taskId),
   });
   return {
     endpoint,

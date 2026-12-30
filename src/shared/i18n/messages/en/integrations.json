@@ -15,6 +15,8 @@
   "integrationsAskChangeTitle": "Allow a change on {place}?",
   "integrationsAskDeny": "Not now",
   "integrationsAskFirstLine": "Crew actions is Ask first, so every change or send asks you once.",
+  "integrationsAskLinks": "Links",
+  "integrationsAskLinksLine": "A click on a link in this email opens a Google notice page first. That page leads to the address you see here.",
   "integrationsAskOnce": "Only this time",
   "integrationsAskOnceLine": "This one request",
   "integrationsAskProject": "Project",

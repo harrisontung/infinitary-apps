@@ -727,6 +727,29 @@ describe("the crewmate tool spec", () => {
     expect(content.map((part) => part.type)).toEqual(["text", "image"]);
   });
 
+  // The approved plan for a picture of every shared panel: the share's pictures come from "a made-up-data
+  // mode", and a task on no project may never photograph the captain's own panels.
+  it("draws a copied panel from samples, and photographs a live one only where the task may", async () => {
+    const delegate = crewmateToolDelegate();
+    const { onCapturePanel: _live, ...share } = delegate;
+    const capture = (on: Parameters<typeof createCrewmateTools>[0], params: object) =>
+      runPi(
+        createCrewmateTools(on).find((tool) => tool.name === "capture_panel") as PiTool,
+        params as Record<string, unknown>,
+      );
+    const ask = { folder: "/work/tokyo-clock", samples: "/work/samples.json" };
+    expect((await capture(share, ask)).map((part) => part.type)).toEqual([
+      "text",
+      "image",
+      "image",
+    ]);
+    expect(delegate.calls).toEqual([{ callback: "onPreviewPanel", input: ask }]);
+    await expect(capture(share, { id: "weather" })).rejects.toThrow("captain's own panels");
+    await expect(capture(delegate, { id: "weather", ...ask })).rejects.toThrow("never both");
+    await expect(capture(delegate, { folder: ask.folder })).rejects.toThrow("together");
+    expect(delegate.calls).toHaveLength(1);
+  });
+
   it("serves no browser tool, with a browser or without: the browser is a command in the crewmate's shell", () => {
     const { browser: _browser, ...without } = crewmateToolDelegate();
     for (const delegate of [crewmateToolDelegate(), without]) {

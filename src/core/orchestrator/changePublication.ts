@@ -1507,7 +1507,7 @@ export class ChangePublication {
     // Ahead of the 403 words: a sign-in held at a limit needs no write access to contribute.
     const limited = openLimitWords(place, message, facts);
     if (limited) return limited;
-    // A spent allowance is a wait the host named, not missing write access.
+    // A rate limit refusal is a wait the host named, not missing write access.
     if (
       caught instanceof ForgeError &&
       caught.failure === "permission" &&

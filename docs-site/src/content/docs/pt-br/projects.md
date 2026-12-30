@@ -170,6 +170,8 @@ Na página do projeto em **Ajustes → Projetos**, **Roda dentro de** escolhe on
 Em um contêiner, os comandos alcançam a rede e a cópia e as pastas da própria tarefa, não os outros arquivos do seu computador.
 Instale o app de contêineres por conta própria e deixe-o aberto em cada computador que roda as tarefas do projeto, ou essas tarefas não começam.
 O Antigravity roda os comandos no próprio computador, então não assume tarefas em um projeto assim.
+Em um Mac com Apple Silicon, a lista também oferece uma máquina virtual com Linux ou macOS no **Tart**, que você mesmo instala. A de macOS já vem com o Xcode.
+A primeira máquina virtual de cada computador baixa seu sistema, muitas vezes com dezenas de gigabytes, e o macOS permite no máximo duas máquinas virtuais com macOS ao mesmo tempo em um Mac.
 Uma tarefa já iniciada fica onde está quando você muda isso.
 
 ## Focar em um projeto {#focus-on-one-project}

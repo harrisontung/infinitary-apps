@@ -87,6 +87,7 @@
   "settleCannotMerge": "تعذّر الدمج: {problem}",
   "settleCare": "العناية: {care}",
   "settleCareAuthorRecordRest": "من سجل Infinitary الخاص بـ @{handle}؛ لم يضبط طاقمك هذه العناية.",
+  "settleChangeClosesOnMerge": "الدمج يغلقه",
   "settleChangeDraft": "مسودة · نقرتك تجعلها جاهزة",
   "settleChangeDraftAgain": "عاد طلب السحب الخاص بها مسودة",
   "settleChangeDraftUnanswered": "لم يصل رد على طلب جعلها جاهزة، وما زالت تظهر كمسودة",

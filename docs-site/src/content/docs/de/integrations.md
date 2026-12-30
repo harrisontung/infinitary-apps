@@ -135,6 +135,9 @@ Google fragt dich selbst, bevor dein erster Offizier oder deine Crew liest oder 
 Deshalb beginnen die Lese- und Änderungsaktionen von Google bei **Google fragt**: Infinitary fragt nicht, und die Frage von Google ist die einzige.
 Labels, Entwürfe und Änderungen an deinen eigenen Terminen, Dokumenten und Tabellen laufen dann ohne Rückfrage.
 Eine Nachricht zu senden beginnt weiterhin bei **Fragt dich**, also fragt Infinitary vor jedem Senden.
+Nach deinem Ja speichert Infinitary die Nachricht als Entwurf, liest zurück, was Gmail behalten hat, und sendet diesen Entwurf nur, wenn beim Empfänger die Wörter ankommen, die du genehmigt hast.
+Der Name einer Website geht als Link mit genau diesen Wörtern hinaus, und ein Klick darauf öffnet zuerst eine Hinweisseite von Google, die zu der Adresse führt: Der Gmail-Server für KI-Agenten setzt diese Seite hinter jeden Link, und die Genehmigungskarte sagt es dir.
+Hat Gmail etwas anderes geändert, wird nichts gesendet: Die Aufgabe sagt, welche Wörter sich geändert haben und wo der Entwurf liegt, und du korrigierst ihn in Gmail und sendest ihn von dort.
 Stell eine Aktion auf **Fragt dich**, damit auch Infinitary vorher fragt; **Für diese Aufgabe erlauben** gilt dann für ein Dokument oder eine Tabelle.
 
 Wenn Google fragt, zeigt Infinitary die Frage auf einer Karte, die Gmail, Kalender, Drive, Docs oder Tabellen als Fragenden nennt, mit dem Grund, den dein erster Offizier oder dein Crewmitglied angegeben hat, und mit jeder von Googles Antwortmöglichkeiten als eigener Schaltfläche, in Googles Worten.

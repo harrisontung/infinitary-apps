@@ -41,6 +41,8 @@
   "updateMacNotInstalled": "Aktualizaci se nepodařilo nainstalovat. Zkuste to znovu, nebo si stáhněte obraz disku ze stránky s vydáními.",
   "updateMacNotStaged": "Aktualizace se stáhla, ale nepodařilo se ji připravit k nahrazení této kopie, takže se nic nezměnilo. Zkuste to znovu, nebo si stáhněte obraz disku ze stránky s vydáními.",
   "updateMacTooOld": "Chcete-li aktualizovat přímo v aplikaci, nainstalujte Infinitary na macOS Monterey nebo novější.",
+  "updateNixConfiguration": "Tuto kopii instaluje vaše konfigurace Nix: nahraďte v ní recept a pak ji znovu sestavte.",
+  "updateNixNotInProfile": "Žádný profil Nix tohoto účtu neobsahuje Infinitary, takže se nic nezměnilo.",
   "updateNoRelease": "V tomto kanálu zatím není k dispozici žádné vydání.",
   "updateNoneToInstall": "Není tu žádná aktualizace, kterou by tato aplikace mohla nainstalovat sama.",
   "updateNotFollowed": "Tato aplikace už tuto verzi nesleduje, takže se nic nenainstalovalo.",

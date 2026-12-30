@@ -20,7 +20,7 @@
   "crewmateContainerNoAntigravity": "Antigravity führt seine Befehle auf dem Computer selbst aus, und die Befehle dieser Aufgabe laufen in einem Container. Wähle ein anderes Modell dafür.",
   "crewmateContainerStopped": "{runtime} läuft auf {computer} nicht, und die Befehle dieser Aufgabe laufen darin. Starte es dort und versuche die Aufgabe dann erneut.",
   "crewmateContainerStoppedHere": "{runtime} läuft auf diesem Computer nicht, und die Befehle dieser Aufgabe laufen darin. Starte es und versuche die Aufgabe dann erneut.",
-  "crewmateContainerUnread": "Git im Container dieser Aufgabe kann {names} nicht lesen, deshalb bleibt der Container mit seinem Inhalt bestehen.",
+  "crewmateContainerUnread": "Git im Container oder in der virtuellen Maschine dieser Aufgabe kann {names} nicht lesen, deshalb bleibt beides mit seinem Inhalt bestehen.",
   "crewmateContainerWindows": "{computer} läuft mit Windows, wo Infinitary noch keinen Container öffnen kann, und die Befehle dieser Aufgabe laufen in einem. Verschiebe die Aufgabe auf einen Mac oder einen Linux-Computer.",
   "crewmateContainerWindowsHere": "Dieser Computer läuft mit Windows, wo Infinitary noch keinen Container öffnen kann, und die Befehle dieser Aufgabe laufen in einem. Verschiebe die Aufgabe auf einen Mac oder einen Linux-Computer.",
   "crewmateCut": {
@@ -50,6 +50,9 @@
   "crewmateFirstmate": "Erster Offizier",
   "crewmateFold": "einklappen",
   "crewmateGitTookTooLong": "Git hat zu lange nicht geantwortet, deshalb hat Infinitary es gestoppt.",
+  "crewmateGuestNoAntigravity": "Antigravity führt seine Befehle auf dem Computer selbst aus, und die Befehle dieser Aufgabe laufen in einer virtuellen Maschine. Wähle ein anderes Modell dafür.",
+  "crewmateGuestUnsupported": "{computer} kann für die Befehle dieser Aufgabe keine virtuelle Maschine öffnen: Dafür braucht es einen Mac mit Apple Chip. Verschiebe die Aufgabe auf einen solchen Mac.",
+  "crewmateGuestUnsupportedHere": "Dieser Computer kann für die Befehle dieser Aufgabe keine virtuelle Maschine öffnen: Dafür braucht es einen Mac mit Apple Chip. Verschiebe die Aufgabe auf einen solchen Mac.",
   "crewmateIdle": "Frei",
   "crewmateInterruptHint": "zum Unterbrechen",
   "crewmateModelChoiceKeptCaptain": "du hast {choice} gewählt, damit bleibt sie bei {running}",

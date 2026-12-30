@@ -63,6 +63,7 @@
   "settleCannotMerge": "Cannot merge: {problem}",
   "settleCare": "{care} rigor",
   "settleCareAuthorRecordRest": "From @{handle}'s Infinitary record; your crew did not set this care.",
+  "settleChangeClosesOnMerge": "the merge closes it",
   "settleChangeDraft": "draft · your click marks it ready",
   "settleChangeDraftAgain": "its pull request is a draft again",
   "settleChangeDraftUnanswered": "the ready request got no answer, and it still reads as a draft",

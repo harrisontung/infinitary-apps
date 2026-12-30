@@ -1,6 +1,7 @@
 import type { AfterMergeShown } from "@shared/afterMerge";
+import { mergeEffectOf } from "@shared/cardActionEffects";
 import type { CardPlace } from "@shared/cardPlace";
-import { type Card, type CardThread, mergeEffectOf } from "@shared/cards";
+import type { Card, CardThread } from "@shared/cards";
 import type { FmEvent } from "@shared/events";
 import type { FolderNoticed, FolderRefreshRefusal } from "@shared/folderRefresh";
 import { mergeActionsOf } from "@shared/mergeHeld";
@@ -263,6 +264,16 @@ export type SettleServiceHost = {
    * lane gets one typed repair row (INF-10951 part 2).
    */
   keptStopped?: (taskId: string, wake: import("./wakes").TypedWake) => void;
+  /**
+   * An approval the app gave itself ended before its merge, and the merge is
+   * the captain's again: the card it was taken from gets its buttons back,
+   * saying why (`CrewmateCardMerges.giveBack`).
+   */
+  appApprovalEnded?: (
+    taskId: string,
+    ended: import("../storage/taskRecords").MergeAuthorization,
+    why: string | import("@shared/i18n/said").SaidPart,
+  ) => void;
   removeQueuedApproval?: (taskId: string, removal: QueueApprovalRemoval) => Promise<void>;
   closePullRequest?: (taskId: string) => Promise<PrOutcome>;
   /**

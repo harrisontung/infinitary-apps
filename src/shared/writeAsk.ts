@@ -255,6 +255,12 @@ export type IntegrationAsk = {
   /** The action's input as JSON text, after its schema checked it. */
   input: string;
   /**
+   * What the click brings that the input does not show, by its kind, which
+   * the card says in the captain's language: `google-links`, a click on a
+   * link in the email opens Google's own notice page before its address.
+   */
+  warns?: "google-links";
+  /**
    * How many times its asker changed this waiting call (`withWriteAsk`), as
    * on a write where a project lives: the change keeps the ask's id, so its
    * row's Allow box keeps its name and an untick holds, and a click on a

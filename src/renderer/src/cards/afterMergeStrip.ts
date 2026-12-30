@@ -3,7 +3,8 @@ import {
   type AfterMergeShown,
   afterMergeWaitWords,
 } from "@shared/afterMerge";
-import { type Card, type CardAction, mergeEffectOf } from "@shared/cards";
+import { mergeEffectOf } from "@shared/cardActionEffects";
+import type { Card, CardAction } from "@shared/cards";
 import * as m from "@shared/i18n/messages.generated";
 import type { RequiredAction } from "@shared/requiredActions";
 import { escapeHtml } from "./prototypeSrcdoc";

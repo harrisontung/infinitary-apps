@@ -330,6 +330,7 @@ export function firstmateTaskTools(host: FirstmateTaskToolsHost): TaskToolsDeleg
                     ...combining,
                   ]),
                 ];
+          const foundOn = input.foundOn === undefined ? undefined : resolve(input.foundOn);
           host.asks.attach(record.id, "update_task", undefined, "tie");
           // The answer to a task stuck at its provider (docs/inbox.md): the
           // app's own pick, never a model named here.
@@ -523,12 +524,15 @@ export function firstmateTaskTools(host: FirstmateTaskToolsHost): TaskToolsDeleg
                   added.push(`waits for ${blocker?.key || blockerId}`);
                 }
               }
+              if (foundOn && tasks.graph.linkFound(record.id, foundOn.id, false))
+                added.push(`listed on ${foundOn.key || foundOn.id}'s merge card`);
               const where =
                 runsOn !== undefined
                   ? {
                       runsOn: {
                         ask: runsOn,
                         words: supervisor.placement.runsOnWords(record.id, runsOn),
+                        said: supervisor.placement.runsOnChangeSaid(record.id, runsOn),
                       },
                     }
                   : {};

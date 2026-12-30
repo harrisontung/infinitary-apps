@@ -20,6 +20,14 @@ export const SHORT_STORY_TITLE = "fix(meter): show the true reading";
 export const FULL_STORY_TITLE = "fix(meter): read the true value";
 export const SHORT_STORY_OPEN = "The gauge beside the meter still reads high.";
 
+/** A change that leaves two findings open: one nobody has, and one a task filed earlier holds. */
+export const FOUND_STORY_MARKER = "end the meter change with two findings open";
+export const FOUND_STORY_TITLE = "fix(meter): show the used units";
+export const FOUND_NEW_OPEN = "The needle sticks at zero after a restart.";
+export const FOUND_HELD_OPEN = "The meter's log rotates a day late.";
+export const FOUND_NEW_TASK = "Free the stuck needle";
+export const FOUND_HELD_TASK = "Rotate the meter's log on time";
+
 const WHY = "The meter read high, so its bill was wrong.";
 const CHANGED = "The meter's reading matches what was used.";
 const CHECKED = { check: "Meter test", result: "3 passed, and one failed before the fix." };
@@ -59,13 +67,43 @@ const change = (body: string, title: string) =>
 const mergeCard = (flag: string, story: object) =>
   `infinitary-change-axi merge-card --id merge-change ${flag} "$(cat <<'STORY'\n${JSON.stringify(story)}\nSTORY\n)"`;
 
+/**
+ * The first mate woken by the report whose story leaves the two findings
+ * open: it files the one nobody has and names the task that holds the other,
+ * each time with the change the ask names. An ask naming none is answered
+ * with none.
+ */
+function answerFindings(body: string, asked: string): ScriptedCall[] {
+  const change = asked.match(/found_on ([\w-]+)/)?.[1];
+  const holder = body.match(/Planned ([\w-]+) \\+"Rotate the meter/)?.[1];
+  if (!holder) throw new Error("The first mate never filed the task that holds a finding.");
+  return [
+    {
+      name: "create_task",
+      args: {
+        title: FOUND_NEW_TASK,
+        goal: "The needle moves after a restart.",
+        ...(change ? { found_on: change } : {}),
+      },
+    },
+    ...(change ? [{ name: "update_task" as const, args: { task: holder, found_on: change } }] : []),
+  ];
+}
+
 export const shortStoryCard: Scenario =
   () =>
-  ({ body, isFirstmate, wantsStream }) => {
+  ({ body, isFirstmate, wantsStream, latestUserTail, hasToolResults }) => {
+    if (isFirstmate && wantsStream && latestUserTail.includes(FOUND_NEW_OPEN))
+      return hasToolResults
+        ? { text: "Both findings have a task." }
+        : { calls: answerFindings(body, latestUserTail) };
     if (isFirstmate || !wantsStream) return undefined;
-    const marker = [SHORT_STORY_MARKER, FULL_STORY_MARKER, CAREFUL_SHORT_STORY_MARKER].find(
-      (words) => body.includes(words),
-    );
+    const marker = [
+      SHORT_STORY_MARKER,
+      FULL_STORY_MARKER,
+      FOUND_STORY_MARKER,
+      CAREFUL_SHORT_STORY_MARKER,
+    ].find((words) => body.includes(words));
     if (!marker) return undefined;
     const { results, pending } = mergeShellTurn(body, marker);
     if (pending) return { text: "" };
@@ -98,6 +136,18 @@ export const shortStoryCard: Scenario =
                 ]),
               ),
               unfinished: [SHORT_STORY_OPEN],
+            }),
+          ),
+      ],
+      [FOUND_STORY_MARKER]: [
+        () => change(body, FOUND_STORY_TITLE),
+        () =>
+          mergeShellCall(
+            body,
+            served(body, {
+              ...SHORT,
+              title: FOUND_STORY_TITLE,
+              open: [FOUND_NEW_OPEN, FOUND_HELD_OPEN],
             }),
           ),
       ],

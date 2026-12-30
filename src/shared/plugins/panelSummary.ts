@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { feedLineSchema } from "../feed";
+import { feedLineSchema } from "../feedLine";
 import type { PanelSummaryPart } from "../personal/contracts";
 
 /**

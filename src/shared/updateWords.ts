@@ -214,6 +214,9 @@ export const UPDATE_STEP_WORDS = {
   get command() {
     return m.updateRunCommand();
   },
+  get nixConfiguration() {
+    return m.updateNixConfiguration();
+  },
   downloading: (version: string) => m.updateDownloading({ version }),
   get ready() {
     return m.updateReady();

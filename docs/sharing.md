@@ -17,6 +17,7 @@ Two switches on Settings → General → Sharing are the only switches that send
 | Diagnostics | **On** - the switch is the opt-out | The allowlisted events below, each with the app version and a random install ID, and nothing else | The endpoint Infinitary Labs, Inc. operates, whose ids a release build carries; a source or dev build has none and sends nowhere |
 | Contribution | Off | Redacted records of the first mate's own decisions: the R2 `decided` task events, in the shapes the corpus export packages, run through the same redaction | Nowhere yet. The switch is absent from every build until the terms are published (`DATA_TERMS.published`), and there is no sender - the seam is `contributionSender` on the service |
 
+While Diagnostics is on, adding an item from Community also tells the add counter which item it was ("The add count" below), which is no event and carries no install ID.
 Whatever the switches say, the update check an installed copy already makes carries a yes/no active mark ("The update check's active mark" below), and the section says so in a line under them.
 Two other things reach a service of ours.
 One is a card notification for a paired phone that turned them on, sealed under that phone's key so we cannot read it, through the push relay (`docs/phone-push.md`, and the draft terms' section 2).
@@ -82,8 +83,14 @@ a .deb,
 .rpm or AppImage copy and a Windows copy fetch an update's file from GitHub when our download host crawls,
 breaks off or cannot be reached (`docs/alpha.md`,
 "An update that crawls").
+So does a paired Mac or Windows PC getting its own copy,
+and the first mate's computer getting another system's build for one (`docs/devices.md`,
+"Two places for a paired computer's download").
 GitHub then sees the network address the request comes from, as our download host otherwise does, and the file asked for, which names the version and the kind of computer.
-It happens only inside an update the person started, or one that follows the version of the computer they control, and it covers the test of GitHub's speed, which reads the start of the file.
+It happens only inside an update or an added computer the person started,
+or one that follows the version of the computer they control,
+and it covers the test of GitHub's speed,
+which reads the start of the file.
 The request carries no ID, no active mark and no content; no switch covers it, since it is part of the update.
 
 ### The events
@@ -183,7 +190,46 @@ The request is a plain GET: no account, no sign-in, no identifier, no count and 
 Its headers of the app's own are `User-Agent: infinitary` and, once a list was read, `If-None-Match` with the version GitHub gave that list, so an unchanged list is not sent again.
 That version is of the file, the same for every install that read it.
 GitHub sees the address it comes from; nothing reaches a service of ours, and no switch covers it.
-`src/core/plugins/listingIndex.test.ts` holds the request to that.
+`adds.json` and `details.json` beside the list are asked for in the same way, the same two files for every install (`docs/personal-panels.md`, "How many adds").
+`src/core/plugins/listingIndex.test.ts` and `src/core/plugins/listingFacts.test.ts` hold the requests to that.
+
+Opening Community also asks for the pictures of the panels scrolled to, which `details.json` records,
+each a plain GET with the one `User-Agent` to its author's public repository on GitHub's file host.
+Every install sends the same request for a picture, and a kept one is not asked for again (`docs/personal-panels.md`, "A panel's picture").
+
+### The add count
+
+The person chose Infinitary Labs' own counter over GitHub's download counts, and chose that Diagnostics off means nothing is counted (INF-19745's approved plan, questions 3 and 4).
+
+When an add by its listing finishes, the first mate's computer sends one request to the share service, `POST https://share.getinfinitary.com/v1/adds`, whose whole body is the item's public id:
+
+```json
+{"id":"tokyo-clock"}
+```
+
+- **Nothing else goes with it.**
+  No install ID, version, account, time or other field, and no header of the app's own but `Content-Type` and `User-Agent: infinitary`, the same from every install.
+  It is not a Diagnostics event, so it never joins the viewer's lists or the endpoint those go to.
+- **Once, or not at all.**
+  A send that fails is dropped: it is never kept, retried or written down (`src/core/sharing/addCounter.ts`).
+- **Under the Diagnostics switch.**
+  `SharingService.countsAdds` is the one gate,
+  with the conditions a Diagnostics event has:
+  the switch on,
+  the person told,
+  a build with a destination,
+  and no `disableDiagnostics` policy or `INFINITARY_TELEMETRY` opt-out.
+  An add made while it is shut is never counted later.
+- **Only a packaged build** reaches the counter; a source build or a test has none unless it names a stand-in with `INFINITARY_ADD_COUNTER_URL`.
+- **What the counter keeps** is a number per item and day.
+  The public totals are rounded down to two figures, and an item under ten adds is not listed.
+
+Which adds count is `docs/personal-panels.md`, "How many adds".
+The consent card says an add will be counted before the click that sends it, and a line under the switches in Settings → General → Sharing says when.
+`src/core/plugins/listedCount.test.ts` holds the bytes,
+every mix of the conditions and the dropped failures;
+`tests/e2e/listed-adds.spec.ts` reads the request a real add sends,
+and that none is sent with Diagnostics off.
 
 ### The body, exactly
 

@@ -733,9 +733,9 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
     const row = inbox.enqueue(taskId, "run the release checklist");
     for (let end = 0; end < 2; end += 1) {
       inbox.markDelivered([row]);
-      inbox.resetInFlight([], { unexpected: true });
+      inbox.holds.resetInFlight([], { unexpected: true });
     }
-    expect(inbox.stuck(taskId)).toMatchObject({ crashes: 2 });
+    expect(inbox.holds.stuck(taskId)).toMatchObject({ crashes: 2 });
     const prompts = crewmate.promptCalls.length;
     for (const idle of [10, 20, 50, 80]) await at(minutes(idle));
     const card = cards().find((entry) => entry.id === `card-stall-${taskId}`);
@@ -752,7 +752,7 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
     supervisor.hostOps.runHostOp({ kind: "host", op: "continue-task", arg: taskId });
     await settle();
     expect(crewmate.promptCalls).toHaveLength(prompts);
-    expect(inbox.stuck(taskId)).toMatchObject({ crashes: 2 });
+    expect(inbox.holds.stuck(taskId)).toMatchObject({ crashes: 2 });
     expect(events.filter((event) => event.type === "firstmate_note").at(-1)).toMatchObject({
       text: expect.stringContaining(m.taskMoveCrashHeld()),
     });
@@ -1088,7 +1088,7 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
           // leftover, not a witness (crewFacts.servesTurn.test.ts).
           const ids = inbox.allFor(taskId).map((row) => row.id);
           inbox.markDelivered(ids);
-          inbox.releaseAfterProviderFailure(ids, { notBefore: idleSince + minutes(240) });
+          inbox.holds.releaseAfterProviderFailure(ids, { notBefore: idleSince + minutes(240) });
         },
       },
       {

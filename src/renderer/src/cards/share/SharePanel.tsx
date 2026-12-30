@@ -16,7 +16,7 @@ import * as m from "@shared/i18n/messages.generated";
 import { FRAME_BRIDGE_VERSION, frameMessageSchema } from "@shared/plugins/bridge";
 import { FRAME_SANDBOX, SRCDOC_FRAME_CSP } from "@shared/plugins/containment";
 import { buildFrameDocument } from "@shared/plugins/frameDocument";
-import { SHARED_NAME_MAX } from "@shared/share/sharedCard";
+import { SHARED_NAME_MAX } from "@shared/share/noteLimits";
 import type React from "react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";

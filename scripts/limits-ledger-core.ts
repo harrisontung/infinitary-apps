@@ -11,6 +11,14 @@ export const CORE_LIMITS: Record<string, Record<string, LimitEntry>> = {
       "the helper cuts a caller that sent 512 bytes without ending its line, so a stranger's connection cannot fill its memory; the guard's own line never reaches it",
     ),
   },
+  // The approved plan for what an adviser concluded (docs/delivery-rigor.md,
+  // "Advising on review findings"): the reason is in view, at most 30 words.
+  "src/core/orchestrator/outcomeBlock.ts": {
+    REASON_WORDS_MAX: {
+      rests: "consent",
+      way: "an adviser's longer reason shows its first sentence on the card, and the rest opens under Why, and what it checked",
+    },
+  },
   // A folder read macOS holds for a person's answer on a Mac nobody sits at may
   // never answer (docs/macos-privacy.md, "A folder the first mate asks about").
   "src/core/workspace/heldReads.ts": {
@@ -194,10 +202,10 @@ export const CORE_LIMITS: Record<string, Record<string, LimitEntry>> = {
       "a batch over the collector's default 20 MiB request limit is refused; terminal usage accounting remains available",
     ),
   },
-  // The whole public list is held in memory and kept on disk; it is one static file GitHub serves.
-  "src/core/plugins/listingIndex.ts": {
-    INDEX_BYTES_CAP: physical(
-      "the read stops past 16 MiB, about forty thousand listings, and counts as out of reach; the last reading is kept, and a list that outgrows it moves to an index in parts",
+  // Each public file is held in memory and kept on disk whole; GitHub serves each as one static file.
+  "src/core/plugins/keptPublicFile.ts": {
+    FILE_BYTES_CAP: physical(
+      "the read stops past 16 MiB, about forty thousand listings, and counts as out of reach; the last reading is kept, and a file that outgrows it moves to one in parts",
     ),
   },
   "src/core/tailscale/tailscaleService.ts": {
@@ -420,6 +428,22 @@ export const CORE_LIMITS: Record<string, Record<string, LimitEntry>> = {
       "the oldest call's verdict drops; if the client still asks about that call, the gate decides it again",
     ),
   },
+  // The client saves a longer tool answer as a file on the computer and serves its name instead,
+  // which a crewmate whose commands run inside an environment cannot search there.
+  "src/core/claude/claudeInsideTools.ts": {
+    ANSWER_MAX: outside(
+      "the page ends at a whole line and says which offset the next one starts at",
+    ),
+    PAGE_MAX: outside(
+      "the page ends at a whole line and says which offset the next one starts at; allow_large asks for a page twice as long",
+    ),
+    IMAGE_BYTES_MAX: physical(
+      "the refusal names the picture's size and says to make a smaller copy with a command and read that",
+    ),
+    KEPT_CALLS_MAX: physical(
+      "the oldest call's kept fact drops: a hook after it then reads the app's own answer, and a call not yet run counts as the main conversation's, whose file marks refuse an unread change",
+    ),
+  },
   "src/core/decisions/actionReview.ts": {
     ACTION_REVIEW_LIMITS: physical(
       "each fact is cut to fit one decision question, the transcript from its oldest end; the reviewer reads what is left",
@@ -453,6 +477,10 @@ export const CORE_LIMITS: Record<string, Record<string, LimitEntry>> = {
   "src/core/devices/findHome.ts": {
     ANNOUNCED_HOMES_MAX: physical(
       "each name and address is a process; the rest go unheard this look, and the next try looks again",
+    ),
+    // avahi-browse can wait forever on a home that quit (docs/devices.md, "Finding the home again").
+    RUN_LIMIT_MS: outside(
+      "a search ends in seconds, and one that never ended kept its computer from its home; the program is stopped, what it heard is dialed and the link tries again",
     ),
   },
   "src/core/devices/publishedBuilds.ts": {
@@ -502,6 +530,13 @@ export const CORE_LIMITS: Record<string, Record<string, LimitEntry>> = {
     CALLS_CEILING: record(
       "past nine tenths of the limit the host names, a task's call is refused in words saying when calls return; the start of the project's checks, merges and what the captain clicks still go",
     ),
+    // The captain approved both in INF-18531's plan (docs/forge.md, "Bulk reading waits").
+    BULK_CEILING: record(
+      "past four fifths of the calls other programs on the sign-in can share, 4,000 of GitHub's hour, a task that reads finished runs in bulk is refused in words saying when they can be read again; every other task and call goes on",
+    ),
+    BULK_READS_LIMIT: record(
+      "a task may read any number of finished runs and logs while the count is low; past 100 of them in one of the host's counts, more wait for the next once it runs low, and ones already read, watched runs and all other calls still go",
+    ),
     // The captain approved INF-18500's plan, whose pace aims no higher than the 5,000 an hour `gh` stops at
     // (docs/forge.md, "The pace of the watches").
     ROUND_LIMIT: record(
@@ -522,6 +557,9 @@ export const CORE_LIMITS: Record<string, Record<string, LimitEntry>> = {
   },
   "src/core/forge/jobLogs.ts": {
     KEPT_JOB_LOGS_MAX_BYTES: physical("the log read longest ago is forgotten; its next read downloads it again"),
+  },
+  "src/core/forge/providers/github/finishedRuns.ts": {
+    FINISHED_RUNS_MAX_ITEMS: physical("the run read longest ago is forgotten; its next log takes the ordinary reads"),
   },
   "src/core/forge/providers/bitbucket/client.ts": {
     MAX_DOWNLOAD_REDIRECTS: physical("refused in words: redirected too many times; nothing further"),
@@ -735,6 +773,7 @@ export const CORE_LIMITS: Record<string, Record<string, LimitEntry>> = {
     UNFILED_ANSWERS_MAX: physical("each past it is left out; the message names the read for it"),
   },
   "src/core/orchestrator/workflowEvidence.ts": {
+    MANY_RUNS_MAX_CHARS: physical("the runs past it are left out; the answer names them to read again"),
     SHORT_READ_MAX_CHARS: physical("jobs past it are left out; the answer counts how many"),
   },
   "src/core/pi/settingsLines.ts": {
@@ -941,12 +980,14 @@ export const CORE_LIMITS: Record<string, Record<string, LimitEntry>> = {
     ),
   },
   "src/core/storage/inboxStore.ts": {
-    INBOX_BACKOFF_CEILING_MS: record("retried every 15 minutes, forever, until the provider answers"),
     // The captain's "after the third identical failure" (INF-3714, direction A).
     STUCK_REFUSAL_LIMIT: {
       rests: "consent",
       way: "the lane stops retrying and the first mate is told once: a steer, a fresh conversation or another model goes on",
     },
+  },
+  "src/core/storage/laneHolds.ts": {
+    INBOX_BACKOFF_CEILING_MS: record("retried every 15 minutes, forever, until the provider answers"),
     // INF-9988 part 6: "a lane whose turn was running at two unexpected ends in a row" is held.
     CRASH_HOLD_LIMIT: {
       rests: "consent",

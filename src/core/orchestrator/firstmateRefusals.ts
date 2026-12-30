@@ -82,20 +82,20 @@ export class FirstmateRefusals {
       this.models.note(this.host.refusalAccount(model), model.id);
     // The next turn asks the model or account just chosen, which refused nothing yet.
     if (this.host.choiceWaits()) {
-      this.inbox.endOutage(FIRSTMATE_RECIPIENT);
+      this.inbox.holds.endOutage(FIRSTMATE_RECIPIENT);
       return;
     }
     this.inbox.laneRefusals.set(FIRSTMATE_RECIPIENT, refusal);
     if (refusal.inARow < refusal.stopsAt) return;
-    this.inbox.holdStuck(FIRSTMATE_RECIPIENT);
+    this.inbox.holds.holdStuck(FIRSTMATE_RECIPIENT);
     this.raiseCard(error ?? "", replyRefused);
   }
 
   /** Retry makes the lane due now and keeps a count of refusals, so one stuck at its provider gets one try. */
   retry(): void {
-    if (this.inbox.unstick(FIRSTMATE_RECIPIENT)) return;
+    if (this.inbox.holds.unstick(FIRSTMATE_RECIPIENT)) return;
     if (!this.inbox.laneRefusals.retry(FIRSTMATE_RECIPIENT))
-      this.inbox.endOutage(FIRSTMATE_RECIPIENT);
+      this.inbox.holds.endOutage(FIRSTMATE_RECIPIENT);
   }
 
   /**
@@ -104,8 +104,8 @@ export class FirstmateRefusals {
    * is gone.
    */
   leave(): void {
-    if (!this.inbox.stuck(FIRSTMATE_RECIPIENT)) return;
-    this.inbox.endOutage(FIRSTMATE_RECIPIENT);
+    if (!this.inbox.holds.stuck(FIRSTMATE_RECIPIENT)) return;
+    this.inbox.holds.endOutage(FIRSTMATE_RECIPIENT);
     this.options.supervisor.cards.hostCards.withdrawHostCard(FIRSTMATE_FAILURE_CARD_ID, "moved");
   }
 

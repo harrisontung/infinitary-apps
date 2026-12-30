@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { expect, type Locator, test } from "@playwright/test";
 import type { TaskDetail } from "@shared/tasks";
+import { WebSignIns } from "../../src/core/browser/webSignIns";
 import { DECLINE_LABEL } from "../../src/shared/cardLeave";
 import { HERE } from "../../src/shared/deviceNames";
 import {
@@ -17,7 +18,7 @@ import {
   USE_WITHOUT_ASKING_LABEL,
 } from "../../src/shared/taskBrowser";
 import { MOCK_LEAVE_WAITING } from "./browserScript";
-import { type LaunchedApp, launchApp } from "./launch";
+import { type LaunchedApp, launchApp, shippedChromiumEntry } from "./launch";
 import { resizeWindow } from "./layout";
 import { SPAWN_PROMPT_MARKER } from "./mockProvider";
 import { heroShot } from "./pictures";
@@ -69,7 +70,12 @@ import { runFromSearch } from "./windowKeys";
 let launched: LaunchedApp;
 
 test.beforeAll(async () => {
-  launched = await launchApp({ withMockProvider: true, scenarios: [taskBrowserJourneys] });
+  launched = await launchApp({
+    withMockProvider: true,
+    scenarios: [taskBrowserJourneys],
+    // A site's storage inside another site's page is its own only as Chromium ships.
+    entry: shippedChromiumEntry(),
+  });
 });
 
 test.afterAll(async () => {
@@ -420,9 +426,9 @@ test("a sign-in kept in this computer's profile signs in a later task on the cap
  * cookie: its server sets none. Sign in (a real click only) keeps the
  * session in local storage and reloads, and each signed-in visit counts
  * itself there, so a session the page refreshed is storage that changed.
- * The password never leaves the page.
+ * The password never leaves the page. Its link leads to the shop's page.
  */
-const STORED_CLUB_PAGE = `<!doctype html>
+const storedClubPage = (shopUrl: string): string => `<!doctype html>
 <html>
   <head><title>Club</title><style>body { background: rgb(40, 70, 130); color: white; font: 18px sans-serif; } input, button { font: inherit; margin: 8px; }</style></head>
   <body>
@@ -432,6 +438,7 @@ const STORED_CLUB_PAGE = `<!doctype html>
     <p><label>Email <input id="email" type="email"></label></p>
     <p><label>Password <input id="password" type="password"></label></p>
     <p><button id="sign-in">Sign in</button></p>
+    <p><a id="shop" href="${shopUrl}" style="color: white">Shop</a></p>
     <script>
       const session = JSON.parse(localStorage.getItem("session") || "null");
       if (session) {
@@ -450,9 +457,53 @@ const STORED_CLUB_PAGE = `<!doctype html>
   </body>
 </html>`;
 
+/** The club's part of the shop's page: its member's session is in the club's own storage there. */
+const CLUB_MEMBER_FRAME = `<!doctype html>
+<script>
+  const tell = () =>
+    parent.postMessage(localStorage.getItem("session") ? "Club member" : "Not a club member", "*");
+  addEventListener("message", ({ data }) => {
+    if (data !== "join") return;
+    localStorage.setItem("session", "member");
+    tell();
+  });
+  tell();
+</script>`;
+
+/** Another site, which shows the club's part and keeps its own basket in a private file. */
+// biome-ignore lint/plugin/e2e-frame-door: the site's own frame is this journey's subject, read through the site's page as the site reads it.
+const shopPage = (clubUrl: string): string => `<!doctype html>
+<html>
+  <head><title>Shop</title><style>body { background: rgb(130, 70, 40); color: white; font: 18px sans-serif; } button { font: inherit; margin: 8px; }</style></head>
+  <body>
+    <h1>Shop</h1>
+    <p id="member"></p>
+    <p id="basket"></p>
+    <p><button id="join">Join as a club member</button></p>
+    <p><a id="club" href="${clubUrl}" style="color: white">Club</a></p>
+    <script>
+      const files = navigator.storage.getDirectory();
+      const say = (id, words) => { document.getElementById(id).textContent = words; };
+      const showBasket = async () => {
+        const kept = (await files).getFileHandle("basket");
+        say("basket", await kept.then(() => "Basket kept", () => "Basket empty"));
+      };
+      addEventListener("message", ({ data }) => say("member", data));
+      document.getElementById("join").addEventListener("click", async () => {
+        frames[0].postMessage("join", "*");
+        await (await files).getFileHandle("basket", { create: true });
+        await showBasket();
+      });
+      showBasket();
+    </script>
+    <iframe src="${clubUrl}member" height="20"></iframe>
+  </body>
+</html>`;
+
 test("a site that keeps its sign-in in its own page storage stays signed in for a later task by its rule, and Remove clears that storage", async () => {
   // One journey: the page storage a sign-in left in the kept profile is used
-  // by a second task under Use it without asking, and Remove clears it.
+  // by a second task under Use it without asking, and Remove clears it, with
+  // what the club kept inside another site's page (INF-21959).
   test.setTimeout(240_000);
   const { page, app } = launched;
   await stopTaskBrowsers(page);
@@ -460,13 +511,25 @@ test("a site that keeps its sign-in in its own page storage stays signed in for 
   const shoot = async (target: Locator, name: string): Promise<void> => {
     if (evidence) await target.screenshot({ path: join(evidence, name) });
   };
-  const club = createServer((_request, response) => {
+  const club = createServer((request, response) => {
     response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-    response.end(STORED_CLUB_PAGE);
+    response.end(request.url === "/member" ? CLUB_MEMBER_FRAME : storedClubPage(shopUrl));
   });
   await new Promise<void>((resolve) => club.listen(0, "127.0.0.1", resolve));
   const clubUrl = `http://127.0.0.1:${(club.address() as AddressInfo).port}/`;
   const site = new URL(clubUrl).host;
+  const shop = createServer((_request, response) => {
+    response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+    response.end(shopPage(clubUrl));
+  });
+  await new Promise<void>((resolve) => shop.listen(0, "127.0.0.1", resolve));
+  // Another name than the club's, or the browser would take both servers for one site.
+  const shopUrl = `http://localhost:${(shop.address() as AddressInfo).port}/`;
+  const shopSite = new URL(shopUrl).host;
+  const shopSays = async () => ({
+    member: await pageSays(app, shopUrl, "member").catch(() => null),
+    basket: await pageSays(app, shopUrl, "basket").catch(() => null),
+  });
   const PASSWORD = "stored-club-hunter2-battery-staple";
   const pageStorage = async (): Promise<Record<string, string> | null> => {
     const held = await onPage(app, clubUrl, "JSON.stringify({ ...localStorage })");
@@ -496,6 +559,17 @@ test("a site that keeps its sign-in in its own page storage stays signed in for 
         await expect
           .poll(() => pageSays(app, clubUrl, "state").catch(() => null))
           .toBe("Signed in as sam@example.com");
+        // The club's part of the shop's page keeps a member's session of its own.
+        await clickOnPage(app, page, task.id, clubUrl, "shop");
+        await expect
+          .poll(shopSays)
+          .toEqual({ member: "Not a club member", basket: "Basket empty" });
+        await clickOnPage(app, page, task.id, shopUrl, "join");
+        await expect.poll(shopSays).toEqual({ member: "Club member", basket: "Basket kept" });
+        await clickOnPage(app, page, task.id, shopUrl, "club");
+        await expect
+          .poll(() => pageSays(app, clubUrl, "state").catch(() => null))
+          .toBe("Signed in as sam@example.com");
         const rule = view(page, task.id)
           .locator("[data-browser-sharing]")
           .getByRole("group", { name: signInRuleLegend(site) });
@@ -511,6 +585,7 @@ test("a site that keeps its sign-in in its own page storage stays signed in for 
             savedAt: expect.any(Number),
             id: expect.any(String),
             automatic: true,
+            via: [shopSite],
           },
         ]);
         expect(filesHolding(launched.userDataDir, PASSWORD)).toEqual([]);
@@ -550,11 +625,15 @@ test("a site that keeps its sign-in in its own page storage stays signed in for 
       });
 
     await test.step("Remove in Settings clears the site's storage in the kept profile", async () => {
+      // The captain is signed in to the shop as well, so the club's Remove leaves it.
+      new WebSignIns(join(launched.userDataDir, "web-sign-ins")).record(shopSite, {
+        automatic: false,
+      });
       const section = await openSignedInSites();
       await (await openSite(section, site)).getByRole("button", { name: "Remove" }).click();
       await expect(section.locator(`[data-website-sign-in="${site}"]`)).toHaveCount(0);
       await closeSettings();
-      expect(savedSignInFiles()).toEqual([]);
+      expect(savedSignInFiles()).toEqual([expect.objectContaining({ site: shopSite })]);
       await expect.poll(pageStorage).toEqual({});
       expect((await detailTitled(second))?.browser).not.toHaveProperty("kept");
       await expect.poll(() => pageSays(app, clubUrl, "state")).toBe("Not signed in");
@@ -563,8 +642,56 @@ test("a site that keeps its sign-in in its own page storage stays signed in for 
       });
       await expect.poll(async () => (await detailTitled(second))?.browser?.state).toBe("stopped");
     });
+
+    /** What both pages say once the captain opens them in the kept profile, by a new task's request. */
+    const inKeptProfile = async (title: string) => {
+      const task = await askToSignIn(title);
+      await showCard(page, MOCK_SAVED_CARD_TITLE);
+      await savedCardRegion().getByRole("button", { name: MOCK_SAVED_ACTION }).click();
+      await expect(view(page, task.id)).toHaveAttribute("data-browser-state", "captain");
+      await expect
+        .poll(async () => (await detailTitled(title))?.browser)
+        .toMatchObject({ kept: true });
+      await expect.poll(async () => (await canvasReading(page)).frames).toBeGreaterThan(0);
+      const clubSays = () => pageSays(app, clubUrl, "state").catch(() => null);
+      await expect.poll(clubSays).not.toBeNull();
+      const state = await clubSays();
+      await clickOnPage(app, page, task.id, clubUrl, "shop");
+      await expect
+        .poll(shopSays)
+        .toEqual({ member: expect.stringMatching(/./), basket: expect.stringMatching(/./) });
+      const says = { club: state, ...(await shopSays()) };
+      // Only Return control takes the request off the stack, where the next task's has the same title.
+      await runFromSearch(app, page, "browser.control");
+      await expect
+        .poll(async () => (await detailTitled(title))?.outcome ?? "", { timeout: 60_000 })
+        .toContain(MOCK_SAVED_REPORT_PREFIX);
+      expect(await page.evaluate((id) => window.infinitary.browser.stop(id), task.id)).toEqual({
+        ok: true,
+      });
+      await expect.poll(async () => (await detailTitled(title))?.browser?.state).toBe("stopped");
+      return says;
+    };
+
+    await test.step("the kept profile holds nothing of the club's, on its own page or inside the shop's, and all of the shop's", async () => {
+      expect(await inKeptProfile(titled("stored task 3"))).toEqual({
+        club: "Not signed in",
+        member: "Not a club member",
+        basket: "Basket kept",
+      });
+    });
+
+    await test.step("Remove all takes the shop's private file too", async () => {
+      expect(await page.evaluate(() => window.infinitary.browser.removeAllSignIns())).toEqual({
+        ok: true,
+      });
+      expect(await inKeptProfile(titled("stored task 4"))).toMatchObject({
+        basket: "Basket empty",
+      });
+    });
   } finally {
     await closeSite(club);
+    await closeSite(shop);
   }
 });
 

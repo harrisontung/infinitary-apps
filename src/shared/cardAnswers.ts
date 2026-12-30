@@ -121,13 +121,26 @@ export type CardAnswer = z.infer<typeof cardAnswerSchema>;
 export const cardAnswersSchema = z.array(cardAnswerSchema).max(CARD_MAX_ANSWERS);
 
 /**
- * The answers to the body's questions, without what the draft keeps of where
- * the captain is in it (`OPENED_TEXT_ANSWER`, `LAST_QUESTION_ANSWER`).
+ * Whether an entry answers one of the body's questions, rather than keeping
+ * where the captain is in it (`OPENED_TEXT_ANSWER`, `LAST_QUESTION_ANSWER`).
  */
+export const answersQuestion = ({ name }: Pick<CardAnswer, "name">): boolean =>
+  name !== LAST_QUESTION_ANSWER && !name.startsWith(OPENED_TEXT_ANSWER);
+
+/** The answers to the body's questions alone. */
 export function questionAnswers(answers: readonly CardAnswer[]): CardAnswer[] {
-  return answers.filter(
-    (answer) => answer.name !== LAST_QUESTION_ANSWER && !answer.name.startsWith(OPENED_TEXT_ANSWER),
-  );
+  return answers.filter(answersQuestion);
+}
+
+/** The answers with each changed one in its place, by name, and any new one after them. */
+export function answersWith(
+  answers: readonly CardAnswer[],
+  changed: readonly CardAnswer[],
+): CardAnswer[] {
+  const byName = new Map(changed.map((answer) => [answer.name, answer]));
+  const kept = answers.map((answer) => byName.get(answer.name) ?? answer);
+  const known = new Set(kept.map((answer) => answer.name));
+  return [...kept, ...changed.filter((answer) => !known.has(answer.name))];
 }
 
 /**

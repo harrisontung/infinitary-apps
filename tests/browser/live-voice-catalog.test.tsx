@@ -267,6 +267,41 @@ test.each([
     .toEqual(["Replace the Gemini key", "Remove the Gemini key"]);
 });
 
+// Secrets' Manage on a refused Live voice key opens this row, so its menu removes the key as it does a working one.
+test("Google's row for a key Google refused keeps its Replace step and offers Replace and Remove in its menu", async () => {
+  bridge.answer("inf:settings:live-voice", {
+    ...GROK_ONLY,
+    geminiKey: "rejected",
+    sources: GROK_ONLY.sources?.map((entry) =>
+      entry.source === "gemini"
+        ? { source: "gemini", state: "locked", reason: "key-rejected", voices: [] }
+        : entry,
+    ),
+  } satisfies LiveVoiceView);
+  bridge.answer("inf:live-voice:key:remove", GROK_ONLY);
+  root.unmount();
+  root = createRoot(mount);
+  flushSync(() => root.render(<LiveVoiceGroup />));
+  const replace = await unlock("gemini");
+  expect(replace.textContent).toBe(m.settingsLiveVoiceReplaceKey());
+  const google = replace.closest<HTMLElement>("[data-live-voice-source]");
+  expect(google?.textContent).toContain(m.settingsLiveVoiceKeyRejected());
+  // The step sits beside the row's words, not stretched across the row under its header.
+  const row = google?.getBoundingClientRect().width ?? 0;
+  expect(replace.getBoundingClientRect().width).toBeLessThan(row / 2);
+  google?.querySelector<HTMLButtonElement>('[aria-haspopup="menu"]')?.click();
+  await expect
+    .poll(() => [...document.querySelectorAll("[data-menu-item]")].map((item) => item.textContent))
+    .toEqual([m.settingsLiveVoiceReplaceKey(), m.settingsLiveVoiceRemoveKey()]);
+  (await shown('[data-menu-item="remove-key"]')).click();
+  await expect
+    .poll(async () => (await unlock("gemini")).textContent)
+    .toBe(m.settingsLiveVoiceAddKey());
+  expect(
+    document.querySelector('[data-live-voice-source="gemini"] [aria-haspopup="menu"]'),
+  ).toBeNull();
+});
+
 // Review of INF-16364: a saved pick no row carries is still named, as it was before the list.
 test("a pick its ready provider no longer lists is named as unavailable", async () => {
   const kept = {

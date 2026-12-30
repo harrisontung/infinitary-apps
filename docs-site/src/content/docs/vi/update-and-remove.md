@@ -66,6 +66,9 @@ Homebrew sẽ thoát Infinitary trong lúc thay thế ứng dụng, nên hãy m�
   Ứng dụng cần có quyền thay đổi thư mục chứa AppImage.
 - **Arch, Omarchy và NixOS** cập nhật qua trình quản lý gói của riêng chúng.
   Thông báo hiển thị lệnh, kèm **Sao chép lệnh**; hãy chạy lệnh đó trong một cửa sổ dòng lệnh.
+  Trên NixOS, thông báo chỉ hiện lệnh cho bản cài trong hồ sơ Nix của riêng bạn.
+  Với bản do cấu hình Nix của bạn cài, thông báo bảo bạn thay công thức trong đó rồi dựng lại; sau đó mở lại Infinitary.
+  Các bước cho NixOS nằm ở [Cập nhật](/vi/a-computer-with-no-screen/#update-it).
 
 Nếu không thể cài đặt xong, không có gì thay đổi và công việc của thủy thủ đoàn vẫn tiếp tục.
 Khi đó thông báo sẽ hiển thị một lệnh để cài đặt thủ công cùng phiên bản đó.

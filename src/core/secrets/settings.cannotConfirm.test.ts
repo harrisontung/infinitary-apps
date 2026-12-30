@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { Card } from "@shared/cards";
 import {
   SECRET_DEVICE_WORDS,
+  SECRETS_RECOVERY_WORDS,
   SECRETS_WORDS,
   type SecretsDesktop,
   type SecretsInstall,
@@ -12,6 +13,7 @@ import { placedSecretUseAnswerSchema } from "@shared/workSecrets";
 import { describe, expect, it } from "vitest";
 import { disposableCustody } from "../../../tests/helpers/disposableCustody";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { INPUT, fixture as settingsHome } from "../../../tests/helpers/settingsHome";
 import { asAView } from "../askedFromAView";
 import { CONTRACT_CHANGES, listsChange } from "../connection/contractChanges";
 import { SecretUsesThere } from "../helper/secretUses";
@@ -598,5 +600,44 @@ describe("Secrets on a computer that cannot confirm the person, with an approvin
         secrets: [{ name: "Webhook secret" }],
       }),
     ).toEqual({ ask: "webhook", state: "waiting" });
+  });
+});
+
+describe("recovery on a computer whose storage works but cannot confirm the person", () => {
+  it("Save and Restore open no chooser and ask nothing", async () => {
+    // INF-10120: a Linux AppImage or SSH-started home opened the save chooser and
+    // answered "Confirmation was not accepted" after the person picked two files.
+    const f = settingsHome();
+    await f.settings.put(INPUT);
+    const chosen = { save: 0, restore: 0 };
+    const settings = f.make(true, {
+      chooseSave: async () => {
+        chosen.save += 1;
+        return undefined;
+      },
+      chooseRestore: async () => {
+        chosen.restore += 1;
+        return undefined;
+      },
+    });
+    f.canConfirm(false);
+    const working = await settings.view();
+    expect(working.availability).toBe("available");
+    expect(working.allows).toBe("nowhere");
+    const asked = f.confirms();
+
+    const backup = await settings.action({ kind: "backup-recovery" });
+    expect(backup.message).toBe(SECRETS_RECOVERY_WORDS.save.refused);
+    const restore = await settings.action({ kind: "restore-recovery" });
+    expect(restore.message).toBe(SECRETS_RECOVERY_WORDS.cannotConfirmRefused);
+    expect(restore.entries.map((entry) => entry.label)).toEqual([INPUT.label]);
+    expect(chosen).toEqual({ save: 0, restore: 0 });
+    expect(f.confirms()).toBe(asked);
+
+    // Once this computer can confirm again, Save opens its chooser as before.
+    f.canConfirm(true);
+    const cancelled = await settings.action({ kind: "backup-recovery" });
+    expect(cancelled.message).toBe(SECRETS_RECOVERY_WORDS.cancelled);
+    expect(chosen).toEqual({ save: 1, restore: 0 });
   });
 });

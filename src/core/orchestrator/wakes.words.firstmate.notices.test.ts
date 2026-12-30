@@ -1196,6 +1196,50 @@ const CASES: WordsCases<FirstmateNoticeWakeKind> = {
         "[fm-op] These standing directions were saved before Infinitary recorded where it heard the captain's own words for each: d:release-review, d:quiet-hours. Until the captain is heard, each stays an instruction, and no check approval or visible validation effect rests on it. Raise one card now listing each with its exact wording and project as a checkbox whose value is its d: id, none ticked, asking which are the captain's own. When they answer, revise each ticked direction with its exact current text and expectedRevision, citing from that card's id; leave the rest as they are. This is asked once: if they decline or put the card away, do not ask again.",
     },
   ],
+  "closed-copy-stays": [
+    {
+      name: "a copy at the home whose work could not be saved (a close answers before its copy goes)",
+      wake: {
+        facts: {
+          kind: "closed-copy-stays",
+          task: { ...TASK, key: "INF-2625" },
+          why: "unsaved",
+          reason: "fatal: unable to write new index file",
+          folder: "/data/worktrees/479823ee",
+        },
+      },
+      words:
+        '[fm-op] INF-2625 "Restructure the wakes file" is closed, and its working copy stays, at /data/worktrees/479823ee: its work could not be saved first, so nothing was deleted, and the app tries again at its next start. infinitary-task-axi settle discard on INF-2625 removes the copy with that work in it, so ask the captain on one card before you do that. The reason given: fatal: unable to write new index file',
+    },
+    {
+      name: "a copy on another computer whose work could not be saved",
+      wake: {
+        facts: {
+          kind: "closed-copy-stays",
+          task: { ...TASK, key: "INF-2625" },
+          why: "unsaved",
+          reason: "fatal: unable to write new index file",
+          computer: "Mac mini",
+        },
+      },
+      words:
+        '[fm-op] INF-2625 "Restructure the wakes file" is closed, and its working copy stays on Mac mini: its work could not be saved first, so nothing was deleted, and the app tries again the next time Mac mini is back. infinitary-task-axi settle discard on INF-2625 removes the copy with that work in it, so ask the captain on one card before you do that. The reason given: fatal: unable to write new index file',
+    },
+    {
+      name: "a copy whose work is safe and whose removal failed",
+      wake: {
+        facts: {
+          kind: "closed-copy-stays",
+          task: { ...TASK, key: "INF-2625" },
+          why: "not-removed",
+          reason: "EBUSY: resource busy or locked",
+          folder: "/data/worktrees/479823ee",
+        },
+      },
+      words:
+        '[fm-op] INF-2625 "Restructure the wakes file" is closed, and its working copy stays, at /data/worktrees/479823ee: nothing it held is lost, but the copy itself could not be removed. The app tries again at its next start; infinitary-task-axi settle discard on INF-2625 tries sooner. The reason given: EBUSY: resource busy or locked',
+    },
+  ],
   "direction-until-unmet": [
     {
       name: "a direction kept until a task is done, whose task closed without finishing (the Dec 9 session audit's finding 1)",

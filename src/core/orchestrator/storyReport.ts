@@ -68,6 +68,7 @@ export async function reportFromStory(
   if (before && before.revision >= story.revision) return { said: isReport, reported: true };
   const open = story.unfinished.filter((line) => !before?.open.includes(line));
   const { text, summary } = storyReport(story);
+  const key = tasks.get(taskId)?.key || taskId;
   try {
     await record(
       text,
@@ -75,7 +76,7 @@ export async function reportFromStory(
       open.length
         ? {
             // i18n-exempt: read by the first mate
-            needsFirstmate: `File what this change leaves open, or name the task that has it: ${open.join("; ")}`,
+            needsFirstmate: `File what this change leaves open with found_on ${key}, or pass found_on ${key} on the task that already has it; a remark with nothing to do files nothing: ${open.join("; ")}`,
           }
         : undefined,
     );

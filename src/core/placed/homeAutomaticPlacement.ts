@@ -1,6 +1,7 @@
 import type { ComputerDirected } from "@shared/placement";
 import type { ComputerSignIns } from "@shared/signIns";
 import type { HomeDevices } from "../devices/homeDevices";
+import type { TaskEnvironments } from "../environments/taskEnvironments";
 import type { HomeForges } from "../forge/homeForges";
 import type { ForgeSignIns } from "../forge/signIns";
 import type { startHomeKnowledge } from "../knowledge/homeKnowledge";
@@ -32,6 +33,7 @@ export function startHomeAutomaticPlacement({
   homeName,
   decisions,
   knowledge,
+  environments,
 }: {
   homeDevices: Pick<
     HomeDevices,
@@ -56,6 +58,7 @@ export function startHomeAutomaticPlacement({
   homeName: () => string;
   decisions: Parameters<typeof computerChooser>[0];
   knowledge: Pick<ReturnType<typeof startHomeKnowledge>, "directions">;
+  environments: Pick<TaskEnvironments, "fact">;
 }): { placement: AutomaticPlacement; directed: () => ComputerDirected[] } {
   const chooser = computerChooser(decisions, knowledge.directions);
   const placement = new AutomaticPlacement({
@@ -78,6 +81,7 @@ export function startHomeAutomaticPlacement({
     forgeSignIns: () => forgeSignIns.view().signIns,
     knownForgeHosts: () => forgeSignIns.knownHosts(),
     projectReading,
+    runtimeFact: (runtime) => environments.fact(runtime),
     homeName,
     hoursOf: (computerId) => homeDevices.pairing.hours.of(computerId),
     chooser,

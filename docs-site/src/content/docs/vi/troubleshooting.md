@@ -70,6 +70,10 @@ Những chữ khác trên một tác vụ cho biết điều gì đang giữ nó
 - “Đang chờ vì một tác vụ khác đang làm việc”: máy Mac đó còn ít bộ nhớ và mỗi lần chỉ bắt đầu một tác vụ, nên tác vụ này sẽ tự bắt đầu khi tác vụ đang làm việc ở đó tạm dừng hoặc hoàn tất.
 - “Đang chờ” kèm một điều gì đó bên ngoài ứng dụng, chẳng hạn bản phát hành của một dự án khác: một phần của kế hoạch đã duyệt sẽ bắt đầu khi điều đó đến.
 
+Một tác vụ trong hàng đợi chỉ chờ vì không máy tính nào còn đủ bộ nhớ hoặc bộ xử lý trống sẽ có **Bắt đầu ngay** trong menu và trong hồ sơ tác vụ.
+Ứng dụng hỏi một lần, nêu tên máy tính và thứ máy đang thiếu, rồi vẫn bắt đầu tác vụ ở đó.
+Bạn cũng có thể bảo thuyền phó của mình cứ bắt đầu tác vụ đó.
+
 ## Các kiểm tra thất bại trên một pull request {#the-checks-failed-on-a-pull-request}
 
 Khi các kiểm tra thất bại, thủy thủ đã tạo pull request sẽ sửa chúng và mang đến một phiên bản mới.

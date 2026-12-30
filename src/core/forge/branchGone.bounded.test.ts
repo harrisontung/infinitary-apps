@@ -161,7 +161,7 @@ describe("what ends the check watch of a pushed branch with no pull request", ()
           { status, body: { message: "The host's own words" } },
           status === 401 ? "sign-in" : "stands",
         );
-      // GitHub's limits: a spent hourly allowance, its secondary limit, and a wait it names.
+      // GitHub's limits: its primary and secondary rate limits, and a wait it names.
       for (const status of [403, 429])
         for (const headers of [
           { "x-ratelimit-remaining": "0", "x-ratelimit-reset": "4102444800" },

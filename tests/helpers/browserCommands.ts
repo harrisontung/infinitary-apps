@@ -5,16 +5,18 @@ import type { WriteAsk } from "@shared/writeAsk";
 import type { BrowserCommand, TestProject } from "vitest/node";
 import type { readerApprovalCard as ReaderApprovalCard } from "../../src/core/orchestrator/forgeApprovalCard";
 import type * as SecretApprovalCard from "../../src/core/secrets/approvalCard";
+import type * as SecretBringCard from "../../src/core/secrets/bringCard";
 import type { HomePolicy, HomeRead, HomeSeed, holdLine, readHome } from "./browserFreshHome";
 import type {
   LoadReading,
   ReducedMotion,
   ReducedTransparency,
+  SecretCommandCards,
   SecretUseCard,
   WordGesture,
 } from "./browserProvided";
 import { GRADES_BUDGETS } from "./budgets";
-import { firstmateIdleReadings, layoutReadings } from "./journeyHelperPages";
+import { firstmateIdleReadings, layoutReadings, pressOnNewPicture } from "./journeyHelperPages";
 import { processorShare } from "./loadClock";
 import { pageGuardCopies } from "./pageGuardCopies";
 import { pageGuardHolds } from "./pageGuardHolds";
@@ -619,6 +621,64 @@ const secretUseCardBody: BrowserCommand<
   return offers ? `${body}<style>${secretAllowLinesHidden(offers)}</style>` : body;
 };
 
+/**
+ * The bodies of the Secrets cards that show a command, for a run of `argv`:
+ * its card alone, the card it shares with a short run, and the card for
+ * bringing secrets in; built by the core's own builders in this process for
+ * the same reason, with every fact the core checks.
+ */
+const secretCommandCards: BrowserCommand<[argv: string[]], Promise<SecretCommandCards>> = async (
+  { project },
+  argv,
+) => {
+  const core = join(project.config.root, "src/core/secrets");
+  const { checkedFacts, secretApprovalBody, secretRowsBody } = await project.import<
+    typeof SecretApprovalCard
+  >(join(core, "approvalCard.ts"));
+  const { bringCardBody } = await project.import<typeof SecretBringCard>(
+    join(core, "bringCard.ts"),
+  );
+  const program = { path: "/bin/sh", sha256: "f".repeat(64), copied: false };
+  const cwd = "/workspace/reports";
+  const secret = { ref: "usage-export", label: "Usage export key", version: 1, environment: "" };
+  const row = (request: string, task: string, reason: string, argv: string[]) => {
+    const env = { KEY: secret.ref };
+    const facts = { executable: program, argv, inputs: [], cwd, env };
+    return {
+      use: {
+        request,
+        state: "waiting" as const,
+        reason,
+        recipient: program.path,
+        secrets: [secret],
+        facts: checkedFacts({ ...facts, delivery: "environment" }, [secret]),
+        shortReadEligible: false,
+        expires: null,
+      },
+      ask: { task, run: { kind: "program" as const, program: program.path, argv, cwd, env } },
+      joined: false,
+    };
+  };
+  const asked = row("report", "Build the weekly report", "Collect this week's usage", argv);
+  const short = row("upload", "Upload the build", "Upload tonight's build", ["sh", "upload.sh"]);
+  const buttons = { task: true, always: true };
+  return {
+    one: secretApprovalBody(asked.use, asked.ask, [secret], undefined, true),
+    rows: secretRowsBody([asked, short], [secret], undefined, "here", [], buttons, false),
+    bring: bringCardBody({
+      key: "report-keys",
+      task: "report",
+      id: "keys",
+      reason: "Bring the report's keys",
+      tool: "a script",
+      at: 0,
+      reads: "lines",
+      source: { kind: "run", program, argv, folder: cwd },
+      rows: null,
+    }),
+  };
+};
+
 export const browserCommands = {
   emulateReducedMotion,
   emulateReducedTransparency,
@@ -640,6 +700,7 @@ export const browserCommands = {
   seededHome,
   layoutReadings,
   firstmateIdleReadings,
+  pressOnNewPicture,
   pageGuardCopies,
   pageGuardHolds,
   pageGuardCaptures,
@@ -651,4 +712,5 @@ export const browserCommands = {
   holdBootLine,
   readerApprovalCardBody,
   secretUseCardBody,
+  secretCommandCards,
 };

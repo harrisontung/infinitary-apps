@@ -20,7 +20,7 @@
   "crewmateContainerNoAntigravity": "Antigravity runs its commands on the computer itself, and this task’s commands run in a container. Choose another model for it.",
   "crewmateContainerStopped": "{runtime} is not running on {computer}, and this task’s commands run in it. Start it there, then try the task again.",
   "crewmateContainerStoppedHere": "{runtime} is not running on this computer, and this task’s commands run in it. Start it, then try the task again.",
-  "crewmateContainerUnread": "Git inside this task’s container cannot read {names}, so the container stays with what is in it.",
+  "crewmateContainerUnread": "Git inside this task’s container or virtual machine cannot read {names}, so it stays with what is in it.",
   "crewmateContainerWindows": "{computer} runs Windows, where Infinitary cannot open a container yet, and this task’s commands run in one. Move the task to a Mac or a Linux computer.",
   "crewmateContainerWindowsHere": "This computer runs Windows, where Infinitary cannot open a container yet, and this task’s commands run in one. Move the task to a Mac or a Linux computer.",
   "crewmateCut": {
@@ -50,6 +50,9 @@
   "crewmateFirstmate": "First mate",
   "crewmateFold": "fold",
   "crewmateGitTookTooLong": "Git took too long to answer, so Infinitary stopped it.",
+  "crewmateGuestNoAntigravity": "Antigravity runs its commands on the computer itself, and this task’s commands run in a virtual machine. Choose another model for it.",
+  "crewmateGuestUnsupported": "{computer} cannot open a virtual machine for this task’s commands: that takes a Mac with Apple silicon. Move the task to one.",
+  "crewmateGuestUnsupportedHere": "This computer cannot open a virtual machine for this task’s commands: that takes a Mac with Apple silicon. Move the task to one.",
   "crewmateIdle": "Idle",
   "crewmateInterruptHint": "to interrupt",
   "crewmateModelChoiceKeptCaptain": "you chose {choice}, which keeps it on {running}",

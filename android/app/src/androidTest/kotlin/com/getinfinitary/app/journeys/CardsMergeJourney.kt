@@ -127,9 +127,9 @@ class CardsMergeJourney : Journey() {
     /**
      * INF-16705's approved plan, part 1, Review carefully "should display a confirmation", which opens with its buttons
      * in view wherever the captain stopped reading. Data: the home's `their-long-card`, longer than a phone's room.
-     * Reading it steps the top bar and the bottom row aside (docs/android/reading-nearly-full-screen.md); stopped just
-     * short of its end, with the row part way back in and the card's edge risen with it, the question's buttons must
-     * stand whole above the row.
+     * Reading it steps the top bar and the bottom row aside (docs/android/reading-nearly-full-screen.md); let go just
+     * short of its end, where the row is part way back in, the card goes on to its end and both come back, and the
+     * question's buttons must stand whole above the row.
      */
     private fun questionShortOfTheEnd(tall: Int) {
         val title = home("their-long-card").getString("title")
@@ -143,13 +143,16 @@ class CardsMergeJourney : Journey() {
             device.swipe(arrayOf(Point(area.centerX(), from), Point(area.centerX(), from - by), Point(area.centerX(), from - by)), 60)
             CardNodes.awaitSettled()
         }
+        // Read to the card's last button: a small screen puts Review carefully on a row of its own above it, a row further
+        // from the end.
+        val last = By.res("card-action-merge")
         for (step in 0 until 40) {
-            if (placeOf(careful)?.let { it.height() >= tall } == true) break
+            if (placeOf(last)?.let { it.height() >= tall } == true) break
             read(dp(60))
         }
-        // The row rides in over about 100 dp of the card's last scroll, so this stops it part way.
+        // The row rides in over about 100 dp of the card's last scroll, so this lets go with it part way in.
         read(dp(48))
-        requireAbsent(By.res("settings-button"), "The top bar is still aside just short of the card's end")
+        requireVisible(By.res("settings-button"), "the top bar, back once the card let go near its end has gone on to it")
         picture("their-pull-request-short-of-the-end")
         tap(careful)
         val clear = CardNodes.waitUntil(WAIT_MS) {

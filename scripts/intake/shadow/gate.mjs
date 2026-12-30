@@ -13,7 +13,8 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { ACCEPTED, HANDOFF_LABELS, isRegistryItem, NEEDS_MAINTAINER, NEEDS_REPRODUCE, PR_WELCOME, RELEASED, WAITING } from "../../intake-labels.mjs";
 import { DISPOSITIONS } from "../../triage-mark.mjs";
-import { checkDraft, fillAuthor, readMethodTemplates } from "../draft-check.mjs";
+import { discordAuthor, relayedFor } from "../discord-mark.mjs";
+import { checkDraft, fillAuthor, forDiscord, readMethodTemplates } from "../draft-check.mjs";
 import { isBotCrewReply } from "../outside.mjs";
 import { gitHubReader } from "./github.mjs";
 import { ideaOf } from "./idea.mjs";
@@ -164,6 +165,7 @@ export function decide({ draft, digest, judged, verdict, meta, releases, strateg
   if (draft.release && !release) reasons.push(`release ${draft.release} is not a published release`);
   const facts = {
     author: meta?.author ?? draft.author,
+    fromDiscord: Boolean(meta?.fromDiscord),
     prerelease: release ? Boolean(release.prerelease) : undefined,
     labels: meta?.labels ?? [],
     strategyFile,
@@ -251,15 +253,17 @@ const saidOf = (draft, judged, verdict) => ({
 
 /**
  * The draft with the page's `@author` placeholder filled in its reply and each idea choice's reply,
- * from GitHub's own author fact, never the drafter's or the reader's word.
+ * from GitHub's own author fact, never the drafter's or the reader's word; for a person on Discord,
+ * who has no account to mention, the reply is worded as `forDiscord` says.
  */
-function withAuthor(draft, author) {
-  if (!draft || !author) return draft;
+function withAuthor(draft, meta) {
+  if (!draft || !meta?.author) return draft;
+  const fill = (reply) => (meta.fromDiscord ? forDiscord(typeof reply === "string" ? reply.replaceAll(`@${meta.author}`, "@author") : reply) : fillAuthor(reply, meta.author));
   const replies = draft.idea?.replies;
   const idea = replies && typeof replies === "object"
-    ? { idea: { ...draft.idea, replies: Object.fromEntries(Object.entries(replies).map(([name, reply]) => [name, fillAuthor(reply, author)])) } }
+    ? { idea: { ...draft.idea, replies: Object.fromEntries(Object.entries(replies).map(([name, reply]) => [name, fill(reply)])) } }
     : {};
-  return { ...draft, body: fillAuthor(draft.body, author), ...idea };
+  return { ...draft, body: fill(draft.body), ...idea };
 }
 
 /** Every item's decision for one batch. */
@@ -280,7 +284,7 @@ export function gateBatch({ batch, digest, drafts, answers, verdicts, metas, rel
     decisions.push({ ...decision, action });
   };
   for (const number of batch) {
-    const draft = withAuthor(draftsBy.get(number), metas[number]?.author);
+    const draft = withAuthor(draftsBy.get(number), metas[number]);
     const newest = metas[number] ? newestOutsideAct(metas[number]) : null;
     const digest = digests.get(number);
     // A decision is about the act the reader saw, so a comment written while the agents ran never
@@ -289,7 +293,7 @@ export function gateBatch({ batch, digest, drafts, answers, verdicts, metas, rel
     if (digest && newest !== null && Date.parse(actAt) !== Date.parse(newest)) {
       record(number, { number, actAt, decision: "unread", reasons: ["someone wrote on it after the reader read it, so a later run reads it again"] });
     } else if (!digest) {
-      const reason = batchRead ? `${leftOut.get(number) ?? "not in the digest"}; it is read again after a new outside act or on the next Pacific day` : "the batch's read left no digest";
+      const reason = batchRead ? `${leftOut.get(number) ?? "not in the digest"}; it is read at most twice in a Pacific day for each outside act` : "the batch's read left no digest";
       record(number, { number, actAt, decision: "unread", reasons: [reason] });
     } else if (draft) {
       const result = decide({ draft, digest, judged: judgedBy.get(number), verdict: verdictsBy.get(number), meta: metas[number], releases, strategyFile, pagePath });
@@ -316,7 +320,9 @@ export async function openPullsNaming(gh, { number, repositoryUrl }) {
 
 /**
  * GitHub's facts the gate needs for each item: kind, state, author and each comment's author and
- * time, and with `pulls`, which a reply needs, the open pull requests that name an issue.
+ * time, and with `pulls`, which a reply needs, the open pull requests that name an issue. An issue
+ * filed from Discord has `fromDiscord` and that person as its author, and a comment that carries a
+ * Discord person's words over is by an account that cannot write.
  */
 export async function readMetas(gh, numbers, { pulls = false } = {}) {
   const { crewmateLine } = readMethodTemplates();
@@ -333,13 +339,14 @@ export async function readMetas(gh, numbers, { pulls = false } = {}) {
     try {
       const issue = await gh.read(`/{repo}/issues/${number}`);
       const comments = await gh.readAll(`/{repo}/issues/${number}/comments?per_page=100`, { maxPages: 10 });
+      const onDiscord = discordAuthor(issue);
       const facts = [];
       for (const comment of comments) {
         const bot = comment.user?.type === "Bot" || /\[bot\]$/.test(comment.user?.login ?? "");
         const crewReply = isBotCrewReply(comment, crewmateLine) ? { crewReply: true } : {};
-        facts.push({ bot, canWrite: bot ? false : await canWrite(comment.user?.login ?? ""), createdAt: comment.created_at, ...crewReply });
+        facts.push({ bot, canWrite: bot || relayedFor(comment, onDiscord) ? false : await canWrite(comment.user?.login ?? ""), createdAt: comment.created_at, ...crewReply });
       }
-      metas[number] = { kind: issue.pull_request ? "pull" : "issue", state: issue.state, author: issue.user?.login ?? "", labels: (issue.labels ?? []).map((label) => (typeof label === "string" ? label : label.name)), createdAt: issue.created_at, comments: facts };
+      metas[number] = { kind: issue.pull_request ? "pull" : "issue", state: issue.state, author: onDiscord ?? issue.user?.login ?? "", ...(onDiscord ? { fromDiscord: true } : {}), labels: (issue.labels ?? []).map((label) => (typeof label === "string" ? label : label.name)), createdAt: issue.created_at, comments: facts };
       if (pulls && !issue.pull_request) metas[number].openPulls = await openPullsNaming(gh, { number, repositoryUrl: issue.repository_url });
     } catch {
       metas[number] = null;

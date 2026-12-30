@@ -54,6 +54,16 @@ Trong [toàn bộ cuộc trò chuyện](#the-whole-conversation), tin nhắn đ�
 Trên iPhone hoặc iPad, biểu tượng tương tự nằm bên cạnh tin nhắn.
 Chạm và giữ tin nhắn để chọn **Hoàn tác tin nhắn gần nhất của bạn** hoặc **Sửa tin nhắn gần nhất**, thao tác này đưa lời của tin nhắn trở lại ô để gửi thay cho tin nhắn đó.
 
+### Ngắt thuyền phó của bạn {#interrupt-your-first-mate}
+
+Nếu thuyền phó của bạn có vẻ bị kẹt, hãy tự mình dừng thuyền phó.
+Trong khi thuyền phó xử lý tin nhắn của bạn, một nút hình vuông nằm ở cuối ô tin nhắn, ngay trước nút gọi hoặc nút gửi.
+Nhấn vào nút đó, nhấn ⌃C (Ctrl+C trên Linux và Windows) trong ô tin nhắn, hoặc dùng **Ngắt thuyền phó của bạn** trong tìm kiếm lệnh.
+Thuyền phó dừng trong vài giây và không hoàn tác những gì đã làm, còn nội dung bạn đang gõ vẫn giữ nguyên.
+Tin nhắn của bạn khi đó ghi **Đã ngắt**, bên cạnh là **Thử lại**, nút này đưa tin nhắn cho thuyền phó một lần nữa.
+Khi thuyền phó không nói gì trong 3 phút, một dòng dưới ô tin nhắn sẽ cho biết, kèm nút **Ngắt**.
+Ứng dụng iPhone, iPad và Android có cùng nút, cùng dòng báo đó và **Thử lại**.
+
 ### Thêm ảnh và tệp {#add-pictures-and-files}
 
 Kéo tệp vào ô tin nhắn, hoặc nhấn **Thêm tệp**.
@@ -90,12 +100,12 @@ Nút chờ bạn bấm, như hợp nhất, cần bạn đồng ý: thuyền phó
 Bất cứ điều gì khác xen vào, như một thẻ khác lên phía trước hoặc thẻ thay đổi, sẽ tắt đèn và không nhấn gì cả.
 Một vài nút vẫn phải do chính bạn bấm: luôn cho phép hoặc biến một lần đồng ý thành lâu dài, hợp nhất vượt qua quy tắc của nhánh, một bước bạn chạy trong Terminal, lưu hoặc đưa bí mật vào, và các nút mở Cài đặt.
 Với các mô hình trực tiếp của Gemini và Nova Sonic, vốn không đánh dấu lượt nói của bạn bắt đầu ở đâu, nút chờ bạn bấm vẫn do bạn bấm.
-Trong cuộc gọi từ điện thoại, các nút mở Cài đặt, trao cho bạn trình duyệt của một tác vụ hoặc quyết định một yêu cầu về bí mật sẽ chờ bạn bấm trên máy tính.
+Trong cuộc gọi từ điện thoại, các nút mở Cài đặt hoặc quyết định một yêu cầu về bí mật sẽ chờ bạn bấm trên máy tính, còn nút trao cho bạn trình duyệt của một tác vụ sẽ chờ bạn chạm trên điện thoại.
 Thẻ bạn gọi theo tiêu đề sẽ ra phía trước dù nó đang ở đâu, kể cả khi bạn đã đặt nó sang một bên hoặc nó hiện bên trong thẻ của một tự động hóa.
 Bạn không cần nói đúng tiêu đề: hãy gọi thẻ bằng lời của bạn, theo tác vụ, mã khóa của tác vụ hoặc nơi thẻ đang ở.
 Khi lời bạn khớp với nhiều thẻ, thuyền phó hỏi bạn muốn thẻ nào, còn khi không thẻ nào khớp, thuyền phó nói vậy và nêu thẻ gần nhất.
 Khi gọi từ máy tính, bạn có thể yêu cầu xem thẻ dưới dạng danh sách hoặc chồng thẻ, hay mở cuộc trò chuyện. Khi các chế độ xem nằm cạnh nhau, tiêu điểm bàn phím sẽ chuyển sang cột bạn yêu cầu.
-Khi gọi từ máy tính, bạn cũng có thể yêu cầu xem một phần của thẻ trước mặt, như một tiêu đề, một phần thu gọn, một câu hỏi hoặc một hình: phần đó được đưa lên đầu thẻ và mở ra nếu đang thu gọn.
+Khi đang gọi, bạn cũng có thể yêu cầu xem một phần của thẻ trước mặt, như một tiêu đề, một phần thu gọn, một câu hỏi hoặc một hình: phần đó được đưa lên đầu thẻ và mở ra nếu đang thu gọn.
 Nói thêm vài từ trong phần đó, và thuyền phó đánh dấu chúng. Thuyền phó chỉ di chuyển thẻ khi bạn yêu cầu xem gì đó, và hỏi bạn muốn phần nào khi có hai phần khớp.
 Điều này hoạt động với mọi mô hình giọng nói trực tiếp trừ GPT-Live, vốn chỉ nói chuyện.
 

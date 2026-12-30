@@ -69,6 +69,16 @@ The app's own tools are the exception, since the client's allow rule runs them w
 A policy that accepts only its own permission rules (`allowManagedPermissionRulesOnly`, `managedRulesOnly`) ignores that allow rule, so there the client's reviewer reviews the app's tools too, and the hook marks their calls `runtimeReviews` like any other.
 Under Ask first the gate still stops each call that has no yes.
 
+While the task's working copy is inside its environment, the client runs its Read, Edit, Write and Bash calls through tools of the app's and gives both entry points those tools' names.
+They are translated back before the gate reads them (`asClientHook`,
+`asClientPrompt`,
+`src/core/claude/claudeInsideCalls.ts`),
+so each call is judged,
+recorded and answered as the client's own,
+and any other tool that would work on the computer is refused by name ([claude client](claude-client.md),
+"A working copy inside its environment").
+`claudeInsideCalls.bounded.test.ts` checks both over every mode the gate and the client can be in.
+
 ### Pi
 
 Pi's `beforeToolCall` asks the gate before each call (`gatePiCalls`, `src/core/pi/piGate.ts`); a stopped call returns the gate's words as its result and never runs.

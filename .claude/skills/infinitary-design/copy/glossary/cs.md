@@ -28,6 +28,7 @@ A count, a price or a version a person types keeps the form the app reads, such 
 | administrative template (Windows) | šablona pro správu | Windows' own Czech word; the Group Policy editor's folder is „Šablony pro správu“. |
 | administrator password | Heslo správce | The account password for sudo, not a password to sign in over SSH. |
 | advice (on a review's findings) | rada | The Advise button: "Poradit". |
+| adviser (the model an Advise press asks) | poradce | On its finding card's Advice block. |
 | agent plugins | pluginy agenta | Only the plugins turned on in the person's coding agent; a panel stays "panel". |
 | AI-powered agent (what Google's Gmail and Calendar servers serve) | agent s umělou inteligencí | "agenti AI" for AI agents in general. |
 | Allow (secrets approval button) | „Povolit“ |  |
@@ -218,6 +219,7 @@ A count, a price or a version a person types keeps the form the app reads, such 
 | Mine (Community's tab, and the mark on the person's own item) | Moje | What the person made, whether or not it is shared; tab and mark read the same. |
 | model | model | |
 | Models board | Tabule modelů | The board of models under Inteligence in the settings. |
+| Most added (an order of Community's Find) | Nejčastěji přidávané | How often people added an item, never how good it is. |
 | mount (a FUSE file system's, on Linux) | připojení | Neuter, the Linux sense; "limit připojení" for FUSE's limit. |
 | move (a task to another computer) | přesun, přesunout | |
 | Move to a computer (the button on a task's record) | Přesunout na počítač | Opens the picker beside Přesunout na; its confirm button is Přesunout. |
@@ -230,6 +232,7 @@ A count, a price or a version a person types keeps the form the app reads, such 
 | on pace / empty (allowance verdicts) | podle plánu / vyčerpáno | "vyčerpáno za 2 h", "vyčerpáno teď". |
 | on {place} (a host such as GitHub) | ve službě {place} | |
 | Only this time (secrets approval button) | Jen tentokrát | Gives the secret to one run. |
+| Order (the menu that sorts Community's Find) | Pořadí | Its choices read as orders or as what comes first, whichever the language's own shops use. |
 | out of reach | mimo dosah | Replaces offline and unreachable. |
 | Override (a merge card's state where your words pass a hold) | Výjimka | An exception your words make to a hold. |
 | Overruled (the Wrapped number) | Přehlasováno | The share of decisions where the recommendation was changed. |
@@ -333,6 +336,7 @@ A count, a price or a version a person types keeps the form the app reads, such 
 | tag (a project's name for a kind of task) | štítek | Plural "štítky"; tagging a task is "označit štítkem". |
 | tailnet (a person's Tailscale network) | vaše síť Tailscale | Never "tailnet". |
 | Take back (a listing the person shared) | Stáhnout zpět | Ends the listing only; copies people added stay, so it never reads as deleting. |
+| Take control / Return control (a task's browser) | Převzít ovládání / Vrátit ovládání | The browser's two buttons, and the words around them, on a computer and on a phone. |
 | take over | převzít, převzetí | |
 | task | úkol | Masculine. |
 | task board | nástěnka úkolů | "nástěnka" for the board itself. |
@@ -368,6 +372,7 @@ A count, a price or a version a person types keeps the form the app reads, such 
 | user (another user account on this computer) | uživatel | "as {user}" is "jako {user}"; "Běží jako {user}". |
 | version (replaces SHA, hash) | verze | |
 | video generation, video (Settings > Intelligence list) | generování videí, video | A video a crewmate makes as part of its work; a card's own recording keeps the demo words. |
+| virtual machine (Runs in) | virtuální počítač | Tart and its systems keep their own names. |
 | vote (on a shared card's options) | hlas, hlasovat | "hlasy", "hlasů"; voting is "hlasování". |
 | waiting on others (sub-line under Working) | čeká na ostatní | |
 | Waiting on you (board lane) | Čeká na vás | |

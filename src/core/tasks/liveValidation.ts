@@ -431,11 +431,8 @@ export function recordValidation(
           fail(
             "A diagnostic gathers evidence for a finding and never publishes the change. Ask for prerequisite publication without diagnosticFor.",
           );
-        if (!holdsOpen(currentReview(state, context.head), request.diagnosticFor))
-          // i18n-exempt: served only to the crewmate as its report tool's refusal
-          fail(
-            `diagnosticFor names a finding that blocks in the review of this version and its current evidence; that review holds no such finding ${request.diagnosticFor}.`,
-          );
+        const refusal = diagnosticRefusal(state, context.head, request.diagnosticFor);
+        if (refusal) fail(refusal);
       }
       if (request.kind === "effect" && unresolvedWrite(state, request))
         fail(
@@ -1071,6 +1068,44 @@ export function validationCodeClearance(
 ): ValidationReview | undefined {
   const review = currentReview(state, head);
   return review?.code === "clear" ? review : undefined;
+}
+
+/**
+ * INF-19971: why a diagnostic for `finding` cannot be asked at `head`, or
+ * undefined when it can. It reads the newest review of this version whatever
+ * plan or evidence it read, so a plan revision the same review asked for,
+ * recorded before the request, leaves its other findings open to a
+ * diagnostic. Asking starts nothing: the effect still starts only once a
+ * review of the current plan and evidence clears it
+ * (`validationEffectClearance`).
+ */
+function diagnosticRefusal(
+  state: LiveValidation | undefined,
+  head: string,
+  finding: string,
+): string | undefined {
+  // i18n-exempt: served only to the crewmate as its report tool's refusal
+  const rule = "diagnosticFor names a finding that blocks in the newest review of this version";
+  const review = state?.reviews.findLast((item) => item.head === head);
+  if (!review) {
+    const earlier = state?.reviews.findLast((item) => holdsOpen(item, finding));
+    if (earlier)
+      // i18n-exempt: served only to the crewmate as its report tool's refusal
+      return `${rule}; ${finding} blocks in the review of ${earlier.head.slice(0, 11)}, and no review has read this version ${head.slice(0, 11)} yet. Ask once a review of this version keeps the finding.`;
+    // i18n-exempt: served only to the crewmate as its report tool's refusal
+    return `${rule}; no review has read this version ${head.slice(0, 11)} yet.`;
+  }
+  if (holdsOpen(review, finding)) return undefined;
+  const findings = review.findings ?? [];
+  if (findings.some((item) => item.id === finding))
+    // i18n-exempt: served only to the crewmate as its report tool's refusal
+    return `${rule}; that review keeps ${finding} as a note that blocks nothing, so it needs no diagnostic.`;
+  if (review.code === "clear")
+    // i18n-exempt: served only to the crewmate as its report tool's refusal
+    return `${rule}; that review cleared the code and holds no finding ${finding}.`;
+  const open = findings.filter((item) => findingsBlock([item])).map((item) => item.id);
+  // i18n-exempt: served only to the crewmate as its report tool's refusal
+  return `${rule}; that review holds no such finding ${finding}. The findings that block there are ${open.join(", ") || "none"}.`;
 }
 
 /** Whether a review holds this finding as one that blocks. */

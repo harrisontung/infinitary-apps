@@ -547,8 +547,12 @@ describe("fleet hygiene (interaction P0, WI-7)", () => {
     expect(tasks.get("unlanded")?.workspaceState).toBe("removed");
     expect(tasks.get("kept")?.workspaceState).toBe("present");
     expect(workspace.removeTaskWorktree).toHaveBeenCalledTimes(2);
-    // The boot line is the surfacing; no per-task feed line on top of it.
-    expect(tasks.timeline("kept").some((event) => event.data?.kept)).toBe(false);
+    // The boot line is the surfacing; the task's own line stays off the feed.
+    // Its record still says why the copy stays, since the close that left it
+    // answered before the save (docs/task-record.md, "After the close answers").
+    expect(tasks.timeline("kept").filter((event) => event.data?.kept)).toMatchObject([
+      { feed: false, data: { reason: "fatal: bad object HEAD" } },
+    ]);
     expect(events).toContainEqual({
       type: "firstmate_note",
       text: '1 closed task keeps its working copy because its work could not be saved first: "Kept".',

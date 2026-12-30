@@ -58,6 +58,11 @@
       "about": "What runs inside a panel's frame, its bridge to the host and its React, and the file viewer's own scripts"
     },
     {
+      "name": "panelPreview",
+      "path": "src/renderer/src/panelPreview",
+      "about": "The hidden page a shared panel's pictures are drawn in, answered from made-up data alone"
+    },
+    {
       "name": "devices",
       "path": "src/renderer/src/devices",
       "about": "Remote control, joining another Mac and nearby Macs"
@@ -310,6 +315,21 @@
       "from": "personal",
       "to": "plugins",
       "why": "mounts framed panels and their actions"
+    },
+    {
+      "from": "panelPreview",
+      "to": "plugins",
+      "why": "draws the panel in the frame and header every rail uses"
+    },
+    {
+      "from": "panelPreview",
+      "to": "design",
+      "why": "draws the header's buttons and loads the styles"
+    },
+    {
+      "from": "panelPreview",
+      "to": "shared",
+      "why": "reads the made-up answers and the reads a panel may ask"
     },
     {
       "from": "plugins",
@@ -795,6 +815,44 @@
           "to": "off",
           "why": "Stop, leaving the card, a hidden window, or the computer locks or sleeps",
           "by": "capture"
+        }
+      ]
+    },
+    {
+      "name": "a pressed change",
+      "in": "app",
+      "about": "One press the window draws as done, until the first mate's computer shows it",
+      "states": ["sent", "accepted", "lost", "over"],
+      "moves": [
+        {
+          "from": "sent",
+          "to": "accepted",
+          "why": "the first mate's computer takes it",
+          "by": "preload"
+        },
+        {
+          "from": "sent",
+          "to": "lost",
+          "why": "the connection goes before the answer",
+          "by": "preload"
+        },
+        {
+          "from": "sent",
+          "to": "over",
+          "why": "it is refused and the card comes back, or a list already shows it",
+          "by": "app"
+        },
+        {
+          "from": "accepted",
+          "to": "over",
+          "why": "a list shows it, or 15 seconds pass",
+          "by": "app"
+        },
+        {
+          "from": "lost",
+          "to": "over",
+          "why": "a list read since shows it, or brings the card back",
+          "by": "app"
         }
       ]
     }

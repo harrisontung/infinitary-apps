@@ -53,7 +53,13 @@ A new kind of wait goes in that rule, so it holds a step's card as it holds a st
 `CrewWatch.sweepGates` runs it on the shared 60 s tick, after any close (`closeTask` sweeps), after any graph change (`graphChanged`), on quota refresh, and once at boot.
 The sweep reads in one projection (`docs/task-record.md`, "Specifications and composed records"), so it opens a write only for a change it makes: `TaskGraph.carryAnswers` and the container repair (`reopenHeldContainers`) look for their moves first and open none when nothing moves, since a write reads no kept record and clears the projection's lists and facts for the rest of the sweep.
 Its open-work lists (`listReady`, `listAwaitingApproval`, `listDeadBlocked`) and the work an approval starts (`TaskGraph.approvedCandidates`) are read once per projection, and a waiting task's delivery policy, which reads its project's settings, only once one of its waits is approved (INF-15078).
-The quit (`CrewSupervisor.disposeAll`) runs no new sweep and starts nothing, a start still waiting before its claim included, and it waits, at most `QUIT_SETTLE_MS`, for a sweep already running to end, so a host closes its database only after the sweep's last write; the next launch's sweep starts what the quit left.
+The quit (`CrewSupervisor.disposeAll`) runs no new sweep and starts nothing,
+a start still waiting before its claim included,
+and it waits,
+at most `QUIT_SETTLE_MS`,
+for a sweep or a start behind an answer already running to end,
+so a host closes its database and lets go of its folder only after their last write;
+the next launch's sweep starts what the quit left.
 A start the quit stops part way, whoever began it - the sweep, a computer's new sign-in, the captain's Start or the first mate - did not fail: `dispatchQueuedTask` neither settles nor tells its failure, since the database may already be closed, and the next launch starts it, a claimed row that began nothing back in the queue first (`TaskStarts.releaseUnstartedDispatches`).
 If a task closes during the workspace lookup, its start sends no session-open request.
 If it closes while its conversation opens, the start disposes the late session before it can record a dispatch.
@@ -91,7 +97,14 @@ A start that could not begin goes back on request with Could not start and its r
 A wait it still has, such as a task it waits on, follows the reason ("Also: Waiting for ...") and never stands in for it, since that wait closing starts nothing; the line is dated from the failure.
 The first mate's crew status and the tools' refusals call such a task could not start rather than queued (`describeStatus`, `failedStartOf`).
 When the reason is a typed want of room where the task runs - a computer holding no sign-in that can take the work (`NoModel`), or a spent allowance (`SpentStart`) - its notice keeps that room: the computer, the reset the allowance named, and the room the app last tried (`StartRoom`, `src/core/tasks/roomRetry.ts`), and its wait line says it starts again by itself once a subscription there has room.
-Every allowance reading for that computer - this Mac's quota refresh, or a computer that runs work sending its sign-ins - weighs those tasks before a spent allowance's group (`RoomRetries`, `CrewStarts.allowanceRead`): where a start would now route there (`TaskPlacement.ladderChoice`), the task is queued on the go it already had, one line says it starts again by itself, and the ready sweep starts it (`TaskStarts.retryForRoom`).
+Every allowance reading for that computer - this Mac's quota refresh,
+or a computer that runs work sending its sign-ins - weighs those tasks before a spent allowance's group (`RoomRetries`,
+`CrewStarts.allowanceRead`):
+where a start would now find a model there,
+one from the person's models.json they placed in a level included (`TaskPlacement.ladderChoice`),
+the task is queued on the go it already had,
+one line says it starts again by itself,
+and the ready sweep starts it (`TaskStarts.retryForRoom`).
 The rule is `roomRetryDue`, weighed inside the write against the record as it stands:
 
 - only a failure with a typed room on that computer starts again; any other reason waits for a Start and says why;
@@ -418,8 +431,22 @@ The one way a follow-up holds its origin up is `blocks_me`, which adds a `blocks
 While nobody has started it, every report from the origin wakes the first mate and names it (`docs/report-sort.md`, row 2a).
 Migration 26 detaches the redundant parent edge from every live row whose parent is also its discovered-from origin, recording each in `followup_parent_backfill`; `blocks` edges are untouched, and closed rows keep their history.
 
+A task the first mate files for what a change's story leaves open,
+or an existing task that already holds it,
+is linked to that change the same way (`found_on` on `create_task`,
+`spawn_crewmate` and `update_task`,
+`TaskGraph.linkFound`).
+The report the app records from the story asks the first mate for it by the change's key.
+The link only lists the task: neither one ever waits on the other for it, which `src/core/tasks/foundLink.bounded.test.ts` checks for every pair of states.
+Its `linked` line saves whether the task was `filed` for the finding or already existed:
+a task filed for it reads `found on` the change and carries no New mark,
+and one that already existed keeps its own origin;
+the timeline of both says which change left it open.
+A merge step that later names such a task takes the link over as the host's, so its brief still reads the merged work.
+
 A detached follow-up must stay findable, so its origin is shown wherever the parent used to place it: `found on SCR-1` in the context-block index (`indexGraphNote`), `discovered_from` and `follow_ups` on a by-key `tasks` read, and rows under the settle card's strip, labelled "Filed while working on this", one per open follow-up with its key, title and one word (must close first, starts once this merges, “after this merges, waits for your Start”, working, queued, backlog) chosen from the links, status and start policy, never the title (`followupNotice`) - the one moment those follow-ups bear on the decision to land.
 A follow-up waiting for this merge reads its start policy first: on request it reads “after this merges, waits for your Start”, since the merge frees it for the captain's Start and never starts it; when ready it reads starts once this merges.
+The rows follow the links while the card is up: a card that went up with none gains them when a task is linked, and loses them as those tasks close (`settleCardFacts`).
 Each row's hover sentence adds a crew filing's standing with the first mate,
 as its Backlog wait reads it (`crewFilingStateOf`):
 the first mate's verdict,

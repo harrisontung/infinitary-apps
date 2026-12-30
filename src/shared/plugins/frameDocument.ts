@@ -15,7 +15,8 @@ import {
   cardNoteCopied,
   cardNoteCopy,
 } from "../i18n/messages.generated";
-import { PANEL_READ_NAMES, personalIdSchema } from "../personal/manifest";
+import { PANEL_READ_NAMES } from "../personal/panelReadNames";
+import { personalIdSchema } from "../personal/storeRequest";
 import { sqlViewNameSchema } from "../sql";
 import {
   FRAME_COMPARE_WORDS_ATTRIBUTE,
@@ -25,7 +26,7 @@ import {
 } from "./bridge";
 import { BUILTIN_FRAME_PANELS, FRAME_LIB_BOOT, frameLibUrl } from "./frameLib";
 import { FRAME_BRIDGE_SCRIPT } from "./frameScript";
-import { PANEL_NAME_PATTERN, panelCardIdSchema } from "./panelCards";
+import { PANEL_NAME_PATTERN, panelCardIdSchema } from "./panelCardEmit";
 
 /**
  * The frame document (phase 1's template/data split, docs/ui-plugins.md).

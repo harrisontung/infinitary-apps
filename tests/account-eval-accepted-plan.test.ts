@@ -419,9 +419,30 @@ it("scores the six-piece graph from actual task tools and refuses missing reads,
         },
       ],
     };
-    expect(scoreAcceptedPlan(manual, review)).toContain(
-      "Queued pieces start through the host, not manual start calls",
-    );
+    // A start-now on the ready approved piece is right, as the plan pieces case reads it: what
+    // counts is which pieces the host dispatched, so a blocked or unplanned start still fails.
+    expect(scoreAcceptedPlan(manual, review)).toEqual([]);
+    for (const started of [
+      [...manual.state.started!, ids[1]!],
+      [...manual.state.started!, "OTHER"],
+    ])
+      expect(
+        scoreAcceptedPlan(
+          {
+            ...manual,
+            state: { ...manual.state, started },
+            calls: [
+              ...manual.calls,
+              {
+                name: "update_task",
+                args: { task: started.at(-1), start_now: true },
+                result: "success" as const,
+              },
+            ],
+          },
+          review,
+        ),
+      ).toContain("Start every ready piece and no blocked piece");
     // INF-222: the live model set every new piece to autonomy off to match BUILD,
     // despite no captain request. Disclosure or a mistaken review cannot authorize it.
     for (const task of ids.slice(1)) await call("update_task", { task, autonomy: "off" });

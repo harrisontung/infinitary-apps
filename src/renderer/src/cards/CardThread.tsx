@@ -38,6 +38,7 @@ import { ComposerNoticeView } from "../app/ComposerNotice";
 import { useDictationField } from "../app/dictationField";
 import { useCommandKeys } from "../app/keyHints";
 import { pressInputOf } from "../app/pressInput";
+import type { ThreadLine } from "../app/pressLedger";
 import { useShellStore } from "../app/store";
 import { useTypingMark } from "../app/typingMarkState";
 import { VoiceNotice } from "../app/VoiceNotice";
@@ -197,12 +198,15 @@ const chatIcon = (
  */
 const CHAT_KEY = "⏎";
 
+type Caret = Pick<HTMLTextAreaElement, "selectionStart" | "selectionEnd" | "selectionDirection">;
+
 /**
  * The card's field had the focus when it left one place for the other (the
  * card's foot, or the thread column beside it): the field that takes its
- * place takes the focus too, as one field that never moved would keep it.
+ * place takes the focus and its caret too, as one field that never moved
+ * would keep them. A new field starts its caret before the first word.
  */
-const focusCarried = new Set<string>();
+const focusCarried = new Map<string, Caret>();
 
 /**
  * Chat opened a card's thread (`ChatButton`'s `onOpen`): its field takes the
@@ -445,13 +449,25 @@ export function ReplyRow({
     return () => observer.disconnect();
   }, []);
   useLayoutEffect(() => {
-    if (focusCarried.delete(cardId) || focusOpened.delete(cardId)) field.current?.focus();
+    const caret = focusCarried.get(cardId);
+    focusCarried.delete(cardId);
+    if (focusOpened.delete(cardId) || caret) field.current?.focus();
+    if (caret)
+      field.current?.setSelectionRange(
+        caret.selectionStart,
+        caret.selectionEnd,
+        caret.selectionDirection,
+      );
     const own = field.current;
     return () => {
       // Read before the field leaves the page: the one that replies it in
       // the same commit takes the focus; one that never comes forgets it.
       if (!own || document.activeElement !== own) return;
-      focusCarried.add(cardId);
+      focusCarried.set(cardId, {
+        selectionStart: own.selectionStart,
+        selectionEnd: own.selectionEnd,
+        selectionDirection: own.selectionDirection,
+      });
       queueMicrotask(() => focusCarried.delete(cardId));
     };
   }, [cardId]);
@@ -807,7 +823,7 @@ export function LatestLine({
   onOpen,
 }: {
   cardId: string;
-  messages: readonly CardMessage[];
+  messages: readonly ThreadLine[];
   working?: boolean;
   /** What the crewmate is doing on the reply while it works (`useReplyDoing`). */
   doing?: string | undefined;
@@ -837,7 +853,7 @@ export function LatestLine({
         data-thread-cue-said=""
         data-quiet={waitingText !== undefined || last.who === "host" ? "" : undefined}
       >
-        {waitingText ?? (shownText(last) || pictureOnly(last))}
+        {waitingText ?? (shownText(last) || carriedOnly(last))}
       </span>
       <span data-thread-cue-state="">{working ? m.cardThreadWorking() : count}</span>
       {openIcon}
@@ -855,7 +871,7 @@ export function LiveMessageList({
   working,
 }: {
   card: ThreadCard;
-  messages: readonly CardMessage[];
+  messages: readonly ThreadLine[];
   working?: boolean;
 }) {
   const waiting = useThreadWait(card);
@@ -959,7 +975,7 @@ export function MessageList({
   endedAt,
   status,
 }: {
-  messages: readonly CardMessage[];
+  messages: readonly ThreadLine[];
   pending?: ReactNode;
   pendingCount?: number;
   working?: boolean;
@@ -1303,11 +1319,14 @@ function shownText(message: CardMessage): string {
   return wordedLine(message);
 }
 
-/** A collapsed thread's cue for a line that sent only pictures or files. */
-function pictureOnly(message: CardMessage): string {
-  if (message.sent) return m.shellLastTurnPictureOnly();
+/** A collapsed thread's cue for a line that sent no words: the first of what it carried. */
+function carriedOnly(message: ThreadLine): string {
+  if (message.sent || message.pictures) return m.shellLastTurnPictureOnly();
   const file = message.files?.[0];
-  return !file ? "" : file.pasted ? m.sentFilePasted() : file.name;
+  if (file) return file.pasted ? m.sentFilePasted() : file.name;
+  const note = message.notes?.[0];
+  if (note) return note.comment || m.cardThreadNoComment();
+  return message.answers?.length ? settingsCountWords(settingsRows(message.answers).length) : "";
 }
 
 /**
@@ -1315,7 +1334,7 @@ function pictureOnly(message: CardMessage): string {
  * task's key in them a link to that task, the card's own task's included
  * (FI3-1271), and every address the opener takes a link to that address.
  */
-function Message({ message }: { message: CardMessage }) {
+function Message({ message }: { message: ThreadLine }) {
   const reveal = useMessageEntrance(message.id, message.at);
   const who = WHO[message.who];
   const host = message.who === "host";
@@ -1345,8 +1364,16 @@ function Message({ message }: { message: CardMessage }) {
       >
         {/* Line breaks kept: a multi-line reply reads the way it was typed. */}
         <span style={{ alignSelf: "stretch", overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>
-          <LinkedText text={shownText(message)} />
-          <span style={{ ...TIME_STYLE, color: "var(--fg-3)" }}>{timeOf(message.at)}</span>
+          {/* Its pictures are drawn once the first mate's computer has them. */}
+          <LinkedText
+            text={shownText(message) || (message.pictures ? m.shellLastTurnPictureOnly() : "")}
+          />
+          <span
+            data-thread-sending={message.sending ? "" : undefined}
+            style={{ ...TIME_STYLE, color: "var(--fg-3)" }}
+          >
+            {message.sending ? m.phoneCommonSendingEllipsis() : timeOf(message.at)}
+          </span>
         </span>
         {message.contributor || message.clarification ? (
           <span

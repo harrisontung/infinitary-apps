@@ -24,6 +24,8 @@ import {
   softHoldWords,
   standingOverrideWords,
 } from "@shared/holds";
+import { inLanguage } from "@shared/i18n/current";
+import { englishOf, wordSaid } from "@shared/i18n/said";
 import {
   CHECK_WORDS,
   MERGE_ANYWAY_WORDS,
@@ -51,6 +53,7 @@ import { asTheVoice } from "../askedFromTheCommand";
 import { inSeatCommands } from "../axi/appToolWords";
 import { standingBaselineChecks } from "../tasks/dependencyWaits";
 import { seedTask } from "../tasks/seedTask";
+import { savedSaid } from "../tasks/taskFeed";
 import { CHECK_FAILS_ON_MAIN_WORDS } from "./checkVerdicts";
 import { COMPLETION_REVISED_WHILE_RUNNING } from "./crewmateCards";
 import { renderWake } from "./wakes";
@@ -317,11 +320,16 @@ describe("CrewSupervisor", () => {
           prUrl: "https://github.com/o/r/pull/7",
           words: `${MERGE_ANYWAY_WORDS}, on the card "Ready to merge"`,
         });
-        expect(
-          h.tasks
-            .timeline(h.taskId)
-            .some((event) => event.actor === "captain" && event.text.includes(MERGE_ANYWAY_WORDS)),
-        ).toBe(true);
+        const overridden = h.tasks
+          .timeline(h.taskId)
+          .find((event) => event.actor === "captain" && event.text.includes(MERGE_ANYWAY_WORDS));
+        expect(overridden).toBeDefined();
+        // Activity words the override in the reader's language from the fact the row saved.
+        const fact = savedSaid(overridden?.data?.said);
+        expect(fact && englishOf(fact)).toBe(overridden?.text);
+        expect(inLanguage("de", () => fact && wordSaid(fact))).toMatch(
+          /^Wegen deiner Worte halten diese Punkte diese Version nicht mehr zurück: /,
+        );
       });
 
       // INF-15546, part voice-held-presses of INF-15533's approved plan: a

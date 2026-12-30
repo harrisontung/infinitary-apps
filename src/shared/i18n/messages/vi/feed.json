@@ -226,6 +226,8 @@
   "feedPersonalized": "Thuyền phó · đã cá nhân hóa: {text}",
   "feedProblem": "Sự cố: {problem}",
   "feedProblemClientStartShortage": "máy tính không còn chỗ để khởi động chương trình của thủy thủ - hãy thử lại sau ít phút",
+  "feedProblemCrewConversationStopped": "cuộc trò chuyện đã quá dài với mô hình nên đã dừng - một tin nhắn hoặc Nhắc sẽ bắt đầu cuộc trò chuyện mới",
+  "feedProblemCrewWindowTooSmall": "cửa sổ ngữ cảnh của mô hình quá nhỏ so với chỉ dẫn của thủy thủ - cần một mô hình có cửa sổ lớn hơn",
   "feedProblemFirstMateTold": "đã có lỗi xảy ra - thuyền phó của bạn đã được báo",
   "feedProblemNamedFirstMateTold": "{problem} - thuyền phó của bạn đã được báo",
   "feedProblemRetriedOnItsOwn": "{problem} - ứng dụng sẽ tự thử lại",
@@ -305,6 +307,8 @@
     "other": "{project}: đã kiểm tra nhãn cho {count} tác vụ; {missed} tác vụ không có phản hồi và vẫn chưa được kiểm tra."
   },
   "feedUndelivered": "Không gửi được tin nhắn: {why}",
+  "feedUnrecordedTaskJobs": "Các công việc nền được giữ của tác vụ {task}, tác vụ mà thuyền phó không có bản ghi, vẫn chạy trên {name} và được liệt kê trong Vẫn đang chạy: {jobs}.",
+  "feedUnrecordedTaskStops": "{name} đã chạy các lệnh dừng của tác vụ {task}, tác vụ mà thuyền phó không có bản ghi: {stops}.",
   "feedUnsafeDataReaderReported": "Trình đọc dữ liệu không tin cậy đã báo cáo; nội dung nằm trong hồ sơ của nó.",
   "feedUpdated": "Đã cập nhật: {text}",
   "feedWorkHoursCleared": "{who}{computer} lại nhận công việc ứng dụng tự gửi cho nó vào bất kỳ lúc nào",

@@ -57,6 +57,7 @@
   "settleCannotMerge": "병합할 수 없어요: {problem}",
   "settleCare": "주의 수준: {care}",
   "settleCareAuthorRecordRest": "@{handle}님의 Infinitary 기록에서 온 것으로, 내 크루가 정한 신중함이 아니에요.",
+  "settleChangeClosesOnMerge": "병합하면 닫혀요",
   "settleChangeDraft": "초안 · 클릭하면 준비 완료로 표시돼요",
   "settleChangeDraftAgain": "끌어오기 요청이 다시 초안이 되었어요",
   "settleChangeDraftUnanswered": "준비 완료 요청에 응답이 없었고, 아직 초안으로 보여요",

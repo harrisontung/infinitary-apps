@@ -106,7 +106,7 @@ public struct PhoneTaskFacts: Sendable {
          "unobserved": PhoneMessages.phoneTaskFactsPostureUnobserved()]
     }
     /// The words of a wait only someone outside, or the captain's own put-off, ends; they outrank the
-    /// reason's words, in the order the Mac's `workPostureLabel` (src/shared/workPosture.ts) reads them.
+    /// reason's words, in the order the Mac's `workPostureLabel` (src/shared/workPostureWords.ts) reads them.
     static func restWords(_ posture: PhoneTask.WorkPosture) -> String? {
         if let critique = posture.critique {
             return critique.model.map { PhoneMessages.taskPostureCritique(model: $0) } ?? PhoneMessages.taskPostureCritiqueStarting()
@@ -133,7 +133,7 @@ public struct PhoneTaskFacts: Sendable {
         ["retrying": PhoneMessages.phoneTaskFactsProviderRetrying(), "stuck": PhoneMessages.phoneTaskFactsProviderStuck()]
     }
 
-    /// The Mac's `formatDurationShort` (src/shared/quotaSignals.ts): whole minutes as 2d 3h, 1h 35m or 4m.
+    /// The Mac's `formatDurationShort` (src/shared/durationWords.ts): whole minutes as 2d 3h, 1h 35m or 4m.
     static func durationShort(_ ms: Double) -> String { PhoneFormats.durationShort(ms) }
 
     /// `followParts` false reads a parent's own status, as its record's bar does (`recordBarOf`). `namesWaitEnd` names
@@ -561,7 +561,7 @@ public struct PhoneTaskFacts: Sendable {
     }
 }
 
-/// Whether an open step asks the captain now, as the Mac's `stepAsksCaptain` reads it (src/shared/requiredActions.ts).
+/// Whether an open step asks the captain now, as the Mac's `stepAsksCaptain` reads it (src/shared/stepWaits.ts).
 func stepAsksCaptain(_ required: PhoneTask.RequiredAction) -> Bool {
     required.state != "blocked"
 }
@@ -574,7 +574,7 @@ func stepStatusWords(_ required: PhoneTask.RequiredAction) -> String {
     return ""
 }
 
-/// What brings a step's card up, as the Mac's `stepWayBackWords` reads it (src/shared/requiredActions.ts).
+/// What brings a step's card up, as the Mac's `stepWayBackWords` reads it (src/shared/stepWaits.ts).
 func stepWayBackWords(_ wayBack: PhoneTask.WayBack) -> String? {
     switch wayBack.kind {
     case "event": return PhoneMessages.taskStatusStepBackOnEvent(event: wayBack.event ?? "")

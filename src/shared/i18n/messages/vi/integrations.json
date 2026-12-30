@@ -15,6 +15,8 @@
   "integrationsAskChangeTitle": "Cho phép thay đổi trên {place}?",
   "integrationsAskDeny": "Để sau",
   "integrationsAskFirstLine": "Thao tác của thủy thủ đoàn đang là Hỏi trước, nên mỗi thay đổi hoặc lần gửi sẽ hỏi bạn một lần.",
+  "integrationsAskLinks": "Liên kết",
+  "integrationsAskLinksLine": "Khi nhấn vào một liên kết trong email này, trang thông báo của Google mở ra trước. Trang đó dẫn đến địa chỉ bạn thấy ở đây.",
   "integrationsAskOnce": "Chỉ lần này",
   "integrationsAskOnceLine": "Chỉ một yêu cầu này",
   "integrationsAskProject": "Dự án",

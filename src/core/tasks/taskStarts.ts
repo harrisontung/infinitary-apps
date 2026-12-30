@@ -1,7 +1,7 @@
-import type { DropTaskReview } from "@shared/cards";
 import { englishOf, type Said, said, saidLine } from "@shared/i18n/said";
 import type { TASK_CARD_VIA } from "@shared/provenance";
 import type { Reasoning } from "@shared/reasoning";
+import { isUnstartedWork } from "@shared/recordBarRule";
 import {
   DROP_BEFORE_START,
   DROP_WORDS,
@@ -11,6 +11,7 @@ import {
   sameDropReview,
 } from "@shared/recordDrop";
 import type { WorkShape } from "@shared/routingPolicy";
+import type { DropTaskReview } from "@shared/taskLifecycleOps";
 import {
   type BacklogStart,
   backlogActivitySaid,
@@ -28,13 +29,7 @@ import {
   startedOnActivity,
   UNQUEUED_ACTIVITY_SAID,
 } from "@shared/taskQueue";
-import {
-  CAPTAIN_PART_REF,
-  type CaptainPart,
-  type CrewStop,
-  crewStopSchema,
-  isUnstartedWork,
-} from "@shared/tasks";
+import { CAPTAIN_PART_REF, type CaptainPart, type CrewStop, crewStopSchema } from "@shared/tasks";
 import { START_GO_REF, type TaskEventActor } from "../storage/taskEventStore";
 import type { TaskGate, TaskRecord } from "../storage/taskRecords";
 import {

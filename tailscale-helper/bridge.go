@@ -213,11 +213,32 @@ func (b *Bridge) CertPair(ctx context.Context, domain string) (string, []byte, [
 
 // Logout signs this device out of its Tailscale network and immediately starts
 // interactive login so a fresh sign-in link is emitted without toggling off/on.
+//
+// Tailscale's Logout deletes the signed-in profile and switches to a new one
+// with default prefs, which drops the control server, hostname and
+// WantRunning that tsnet set at start. Without restoring them the next login
+// goes to Tailscale's default control server under the computer's own name.
 func (b *Bridge) Logout(ctx context.Context) error {
 	if err := b.lc.Logout(ctx); err != nil {
 		return err
 	}
+	prefs := ipn.NewPrefs()
+	prefs.Hostname = b.cfg.Hostname
+	prefs.WantRunning = true
+	prefs.ControlURL = b.controlURL()
+	if err := b.lc.Start(ctx, ipn.Options{UpdatePrefs: prefs}); err != nil {
+		return err
+	}
 	return b.lc.StartLoginInteractive(ctx)
+}
+
+// controlURL matches tsnet.Server's choice of control server, which falls
+// back to TS_CONTROL_URL when the config names none.
+func (b *Bridge) controlURL() string {
+	if b.cfg.ControlURL != "" {
+		return b.cfg.ControlURL
+	}
+	return os.Getenv("TS_CONTROL_URL")
 }
 
 // Close shuts down listeners and the tsnet server cleanly.

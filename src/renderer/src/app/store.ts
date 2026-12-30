@@ -4,6 +4,7 @@ import type { DeviceArrival } from "@shared/deviceArrival";
 import type { ThisMac } from "@shared/devices";
 import type { FmEvent } from "@shared/events";
 import type { FirstMatesView, ShowFirstMateRefusal } from "@shared/firstMates";
+import type { FirstmateTurnView } from "@shared/firstmateTurn";
 import type { CrewWord, FirstRunView } from "@shared/firstRun";
 import type { LastRound, LastTurn } from "@shared/lastTurn";
 import type { ReleaseNotesView } from "@shared/releaseTracking";
@@ -39,13 +40,15 @@ import { type ComposerSlice, composerSlice, mainInputHeld, mainSendWaits } from 
 import { keepWordsByFirstMate } from "./firstMateWords";
 import { followPolicy } from "./followPolicy";
 import { followOverlayLending } from "./lendDraft";
+import { type PredictionSlice, predictionSlice } from "./predictedCards";
 import { conversationFocus, projectFocus } from "./projectFocus";
 import { mirrorReviewModelPicks } from "./reviewModelPicks";
 import { mirrorCardAnswers } from "./savedCardAnswers";
 import { shownEntry, withoutKey } from "./stack";
-import { openNotifiedCard, type StackSlice, stackSlice } from "./stackActions";
+import { holdOf, openNotifiedCard, type StackSlice, stackSlice } from "./stackActions";
 import { followStageBoard } from "./stageBoard";
 import { STRIP_READ } from "./strip";
+import { waitsForTryAgain } from "./takeBack";
 import { type VoiceSlice, voiceSlice } from "./voice";
 
 /**
@@ -72,6 +75,11 @@ type ShellCore = {
   cardOverlayArriving: boolean;
   /** The Firstmate agent is mid-turn: the character thinks while no entry is on the stack. */
   firstmateBusy: boolean;
+  /**
+   * The turn an interrupt would end, as the first mate's computer tells it;
+   * null while none runs, undefined until read and on a home too old to say.
+   */
+  firstmateTurn: FirstmateTurnView | null | undefined;
   /** The Firstmate agent is shortening its conversation: the character's cinch. */
   firstmateFolding: boolean;
   /** Shortenings begun, counted: each one plays a cinch, even one heard only ending. */
@@ -273,8 +281,11 @@ type ShellCore = {
   markFirstTurn: () => void;
   /** Read the last turn from the core; a message seen sent meanwhile is newer and wins. */
   loadLastTurn: () => Promise<void>;
+  /** Reads the rounds again after Try again took a message's Interrupted mark away. */
+  loadTriedAgain: () => Promise<void>;
   /** Ask the home whether the first mate works now; a push heard meanwhile is newer. */
   loadFirstmateBusy: () => Promise<void>;
+  applyFirstmateTurn: (turn: FirstmateTurnView | null) => void;
   /** Read the strip's page of the conversation again; a message sent meanwhile reads it once more. */
   loadStripPage: () => Promise<void>;
   noteCrewWord: (word: CrewWord) => void;
@@ -302,6 +313,7 @@ type ShellCore = {
 export type ShellState = ShellCore &
   AppearanceSlice &
   StackSlice &
+  PredictionSlice &
   ComposerSlice &
   VoiceSlice &
   CardSlice;
@@ -420,6 +432,8 @@ let firstRunApplied = 0;
 
 /** The first mate's state pushes heard, so an answer read before one never overwrites it. */
 let firstmateStatesHeard = 0;
+/** The same for the turn a window can interrupt, which has a push of its own. */
+let firstmateTurnsHeard = 0;
 
 /** The newest round as the older one once a new message is sent: everything but its own older round. */
 function olderRound({ previous: _previous, ...round }: LastTurn): LastRound {
@@ -429,6 +443,7 @@ function olderRound({ previous: _previous, ...round }: LastTurn): LastRound {
 export const useShellStore = create<ShellState>()((set, get) => ({
   ...appearanceSlice(set, get),
   ...stackSlice(set, get),
+  ...predictionSlice(set, get, holdOf),
   ...composerSlice(set, get),
   ...voiceSlice(set, get),
   ...cardSlice(set, get),
@@ -436,6 +451,7 @@ export const useShellStore = create<ShellState>()((set, get) => ({
   readyCardId: null,
   cardOverlayArriving: false,
   firstmateBusy: false,
+  firstmateTurn: undefined,
   firstmateFolding: false,
   firstmateFoldStarts: 0,
   crewActivity: {},
@@ -487,7 +503,10 @@ export const useShellStore = create<ShellState>()((set, get) => ({
     // the cards again once control is back.
     const offBefore = isView(before) && before.controlOff === true;
     const offNow = isView(thisMac) && thisMac.controlOff === true;
-    if (offNow && !offBefore) set({ cards: [], threads: {}, view: "home" });
+    if (offNow && !offBefore) {
+      get().forgetCards();
+      set({ view: "home" });
+    }
     if (isView(before) && changesOff(before) && !changesOff(thisMac)) {
       // Changes are on again: what said they were off goes, the words stay.
       const off = changesOffWords(before);
@@ -518,6 +537,7 @@ export const useShellStore = create<ShellState>()((set, get) => ({
         });
     } else if (linkCameBack(before, thisMac)) {
       void windowReads.welcome(false);
+      get().confirmLost();
     }
   },
   resync: async () => {
@@ -560,6 +580,7 @@ export const useShellStore = create<ShellState>()((set, get) => ({
     readCallsShown();
     if (window.infinitary.policy)
       followPolicy((policy) => set({ browserDisabled: policy.effective.disableBrowser }));
+    window.infinitary.changes.follow((event) => get().followChange(event));
     window.infinitary.cards.onCards((cards) => get().applyCards(cards));
     // The project focus holds other projects' cards back (docs/project-focus.md "The card stack").
     projectFocus.subscribe(() => get().applyHold());
@@ -621,6 +642,7 @@ export const useShellStore = create<ShellState>()((set, get) => ({
     // push, which follows each account change (docs/first-launch.md).
     void get().loadFirstRun();
     void get().loadLastTurn();
+    window.infinitary.conversation.onTurn((turn) => get().applyFirstmateTurn(turn));
     void get().loadFirstmateBusy();
     window.infinitary.quota.onSnapshot(() => {
       void get().loadFirstRun();
@@ -675,13 +697,28 @@ export const useShellStore = create<ShellState>()((set, get) => ({
     ),
   loadFirstmateBusy: async () => {
     const heard = firstmateStatesHeard;
+    const turnsHeard = firstmateTurnsHeard;
     let busy = false;
+    let turn: FirstmateTurnView | null | undefined;
     try {
-      ({ busy } = await window.infinitary.conversation.state());
+      ({ busy, turn } = await window.infinitary.conversation.state());
     } catch {
       // Out of reach, or an older home: rest, since no push may ever say a turn ended.
     }
     if (heard === firstmateStatesHeard) set({ firstmateBusy: busy });
+    if (turnsHeard === firstmateTurnsHeard) set({ firstmateTurn: turn });
+  },
+  applyFirstmateTurn: (turn) => {
+    firstmateTurnsHeard += 1;
+    const began = turn !== null && turn.id !== get().firstmateTurn?.id;
+    set({ firstmateTurn: turn });
+    // Try again in another window clears the message's mark, which no event says.
+    if (began && waitsForTryAgain(get().lastTurn)) void get().loadTriedAgain();
+  },
+  loadTriedAgain: async () => {
+    await get().loadLastTurn();
+    // The strip's page and an open conversation read their rounds again.
+    set((s) => ({ lastTurnReplySeq: s.lastTurnReplySeq + 1 }));
   },
   loadLastTurn: async () => {
     const seq = get().lastTurnSeq;

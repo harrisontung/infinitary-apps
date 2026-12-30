@@ -75,6 +75,7 @@
   "settleCannotMerge": "Невозможно слить: {problem}",
   "settleCare": "Тщательность: {care}",
   "settleCareAuthorRecordRest": "Из записи Infinitary от @{handle}; ваша команда не задавала эту тщательность.",
+  "settleChangeClosesOnMerge": "слияние закроет его",
   "settleChangeDraft": "черновик · ваше нажатие отметит его как готовый",
   "settleChangeDraftAgain": "его пул-реквест снова стал черновиком",
   "settleChangeDraftUnanswered": "запрос об отметке готовности остался без ответа, и пул-реквест всё ещё значится черновиком",

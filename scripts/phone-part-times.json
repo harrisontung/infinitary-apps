@@ -23,6 +23,10 @@
     "ipad": 180114,
     "iphone": 207058
   },
+  "settings-community": {
+    "ipad": 205726,
+    "iphone": 200505
+  },
   "panels": {
     "ipad": 172611,
     "iphone": 168230
@@ -95,10 +99,14 @@
     "iphone": 99900
   },
   "cards-drafts": {
-    "iphone": 84495
+    "ipad": 119444,
+    "iphone": 129193
   },
   "cards-run": {
     "iphone": 80941
+  },
+  "cards-end": {
+    "iphone": 240000
   },
   "cards-copy": {
     "iphone": 60000
@@ -141,6 +149,10 @@
   },
   "take-over": {
     "iphone": 135745
+  },
+  "browser": {
+    "iphone": 224856,
+    "ipad": 123846
   },
   "move-reach": {
     "ipad": 96543

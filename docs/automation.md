@@ -144,6 +144,12 @@ a scheduled turn with no news in it that carries the work standing still ("The s
   or let it wait and say why ("A row's answer" below).
   A beat gives no new permission.
   The guide names no cause and no way out, and neither does the app.
+- Running work that one thing outside the captain's and the crew's hands has blocked for over 24 hours gets one note to the captain before its row waits:
+  what blocks it,
+  for how long,
+  and the ways around it with their cost.
+  The guide alone holds this rule, so with the runbook off nothing says it.
+  The count starts at the first failure in the task's record, not at `standing_for`, which a retry longer than 5 minutes starts again.
 
 ### The standstill clock
 
@@ -458,7 +464,12 @@ Pausing, editing, deleting or signing out ends the row.
 
 ### When the host says to wait
 
-A look its forge refuses for its rate limit - a 429, or a 403 for GitHub's spent hourly allowance or secondary limit (`docs/forge.md`, "Failures are typed") - holds every rule that looks through the same connection, whatever its event (`LookHolds`, `src/core/orchestrator/lookHolds.ts`); its words name the host that answered.
+A look its forge refuses for its rate limit - a 429,
+or a 403 for GitHub's primary or secondary rate limit (`docs/forge.md`,
+"Failures are typed") - holds every rule that looks through the same connection,
+whatever its event (`LookHolds`,
+`src/core/orchestrator/lookHolds.ts`);
+its words name the host that answered.
 No look goes through it, a look asked for at once included, before the time the host named, and none before a wait that starts at a minute and doubles each time a look after a wait is refused again, up to an hour (`hostWaitAfter`; INF-16087), as GitHub's rate-limit page asks: reading on while limited may get an app banned.
 A held rule's first look after the hold goes at its next cadence, and the first look that answers ends the hold.
 Each refused look counts as a failed look ("When every look fails"); a held tick sends no look, so it counts nothing.
@@ -497,9 +508,24 @@ A desktop view whose hello does not list `event-screen-offer` is sent the card w
 ## A run's card
 
 Each rule whose runs led to the crew's own work shows the captain one card while that work asks something (`RunCards`, `src/core/orchestrator/runCards.ts`).
-Its id is `card-run-<rule id>`, its title the rule's name and the time its earliest run still asking fired (`schedule_runs.fired_at`, or when the task kept the run once that record is gone), and the card service keeps it in step with the stack each time it pushes it.
+Its id is `card-run-<rule id>`,
+its title the rule's name and the time its earliest run still asking fired (`schedule_runs.fired_at`,
+or when the task kept the run once that record is gone),
+with the date once that day is over (`waitRecordedTime`,
+redrawn after midnight by the ticker's `run-card-days`),
+and the card service keeps it in step with the stack each time it pushes it.
 A card is a row when its task is the crew's own work a run led to (`shape.internal_step` and a run from `TaskCapture.automationRunKept`) and the captain answers it with one of its buttons and the fields of its own body: a crewmate's decision, a question with its own choices or a kept write, or the app's approval card of a task's held calls, offer rows included.
 A merge card, a plan, a preview, a validation question, a required action, a put-off, a browser, a picture, a script or a button of the card's own keeps its own card, and so does work the captain started or the first mate kept the captain's, and a card whose row alone would pass what one card holds or sends.
+A run's name travels to all the work filed after it, so the card reads two facts of the record to list only questions about what the run found (`RunCards.rows`).
+A question keeps its own card when the captain had replied on one of its task's own cards before it was asked (`CardStore.captainRepliedOn`);
+a reply typed on the run card is on no task's card,
+so the round it is about stays together.
+It also does when its task came,
+however many steps back,
+out of the report or the crewmate's find of a task that put up a change of its own (`TaskCapture.cameFromAChange`):
+that work is about the change.
+A task that replaces or retries the one it was filed from does the same work, so that task's change is its own, and a task Start again made is read with the dropped one it came from for both facts.
+Neither fact tells work that the first mate files straight from a run though it is about something else, so its question stays listed under the rule until a change lies between them.
 Each row names the task that asks, draws the card's body as written and its buttons as one choice, marked with the crew's pick.
 A question's own fields - choices, ticks, selects, a written-in answer - are drawn in its row, read with the host's HTML parser as the card's frame reads them (`rowForm`, `src/core/orchestrator/runRowForm.ts`): a control disabled by its own attribute or inside a template asks nothing, a disabled fieldset's or option's still does, and any quoting reads.
 A question whose one name a typed or hidden control shares with another kind, such as a box and a typed field, keeps its own card, since the run card could neither check nor size its answer; choices of any kinds under one name stay one field.
@@ -511,7 +537,7 @@ A later run of the rule adds its rows to the same card while the captain has not
 The first eight rows (`RUN_CARD_ROWS`) take an answer, fewer when the whole card would pass what the window's card frame opens (`cardWindowLength`, `FRAME_TEMPLATE_MAX_BYTES`) or the longest answers its fields can carry - each choice, every value a field may send with the label the frame sends beside it, each typed control at the most one value holds, since its own length limit binds neither a prefilled value nor a number field, written-in words, and the card's own field - would pass what one click may send (`CARD_MAX_ANSWERS`, `CARD_ANSWERS_MAX_BYTES`); the rest wait in a fold, named, and come up once those are answered, never dropped.
 When the names in the folds would pass the window's bound, the folds list fewer names, and none if need be, before the card draws fewer open rows; each fold's count stays.
 A first row that fits no card beside its folds' counts keeps its own card, and the rows after it are listed without it; no card past a bound is ever shown.
-Rows that left while the card stood are counted in another fold, with how each ended; the count lives in memory and goes with the card.
+Rows that left while the card stood, other than those that left for a card of their own, are counted in another fold, with how each ended; the count lives in memory and goes with the card.
 A folded row an unsafe data reader's card made carries the reader's mark, as an open one does.
 
 Send my picks and Not now run the host operation `answer-run-card`, checked against the offer the captain was reading, so a card that gained a row since refuses the click and shows its current rows.

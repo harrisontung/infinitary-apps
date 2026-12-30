@@ -6,11 +6,11 @@ import {
   readdirSync,
   renameSync,
   rmdirSync,
-  rmSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ProgramOutcome } from "../../src/shared/leftoverPrograms";
+import { removeFolder } from "./removeFolder.ts";
 import { RUN_ROOT_ENV, readScratchFolders, SCRATCH_FOLDERS_FILE } from "./runScratchFolders.ts";
 
 /**
@@ -123,13 +123,13 @@ function openFolders(folder: string): void {
  */
 function removeRoot(root: string): Error | undefined {
   try {
-    rmSync(root, { recursive: true, force: true });
+    removeFolder(root);
     return undefined;
   } catch {
     openFolders(root);
   }
   try {
-    rmSync(root, { recursive: true, force: true });
+    removeFolder(root);
     return undefined;
   } catch (error) {
     return error as Error;

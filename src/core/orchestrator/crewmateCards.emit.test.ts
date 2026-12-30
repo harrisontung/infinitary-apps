@@ -412,8 +412,9 @@ describe("CrewSupervisor", () => {
       expect(workspace.taskWorkStatus).not.toHaveBeenCalled();
       operation.resolve();
       await vi.waitFor(() => expect(workspace.removeTaskWorktree).toHaveBeenCalledTimes(1));
+      // The task is closed by now, its working copy still going (docs/task-record.md, "After the close answers").
       expect(await supervisor.settling.settle.settleTask("receipt", "discard")).toContain(
-        "already in progress",
+        "its working copy is still being saved and removed",
       );
       cleanup.resolve();
       await vi.waitFor(() =>
@@ -424,12 +425,12 @@ describe("CrewSupervisor", () => {
         ),
       );
       expect(cardStore.chosenAction(first)).toBe(action); // Receipt is never rewritten as success.
-      // A merge writes its line as it closes the task, a moment before the settle lets the task go.
       await vi.waitFor(async () =>
-        expect(await supervisor.settling.settle.settleTask("receipt", "discard")).not.toContain(
-          "in progress",
+        expect(await supervisor.settling.settle.settleTask("receipt", "discard")).not.toMatch(
+          /in progress|still being saved/,
         ),
       );
+      expect(workspace.removeTaskWorktree).toHaveBeenCalledTimes(1);
       // The merge went in and left no card behind (INF-2913).
       await vi.waitFor(() => expect(cards()).toEqual([]));
     },

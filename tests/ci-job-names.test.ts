@@ -886,6 +886,46 @@ const SCENARIOS: { file: string; trigger: string; scenario: Scenario }[] = [
     trigger: "Manual request",
     scenario: { github: { event_name: "workflow_dispatch" } },
   },
+  // The check for missing basics (missing-basics.yml, docs/outside-intake.md
+  // "Missing basics"): its timer, the end of a push's flag, and a run started by hand.
+  ...(
+    [
+      ["Every 30 minutes", "schedule"],
+      ["Pull request", "workflow_run"],
+      ["Manual request", "workflow_dispatch"],
+    ] as const
+  ).map(([trigger, event_name]) => ({
+    file: "missing-basics.yml",
+    trigger,
+    scenario: {
+      github: { event_name, ref: "refs/heads/main" },
+      inputs: { dry_run: false },
+      needs: { read: pass },
+    },
+  })),
+  // GitHub's review of outside pull requests (outside-review.yml, docs/outside-intake.md
+  // "Reviewed on GitHub"): its timer and a run started by hand, with one version to read.
+  ...(
+    [
+      ["Every 30 minutes", "schedule"],
+      ["Manual request", "workflow_dispatch"],
+    ] as const
+  ).map(([trigger, event_name]) => ({
+    file: "outside-review.yml",
+    trigger,
+    scenario: {
+      github: { event_name, ref: "refs/heads/main", run_attempt: "1" },
+      needs: {
+        list: {
+          ...pass,
+          outputs: { picks: '[{"index":1,"number":50}]', any: "true", attempt: "1" },
+        },
+        review: pass,
+        second: pass,
+        decide: { ...pass, outputs: { posts: "true" } },
+      },
+    },
+  })),
   // The measured test times' refresh (test-times.yml, docs/test-cohorts.md
   // "Balanced groups"): its daily run, and a run started by hand.
   {

@@ -1,18 +1,18 @@
 import { z } from "zod";
 import { afterMergeShownListSchema } from "./afterMerge.ts";
 import { sentLineFields, sentPicturesSchema } from "./attachments.ts";
+import { mergeEffectOf } from "./cardActionEffects.ts";
 import { cardAnswersSchema, cardPressInputSchema, cardQuestionsSchema } from "./cardAnswers.ts";
 import {
   cardEffectSchema,
   forgeSignInOnSchema,
-  mergeEffectOf,
   type RequestWriteEffect,
-  type SettleEffect,
   settingsPlaceShape,
   signInOnSchema,
 } from "./cardEffects.ts";
 
-export { isMergeDecision, mergeEffectOf } from "./cardEffects.ts";
+export { mergeEffectOf } from "./cardActionEffects.ts";
+export { isMergeDecision } from "./cardEffects.ts";
 
 import { cardFileSchema } from "./cardFiles.ts";
 import { cardCornerSchema, noteDoneSchema } from "./cardLeave.ts";
@@ -35,6 +35,9 @@ import { SETTLE_FACTS_OPEN } from "./settleFacts.ts";
 
 export { CARD_WIDTHS, type CardWidth, cardWidthSchema, widerCardWidth } from "./cardWidth.ts";
 
+import { settleEffectOf } from "./cardActionEffects.ts";
+import { REVISION_TARGETS_MAX } from "./cardBodyShape.ts";
+import { type FactsCard, MERGE_HELD_MARK } from "./cardStanding.ts";
 import { markedThroughSchema } from "./through.ts";
 
 export {
@@ -46,27 +49,6 @@ export {
   type SettleLevel,
   splitSettleFacts,
 } from "./settleFacts.ts";
-
-/**
- * Whether a card asks the captain something now, so its task lists under
- * Waiting on you: a card with choices whose author owes no reply and whose
- * Merge the host does not hold behind its change (`mergeHeldOn`). Eligibility
- * uses the shown version, never the pending durable head.
- */
-export function isReadyDecision(card: Card): boolean {
-  return !card.awaiting && card.actions.length > 0 && !mergeHeldOn(card);
-}
-
-/**
- * Whether the host holds a merge card's Merge behind its change
- * (`MERGE_HELD_MARK`, INF-4031): a newer version, a conflict or unpushed
- * commits. Its crewmate's next card brings the Merge back, so until then
- * the card waits on the crew and asks the captain nothing, though Discard
- * stays. Only the host writes the mark (`withoutHeldMark`).
- */
-export function mergeHeldOn(card: { body?: string }): boolean {
-  return card.body?.includes(MERGE_HELD_MARK) === true;
-}
 
 /**
  * The card model (decision D-9; cards/tasks/agents P1, captain ruling D1 a):
@@ -90,62 +72,6 @@ export * from "./cardEffects.ts";
 /** Who put the card on the stack: the fact the badge derives from. */
 export const cardAuthorSchema = z.enum(["crewmate", "firstmate", "host"]);
 export type CardAuthor = z.infer<typeof cardAuthorSchema>;
-
-/**
- * The tags `bodyShape` reads, in document order: a comment, a script or
- * style element with its raw text (so a `</figure>` inside a script string
- * closes nothing, as in the browser), or a figure or canvas tag.
- */
-const PREVIEW_TAGS =
-  /<!--[\s\S]*?(?:-->|$)|<(script|style)(?=[\s>/])[^>]*>(?:[\s\S]*?<\/\1\s*>|[\s\S]*$)|<(\/?)(figure|canvas)(?=[\s>/])[^>]*>/gi;
-
-/**
- * What a body brings of its own: a style sheet, and controls of its own (a
- * `<canvas>` or a `<script>` outside every `<figure>`). A script inside a
- * figure only makes that figure move (FI3-796, the captain's yes), and a
- * canvas there only draws it (INF-16969).
- */
-function bodyShape(body: string): { styled: boolean; playable: boolean } {
-  let figures = 0;
-  let styled = false;
-  for (const [, raw, close, tag] of body.matchAll(PREVIEW_TAGS)) {
-    const name = (raw ?? tag ?? "").toLowerCase();
-    if (name === "style") styled = true;
-    if (figures === 0 && ((name === "canvas" && !close) || name === "script")) {
-      return { styled, playable: true };
-    }
-    if (name === "figure") figures = close ? Math.max(0, figures - 1) : figures + 1;
-  }
-  return { styled, playable: false };
-}
-
-/**
- * Whether a body lays out as a preview: a style sheet or controls of its
- * own. Only layout reads it - the card asks to be wide (core/pi/cardWidth.ts)
- * and, maximized, keeps the layout its author wrote (`data-inf-maximized`).
- * Everything that reads the body as copy asks `isPlayableBody`. A shape
- * test, never a kind.
- */
-export function isPreviewBody(body: string): boolean {
-  const shape = bodyShape(body);
-  return shape.styled || shape.playable;
-}
-
-/**
- * Whether a body is a playable preview, running controls of its own: it is
- * markup first, so no change bar marks it (core/orchestrator/cardChanges.ts),
- * a revision compares it whole rather than by its questions
- * (`askedChange`, ./quietRevision), the first mate's context lines quote no
- * excerpt from it (core/orchestrator/firstmateContext.ts), a run card draws
- * it as no row (core/orchestrator/runCards.ts), and a press on one of its
- * drawings opens nothing unless the body's own script asks with
- * `inf.picture`. It decides nothing about questions: a named control is a
- * question on every card (INF-8777). A style sheet alone does not make a
- * body playable (INF-5452, INF-16969).
- */
-export function isPlayableBody(body: string): boolean {
-  return bodyShape(body).playable;
-}
 
 /** The id of the Merge anyway action the host adds beside a merge on failed checks (`passes`). */
 export const MERGE_ANYWAY_ACTION = "merge-anyway";
@@ -358,29 +284,6 @@ export const riskAssessmentSchema = z.object({
   declared: riskDeclarationSchema,
 });
 export type RiskAssessment = z.infer<typeof riskAssessmentSchema>;
-
-/** Marks the line on a merge card whose Merge the app holds behind a newer version (INF-4031). */
-export const MERGE_HELD_MARK = "data-inf-merge-held";
-
-/**
- * Whether the host writes its task's facts on a card's strip, which the
- * stage draws above the buttons: every merge card and one whose Merge it
- * holds (`MERGE_HELD_MARK`), a discard card, an independent review's card,
- * and the merge card of a task that merges on its own (INF-1219), which
- * carries the story's risk and no buttons - the risk rides only a merge
- * card, written by the host from the crewmate's story.
- */
-type FactsCard = Pick<Card, "actions" | "reviewTaskId" | "risk"> & { body?: string };
-export function takesTaskFacts(card: FactsCard): boolean {
-  if (
-    card.reviewTaskId ||
-    card.body?.includes(MERGE_HELD_MARK) ||
-    card.actions.some((a) => a.sendDraft)
-  )
-    return true;
-  if (card.actions.some((action) => settleEffectOf(action) || mergeEffectOf(action))) return true;
-  return card.risk !== undefined && card.actions.length === 0;
-}
 
 /**
  * How much of its task's facts a card's strip carries, on a card that takes
@@ -975,8 +878,6 @@ export function cardPresentation(card: Pick<Card, "author" | "actions">): CardPr
 export const cardMessageWhoSchema = z.enum(["captain", "crewmate", "firstmate", "host"]);
 export type CardMessageWho = z.infer<typeof cardMessageWhoSchema>;
 
-/** Host-derived, bounded destinations, never author selectors. */
-export const REVISION_TARGETS_MAX = 512;
 export const revisionTargetSchema = z.strictObject({
   id: z
     .number()
@@ -1255,11 +1156,6 @@ export const ATTACHMENTS_DROPPED_NOTE = "[image attachments could not be kept - 
 
 export function cardWord(card: { actions: readonly unknown[] }): "decision" | "note" {
   return card.actions.length > 0 ? "decision" : "note";
-}
-
-/** The discard a card action asks for, if any. */
-export function settleEffectOf(action: Pick<CardAction, "effect">): SettleEffect | undefined {
-  return action.effect?.kind === "settle" ? action.effect : undefined;
 }
 
 /**

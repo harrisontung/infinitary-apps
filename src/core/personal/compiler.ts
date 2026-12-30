@@ -9,11 +9,8 @@ import {
   PERSONAL_HOST_MODULES,
 } from "@shared/personal/manifest";
 import { frameLibHostModuleUrl } from "@shared/plugins/frameLib";
-import {
-  PANEL_CARD_VIEWS_MAX,
-  PANEL_NAME_PATTERN,
-  panelCardViewSource,
-} from "@shared/plugins/panelCards";
+import { PANEL_NAME_PATTERN } from "@shared/plugins/panelCardEmit";
+import { PANEL_CARD_VIEWS_MAX, panelCardViewSource } from "@shared/plugins/panelCards";
 import type TypeScript from "typescript";
 import { loadTypeScript } from "./typescriptModule";
 

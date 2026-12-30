@@ -74,6 +74,7 @@ A crewmate calls the app's tools as commands (`docs/axi-commands.md`,
 so a hook sees each such call as `Bash` with the command line,
 never as `mcp__infinitary__<name>`.
 The exceptions are a Claude crewmate under a Claude Code policy whose sandbox lets no command out, an unsafe data reader and a crewmate whose computer has no task channel: each runs the app's commands through the app's own tool, so a hook sees each such line as `mcp__infinitary__app_command` with the line in its `command` (`docs/axi-commands.md`, "Under a sandbox policy" and "With no task channel").
+A Claude crewmate's call that runs inside its task's environment is named and answered as the client's own: `Read`, `Edit`, `Write` or `Bash`, never the app's tool that ran it.
 A path is absolute, from the working copy when the call named it relative.
 `cwd` and `CLAUDE_PROJECT_DIR` are the task's working copy, and `session_id` is the crewmate's conversation.
 

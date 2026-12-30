@@ -70,6 +70,16 @@ describe("the first mate's computer's update, as a paired view sees it", () => {
       offered: null,
       problem: m.viewHomeUpdateAtComputer(),
     });
+    // Issue #2494: a NixOS computer with no screen draws no notice, so the view says how it updates.
+    const nixos = createHomeUpdates({
+      updates: updater(macStatus({ install: undefined, nixConfiguration: true })).updates,
+      stops,
+    });
+    expect(await nixos.status()).toMatchObject({
+      step: "elsewhere",
+      offered: null,
+      problem: "Your Nix configuration installs this copy: replace its recipe there, then rebuild.",
+    });
     // A Linux package that asks for a password installs only at the computer.
     const password = createHomeUpdates({
       updates: updater(macStatus({ install: { asksPassword: true } })).updates,

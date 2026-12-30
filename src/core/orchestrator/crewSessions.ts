@@ -82,6 +82,7 @@ import { restBuilder } from "./restingBuilder";
 import { noteSkippedProjectFiles } from "./skippedProjectFiles";
 import { ModelWaitError, NotAcceptedError, notAccepted, OpenedNothingError } from "./taskMoves";
 import { conversationRestartWake } from "./turnWakes";
+import { noteUnstagedRunbookSkills } from "./unstagedRunbookSkills";
 import { accountLeftOut, boundLeftOutWait, openUnderApproval, sayLeftOutOnce } from "./useOnHold";
 
 /** A story's card sections (`story-sections.md`). */
@@ -340,6 +341,7 @@ export class CrewSessions {
     }
     if (this.core.disposed()) throw new Error("This computer is stopping.");
     spec.projectFilesSkipped = (files) => noteSkippedProjectFiles(this.core, task.id, files);
+    spec.runbookSkillsUnstaged = (reason) => noteUnstagedRunbookSkills(this.core, task.id, reason);
     beforeOpen?.(spec.model);
     const session = await factory.open(await opening());
     if (spec.personalResources)
@@ -1251,6 +1253,11 @@ export class CrewSessions {
       task.turnedIn = session.sessionId;
       if (this.core.options.tasks.turns.untoldFold(record.id) === record.sessionFile)
         task.fold = { conversation: session.sessionId };
+      // A full conversation reopened as it was, after a relaunch or a
+      // release, is still full (outside issue #529). A move or a reroute may
+      // open it on a model whose window it fits, so those start unmarked.
+      if (!target && this.core.options.tasks.turns.conversationFull(record.id))
+        task.contextSpent = true;
     }
     this.endIfLetGo(task);
     this.acceptOpened(session);

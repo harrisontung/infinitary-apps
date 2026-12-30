@@ -70,6 +70,10 @@ Outras palavras em uma tarefa dizem o que a retém:
 - “Aguardando enquanto outra tarefa trabalha”: aquele Mac está com pouca memória e começa uma tarefa por vez, então esta começa sozinha assim que a tarefa que trabalha lá pausar ou terminar.
 - “Aguardando” e algo fora do app, como a versão de outro projeto: uma parte de um plano aprovado começa quando isso chegar.
 
+Uma tarefa na fila que espera só porque nenhum computador tem memória ou processadores livres suficientes oferece **Iniciar agora** no menu e no registro da tarefa.
+O app pergunta uma vez, dizendo qual é o computador e o que falta nele, e então inicia a tarefa lá mesmo assim.
+Você também pode dizer ao seu imediato para iniciá-la mesmo assim.
+
 ## As verificações falharam em uma solicitação de pull {#the-checks-failed-on-a-pull-request}
 
 Quando as verificações falham, o tripulante que fez a solicitação de pull as corrige e traz uma nova versão.

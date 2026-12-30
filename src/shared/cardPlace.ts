@@ -9,7 +9,9 @@ import { cardSchema } from "./cards";
  * the stack does not draw it.
  *
  * - `on_stack`: the stack draws it;
- * - `aside`: the captain put it aside;
+ * - `aside`: the captain put it aside; an ended card stands there only while
+ *   it holds what they entered and have not sent, so `ended` says so to the
+ *   views and the captain's command, and no agent's read lists it;
  * - `waiting`: held off the stack for a merge, a writer's close-out or its
  *   author's answer to the captain's reply;
  * - `inside`: drawn as a row of an automation card (docs/automation.md,
@@ -35,7 +37,7 @@ export type CardWait = z.infer<typeof cardWaitSchema>;
 /** A card's own place, the one a row's holder can have. */
 export const ownCardPlaceSchema = z.discriminatedUnion("place", [
   z.object({ place: z.literal("on_stack") }),
-  z.object({ place: z.literal("aside") }),
+  z.object({ place: z.literal("aside"), ended: z.literal(true).optional() }),
   z.object({ place: z.literal("waiting"), wait: cardWaitSchema }),
 ]);
 export type OwnCardPlace = z.infer<typeof ownCardPlaceSchema>;

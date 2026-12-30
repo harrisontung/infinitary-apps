@@ -55,6 +55,8 @@ internal val CARD_BAR = 48.dp
 @Composable
 internal fun CardBar(
     session: PhoneSession, card: PhoneCard, enabled: Boolean, onPutAside: () -> Unit,
+    /** What the minus says it does. */
+    minusLabel: String,
     links: PhoneCardLinks.View? = session.cardLinks.collectAsState().value,
     counts: PhoneCardLinks.Counts? = session.cardLinkCounts.collectPart(card.id) { it[card.id] }.value,
     /** The captain's full-screen cards: the pager's count, which the bar shows while the pager's pill has stepped aside. */
@@ -103,12 +105,13 @@ internal fun CardBar(
         CardShareControls(session, card, links, counts)
         CardSizeButton()
         CardReportButton(session, card)
-        // The card's one leave control: it puts the card aside, waiting on its task's row, or hides a past card. A tap
-        // the card's scroll or the row took still lands (`tapThroughScroll`).
+        // The card's one leave control: it puts the card aside, waiting on its task's row, closes an
+        // ended one with nothing unsent, or hides a past card. A tap the card's scroll or the row took still lands
+        // (`tapThroughScroll`).
         IconButton(
             onClick = onPutAside, enabled = enabled,
             modifier = Modifier.size(CARD_BAR).tapThroughScroll(enabled = enabled, onTap = onPutAside).testTag("card-aside")
-                .semantics { contentDescription = if (card.isPast) PhoneCardWords.panelLeave else PhoneMessages.`phoneRecordCardAside`() },
+                .semantics { contentDescription = minusLabel },
         ) {
             Icon(PhoneIcons.minus, contentDescription = null, tint = palette.secondary, modifier = Modifier.size(18.dp))
         }

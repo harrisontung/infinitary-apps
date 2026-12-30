@@ -84,7 +84,7 @@ import {
 } from "../remoteLogin";
 import { repoViewSchema } from "../repos";
 import { computerResourcesSchema, RESOURCE_TASK_USE_DEMAND } from "../resources";
-import { runtimeFactSchema } from "../runsIn";
+import { guestsTooSchema, runtimeFactSchema } from "../runsIn";
 import { remoteProofSchema } from "../secrets";
 import {
   deviceSignInsSchema,
@@ -150,12 +150,13 @@ export const deviceChannels = {
   },
   // How the container apps of the home (null) or of one computer that runs
   // work are now, for a project's Runs in; null where it cannot say
-  // (`container-app-states.md`).
+  // (`container-app-states.md`), with its virtual machine apps where they are
+  // asked for (`tart-guests.md`).
   "inf:computers:container-apps": {
     effect: "read",
     surface: "core",
     reach: "views",
-    request: z.tuple([z.string().min(1).max(64).nullable()]),
+    request: z.tuple([z.string().min(1).max(64).nullable(), guestsTooSchema.optional()]),
     response: z.array(runtimeFactSchema).nullable(),
   },
   // Devices and pairing (docs/devices.md). A paired view asks them too, as

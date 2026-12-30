@@ -229,8 +229,9 @@ extension PhoneJourney {
         XCTAssertTrue(waitForPhonePredicate(NSPredicate { _, _ in cue.value as? String == "\(sent.count + 1) messages" }, object: cue, timeout: 10) == .completed,
                       app.debugDescription)
         let browser = app.buttons["card-action-browser"]
-        reveal(browser); tapOnPhone(browser)
-        XCTAssertTrue(app.staticTexts["Do this on Test Mac mini."].waitForPresence(timeout: 10))
+        reveal(browser); tapOnPhone(browser, repeatDiscarded: false)
+        // Outside request #1382: its press takes a page, so this phone asks who holds it before anything is sent.
+        backOutOfConfirmation()
 
         _ = try await home("offline")
         outOfReach()

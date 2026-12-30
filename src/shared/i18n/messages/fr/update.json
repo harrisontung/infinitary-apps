@@ -41,6 +41,8 @@
   "updateMacNotInstalled": "La mise à jour n’a pas pu être installée. Réessayez, ou téléchargez l’image disque depuis la page des versions.",
   "updateMacNotStaged": "La mise à jour a été téléchargée, mais elle n’a pas pu être préparée pour remplacer cette copie : rien n’a changé. Réessayez, ou téléchargez l’image disque depuis la page des versions.",
   "updateMacTooOld": "Installez Infinitary sur macOS Monterey ou une version ultérieure pour utiliser les mises à jour dans l’app.",
+  "updateNixConfiguration": "Votre configuration Nix installe cette copie : remplacez-y sa recette, puis reconstruisez.",
+  "updateNixNotInProfile": "Aucun profil Nix de ce compte ne contient Infinitary, donc rien n’a changé.",
   "updateNoRelease": "Aucune version n’est encore disponible sur ce canal.",
   "updateNoneToInstall": "Il n’y a aucune mise à jour que cette app puisse installer elle-même.",
   "updateNotFollowed": "Cette app ne suit plus cette version : rien n’a été installé.",

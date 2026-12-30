@@ -51,11 +51,17 @@ The host's `git worktree` commands and task-remote configuration writes run one 
 Linked checkouts and aliases share that queue; unrelated repositories and ordinary Git commands do not wait on it, and a failed command releases it without a retry.
 A fetch the app makes starts none of Git's automatic cleanup, because the fetch's time limit would stop it partway and leave a lock file that fails every later one (`git` in `src/core/workspace/git.ts`).
 The app runs that cleanup itself after each fetch that ends well: one at a time per canonical common Git directory, with no time limit, and with nothing waiting on it (`GitCleanups` in `src/core/workspace/gitCleanup.ts`).
-It runs in two passes:
-the tasks that can prune a folder under `.git/worktrees` (`gc`,
-`worktree-prune`) run inside the worktree queue,
+It runs in two passes (`cleanUp` in `src/core/workspace/gitCleanup.ts`):
+the prune of folders under `.git/worktrees` runs inside the worktree queue,
 since a prune takes a copy `git worktree add` has not yet locked for a dead one,
-and every other task runs outside it (`WITHOUT_WORKTREE_PRUNING` in `src/core/workspace/gitCleanup.ts`).
+and nothing else runs there,
+since every start and close of the project's tasks waits in that queue.
+Git's `gc` does both, so it runs in neither: where the project's settings ask for it, its other jobs run outside the queue by name, under the limit `gc.auto` sets.
+A git before 2.52 cannot merge packs by such a job, so it gets the commands its `gc --auto` would have run, when that would have been due.
+A partial clone gets them before git 2.54, whose job of that name is the first that works there.
+Either way `gc.packRefs` and `gc.writeCommitGraph` still turn their jobs off, and those commands keep `gc`'s other settings, such as `gc.bigPackThreshold`, too.
+Either way the files a stopped git left half-written among the objects go once they are older than `gc.pruneExpire`, since a stopped fetch can leave a whole pack.
+A step that holds the queue for five seconds or more is logged with what it was and how long it took (`withWorktreeFiles` in `src/core/workspace/git.ts`).
 After a cleanup that fails, the next one there waits at least an hour, then twice as long after each further failure in a row, up to a day; a restart of the app forgets the wait.
 A cleanup that fails first removes each lock on a ref or its history that a stopped git left, an empty file at least an hour old at `HEAD.lock` or under `refs/` or `logs/`, in the git folder or a working copy's own, and runs once more when it removed one; only a cleanup that still fails starts that wait (`removeLeftOverLocks` in `src/core/workspace/gitLeftOverLocks.ts`).
 A fetch that failed to write or prune a ref, which git says by exiting 1, removes the same locks and fetches once more when it removed one, so such a lock beside a branch the app fetches does not fail that fetch for good (`git` in `src/core/workspace/git.ts`).

@@ -43,7 +43,7 @@ The right column is the whole list of allowed forms; pick the one the sentence n
 | machine, node, box, pool, for a device | the device by its own name ("Mac mini"), "another computer", "Running as Builder" |
 | Mac, Linux computer, PC, iPhone, for what a device is | "computer" for every computer, Macs, Linux and Windows computers alike, and "phone" for a phone: "this computer" only on that computer’s own screen in words specific to that screen, "another computer", "+ A computer", "Computers nearby", a row's "a computer" or "a phone" (the captain's choice for the Linux app, FI3-1432). One owner says them in code (`src/shared/deviceNames.ts`). Follow the computer naming row above on other screens, in shared copy and on the docs site. A device's own name stays as it is, "Mac mini" included, and so do macOS's own names for its own settings where the sentence points at macOS: Remote Login, System Settings, a macOS user; on Linux the sentence points at "your desktop's settings" instead |
 | assign, place, placement, schedule, a project on a device | Runs on; "website runs on Mac mini", "runs as Builder" (`components/devices/RunsOn.prompt.md`) |
-| environment, sandbox, isolation, runtime, for where commands run | Runs in; "commands in Docker", "local container", "container app" (`components/devices/RunsIn.prompt.md`) |
+| environment, sandbox, isolation, runtime, for where commands run | Runs in; "commands in Docker", "commands in Tart (Linux)", "local container", "container app", "virtual machine" (`components/devices/RunsIn.prompt.md`) |
 | install, uninstall, provision, deploy, for Infinitary on another computer | "set it up", "Preparing Infinitary for Mac mini"; Remove "removes what it set up there" |
 | macOS account, user account, login session, launch agent, background service | running as another user on this computer; "while Builder is logged in"; "Log in as Builder once, then switch back" |
 | credential, secret, token, for what the person types to sign in on another computer | the code, your key: "It goes to Mac mini once. This computer keeps no copy." |
@@ -106,6 +106,7 @@ The standard's dictionary was not adopted: it has no "pass", "fail", "fix", "now
 1. One fact per sentence, in at most 25 words.
 2. One thing keeps one name.
    Where two things share a number, each takes its full name: "stable 1.4" and "alpha 1.4-alpha.2", never "1.4" for both.
+   That name is the one its maker or documentation uses: a repository's id, never its number (INF-21687).
 3. A sentence names who or what did the work: "I updated three tests", not "three tests were updated".
    A state ("the pull request is merged") is not a hidden doer.
 4. Say the thing literally.

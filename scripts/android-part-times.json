@@ -27,10 +27,11 @@
     "cards-media": 203796,
     "cards-top-bar": 336400,
     "cards-revised-scroll": 156608,
+    "cards-end": 120000,
     "cards-merge": 239710,
     "cards-swipe": 209841,
     "cards-revise": 48550,
-    "cards-drafts": 100586,
+    "cards-drafts": 115313,
     "cards-reader": 36466,
     "cards-edges": 42466,
     "cards-new": 82578,
@@ -64,6 +65,7 @@
     "cards-share": 93138,
     "secrets-approvals": 196838,
     "take-over": 107059,
+    "browser": 112165,
     "keyboard-pinned": 69496,
     "keyboard-ways-out": 51655,
     "body-field": 122435,
@@ -71,7 +73,8 @@
     "sample": 36950,
     "move-reach": 60000,
     "push-doze": 60000,
-    "settings-pages": 247380,
+    "settings-pages": 256114,
+    "settings-community": 118263,
     "call": 94553,
     "big-home": 193320,
     "panels-folded": 146253
@@ -104,6 +107,7 @@
     "cards-secret-bring": 61117,
     "cards-share": 132339,
     "move-reach": 69339,
+    "browser": 166091,
     "keyboard-scrolling": 54991,
     "rest": 262724,
     "panels": 143562,
@@ -113,9 +117,11 @@
     "keyboard-pinned": 64835,
     "keys": 110000,
     "stylus": 64000,
-    "settings-pages": 271101,
+    "settings-pages": 312565,
+    "settings-community": 132434,
     "call": 86561,
     "big-home": 193353,
-    "panels-folded": 196496
+    "panels-folded": 196496,
+    "cards-drafts": 387569
   }
 }

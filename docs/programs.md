@@ -58,6 +58,7 @@ The script's host functions use Infinitary's own names; a Claude workflow script
   The crew skill says to name a model only when the captain's words named one.
   A label no earlier call used is refused, and the script's await throws, as does a call whose part cannot be filed.
 - `ask(prompt, schema)` is one tool-less typed read through the one-question session on the person's own cheapest slotted chat model (`ProgramQuestions.answerJson` in `src/core/program/programQuestions.ts`, `src/core/program/programAsk.ts`), never a decision model: the answer is JSON the host checks against the schema, asked once more with why when it does not parse or fit, then `null`.
+  While the person's own levels hold no available model it answers `null` at once, and the program's timeline says that is why (`docs/routing.md`, "The fallback").
 - `log(text)` and `phase(name)` write a line on the program's own timeline; a phase also sets its plan dots.
 - `args` is the JSON the program was filed with.
 - Parallel parts are ordinary JavaScript: `Promise.all` over `task()` calls.
@@ -118,7 +119,7 @@ It is filed when each label names a part of the same repository, and refused in 
 
 It starts at the branch work goes into, as it stands at the start, on this Mac or on a computer that runs work, Mac, Linux or Windows alike.
 Its `blocks` links hold the start until every listed part has closed, and the start then reads each listed part in order (`mergeFromSources`): one closed done with saved work is brought in, one dropped or closed with nothing saved is left out and named so, and one closed on a computer that runs work whose work is not home yet makes the start wait for it with the same saved wait a `branch_from` source takes (`sourceHomeWait`).
-A listed part whose branch is gone while its close is still putting its copy away is read again once that close has finished,
+A listed part whose close is still putting its copy away is read once that close has finished,
 as a `branch_from` source is (`sourceCommitHere`,
 `src/core/orchestrator/sourceCommit.ts`),
 so it is brought in at its saved commit or left out with nothing saved.

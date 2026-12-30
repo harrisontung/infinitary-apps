@@ -34,7 +34,6 @@ import {
 } from "@shared/remoteAccess";
 import type { ComputerResourcesView } from "@shared/resources";
 import type { SystemPackageKind } from "@shared/workUpdate";
-import { defaultClaudeConfigDir } from "../claude/claudeQuota";
 import { interfacesFromAddresses } from "../connection/addresses";
 import { LOAD_SCHEDULER } from "../connection/cardCompatibility";
 import { listsChange } from "../connection/contractChanges";
@@ -44,10 +43,8 @@ import type { StepRunner } from "../freeze/passSteps";
 import { appLauncher } from "../helper/launcher";
 import { bootedAt } from "../helper/lock";
 import { joinFailedBeside } from "../homeMove/joinHere";
-import { homeSetAsideWords } from "../homeMove/outsideWordsSetAsideHome";
 import type { HostCapabilities } from "../host";
 import { hostEnv } from "../hostEnv";
-import type { SetAsideOutside } from "../integrations";
 import type { CrewSupervisor } from "../orchestrator/crewSupervisor";
 import { owesRebuild } from "../orchestrator/owedRebuild";
 import { SettingPressCards } from "../orchestrator/settingPressCards";
@@ -202,12 +199,6 @@ export type HomeDevices = {
   macQuestions: MacQuestions;
   /** Each computer that runs work signing in to its own subscriptions. */
   signIns: DeviceSignIns;
-  /**
-   * The words from outside in the task folders moves and joins set aside,
-   * here and on these computers. The call also removes the sign-ins left in
-   * the folders set aside here.
-   */
-  setAsideWords: (now: () => number, currentSession: () => string | null) => SetAsideOutside;
   /** A computer connected on an older Firstmate takes no new work: answered by Your devices. */
   takesNoWorkUntilUpdated: (deviceId: string) => boolean;
   /** The home follows that computer's update now (`Computers.updatingOf`): it reads updating. */
@@ -592,9 +583,9 @@ export async function startHomeDevices(options: {
     load: (computerId) => computerLoads.read(computerId),
     refreshLoad: (computerId) => computerLoads.refresh(computerId),
     onContact: (listener) => workDevices.onWorkDevice(listener),
-    emit: (view) => {
-      emit("inf:computers:resources", view);
-      observePressure(view);
+    emit: (drawn, current) => {
+      emit("inf:computers:resources", drawn);
+      observePressure(current);
     },
     ...(options.step ? { step: options.step } : {}),
   });
@@ -999,15 +990,6 @@ export async function startHomeDevices(options: {
     stopPhoneDoor,
     macQuestions,
     signIns: deviceSignIns,
-    setAsideWords: (now, currentSession) =>
-      homeSetAsideWords(
-        paths.userData,
-        workDevices,
-        devices,
-        now,
-        { terminalFolder: defaultClaudeConfigDir, currentSession },
-        (taskId) => tasks.get(taskId),
-      ),
     takesNoWorkUntilUpdated: (deviceId) => computers?.takesNoWorkUntilUpdated(deviceId) === true,
     updatingOf: (deviceId) => computers?.updatingOf(deviceId) === true,
     restartingOf: (deviceId) => computers?.restartingOf(deviceId) === true,

@@ -20,7 +20,7 @@
   "crewmateContainerNoAntigravity": "Antigravity spouští své příkazy přímo na počítači, ale příkazy tohoto úkolu běží v kontejneru. Vyberte pro něj jiný model.",
   "crewmateContainerStopped": "Na počítači {computer} neběží {runtime}, ve kterém běží příkazy tohoto úkolu. Spusťte ho tam a pak zkuste úkol znovu.",
   "crewmateContainerStoppedHere": "Na tomto počítači neběží {runtime}, ve kterém běží příkazy tohoto úkolu. Spusťte ho a pak zkuste úkol znovu.",
-  "crewmateContainerUnread": "Git v kontejneru tohoto úkolu nemůže přečíst {names}, a proto kontejner zůstává i s tím, co v něm je.",
+  "crewmateContainerUnread": "Git v kontejneru nebo virtuálním počítači tohoto úkolu nemůže přečíst {names}, a proto zůstává i s tím, co v něm je.",
   "crewmateContainerWindows": "Na počítači {computer} běží Windows, kde Infinitary zatím neumí otevřít kontejner, a příkazy tohoto úkolu běží v kontejneru. Přesuňte úkol na Mac nebo počítač s Linuxem.",
   "crewmateContainerWindowsHere": "Na tomto počítači běží Windows, kde Infinitary zatím neumí otevřít kontejner, a příkazy tohoto úkolu běží v kontejneru. Přesuňte úkol na Mac nebo počítač s Linuxem.",
   "crewmateCut": {
@@ -54,6 +54,9 @@
   "crewmateFirstmate": "První důstojník",
   "crewmateFold": "sbalit",
   "crewmateGitTookTooLong": "Git příliš dlouho neodpovídal, a proto ho Infinitary zastavil.",
+  "crewmateGuestNoAntigravity": "Antigravity spouští své příkazy přímo na počítači, ale příkazy tohoto úkolu běží ve virtuálním počítači. Vyberte pro něj jiný model.",
+  "crewmateGuestUnsupported": "{computer} neumí otevřít virtuální počítač pro příkazy tohoto úkolu: je k tomu potřeba Mac s čipem Apple. Přesuňte úkol na takový Mac.",
+  "crewmateGuestUnsupportedHere": "Tento počítač neumí otevřít virtuální počítač pro příkazy tohoto úkolu: je k tomu potřeba Mac s čipem Apple. Přesuňte úkol na takový Mac.",
   "crewmateIdle": "Nečinný",
   "crewmateInterruptHint": "pro přerušení",
   "crewmateModelChoiceKeptCaptain": "vaše volba {choice} ponechává úkol na modelu {running}",

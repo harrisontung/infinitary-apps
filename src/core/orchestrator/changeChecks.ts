@@ -43,6 +43,7 @@ import { unstepped } from "../freeze/passSteps";
 import { noteStep } from "../session/requestLimit";
 import { appMergedAt, currentChange } from "../storage/changeProjection";
 import type { CiWatch, TaskDelivery, TaskRecord } from "../storage/taskRecords";
+import { ownRunsWith } from "../tasks/ownRuns";
 import type { TaskService } from "../tasks/taskService";
 import {
   type ChangeContext,
@@ -421,7 +422,7 @@ export class ChangeChecks {
         };
       }
       round?.refused(forge, caught);
-      // A spent allowance is a wait until the host's reset (INF-2149).
+      // A rate limit refusal waits until the host resets the limit (INF-2149).
       const retryAt = allowanceResetOf(caught);
       return {
         kind: "failed",
@@ -1141,6 +1142,9 @@ export class ChangeChecks {
       checks.some((check) => isRedCheckState(check.state)),
       !dropsTold && !!snapshot && onlyStillRunning(told, snapshot),
     );
+    const failedIn = checks.flatMap(({ state, run }) =>
+      run !== undefined && isRedCheckState(state) ? [run] : [],
+    );
     this.options.tasks.delivery.recordChangeEvidence(
       taskId,
       {
@@ -1148,6 +1152,7 @@ export class ChangeChecks {
         ciAt: at,
         checks: snapshot,
         ...checksTimes(actual, checks),
+        ...(failedIn.length > 0 ? { ownRuns: ownRunsWith(task.delivery, failedIn) } : {}),
         ...(change ? { headSha: change.headSha } : {}),
         ...(change?.base ? { prBase: change.base } : {}),
         mainChecks: main,

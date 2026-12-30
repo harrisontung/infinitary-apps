@@ -26,8 +26,11 @@ const FINAL = [65, 2, 126, 127];
 const START = `
 mkdir -p -- "$1" && : >>"$1/inbox.ndjson" && : >>"$1/outbox.ndjson" || exit 1
 shift
-# In a session of its own, so that the end of this exec does not end it.
-setsid "$@" </dev/null >/dev/null 2>&1 &
+# In a session of its own, so that the end of this exec does not end it. macOS has no setsid.
+if command -v setsid >/dev/null 2>&1; then set -- setsid "$@"
+else set -- perl -MPOSIX -e 'POSIX::setsid(); exec { $ARGV[0] } @ARGV' -- "$@"
+fi
+"$@" </dev/null >/dev/null 2>&1 &
 `;
 
 /** Starts a worker that talks through the journal in `folder` and runs on when this exec has ended. */

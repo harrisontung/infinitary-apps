@@ -279,7 +279,8 @@ export const insideCrew =
       {
         name: "bash",
         args: {
-          command: `echo "== picture"; head -c 4 ${quoted(`${evidence}/page.png`)} | od -An -tx1; echo "== end"`,
+          // xargs leaves one space between the bytes, where macOS's od writes two.
+          command: `echo "== picture"; head -c 4 ${quoted(`${evidence}/page.png`)} | od -An -tx1 | xargs; echo "== end"`,
         },
       },
       appCommand(
@@ -287,6 +288,60 @@ export const insideCrew =
       ),
       appCommand(
         `infinitary-task-axi report --text '${INSIDE_REPORT}' --summary '${INSIDE_REPORT}'`,
+      ),
+    ];
+    const next = steps[finished.length];
+    return next ? { calls: [next] } : { text: "done" };
+  };
+
+export const CLAUDE_INSIDE_TITLE = "change the website's page with Claude and nothing shared";
+export const CLAUDE_INSIDE_REPORT = "The page is changed and committed inside its container.";
+export const CLAUDE_INSIDE_COMMIT = "feat: the page Claude changed inside the container";
+export const CLAUDE_INSIDE_PAGE = "<h1>Website</h1>\n<p>Changed inside</p>\n";
+
+/**
+ * A Claude crewmate whose working copy is in its container: its command makes
+ * a page there, its own Read and Edit change it, and its next command commits
+ * it. Before each step it tells `at` the working copy's folder.
+ */
+export const claudeInsideCrew =
+  (answered: string[], at: (folder: string) => void): Scenario =>
+  () =>
+  ({ body, isFirstmate, wantsStream }) => {
+    if (isFirstmate || !wantsStream || !body.includes(CLAUDE_INSIDE_TITLE)) return undefined;
+    const { readings, pending } = browserShellMessages(providerMessages(body));
+    if (pending) return { text: "" };
+    const finished = readings.filter(({ role }) => role === "tool").map(({ text }) => text);
+    answered.splice(0, Number.POSITIVE_INFINITY, ...finished);
+    const folder = reading(finished[0] ?? "", "folder");
+    if (folder) at(folder);
+    const page = `${folder}/page.html`;
+    const steps: ScriptedCall[] = [
+      {
+        name: "bash",
+        args: {
+          command: [
+            'echo "== os"; uname -s; echo "== folder"; pwd; echo "== end"',
+            "printf '<h1>Website</h1>\\n<p>Draft</p>\\n' > page.html",
+          ].join("\n"),
+        },
+      },
+      { name: "Read", args: { file_path: page } },
+      {
+        name: "Edit",
+        args: { file_path: page, old_string: "Draft", new_string: "Changed inside" },
+      },
+      {
+        name: "bash",
+        args: {
+          command: [
+            'echo "== page"; cat page.html; echo "== end"',
+            `git add page.html && git -c user.name=Crew -c user.email=crew@localhost commit -q -m '${CLAUDE_INSIDE_COMMIT}'`,
+          ].join("\n"),
+        },
+      },
+      appCommand(
+        `infinitary-task-axi report --text '${CLAUDE_INSIDE_REPORT}' --summary '${CLAUDE_INSIDE_REPORT}'`,
       ),
     ];
     const next = steps[finished.length];

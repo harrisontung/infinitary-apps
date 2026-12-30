@@ -121,7 +121,8 @@ export type ChannelReply<Answer> =
   | { kind: "answer"; answer: Answer }
   | { kind: "running"; command: string }
   | { kind: "earlier"; command: string; answer: Answer }
-  | { kind: "busy"; command: string };
+  /** `ends`: the command still running is one the tool's stop ends (`browser stop`). */
+  | { kind: "busy"; command: string; ends?: true };
 
 export type BrowserReply = ChannelReply<ChannelAnswer>;
 export type IntegrationReply = ChannelReply<IntegrationChannelAnswer>;
