@@ -24,7 +24,8 @@ import org.junit.runner.RunWith
  * computer's draft; words typed key by key reach it in at most two changes; a note queued on the phone reaches it;
  * another screen's pick shows in the body, its words in the card's field and its comment on the note, and all three show
  * again after the app starts again; a pick made out of reach reaches the draft once the computer is back; and the
- * captain's choice takes the draft away; then what a withdrawn card keeps (`withdrawnCardKeepsItsDraft`).
+ * captain's choice takes the draft away; then what a withdrawn card keeps (`withdrawnCardKeepsItsDraft`) and
+ * what a card that asks the same again starts with (`questionAskedAgainStartsWithItsPick`).
  */
 @RunWith(AndroidJUnit4::class)
 class CardsDraftsJourney : Journey() {
@@ -138,6 +139,7 @@ class CardsDraftsJourney : Journey() {
             waitForDraft(JSONObject().put("gone", true))
         }
         withdrawnCardKeepsItsDraft(facts)
+        questionAskedAgainStartsWithItsPick(facts)
         facts.requireAll()
     }
 
@@ -196,7 +198,13 @@ class CardsDraftsJourney : Journey() {
             assertEquals(typed, replies.getJSONObject(0).getString("text"))
             assertEquals(listOf("tuesday"), picks(replies.getJSONObject(0), "day"))
         }
-        if (exists(By.res("thread-return"))) tap(By.res("thread-return"))
+        if (exists(By.res("thread-return"))) {
+            tap(By.res("thread-return"))
+            // The back's foot shows a Close of its own until the front turns in. A reveal that found that one would not scroll
+            // the front, whose own Close starts below the card's view on a small screen.
+            assertTrue("Card left the withdrawn card's back drawn\n${dump()}", waitForGone(By.res("card-back")))
+            waitForShownBodyRevealed()
+        }
         picture("card-drafts-withdrawn-sent")
         facts.check("Close takes the withdrawn card and its draft away") {
             CardNodes.reveal(device) { CardNodes.bounds(instrumentation, "note-done") }
@@ -204,6 +212,44 @@ class CardsDraftsJourney : Journey() {
             assertTrue("Close left the withdrawn card up\n${dump()}", waitForGone(By.res("card-title").text(title)))
             waitForDraft(JSONObject().put("gone", true))
         }
+    }
+
+    /**
+     * The captain's answer to the plan, "Filled with your earlier picks, marked as brought over" (docs/ios.md, "Unsent picks
+     * on the phone"): a decision withdrawn with a pick on each question, then asked again with one more boat to pick. The new
+     * card shows the day picked, says one pick was brought over and leaves the boat to answer; one press of Clear takes the
+     * pick and the line away, here and in the computer's draft.
+     */
+    private fun questionAskedAgainStartsWithItsPick(facts: Facts) {
+        val first = home("draft-card", body = JSONObject().put("asks", "first").toString()).getString("title")
+        requireVisible(By.res("card-title").text(first), "the card that asks first", REACH_MS)
+        waitForShownBodyRevealed()
+        press(TUESDAY)
+        press(PILOT)
+        waitForDraft(JSONObject().put("answers", JSONObject().put("day", JSONArray().put("tuesday")).put("boat", JSONArray().put("pilot"))))
+        home("draft-withdraw")
+
+        val again = home("draft-card", body = JSONObject().put("asks", "again").toString()).getString("title")
+        requireVisible(By.res("card-title").text(again), "the card that asks again", REACH_MS)
+        waitForShownBodyRevealed()
+        facts.check("A question asked again starts with its earlier pick, marked as brought over, and one asked differently with none") {
+            CardNodes.reveal(device) { CardNodes.bounds(instrumentation, "card-brought-over") }
+            assertEquals("1 pick brought over from the card that ended.", requireVisible(By.res("card-brought-over"), "the brought over line").text)
+            shownPicked(TUESDAY)
+            draftCount("1 to answer")
+            waitForDraft(JSONObject().put("answers", JSONObject().put("day", JSONArray().put("tuesday"))))
+        }
+        picture("card-drafts-brought-over")
+        facts.check("Clear takes the pick brought over and its line away") {
+            CardNodes.reveal(device) { CardNodes.bounds(instrumentation, "card-brought-over-clear") }
+            tap(By.res("card-brought-over-clear").enabled(true))
+            assertTrue("The brought over line stayed after Clear\n${dump()}", waitForGone(By.res("card-brought-over")))
+            requireAbsent(By.res("card-brought-over-clear"), "Clear stayed after its press")
+            shownPicked()
+            draftCount("2 to answer")
+            waitForDraft(JSONObject().put("answers", JSONObject().put("day", JSONArray())))
+        }
+        picture("card-drafts-brought-over-cleared")
     }
 
     /**
@@ -281,6 +327,7 @@ class CardsDraftsJourney : Journey() {
     private companion object {
         const val TUESDAY = "Tuesday"
         const val THURSDAY = "Thursday"
+        const val PILOT = "The pilot boat"
         const val LAUNCH = "The survey launch"
     }
 }

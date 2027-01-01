@@ -13,6 +13,8 @@ The home's place in the task's events (`state.json`) is written and synced there
   whichever comes last,
   without waiting for the other tasks' (`PlacedSessions.releaseAhead`).
   A move can commit during the wait, so callbacks and events are judged again after it as at the door (`PlacedRequests.refusalOf`).
+  A computer whose version numbers no stays has an earlier conversation's answers set aside as its roster loads the task (`PlacedSessions.takeCount`), before that read ends;
+  the set-aside reads none of them, and the log thread reads them where they went (`PlacedLedger.setAside`).
 - **In order.**
   Each file's lines are written in the order they were asked.
   While a begun mark waits for the disk, the task's callbacks asked after it and its events sent after it wait too, so each starts in the order it came (`PlacedLedger.begin`, `allBegun`).

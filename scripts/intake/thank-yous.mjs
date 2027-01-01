@@ -56,7 +56,7 @@ export async function readItem(gh, number, canWrite) {
     const byWorkflow = isBotCrewReply(comment, crewmateLine);
     // Any other bot's note counts on neither side.
     if (!byWorkflow && isAutomation(comment)) continue;
-    const crew = byWorkflow || (!relayedFor(comment, onDiscord) && (await canWrite(loginOf(comment))));
+    const crew = byWorkflow || (!relayedFor(comment) && (await canWrite(loginOf(comment))));
     comments.push({ crew, at: Date.parse(comment.created_at), mark: crew ? readMark(comment.body) : null });
   }
   const labels = (issue.labels ?? []).map((label) => (typeof label === "string" ? label : label.name));

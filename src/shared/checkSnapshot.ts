@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { BATCH_CHECK } from "./batches";
 import type { FactDotState } from "./factDot";
+import { FACT_GAP } from "./factGap.ts";
 import * as m from "./i18n/messages.generated.ts";
 import { englishOf, type SaidPart, saidPart, saidTally } from "./i18n/said.ts";
 
@@ -229,7 +230,7 @@ export function noCheckRan(items: readonly { state: ForgeCheckState }[]): boolea
  * ends the project's record that it runs no pull request checks
  * (docs/forge.md, "A project with no checks"): a skipped check did not run,
  * a required check that has not reported (`expected`) did not either, nor
- * did a workflow still waited for (`awaited`), and the batch check is the app's own, by its name or an earlier queue's.
+ * did what a row of the app's own stands for (`awaited`), and the batch check is the app's own, by its name or an earlier queue's.
  */
 export function checksThatRan<
   T extends { name: string; state: ForgeCheckState; expected?: boolean; awaited?: boolean },
@@ -267,7 +268,7 @@ export function checkSnapshotSummary(reading: CheckSnapshot): {
   const incomplete = reading.complete === false || Boolean(reading.problem);
   const words = tallyOf(reading)
     .map((item) => item.words)
-    .join(" · ");
+    .join(FACT_GAP);
   if (reading.items.length === 0) {
     if (reading.conflict) return { ...problem, overall: "pending", words, dot: "warn" };
     const absent = reading.absenceDeclared && !incomplete;

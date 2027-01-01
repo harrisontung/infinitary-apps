@@ -43,3 +43,10 @@ export function idleCardFacts(
   }
   return { decision, asks, any, own, aside: aside && !shown };
 }
+
+export function newestCard(cards: Card[]): Card | undefined {
+  return cards.reduce<Card | undefined>(
+    (newest, card) => (!newest || card.createdAt >= newest.createdAt ? card : newest),
+    undefined,
+  );
+}

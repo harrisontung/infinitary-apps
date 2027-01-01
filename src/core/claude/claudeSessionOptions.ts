@@ -95,9 +95,9 @@ export const CLAUDE_SESSION_ENV = {
  * with a "Generated with Claude Code" line; empty text hides both
  * (`claudeAttribution.integration.test.ts`). Flag settings are the app's
  * own layer, so the person's own Claude settings stay unread, but for the
- * token command, address and gateway headers a session is handed
- * (`claudeAccess.ts`) and the proxy and certificate authority in its
- * environment (`claudeNetwork.ts`).
+ * keys a session is handed (`ClaudeAccessSettings` in `claudeAccess.ts`) and
+ * the proxy, certificate authority and privacy choices in its environment
+ * (`claudePersonEnv.ts`).
  */
 export const CLAUDE_CODING_SETTINGS = { attribution: { commit: "", pr: "" } } as const;
 
@@ -243,9 +243,10 @@ type ClaudeSessionOptionsInput = {
    */
   exit?: ClaudeClientExit;
   /**
-   * The person's own Claude Code token command, address and gateway headers,
-   * the only keys of their settings a session is handed (`claudeAccess.ts`);
-   * their usage reporting setup goes to the app's receiver instead
+   * The keys of the person's own Claude Code settings a session is handed
+   * (`ClaudeAccessSettings` in `claudeAccess.ts`). Their proxy, certificate
+   * authority and other privacy choices come in `env` (`claudePersonEnv.ts`),
+   * and their usage reporting setup goes to the app's receiver
    * (`claudeReporting.ts`).
    */
   access?: ClientClaudeAccess;
@@ -475,11 +476,12 @@ export function claudeSessionOptions(input: ClaudeSessionOptionsInput): Options 
         ...(input.exit ? { exit: input.exit } : {}),
       }),
       // The account's own login and nothing ambient, the person's own token
-      // command, address and gateway headers, none of their Claude notes,
-      // plus the session state events the settle rule reads, the output
-      // bound, for the seat none of the client's per-turn extras, and for a
-      // coding session the longest command time limit and, on a client that
-      // keeps it, the time a command may hold the turn.
+      // command, address, its key, gateway headers, proxy, certificate
+      // authority and privacy choices, none of their Claude notes, plus the
+      // session state events the settle rule reads, the output bound, for the
+      // seat none of the client's per-turn extras, and for a coding session
+      // the longest command time limit and, on a client that keeps it, the
+      // time a command may hold the turn.
       env: {
         ...claudeSessionEnv(input.env, input.configDir),
         ...access.env,
@@ -494,12 +496,13 @@ export function claudeSessionOptions(input: ClaudeSessionOptionsInput): Options 
       },
       // The person's own Claude configuration is not the app's: a session
       // imports no settings source on any machine. Of the person's own
-      // settings only the token command, address and gateway headers reach
-      // it (`carriedAccess`), a company's usage reporting setup is passed on
-      // by the app's receiver (`claudeReporting.ts`), their proxy and
-      // certificate authority come through `claudeNetwork.ts`, and an
-      // organization's
-      // managed settings reach the client whatever this says. Nor is a
+      // settings only the token command, address, its key, gateway headers and
+      // choice about the check of each site it reads reach it
+      // (`carriedAccess`), a company's usage reporting setup is passed on by
+      // the app's receiver (`claudeReporting.ts`), their proxy, certificate
+      // authority and other privacy choices come through
+      // `claudePersonEnv.ts`, and an organization's managed settings reach
+      // the client whatever this says. Nor is a
       // project's configuration the app's: its settings
       // file would bring its hooks, permission rules and environment, so a
       // coding session is handed its working copy's instructions and skills
@@ -675,8 +678,9 @@ export function claudeSessionOptions(input: ClaudeSessionOptionsInput): Options 
       ...(input.exit ? { exit: input.exit } : {}),
     }),
     // The account's own login and nothing ambient, the person's own token
-    // command, address and gateway headers, none of their Claude notes, plus
-    // the output bound.
+    // command, address, its key, gateway headers, proxy, certificate
+    // authority and privacy choices, none of their Claude notes, plus the
+    // output bound.
     env: {
       ...claudeSessionEnv(input.env, input.configDir),
       ...access.env,
@@ -689,8 +693,9 @@ export function claudeSessionOptions(input: ClaudeSessionOptionsInput): Options 
     },
     settings: { ...access.settings, ...CLAUDE_COMPACTION_SETTINGS },
     // The person's own Claude configuration is not the app's, but for the
-    // token command, address and gateway headers above and the proxy and
-    // certificate authority in the environment (`claudeNetwork.ts`).
+    // access settings above (`carriedAccess`) and the proxy, certificate
+    // authority and privacy choices in the environment
+    // (`claudePersonEnv.ts`).
     settingSources: [],
     // The spec's instruction is the only system prompt the app supplies: no
     // preset (the client still adds its identity line).

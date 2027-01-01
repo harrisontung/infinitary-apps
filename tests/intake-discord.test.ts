@@ -8,6 +8,7 @@
 import { describe, expect, it } from "vitest";
 import { FILING_ACCOUNT, writeDiscordMark } from "../scripts/intake/discord-mark.mjs";
 import { checkDraft, renderBugWelcome } from "../scripts/intake/draft-check.mjs";
+import { relaysToRead } from "../scripts/intake/owed-items.mjs";
 import {
   body,
   CREWMATE,
@@ -107,6 +108,33 @@ describe("a reply to a person on Discord", () => {
       body("The task list filters by project from its filter menu.", "answered"),
     );
   });
+});
+
+// INF-20763's brief: the note that a Discord post matches a GitHub author's issue is no reply to
+// that author, so a round must read that note's words to know it for one.
+it("reads the crew's note on a GitHub author's issue labeled from Discord", () => {
+  const issue = (number: number, labels: string[]) => ({
+    number,
+    created_at: "2026-12-20T10:00:00Z",
+    user: { login: `octo-reporter-${number}`, type: "User" },
+    author_association: "NONE",
+    labels: labels.map((name) => ({ name })),
+  });
+  const note = (number: number, id: number) => ({
+    id,
+    issue_url: `https://api.github.com/repos/example-org/infinitary/issues/${number}`,
+    created_at: "2026-12-21T10:00:00Z",
+    user: { login: FILING_ACCOUNT, type: "User" },
+    author_association: "OWNER",
+  });
+  expect(
+    relaysToRead({
+      open: [issue(1810, ["from-discord"]), issue(1811, ["bug"])],
+      closed: [],
+      comments: [note(1810, 7), note(1811, 8)],
+      permissions: { [FILING_ACCOUNT]: "admin" },
+    } as unknown as Parameters<typeof relaysToRead>[0]),
+  ).toEqual([7]);
 });
 
 it("gives the reader one name for every issue of one thread, and another for another thread's", async () => {

@@ -334,12 +334,11 @@ const CLOSE_GRACE_MS = 20_000;
 /**
  * How long Playwright's close gets to finish once the app's process has
  * ended, in load time (`budgetTimer`). That close also waits for every pipe
- * to the process to close and for the app's debugging connection to drop. On
- * Linux a program the app started inherits the app's own descriptors, those
- * pipes and that connection among them, so a program left running, such as
- * an approved Secrets run (docs/secrets.md, "Journal and reconciliation"),
- * would hold the close until it ended by itself. A Mac's pipes are let go
- * sooner (`MAC_PIPES_MS`).
+ * to the process to close and for the app's debugging connection to drop, so
+ * another process that still holds one would hold the close until it ended by
+ * itself. A program the app starts on Linux holds neither
+ * (src/core/programDescriptors.ts); a Mac's crash handler holds the pipes,
+ * which are let go sooner there (`MAC_PIPES_MS`).
  */
 const AFTER_EXIT_MS = 2_000;
 

@@ -170,6 +170,13 @@ const PLACED_KEPT_PARTS: ReadonlySet<string> = new Set([
 /** One Secrets receipt as a task here keeps it: the route's closed receipt shape, so no value fits. */
 export type KeptSecretReceipt = z.infer<typeof placedSecretReceiptSchema>;
 
+// The library fact is a row of its own in `secret-receipts.json`: an older
+// build's strict schema skips a whole row for one unknown key, so inside the
+// receipt it would lose that build the receipt itself.
+const libraryHintSchema = placedSecretReceiptSchema
+  .pick({ request: true, libraryNotLoaded: true })
+  .required();
+
 /** Waits for a step's deletes, and fails as the first that refused, which the home reads. */
 async function deleted(deletes: Promise<unknown[]>[]): Promise<void> {
   const refusals = (await Promise.all(deletes)).flat();
@@ -422,9 +429,10 @@ export class PlacedTasks {
     const root = this.folders(task).root;
     await removeStaging(this.folders(task).sessions);
     if (keep) {
-      const names = await leftoverNames(root, PLACED_KEPT_PARTS);
-      if (names.length === 0) return { removedFiles: [], bytes: 0, keptFiles: [], keptBytes: 0 };
-      return this.kept.keepLeftovers(task, root, names, keep);
+      const { names, ...stays } = await leftoverNames(root, PLACED_KEPT_PARTS);
+      if (names.length === 0)
+        return { removedFiles: [], bytes: 0, keptFiles: [], keptBytes: 0, ...stays };
+      return { ...(await this.kept.keepLeftovers(task, root, names, keep)), ...stays };
     }
     const deletes: Promise<unknown[]>[] = [];
     const result = await removeTaskLeftovers(root, this.trashDir, task, PLACED_KEPT_PARTS, (dir) =>
@@ -871,9 +879,18 @@ export class PlacedTasks {
       return [];
     }
     if (!Array.isArray(raw)) return [];
+    const hinted = new Set(
+      raw.flatMap((row) => {
+        const hint = libraryHintSchema.safeParse(row);
+        return hint.success ? [hint.data.request] : [];
+      }),
+    );
     return raw.flatMap((row) => {
       const receipt = placedSecretReceiptSchema.safeParse(row);
-      return receipt.success ? [receipt.data] : [];
+      if (!receipt.success) return [];
+      return hinted.has(receipt.data.request)
+        ? [{ ...receipt.data, libraryNotLoaded: true as const }]
+        : [receipt.data];
     });
   }
 
@@ -882,7 +899,12 @@ export class PlacedTasks {
     const { root } = this.folders(task);
     if (!existsSync(root)) return;
     const file = join(root, "secret-receipts.json");
-    const rows = receipts.map((receipt) => placedSecretReceiptSchema.parse(receipt));
+    const rows = receipts.flatMap((kept) => {
+      const { libraryNotLoaded, ...receipt } = placedSecretReceiptSchema.parse(kept);
+      return libraryNotLoaded
+        ? [receipt, { request: receipt.request, libraryNotLoaded }]
+        : [receipt];
+    });
     const temporary = `${file}.next`;
     writeFileSync(temporary, `${JSON.stringify(rows)}\n`, { mode: 0o600 });
     renameSync(temporary, file);

@@ -35,6 +35,7 @@ import {
   type AskTypedUnder,
   askReceipt,
 } from "../storage/askStore";
+import { ORIGIN_CARD_KEY } from "../storage/choiceLine";
 import { readConversation } from "../storage/conversationRead";
 import { readConversationWindow } from "../storage/conversationWindow";
 import { steerReceipt } from "../storage/sentFiles";
@@ -398,6 +399,7 @@ export class TaskCapture {
         data: {
           ...(run ? { [RUN_NOTE_KEY]: run } : {}),
           ...(marked ? { [HOST_MARK_KEY]: true } : {}),
+          ...(origin.kind === "chose" ? { [ORIGIN_CARD_KEY]: origin.cardId } : {}),
           said: line.said,
         },
         feed: false,
@@ -1453,6 +1455,8 @@ export class TaskCapture {
       actor?: TaskEventActor;
       /** The captain's answers to the body's own questions (contract 4.22). */
       answers?: CardAnswer[];
+      /** The card asked a permission of its own crewmate's (`asksPermission`); `besidesPermissions` says who else reads the answer. */
+      permission?: true;
       /**
        * The card evidence's observation of the same choice or close: the
        * explicit alias the unified timeline folds this event into.
@@ -1477,6 +1481,7 @@ export class TaskCapture {
           action: input.action,
           ...(input.how ? { how: input.how } : {}),
           ...(input.answers ? { answers: input.answers } : {}),
+          ...(input.permission ? { permission: true } : {}),
           ...(input.observation ? { observation: input.observation } : {}),
           ...(input.carried ? { carried: input.carried } : {}),
         },

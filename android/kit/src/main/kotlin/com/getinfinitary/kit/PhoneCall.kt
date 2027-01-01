@@ -169,6 +169,26 @@ enum class PhoneCallOutput(val wire: String) {
 /** The home's answer to a call's start. */
 data class PhoneCallStarted(val started: Boolean, val callId: String? = null, val reason: String? = null)
 
+/**
+ * What the home tells every device of the one call it holds (`inf:call:now`, `callNowSchema` in
+ * `src/shared/liveVoice.ts`): the call on now, whichever device it is on, and the last one that ended.
+ */
+data class PhoneCallNow(val call: Call?, val ended: Ended?) {
+    /** `device` is what the captain calls the device it is on; null where the home names none. */
+    data class Call(val id: String, val device: String?)
+    data class Ended(val id: String, val reason: String)
+
+    companion object {
+        fun read(payload: JsonElement?): PhoneCallNow? {
+            val call = payload["call"] ?: return null
+            val on = call["callId"].text?.let { Call(it, call["device"].text) }
+            if (on == null && call != JsonNull) return null
+            val ended = payload["ended"]
+            return PhoneCallNow(on, ended["callId"].text?.let { id -> ended["reason"].text?.let { Ended(id, it) } })
+        }
+    }
+}
+
 /** What a call asks of the home. `PhoneSession` answers it over the paired connection. */
 interface PhoneCallLink {
     /** `none`, `ready` or `unavailable`: the live voice model picked on the home. */
@@ -353,8 +373,12 @@ class PhoneCall internal constructor(
         val working: Boolean = false,
         /** The button the voice got ready and waits on the captain's yes for, lit on its card. */
         val armed: PhoneCallArmed? = null,
+        /** The call on another of the captain's devices, which this phone shows and may end; null while this phone holds one. */
+        val elsewhere: PhoneCallNow.Call? = null,
     ) {
         val on: Boolean get() = stage != Stage.Idle
+        /** A call is on, here or on another device, so the message box has its row. */
+        val onAnywhere: Boolean get() = on || elsewhere != null
     }
 
     private val _shown = MutableStateFlow(Shown())
@@ -425,6 +449,12 @@ class PhoneCall internal constructor(
      */
     private var settled: Job? = null
     private var gate = PhoneSpeechGate()
+    /** The call the home holds, whichever device it is on, as the home last said. */
+    private var atHome: PhoneCallNow.Call? = null
+    /** The last call this phone held, kept once it is over: the home may still name it as on for a moment. */
+    private var lastHeld: String? = null
+    /** Every call `heardNow` heard end on this connection, and why. */
+    private val over = mutableMapOf<String, String>()
     /** Lets an ended call's turns go once they were read. */
     private var leaving: Job? = null
 
@@ -436,7 +466,7 @@ class PhoneCall internal constructor(
         current = call
         gate = PhoneSpeechGate()
         dropTurns()
-        _shown.value = Shown(Stage.Connecting)
+        put(Shown(Stage.Connecting))
         val before = settled
         settled = scope.launch {
             before?.join()
@@ -463,11 +493,11 @@ class PhoneCall internal constructor(
         val id = answer?.takeIf { it.started }?.callId ?: return finish(call, refused(answer?.reason))
         if (call.over) {
             // Hung up before the home had named it.
-            if (call.id == null) { call.id = id; end(id) }
+            if (call.id == null) { named(call, id); end(id) }
             return
         }
-        call.id = id
-        if (call.card != shown) tellCard(call)
+        named(call, id)
+        if (!call.over && call.card != shown) tellCard(call)
     }
 
     private suspend fun openSound(call: Attempt, audio: PhoneCallAudio) {
@@ -495,7 +525,10 @@ class PhoneCall internal constructor(
     fun left() { current?.let { endAndFinish(it, Problem.Left) } }
 
     /** The connection to the home ended, and the home ended the call with it. */
-    internal fun dropped() { current?.let { finish(it, broken) } }
+    internal fun dropped() {
+        over.clear()
+        current?.let { finish(it, broken) }
+    }
 
     /** What a call that broke off says: one that never came on could not start. */
     private val broken: Problem get() = if (_shown.value.stage == Stage.Live) Problem.Dropped else Problem.NotStarted
@@ -575,14 +608,14 @@ class PhoneCall internal constructor(
     internal fun heard(callId: String, live: PhoneCallLive) {
         opening?.takeIf { it.id == null }?.let { opening ->
             if (live != PhoneCallLive.Connecting) return
-            opening.id = callId
             if (opening.over) end(callId)
+            named(opening, callId)
             return
         }
         val call = current?.takeIf { it.id == callId } ?: return
         when (live) {
             PhoneCallLive.Connecting, PhoneCallLive.Live -> {}
-            is PhoneCallLive.Ended -> finish(call, refused(live.reason).let { if (it == Problem.NotStarted) broken else it })
+            is PhoneCallLive.Ended -> ended(call, live.reason)
             is PhoneCallLive.Audio -> {
                 if (call.sound) audio?.play(live.pcm, live.reply) else call.early += live
                 follow(call)
@@ -608,6 +641,37 @@ class PhoneCall internal constructor(
             is PhoneCallLive.Armed -> show { copy(armed = live.armed) }
         }
     }
+
+    /** The home named the call this start opened, which may have ended before its name came. */
+    private fun named(call: Attempt, id: String) {
+        call.id = id; lastHeld = id
+        show { this }
+        over[id]?.let { ended(call, it) }
+    }
+
+    /** The home says the call is over. */
+    private fun ended(call: Attempt, reason: String?) = finish(call, refused(reason).let { if (it == Problem.NotStarted) broken else it })
+
+    /**
+     * What the home tells every device of the call it holds; null while the home in reach tells none. It names the last
+     * call that ended, so an end asked on another device closes the microphone here even when the call's own word of it
+     * comes late or never. Another call being on ends nothing here: only this call's own id does.
+     */
+    internal fun heardNow(now: PhoneCallNow?) {
+        atHome = now?.call
+        // What kept a call from starting here is over.
+        val free = now != null && now.call == null
+        show { if (free && problem == Problem.Busy) copy(problem = null) else this }
+        val gone = now?.ended ?: return
+        over[gone.id] = gone.reason
+        current?.takeIf { it.id == gone.id }?.let { ended(it, gone.reason) }
+    }
+
+    /**
+     * End, on the call of another device. It shows as on until the home says it is over, so an end that never arrived
+     * never looks like one that did.
+     */
+    fun endElsewhere() { _shown.value.elsewhere?.let { end(it.id) } }
 
     /** Runs the voice's move after the one before it and answers what it came to, unless the call ended meanwhile. */
     private fun run(move: PhoneVoiceMove, call: Attempt, callId: String) {
@@ -665,10 +729,12 @@ class PhoneCall internal constructor(
         current = null
         gate = PhoneSpeechGate()
         keepTurns()
-        _shown.value = Shown(problem = problem)
+        put(Shown(problem = problem))
     }
 
-    private fun show(change: Shown.() -> Shown) { _shown.value = _shown.value.change() }
+    private fun show(change: Shown.() -> Shown) = put(_shown.value.change())
+
+    private fun put(shown: Shown) { _shown.value = shown.copy(elsewhere = atHome?.takeIf { !shown.on && it.id != lastHeld }) }
 
     companion object {
         /** How often the voice's words are read against its sound: a few times a word. */

@@ -11,8 +11,8 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.regex.Pattern
 
 /**
- * What the parts on the computer's own Settings pages share (`settings-pages` and `settings-community`): opening a page
- * from the list, reading and pressing what it shows, and what the computer holds afterwards (`settings-state`).
+ * What the parts on the computer's own Settings pages share (`settings-pages`, `settings-community` and
+ * `settings-items`): opening a page from the list, reading and pressing what it shows, and what the computer holds afterwards (`settings-state`).
  */
 abstract class SettingsJourney : TalkJourney() {
     /**

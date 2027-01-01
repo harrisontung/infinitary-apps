@@ -409,7 +409,7 @@ public struct PhoneRunbooksPage: Decodable, Sendable, Equatable {
 }
 
 /// Settings → Community as the script answers it: the switch between Find, Added and Mine, the side shown with one section
-/// per kind of item, each whole on its own, and the project's pages under Find.
+/// per kind of item, each whole on its own, the project's pages under Find, and the page of the item opened.
 public struct PhoneCommunityPage: Decodable, Sendable, Equatable {
     /// A set of choices under one name, such as the switch, and the one chosen.
     public struct Choices: Decodable, Sendable, Equatable {
@@ -417,10 +417,92 @@ public struct PhoneCommunityPage: Decodable, Sendable, Equatable {
         public let choices: [PhoneChoice]
         public let value: String
     }
-    /// The search field, and one kind at a time once there is more than fits.
+    /// The search field, one kind at a time once there is more than fits, and the order of the rows.
     public struct Find: Decodable, Sendable, Equatable {
         public let label: String
         public let kinds: Choices?
+        public let order: Choices?
+    }
+    /// An item whose page opens: what its row knows of it, which the page is asked with.
+    public struct Open: Codable, Sendable, Equatable {
+        public let id: String
+        /// `runbook` or `panel`.
+        public let kind: String
+        public let name: String
+        public let author: String?
+    }
+    /// A shared panel's pictures by theme; none, and its name stands in their place.
+    public struct Pictures: Decodable, Sendable, Equatable {
+        public struct Theme: Decodable, Sendable, Equatable {
+            /// `dark` or `light`.
+            public let theme: String
+            public let sha256: String
+            public let width: Int
+            public let height: Int
+        }
+        public let alt: String
+        public let themes: [Theme]
+        /// What its page says under it.
+        public let caption: String?
+    }
+    /// A line that opens the text of a file or another item's page.
+    public struct Door: Decodable, Sendable, Equatable, Identifiable {
+        public let id: String
+        public let name: String
+        public let line: String?
+        public let file: String?
+        public let open: Open?
+    }
+    /// What opens the rest of a list: its first `shown` stand before the press.
+    public struct Rest: Decodable, Sendable, Equatable {
+        public let shown: Int
+        public let label: String
+    }
+    public struct Fact: Decodable, Sendable, Equatable, Identifiable {
+        public struct Address: Decodable, Sendable, Equatable {
+            public let label: String
+            public let url: String
+        }
+        public let id: String
+        public let term: String
+        public let lines: [String]?
+        public let doors: [Door]?
+        public let link: Address?
+        public let rest: Rest?
+    }
+    /// A shared item's own page.
+    public struct Item: Decodable, Sendable, Equatable {
+        public struct Part: Decodable, Sendable, Equatable, Identifiable {
+            public let id: String
+            public let label: String
+            public let facts: [Fact]
+            public let note: String?
+        }
+        public struct Report: Decodable, Sendable, Equatable {
+            public let label: String
+            public let name: String
+            public let url: String
+        }
+        public struct More: Decodable, Sendable, Equatable {
+            public let label: String
+            public let doors: [Door]
+            public let rest: Rest?
+        }
+        public let id: String
+        public let name: String
+        public let by: String?
+        public let line: String?
+        public let adds: String?
+        public let state: String?
+        public let error: String?
+        public let presses: [Press]
+        public let pictures: Pictures?
+        public let notice: Notice?
+        public let parts: [Part]
+        public let report: Report?
+        public let more: More?
+        /// The side it was opened from, which Back names.
+        public let back: String
     }
     /// A row's button; `ask` is the question that comes first.
     public struct Press: Decodable, Sendable, Equatable {
@@ -444,6 +526,12 @@ public struct PhoneCommunityPage: Decodable, Sendable, Equatable {
         /// What is wrong with the item, or why its last press came to nothing.
         public let error: String?
         public let presses: [Press]
+        /// How often it was added and what it holds, each on its own.
+        public let facts: [String]?
+        /// A shared panel's, whose row is then a tile.
+        public let pictures: Pictures?
+        /// The page the row opens.
+        public let open: Open?
     }
     /// The rows a section leaves out: `alone` shows its kind alone, else that kind's next page follows.
     public struct More: Decodable, Sendable, Equatable {
@@ -481,4 +569,5 @@ public struct PhoneCommunityPage: Decodable, Sendable, Equatable {
     public let none: String?
     public let sections: [Section]
     public let links: Links?
+    public let item: Item?
 }

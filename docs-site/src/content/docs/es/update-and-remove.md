@@ -6,6 +6,7 @@ description: Cómo recibe cada tipo de instalación una nueva versión estable, 
 Infinitary busca una nueva versión estable cada pocas horas.
 Buscar no descarga nada, y no se instala nada hasta que lo eliges.
 Una actualización conserva tu trabajo guardado.
+Una actualización que inicias en Infinitary espera a que el mensaje o la respuesta que estás escribiendo o dictando se envíe o se borre.
 
 ## Cuando sale una nueva versión {#when-a-new-version-is-out}
 

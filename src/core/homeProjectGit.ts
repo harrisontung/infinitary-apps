@@ -6,7 +6,9 @@ import { type GitRouteHandle, isRepository, openGitRoute } from "./forge/gitEndp
 import type { ForgeSignIns } from "./forge/signIns";
 import type { HostAppInfo } from "./host";
 import type { AppPaths } from "./paths";
+import { ownedBranches } from "./tasks/ownedBranches";
 import type { TaskService } from "./tasks/taskService";
+import { keepAwayCopies, samePlace } from "./workspace/awayCopies";
 import type { RepoRegistry } from "./workspace/repoRegistry";
 
 export function homeProjectWorkspace(
@@ -15,6 +17,12 @@ export function homeProjectWorkspace(
   tasks: () => TaskService,
   repos: () => RepoRegistry,
 ) {
+  // By its record's folder, since a handed-over copy stays where it was, outside the app's own.
+  keepAwayCopies(paths.worktreesDir, async (dir) => {
+    for (const { worktreeDir } of tasks().listLive())
+      if (worktreeDir !== "" && (await samePlace(worktreeDir, dir))) return true;
+    return false;
+  });
   return homeCopyKeeper(
     paths,
     knownHosts,
@@ -55,14 +63,7 @@ export function attachHomeProjectGit(
   // opening a change from it; a closed task's key opens nothing, and the
   // branches it created wait for its close's stops (`takeCreated`).
   gitRoute.attach({
-    ownedBranches: (taskId) => {
-      const task = tasks.get(taskId);
-      const declared = tasks
-        .changesFor(taskId)
-        .filter((change) => change.raisedBy.task === taskId)
-        .map((change) => change.head.branch);
-      return [...(task?.branch ? [task.branch] : []), ...declared];
-    },
+    ownedBranches: (taskId) => ownedBranches(tasks, taskId),
     workingBranches: (forgeHost, repository) =>
       repos
         .list()

@@ -1,8 +1,7 @@
 /** Developer-only runner. Account access is metadata plus the production session bindings. */
 import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import Database from "better-sqlite3";
@@ -18,6 +17,7 @@ import { AccountVault } from "../../src/core/pi/accountVault.ts";
 import { claudeStoreDirOf } from "../../src/core/quota/homeQuota.ts";
 import { PROGRESS_TOOL_NAMES } from "../../src/shared/events.ts";
 import { CLAUDE_PROVIDER_ID } from "../../src/shared/providers.ts";
+import { makeRunScratch, removeRunScratch } from "../command-scratch.ts";
 import { ANTIGRAVITY_PROVIDER_ID } from "../../src/shared/antigravity.ts";
 import { AntigravityAuthBackend } from "../../src/core/antigravity/antigravityAuth.ts";
 import { resolveAgyExecutable } from "../../src/core/antigravity/agyExecutable.ts";
@@ -259,6 +259,7 @@ export type Options = {
   approvedHash?: string;
   live?: boolean;
   claudeCrewTurn?: boolean;
+  signal?: AbortSignal;
 };
 /**
  * Where a seat's sessions open, and what stops a Claude seat's client (`stoppableClient`) when a
@@ -864,9 +865,13 @@ export async function runEvaluation(
       saved.sourceHash !== options.sourceHash)
   )
     throw new Error("Live evaluation requires the exact approved run-sheet hash");
-  const scratch = deps.scratch ?? (() => mkdtempSync(join(tmpdir(), "fm-model-eval-")));
+  const scratch = deps.scratch ?? (() => makeRunScratch("fmmodeleval"));
+  const removeScratch = deps.scratch
+    ? (dir: string) => rmSync(dir, { recursive: true, force: true })
+    : removeRunScratch;
   const measured: Omit<Sheet["cases"][number], "calls" | "inputTokens">[] = [];
   for (const [index, test] of evaluation.cases.entries()) {
+    options.signal?.throwIfAborted();
     const dir = scratch();
     let host: Awaited<ReturnType<typeof prepareHost>> | undefined;
     try {
@@ -884,9 +889,10 @@ export async function runEvaluation(
       });
     } finally {
       await host?.close();
-      rmSync(dir, { recursive: true, force: true });
+      removeScratch(dir);
     }
   }
+  options.signal?.throwIfAborted();
   const planned = measured.map((row, index) => ({
     role: row.role,
     bytes: row.promptBytes,
@@ -980,13 +986,18 @@ export async function runEvaluation(
   };
   let stop: string | undefined;
   let clientEnded = false;
-  let cutOpenCase: (() => void) | undefined;
+  let cutOpenCase: ((reason: string) => void) | undefined;
+  const interrupted = "evaluation interrupted";
+  const interrupt = () => {
+    stop = interrupted;
+    cutOpenCase?.(interrupted);
+  };
   /** A Claude run that no longer runs under the crewmate's client cuts its open case and opens no other. */
   const checkClient = () => {
     if (!claude || stop || underClient()) return;
     clientEnded = true;
     stop = CLIENT_ENDED;
-    cutOpenCase?.();
+    cutOpenCase?.(CLIENT_ENDED);
   };
   const clock = new Ticker();
   const watcher = new BoundsWatcher(clock);
@@ -995,8 +1006,10 @@ export async function runEvaluation(
   const backInShell = leaveTaskShell(out);
   const meterScratch = comparison ? scratch() : undefined;
   const meter = comparison ? comparisonMeter(comparison.roundInput, options, deps.boxedComparison?.upstream) : undefined;
+  options.signal?.addEventListener("abort", interrupt, { once: true });
   try {
     for (const [index, test] of evaluation.cases.entries()) {
+      options.signal?.throwIfAborted();
       for (let attempt = 0; ; attempt++) {
         const dir = scratch();
         let host: EvalHost | undefined;
@@ -1031,9 +1044,11 @@ export async function runEvaluation(
           void session?.abort(why).catch(() => {});
           background?.look();
         };
-        cutOpenCase = () => {
-          bounded ??= CLIENT_ENDED;
-          abort("Evaluation stopped: it no longer runs under the Claude crewmate's client");
+        cutOpenCase = (reason) => {
+          bounded ??= reason;
+          abort(reason === CLIENT_ENDED
+            ? "Evaluation stopped: it no longer runs under the Claude crewmate's client"
+            : reason);
         };
         // A whole-task case ends at its first accepted story, normally; its own caps end only it.
         const workspace = limits.workspace;
@@ -1372,7 +1387,7 @@ export async function runEvaluation(
                 frames.push({ ...event, request: requestCount, ...(workspace ? { at: Date.now() } : {}) });
             });
             const images = (host as WorkspaceHost).promptImages;
-            if (!clientEnded) {
+            if (!clientEnded && !options.signal?.aborted) {
               startedTurn = Date.now();
               // The client's own turn clock stops between turns, so a whole task's limit spans its waits.
               const timer = phase ? setTimeout(() => {
@@ -1396,7 +1411,7 @@ export async function runEvaluation(
                 break;
               }
               const next = await followUp();
-              if (next === undefined) break;
+              if (next === undefined || options.signal?.aborted) break;
               followUps.push(next);
               await session.prompt(next);
             }
@@ -1579,12 +1594,13 @@ export async function runEvaluation(
             await (host as WorkspaceHost).cleanup?.(join(out, test.id));
           }
           await host?.close();
-          rmSync(dir, { recursive: true, force: true });
+          removeScratch(dir);
         }
         // A provider failure is the provider's, not the model's: the case runs again on a fresh
         // host while its whole allowance, beside every unrun case's, still fits the ceilings with
         // the sheet's rerun room, and the failed attempt's file stays beside the rerun's.
         if (
+          options.signal?.aborted ||
           !PROVIDER_STOPS.has(stop ?? "") ||
           clientEnded ||
           attempt >= limits.providerReruns ||
@@ -1598,8 +1614,9 @@ export async function runEvaluation(
       }
     }
   } finally {
+    options.signal?.removeEventListener("abort", interrupt);
     try { await meter?.close(); } finally {
-      if (meterScratch) rmSync(meterScratch, { recursive: true, force: true });
+      if (meterScratch) removeScratch(meterScratch);
       backInShell();
       clock.stop();
     }

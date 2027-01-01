@@ -182,7 +182,7 @@ export async function applyMark({ github, context, core }) {
   if (!issue || !comment) return "no comment";
 
   const onDiscord = discordAuthor(issue);
-  const relayed = relayedFor(comment, onDiscord);
+  const relayed = relayedFor(comment);
   const disposition = relayed ? null : readMark(comment.body);
   if (disposition && (await canWrite({ github, owner, repo, login: comment.user?.login }))) {
     const applied = await applyDisposition({ github, owner, repo, issue, disposition });
@@ -192,7 +192,7 @@ export async function applyMark({ github, context, core }) {
   }
 
   const has = (name) => (issue.labels ?? []).some((label) => label.name === name);
-  const byAuthor = onDiscord ? relayed === onDiscord : issue.user?.id != null && comment.user?.id === issue.user.id;
+  const byAuthor = onDiscord ? relayed === onDiscord : !relayed && issue.user?.id != null && comment.user?.id === issue.user.id;
   if (byAuthor && issue.pull_request && issue.state === "closed" && has(CLOSED_BY_TIMER))
     return reopen({ github, core, owner, repo, issue });
   if (byAuthor && has(WAITING)) {

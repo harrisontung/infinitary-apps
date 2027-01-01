@@ -700,3 +700,30 @@ describe("a call the provider ended early", () => {
     expect(cutShort("Call 9", requests, 4, "provider-closed")).toBeUndefined();
   });
 });
+
+/**
+ * INF-22225: on a call the captain was called "Captain" and lost the name their
+ * runbook asks for. The words are Grok Voice's own, from that reproduction.
+ */
+describe("the name a voice calls the person by", () => {
+  const RESULT = "Morning, Juniper. Three tasks are open, and none has started yet.";
+  const counted = (saidAfter: string): RequestRecord => ({
+    ...ask("How many tasks are open right now?", "work", {
+      work: "How many tasks are open right now?",
+    }),
+    name: "Juniper",
+    resultAt: 4_000,
+    resultSpokenAt: 4_600,
+    saidBefore: "Let me look.",
+    saidAfter,
+  });
+
+  it("fails a voice that drops the name its result gave, and passes one that keeps it", () => {
+    const dropped = scoreReplay([counted("Three tasks are open, and none has started yet.")]);
+    expect(dropped.faults.nameLost).toHaveLength(1);
+    expect(dropped.passes).toBe(false);
+    const kept = scoreReplay([counted(RESULT)]);
+    expect(kept.faults.nameLost).toEqual([]);
+    expect(kept.passes).toBe(true);
+  });
+});

@@ -1,4 +1,4 @@
-import type { BatchHold } from "@shared/batches";
+import { type BatchHold, onlyNotStarted } from "@shared/batches";
 import { namedCheck, redChecks } from "@shared/checkNames";
 import { HOME } from "@shared/deviceNames";
 import { formatList } from "@shared/i18n/format";
@@ -6,7 +6,7 @@ import { type Said, said, saidPartSchema } from "@shared/i18n/said";
 import type { TrialBlock } from "./trial";
 
 /** What a line says of the checks that did not pass, as a hold keeps them. */
-type ChecksHeld = Pick<BatchHold, "checks" | "notRun" | "firstFailed">;
+type ChecksHeld = Pick<BatchHold, "checks" | "notRun" | "firstFailed" | "notStarted">;
 
 /** How many checks did not pass, however they ended: what a line says that can name none. */
 const all = (held: ChecksHeld) => new Set(held.checks).size;
@@ -23,6 +23,13 @@ export const BATCH_WORDS = {
       : said("feedBatchMergedMany", { project, label, count }),
   held: (project: string, label: string, held: ChecksHeld | undefined): Said => {
     if (!held?.checks.length) return said("feedBatchHeldUnnamed", { project, label });
+    const missing = onlyNotStarted(held);
+    if (missing) {
+      const [check = "", ...more] = missing.checks;
+      return more.length
+        ? said("feedBatchHeldNotStartedMany", { project, label, count: missing.checks.length })
+        : said("feedBatchHeldNotStarted", { project, label, check });
+    }
     const named = namedCheck(redChecks(held.checks, held.notRun, held.firstFailed));
     if ("count" in named)
       return said("feedBatchHeldNotPassed", { project, label, count: all(held) });
@@ -45,6 +52,12 @@ export const BATCH_WORDS = {
     place
       ? said("feedBatchHeldUnanswered", { project, label, place })
       : said("feedBatchHeldUnansweredHost", { project, label }),
+  /** Its pull request merged at a version the app never kept, so it holds (`BatchHold.mergedUnknown`). */
+  mergedUnknownHeld: (project: string, label: string): Said =>
+    said("feedBatchHeldMergedUnknown", { project, label }),
+  /** Try again on that hold put its changes back in line. */
+  mergedUnknownBack: (project: string, label: string): Said =>
+    said("feedBatchMergedUnknownBack", { project, label }),
   /** The host's merge queue removed the batch without merging it. */
   removedHeld: (project: string, label: string, place: string | null | undefined): Said =>
     place
@@ -80,6 +93,13 @@ export const BATCH_WORDS = {
   // i18n-exempt: a hold's saved detail is English text shown beside the host's own refusals (docs/i18n.md, "Saved facts")
   unconfirmed: (place: string) =>
     `${place} did not confirm the merge and the pull request is still open there. Nothing was sent again: Try again sends a new merge.`,
+  /** The hold's own detail, which an app that does not know this hold shows as the host's words. */
+  // i18n-exempt: read in the person's language by the hold's mark; this is the record's English
+  mergedUnknown:
+    "The pull request merged where the project lives, at a version this app does not know, so which changes went in is not known. Nothing more is sent to it: Try again puts the batch's changes back in line for a new pull request.",
+  // i18n-exempt: a refusal served to an agent's tool; the person's own views offer no send-back here
+  mergedUnknownSendBack:
+    "That batch's pull request already merged at a version the app does not know, so nothing was sent back. Try again puts its changes back in line for a new pull request, and leaves out any the merge already brought in.",
   blocked: (project: string, label: string, place: string | null | undefined): Said =>
     place
       ? said("feedBatchBlocked", { project, label, place })
@@ -284,3 +304,9 @@ export const BATCH_TURN_WORDS = {
   dropped: (behind: TurnBehind, waitedMs: number) =>
     `${HOME.The} waited ${Math.round(waitedMs / 60_000)} minutes for this write's turn at ${behind.project}'s batches, behind ${turnBehind(behind)} when it was asked, and dropped it before it ran, so nothing of it was recorded there. Send it again.`,
 } as const;
+
+/** Why what the last batch ran may not have run on one under a new branch name, for whoever repairs it. */
+export function notStartedCause(missing: NonNullable<BatchHold["notStarted"]>): string {
+  // i18n-exempt: served to the first mate and the crewmate, never shown to a person
+  return `${missing.checks.join(", ")} did not run on ${missing.branch}: the last batch's branch started with ${missing.before}, so a rule on that name, in the project's files or in its host's or check service's settings, is the likely cause. The repair adds the new name to the rule, or declares this version passed where its changes rightly leave one out.`;
+}

@@ -1098,6 +1098,7 @@ async function holdCall(
         ...(desk.front ? { front: desk.front } : {}),
         recalls: request.recalls,
         saidAgain: request.saidAgain,
+        name: request.name,
         spokenAt: 0,
         started: [],
         presses: [],

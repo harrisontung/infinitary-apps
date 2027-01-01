@@ -329,7 +329,10 @@ test("two GitHub accounts: each project's requests carry its own account, and a 
       .click();
     await page.getByRole("menuitem", { name: m.settingsIntegrationsSignOutRemove() }).click();
     // The account's projects are named before it goes; they are left waiting for it.
+    // The sentence names three of the four, and its rows all of them (docs/named-lists.md).
     const removal = page.locator("[data-account-removal]");
+    await removal.locator("[data-names-more]").click();
+    await expect(removal.locator("[data-name-rows] li")).toHaveCount(4);
     await expect(removal).toContainText("atlas");
     await expect(removal).toContainText("charts");
     await expect(removal).toContainText("roadmap");

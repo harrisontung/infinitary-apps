@@ -201,6 +201,7 @@ Os Ajustes do celular têm dois lados, escolhidos no topo.
 **Imediato** reúne os ajustes do seu computador: a linha dele, depois **Projetos**, **Inteligência**, **Manuais**, **Uso**, **Automação**, **Integrações** e **Comunidade**, com as mesmas palavras do seu computador.
 A página do seu computador também diz o que este celular pode fazer lá, mostra o Infinitary naquele computador e traz **Tailscale neste app**.
 **Comunidade** tem três lados: **Buscar** encontra os manuais e painéis que as pessoas compartilham, **Adicionados** atualiza ou remove os que você adicionou, e **Meus** compartilha o que você fez ou o retira.
+Em **Buscar**, toque em um item para abrir a página dele, com o que há nele, a imagem se for um painel, as versões e **Denunciar**.
 Adicionar, compartilhar e retirar perguntam a você primeiro em um cartão, o mesmo que no seu computador.
 **Este celular** (**Este iPad** em um iPad) reúne os do próprio aparelho: **Notificações**, **Aparência**, **Aprovações de Segredos** e **Sobre**, com a versão do app e nossa política de privacidade.
 Depois que seu telefone entra em um computador, as palavras do próprio telefone chamam esse computador pelo nome, como em "Studio Mac mini está fora de alcance", em vez de dizer "seu computador".

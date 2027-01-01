@@ -84,6 +84,20 @@ const CASES: WordsCases<CrewmateCaptainWakeKind> = {
         'Card "Split the repository": the user chose "Split it" (split). The first mate has this choice and starts what it asks for. Your task stays open, since its card "Make the repository private?" (card-p) still asks the user. If this settled that question too, withdraw it with infinitary-card-axi close when it is your card or draws your ask; otherwise leave it up. When nothing on this task asks the user any more, infinitary-task-axi report with finished true.',
     },
     {
+      name: "the captain's choice while the first mate's request waits (outside #3305)",
+      wake: {
+        facts: {
+          kind: "card-choice",
+          to: "crewmate",
+          card: { title: "Split the repository", id: "card-a" },
+          choice: { id: "split", label: "Split it" },
+          stillAsks: { message: { from: "firstmate", request: "req-1" } },
+        },
+      },
+      words:
+        'Card "Split the repository": the user chose "Split it" (split). The first mate has this choice and starts what it asks for. Your task stays open, since the first mate\'s response request req-1 still waits for your answer. Answer it, then infinitary-task-axi report with finished true once nothing on this task asks the user any more.',
+    },
+    {
       name: "a script's choice to a crewmate",
       wake: {
         facts: {

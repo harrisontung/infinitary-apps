@@ -29,6 +29,7 @@ import type {
 import type { UsageWrapped, UsageWrappedRefusal } from "@shared/usageWrapped";
 import type { AxiChannel } from "./axi/channel";
 import type { Batches } from "./batches/batches";
+import type { BatchNames } from "./batches/batchNames";
 import type { HomeBrowserDoor } from "./browsers/homeBrowserDoor";
 import type { Calls } from "./call/calls";
 import type { LiveVoiceModels } from "./call/liveVoiceModels";
@@ -54,6 +55,7 @@ import type { DevicePairing } from "./devices/pairing";
 import type { RemoteLogin } from "./devices/remoteLogin";
 import type { ResetFarewells } from "./devices/resetFarewells";
 import type { SshConnections } from "./devices/sshConnections";
+import type { CloudSandboxes } from "./environments/cloudSandboxes";
 import type { CardFileReads } from "./files/cardFileReads";
 import type { FirstRunService } from "./firstRun";
 import type { ForgeSignIns } from "./forge";
@@ -87,6 +89,7 @@ import type { ComputerLoads } from "./placed/computerLoads";
 import type { ComputerResourceFeed } from "./placed/computerResourceFeed";
 import type { ComputerResources } from "./placed/computerResources";
 import type { LoadLine } from "./placed/loadLine";
+import type { MemoryStopNotices } from "./placed/memoryStopNotices";
 import type { HomeBrowsers } from "./placed/placedBrowsers";
 import type { PlacedSessions } from "./placed/placedSessions";
 import type { PlacedWork } from "./placed/placedWork";
@@ -125,6 +128,7 @@ import type { TaskService } from "./tasks/taskService";
 import type { TaskTimeline } from "./tasks/taskTimeline";
 import type { HomeAdminSteps } from "./terminalStep/homeAdminSteps";
 import type { HomeUpdateChecker } from "./update/homeUpdateChecker";
+import type { UnsentWords } from "./update/unsentWords";
 import type { HomeVideos } from "./video/homeVideos";
 import type { ProjectChanges } from "./workspace/projectChanges";
 import type { ProjectContributions } from "./workspace/projectContributions";
@@ -173,6 +177,8 @@ export type CoreServices = {
   captainPlaces: CaptainPlaces;
   /** Whether someone is at a computer that shows this first mate, which holds a phone's pushes (docs/phone-push.md). */
   someoneHere: SomeoneHere;
+  /** The words an update of this program waits for (docs/alpha.md, "Words not yet sent"). */
+  unsentWords: UnsentWords;
   auth: PiAuthService;
   vault: AccountVault;
   flagship: Flagship;
@@ -292,8 +298,8 @@ export type CoreServices = {
   startShare: (
     item: import("@shared/listingShare").ShareRequest,
   ) => Promise<import("@shared/listingShare").ShareStart>;
-  /** The captain's own panels and runbooks with how each stands in the public list (`inf:settings:listings:mine`). */
-  madeItems: () => Promise<import("@shared/listingShare").MineItem[]>;
+  /** The captain's own panels and runbooks, each linked to its shared copy (`inf:settings:listings:mine`, `:copies`, `:link`). */
+  sharedCopies: Pick<import("./listings/sharedCopies").SharedCopies, "made" | "view" | "change">;
   /** What the window did with each panel, as it last said (`inf:plugins:personal:mounts`). */
   panelMounts: PanelMountsHolder;
   /**
@@ -321,6 +327,8 @@ export type CoreServices = {
   teamQueueLeft: TeamQueueLeft;
   /** The captain's own batches of approved changes, one line and one open batch per project. */
   batches: Batches;
+  /** Each project's change from one batch branch name to another. */
+  batchNames: BatchNames;
   /** Worktree pool and background trash cleanup (also awaited by core integration tests). */
   workspace: WorkspaceService;
   /**
@@ -424,6 +432,8 @@ export type CoreServices = {
   ) => Promise<RuntimeFact[] | null>;
   /** The freeze recorder (docs/freeze-recorder.md); null outside an alpha build. Stopped at dispose. */
   freezeRecorder: FreezeRecorder | null;
+  /** Tells whoever ran a program that a Mac's hard memory limit stopped it (docs/run.md). */
+  memoryStops: MemoryStopNotices;
   /**
    * This Mac's own SSH connection to each computer it added by its address
    * (docs/devices.md, "Through the home's SSH"): the shell starts it once it
@@ -465,6 +475,8 @@ export type CoreServices = {
   deviceSignIns: DeviceSignIns;
   /** The search services the person added to the Web search list, their keys in Secrets (docs/web-search.md). */
   webSearchKeys: SearchKeys;
+  /** The person's accounts at cloud sandbox providers (docs/integrations.md, "Cloud sandboxes"). */
+  cloudSandboxes: CloudSandboxes;
   /** Live voice models in Settings, and the one call with the first mate (docs/live-voice.md). */
   liveVoice: LiveVoiceModels;
   voiceSamples: VoiceSamples;

@@ -55,7 +55,11 @@ and nothing says it is unsigned.
 ## A folder inside a git checkout
 
 A task's working copy is always a whole repository, so a folder below the top of a git checkout is never a project of its own.
-Adding one, in Settings or through the first mate's `adopt`, answers the project already added at the checkout's top, and the setup card's check names that project as already on the list (`RepoRegistry.insideCheckout`, `src/core/workspace/repoRegistry.ts`).
+Adding one,
+in Settings or through the first mate's `adopt`,
+answers the project already added at the checkout's top,
+and the setup card's check names that project as already on the list (`RepoSetup.insideCheckout`,
+`src/core/workspace/repoSetup.ts`).
 With none added there, both refuse it with the words a changed project folder gets, asking for the git project's main folder instead.
 
 ## A folder that is not there
@@ -83,9 +87,20 @@ A copy offers no fresh clone, and the folder's runbooks and panels are not read 
 Settings' Add project shows Folder on <computer> for each computer that runs work, once the first mate's computer lists the `folder-bundle` contract change: a path typed there is checked on that computer, and its reason shows when it cannot be used.
 A window on that computer itself shows its own folder picker in that pill's place, since the folder it picks is that computer's.
 
-`RepoRegistry.setup` (`bringOver`, `src/core/workspace/repoRegistry.ts`, through `FolderArrivals`, `src/core/workspace/folderArrivals.ts`) asks that computer through the computer port (`ComputerFoldersSide`, `src/core/computers/folders.ts`):
+`RepoRegistry.setup` (`RepoSetup.bringOver`,
+`src/core/workspace/repoSetup.ts`,
+through `FolderArrivals`,
+`src/core/workspace/folderArrivals.ts`) asks that computer through the computer port (`ComputerFoldersSide`,
+`src/core/computers/folders.ts`):
 
-1. `look` reads the folder with git's read-only commands: its name, whether it is a git repository's top, its branch and its remotes, each address with any sign-in taken out.
+1. `look` reads the folder with git's read-only commands:
+   its name,
+   whether it is a git repository's top,
+   its branch and its remotes,
+   each address as the folder's git settings hold it,
+   before git rewrites it for a request (`savedRemoteAddress`,
+   `src/core/workspace/git.ts`),
+   with any sign-in taken out.
    A folder with the origin of a project already on the list is answered as that project.
 2. `bundle` makes a git bundle there of every branch and tag and, as one commit on `refs/infinitary/folder-worktree`, the files git does not ignore that differ from the checkout: edited, staged, untracked and deleted ones.
    The bundle is made in a git folder of the app's own outside the folder, so nothing is written into it, its `.git` included (`bundleFolder`, `src/core/files/folderBundle.ts`).
@@ -104,7 +119,7 @@ A step that fails removes the new folder.
 
 A project may hold several repositories, and each task works in one of them (`docs/architecture.md`, rev-11).
 A repository joins a project when it is added, or later by a move ("Moving a repository to another project" below): setup's `project` names the project by its task key, and the repository's tasks take that key.
-`project` and `key` are never both given, and Scratch, the personal workspace and an unknown key are refused in words before anything is cloned, created or linked (`RepoRegistry.joining`).
+`project` and `key` are never both given, and Scratch, the personal workspace and an unknown key are refused in words before anything is cloned, created or linked (`RepoSetup.joining`).
 The first mate passes `project` to `project-setup`; the setup card then asks "Add {repository} to {project}?", shows a Project fact instead of Task key, and its button reads Add repository.
 Settings' Add a repository button adds to a project at once:
 it ends the heading's line of a project of one and follows the last tab of a project of several,
@@ -141,7 +156,7 @@ Combining two projects is moving the repositories of one into the other, never r
 ## Adding a removed project back
 
 Removing a project removes its row and its fleet-root link and deletes no folder, so a project cloned into the projects folder leaves its folder there (`RepoRegistry.unregister`).
-Adding it back links that folder where it is instead of cloning a second copy beside it named with -2 (`RepoRegistry.leftFolder`, `src/core/workspace/repoRegistry.ts`).
+Adding it back links that folder where it is instead of cloning a second copy beside it named with -2 (`RepoSetup.leftFolder`, `src/core/workspace/repoSetup.ts`).
 A clone looks under the name it would take and each numbered name after it, up to the first free one, in the projects folder and in the fleet root, where projects went before another folder was chosen.
 It takes a real folder that no project holds, that is the top of its own git repository, and whose remote is the same project: the same address, or the same owner and name on the same host however the address is spelled, ignoring case where the host does (`sameProject`).
 A folder in a chosen projects folder is taken only while its name is free in the fleet root, where it is linked again.
@@ -172,6 +187,11 @@ It refuses a change to a value the repository's own settings file sets, naming t
 The global `projects-folder` setting still changes where new projects go on typed captain words.
 The first mate applies an exact change the captain named in the captain's words, quoting them as evidence, wherever they reach it: the captain's message, one the captain sends while a turn runs, the captain's reply a crewmate relays, or a schedule the captain set (INF-751).
 The first mate declares that judgment with `on_words: true`; an omitted declaration proposes instead.
+A change to the approved hosting address (`origin`) or to where new work goes,
+the original project or the captain's fork (`contributionDestination`),
+always takes the card,
+even on exact words,
+so the captain sees the old and the new target before clicking (INF-5349).
 The exact-words judgment belongs to its tool guidance, not a host parser.
 Every other proposal, including an ordinary agent-card choice, reaches `ProjectChanges` (`src/core/workspace/projectChanges.ts`) and gets an app-written card showing the old and proposed values.
 Only that card's Apply change button applies the stored patch once; Not now declines the proposal without a change.
@@ -195,6 +215,7 @@ Where it lives is the approved address, not whatever git currently says.
 The app notices a changed origin at startup and before starting a task, and proposes the exact address on the same card; no detection writes the registry or moves its API write fence.
 The address must still match git when the captain approves it, and a read failure never clears an address.
 Detection and registration read the configured origin address before git's transport rewrites, so a local mirror does not become the approved hosting address.
+The approved address holds no sign-in; the folder's own git settings keep the one written there (`docs/saved-data/project-addresses.md`).
 Removing the origin also chooses Local merge and returns Runs on to this computer.
 A project with no approved address cannot choose Pull requests in Settings or through the first mate.
 The expanded Settings row offers Name, Scope, Folder and Where it lives with Save details, using the same dispatcher; its hosting field accepts the address the folder already points at rather than editing git configuration.

@@ -1,3 +1,5 @@
+import type { AllowKind } from "@shared/allowMenu";
+import type { StoredBuildSettings } from "@shared/buildSettings";
 import {
   type CardDraft,
   type CardDraftChange,
@@ -14,9 +16,8 @@ import type { StoredReviewModelPick } from "@shared/reviewModelPick";
  * each open card's draft, which the first mate's computer keeps for every
  * window that shows the card. The window reads every draft at each welcome,
  * sends what the captain changed here - the body's answers by question, the
- * card field's words, its queued notes and the review button's model pick -
- * and takes what another window
- * changed from the `inf:cards:draft` live frame.
+ * card field's words, its queued notes and the review button's model pick and
+ * the Allow button's yes - and takes what another window changed from the `inf:cards:draft` live frame.
  *
  * A change goes up once the captain pauses (`DRAFT_QUIET_MS`), so words
  * typed into a field never go up keystroke by keystroke, and one request per
@@ -41,8 +42,11 @@ export const DRAFT_QUIET_MS = 400;
 const WORDS = "words";
 const NOTES = "notes";
 const REVIEW_MODEL = "reviewModel";
+const BUILD_SETTINGS = "buildSettings";
+const ALLOW = "allow";
+const OWN_PARTS: ReadonlySet<string> = new Set([WORDS, NOTES, REVIEW_MODEL, BUILD_SETTINGS, ALLOW]);
 const answerPart = (name: string) => `answer:${name}`;
-const isAnswerPart = (part: string) => part !== WORDS && part !== NOTES && part !== REVIEW_MODEL;
+const isAnswerPart = (part: string) => !OWN_PARTS.has(part);
 
 type Parts = Map<string, unknown>;
 
@@ -53,12 +57,17 @@ export type DraftParts = {
   notes?: CardNote[];
   /** Null takes the button back to Auto. */
   reviewModel?: StoredReviewModelPick | null;
+  /** Null takes the approval back to the usual settings. */
+  buildSettings?: StoredBuildSettings | null;
+  /** Null takes the Allow button back to its start. */
+  allow?: AllowKind | null;
 };
 
 /**
  * This window's own state of a card: what it holds, each null where it
- * holds nothing. The review model pick is undefined in a window whose home
- * reads no pick, which then neither sends one nor counts one as changed.
+ * holds nothing. The review model pick and the approval's settings are each
+ * undefined in a window whose home reads no such pick, which then neither
+ * sends one nor counts one as changed.
  */
 export type DraftLocal = {
   answers: readonly FrameAnswer[] | null;
@@ -67,6 +76,12 @@ export type DraftLocal = {
   words: string | null;
   notes: readonly CardNote[] | null;
   reviewModel?: StoredReviewModelPick | null;
+  buildSettings?: StoredBuildSettings | null;
+  /**
+   * The Allow button's yes. No home that reads no such pick sends a card to
+   * pick one on, so it is never held back.
+   */
+  allow: AllowKind | null;
 };
 
 /**
@@ -89,6 +104,8 @@ export type DraftDeps = {
   ended: (cardId: string) => boolean;
   /** An ended card's picks not sent, as the first mate's computer counts them; undefined for an open one's draft. */
   unsentPicks: (cardId: string, picks: number | undefined) => void;
+  /** The questions holding a pick brought over from an ended card, as the first mate's computer names them. */
+  broughtOver: (cardId: string, names: readonly string[]) => void;
   /** Shows another window's change here; its write may reach `changed` before it returns. */
   apply: (cardId: string, parts: DraftParts) => void;
   send: (cardId: string, change: CardDraftChange) => Promise<CardDraftChanged>;
@@ -117,6 +134,8 @@ function partsOfDraft(draft: CardDraft): Parts {
   parts.set(WORDS, draft.words);
   parts.set(NOTES, draft.notes);
   parts.set(REVIEW_MODEL, draft.reviewModel ?? null);
+  parts.set(BUILD_SETTINGS, draft.buildSettings ?? null);
+  parts.set(ALLOW, draft.allow ?? null);
   return parts;
 }
 
@@ -127,6 +146,8 @@ function draftParts(parts: Parts): DraftParts {
     if (part === WORDS) named.words = value as string;
     else if (part === NOTES) named.notes = value as CardNote[];
     else if (part === REVIEW_MODEL) named.reviewModel = value as StoredReviewModelPick | null;
+    else if (part === BUILD_SETTINGS) named.buildSettings = value as StoredBuildSettings | null;
+    else if (part === ALLOW) named.allow = value as AllowKind | null;
     else answers.push(value as FrameAnswer);
   }
   if (answers.length > 0) named.answers = answers;
@@ -443,6 +464,8 @@ export class DraftSync {
           ...(answer.passed?.words ? [WORDS] : []),
           ...(answer.passed?.notes ? [NOTES] : []),
           ...(answer.passed?.reviewModel ? [REVIEW_MODEL] : []),
+          ...(answer.passed?.buildSettings ? [BUILD_SETTINGS] : []),
+          ...(answer.passed?.allow ? [ALLOW] : []),
         ]);
         for (const part of sent.keys()) {
           const base = again?.get(part);
@@ -477,10 +500,11 @@ export class DraftSync {
     const marked = this.dirty.get(cardId);
     const flying = this.flying.get(cardId)?.parts;
     const take: Parts = new Map();
-    // A window that holds no model pick (its home reads none) takes none either.
-    const picks = this.deps.local(cardId).reviewModel !== undefined;
+    // A window that holds no such pick (its home reads none) takes none either.
+    const held = this.deps.local(cardId);
     for (const [part, value] of partsOfDraft(latest)) {
-      if (part === REVIEW_MODEL && !picks) continue;
+      if (part === REVIEW_MODEL && held.reviewModel === undefined) continue;
+      if (part === BUILD_SETTINGS && held.buildSettings === undefined) continue;
       const elsewhere = !was || canonical(was.get(part)) !== canonical(value);
       const refused = sent?.has(part) === true && canonical(sent.get(part)) !== canonical(value);
       // What this window sent and the draft kept is what its body showed when it went. Handed
@@ -497,6 +521,7 @@ export class DraftSync {
     if (!stale) {
       this.heard.set(cardId, draft);
       this.deps.unsentPicks(cardId, draft.unsentPicks);
+      this.deps.broughtOver(cardId, draft.broughtOver ?? []);
     }
     this.persist(cardId);
     if (take.size === 0) return;
@@ -517,7 +542,7 @@ export class DraftSync {
     const placed = this.placed.get(cardId) ?? new Map<string, { taken: unknown; shown: unknown }>();
     const now = this.localParts(cardId, false);
     for (const [part, taken] of take) {
-      // No body reads the card's words, notes or model pick back over what `apply` wrote.
+      // No body reads the card's words, notes or button picks back over what `apply` wrote.
       if (!isAnswerPart(part)) continue;
       const shown = placed.has(part) ? placed.get(part)?.shown : local.get(part);
       // A preview's setting a body took stays out of the answers here, so nothing was put in its place.
@@ -606,7 +631,7 @@ export class DraftSync {
   }
 
   /**
-   * A window's state as parts. Words, notes and a model pick it holds none
+   * A window's state as parts. Words, notes and button picks it holds none
    * of read as none, except where only what it holds counts (a restart's
    * first welcome, when this window's words were never kept).
    */
@@ -617,6 +642,9 @@ export class DraftSync {
     if (local.notes !== null || !presentOnly) parts.set(NOTES, local.notes ?? []);
     if (local.reviewModel !== undefined && (local.reviewModel !== null || !presentOnly))
       parts.set(REVIEW_MODEL, local.reviewModel);
+    if (local.buildSettings !== undefined && (local.buildSettings !== null || !presentOnly))
+      parts.set(BUILD_SETTINGS, local.buildSettings);
+    if (local.allow !== null || !presentOnly) parts.set(ALLOW, local.allow);
     return parts;
   }
 }

@@ -166,8 +166,13 @@ describe("FirstmateAgent answer delivery", () => {
         title: "Memory pressure on the Mac mini has two likely causes",
         body: "<p>A file indexer or a build is holding the most memory.</p>",
         actions: [
-          { id: "find", label: "Find what's using the memory", default: true },
-          { id: "wait", label: "Leave it for now" },
+          {
+            id: "find",
+            label: "Find what's using the memory",
+            follows: "Its author takes it from here.",
+            default: true,
+          },
+          { id: "wait", label: "Leave it for now", follows: "Its author takes it from here." },
         ],
       });
     const cardId = shown?.content[0]?.text?.match(/\((card-fm-[^)]+)\)/)?.[1] ?? "";
@@ -179,12 +184,15 @@ describe("FirstmateAgent answer delivery", () => {
     expect(retries(f)).toEqual([]);
 
     // The click's step names the message on the work it starts.
-    const started = await toolsOf(f.specs).get("spawn_crewmate")?.execute("s1", {
-      title: "Find what is using the Mac mini's memory",
-      goal: "Name the process holding the memory and how to relieve it",
-      user_words: "Find what's using the memory",
-      ask_id: ask?.id,
-    });
+    const started = await toolsOf(f.specs)
+      .get("spawn_crewmate")
+      ?.execute("s1", {
+        title: "Find what is using the Mac mini's memory",
+        goal: "Name the process holding the memory and how to relieve it",
+        user_words: "Find what's using the memory",
+        ask_id: ask?.id,
+        shape: { kind: "fix" },
+      });
     // Recorded at once; its crewmate starts behind the answer (INF-3060).
     expect(started?.content[0]?.text).toContain("it is starting now");
     await vi.waitFor(() => expect(f.crewSpecs).toHaveLength(1));
@@ -229,12 +237,15 @@ describe("FirstmateAgent answer delivery", () => {
     // A later step names the message, its notice up, on the work it starts.
     notifyProse(f.db, f.agent, "[fm-op] a crewmate reported on PR 58", "agent");
     await drained(f.session, 3);
-    await toolsOf(f.specs).get("spawn_crewmate")?.execute("s1", {
-      title: "Check whether PR 58 merged",
-      goal: "Say whether PR 58 merged",
-      user_words: "is PR 58 merged?",
-      ask_id: ask?.id,
-    });
+    await toolsOf(f.specs)
+      .get("spawn_crewmate")
+      ?.execute("s1", {
+        title: "Check whether PR 58 merged",
+        goal: "Say whether PR 58 merged",
+        user_words: "is PR 58 merged?",
+        ask_id: ask?.id,
+        shape: { kind: "fix" },
+      });
     await vi.waitFor(() => expect(f.crewSpecs).toHaveLength(1));
     await finish(f);
     expect(noticeOf(f)?.id).toBe(notice);
@@ -295,7 +306,7 @@ describe("FirstmateAgent answer delivery", () => {
     await expect(
       toolsOf(f.specs)
         .get("create_task")
-        ?.execute("t1", { title: "Recheck PR 58", ask_id: ask?.id }),
+        ?.execute("t1", { title: "Recheck PR 58", ask_id: ask?.id, kind: "fix" }),
     ).rejects.toThrow(/has ended/);
     await finish(f);
   });
@@ -354,8 +365,18 @@ describe("FirstmateAgent answer delivery", () => {
       body: "<p>Both panels pieces are planned there.</p>",
       answering: true,
       actions: [
-        { id: "ok", label: "That's what I meant", default: true },
-        { id: "other", label: "I meant other work", declines: true },
+        {
+          id: "ok",
+          label: "That's what I meant",
+          follows: "Its author takes it from here.",
+          default: true,
+        },
+        {
+          id: "other",
+          label: "I meant other work",
+          follows: "Its author takes it from here.",
+          declines: true,
+        },
       ],
     };
     const replyUnderDecision = async (f: Fixture, card: Record<string, unknown> = decision) => {
@@ -473,12 +494,15 @@ describe("FirstmateAgent answer delivery", () => {
 
     notifyProse(f.db, f.agent, "[fm-op] a crewmate reported on PR 58", "agent");
     await drained(f.session, 3);
-    await toolsOf(f.specs).get("spawn_crewmate")?.execute("s1", {
-      title: "Check whether PR 58 merged",
-      goal: "Say whether PR 58 merged",
-      user_words: "is PR 58 merged?",
-      ask_id: ask?.id,
-    });
+    await toolsOf(f.specs)
+      .get("spawn_crewmate")
+      ?.execute("s1", {
+        title: "Check whether PR 58 merged",
+        goal: "Say whether PR 58 merged",
+        user_words: "is PR 58 merged?",
+        ask_id: ask?.id,
+        shape: { kind: "fix" },
+      });
     await vi.waitFor(() => expect(f.crewSpecs).toHaveLength(1));
     await finish(f);
     const work = f.tasks.list().find((task) => task.title === "Check whether PR 58 merged");
@@ -548,8 +572,8 @@ describe("FirstmateAgent answer delivery", () => {
       body: "<p>2 + 2 = 4.</p>",
       answering: true,
       actions: [
-        { id: "ok", label: "Thanks", default: true },
-        { id: "more", label: "Explain more" },
+        { id: "ok", label: "Thanks", follows: "Its author takes it from here.", default: true },
+        { id: "more", label: "Explain more", follows: "Its author takes it from here." },
       ],
     });
     const id = shown?.content[0]?.text?.match(/\((card-fm-[^)]+)\)/)?.[1] ?? "";
@@ -573,8 +597,13 @@ describe("FirstmateAgent answer delivery", () => {
       title: "The panels plan is already in the apps repo",
       body: "<p>Did you mean that plan?</p>",
       actions: [
-        { id: "meant", label: "That's what I meant", default: true },
-        { id: "other", label: "I meant other work" },
+        {
+          id: "meant",
+          label: "That's what I meant",
+          follows: "Its author takes it from here.",
+          default: true,
+        },
+        { id: "other", label: "I meant other work", follows: "Its author takes it from here." },
       ],
     });
     const id = shown?.content[0]?.text?.match(/\((card-fm-[^)]+)\)/)?.[1] ?? "";
@@ -937,11 +966,14 @@ it("shows a words-only answer as the reply line while another message's card is 
     await tick();
   };
   await f.agent.converse("design a pull request comment flow");
-  await toolsOf(f.specs).get("spawn_crewmate")?.execute("s1", {
-    title: "Plan the pull request comment flow",
-    goal: "Design the flow",
-    user_words: "design a pull request comment flow",
-  });
+  await toolsOf(f.specs)
+    .get("spawn_crewmate")
+    ?.execute("s1", {
+      title: "Plan the pull request comment flow",
+      goal: "Design the flow",
+      user_words: "design a pull request comment flow",
+      shape: { kind: "fix" },
+    });
   await vi.waitFor(() => expect(f.crewSpecs).toHaveLength(1));
   await finish("Started the plan.");
   const plan = f.tasks.list().find((task) => task.title === "Plan the pull request comment flow");

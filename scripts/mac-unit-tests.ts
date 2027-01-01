@@ -60,6 +60,7 @@ export const MAC_UNIT_FILES = [
   "src/core/devices/remoteLoginPassword.test.ts",
   "src/core/devices/remoteLoginUbuntu.test.ts",
   "src/core/devices/remoteLoginUpdate.test.ts",
+  "src/core/terminalStep/sshStepSignIn.integration.test.ts",
   "src/core/devices/joinCommand.test.ts",
   "src/core/devices/computerUpdate.test.ts",
   "src/core/devices/computerUpdateDownload.test.ts",
@@ -79,8 +80,11 @@ export const MAC_UNIT_FILES = [
   "src/core/placed/diskBrake.integration.test.ts",
   // The guard's reading, wake and end of a server macOS paused (task_suspend, pid_suspend).
   "src/core/silence/guardProcess.integration.test.ts",
+  "src/core/silence/memoryGuard.integration.test.ts",
   // Idle disk diagnosis samples native Mac process identities only on demand.
   "src/core/placed/diskWatch.integration.test.ts",
+  // The bytes a file alone holds, which only APFS answers for a clone (getattrlistbulk).
+  "src/core/placed/ownSpace.integration.test.ts",
   // The cleanup looks' process reads on a Mac: BSD ps, whose comm column shows a
   // program's own name, lsof's working folder, vmmap and footprint.
   "src/core/runbooks/cleanupProcessReads.integration.test.ts",

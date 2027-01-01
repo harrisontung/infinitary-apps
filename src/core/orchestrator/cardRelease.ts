@@ -14,6 +14,7 @@ import type { CardEvidence } from "./cardEvidence";
 import type { CardAuthorRef, CardServiceHost, CloseOut } from "./cardStackTypes";
 import type { CardStage } from "./cardStage";
 import { authorKey } from "./cardThreads";
+import type { CarriedPicks } from "./carriedPicks";
 import type { ReworkVerdict } from "./reworkHold";
 
 /**
@@ -38,8 +39,8 @@ export type CardReleaseOps = {
 /**
  * When a card reaches the stage (docs/card-threads.md "When a card reaches
  * the stage"): an author's close-out releases what it held, a captain's
- * reply holds a card until its answer, and a reworked merge card waits for
- * its new version's checks. `CardService` composes it over the same open
+ * reply holds a card until its answer, and a reworked merge card waits until
+ * its new version can be decided. `CardService` composes it over the same open
  * cards, stage and evidence.
  */
 export class CardRelease {
@@ -51,6 +52,8 @@ export class CardRelease {
     private readonly cards: Map<string, Card>,
     private readonly stage: CardStage,
     private readonly evidence: CardEvidence,
+    /** The picks an ended card left for a new one that asks the same. */
+    private readonly carried: CarriedPicks,
     private readonly ops: CardReleaseOps,
   ) {}
 
@@ -149,7 +152,7 @@ export class CardRelease {
       card = back;
     }
     if (card.awaiting === "close-out") {
-      // A reworked merge card held for its checks stays as the captain left it (INF-6241).
+      // A reworked merge card held for its new version stays as the captain left it (INF-6241).
       const showed = this.release(card, reason, ask);
       if (!this.cards.has(card.id)) return true;
       if (!showed && aside) this.ops.saveCard({ ...card, minimized: true });
@@ -166,18 +169,19 @@ export class CardRelease {
         }),
       );
     } else {
-      if (wrote) this.recommendAgain(card);
+      if (wrote) this.picksFollow(card);
       return moved;
     }
     this.stage.release(card, "shown");
     // Only now does `shown` read this version, so its picks follow it here,
     // a returned card's included.
-    this.recommendAgain(card);
+    this.picksFollow(card);
     return true;
   }
 
-  /** A crewmate's card revised on the stage: Recommend defaults' untouched picks follow it. */
-  private recommendAgain(card: Card): void {
+  /** A card's rewrite reached the stage: the picks brought over follow it, then Recommend defaults' untouched ones. */
+  private picksFollow(card: Card): void {
+    this.carried.revised(card);
     if (card.author === "crewmate") this.host.recommendAgain?.(card);
   }
 
@@ -214,9 +218,9 @@ export class CardRelease {
       this.stage.hold(card, { forMerge: true });
       return false;
     }
-    // A reworked merge card waits for its new version's checks, not its
-    // author (INF-6241): `recheckHeld` returns it once nothing holds it.
-    const verdict = card.awaiting === "close-out" ? this.host.reworkHold?.(card) : undefined;
+    // A reworked merge card waits for its new version, not its author
+    // (INF-6241): `recheckHeld` returns it once nothing holds it.
+    const verdict = card.awaiting === "close-out" ? this.reworkVerdict(card) : undefined;
     if (verdict) {
       this.holdRework(card, verdict);
       return false;
@@ -232,6 +236,7 @@ export class CardRelease {
       this.stage.hold(card, { forCritique: true });
       return false;
     }
+    const first = !this.reachedStage(card);
     const { forChecks: before, forCritique: critiqued } = this.stage.of(card);
     this.stage.release(card, "forMerge", "forChecks", "forCritique");
     const { awaiting: _awaiting, sentBackAt: _sentBackAt, minimized: _aside, ...shown } = card;
@@ -262,14 +267,17 @@ export class CardRelease {
       actor: "crewmate",
       closeOut: reason,
       ...(returned ? { returned } : {}),
-      ...(before ? { heldFor: before } : {}),
+      ...(before ? { heldFor: before.hold } : {}),
     });
+    const decided = first && this.carried.arrive(shown);
     // Only a first arrival in a running app is chosen: a card back after the
     // captain's reply is theirs to answer, whatever the setting, and a card
     // released at boot reaches the stage before the supervisor
     // that would resolve it exists and its crewmate's process is gone
     // (docs/fleet.md, "Decision cards").
-    if (!returned && reason !== "restart") this.host.chooseAutomatically?.(shown);
+    if (!returned && reason !== "restart" && this.host.chooseAutomatically?.(shown)) return true;
+    // Read as late as this, so an author that asks again and then withdraws the old card in one turn counts too.
+    if (first && !decided) this.carried.give(shown, this.carried.find(shown));
     return true;
   }
 
@@ -326,9 +334,14 @@ export class CardRelease {
     this.broadcastReleased(released);
   }
 
+  /** What holds a reworked merge card now, given when the last verdict saw other work holding it. */
+  private reworkVerdict(card: Card): ReworkVerdict | undefined {
+    return this.host.reworkHold?.(card, this.stage.of(card).forChecks?.waitedAt);
+  }
+
   /** Keep a reworked merge card off the stage for what holds it. */
-  private holdRework(card: Card, { hold, checking }: ReworkVerdict): void {
-    this.stage.hold(card, { forChecks: hold });
+  private holdRework(card: Card, { hold, checking, waitedAt }: ReworkVerdict): void {
+    this.stage.hold(card, { forChecks: { hold, ...(waitedAt === undefined ? {} : { waitedAt }) } });
     // The note says the card waits for its new version's checks: a reply
     // answered with no push, or a push with no checks to run, returns once
     // the crewmate's work ends, unnoted.
@@ -356,7 +369,7 @@ export class CardRelease {
     for (const id of this.stage.forChecks()) {
       const card = this.cards.get(id);
       if (card?.awaiting !== "close-out") continue;
-      const verdict = this.host.reworkHold?.(card);
+      const verdict = this.reworkVerdict(card);
       if (verdict) this.holdRework(card, verdict);
       else if (this.releaseWrites(card, reason, released, false, "recheck")) moved = true;
     }
@@ -375,7 +388,7 @@ export class CardRelease {
 
   /**
    * Whether a merge card of the task waits on its change's version: under
-   * a captain's reply, or held for its new version's checks (INF-6241).
+   * a captain's reply, or held for that version (INF-6241).
    */
   awaitsVersion(taskId: string): boolean {
     for (const card of this.cards.values()) {

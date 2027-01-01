@@ -16,6 +16,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { withLockSync } from "./bench/lock.ts";
 import { cloneOrCopy } from "./clone-or-copy.ts";
+import { withCommandScratch } from "./command-scratch.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -226,22 +227,22 @@ function versionTree(root: string, commit: string, inPlace: boolean): string {
     writePhoneFiles(root, "pipe");
     return withWritten(root, commit, root);
   }
-  const folder = mkdtempSync(join(tmpdir(), "phone-files-"));
-  const checkout = join(folder, "checkout");
-  try {
-    git(root, ["worktree", "add", "--quiet", "--detach", checkout, commit]);
-    install(root, checkout, commit);
-    // Its own command, so its own list of generators.
-    execFileSync(process.execPath, ["scripts/phone-files.ts"], {
-      cwd: checkout,
-      stdio: ["ignore", "pipe", "pipe"],
-      maxBuffer: 64 * 1024 * 1024,
-    });
-    return withWritten(root, commit, checkout);
-  } finally {
-    if (existsSync(checkout)) git(root, ["worktree", "remove", "--force", checkout]);
-    rmSync(folder, { recursive: true, force: true });
-  }
+  return withCommandScratch("phonefiles", (folder) => {
+    const checkout = join(folder, "checkout");
+    try {
+      git(root, ["worktree", "add", "--quiet", "--detach", checkout, commit]);
+      install(root, checkout, commit);
+      // Its own command, so its own list of generators.
+      execFileSync(process.execPath, ["scripts/phone-files.ts"], {
+        cwd: checkout,
+        stdio: ["ignore", "pipe", "pipe"],
+        maxBuffer: 64 * 1024 * 1024,
+      });
+      return withWritten(root, commit, checkout);
+    } finally {
+      if (existsSync(checkout)) git(root, ["worktree", "remove", "--force", checkout]);
+    }
+  });
 }
 
 /**

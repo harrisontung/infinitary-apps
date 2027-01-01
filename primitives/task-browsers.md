@@ -29,7 +29,11 @@ Do not add a second store of website sign-ins: each computer's signed-in sites l
   its evidence files,
   a site's asks,
   whether anything answers at a page's loopback address,
-  who holds a browser and what each of its pages does ([`../docs/task-browser.md`](../docs/task-browser.md),
+  who holds a browser,
+  a browser as the captain reads it,
+  who watches it,
+  a page from the project and Open again,
+  what stays of a stopped browser and what each of its pages does ([`../docs/task-browser.md`](../docs/task-browser.md),
   "What a crewmate has").
 - One writer each: `WebSignIns` over `userData/web-sign-ins/` ([`../src/core/browser/webSignIns.ts`](../src/core/browser/webSignIns.ts)), reached only through `TaskBrowsers` ([`../docs/task-browser.md`](../docs/task-browser.md), "Signed-in sites").
 - Where a page may go: `decideRequest` ([`../src/core/browser/destinations.ts`](../src/core/browser/destinations.ts)) and the connection guard `startConnectionGuard` ([`../src/core/browser/connectionGuard.ts`](../src/core/browser/connectionGuard.ts)), with `isPublicAddress` ([`../src/core/browser/addresses.ts`](../src/core/browser/addresses.ts)).
@@ -117,7 +121,20 @@ Do not add a second store of website sign-ins: each computer's signed-in sites l
 
 ## Checks
 
-- The `taskBrowsers.*.test.ts` files beside the owner, over one stand-in host ([`../tests/helpers/taskBrowserStandIn.ts`](../tests/helpers/taskBrowserStandIn.ts)): reading and lifecycle ([`reading`](../src/core/browser/taskBrowsers.reading.test.ts)), the captain's view and second pages ([`view`](../src/core/browser/taskBrowsers.view.test.ts)), control, help and form resend ([`handoff`](../src/core/browser/taskBrowsers.handoff.test.ts)), signed-in pages and signed-in sites ([`signIns`](../src/core/browser/taskBrowsers.signIns.test.ts)), input actions, files and downloads ([`actions`](../src/core/browser/taskBrowsers.actions.test.ts)), and what Point at reads of a page ([`places`](../src/core/browser/taskBrowsers.places.test.ts)).
+- The `taskBrowsers.*.test.ts` files beside the owner,
+  over one stand-in host ([`../tests/helpers/taskBrowserStandIn.ts`](../tests/helpers/taskBrowserStandIn.ts)):
+  reading and lifecycle ([`reading`](../src/core/browser/taskBrowsers.reading.test.ts)),
+  the captain's view and second pages ([`view`](../src/core/browser/taskBrowsers.view.test.ts)),
+  control,
+  help and form resend ([`handoff`](../src/core/browser/taskBrowsers.handoff.test.ts)),
+  signed-in pages and signed-in sites ([`signIns`](../src/core/browser/taskBrowsers.signIns.test.ts)),
+  input actions,
+  files and downloads ([`actions`](../src/core/browser/taskBrowsers.actions.test.ts)),
+  the fact of several pages and refused addresses ([`fact`](../src/core/browser/taskBrowsers.fact.test.ts)),
+  several views on one browser ([`watching`](../src/core/browser/taskBrowsers.watching.test.ts)),
+  a page from the project and Open again stopped midway ([`opens`](../src/core/browser/taskBrowsers.opens.test.ts)),
+  what stays across a restart ([`kept`](../src/core/browser/taskBrowsers.kept.test.ts)),
+  and what Point at reads of a page ([`places`](../src/core/browser/taskBrowsers.places.test.ts)).
 - [`../src/core/browser/localDials.integration.test.ts`](../src/core/browser/localDials.integration.test.ts): the helper that holds the guard's connections to this computer's own servers.
 - [`../src/core/browser/connectionGuard.test.ts`](../src/core/browser/connectionGuard.test.ts), [`../src/core/browser/destinations.test.ts`](../src/core/browser/destinations.test.ts), [`../src/core/browser/addresses.test.ts`](../src/core/browser/addresses.test.ts): where a page may go.
 - [`../src/core/browser/webSignIns.test.ts`](../src/core/browser/webSignIns.test.ts): the list of signed-in sites: one entry per site with its rule and no cookie or page storage, a copy from before deleted unread, and a failure mark bound to its entry.

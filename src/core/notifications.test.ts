@@ -6,6 +6,7 @@ import { RISK_DIMENSIONS, type RiskDeclaration } from "@shared/risk";
 import { describe, expect, it, vi } from "vitest";
 import { presentationCardBody } from "./forge/presentation";
 import { authorAnswer, CardNotifier, NOTICE_BODY_LIMIT, type NoticeFacts } from "./notifications";
+import { drawnWithCritique } from "./orchestrator/planCritiqueDraw";
 import { placePlanStrips, planPartsStrip, planStepsPanel } from "./orchestrator/planPartsStrip";
 import { askedQuestions, drawnWithAdvice } from "./orchestrator/reviewAdviceDraw";
 import { pendingMergeLine } from "./orchestrator/settleWords";
@@ -348,6 +349,48 @@ describe("CardNotifier", () => {
       expect(notice.body).toBe(
         "Show the line once\nThe daily card and the thread both show the line.",
       );
+    });
+
+    // INF-22217's approved plan: the app's Critique block opens a plan card, and the notice of
+    // that card still reads the planner's own first sentence.
+    it("a plan card shows its planner's first sentence, past the Critique block that opens it", () => {
+      const drawn = drawnWithCritique(
+        {
+          title: "Show the line once",
+          body: "<p>Part 1 moves the line to the daily card.</p>",
+          actions: [{ id: "approve", label: "Approve and build" }],
+        },
+        {
+          cardId: "plan",
+          version: "v1",
+          state: "done",
+          model: "Grok 5 Heavy",
+          findings: [
+            {
+              id: "f1",
+              seriousness: "serious",
+              where: "Part 1",
+              sentence: "The thread loses the line it reads today.",
+              instead: "Keep the line in the thread.",
+              way: "change-plan",
+              evidence: "src/daily.ts:88 adds the line for each card.",
+            },
+          ],
+          toldVersion: "v1",
+          at: 1,
+        },
+        "v2",
+        true,
+      ).body;
+      expect(drawn.indexOf("The thread loses the line")).toBeGreaterThan(-1);
+      expect(drawn.indexOf("The thread loses the line")).toBeLessThan(
+        drawn.indexOf("Part 1 moves"),
+      );
+      const notice = noticeOf(
+        card({ id: "plan", author: "crewmate", title: "Show the line once", body: drawn }),
+        () => ({ project: "infinitary" }),
+      );
+      expect(notice.body).toBe("Show the line once\nPart 1 moves the line to the daily card.");
     });
 
     // INF-7341's approved plan, part 3: the app draws "When each part and step starts" in a plan

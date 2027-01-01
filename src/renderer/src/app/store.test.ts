@@ -138,7 +138,11 @@ describe("the last turn above the input (./LastTurn, docs/composer.md)", () => {
     lastTurn.mockReset();
     vi.stubGlobal("window", {
       infinitary: {
-        conversation: { send: vi.fn(async () => ({ ok: true as const })), lastTurn },
+        conversation: {
+          send: vi.fn(async () => ({ ok: true as const })),
+          lastTurn,
+          tryAgain: vi.fn(async () => ({ outcome: "trying" as const })),
+        },
       },
     });
     resetShell();
@@ -301,6 +305,25 @@ describe("the last turn above the input (./LastTurn, docs/composer.md)", () => {
     answer({ you: "An older message", reply: { text: "Got it" } });
     await reading;
     expect(state().lastTurn).toEqual({ you: "A newer message", reply: null, previous: null });
+  });
+
+  // INF-24704: after Try again on an interrupted message, the first mate's answer always appears
+  // beside it. The home reads the message before it is answered, and that read lands last.
+  it("keeps the answer to a message tried again when the read the press made lands after it", async () => {
+    const message = { askId: "ask-1", you: "What is left on the release branch?", sentAt: T0 };
+    const answer = { text: "The release branch has two commits left." };
+    useShellStore.setState({
+      lastTurn: { ...message, reply: { text: "Interrupted", interrupted: true } },
+    });
+    let land: (turn: LastTurn) => void = () => {};
+    lastTurn.mockReturnValueOnce(new Promise((resolve) => (land = resolve)));
+    lastTurn.mockResolvedValue({ ...message, reply: answer });
+    const pressed = state().tryAgain("ask-1");
+    await vi.waitFor(() => expect(lastTurn).toHaveBeenCalledTimes(1));
+    state().applyEvent({ type: "firstmate_reply", askId: "ask-1", ...answer });
+    land({ ...message, reply: null });
+    await pressed;
+    expect(state().lastTurn).toEqual({ ...message, reply: answer });
   });
 
   // INF-6337's plan, the captain's Approve and build: "clicking would open

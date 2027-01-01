@@ -114,12 +114,12 @@ Danh sách gồm mọi nhà cung cấp mà Infinitary có thể giữ cuộc g�
 
 - **Grok**: Grok Voice, với gói đăng ký Grok. Khóa API Grok không bao gồm nó.
 - **Google**: các mô hình trực tiếp của Gemini, với khóa Gemini bạn thêm tại đó. Khóa này được giữ riêng với khóa Gemini cho Quyết định.
-- **OpenAI**: GPT-Live và GPT-Realtime, với một [API tùy chỉnh](/vi/subscriptions-and-quota/#custom-api) dùng khóa OpenAI của bạn tại `https://api.openai.com/v1`. Gói đăng ký Codex không bao gồm chúng.
+- **OpenAI**: GPT-Live và GPT-Realtime, với khóa API OpenAI bạn thêm tại đó, hoặc một [API tùy chỉnh](/vi/subscriptions-and-quota/#custom-api) dùng khóa OpenAI của bạn tại `https://api.openai.com/v1`. Gói đăng ký Codex không bao gồm chúng.
 - **Amazon Bedrock**: Nova 2.5 Sonic và Nova 2 Sonic, với đăng nhập Amazon Bedrock dùng một hồ sơ AWS ở vùng có Nova Sonic.
 - **OpenRouter**: Grok Voice qua OpenRouter, với đăng nhập OpenRouter.
 
 Mỗi giọng bạn có thể chọn đều cho biết nó làm được gì trong cuộc gọi và ai trả tiền cho nó.
-Một nhà cung cấp bạn chưa dùng được sẽ cho biết nó cần gì, vì sao một đăng nhập bạn đã có không được tính, và có một nút để bắt đầu bước đó: một đăng nhập trong Trí tuệ, khóa Gemini, hoặc biểu mẫu API tùy chỉnh đã điền sẵn cho OpenAI.
+Một nhà cung cấp bạn chưa dùng được sẽ cho biết nó cần gì, vì sao một đăng nhập bạn đã có không được tính, và có một nút để bắt đầu bước đó: một đăng nhập trong Trí tuệ, hoặc khóa mà Google hay OpenAI cần.
 Các giọng của nó xuất hiện ngay khi bước đó xong.
 Lần đầu bạn chọn một mô hình của mỗi nhà cung cấp, màn hình cho biết những gì được gửi đến nhà cung cấp đó và ai tính phí cuộc gọi.
 Sau đó, mỗi lần chọn sẽ thực hiện một cuộc gọi thử ngắn, và mô hình chỉ được giữ nếu cuộc gọi đó hoạt động; nếu không được giữ, dòng bên dưới sẽ cho biết lý do.
@@ -152,6 +152,8 @@ Nhấn **Kết thúc cuộc gọi**, hoặc nhấn ⌥⌘C lần nữa, để g�
 Nếu cuộc gọi bị ngắt hoặc không thể bắt đầu, một dòng dưới ô tin nhắn sẽ cho biết lý do, kèm một nút cho bước tiếp theo.
 Nhấn **Bỏ qua** để ẩn dòng đó.
 Khi bật **Hiện thẻ phía trên ứng dụng khác** trong Cài đặt → Bàn phím, bạn cũng có thể gọi từ ô tin nhắn dưới các thẻ, kể cả trên một trò chơi toàn màn hình. Cuộc gọi đó kết thúc khi các thẻ biến mất. Cuộc gọi từ cửa sổ Infinitary vẫn tiếp tục, và một nhãn nhỏ ở đầu màn hình hiện nó khi một ứng dụng khác ở phía trước. Trong cuộc gọi, ⌃⇧M (Ctrl+Shift+M trên Windows) tắt và bật tiếng từ mọi ứng dụng.
+Khi đang có cuộc gọi, mọi máy tính, điện thoại và trình duyệt khác dùng thuyền phó này đều cho biết cuộc gọi đang ở thiết bị nào, chẳng hạn “Đang có cuộc gọi trên Studio”, và nút **Kết thúc cuộc gọi** ở đó sẽ kết thúc cuộc gọi và đóng micro của thiết bị kia.
+Bạn cũng có thể nhờ thuyền phó kết thúc cuộc gọi.
 Ứng dụng iPhone, iPad và Android gọi thuyền phó của bạn theo cùng cách đó, qua máy tính của bạn ([iPhone và iPad](/vi/iphone-and-ipad/#talk-to-your-first-mate)).
 Những gì một cuộc gọi gửi đi, và gửi cho ai, có trong [Những gì rời khỏi máy tính của bạn](/vi/what-leaves-your-computer/#calls-with-your-first-mate).
 

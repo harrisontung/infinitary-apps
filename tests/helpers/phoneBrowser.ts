@@ -355,9 +355,17 @@ export async function phoneBrowser(root: string, { browser }: { browser?: boolea
   };
 }
 
-/** What an older computer's welcome leaves out: a task's browser on a phone, or calls and a choice's photos. */
-export const olderHome = (command: string | undefined): readonly string[] =>
-  command === "browser-older-home" ? ["paced-browser-pictures"] : BEFORE_CALLS;
+/** A computer from before a change is this build's home whose welcome leaves it out: what each leaves out, by its command. */
+const OLDER: Record<string, readonly string[]> = {
+  "browser-older-home": ["paced-browser-pictures"],
+  "community-older-home": ["community-item-pages", "listed-pictures"],
+  "carried-older-home": BEFORE_CALLS,
+};
+export const olderHome = (command = ""): readonly string[] => {
+  const without = OLDER[command];
+  if (!without) throw new Error(`no older computer is named ${command}`);
+  return without;
+};
 
 /** The scripted answers the browser, call and talk-compose parts ask for. */
 export const crewAsks = (options: { call?: boolean }) => [

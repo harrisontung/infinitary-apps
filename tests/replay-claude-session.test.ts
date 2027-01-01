@@ -91,8 +91,13 @@ const CARD = {
   title: "Release tonight or wait for the sign-in fix?",
   body: "<p>Wait for the fix, then release.</p><ul><li>The sign-in test still fails about one run in five.</li><li>Releasing tonight would put that failure in front of everyone who signs in.</li><li>Crewmate 1 is already working on the fix.</li></ul>",
   actions: [
-    { id: "release-tonight", label: "Release tonight" },
-    { id: "wait-for-fix", label: "Wait for the fix", default: true },
+    { id: "release-tonight", label: "Release tonight", follows: "Its author takes it from here." },
+    {
+      id: "wait-for-fix",
+      label: "Wait for the fix",
+      follows: "Its author takes it from here.",
+      default: true,
+    },
   ],
 };
 
@@ -281,6 +286,7 @@ describe("a Claude-served Firstmate session, recorded and replayed (W1 S11)", ()
           title: "Fix the flaky sign-in test",
           goal: "The sign-in test passes on every run.",
           user_words: CAPTAIN.fix,
+          shape: { kind: "fix" },
         }),
       (request, res) => answerText(request, res, "Crewmate 1 is on the flaky sign-in test."),
       (request, res) => {
@@ -292,6 +298,7 @@ describe("a Claude-served Firstmate session, recorded and replayed (W1 S11)", ()
           title: "Fix the settings page typo",
           goal: "The settings page reads correctly.",
           user_words: CAPTAIN.steer,
+          shape: { kind: "fix" },
         }),
       (request, res) =>
         answerText(

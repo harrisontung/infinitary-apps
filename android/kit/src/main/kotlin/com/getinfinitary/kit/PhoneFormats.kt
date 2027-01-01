@@ -101,6 +101,15 @@ object PhoneFormats {
      */
     fun list(items: List<String>, or: Boolean = false): String = PhoneWords.list(items, or)
 
+    /**
+     * The names as a sentence says them (`fewNames`, src/shared/namedList.ts; docs/named-lists.md): `a, b and c`, or
+     * `a, b, c and 32 more` past `PhoneContract.namesInSentence`.
+     */
+    fun fewNames(names: List<String>): String {
+        val more = names.size - PhoneContract.namesInSentence
+        return if (more <= 0) list(names) else list(names.take(PhoneContract.namesInSentence) + PhoneMessages.uiNamesMore(count = more))
+    }
+
     /** The time of day: `3:12 PM`. */
     fun time(at: Double, zone: ZoneId = ZoneId.systemDefault()): String =
         DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).format(instant(at).atZone(zone))

@@ -127,6 +127,12 @@ With no company setup ("A company's Claude Code setup" below) it disables conten
 It projects only required request-cost fields, and never persists the raw export, prompts, identity metadata or endpoint secret.
 The receiver sets no idle limit on the client's connection: after a main-thread stall such a limit would reset a batch still waiting to be read, and the client never sends a batch again after a reset.
 The last attachment removes its route and stops the receiver; a failed startup or malformed export never fails the model prompt.
+Turning off what Claude Code sends home,
+`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` included,
+is not such a choice:
+the client still reports to this receiver,
+and sends nothing more off the computer for it (`docs/claude-client.md`,
+"What a person turned off").
 A reporting choice in the host environment other than a company setup's keys, an exporter the receiver cannot carry (one other than OTLP), a managed reporting setting, a policy helper or an unavailable policy read keeps result-only accounting rather than overwriting that configuration (`claudeCostPolicy.ts`).
 The policy read loads no personal settings or credential.
 
@@ -152,7 +158,11 @@ Every other provider's work reaches the same collector, and a managed setup's, i
 
 - **Where it is read.**
   The keys are `CLAUDE_CODE_ENABLE_TELEMETRY` and every `OTEL_*` key, from the app's launch environment, then the login shell, then the person's own settings file, a later place winning, as Claude Code lays its settings file over the environment it started in (`readClaudeCompanyReporting`).
-  The login shell's keys come from the same one-time ask that reads its search path: awk prints only those keys inside the shell, so no other variable reaches the app (`readLoginShellPath`, `src/core/userBin.ts`).
+  The login shell's keys come from the same one-time ask that reads its search path:
+  awk prints only those keys,
+  a gateway's custom headers and the person's privacy switches ([Claude client](claude-client.md#what-a-person-turned-off)) inside the shell,
+  so no other variable reaches the app (`readLoginShellPath`,
+  `src/core/userBin.ts`).
   The settings file's `otelHeadersHelper`, a command that prints a JSON object of headers, is read too; each attachment reads the setup again.
 - **Who sends.**
   Claude's client reports only to the app's local receiver: the setup's keys leave the client's environment, and the receiver's take their place.
@@ -428,7 +438,7 @@ A raised amount or No limit on a task covers its parts unless a part has its own
 The app's own limit starts at $50, the captain's choice drawn from their own ledger, and lives in Settings → Intelligence (`CostLimitRow.tsx`), whose row also says how many of the task families that spent anything in the last 30 days would have asked under it (`CostLimitStore.recent`, counted in the record process: "Off the main thread").
 Settings → Projects adds Cost limit to the Tasks group of each repository's settings on its project's page: Follow app, Own amount or No limit, saved through `project-settings` as `costLimit` (`null`, `{ usd }`, or `{ none: true }`).
 The first mate changes the app's value through the asked `cost-limit` action and a project's value through the existing asked `project-settings` action, with the same authority and trail as the controls.
-Task Info shows Spend as "$12 of $50", or "$12 · No limit", in its compact fact strip.
+Task Info shows Spend as "$12 of $50", or "$12 No limit", in its compact fact strip.
 Resting the pointer on the amount or focusing it with Tab shows the limit's source and explains that the estimate includes all parts.
 It counts unpriced responses explicitly rather than calling them free, and reads through `TaskDetail.cost` from `CostLimitStore.familySpend` and `effectiveCostLimit`, never a second ledger.
 An older home without this reading shows no Spend row.
@@ -448,6 +458,9 @@ An open record refreshes after model responses (including a part's), project con
   This Mac cannot ask a crewmate on another computer for its safe stop, so its turn stops as Interrupt stops it: a request still waiting on this Mac ends at once, and a change it had sent reports that it may already be done (`docs/helper.md`, "Lost contact").
   A turn already past its limit when the response arrives can spend up to one more turn's cost before it stops, and the card says so.
 - The host raises one card, `card-cost-<task>`, which the first mate answers: Allow more raises the task's own limit by one step, the nearest answer above it or its project's or the app's limit, past what it has spent; No limit for this task lifts it; Stop here sends the family's started work to the backlog with its work kept.
+  The two raises draw as one Allow button with a menu ([`primitives/cards-and-consent.md`](../primitives/cards-and-consent.md),
+  "One Allow button with a menu"),
+  and the title names the task and the limit it passed.
   The first two resume each stopped turn with a `turn-resumed` row.
 - The captain's words move it too: `update_task`'s `cost_limit` sets the task's own limit, `none` lifts it and `follow` returns it to the nearest answer above it, then its project's or the app's, and the `override` passes the hold for the task's current version.
 - Responses the ledger could not price add nothing to the spend, and the card counts them.
@@ -569,4 +582,8 @@ The line gives the estimate in dollars, "No estimate this month" when nothing wa
 A custom connection's model that neither the person nor the catalog prices for input or output is `unpriced` in its view (`customApiAccounts.ts`); the line names it, or counts several, and on a connection whose prices are edited here its **Add prices** button opens Edit with that model's Name and price open and its first price focused.
 A connection a file or the first mate's computer defines keeps its prices locked, so its line names the model and offers no button.
 The estimate is a guide to what the work cost, never the provider's bill.
-A month spending budget takes this same read; a day or week budget reads the same sum over its own period, from its start each refresh, at most seven days of records (`UsageStore.spendBetween`); the row adds what it spent of the budget (`docs/quota.md`, "A spending budget").
+A month spending budget takes this same read;
+a day or week budget keeps the same kind of read over its own period (`UsageStore.spendBetween`),
+so comparing a budget as each reply is recorded reads only the new records;
+the row adds what it spent of the budget (`docs/quota.md`,
+"A spending budget").

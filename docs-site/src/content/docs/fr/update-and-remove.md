@@ -6,6 +6,7 @@ description: Comment chaque type d’installation reçoit une nouvelle version s
 Infinitary recherche une nouvelle version stable toutes les quelques heures.
 La recherche ne télécharge rien, et rien ne s’installe tant que vous ne l’avez pas choisi.
 Une mise à jour garde votre travail enregistré.
+Une mise à jour que vous lancez dans Infinitary attend que le message ou la réponse que vous tapez ou dictez soit envoyé ou effacé.
 
 ## Quand une nouvelle version est disponible {#when-a-new-version-is-out}
 

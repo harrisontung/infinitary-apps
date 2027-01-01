@@ -92,7 +92,7 @@ describe("a saved story after the task's delivery moves", () => {
     expect(stale.stop).toEqual({
       step: "story",
       missing:
-        "Story revision 1 was prepared for a local merge, before this task's delivery moved where the project lives. Pass story again at this version, keeping its base and title.",
+        "Story revision 1 was prepared for a local merge, before this task's delivery moved where the project lives. Pass story again at this version, keeping its title.",
       by: "crewmate",
     });
     expect(opens(at)).toBe(0);

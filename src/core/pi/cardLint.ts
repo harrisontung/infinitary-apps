@@ -404,16 +404,53 @@ export function preansweredQuestions(body: string): PreansweredQuestion[] {
  * (`data-inf-write-in`) and a select's empty Choose option are no options:
  * one card can end a question with the row and another mark it options-only.
  */
-export type CardChoiceQuestion = { name: string; legend: string; values: string[] };
+export type CardChoiceQuestion = {
+  name: string;
+  legend: string;
+  values: string[];
+  /** The words bound to each of `values`, or the value itself where none are. */
+  labels: string[];
+  /** Whether it holds several values at once: a checkbox group or a multiple select. */
+  several: boolean;
+  /** Whether it takes an answer in the captain's own words (`data-inf-write-in`). */
+  writeIn: boolean;
+};
+
+/** Whether two questions are the same one asked again: the same control name with exactly the same option values. */
+export function sameChoiceQuestion(
+  a: Pick<CardChoiceQuestion, "name" | "values">,
+  b: Pick<CardChoiceQuestion, "name" | "values">,
+): boolean {
+  return (
+    a.name === b.name &&
+    a.values.length === b.values.length &&
+    a.values.every((value, index) => value === b.values[index])
+  );
+}
 
 /** Every choice question in a body, by name, its values sorted and distinct. */
 export function cardChoiceQuestions(body: string): CardChoiceQuestion[] {
   const document = parseDocument(body, { decodeEntities: true });
-  const questions = new Map<string, { legend: string; values: Set<string> }>();
-  const add = (name: string, legend: string, value: string | undefined) => {
-    const entry = questions.get(name) ?? { legend, values: new Set<string>() };
+  type Entry = { legend: string; labels: Map<string, string>; several: boolean; writeIn: boolean };
+  const labelOf = labelReader(document.children as unknown as DomNode[]);
+  const questions = new Map<string, Entry>();
+  const add = (
+    name: string,
+    legend: string,
+    option: { value: string; label: string } | undefined,
+    shape: { several?: boolean; writeIn?: boolean } = {},
+  ) => {
+    const entry = questions.get(name) ?? {
+      legend,
+      labels: new Map<string, string>(),
+      several: false,
+      writeIn: false,
+    };
     if (!entry.legend) entry.legend = legend;
-    if (value !== undefined && value !== "") entry.values.add(value);
+    if (option && option.value !== "" && !entry.labels.has(option.value))
+      entry.labels.set(option.value, option.label || option.value);
+    entry.several ||= shape.several === true;
+    entry.writeIn ||= shape.writeIn === true;
     questions.set(name, entry);
   };
   const legendOf = (fieldset: ControlNode): string => {
@@ -432,29 +469,58 @@ export function cardChoiceQuestions(body: string): CardChoiceQuestion[] {
       if (tag === "input" && name && attrs.disabled === undefined) {
         const type = (attrs.type ?? "text").toLowerCase();
         if (type !== "radio" && type !== "checkbox") continue;
-        add(
-          name,
-          legend,
-          attrs["data-inf-write-in"] === undefined ? (attrs.value ?? "on") : undefined,
-        );
+        const writeIn = attrs["data-inf-write-in"] !== undefined;
+        const option = { value: attrs.value ?? "on", label: labelOf(node) };
+        add(name, legend, writeIn ? undefined : option, { several: type === "checkbox", writeIn });
         continue;
       }
       if (tag === "select" && name && attrs.disabled === undefined) {
-        add(name, legend, undefined);
+        add(name, legend, undefined, { several: attrs.multiple !== undefined });
         for (const { option } of selectOptions(node))
           if (option.attribs?.["data-inf-write-in"] === undefined)
-            add(name, legend, optionValue(option));
+            add(name, legend, { value: optionValue(option), label: wordsOf(option) });
+          else add(name, legend, undefined, { writeIn: true });
         continue;
       }
       walk(node.children ?? [], tag === "fieldset" ? legendOf(node) || legend : legend);
     }
   };
   walk(document.children as unknown as DomNode[], "");
-  return [...questions].map(([name, entry]) => ({
-    name,
-    legend: entry.legend,
-    values: [...entry.values].sort(),
-  }));
+  return [...questions].map(([name, entry]) => {
+    const values = [...entry.labels.keys()].sort();
+    return {
+      name,
+      legend: entry.legend,
+      values,
+      labels: values.map((value) => entry.labels.get(value) ?? value),
+      several: entry.several,
+      writeIn: entry.writeIn,
+    };
+  });
+}
+
+const wordsOf = (node: DomNode): string => textOf(node).replace(/\s+/g, " ").trim();
+
+/** Reads the words bound to a control: a `<label for>` naming it, else the label around it, empty when none. */
+function labelReader(nodes: DomNode[]): (control: ControlNode) => string {
+  const labelFor = new Map<string, string>();
+  const collect = (within: DomNode[]): void => {
+    for (const node of within as ControlNode[]) {
+      if (!ELEMENT_TYPES.has(node.type)) continue;
+      if (node.name?.toLowerCase() === "label" && node.attribs?.for)
+        labelFor.set(node.attribs.for, wordsOf(node));
+      collect(node.children ?? []);
+    }
+  };
+  collect(nodes);
+  return (control) => {
+    const id = control.attribs?.id;
+    const bound = id ? labelFor.get(id) : undefined;
+    if (bound) return bound;
+    for (let up = control.parent; up; up = up.parent)
+      if (up.name?.toLowerCase() === "label") return wordsOf(up);
+    return "";
+  };
 }
 
 /**
@@ -477,25 +543,7 @@ export function recommendedAnswers(body: string): CardAnswer[] | undefined {
     marked: { value: string; label: string }[];
   };
   const questions = new Map<string, Entry>();
-  const labelFor = new Map<string, string>();
-  const words = (node: DomNode) => textOf(node).replace(/\s+/g, " ").trim();
-  const collectLabels = (nodes: DomNode[]): void => {
-    for (const node of nodes as ControlNode[]) {
-      if (!ELEMENT_TYPES.has(node.type)) continue;
-      if (node.name?.toLowerCase() === "label" && node.attribs?.for)
-        labelFor.set(node.attribs.for, words(node));
-      collectLabels(node.children ?? []);
-    }
-  };
-  collectLabels(document.children as unknown as DomNode[]);
-  const labelOf = (control: ControlNode): string => {
-    const id = control.attribs?.id;
-    const bound = id ? labelFor.get(id) : undefined;
-    if (bound) return bound;
-    for (let up = control.parent; up; up = up.parent)
-      if (up.name?.toLowerCase() === "label") return words(up);
-    return "";
-  };
+  const labelOf = labelReader(document.children as unknown as DomNode[]);
   const question = (name: string): Entry => {
     const known = questions.get(name);
     if (known) return known;
@@ -536,13 +584,13 @@ export function recommendedAnswers(body: string): CardAnswer[] | undefined {
           for (const { option } of options) {
             const value = optionValue(option);
             if (value !== "" && hasHook(option.attribs, "recommended"))
-              entry.marked.push({ value, label: words(option) || value });
+              entry.marked.push({ value, label: wordsOf(option) || value });
           }
           for (const option of openingOptions(node).options) {
             const value = optionValue(option);
             if (value === "" || hasHook(option.attribs, "write-in")) continue;
             entry.values.push(value);
-            entry.labels.push(words(option) || value);
+            entry.labels.push(wordsOf(option) || value);
           }
           continue;
         }

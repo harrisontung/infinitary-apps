@@ -85,7 +85,7 @@ describe.skipIf(process.platform === "win32")("a container app's question as a s
     }
   }, 60_000);
 
-  // "A quit that came meanwhile starts nothing" (`CrewStarts`): the app ended the question itself, so
+  // "A quit that came meanwhile starts nothing" (`QueuedStarts`): the app ended the question itself, so
   // the task must not be left saying that this computer lacks Docker, or that its start failed.
   it.each([
     ["the first mate", "tool"],

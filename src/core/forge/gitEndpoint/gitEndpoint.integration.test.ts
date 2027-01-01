@@ -393,6 +393,7 @@ beforeAll(async () => {
       // account SIGNED_OUT names is held by none.
       keyServing: ({ host: on, account }) => (account === SIGNED_OUT ? undefined : on),
       keyOn: (on) => on,
+      loginsOn: () => ["octo"],
     },
     resetHosts: () => [HOST],
     upstream: () => ({ origin: host.origin }),
@@ -737,6 +738,27 @@ describe("pushes the endpoint refuses, per ref and before the host", () => {
     expect(logs.some((line) => line.startsWith("git endpoint: refused refs/"))).toBe(true);
     expect(logs.join("\n")).not.toContain(SIGN_IN);
   });
+});
+
+// Outside issue #3221: a clone address can carry the account's name.
+describe("another spelling of the host's address", () => {
+  it.each([`https://octo@${HOST}/o/r.git`, `http://${HOST}/o/r.git`])(
+    "%s fetches and pushes as the plain address does",
+    async (address) => {
+      const plain = prepare(`spelled ${address.split(":")[0]}`, "endpoint");
+      const run = { ...plain, remote: address };
+      const bare = join(run.dir, "host", "o", "r.git");
+      const main = gitSync(["rev-parse", "main"], bare, run.env);
+      expect((await inClient(run, ["fetch", "origin"])).code).toBe(0);
+      expect((await inClient(run, ["push", "origin", `HEAD:${OWNED}`])).code).toBe(0);
+      expect(gitSync(["rev-parse", OWNED], bare, run.env)).toBe(
+        gitSync(["rev-parse", "HEAD"], run.client, run.env),
+      );
+      const refused = await inClient(run, ["push", "origin", "HEAD:main"]);
+      expect(refused.stderr).toContain("main is the default branch");
+      expect(gitSync(["rev-parse", "main"], bare, run.env)).toBe(main);
+    },
+  );
 });
 
 describe("the app's own git through the endpoint", () => {

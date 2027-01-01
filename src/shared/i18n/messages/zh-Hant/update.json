@@ -104,6 +104,7 @@
   "updateUpToDate": "已是「{channel}」管道的最新版本。",
   "updateUpdatingButton": "正在更新…",
   "updateViewRelease": "查看版本",
+  "updateWaitingButton": "等待中…",
   "updateWindowsChannelNotPutBack": "Infinitary 無法還原先前使用的更新通道，請在 設定 → 一般 中檢查通道。",
   "updateWindowsInstallFailed": "安裝程式在完成前停止，因此保留了這份副本。",
   "updateWindowsNoCopy": "Infinitary 更新後無法再次開啟。請從 {page} 下載安裝程式並執行；你的任務和設定都會保留。",
@@ -114,5 +115,6 @@
   },
   "updateWorkSaving": "更新前正在儲存工作。執行中的工作會先完成，因此不會遺失任何內容。",
   "updateWorkUpdating": "正在更新。Infinitary 會檢查新副本並重新啟動。",
-  "updateWorkWaitingFor": "正在等待「{task}」完成正在執行的內容。"
+  "updateWorkWaitingFor": "正在等待「{task}」完成正在執行的內容。",
+  "updateWorkWaitingWords": "你正在輸入或聽寫的訊息或回覆送出或清除後，更新才會繼續。"
 }

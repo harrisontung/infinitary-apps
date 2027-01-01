@@ -19,6 +19,8 @@ export const VIEW_PUSHES: ReadonlySet<PushChannel> = new Set<PushChannel>([
   "inf:forges",
   "inf:integrations",
   "inf:sharing",
+  // Every device that controls the first mate shows a call that is on, and can end it.
+  "inf:call:now",
   // Settings -> Sharing lists the first mate's card links.
   "inf:card-links",
   "inf:browser:private-sites",

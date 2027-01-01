@@ -1,3 +1,4 @@
+import { said } from "@shared/i18n/said";
 import { placementNamedModelWait } from "@shared/placement";
 import type { ComputerForges } from "@shared/signIns";
 import { describe, expect, it, type MockInstance, vi } from "vitest";
@@ -332,6 +333,7 @@ describe("a task's own Runs on", () => {
     seedTask(home.tasks, { id: "t-here", title: "header", status: "queued", repoId: repo.id });
     expect(home.supervisor.placement.runsOnFact(recordOf(home, "t-here"))).toEqual({
       label: "This computer",
+      labelSaid: said("recordRunsOnThisComputer"),
       source: "project",
     });
     await home.supervisor.starts.dispatchQueuedTask("t-here");
@@ -560,6 +562,7 @@ describe("a task's own Runs on", () => {
     });
     expect(home.supervisor.placement.runsOnFact(recordOf(home, "t-own-part"))).toEqual({
       label: "This computer",
+      labelSaid: said("recordRunsOnThisComputer"),
       source: "task",
     });
 

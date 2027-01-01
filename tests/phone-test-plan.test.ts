@@ -34,6 +34,7 @@ import {
   type PhonePassWork,
   type PhoneWork,
   packageTestFilter,
+  packageTestsRunning,
   packageTestsStarted,
   partDevices,
   partIdentifier,
@@ -904,6 +905,22 @@ describe("the end of a part's selected tests", () => {
     };
     await each([]);
     expect(sequences).toBe(109_601);
+  });
+});
+
+// The goal of the fix for phone runs 52509903587 and 52570575011: a `swift test` ended at its limit names the tests still
+// running. The log is a real run of every package test on a phone Mac whose one sign-in over SSH was held so that it
+// never ended, cut to these tests' lines.
+describe("the package tests still running when swift test is ended", () => {
+  it("are the ones that started and never passed, failed or were skipped", () => {
+    const hung = readFileSync(
+      "tests/fixtures/phone-test-plan/package-tests-hung-swift-test.log",
+      "utf8",
+    );
+    expect(packageTestsRunning(hung)).toEqual({
+      tests: ["asksOnceAboutTheHomesKeyAndStopsOnAnother()"],
+      suites: ["SSHJoinTests"],
+    });
   });
 });
 

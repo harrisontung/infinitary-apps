@@ -1,7 +1,7 @@
 import type { AfterMergeShown } from "@shared/afterMerge";
 import { mergeEffectOf } from "@shared/cardActionEffects";
 import type { CardPlace } from "@shared/cardPlace";
-import type { Card, CardThread } from "@shared/cards";
+import { type Card, type CardThread, passesHold } from "@shared/cards";
 import type { FmEvent } from "@shared/events";
 import type { FolderNoticed, FolderRefreshRefusal } from "@shared/folderRefresh";
 import { mergeActionsOf } from "@shared/mergeHeld";
@@ -23,7 +23,7 @@ import type { AskEnding } from "./askEnding";
 import type { CardService } from "./cardService";
 import type { MergeBoundary, MergeGuard, PrOutcome } from "./changeMerge";
 import type { EndedCards } from "./endedCards";
-import type { CardStillAsking } from "./keepsOpen";
+import type { StillAsking } from "./keepsOpen";
 import type { AskingCards } from "./lostQuestions";
 import type { MergedStory } from "./mergedStory";
 import type { MergeActor } from "./settleRefusals";
@@ -67,6 +67,8 @@ export type SettleCards = {
   /** Where a card stands for the captain (`CardService.place`); absent reads every card as theirs. */
   place?(id: string): CardPlace | undefined;
   values(): IterableIterator<Card>;
+  /** What an answer task stays open for past this answer (`CardService.holdingAnswer`). */
+  holdingAnswer: CardService["holdingAnswer"];
   /** Where a task's unanswered questions wait (`openQuestionsOf`). */
   asking: AskingCards;
   snapshot(): Card[];
@@ -130,7 +132,7 @@ export function openMergeActionIn(
     if (card.taskId !== taskId || card.author !== "crewmate") continue;
     // A held Merge still names the open merge card (INF-4031, `mergeActionsOf`).
     for (const action of mergeActionsOf(card)) {
-      const effect = action.passes ? undefined : mergeEffectOf(action);
+      const effect = passesHold(action) ? undefined : mergeEffectOf(action);
       if (!effect || (scope && effect.review !== scope.review)) continue;
       return {
         cardId: card.id,
@@ -254,10 +256,10 @@ export type SettleServiceHost = {
     change?: string,
   ) => void;
   /**
-   * Done on a saved answer whose task another card keeps open (outside
-   * #1940): its crewmate hears it with the card that still asks.
+   * Done on a saved answer whose task something keeps open (outside #1940,
+   * #3305): its crewmate hears it with the card or message that still asks.
    */
-  answerDoneHeld?: (card: Card, stillAsks: CardStillAsking) => void;
+  answerDoneHeld?: (card: Card, stillAsks: StillAsking) => void;
   /**
    * A kept merge stopped on something only a new version clears (a conflict,
    * a moved version, a removal from the host's merge queue): the task's own
@@ -273,6 +275,8 @@ export type SettleServiceHost = {
     taskId: string,
     ended: import("../storage/taskRecords").MergeAuthorization,
     why: string | import("@shared/i18n/said").SaidPart,
+    /** The revision read of the one direction `why` names. */
+    directionRevision?: number,
   ) => void;
   removeQueuedApproval?: (taskId: string, removal: QueueApprovalRemoval) => Promise<void>;
   closePullRequest?: (taskId: string) => Promise<PrOutcome>;
@@ -288,6 +292,13 @@ export type SettleServiceHost = {
     mergeTask?: string,
     place?: { host: string; owner: string; name: string },
   ) => Promise<ForgePull | undefined>;
+  /**
+   * The pull requests the host holds open from the task's own branches
+   * (#3599), whether or not its record names them: its branch, each it had
+   * before a rebuild, each its open_change opened one from, and the one its
+   * working copy has checked out. `unread` holds each the host could not say of.
+   */
+  openPulls?: (taskId: string) => Promise<import("./openPulls").OpenPulls>;
   /**
    * The merge card a pull request `readPull` read merged can show, or why it
    * has none (INF-3799), which the merge's wake words as check_change does.

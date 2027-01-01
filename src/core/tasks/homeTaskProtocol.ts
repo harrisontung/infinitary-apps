@@ -164,6 +164,7 @@ export function startHomeTaskProtocol({
       snapshot: () => late.cardStack?.cards.taskSnapshot() ?? [],
       forTask: (taskId, extraIds, evidence) =>
         taskCardRowsWithHolds(cardStore, taskId, extraIds, evidence),
+      answeredCardOf: (taskId) => late.cardStack?.cards.answeredCardOf(taskId),
       observationsForTask: (taskId) => cardStore.observationsForTaskParts(taskId),
     },
     beforePush: () => late.cardStack?.cards.flushBroadcast(),

@@ -345,13 +345,23 @@ The home sends `secrets` on the same terms as `integrations`, and its transport 
 
 A placed card carries the optional `riskDeclaration`, `browserHandoff.signIn`, an action's `declines`, `asking`, `designOnly`, `continues`, `answering` and `request_write` effects, and a placed `check_change` the optional `pull`, `absentChecks` and `skipRules` declarations of a merge review.
 `PlacedToolFieldCoverage` (`src/core/session/toolCrossing.ts`) fails the build when a field of a crewmate tool's host callback has no place in its work request (`WORK_TOOL_REQUESTS`, `src/shared/workTools.ts`), when the callback takes another count of arguments than its request carries plus the tool's cancellation or its last argument is not that cancellation, or when a name its request carries is not one of the request's fields, naming the request and the fault, and checks a card's actions, its `browserHandoff` and the card tool's refusal record one level further; the host-resolved card fields (`attachment`, `risk`, `afterMerge`, `aboutTask`), the first mate's `taskId` and `reviewTaskId`, and `github_write`'s release `file`, which the computer refuses before sending, are left out.
-A placed crewmate's `inf:work:read-workflow` may leave out `jobId` for the run's short read, which saves the home's run watch (`docs/forge.md`, "The run watch").
+A placed crewmate's `inf:work:read-workflow` may leave out `jobId` for the run's short read,
+which saves the home's run watch for the task's own run or one read with `watch`;
+the computer sends `created`,
+the branches the task made through its git endpoint,
+in place of any the crewmate named (`read-workflow-watch`,
+`docs/forge.md`,
+"The run watch").
 It may name several runs in `runIds` (`read-many-runs`); an older home would drop them and answer the first alone, so the computer refuses the call in words before sending it.
 A placed crewmate's `inf:work:github-write` may name an `allowance`, the captain's yes the write rests on, which the home checks (`docs/forge.md`, "A write that asks"); an older home drops the field and keeps the write for the captain's click.
 A placed crewmate's `inf:work:followup` may carry `issue` and `startAs` (`followup-build-rows`), its `inf:work:report` `waitsOn` (`report-waits-on`) and its `inf:work:tasks` `tag` (`tasks-tag`); an older home would drop each, so the computer refuses the call in words before sending it.
 
 The read-only `inf:working-copy:revision` order reads a task's committed revision.
-It accepts optional `batchBases` for measuring the merge card's text line count; these do not change the revision's review evidence.
+It accepts optional `batchBases` for measuring the merge card's text line count.
+Where that count starts at one of them,
+the answer's `onBatch` names the commit it starts at and the paths changed since,
+which a review reads in place of `changedFiles` (`revision-change-on-batch`),
+unless that commit still holds the change's own earlier work (`changeLines.ownLeftIn`).
 Its answer names the commits under that revision that the default branch does not hold (`commitsUnder`),
 and the home sends the approved versions among them back as `countFrom`,
 which only the line count leaves out (`stacked-line-count.md`).
@@ -367,7 +377,10 @@ The `inf:session:source-file` and `inf:working-copy:source-ref` orders carry ver
 A computer that runs work gives its crewmates the browser command as `infinitary-browser-axi`, and placed instructions keep the home's words unchanged.
 It recovers saved conversations once, before any opens (`docs/helper.md`, "After the one-time move").
 
-`inf:session:clean-files` removes only a closed placed task's leftover files, after the home checks its retention age and live dependencies, and answers the removed names (`removedFiles`) and byte count (`bytes`).
+`inf:session:clean-files` removes only a closed placed task's leftover files,
+after the home checks its retention age and live dependencies,
+and answers the removed names (`removedFiles`) and byte count (`bytes`);
+an answer with `mounts`, why some of them stay, is not final and is asked again (`docs/task-retention.md`, "What is mounted in a task's folder").
 `inf:session:clean-temp` removes a closed task's provisioned temporary folder and the Antigravity program's own folder in its record (`docs/task-retention.md`,
 "A task's temporary folder" and "The Antigravity program's own conversations");
 a pending answer is not final and is asked again.

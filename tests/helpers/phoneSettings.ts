@@ -380,6 +380,24 @@ async function seedAddedRunbook(root: string, userData: string, now: number, mad
     JSON.stringify({ readAt: now, index: { version: 1, listings: [listed, ...shared] } }),
   );
   const index = await standInIndex([listed, ...shared]);
+  const added = (total: number, month: number) => ({ total, month });
+  index.tell({
+    adds: {
+      [id]: added(140, 30),
+      [PHONE_SHARED.recap]: added(20, 10),
+      [PHONE_SHARED.clock]: added(1200, 90),
+      [PHONE_MADE.shared.id]: added(30, 10),
+    },
+    holds: {
+      [id]: { skills: 0, cardParts: 0, panels: 0 },
+      [PHONE_SHARED.recap]: { skills: 1, cardParts: 1, panels: 0 },
+    },
+  });
+  // The other panel of the same author's has no picture, as one shared before pictures has none.
+  const clock = shared.find((one) => one.id === PHONE_SHARED.clock) as Listing;
+  const picture = (theme: string) =>
+    readFileSync(join(process.cwd(), `tests/fixtures/panel-pictures/preview-${theme}.png`));
+  index.draw(clock, { dark: picture("dark"), light: picture("light") });
   redirectGitClones(root, [{ origin: author.address, local: author.local }]);
   const env = {
     INFINITARY_LISTINGS_URL: index.url,
@@ -419,6 +437,12 @@ export const PHONE_SHARED = {
 } as const;
 
 const RECAP_NAME = "Evening recap";
+/** The recap's one skill, whose line and text its page shows. */
+export const RECAP_SKILL = {
+  name: "write-recap",
+  line: "Write the evening note from the day's tasks.",
+  text: "List what moved today, then what waits for an answer.",
+} as const;
 
 /**
  * The items the phone's Community page adds (INF-17153's approved plan, part
@@ -438,9 +462,19 @@ function shareItems(author: ReturnType<typeof authorRepository>) {
       author: "Ana",
       version: "1.0.0",
       firstmate: "guide.md",
+      firstmateWhen: "When the day's tasks are done.",
+      skills: "skills",
+      parts: "parts",
     }),
   );
   writeFileSync(join(folder, "guide.md"), "Each evening, say what each task did today.\n");
+  mkdirSync(join(folder, "skills", RECAP_SKILL.name), { recursive: true });
+  writeFileSync(
+    join(folder, "skills", RECAP_SKILL.name, "SKILL.md"),
+    `---\nname: ${RECAP_SKILL.name}\ndescription: ${RECAP_SKILL.line}\n---\n\n${RECAP_SKILL.text}\n`,
+  );
+  mkdirSync(join(folder, "parts"));
+  writeFileSync(join(folder, "parts", "recap.html"), "<ul><li>What moved today</li></ul>\n");
   const at = (commit: string) => [{ version: "1.0.0", commit, listedOn: "2026-12-24" }];
   return [
     listing({

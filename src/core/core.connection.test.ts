@@ -11,11 +11,12 @@ import {
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { HandoverOffer } from "@shared/actions";
-import type { Card } from "@shared/cards";
+import { type Card, withAnythingElse } from "@shared/cards";
 import { CONNECTION_CLOSE, CONNECTION_PORT, REPLACED_PUSH_CHANNEL } from "@shared/connection";
 import { deviceJoinedLine } from "@shared/deviceJoined";
 import { PAIRING_LINK_PREFIX, parsePairingLink } from "@shared/devices";
 import type { FmEvent } from "@shared/events";
+import { cardPressedClosed } from "@shared/i18n/messages.generated";
 import { NOTICE_ACCEPTED } from "@shared/integrations";
 import {
   HOME_CAPABILITIES,
@@ -25,6 +26,7 @@ import {
   VIEW_INVOKE_CHANNELS,
 } from "@shared/ipc";
 import { presetKeymap, type SavedKeymap } from "@shared/keymap";
+import type { CallLive, CallNow } from "@shared/liveVoice";
 import { OWN_WINDOW_WORDS, type OwnWindowAsked } from "@shared/ownWindow";
 import type { AppPanels } from "@shared/personal/appPanels";
 import type { PersonalSnapshot } from "@shared/personal/manifest";
@@ -227,6 +229,74 @@ describe("the connection serves the core to paired devices", () => {
     );
     expect(after.at(-1)).toBeDefined();
     expect(holds("card-close-first")(after.at(-1)!)).toBe(false);
+
+    await view.close();
+    await core.dispatch("inf:devices:remove", [grant.deviceId]);
+    await connection.settled();
+  });
+
+  // INF-23991: a click's answer names the newest push it passes, so the list that shows it is pushed before it.
+  it("sends a view the cards without a decided secret use's card before it answers the decision", async () => {
+    const { grant } = await pairDevice("view", "MacBook Air");
+    const view = await connectClient(grant);
+    const { cards } = core.services.supervisor;
+    cards.hostCards.addSystemNoteCard("card-use", "Use the calendar token", "<p>Waiting</p>");
+    const holds = (push: ReceivedPush) =>
+      push.channel === "inf:cards" &&
+      (push.payload as Card[]).some((card) => card.id === "card-use");
+    const shown = await view.push(holds);
+    // Secrets takes the decided use's card down itself; only the push's place before the answer is asked here.
+    const decided = vi
+      .spyOn(core.services.secrets, "decideRemotely")
+      .mockImplementation(async () => {
+        core.services.supervisor.pressNote("card-use");
+        return { state: "denied" };
+      });
+    try {
+      await view.invoke("inf:secrets:decide", [{ kind: "deny", request: "use-1" }]);
+      const after = view.pushes.filter(
+        (push) => push.seq > shown.seq && push.channel === "inf:cards",
+      );
+      expect(after.map(holds)).toEqual([false]);
+    } finally {
+      decided.mockRestore();
+      await view.close();
+      await core.dispatch("inf:devices:remove", [grant.deviceId]);
+      await connection.settled();
+    }
+  });
+
+  // Outside issue #2901: a view gives a refused press's words back to its card only while the newest list it heard
+  // still shows the question they answered, so the home sends the list without the card before it refuses the press.
+  it("sends a view the cards without a closed card before it refuses a press made on it", async () => {
+    const { grant } = await pairDevice("view", "Phone");
+    const view = await connectClient(grant);
+    const { cards } = core.services.supervisor;
+    const holds = (id: string) => (push: ReceivedPush) =>
+      push.channel === "inf:cards" && (push.payload as Card[]).some((card) => card.id === id);
+    const typed = { answers: withAnythingElse([], "Leave the porch light on") };
+    const late = {
+      "card-late-choice": async () =>
+        expect(
+          await view.invoke("inf:cards:act", ["card-late-choice", "go", "chrome", typed]),
+        ).toEqual({ refusal: cardPressedClosed() }),
+      "card-late-note": () =>
+        expect(
+          view.invoke("inf:cards:note-done", ["card-late-note", undefined, typed]),
+        ).rejects.toThrow(cardPressedClosed()),
+    };
+    for (const [id, refused] of Object.entries(late)) {
+      cards.hostCards.addSystemNoteCard(id, "Closed on another screen", "<p>Gone since</p>");
+      const shown = await view.push(holds(id));
+
+      cards.pressNote(cards.shown(id) as Card);
+      await refused();
+      const after = view.pushes.filter(
+        (push) => push.seq > shown.seq && push.channel === "inf:cards",
+      );
+      expect(after.at(-1), id).toBeDefined();
+      expect(holds(id)(after.at(-1)!), id).toBe(false);
+    }
 
     await view.close();
     await core.dispatch("inf:devices:remove", [grant.deviceId]);
@@ -717,7 +787,7 @@ describe("the connection serves the core to paired devices", () => {
     const { link, grant } = await pairDevice("work", "Mini");
     const recent = await core.dispatch("inf:feed:recent", []);
     expect(
-      recent.some((line) => line.text === "Captain · made a ten-minute link to add a device"),
+      recent.some((line) => line.text === "Captain\u2003made a ten-minute link to add a device"),
     ).toBe(true);
     expect(
       recent.some(
@@ -791,7 +861,7 @@ describe("the connection serves the core to paired devices", () => {
     expect(await work.closed).toBe(CONNECTION_CLOSE.unpaired);
     expect(
       (await core.dispatch("inf:feed:recent", [])).some(
-        (line) => line.text === "Captain · Removed Running as Builder.",
+        (line) => line.text === "Captain\u2003Removed Running as Builder.",
       ),
     ).toBe(true);
 
@@ -949,6 +1019,9 @@ describe("a first mate started by a command, controlled from another computer", 
     await expect(core.dispatch("inf:update:hold", ["status"])).rejects.toThrow(
       "Only this computer's own window",
     );
+    await expect(core.dispatch("inf:own-window:unsent-words", [true])).rejects.toThrow(
+      "Only this computer's own window",
+    );
     // Outside issue #873: a Copy value's value goes to the window asked to write it, alone.
     await expect(core.dispatch("inf:own-window:secret-copy", ["token-1"])).rejects.toThrow(
       "Only this computer's own window",
@@ -974,6 +1047,27 @@ describe("a first mate started by a command, controlled from another computer", 
     await expect(view.invoke("inf:own-window:secret-copy", ["token-1"])).rejects.toThrow(
       "answered only on the computer where your first mate lives",
     );
+    await expect(view.invoke("inf:own-window:unsent-words", [true])).rejects.toThrow(
+      "answered only on the computer where your first mate lives",
+    );
+  });
+
+  // Intent (#3530): the update of a first mate that runs in another program
+  // ends its window too, so it waits for the words that window holds; a
+  // window that is gone holds none.
+  it("keeps the words its own window holds for an update to wait on, until they are sent or it is gone", async () => {
+    const gone: (() => void)[] = [];
+    const viewer: BrowserViewer = { show: () => {}, onGone: (listener) => gone.push(listener) };
+    const say = (holds: boolean) =>
+      core.dispatch("inf:own-window:unsent-words", [holds], { kind: "captain" }, viewer);
+    const { unsentWords } = core.services;
+    await say(true);
+    expect(unsentWords.left()).toBe(true);
+    await say(false);
+    expect(unsentWords.left()).toBe(false);
+    await say(true);
+    for (const listener of gone) listener();
+    expect(unsentWords.left()).toBe(false);
   });
 
   // The captain's answers look_here=follow and extras=same-piece: the first
@@ -1066,6 +1160,88 @@ describe("a first mate with its window, asked from another computer", () => {
 
     await core.dispatch("inf:update:open-release", []);
     expect(shell.opened).toHaveLength(1);
+  });
+
+  // The outside report: a call left on at one computer showed nowhere else, and nothing but its own window ended it.
+  it("tells every device which one a call is on, and ends it for any of them and for the first mate", async () => {
+    const paired = async (name: string) => {
+      const { link } = await core.dispatch("inf:devices:invite", [{ kind: "mac", at }]);
+      await connection.settled();
+      return connectClient(await claimLink(link, { ...AT_FIRST_LAUNCH, name }));
+    };
+    const air = await paired("MacBook Air");
+    const ipad = await paired("Mia's iPad");
+    const told = async (client: typeof air, callId: string, state: "on" | "ended") =>
+      (
+        await client.push(({ channel, payload }) => {
+          const now = payload as CallNow;
+          return (
+            channel === "inf:call:now" &&
+            (state === "on" ? now.call?.callId : now.ended?.callId) === callId
+          );
+        })
+      ).payload;
+    const heard: CallLive[] = [];
+    const window: BrowserViewer = {
+      show: () => {},
+      onGone: () => {},
+      hear: (live) => heard.push(live),
+    };
+    const change = createAppTools({
+      dispatch: core.dispatch,
+      actor: () => ({ kind: "firstmate", wake: "captain" }),
+    }).find((tool) => tool.name === "app_change");
+    if (!change) throw new Error("Missing app_change");
+    const endCall = () =>
+      change.run({ action: "call-end", value: {}, evidence: "Hang up the call I left on." });
+    const lines = async () =>
+      (await core.dispatch("inf:feed:recent", []))
+        .map((entry) => entry.text)
+        .filter((text) => text.includes("ended the call"));
+
+    // The voice never answers, so each call stays connecting until something ends it.
+    const voice = vi
+      .spyOn(core.services.liveVoice, "open")
+      .mockImplementation(() => new Promise(() => {}));
+    try {
+      expect(await air.invoke("inf:call:now", [])).toEqual({ call: null });
+      expect((await endCall()).text).toContain("No call is on.");
+
+      void core.dispatch("inf:call:start", [{}], undefined, window);
+      const own = heard[0]?.callId ?? "";
+      const home = {
+        callId: own,
+        device: core.services.devices.names.own() ?? core.services.ownComputerName,
+      };
+      expect(await told(air, own, "on")).toEqual({ call: home });
+      expect(await ipad.invoke("inf:call:now", [])).toEqual({ call: home });
+      await ipad.invoke("inf:call:end", [own]);
+      expect(await told(air, own, "ended")).toEqual({
+        call: null,
+        ended: { callId: own, reason: "hung-up" },
+      });
+      expect(heard.at(-1)).toEqual({
+        kind: "state",
+        callId: own,
+        state: "ended",
+        ended: "hung-up",
+      });
+      expect(await lines()).toEqual([]);
+
+      void ipad.invoke("inf:call:start", [{}]);
+      const { call } = (
+        await air.push(
+          ({ channel, payload }) =>
+            channel === "inf:call:now" && (payload as CallNow).call?.device === "Mia's iPad",
+        )
+      ).payload as CallNow;
+      expect(JSON.parse((await endCall()).text).current).toEqual({ on: false });
+      expect(await told(ipad, call?.callId ?? "", "ended")).toMatchObject({ call: null });
+      expect(await lines()).toHaveLength(1);
+      expect((await lines())[0]).toContain("ended the call on Mia's iPad");
+    } finally {
+      voice.mockRestore();
+    }
   });
 
   // A phone reads a slow upload from the time between two of these (docs/live-voice/phone-speech.md). A step of the wall

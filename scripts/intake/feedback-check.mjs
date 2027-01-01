@@ -5,7 +5,7 @@
  * key it finds goes nowhere.
  *
  *   node scripts/intake/feedback-check.mjs --write issue --saved DIR --draft request.json \
- *     --thread ID --message ID --matter 1 --read-at TIME
+ *     --thread ID --message ID --matter 1 --read-at TIME --yes ID [--chat]
  *
  * A write is held when a reading it needs is missing or incomplete: not knowing is never a pass.
  */
@@ -112,27 +112,56 @@ function draftProblems({ write, draft, target, credit }) {
   return [...problems, ...issueShape(draft.body ?? "", kind)];
 }
 
+/**
+ * Why nothing of this report may go to GitHub yet: the bot replied to its writer, and the writer then
+ * wrote the message `yes` names. Whether those words agree is the reader's judgement, never read here.
+ * A chat channel holds everyone's talk, so there the message has to reply to the bot's own.
+ */
+function consentProblems({ target, yes, thread, chat }) {
+  const problem = (message) => [{ check: "yes", message }];
+  const byId = new Map(thread.map((message) => [message.id, message]));
+  const [report, agreed] = [byId.get(target.message), byId.get(yes)];
+  if (!report || !agreed) return problem("Name with --yes the writer's message that agrees, and save it and the report's message in the thread.");
+  const writer = report.author.id;
+  if (isBot(agreed) || agreed.author.id !== writer) return problem("Only the person who wrote the report may agree to it going to GitHub.");
+  // What a later answer adds is its own report, so the bot's asking may come before it.
+  const asked = (message) =>
+    isBot(message) && byId.get(message.replyTo)?.author.id === writer && newer(agreed.id, message.id) && (agreed.id === report.id || newer(message.id, report.id));
+  if (chat ? !(agreed.replyTo && byId.has(agreed.replyTo) && asked(byId.get(agreed.replyTo))) : !thread.some(asked))
+    return problem("The bot has not asked: its writer has not answered a reply of the bot's to them. Ask first, and file nothing.");
+  return [];
+}
+
 /** Why a thread cannot be written to now: a message or an edit the draft never saw, or an answer already there. */
-function threadProblems({ write, draft, target, thread, readAt }) {
+function threadProblems({ write, draft, target, thread, readAt, yes, chat }) {
   const problems = [];
   const hold = (check, message) => problems.push({ check, message });
+  const toGitHub = write === "issue" || write === "comment";
   const people = thread.filter((message) => !isBot(message));
   const answered = people.find((message) => message.id === target.message);
   if (!answered) hold("thread", "The saved thread does not hold the message this write answers. Read the thread again; if it was deleted, write nothing.");
-  if (people.some((message) => newer(message.id, target.message))) hold("newer", "The thread has a newer message than the one this write answers. Read it before writing.");
+  // Other people talk past a report: always in a chat channel, and in a post once its writer has agreed.
+  const theirs = chat || toGitHub ? people.filter((message) => message.author.id === answered?.author.id) : people;
+  const latest = toGitHub ? yes : target.message;
+  // News reaches a chat channel long after the report, whatever its writer has said there since.
+  const outcome = chat && write === "relay";
+  if (!outcome && latest && theirs.some((message) => newer(message.id, latest))) hold("newer", "The thread has a newer message than the one this write answers. Read it before writing.");
   if (!Number.isFinite(at(readAt))) hold("read-at", "Name when the draft's reader read the thread, with --read-at.");
-  else if (people.some((message) => message.edited && at(message.edited) > at(readAt))) hold("edited", "A message was edited after the draft's reader read it. Read the thread again.");
+  else if (theirs.some((message) => message.edited && at(message.edited) > at(readAt))) hold("edited", "A message was edited after the draft's reader read it. Read the thread again.");
 
   if (write === "answer") {
     if (draft.reply_to !== target.message) hold("reply", "An answer replies to the message it answers.");
-    if (thread.some((message) => isBot(message) && message.replyTo && !newer(target.message, message.replyTo))) hold("answered", "That message already has its answer.");
+    const covers = (reply) => (chat ? reply === target.message : !newer(target.message, reply));
+    if (thread.some((message) => isBot(message) && message.replyTo && covers(message.replyTo))) hold("answered", "That message already has its answer.");
     const pinged = draft.ping ?? [];
     if (pinged.some((id) => id !== answered?.author.id)) hold("ping", "An answer pings only the person it answers.");
   }
   if (write === "notice" || write === "relay") {
-    if (draft.reply_to) hold("reply", "Only an answer replies to a message, since the reply is what shows the message was answered.");
+    // A chat channel has no opening post to tell the news under, so it replies to the report itself.
+    if (outcome ? draft.reply_to !== target.message : draft.reply_to)
+      hold("reply", outcome ? "News in a chat channel replies to the report." : "Only an answer replies to a message, since the reply is what shows the message was answered.");
     if (thread.some((message) => isBot(message) && message.content?.trim() === draft.content?.trim())) hold("answered", "The thread already holds these words.");
-    const opener = thread.find((message) => message.id === target.thread)?.author.id;
+    const opener = outcome ? answered?.author.id : thread.find((message) => message.id === target.thread)?.author.id;
     if ((draft.ping ?? []).some((id) => id !== opener)) hold("ping", "A message pings only the thread's author.");
   }
   return problems;
@@ -148,14 +177,15 @@ function messageLimit({ sent, now }) {
 }
 
 /** Why no issue may be filed now: the matter has one, or a limit is reached. */
-function issueProblems({ target, issues, login, authors, beside, now }) {
+function issueProblems({ target, issues, login, authors, beside, now, chat }) {
   const problems = [];
   const hold = (check, message) => problems.push({ check, message });
   const ours = issues.filter((issue) => isFromDiscord(issue, login)).map((issue) => ({ issue, mark: trustedMark(issue, login) }));
   for (const { issue, mark } of ours) {
     if (!mark) hold("mark", `Issue #${issue.number} is labeled ${FROM_DISCORD} and holds no readable mark, so its thread cannot be told. Put its mark back first.`);
     else if (markKey(mark) === markKey(target)) hold("twice", `This matter is already issue #${issue.number}. Link that one.`);
-    else if (mark.thread === target.thread && !beside.includes(issue.number))
+    // A chat channel is no one report's own, so only the matter's mark tells two apart there.
+    else if (!chat && mark.thread === target.thread && !beside.includes(issue.number))
       hold("twice", `Issue #${issue.number} came from this thread. Add to it, or name it with --beside when this is another matter.`);
   }
   const today = ours.filter(({ issue }) => inDay(issue.created_at, now));
@@ -172,7 +202,7 @@ function issueProblems({ target, issues, login, authors, beside, now }) {
  * Every reason to hold one write, empty when it may go. `saved` is what `readFeedback` returns.
  * `target` names the thread, the message and its matter.
  */
-export function checkWrite({ write, draft, target, saved, readAt, now = Date.now(), issue, comment, beside = [], credit, told }) {
+export function checkWrite({ write, draft, target, saved, readAt, now = Date.now(), issue, comment, beside = [], credit, told, yes, chat = false }) {
   if (!WRITES.includes(write)) throw new Error(`No write named ${write}; the writes are ${WRITES.join(", ")}`);
   const problems = [];
   const hold = (check, message) => problems.push({ check, message });
@@ -182,12 +212,13 @@ export function checkWrite({ write, draft, target, saved, readAt, now = Date.now
   const toThread = ["answer", "notice", "relay"].includes(write);
 
   if (!["claim", "takedown"].includes(write)) problems.push(...draftProblems({ write, draft, target, credit }));
-  if (write !== "claim") problems.push(...threadProblems({ write, draft, target, thread, readAt }));
+  if (write !== "claim") problems.push(...threadProblems({ write, draft, target, thread, readAt, yes, chat }));
+  if (write === "issue" || write === "comment") problems.push(...consentProblems({ target, yes, thread, chat }));
   if (toThread) problems.push(...messageLimit({ sent: saved.sent, now }));
   if (write === "answer" || write === "notice") return problems;
 
   if (!login || !issues) return [...problems, { check: "unread", message: "Save the account as me-1 and every page of its issues as issues-1, issues-2 and so on." }];
-  if (write === "issue") return [...problems, ...issueProblems({ target, issues, login, authors, beside, now })];
+  if (write === "issue") return [...problems, ...issueProblems({ target, issues, login, authors, beside, now, chat })];
 
   const on = issues.find((each) => each.number === issue);
   if (write === "comment") {
@@ -322,6 +353,8 @@ function main() {
       beside: { type: "string", multiple: true, default: [] },
       credit: { type: "string" },
       told: { type: "string" },
+      yes: { type: "string" },
+      chat: { type: "boolean", default: false },
     },
   });
   for (const name of ["write", "saved", "draft", "thread", "message"]) if (!values[name]) throw new Error(`Name --${name}`);
@@ -336,6 +369,8 @@ function main() {
     beside: values.beside.map(Number),
     credit: values.credit,
     told: values.told,
+    yes: values.yes,
+    chat: values.chat,
   });
   if (problems.length === 0) return console.log("This write may go.");
   console.log(problems.map(({ check, message }) => `Held (${check}): ${message}`).join("\n"));

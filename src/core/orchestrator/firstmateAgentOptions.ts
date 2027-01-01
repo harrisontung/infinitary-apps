@@ -35,6 +35,8 @@ import type { LocalOrchestratorSeat } from "./localOrchestrator";
 import type { ReportHold } from "./routineWakes";
 
 export type FirstmateAgentOptions = {
+  /** The default branch the project's host names now (`branchProjectMergesInto`); the folder's own reading without it. */
+  hostDefaultBranch?: import("./projectBranch").HostDefaultBranch;
   paths: AppPaths;
   /**
    * Runs each turn's end as a named step for the freeze recorder
@@ -57,6 +59,8 @@ export type FirstmateAgentOptions = {
   platform?: string;
   /** The window's installed keys (`HostCapabilities.installedKeys`), for the `keyboard.keys` read. */
   installedKeys?: AppToolsDelegate["installedKeys"];
+  /** A computer's low disk by open task, for the `computers.largest-tasks` read. */
+  lowDiskTasks?: AppToolsDelegate["lowDiskTasks"];
   /**
    * Only the replay harness and the developer evaluations set this: the
    * answer-delivery check judges nothing, so a replayed turn is never given a

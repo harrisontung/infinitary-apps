@@ -58,6 +58,7 @@ import {
   THREAD_REVISE_ANSWER,
   THREAD_REVISE_REPLY,
 } from "./e2e/crewScripts";
+import { MOCK_RISK } from "./e2e/mockCardFields";
 import { MOCK_MODEL_ID } from "./e2e/mockModels";
 import {
   ANSWER_PROMPT_MARKER,
@@ -65,7 +66,6 @@ import {
   AUTONOMY_ASK_MARKER,
   CANCEL_PROMPT_MARKER,
   CARD_FETCH_PROBE_PATH,
-  CLASSIFY_CHORE_MARKER,
   CLAUDE_CREW_MODEL,
   DISCARD_PROMPT_MARKER,
   FAIL_AUTH_PROMPT_MARKER,
@@ -75,6 +75,7 @@ import {
   FM_SEAT_STEERED_TITLE,
   isReplyCheck,
   LAND_PROMPT_MARKER,
+  LOOKUP_ASK_MARKER,
   MERGE_PROMPT_MARKER,
   MOCK_ANSWER_TEXT,
   MOCK_ANSWER_TITLE,
@@ -84,7 +85,6 @@ import {
   MOCK_FM_DONE_TEXT,
   MOCK_FM_NOD_TEXT,
   MOCK_FOLLOWUP_TITLE,
-  MOCK_RISK,
   type MockProviderServer,
   REACT_PROMPT_MARKER,
   RETRIEVAL_TASK_GOAL,
@@ -943,7 +943,7 @@ describe("the kind classifier", () => {
   it.each([
     [RETRIEVAL_TASK_GOAL, "retrieval"],
     [SEQ_REPRODUCE_GOAL, "reproduce"],
-    [CLASSIFY_CHORE_MARKER, "chore"],
+    [LOOKUP_ASK_MARKER, "retrieval"],
     [MOCK_FOLLOWUP_TITLE, "research"],
     ["Fix the gauge", "unclear"],
   ])("sorts %j as %s", async (work, kind) => {
@@ -1211,7 +1211,7 @@ describe("the first mate's spawn", () => {
       goal: 'Complete the task "fix the meterlab gauge" and report the outcome.',
       user_words: "commission a crewmate: fix the meterlab gauge",
       repo_id: "repo-meter",
-      shape: { rigor_ask: "quick" },
+      shape: { kind: "implement", rigor_ask: "quick" },
       leave_merging_to_project: true,
     });
   });
@@ -1397,8 +1397,17 @@ describe("the crewmate that keeps a thread", () => {
           title: THREAD_CARD_TITLE,
           body: expect.any(String),
           actions: [
-            { id: "mock-clock", label: "Mock the clock" },
-            { id: "await-queue", label: "Await the queue", default: true },
+            {
+              id: "mock-clock",
+              label: "Mock the clock",
+              follows: "Mock the clock goes to its author.",
+            },
+            {
+              id: "await-queue",
+              label: "Await the queue",
+              default: true,
+              follows: "Await the queue goes to its author.",
+            },
           ],
         },
       },
@@ -1577,8 +1586,17 @@ describe("the Claude crewmate", () => {
           title: MOCK_CLAUDE_CARD_TITLE,
           body: expect.any(String),
           actions: [
-            { id: "port", label: "Inspect the port hatch", default: true },
-            { id: "starboard", label: "Inspect the starboard hatch" },
+            {
+              id: "port",
+              label: "Inspect the port hatch",
+              default: true,
+              follows: "Inspect the port hatch goes to its author.",
+            },
+            {
+              id: "starboard",
+              label: "Inspect the starboard hatch",
+              follows: "Inspect the starboard hatch goes to its author.",
+            },
           ],
         },
       },

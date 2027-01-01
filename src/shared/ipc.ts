@@ -19,6 +19,7 @@ import { panelChannels } from "./channels/panels";
 import { secretsChannels } from "./channels/secrets";
 import { settingsChannels } from "./channels/settings";
 import {
+  parkedWindowSchema,
   presenceSchema,
   shellChannels,
   windowFenceSchema,
@@ -52,7 +53,7 @@ import {
 } from "./keyboard";
 import { keymapSnapshotSchema, nextKeysSchema } from "./keymap";
 import { keyRemindersSchema } from "./keyReminders";
-import { callLiveSchema } from "./liveVoice";
+import { callLiveSchema, callNowSchema } from "./liveVoice";
 import { managedPolicySchema } from "./managedPolicy";
 import { nearbyMacsViewSchema } from "./nearbyMacs";
 import { lendAskSchema, lentDraftSchema } from "./overlayDraft";
@@ -65,6 +66,7 @@ import { quotaSnapshotViewSchema } from "./quota";
 import { releaseNotesViewSchema } from "./releaseTracking";
 import { computerResourcesSchema } from "./resources";
 import { sharingViewSchema } from "./sharing";
+import { SIGN_IN_PAGE_MAX } from "./signInAddress";
 import { deviceSignInEventSchema, deviceSignInsSchema } from "./signIns";
 import { standbyViewsSchema } from "./standby";
 import { deviceTailscaleSchema, tailscaleStatusSchema } from "./tailscale";
@@ -334,7 +336,7 @@ const recordedKeySchema = z.object({
 export type RecordedKey = z.infer<typeof recordedKeySchema>;
 
 /** A page to open in a browser, by its address (`inf:app:open-page`). */
-export const openPageSchema = z.object({ url: z.string().min(1).max(4096) }).strict();
+export const openPageSchema = z.object({ url: z.string().min(1).max(SIGN_IN_PAGE_MAX) }).strict();
 
 /** A return's id, as the first mate's computer names a waiting sign-in's (src/core/signInReturns.ts). */
 export const signInReturnIdSchema = z.string().min(1).max(64);
@@ -346,7 +348,7 @@ export const signInReturnIdSchema = z.string().min(1).max(64);
  */
 export const signInPageSchema = z
   .object({
-    url: z.string().min(1).max(4096),
+    url: z.string().min(1).max(SIGN_IN_PAGE_MAX),
     id: signInReturnIdSchema,
     port: z.number().int().min(1).max(65_535),
   })
@@ -415,6 +417,8 @@ export const pushContract = {
   "inf:browser:private-sites": { payload: privateSitesViewSchema, surface: "core" },
   // The sign-ins where projects live, whole, after every change (PR 1.2).
   "inf:forges": { payload: forgesViewSchema, surface: "core" },
+  // The call on now and the device it is on, whole, at its start and its end (docs/live-voice/a-call-on-another-device.md).
+  "inf:call:now": { payload: callNowSchema, surface: "core" },
   // The integrations, whole, after every change to one or to a sign-in it reads.
   "inf:integrations": { payload: integrationsViewSchema, surface: "core" },
   // The whisper model download the renderer drives; the shell serves it.
@@ -485,6 +489,8 @@ export const pushContract = {
   "inf:composer:kept": { payload: z.object({}), surface: "host" },
   // The window filled the screen or stopped filling it.
   "inf:window:state": { payload: windowStateSchema, surface: "host" },
+  // The window was parked past a display's edge or came back (src/main/parkedWindow.ts).
+  "inf:window:parked": { payload: parkedWindowSchema, surface: "host" },
   // Someone came back to this computer or left it (src/main/presence.ts).
   "inf:window:presence": { payload: presenceSchema, surface: "host" },
   // A card's capture in this window ended here: the computer locked or slept, or another window started one.

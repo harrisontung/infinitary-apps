@@ -18,6 +18,7 @@ import type { LiveRunFacts } from "../placed/graphicsRunNotice";
 import type { SecretAnswerFacts, SecretUseConsent } from "../secrets/requesters";
 import type { EndedUseReceipt } from "../secrets/requests";
 import { LOCAL_MACHINE_ID, type ModelSession, type SessionEvent } from "../session/session";
+import { FROM_FIRSTMATE } from "../storage/inboxStore";
 import { withoutOutsideWords } from "../storage/outsideDataScrub";
 import type { TaskRecord } from "../storage/taskRecords";
 import { entryNote, inputNote } from "../tasks/crewTranscript";
@@ -45,6 +46,7 @@ import {
 } from "./handedPictures";
 import { isCaptainGuidance } from "./mergeAuthorization";
 import { crewmateFiles, filesRefusal, pictureHost, pictureSetRefusal } from "./messageHandover";
+import { folderGone, folderGoneText } from "./missingFolder";
 import type { CardAuthorLane } from "./namedTaskWakes";
 import { HANDOVER_UPDATE_REFUSED, handOverFiles, handOverMore } from "./pictureHandover";
 import { markNoticesRead } from "./priorityNotice";
@@ -589,6 +591,8 @@ export class CrewSteer {
       return `Task ${taskId} has no session to resume. Spawn a follow-up instead.`;
     const retired = this.core.sessions.retiredProviderOf(taskId);
     if (retired) return retiredResumeText(taskId, retired);
+    if (folderGone(record, this.core.options.tasks))
+      return folderGoneText(record, actor === "captain" ? "captain" : "tool");
     return undefined;
   }
 
@@ -1073,7 +1077,13 @@ export class CrewSteer {
         message = renderWake(durable);
         notice = "";
       }
-      if (response?.mode !== "expected") return this.enqueueSteer(taskId, durable);
+      // A card's outcome steered as the first mate's is no message of theirs.
+      if (response?.mode !== "expected")
+        return this.enqueueSteer(
+          taskId,
+          durable,
+          given.actor === "firstmate" && given.via !== "card",
+        );
       const requested = this.core.options.inbox.requestResponse(
         taskId,
         renderWake(body),
@@ -1281,6 +1291,8 @@ export class CrewSteer {
     if (record?.status !== "active" || record.backlogSince == null) return;
     const once = `backlog-news:${record.backlogSince}`;
     if (this.core.options.inbox.woken(taskId, once)) return;
+    // A saved plan waits for the captain alone; its crewmate reads the news once it reopens.
+    if (this.core.cards.putOffs.savedOn(taskId).length > 0) return;
     this.core.routeCrewEvent(
       taskId,
       {
@@ -1301,12 +1313,15 @@ export class CrewSteer {
 
   /**
    * A steer's durable row. A host steer that goes out once per fact (the
-   * check watch's) records its name with the row (`enqueueSteerOnce`).
+   * check watch's) records its name with the row (`enqueueSteerOnce`), and
+   * so does one the app sends for the first mate (a kept direction): that is
+   * no question of theirs, so it never carries their mark.
    */
-  private enqueueSteer(taskId: string, body: WakeBody): number {
+  private enqueueSteer(taskId: string, body: WakeBody, fromFirstmate: boolean): number {
+    const { inbox } = this.core.options;
     return typeof body !== "string" && body.once !== undefined
-      ? this.core.options.inbox.enqueueSteerOnce(taskId, { ...body, once: body.once })
-      : this.core.options.inbox.enqueue(taskId, body);
+      ? inbox.enqueueSteerOnce(taskId, { ...body, once: body.once })
+      : inbox.enqueue(taskId, body, undefined, fromFirstmate ? FROM_FIRSTMATE : undefined);
   }
 
   /**
@@ -1367,8 +1382,8 @@ export class CrewSteer {
     const input = candidates.length === 1 ? candidates[0] : undefined;
     if (!input) return;
     task.turn.noteHeard(input);
-    task.heardRows ??= new Set();
-    for (const row of input.rows) task.heardRows.add(row);
+    task.heardRows ??= new Map();
+    for (const row of input.rows) task.heardRows.set(row, this.core.now());
     markNoticesRead(this.core.options.inbox, input.rows);
     input.taken?.();
     // A prompt an earlier run handed has no words here: its read places it by its entry alone, and
@@ -1499,6 +1514,12 @@ export class CrewSteer {
       filesAt < 0
         ? message
         : message.slice(0, filesAt) + message.slice(filesAt + 1 + (source.filesBlock?.length ?? 0));
+    const { cards } = this.core;
+    // A card its author ended keeps its reply field (INF-3071).
+    const under =
+      source.via === "thread" && source.cardId
+        ? (cards.get(source.cardId) ?? cards.ended.get(source.cardId))
+        : undefined;
     try {
       this.core.options.tasks.turns.recordSteer(taskId, {
         text,
@@ -1508,6 +1529,7 @@ export class CrewSteer {
         via: source.via,
         decision: source.decision,
         cardId: source.cardId,
+        ...(under && cards.asksOwnPermission(under) ? { permission: true } : {}),
         inboxId,
         ...(source.panel ? { panel: source.panel } : {}),
         ...(source.words ? { words: source.words } : {}),

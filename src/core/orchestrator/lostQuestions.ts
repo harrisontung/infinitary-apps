@@ -6,7 +6,7 @@ import { mergingClose } from "../storage/changeProjection";
 import { TaskService } from "../tasks/taskService";
 import { asksForAction } from "./integrationAsks";
 import { servedCardLine, withReaderDataReminder } from "./readerData";
-import { reviewedTaskOf } from "./reviewCard";
+import { outlivesReview, reviewedTaskOf } from "./reviewCard";
 
 /**
  * A question a task's close takes down before anyone answered it
@@ -71,8 +71,8 @@ export function questionsAtRisk(cards: AskingCards, taskId: string, tasks: Tasks
 
 /**
  * The questions, of those `open` before it, that a task's close took down
- * unanswered. A merge answers its merge card, and a reviewer's own question
- * still on the stack outlives a done close (`CardService.retireTaskCards`),
+ * unanswered. A merge answers its merge card, and a reviewer's question about
+ * the change, still on the stack, outlives a done close (`outlivesReview`),
  * so neither is lost; one put off is let go by any close.
  */
 function lostTo(tasks: Tasks, taskId: string, open: readonly OpenQuestion[]): OpenQuestion[] {
@@ -87,7 +87,7 @@ function lostTo(tasks: Tasks, taskId: string, open: readonly OpenQuestion[]): Op
         closed.status === "done" &&
         !putOff &&
         card.taskId === taskId &&
-        reviewedTaskOf(card, tasks)
+        outlivesReview(card, tasks)
       ),
   );
 }

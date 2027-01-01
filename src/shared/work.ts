@@ -12,6 +12,7 @@ import {
 import { crewSpeedSchema, speedSelectionSchema } from "./crewSpeed";
 import { cutOffSchema, fmEventSchema, turnFailedSchema, usageSchema } from "./events";
 import { filesAnswerSchema, filesReadInputSchema } from "./files";
+import { unremovedMountsSchema } from "./folderMounts";
 import { HOOKS_MAX, hookRunSchema } from "./hooks";
 import { imageGenerationChoiceSchema } from "./imageGeneration";
 import { keptFilesKeepSchema } from "./keptFiles";
@@ -68,7 +69,12 @@ export {
   type SinceRead,
   sinceReadSchema,
 } from "./workCopies";
-export { CHECKED_FILES_MAX_PER_ORDER } from "./workCopyOrders";
+export {
+  CHECKED_FILES_MAX_PER_ORDER,
+  followProjectOrder,
+  followsProjectAddress,
+  movedAddressOrder,
+} from "./workCopyOrders";
 export { placedSecretsSchema } from "./workSecrets";
 export { HANDOVER_FILE_NAME, type HandoverFile, handoverFileSchema } from "./workTools";
 
@@ -331,6 +337,15 @@ export const placedSpecSchema = z.object({
    * computer that lists `app-command-tool`.
    */
   appCommandTool: z.boolean().optional(),
+  /**
+   * The instructions are a builder's short text, so this computer's `guide`
+   * command answers with the rules that text leaves to the guides
+   * (docs/orchestrator-contract.md, "What a builder is served"). The home
+   * sends it, and `withoutSource`, only to a computer that lists `builder-text`.
+   */
+  builderText: z.literal(true).optional(),
+  /** The computer adds no Infinitary source facts to the instructions: the project is not the app. */
+  withoutSource: z.literal(true).optional(),
   /**
    * An unsafe data reader's fence (`SessionSpec.fenced`, docs/agents-reach.md):
    * only the coding set's reads, each confined to the working copy, and no
@@ -870,6 +885,8 @@ export const workRequests = {
         unseen: z.literal(true).optional(),
         /** With `interrupted`: that computer's pause for an update stopped it. */
         paused: z.literal(true).optional(),
+        /** With `interrupted`: its task's move to another account or model ended it (`moved-client-jobs.md`). */
+        moved: z.literal(true).optional(),
         /** When this run of it started, on that computer's clock: a resumed subagent runs again under its id. */
         startedAt: z.number().int().nonnegative().optional(),
       }),
@@ -1197,13 +1214,15 @@ export const workOrders = {
     /**
      * `state` always, but for a `reattach` open that found none to keep: `needsOpen` (`reattach-only-open.md`);
      * and for a `notOpened` open that failed leaving no new conversation there: `notOpened`, why (`open-not-opened.md`),
-     * with `leftOut` when Use on left the task's project no account there (`account-use-on.md`).
+     * with `leftOut` when Use on left the task's project no account there (`account-use-on.md`), or with
+     * `folderMissing`, the task's own folder there when it is not at its place (`missing-folder.md`).
      */
     response: z.object({
       state: placedStateSchema.optional(),
       needsOpen: z.literal(true).optional(),
       notOpened: z.string().optional(),
       leftOut: z.literal(true).optional(),
+      folderMissing: z.string().optional(),
     }),
   },
   /**
@@ -1281,11 +1300,16 @@ export const workOrders = {
    * Lets go of the live client at an idle boundary; the next prompt
    * reattaches. `idle` lets go only while nothing of the conversation runs,
    * its client's own background work included, and `letGo` answers whether
-   * no client runs for it now (`idle-let-go.md`).
+   * no client runs for it now (`idle-let-go.md`). `moved`: the task moves
+   * to another account or model, so what its client ran says the move ended
+   * it, and its waiting heavy runs keep their places (`moved-client-jobs.md`).
    */
   "inf:session:detach": {
     effect: "change",
-    request: ordered({ idle: z.literal(true).optional() }),
+    request: ordered({
+      idle: z.literal(true).optional(),
+      moved: z.literal(true).optional(),
+    }),
     response: z.object({ ok: z.literal(true), letGo: z.boolean().optional() }),
   },
   /** Ends the conversation for good; its stops run there first (`closeOrder`, docs/leftover-programs.md). */
@@ -1298,6 +1322,8 @@ export const workOrders = {
    * Removes leftovers only, after the home checks age and live dependencies.
    * With `keep` (`kept-files-there.md`) it moves them into that computer's
    * kept-files folder instead, and `keptFiles` and `keptBytes` say what moved.
+   * `mounts` (`mounted-folders-stay.md`) says why some of them stay: that
+   * answer is not final, so the home asks again.
    */
   "inf:session:clean-files": {
     effect: "change",
@@ -1307,6 +1333,7 @@ export const workOrders = {
       bytes: z.number().nonnegative(),
       keptFiles: z.array(z.string()).optional(),
       keptBytes: z.number().nonnegative().optional(),
+      mounts: unremovedMountsSchema.optional(),
     }),
   },
   /**

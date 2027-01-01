@@ -30,6 +30,8 @@ Z telefonu możesz:
 
 Twoja praca pozostaje twoja. Twoje wiadomości i odpowiedzi trafiają wyłącznie na twój własny komputer, przez szyfrowane połączenie, które ufa tylko kluczowi twojego komputera. Aby karty z komputera docierały do ciebie, gdy aplikacja jest zamknięta, telefon rejestruje się też w przekaźniku powiadomień Infinitary, który przekazuje zapieczętowane karty, nie mogąc ich odczytać. Aplikacja niczego nie wysyła dostawcom AI, nie wymaga konta i nie wyświetla reklam.
 
+Niektóre karty mogą używać twojej kamery lub mikrofonu, gdy są otwarte, na przykład mała gra, która śledzi twoje ruchy. Za każdym razem zezwalasz na to na karcie, aplikacja pokazuje to przez cały czas, gdy jest włączone, a nic, co karta widzi lub słyszy, nie jest wysyłane, dopóki czegoś w niej nie naciśniesz.
+
 Jak zacząć: zainstaluj Infinitary na komputerze Mac albo komputerze z systemem Windows lub Linux ze strony getinfinitary.com, a następnie otwórz Ustawienia, Urządzenia, Telefon i zeskanuj kod tą aplikacją.
 
 Nie masz jeszcze komputera? Stuknij „Rozejrzyj się po przykładzie”, aby wypróbować aplikację na zmyślonej pracy.

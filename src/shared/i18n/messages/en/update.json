@@ -106,6 +106,7 @@
   "updateUpToDate": "Up to date on {channel}.",
   "updateUpdatingButton": "Updating…",
   "updateViewRelease": "View release",
+  "updateWaitingButton": "Waiting…",
   "updateWindowsChannelNotPutBack": "Infinitary could not put back the update channel it followed before, so check the channel in Settings → General.",
   "updateWindowsInstallFailed": "The installer stopped before it finished, so this copy was kept.",
   "updateWindowsNoCopy": "Infinitary could not open again after its update. Download the installer from {page} and run it; your tasks and settings are kept.",
@@ -117,5 +118,6 @@
   },
   "updateWorkSaving": "Saving work before the update. Running work finishes first, so nothing is lost.",
   "updateWorkUpdating": "Updating. Infinitary checks the new copy and restarts.",
-  "updateWorkWaitingFor": "Waiting for “{task}” to finish what it is running."
+  "updateWorkWaitingFor": "Waiting for “{task}” to finish what it is running.",
+  "updateWorkWaitingWords": "The update waits until the message or reply you are typing or dictating is sent or cleared."
 }

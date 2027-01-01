@@ -210,7 +210,7 @@ test("the person adds a reporting connection by keys and the crew's usage reache
       await expect(confirm).toBeFocused();
       await pressKey(confirm, "Enter");
       await expect(row).toContainText(m.settingsUsageConnectionNone());
-      expect(existsSync(join(userDataDir, USAGE_CONNECTION_FILE))).toBe(false);
+      await expect.poll(() => existsSync(join(userDataDir, USAGE_CONNECTION_FILE))).toBe(false);
       await runFromSearch(relaunched.app, page2, "settings.secrets");
       await expect(
         settingsSection(page2, "secrets").locator("li[data-secret-row]", {

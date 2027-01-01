@@ -18,9 +18,16 @@ vi.mock("node:child_process", () => ({ spawn }));
  */
 
 type Message = { id: number; method: string; params?: Record<string, unknown> };
-type Step = "click" | "second page" | "refused page" | "passkey" | "stage";
+type Step = "click" | "second page" | "refused page" | "passkey" | "leave question" | "stage";
 
-const STEPS: readonly Step[] = ["click", "second page", "refused page", "passkey", "stage"];
+const STEPS: readonly Step[] = [
+  "click",
+  "second page",
+  "refused page",
+  "passkey",
+  "leave question",
+  "stage",
+];
 /** Longer than a Dock click's own 3 s, and than a window's way back to the Dock. */
 const STEP_MS = 6_000;
 
@@ -150,6 +157,23 @@ class Mac {
     this.attach(`0-second-${Date.now()}`, { openerId: "0-first", url });
   }
 
+  /**
+   * Chrome draws a page's own leave question: it tells of the dialog, then
+   * brings the page's window out (outside issue #1925).
+   */
+  leaveQuestion(): void {
+    this.dialog("beforeunload");
+    setTimeout(() => this.bringOut(0), 100);
+  }
+
+  dialog(type: string): void {
+    this.send({
+      method: "Page.javascriptDialogOpening",
+      sessionId: "session-0-first",
+      params: { type, message: "", url: "https://asks.example/" },
+    });
+  }
+
   passkey(at: number, shown: boolean): void {
     void this.pages[at]?.showWindow?.(shown);
   }
@@ -167,6 +191,7 @@ class Mac {
       this.passkey(0, true);
       setTimeout(() => this.passkey(0, false), 1_000);
     }
+    if (step === "leave question") this.leaveQuestion();
     if (step === "stage") this.stage = !this.stage;
   }
 
@@ -300,6 +325,41 @@ it.each([
   },
 );
 
+// Outside issue #1925: a page's leave question opened the person's own Chrome,
+// which took what they typed. One just after a page opened is no click either,
+// and its window goes back as soon, not once the page's opening is over.
+it.each([100, 1_000, 1_400])(
+  "puts the window back within a second and hands nothing over for a leave question %i ms after a page opened",
+  async (after) => {
+    const mac = new Mac(join(scratchDir("chrome-dock-"), "0"), false, true);
+    await mac.open();
+    await pass(after);
+    mac.do("leave question");
+    await pass(1_000);
+    expect(mac.inDock()).toBe(true);
+    await pass(STEP_MS);
+    expect(mac.handed).toBe(0);
+    expect(mac.inDock()).toBe(true);
+  },
+);
+
+// Chrome brings no window out for these, so the click is the person's (outside
+// issue #1925 leaves a Dock click as it was).
+it.each(["alert", "confirm", "prompt"])(
+  "hands over once for a Dock click just after a page's %s",
+  async (type) => {
+    const mac = new Mac(join(scratchDir("chrome-dock-"), "0"), false, true);
+    await mac.open();
+    await pass(STEP_MS);
+    mac.dialog(type);
+    await pass(100);
+    mac.do("click");
+    await pass(STEP_MS);
+    expect(mac.handed).toBe(1);
+    expect(mac.inDock()).toBe(true);
+  },
+);
+
 // The rule (docs/task-browser.md, "The person's own browser on a Mac"): each
 // Dock click opens the person's own browser once, and nothing else opens it.
 describe("in every order of three steps", () => {
@@ -313,7 +373,7 @@ describe("in every order of three steps", () => {
   ])(
     "hands over once for each Dock click and never otherwise, starting with Stage Manager on: $stage, Chrome hides: $canHide",
     async ({ stage, canHide }) => {
-      expect(orders).toHaveLength(125);
+      expect(orders).toHaveLength(216);
       const made = await macs(orders.map(() => ({ stage, canHide })));
       const expected = orders.map(() => ({ stage, inDock: true, handed: 0 }));
       const wrong: string[] = [];

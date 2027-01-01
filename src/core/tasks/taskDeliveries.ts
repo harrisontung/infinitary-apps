@@ -897,13 +897,13 @@ export class TaskDeliveries {
   }
 
   /** What came of a taken write: the host's answer, unknown or nothing sent, and a turn-down (`withWriteAskOutcome`). */
-  recordWriteAskOutcome(id: string, askId: string, outcome: WriteAskOutcome): void {
+  recordWriteAskOutcome(id: string, askId: string, outcome: WriteAskOutcome, given?: "once"): void {
     const at = this.writer.now();
     const run = this.writer.write(() => {
       const record = this.writer.store.get(id);
       const asks = record?.delivery?.writeAsks;
       if (!record || !asks?.some((kept) => kept.id === askId)) return;
-      const kept = withWriteAskOutcome(record.delivery, asks, askId, outcome, at);
+      const kept = withWriteAskOutcome(record.delivery, asks, askId, outcome, at, given);
       this.writer.patch(id, { delivery: this.writer.mergeDelivery(record, kept), updatedAt: at });
     });
     run();

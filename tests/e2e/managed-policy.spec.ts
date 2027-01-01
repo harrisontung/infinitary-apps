@@ -113,7 +113,7 @@ test("Administrator policy: read-only rows on a managed computer, the strictest 
       });
       const unknown = settingRow(page, "policy-unknown");
       await expect(unknown).toContainText(
-        m.settingsPolicyUnknownDescription({ keys: "allowTelemetry, allowExtensions" }),
+        m.settingsPolicyUnknownDescription({ keys: "allowTelemetry and allowExtensions" }),
       );
       await expect(settingRow(page, "policy-unreadable")).toHaveCount(0);
       await expect(unknown.locator("[data-policy-source]")).toHaveText(
@@ -215,17 +215,17 @@ test("Administrator policy: read-only rows on a managed computer, the strictest 
         m.settingsPolicyBrowserDownloadsOff(),
       );
       await expect(settingRow(page, "policy-browserBlockedUrls")).toContainText(
-        m.settingsPolicyListBlocked({ items: "*:8080, example.com/admin" }),
+        m.settingsPolicyListBlocked({ items: "*:8080 and example.com/admin" }),
       );
       await expect(settingRow(page, "policy-browserAllowedUrls")).toContainText(
-        m.settingsPolicyListAllowedOnly({ items: "example.com, google.com" }),
+        m.settingsPolicyListAllowedOnly({ items: "example.com and google.com" }),
       );
       const headers = settingRow(page, "policy-browserRequestHeaders");
       await expect(headers).toContainText(
         m.settingsPolicyBrowserHeadersClash({ name: "X-GoogApps-Allowed-Domains", sites: site }),
       );
       await expect(headers.locator("[data-policy-source]")).toHaveText(
-        m.settingsPolicyFrom({ sources: `${file}, ${join(dropIn, "30-team.json")}` }),
+        m.settingsPolicyFrom({ sources: `${file} and ${join(dropIn, "30-team.json")}` }),
       );
       await expect(settingRow(page, "policy-unknown")).toHaveCount(0);
       await regionShot(section(page), test.info().outputPath("browser-rules-rows.png"));

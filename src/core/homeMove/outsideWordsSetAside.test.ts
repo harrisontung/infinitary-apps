@@ -97,7 +97,11 @@ function home() {
       },
       cards: { scheduleBroadcast: () => {} },
     },
-    placed: { deleteOutside: async () => "gone", cleaningOutputs: () => [] },
+    placed: {
+      deleteOutside: async () => "gone",
+      deleteOutsideKept: async () => "gone",
+      cleaningOutputs: () => [],
+    },
     jobs: { runningOutputs: () => [] },
     scheduleStore: { rewriteRuns: () => 0 },
     inbox: { rewritePending: () => new Set() },

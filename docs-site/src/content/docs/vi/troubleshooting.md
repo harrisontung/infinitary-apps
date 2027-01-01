@@ -166,6 +166,16 @@ Nếu chưa có, Infinitary sẽ báo “Claude Code chưa được cài trên m
 Nếu bản của bạn quá cũ, ứng dụng nêu phiên bản cần có và bảo bạn chạy `claude update`.
 Trên máy tính khác, Claude Code tự đăng nhập tại máy đó: hãy đăng nhập vào Claude Code tại đó một lần, và Infinitary sẽ dùng thông tin đăng nhập đó.
 
+## Lệnh không truy cập được mạng qua proxy của bạn {#commands-cannot-reach-the-network-through-your-proxy}
+
+Infinitary dùng proxy có sẵn khi nó được khởi chạy, chẳng hạn khi bạn mở nó từ một terminal đã đặt `HTTPS_PROXY`.
+Khi đó, thuyền phó và các lệnh mà thủy thủ chạy nhận được `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY` và `NO_PROXY`, còn các địa chỉ trên cùng máy tính được truy cập không qua proxy.
+Các yêu cầu của chính Infinitary chỉ đi qua proxy này khi bạn cũng đặt `NODE_USE_ENV_PROXY=1`.
+Để thêm, đổi hoặc bỏ proxy, hãy nhấn **Dừng** trong Cài đặt → **Chung**, thoát Infinitary, rồi khởi chạy lại với proxy bạn muốn, hoặc không có proxy.
+**Khởi chạy khi đăng nhập** dùng proxy của lần gần nhất bạn tự khởi chạy ứng dụng, nếu có.
+Máy tính khác chạy công việc dùng proxy đã được đặt trên máy đó khi nó tham gia.
+Các lệnh chạy trong container và trình duyệt của thủy thủ đoàn không dùng proxy này.
+
 ## Vẫn chưa giải quyết được {#still-stuck}
 
 Xem [Nhận trợ giúp](/vi/get-help/).

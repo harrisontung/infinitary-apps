@@ -9,6 +9,7 @@
  * record, the feed and the words.
  */
 
+import type { AccountBudget } from "@shared/budget";
 import { HERE } from "@shared/deviceNames";
 import {
   deviceForgeGateRef,
@@ -24,6 +25,8 @@ import {
 import type { FmEvent } from "@shared/events";
 import { forgeSignInCardId } from "@shared/forges";
 import { inLanguage } from "@shared/i18n/current";
+import { said, wordSaid } from "@shared/i18n/said";
+import { wordedRunsOn } from "@shared/i18n/wordedActivity";
 import {
   AUTOMATIC_COMPUTER,
   AUTOMATIC_WORD,
@@ -33,6 +36,7 @@ import {
 import { RUNS_ON_THIS_MAC } from "@shared/repos";
 import { type ComputerSignIns, signInPlace } from "@shared/signIns";
 import { RUNS_ON_SOURCE_WORDS } from "@shared/taskPolicies";
+import type { TaskDetail } from "@shared/tasks";
 import { describe, expect, it, vi } from "vitest";
 import {
   fakeCrewmate,
@@ -50,7 +54,11 @@ import { seedTask } from "../tasks/seedTask";
 import { UNCONFIRMED_START_RETURNED } from "../tasks/taskStarts";
 import { seedProject } from "../workspace/seedProject";
 import { QUIT_SETTLE_MS } from "./crewRuntime";
-import { PLACED_WAIT_DAY_MS } from "./taskPlacement";
+import {
+  PLACED_WAIT_DAY_MS,
+  placedCutOffStartRefusal,
+  placedCutOffWaitLine,
+} from "./taskPlacement";
 
 fakeCrewTimersEachTest();
 
@@ -390,14 +398,54 @@ describe("where a task runs", () => {
 
     expect(fact("t-ready")).toEqual({
       label: AUTOMATIC_WORD,
+      labelSaid: said("recordRunsOnAutomatic"),
       source: "task",
       reason: UNCOMPARED_WAIT.words,
+      reasonSaid: UNCOMPARED_WAIT.said,
     });
     expect(fact("t-asked")).toEqual({
       label: AUTOMATIC_WORD,
+      labelSaid: said("recordRunsOnAutomatic"),
       source: "task",
       reason: "Your first mate chooses a computer when this task starts. It stays there.",
+      reasonSaid: said("recordRunsOnAutomaticReason"),
     });
+  });
+
+  // INF-17786: Automatic and why it has not chosen yet were sent as English
+  // alone, so every language showed them in English.
+  it("words Automatic and why it has not chosen in the reader's language", () => {
+    const { machines } = oneComputer();
+    const { supervisor, tasks } = setup(fakeCrewmate(), {
+      automatic: { choose: async () => undefined },
+      machines,
+    });
+    const shape = { kind: "unclear" as const, runs_on_ask: AUTOMATIC_COMPUTER };
+    seedTask(tasks, { id: "t-ready", title: "Ready", status: "queued", repoId: null, shape });
+    seedTask(tasks, {
+      id: "t-asked",
+      title: "Asked",
+      status: "queued",
+      repoId: null,
+      shape,
+      startPolicy: "on-request",
+    });
+    const row = (id: string) => {
+      const record = tasks.get(id);
+      const runsOn = record && supervisor.placement.runsOnFact(record);
+      return runsOn && wordedRunsOn({ runsOn } as TaskDetail).runsOn;
+    };
+
+    expect(inLanguage("de", () => row("t-asked"))).toEqual({
+      label: "Automatisch",
+      source: "task",
+      reason:
+        "Dein erster Offizier wählt einen Computer, wenn diese Aufgabe startet. Sie bleibt dort.",
+    });
+    expect(inLanguage("de", () => row("t-ready"))?.reason).toBe(
+      inLanguage("de", () => UNCOMPARED_WAIT.said && wordSaid(UNCOMPARED_WAIT.said)),
+    );
+    expect(inLanguage("de", () => row("t-ready"))?.reason).not.toBe(UNCOMPARED_WAIT.words);
   });
 
   // INF-16993: Details' Computer choice named the first mate's own computer
@@ -551,6 +599,7 @@ describe("where a task runs", () => {
     expect(record && supervisor.placement.placementOf(record)).toBeNull();
     expect(record && supervisor.placement.runsOnFact(record)).toEqual({
       label: HERE.This,
+      labelSaid: said("recordRunsOnThisComputer"),
       source: "task",
     });
   });
@@ -1081,3 +1130,31 @@ const DEVICE_ORDERS = deviceOrders(DEVICE_BOUND);
 const deviceOpening = (events: DeviceEvent[]) => events.slice(0, 2).join(", ");
 /** One case per opening two events, so no case nears Vitest's 5 s limit. */
 const DEVICE_OPENINGS = [...new Set(DEVICE_ORDERS.map(deviceOpening))];
+
+// Outside issue #3155: both lines called the person's own spent budget the provider's allowance.
+describe("a wait on another computer's spent sign-in", () => {
+  const NOW = new Date(2026, 10, 18, 15).getTime();
+  const spent = {
+    provider: "Team gateway",
+    class: "no_headroom" as const,
+    resetsAt: new Date(2026, 10, 23).getTime(),
+  };
+  const MINI_PLACE = { who: "the Mac mini", label: "Mac mini" };
+  const lines = (signIn: typeof spent & { budget?: AccountBudget }) => [
+    placedCutOffWaitLine("INF-7", MINI_PLACE, signIn, NOW),
+    placedCutOffStartRefusal("INF-7", MINI_PLACE, signIn, NOW),
+  ];
+
+  it("names a spending budget and its amount, and a provider's allowance as before", () => {
+    for (const line of lines({ ...spent, budget: { usd: 10, period: "week" } })) {
+      expect(line).toContain(
+        "INF-7 waits for Mac mini's Team gateway budget of $10 a week, which resets at ",
+      );
+      expect(line).not.toContain("allowance");
+    }
+    for (const line of lines(spent)) {
+      expect(line).toContain("waits for the Mac mini's Team gateway plan's allowance, which ");
+      expect(line).not.toContain("budget");
+    }
+  });
+});

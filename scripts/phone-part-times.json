@@ -27,6 +27,10 @@
     "ipad": 205726,
     "iphone": 200505
   },
+  "settings-items": {
+    "ipad": 241907,
+    "iphone": 227125
+  },
   "panels": {
     "ipad": 172611,
     "iphone": 168230
@@ -63,7 +67,10 @@
     "iphone": 54295
   },
   "cards-merge": {
-    "iphone": 181119
+    "iphone": 263088
+  },
+  "cards-stack": {
+    "iphone": 224987
   },
   "cards-form": {
     "iphone": 219196
@@ -108,8 +115,14 @@
   "cards-end": {
     "iphone": 240000
   },
+  "cards-new-version": {
+    "iphone": 72000
+  },
   "cards-copy": {
     "iphone": 60000
+  },
+  "cards-capture": {
+    "iphone": 180000
   },
   "sent-rows": {
     "iphone": 240000
@@ -123,6 +136,10 @@
   "cards-reads": {
     "iphone": 120000
   },
+  "cards-directions": {
+    "iphone": 120000,
+    "ipad": 120000
+  },
   "keyboard-ways-out": {
     "iphone": 73775
   },
@@ -133,7 +150,7 @@
     "iphone": 47348
   },
   "google": {
-    "iphone": 58014
+    "iphone": 196683
   },
   "languages": {
     "iphone": 154766

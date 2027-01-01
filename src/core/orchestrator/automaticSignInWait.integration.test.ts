@@ -252,6 +252,7 @@ async function commission(
       // One sign-in on each host, kept under the host's own name.
       keyServing: ({ host: on }) => on,
       keyOn: (on) => on,
+      loginsOn: () => [],
     },
     resetHosts: () => [`${HOST}:${port}`],
     packaged: true,

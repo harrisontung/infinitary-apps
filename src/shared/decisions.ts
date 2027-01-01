@@ -4,6 +4,7 @@ import {
   type DecisionUseId,
   decisionUseViewSchema,
 } from "./decisionUses";
+import { FACT_GAP } from "./factGap.ts";
 import * as m from "./i18n/messages.generated.ts";
 import { catalogEntry } from "./providers";
 
@@ -296,7 +297,7 @@ export function decisionModelDone(value: unknown): string {
     answerer.kind === "native"
       ? answerer.id
       : pick
-        ? `${decisionProviderName(pick.provider)} · ${pick.model}`
+        ? `${decisionProviderName(pick.provider)}${FACT_GAP}${pick.model}`
         : answerer.kind === "adapted" && answerer.offering !== "auto"
           ? answerer.offering
           : undefined;

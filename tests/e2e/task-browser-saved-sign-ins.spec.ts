@@ -313,7 +313,7 @@ test("a sign-in kept in this computer's profile signs in a later task on the cap
         kept: true,
       });
       await expect(view(page, a.id).locator("[data-browser-sign-ins]")).toHaveText(
-        `· ${savedCaption([site])}`,
+        savedCaption([site]),
       );
       // The list names the site and its rule, never its cookies or what the captain typed.
       expect(savedSignInFiles()).toEqual([
@@ -384,7 +384,7 @@ test("a sign-in kept in this computer's profile signs in a later task on the cap
       // The captain never took the page: the grant is the one line beside the handoffs.
       expect(lines).not.toContain("you took control of its browser");
       await expect(view(page, b.id).locator("[data-browser-sign-ins]")).toHaveText(
-        `· ${savedCaption([site])}`,
+        savedCaption([site]),
       );
       await expect.poll(async () => (await canvasReading(page)).frames).toBeGreaterThan(0);
       await shoot(view(page, b.id), "view-kept-granted-dark.png");
@@ -402,15 +402,17 @@ test("a sign-in kept in this computer's profile signs in a later task on the cap
       await expect(section.locator(`[data-website-sign-in="${site}"]`)).toHaveCount(0);
       await shoot(section, "settings-website-sign-ins-removed-dark.png");
       await closeSettings();
-      expect(savedSignInFiles()).toEqual([]);
+      await expect.poll(savedSignInFiles).toEqual([]);
+      // The row goes at the press; the record's line is written last, once the browser is signed out,
+      // and a page read while its browser moves out of the kept profile may never answer.
+      await expect
+        .poll(async () => (await detailTitled(second))?.events.map((event) => event.text))
+        .toContain(`your sign-in at ${site} was removed, and its browser signed out of it`);
       await expect.poll(pageCookies).not.toContain("who");
       const current = (await detailTitled(second)) as TaskDetail;
       expect(current.browser).not.toHaveProperty("saved");
       expect(current.browser).not.toHaveProperty("kept");
       await expect.poll(() => pageSays(app, clubUrl, "state")).toBe("Not signed in");
-      expect(current.events.map((event) => event.text)).toContain(
-        `your sign-in at ${site} was removed, and its browser signed out of it`,
-      );
       expect(await page.evaluate((id) => window.infinitary.browser.stop(id), b.id)).toEqual({
         ok: true,
       });
@@ -633,9 +635,16 @@ test("a site that keeps its sign-in in its own page storage stays signed in for 
       await (await openSite(section, site)).getByRole("button", { name: "Remove" }).click();
       await expect(section.locator(`[data-website-sign-in="${site}"]`)).toHaveCount(0);
       await closeSettings();
-      expect(savedSignInFiles()).toEqual([expect.objectContaining({ site: shopSite })]);
+      await expect.poll(savedSignInFiles).toEqual([expect.objectContaining({ site: shopSite })]);
+      // The row goes at the press; the record's line is written last, once the browser is signed out,
+      // and a page read while its browser moves out of the kept profile may never answer.
+      await expect
+        .poll(async () => (await detailTitled(second))?.events.map((event) => event.text))
+        .toContain(`your sign-in at ${site} was removed, and its browser signed out of it`);
       await expect.poll(pageStorage).toEqual({});
-      expect((await detailTitled(second))?.browser).not.toHaveProperty("kept");
+      await expect
+        .poll(async () => (await detailTitled(second))?.browser)
+        .not.toHaveProperty("kept");
       await expect.poll(() => pageSays(app, clubUrl, "state")).toBe("Not signed in");
       expect(await page.evaluate((id) => window.infinitary.browser.stop(id), b.id)).toEqual({
         ok: true,

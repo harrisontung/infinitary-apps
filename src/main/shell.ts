@@ -12,7 +12,9 @@ import { homeDialOptions } from "@core/helper/route";
 import { setUpWork } from "@core/helper/workSetup";
 import type { HostNotifications } from "@core/host";
 import type { Core } from "@core/index";
+import { hostPlatform } from "@core/platform";
 import { ComputerDictation } from "@core/storage/computerDictation";
+import { UnsentWords } from "@core/update/unsentWords";
 import { COMPUTER, HERE } from "@shared/deviceNames";
 import type { JoinOutcome, TakeOverOffer, ThisMac } from "@shared/devices";
 import { DEFAULT_DICTATION } from "@shared/dictation";
@@ -43,6 +45,7 @@ import type { BesideMode, HomeMode, ShellOptions, ViewMode } from "./shellOption
 import { ShellTailscale } from "./shellTailscale";
 import type { AdminConnection } from "./view/adminSteps";
 import { ViewBackend } from "./view/viewBackend";
+import { viewTakeOverWords } from "./view/viewTakeOver";
 import { settingsNowWithLook, WINDOW_LOOK } from "./view/windowLook";
 import { sizeCommands } from "./windowSize";
 import { WorkGrant } from "./workGrant";
@@ -96,7 +99,7 @@ export class Shell {
   /** Whether someone is at this computer for the phone sender; none in a program with no window. */
   private attendance: Attendance | null = null;
   /** The windows that hold words not yet sent, as each last said (`windowUnsent`). */
-  private readonly unsent = new Set<number>();
+  private readonly unsent: UnsentWords;
   /**
    * The times the window on this computer had to read everything again
    * after a gap in what its first mate told it (docs/view.md, "The window
@@ -140,6 +143,7 @@ export class Shell {
   constructor(private readonly options: ShellOptions) {
     this.tailscale = new ShellTailscale(() => this.mode, options);
     this.now = options.now ?? Date.now;
+    this.unsent = options.unsentWords ?? new UnsentWords();
     this.keymap = new InstalledKeymap(this.preferences, options.keySystem ?? "mac");
     this.firstMates = new FirstMates(options.joined.folder());
     this.workGrant = new WorkGrant({
@@ -359,10 +363,18 @@ export class Shell {
     const list = this.firstMates.read();
     if (list.entries.length + (list.own ? 1 : 0) < 2) return {};
     if (id === OWN) return { subtitle: this.ownName ?? HERE.This };
-    const said = this.links.get(id)?.thisMac();
-    const name =
-      said?.role === "view" ? said.name : (this.firstMates.store(id).read()?.name ?? null);
+    const name = this.keptName(id);
     return name ? { subtitle: name } : {};
+  }
+
+  /**
+   * A kept first mate's name as its link says it, which a window refused for
+   * Can control learns from this computer's work (`ViewBackend.homeName`),
+   * or as it was saved; null for one with neither.
+   */
+  private keptName(id: string): string | null {
+    const said = this.links.get(id)?.thisMac();
+    return said?.role === "view" ? said.name : (this.firstMates.store(id).read()?.name ?? null);
   }
 
   thisMac(): ThisMac {
@@ -826,7 +838,7 @@ export class Shell {
       const cannotControl = this.workGrant.controlOffThere(record.grant.deviceId);
       rows.push({
         id,
-        name: record.name ?? record.grant.at,
+        name: this.keptName(id) ?? record.grant.at,
         own: false,
         reach: id === shown ? "shown" : this.reachOf(id, cannotControl),
         runsWork: cannotControl || working.includes(id),
@@ -901,7 +913,7 @@ export class Shell {
   async takeOver(firstMate?: string): Promise<{ ok: boolean; text: string }> {
     // Taking over is another computer's work, beside the window that asks.
     if (this.remoteOff() || this.workOff()) return { ok: false, text: this.refusal() };
-    const refused = { ok: false, text: "This Mac cannot take over now." };
+    const refused = { ok: false, text: viewTakeOverWords(hostPlatform()).noOffer };
     if (this.switching) return refused;
     const shown = this.shownView();
     if (firstMate !== undefined && firstMate !== shown?.id) {
@@ -976,13 +988,15 @@ export class Shell {
   }
 
   /**
-   * A window said whether it holds words not yet sent, or closed (docs/view.md,
-   * "Following the home's version"): an app catching up with the computer it
-   * controls starts again only while none does.
+   * A window said whether it holds words not yet sent, or closed: this app's
+   * own update waits while one does (docs/alpha.md, "Words not yet sent"), a
+   * first mate a command started hears it, since its update ends this window
+   * too, and an app catching up with the computer it controls starts again
+   * only while none does (docs/view.md, "Following the home's version").
    */
   windowUnsent(windowId: number, holds: boolean): void {
-    if (holds) this.unsent.add(windowId);
-    else this.unsent.delete(windowId);
+    this.unsent.say(windowId, holds);
+    if (this.mode?.kind === "beside") this.mode.beside.unsent(this.unsent.left());
     if (!holds) this.shownView()?.view.noticed();
   }
 
@@ -1214,6 +1228,7 @@ export class Shell {
       name: this.options.deviceName,
       ...(this.options.appVersion ? { appVersion: this.options.appVersion } : {}),
       ...(this.options.findHome ? { find: this.options.findHome } : {}),
+      ...(this.options.waits ? { waits: this.options.waits } : {}),
       ...(this.options.view?.link ? { link: this.options.view.link } : {}),
       ...(this.options.privateNetwork ? { privateNetwork: this.options.privateNetwork } : {}),
       ...(carriedOn ? { carriedOn: carriedOn.at, from: carriedOn.from } : {}),
@@ -1235,8 +1250,8 @@ export class Shell {
         );
         return { ok: true };
       },
-      nobodyHere: () => !this.inFront && this.unsent.size === 0,
-      wordsLeft: () => this.unsent.size > 0,
+      nobodyHere: () => !this.inFront && !this.unsent.left(),
+      wordsLeft: () => this.unsent.left(),
       phoneActed: () => this.attendance?.phoneActed(),
     });
     if (this.inFront && !background) view.front(true);
@@ -1247,8 +1262,12 @@ export class Shell {
   /** A kept first mate the window does not show answers now, or no longer: the list is pushed again. */
   private reachChanged(id: string): void {
     if (!this.links.has(id)) return;
-    // A row's Take over changes without its reach, as its copy, goodbye or answer moves.
-    const reach = `${this.reachOf(id)} ${JSON.stringify(this.rowTakeOver(id) ?? null)}`;
+    // A row's Take over and name change without its reach, as its copy, goodbye, answer or work moves.
+    const reach = JSON.stringify([
+      this.reachOf(id),
+      this.rowTakeOver(id) ?? null,
+      this.keptName(id),
+    ]);
     if (this.reachTold.get(id) === reach) return;
     this.reachTold.set(id, reach);
     this.tellFirstMates();

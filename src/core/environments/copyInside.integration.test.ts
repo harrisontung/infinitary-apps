@@ -5,6 +5,7 @@ import {
   mkdirSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   symlinkSync,
   utimesSync,
@@ -19,12 +20,16 @@ import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { MemoryComputer } from "../../../tests/worker-environments/memoryRuntime";
 import { ContainerDriver } from "../../../worker-environments/drivers/container/driver.ts";
 import { providerFailed } from "../../../worker-environments/lib/protocol.ts";
+import { PlacedTasks } from "../helper/placedTasks";
+import { SessionHost } from "../helper/sessionHost";
+import { WorkingCopies } from "../helper/workingCopies";
 import { configureGitRoute } from "../hostEnv";
 import { appPathsFor } from "../paths";
 import { APP_KEPT_PARTS, removeTaskLeftovers } from "../tasks/taskLeftovers";
 import { cloneSettingsDir } from "../workspace/cloneSettings";
 import { git } from "../workspace/git";
 import { configureInsideCopies, forgetInside, type InsideCopy } from "../workspace/insideCopy";
+import { markCopy } from "../workspace/ownCopy";
 import { bringTaskBranch, makeTaskClone, syncTaskClone } from "../workspace/taskClone";
 import { keptRefFor } from "../workspace/workspaceRefs";
 import { WorkspaceService } from "../workspace/workspaceService";
@@ -53,6 +58,8 @@ const ME = ["-c", "user.name=Crew", "-c", "user.email=crew@example.test"];
 const TASK = "t1";
 
 let root: string;
+/** What the app keeps of its tasks here: each one's folder, and each one's copy under `worktrees`. */
+let home: string;
 let computer: MemoryComputer;
 let insideOf: (id: string, path: string) => string;
 let opened: TaskEnvironments[];
@@ -62,6 +69,8 @@ let quit: boolean;
 
 beforeEach(async () => {
   root = join(realpathSync(scratchDir("copy-inside-")), "a folder");
+  home = join(root, "app-home");
+  mkdirSync(home, { recursive: true });
   computer = new MemoryComputer();
   opened = [];
   ends = [];
@@ -70,7 +79,7 @@ beforeEach(async () => {
   // The driver keeps its record here, by which a sweep knows the runtime was used.
   mkdirSync(join(root, "state/docker"), { recursive: true });
   symlinkSync(resolve("worker-environments/helpers"), join(root, "scripts/helpers"));
-  insideOf = apartExec(join(root, "scripts/drivers/container/exec.sh"), join(root, "tasks"));
+  insideOf = apartExec(join(root, "scripts/drivers/container/exec.sh"), home);
   writeFileSync(join(root, "key"), "the-tasks-key\n");
   const server = createServer();
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
@@ -102,7 +111,7 @@ function environments({ copyInside = true } = {}): TaskEnvironments {
     stateDir,
     scriptsDir: join(root, "scripts"),
     owner: "this-app",
-    folderOf: (taskId) => join(root, "tasks", taskId),
+    folderOf: (taskId) => join(home, "tasks", taskId),
     runsInside: () => true,
     copyInside,
     hostOf: () => {
@@ -140,10 +149,11 @@ async function project() {
   await git(repo, ["add", "-A"]);
   await git(repo, [...ME, "commit", "--quiet", "-m", "base"]);
   await git(repo, ["branch", "inf/task"]);
-  const folder = join(root, "tasks", TASK);
-  const cwd = join(folder, "copy");
+  const folder = join(home, "tasks", TASK);
+  const cwd = join(home, "worktrees", TASK);
   mkdirSync(folder, { recursive: true });
   await makeTaskClone({ cwd, repoDir: repo, branch: "inf/task", taskId: TASK });
+  await markCopy(cwd, TASK);
   const evidence = join(folder, "evidence");
   const temp = join(folder, "temp");
   for (const one of [evidence, temp]) mkdirSync(one);
@@ -160,7 +170,7 @@ async function project() {
 /** The environment's id, which names its folder here. */
 const idNow = () =>
   (
-    JSON.parse(readFileSync(join(root, "tasks", TASK, "environment.json"), "utf8")) as {
+    JSON.parse(readFileSync(join(home, "tasks", TASK, "environment.json"), "utf8")) as {
       id: string;
     }
   ).id;
@@ -248,6 +258,7 @@ describe.skipIf(process.platform === "win32")("a working copy inside its contain
   it("lets nothing inside lead a file of the app's elsewhere", async () => {
     const { task, cwd, evidence } = await project();
     const { enter, inside } = await environments().open(task);
+    const files = inside?.files as TaskFiles;
     const other = join(root, "other");
     mkdirSync(other);
     symlinkSync(other, join(evidence, "out"));
@@ -256,7 +267,7 @@ describe.skipIf(process.platform === "win32")("a working copy inside its contain
       `mkdir -p '${evidence}/out' '${evidence}/.git'; echo x | tee '${evidence}/out/planted' >'${evidence}/.git/config'; echo y >'${evidence}/fine'`,
       cwd,
     );
-    await inside?.files.bringKept();
+    await files.bringKept();
     expect(readFileSync(join(evidence, "fine"), "utf8")).toBe("y\n");
     expect(existsSync(join(other, "planted"))).toBe(false);
     expect(existsSync(join(evidence, ".git"))).toBe(false);
@@ -289,7 +300,7 @@ describe.skipIf(process.platform === "win32")("a working copy inside its contain
     });
     await lied.bringKept();
     expect(readFileSync(join(evidence, "fine"), "utf8")).toBe("x\n");
-    expect(existsSync(join(root, "tasks", TASK, "planted"))).toBe(false);
+    expect(existsSync(join(home, "tasks", TASK, "planted"))).toBe(false);
 
     // A link here leads to a file of the person's, which names a file of the task's.
     const secret = join(temp, "from-secret.txt");
@@ -387,14 +398,8 @@ describe.skipIf(process.platform === "win32")("a working copy inside its contain
       expect(await git(repo, ["show", `${ref}:open.txt`])).toBe("edit");
       expect(await git(repo, ["log", "-1", "--format=%s", `${ref}^`])).toBe("last");
       expect(await workspace.taskWorkStatus(copy)).toMatchObject({ dirty: true });
-      const folder = join(root, "tasks", TASK);
-      await removeTaskLeftovers(
-        folder,
-        join(root, "trash"),
-        TASK,
-        new Set([...APP_KEPT_PARTS, "copy", "copy.clone.json"]),
-        () => {},
-      );
+      const folder = join(home, "tasks", TASK);
+      await removeTaskLeftovers(folder, join(root, "trash"), TASK, APP_KEPT_PARTS, () => {});
       forgetInside(id);
       const later = environments();
       expect(await later.sweep(() => false)).toEqual(["docker"]);
@@ -444,6 +449,87 @@ describe.skipIf(process.platform === "win32")("a working copy inside its contain
     expect(computer.containers.size).toBe(1);
     await run(await enterAgain(here), "mv .git-away .git", cwd);
     expect(existsSync(kept)).toBe(true);
+    await here.sweep(() => false);
+    expect(computer.containers.size).toBe(0);
+    expect(await git(repo, ["log", "-1", "--format=%s", "inf/task"])).toBe("last");
+  });
+
+  // Outside report #3591: a cleanup leaves a folder a person put in the copy's place, which can
+  // receive none of the task's work, so the container that holds it stays.
+  it("keeps a container while a person's clone stands in its copy's place, and closes it once the copy is back", async () => {
+    const { repo, task, cwd } = await project();
+    const here = environments();
+    const { enter } = await here.open(task);
+    await run(enter, "git commit -q --allow-empty -m last", cwd);
+    const away = join(root, "moved-copy");
+    renameSync(cwd, away);
+    await git(repo, ["clone", "--quiet", repo, cwd]);
+    writeFileSync(join(cwd, "notes.txt"), "typed by hand\n");
+
+    await expect(here.close(TASK)).rejects.toThrow(
+      `${cwd} stays where it is, because it is not marked as a task's own working copy.`,
+    );
+    const workspace = new WorkspaceService(appPathsFor(join(root, "app")), { pool: false });
+    const copy = { cwd, repoDir: repo, branch: "inf/task", taskId: TASK };
+    expect(await workspace.retireTaskWorktree(copy)).toMatchObject({
+      outcome: "removed",
+      left: true,
+    });
+
+    expect(await here.sweep(() => false)).toEqual(["docker"]);
+    expect(computer.containers.size).toBe(1);
+    expect(readFileSync(join(cwd, "notes.txt"), "utf8")).toBe("typed by hand\n");
+    renameSync(cwd, join(root, "theirs"));
+    renameSync(away, cwd);
+    await here.sweep(() => false);
+    expect(computer.containers.size).toBe(0);
+    expect(await git(repo, ["log", "-1", "--format=%s", "inf/task"])).toBe("last");
+  });
+
+  // Outside report #3591: with another folder in the clone's place, the container can hold the
+  // only copy of the work, and the task's data on a computer that runs work is what names it.
+  it("keeps a container past the removal of its task's data while a person's folder stands in its copy's place", async () => {
+    const { repo, task, cwd } = await project();
+    const here = environments();
+    const { enter } = await here.open(task);
+    await run(enter, "git commit -q --allow-empty -m last", cwd);
+    const away = join(root, "moved-copy");
+    renameSync(cwd, away);
+    mkdirSync(cwd);
+    writeFileSync(join(cwd, "plan.txt"), "typed by hand\n");
+    /** The service that runs work here, as each of its starts makes it. */
+    const service = () => {
+      const copies = new WorkingCopies(home, { pool: false });
+      const host = new SessionHost({
+        tasks: new PlacedTasks(home),
+        copies,
+        factories: {},
+        bind: async () => {
+          throw new Error("No conversation opens in this check.");
+        },
+        log: () => {},
+        ask: () => Promise.reject(new Error("The home is out of reach.")),
+      });
+      return { copies, host };
+    };
+    const first = service();
+    await first.host.answer("inf:session:close", [{ orderId: "close:1", task: TASK }]);
+    await expect(here.close(TASK)).rejects.toThrow("it is not marked as a task's own working copy");
+    expect(await first.copies.retire(TASK, null)).toBe("folder-left");
+
+    // The service restarted, so the removal has only the folder to go by.
+    const { host } = service();
+    const remove = () => host.answer("inf:session:remove", [{ orderId: "remove:1", task: TASK }]);
+    expect(await remove()).toEqual({ ok: true });
+    quit = true;
+    expect(await remove()).toEqual({ ok: true });
+    quit = false;
+    await here.sweep(() => false);
+    expect(computer.containers.size).toBe(1);
+    expect(readFileSync(join(cwd, "plan.txt"), "utf8")).toBe("typed by hand\n");
+
+    renameSync(cwd, join(root, "theirs"));
+    renameSync(away, cwd);
     await here.sweep(() => false);
     expect(computer.containers.size).toBe(0);
     expect(await git(repo, ["log", "-1", "--format=%s", "inf/task"])).toBe("last");

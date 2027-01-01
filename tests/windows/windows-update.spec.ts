@@ -237,6 +237,7 @@ test("Infinitary on Windows updates itself from its channel, refusing a wrong ch
       expect(scheduled).toEqual({ NODE_USE_SYSTEM_CA: "1", reading: "200" });
     });
 
+    let openedAt = 0;
     const notifications = { before: false };
     const signIn = join(dataDir, "auth", "models.json");
     let signInBefore = "";
@@ -250,6 +251,7 @@ test("Infinitary on Windows updates itself from its channel, refusing a wrong ch
         signIn: true,
         reuseMockProvider: provider,
       });
+      openedAt = Date.now();
       const { page } = launched;
       await expect.poll(() => runTask(label)?.state, { timeout: 120_000 }).toBe("Running");
       await expect.poll(() => runProcesses().length, { timeout: 60_000 }).toBe(1);
@@ -302,7 +304,7 @@ test("Infinitary on Windows updates itself from its channel, refusing a wrong ch
     /** The older copy goes on as it was: its window and its command, at the older version, with no installer kept and its crewmate's turn still running. */
     const olderGoesOn = async () => {
       const windowPid = launched?.process.pid ?? 0;
-      expect(stillRunning([windowPid])).toEqual([windowPid]);
+      expect(stillRunning([windowPid], openedAt)).toEqual([windowPid]);
       expect(runProcesses()).toHaveLength(1);
       expect((await updateStatus(page())).currentVersion).toBe(older);
       expect(installedVersion()).toBe(older);
@@ -433,15 +435,21 @@ test("Infinitary on Windows updates itself from its channel, refusing a wrong ch
       const row = await versionRow();
       const windowPid = launched?.process.pid ?? 0;
       const commandBefore = runProcesses().map((process) => process.pid);
+      const pressed = Date.now();
       await row.getByRole("button", { name: UPDATE_WORDS.retry, exact: true }).click();
       // The command saves the turn and ends; the hand-over's installer
       // exits with an error, so the hand-over ends the window and opens the
       // kept copy, which starts its command again.
       await expect
-        .poll(() => stillRunning([windowPid]), { timeout: 10 * 60_000, intervals: [2_000] })
+        .poll(() => stillRunning([windowPid], pressed), {
+          timeout: 10 * 60_000,
+          intervals: [2_000],
+        })
         .toEqual([]);
-      const newCommand = () =>
-        runProcesses().filter((process) => !commandBefore.includes(process.pid));
+      const newCommand = () => {
+        const old = stillRunning(commandBefore, pressed);
+        return runProcesses().filter((process) => !old.includes(process.pid));
+      };
       await expect.poll(() => newCommand().length, { timeout: 180_000 }).toBe(1);
       expect(runProcesses()).toHaveLength(1);
       await expect.poll(() => runTask(label)?.state, { timeout: 120_000 }).toBe("Running");
@@ -483,6 +491,7 @@ test("Infinitary on Windows updates itself from its channel, refusing a wrong ch
       feed.mode = "published";
       const row = await versionRow();
       const windowPid = launched?.process.pid;
+      const pressed = Date.now();
       await row.getByRole("button", { name: UPDATE_WORDS.retry, exact: true }).click();
       // The command saves its crew's work and ends, the installer replaces
       // the copy and opens the new window through the Start menu entry.
@@ -494,15 +503,16 @@ test("Infinitary on Windows updates itself from its channel, refusing a wrong ch
       >();
       const started = Date.now();
       const watchHandOver = () => {
-        const now = Date.now() - started;
-        for (const p of psList<{
+        const listed = psList<{
           ProcessId: number;
           ParentProcessId: number;
           Name: string;
           CommandLine: string | null;
         }>(
           "Get-CimInstance Win32_Process | Where-Object { $_.Name -match '^(Infinitary|powershell|taskkill|Un_A|Un_B)' -or $_.Name -match 'setup' } | Select-Object ProcessId, ParentProcessId, Name, CommandLine",
-        )) {
+        );
+        const now = Date.now() - started;
+        for (const p of listed) {
           const was = seen.get(p.ProcessId);
           if (was) was.last = now;
           else
@@ -537,7 +547,9 @@ test("Infinitary on Windows updates itself from its channel, refusing a wrong ch
         keep("run-task-after.json", JSON.stringify(runTask(label) ?? null, null, 2));
       }
       if (windowPid) {
-        await expect.poll(() => stillRunning([windowPid]), { timeout: 120_000 }).toEqual([]);
+        await expect
+          .poll(() => stillRunning([windowPid], pressed), { timeout: 120_000 })
+          .toEqual([]);
       }
       await expect
         .poll(
@@ -554,9 +566,13 @@ test("Infinitary on Windows updates itself from its channel, refusing a wrong ch
           ([, p]) =>
             p.name.toLowerCase() === "powershell.exe" && /-EncodedCommand/i.test(p.command),
         )
-        .map(([pid]) => pid);
+        .map(([pid, p]) => ({ pid, seen: started + p.first }));
       expect(handOvers.length).toBeGreaterThan(0);
-      await expect.poll(() => stillRunning(handOvers), { timeout: 60_000 }).toEqual([]);
+      await expect
+        .poll(() => handOvers.filter(({ pid, seen }) => stillRunning([pid], seen).length > 0), {
+          timeout: 60_000,
+        })
+        .toEqual([]);
       // The new window starts the command again through the same entry.
       await expect.poll(() => runTask(label)?.state, { timeout: 120_000 }).toBe("Running");
       if (evidence) screenshot(join(evidence, "new-window.png"));
@@ -660,7 +676,8 @@ test("Infinitary on Windows updates itself from its channel, refusing a wrong ch
 /**
  * The hand-over's ways back (docs/alpha.md, "When installing cannot
  * finish"), each run directly with stand-ins the journey above cannot
- * reach. A program the test compiles stands in for the installer, exiting
+ * reach, and an update let go once it started, which it leaves alone. A
+ * program the test compiles stands in for the installer, exiting
  * as it is told and recording its arguments, and for a copy that starts
  * but never shows a window; a disposable process that outlives the wait,
  * shortened to seconds, stands in for an app still saving; the installed
@@ -669,7 +686,7 @@ test("Infinitary on Windows updates itself from its channel, refusing a wrong ch
  * which must keep running; and a copy without its app cannot open. The
  * download page is a batch file that records it opened.
  */
-test("the Windows hand-over keeps a copy still saving, reopens a copy on its own data folder and says how to recover one that cannot open", async () => {
+test("the Windows hand-over does nothing for an update let go, keeps a copy still saving, reopens a copy on its own data folder and says how to recover one that cannot open", async () => {
   test.setTimeout(15 * 60_000);
   const [entry] = removalEntries();
   if (!entry) throw new Error("no removal entry");
@@ -710,10 +727,13 @@ test("the Windows hand-over keeps a copy still saving, reopens a copy on its own
     );
     return { pid, ended };
   };
-  const handOver = (values: Parameters<typeof windowsHandOverScript>[0]) =>
+  // The file that says an update is still wanted, which stands unless a step lets its update go.
+  const wanted = join(root, "update.wanted");
+  writeFileSync(wanted, "");
+  const handOver = (values: Omit<Parameters<typeof windowsHandOverScript>[0], "wanted">) =>
     start([
       "-EncodedCommand",
-      Buffer.from(windowsHandOverScript(values), "utf16le").toString("base64"),
+      Buffer.from(windowsHandOverScript({ wanted, ...values }), "utf16le").toString("base64"),
     ]);
   // The app the hand-over waits for, already ended.
   const endedApp = async () => {
@@ -783,6 +803,7 @@ test("the Windows hand-over keeps a copy still saving, reopens a copy on its own
   const result = { from: "0.0.1", to: "0.0.2" };
   const recovery = WINDOWS_HAND_OVER_WORDS.noCopy(page);
   let others: number[] = [];
+  let othersSeen = 0;
 
   try {
     await test.step("a window of the installed copy opens on a sibling folder, which the hand-over must leave running", async () => {
@@ -792,8 +813,45 @@ test("the Windows hand-over keeps a copy still saving, reopens a copy on its own
       );
       const pid = await windowOn(sibling);
       others = [...new Set([pid, ...topAppProcesses().map((p) => p.pid)])];
+      othersSeen = Date.now();
       expect(others).toContain(pid);
     });
+
+    // Intent (#3530; docs/alpha.md, "Words not yet sent"): Update later lets a waiting update go,
+    // also once its hand-over started. The app has put its channel back by then.
+    for (const { when, waitSeconds } of [
+      { when: "while the hand-over still waits for the app", waitSeconds: 300 },
+      { when: "after the hand-over gave up on the app", waitSeconds: 5 },
+    ])
+      await test.step(`an update let go ${when} installs and opens nothing once the app ends`, async () => {
+        writeFileSync(marker, "the channel this update chose");
+        const saving = start(["-Command", "Start-Sleep -Seconds 900"]);
+        const run = handOver({
+          pid: saving.pid,
+          installer: finishes.file,
+          executable,
+          dataDir: profile,
+          resultFile,
+          result,
+          marker: { file: marker, earlier: "the channel it followed" },
+          page,
+          waitSeconds,
+        });
+        if (waitSeconds < 300)
+          await expect.poll(() => existsSync(resultFile), { timeout: 60_000 }).toBe(true);
+        rmSync(wanted);
+        rmSync(resultFile, { force: true });
+        writeFileSync(marker, "the channel chosen since");
+        end(saving.pid);
+        expect(await run.ended).toBe(0);
+        expect(finishes.ran()).toBeNull();
+        expect(appProcessesOn(executable, profile)).toEqual([]);
+        expect(readFileSync(marker, "utf8")).toBe("the channel chosen since");
+        expect(existsSync(resultFile)).toBe(false);
+        expect(existsSync(opened)).toBe(false);
+        expect(stillRunning(others, othersSeen)).toEqual(others);
+        writeFileSync(wanted, "");
+      });
 
     await test.step("an app still running after the wait gets nothing installed, its channel back and its copy opened once it ends", async () => {
       writeFileSync(marker, "the channel this update chose");
@@ -819,12 +877,13 @@ test("the Windows hand-over keeps a copy still saving, reopens a copy on its own
       expect(await run.ended).toBe(0);
       expect(finishes.ran()).toBeNull();
       expect(existsSync(opened)).toBe(false);
-      expect(stillRunning(others)).toEqual(others);
+      expect(stillRunning(others, othersSeen)).toEqual(others);
       if (evidence) screenshot(join(evidence, "hand-over-timeout-reopened.png"));
     });
 
     await test.step("a finished update of a copy on its own data folder ends that folder's window and opens the copy there again", async () => {
       const before = appProcessesOn(executable, profile);
+      const seen = Date.now();
       expect(before).toHaveLength(1);
       rmSync(resultFile, { force: true });
       const run = handOver({
@@ -842,10 +901,10 @@ test("the Windows hand-over keeps a copy still saving, reopens a copy on its own
       expect(finishes.ran()?.trim()).toBe("--updated /S");
       const after = await windowOn(profile);
       expect(after).not.toBe(before[0]);
-      expect(stillRunning(before)).toEqual([]);
+      expect(stillRunning(before, seen)).toEqual([]);
       expect(existsSync(resultFile)).toBe(false);
       expect(existsSync(opened)).toBe(false);
-      expect(stillRunning(others)).toEqual(others);
+      expect(stillRunning(others, othersSeen)).toEqual(others);
     });
 
     // `language` is the one the app speaks as it writes the hand-over, whose
@@ -893,7 +952,7 @@ test("the Windows hand-over keeps a copy still saving, reopens a copy on its own
       expect(pressDialogButton(run.pid, "OK")).toBe(true);
       expect(await run.ended).toBe(0);
       await expect.poll(() => existsSync(opened), { timeout: 60_000 }).toBe(true);
-      expect(stillRunning(others)).toEqual(others);
+      expect(stillRunning(others, othersSeen)).toEqual(others);
     });
 
     await test.step("a finished update of the person's own folder whose installer opens no window is said in a message, and its download page opens next", async () => {
@@ -923,7 +982,7 @@ test("the Windows hand-over keeps a copy still saving, reopens a copy on its own
       expect(pressDialogButton(run.pid, "OK")).toBe(true);
       expect(await run.ended).toBe(0);
       await expect.poll(() => existsSync(opened), { timeout: 60_000 }).toBe(true);
-      expect(stillRunning(others)).toEqual(others);
+      expect(stillRunning(others, othersSeen)).toEqual(others);
     });
 
     await test.step("a copy without its app is said in a message, in French with its typographic apostrophes, without being started, and its download page opens next", async () => {
@@ -938,7 +997,7 @@ test("the Windows hand-over keeps a copy still saving, reopens a copy on its own
       expect(pressDialogButton(run.pid, "OK")).toBe(true);
       expect(await run.ended).toBe(0);
       await expect.poll(() => existsSync(opened), { timeout: 60_000 }).toBe(true);
-      expect(stillRunning(others)).toEqual(others);
+      expect(stillRunning(others, othersSeen)).toEqual(others);
     });
   } finally {
     for (const pid of owned) end(pid);

@@ -278,9 +278,10 @@ export type CardQuestionsGap = z.infer<typeof cardQuestionsGapSchema>;
  * What the shell says about a click beside it (`inf:cards:act`, `close` and
  * `reply`): the gesture's own id, minted when the captain clicked, and the
  * lifecycle and offer of the card it had mounted at that moment - read then,
- * never looked up again after an await. The core normally only records it
- * (docs/card-evidence.md); a durable action's confirmation or a merge with
- * declared requirements refuses a stale, remounted or unreadable offer.
+ * never looked up again after an await. The core refuses a choice or a note's
+ * button pressed on another lifecycle than the one standing now, and records
+ * the rest (docs/card-evidence.md); a durable action's confirmation or a merge
+ * with declared requirements also refuses a stale, remounted or unreadable offer.
  * `reading` says where the
  * footer's answers came from: the mounted frame's fresh reading, the shell's
  * last draft when the frame could not answer, or no form at all.

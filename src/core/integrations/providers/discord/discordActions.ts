@@ -9,6 +9,7 @@ import * as m from "@shared/i18n/messages.generated";
 import type { IntegrationScope } from "@shared/writeAsk";
 import { z } from "zod";
 import type { IntegrationActionSpec, IntegrationAnswer } from "../../binding";
+import { namedPlace, quotedName } from "../../scopes";
 import type { DiscordCall, DiscordNeeds, DiscordResult } from "./discordRest";
 
 /**
@@ -105,25 +106,67 @@ export function discordChannelScope(input: unknown): IntegrationScope {
     return { key: `forum ${forum}`, words: forumWords(forum) };
   if (named && fields.forum === undefined && fields.direct === undefined)
     // i18n-exempt: a scope's key, only compared, and its English words, served to the crew
-    return { key: `channel ${named}`, words: `messages in the Discord channel ${named}` };
+    return { key: `channel ${named}`, words: unnamedChannel(named) };
   const exact = JSON.stringify(input ?? null);
   // i18n-exempt: a scope's key, only compared, and its English words, served to the crew
   return { key: `exact ${exact}`, words: "exactly this call" };
 }
 
-/**
- * A forum's posts in a yes's words. The name is whatever someone in Discord
- * wrote, and the words are read on the card and by the agents, so it is one
- * line inside quotes it cannot close.
- */
+/** A forum's posts in a yes's words. */
 export function forumWords(forum: string, name?: string): string {
-  const shown = name
-    ?.replace(/[\p{C}\p{Z}\s]+/gu, " ")
-    .replace(/["“”„«»<>`]/g, "'")
-    .trim()
-    .slice(0, 100);
   // i18n-exempt: a scope's English words, served to the crew
-  return `messages in any post of the Discord forum ${shown ? `"${shown}" (${forum})` : forum}`;
+  return `messages in any post of the Discord forum ${namedPlace(forum, name)}`;
+}
+
+/** A channel or thread in a yes's words while Discord has not given its name. */
+function unnamedChannel(channel: string): string {
+  // i18n-exempt: a scope's English words, served to the crew
+  return `messages in the Discord channel ${channel}`;
+}
+
+/**
+ * A channel or thread in a yes's words by the names Discord gives it, its
+ * server and, for a thread, the channel holding it; undefined when Discord
+ * gives it no name. The name is only for reading, so no failure here refuses
+ * a call: a server or holding channel that cannot be read shows its id.
+ */
+async function channelNamed(
+  context: Pick<DiscordActionContext, "request">,
+  channel: string,
+): Promise<string | undefined> {
+  const facts = async (path: string) => {
+    const found = await context.request({ method: "GET", path }).catch(() => undefined);
+    return found?.ok ? asRaw(found.data) : undefined;
+  };
+  const own = await facts(`channels/${channel}`);
+  const name = quotedName(text(own?.name));
+  if (!own || !name) return undefined;
+  const thread = THREAD_TYPES.has(own.type as number);
+  const called = async (kind: "channels" | "guilds", id: string | undefined) =>
+    id && isDiscordId(id)
+      ? (quotedName(text((await facts(`${kind}/${id}`))?.name)) ?? id)
+      : undefined;
+  const [holder, server] = await Promise.all([
+    called("channels", thread ? text(own.parent_id) : undefined),
+    called("guilds", text(own.guild_id)),
+  ]);
+  // i18n-exempt: a scope's English words, served to the crew
+  return `messages in the Discord ${thread ? "thread" : "channel"} ${name} (${channel})${
+    holder ? ` of the channel ${holder}` : ""
+  }${server ? ` in the server ${server}` : ""}`;
+}
+
+/**
+ * The names for a kept yes still worded by its channel's number: one kept
+ * before channels were named, or while Discord could not give the name.
+ */
+export async function keptScopeWords(
+  context: Pick<DiscordActionContext, "request">,
+  kept: { scope: string; words: string },
+): Promise<string | undefined> {
+  const channel = /^channel (\d+)$/.exec(kept.scope)?.[1];
+  if (!channel || kept.words !== unnamedChannel(channel)) return undefined;
+  return channelNamed(context, channel);
 }
 
 /**
@@ -162,14 +205,23 @@ async function forumOfPost(
   return { ok: true, words: forumWords(forum, text(holder.data.name)) };
 }
 
-/** What a send's card says its yes covers, a forum by the name Discord gives it (`IntegrationBinding.scopeWords`). */
+/**
+ * What a send's card says its yes covers, by the names Discord gives
+ * (`IntegrationBinding.scopeWords`). A forum Discord cannot confirm refuses
+ * the call; a channel it cannot name keeps its number.
+ */
 export async function sendScopeWords(
   context: Pick<DiscordActionContext, "request">,
   input: unknown,
 ): Promise<{ words: string } | { refused: IntegrationAnswer } | undefined> {
   const { forum, channel } = asRaw(input);
   const [named, post] = [channelOf(text(forum) ?? ""), channelOf(text(channel) ?? "")];
-  if (forum === undefined || !post) return undefined;
+  if (!post) return undefined;
+  if (forum === undefined) {
+    if (discordChannelScope(input).key !== `channel ${post}`) return undefined;
+    const words = await channelNamed(context, post);
+    return words === undefined ? undefined : { words };
+  }
   if (!named) return { refused: refuse(NO_FORUM) };
   const found = await forumOfPost(context, named, post);
   return found.ok ? { words: found.words } : { refused: found.answer };

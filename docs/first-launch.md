@@ -47,6 +47,7 @@ Until the sign-in's first step comes back, the band says "Connecting Claude" wit
 An add whose first step has not come within a minute (`FIRST_STEP_MS`, `src/renderer/src/accounts/signInFlight.ts`) ends there, in Settings → Intelligence too: the band says the provider did not answer, so its sign-in never started, with Try again, and the home is asked to stop whatever may still run.
 `tests/browser/first-launch-connecting.test.tsx` drives both Cancels against a home that never answers, and `signInFlight.test.ts` the limit.
 While the gate is up the input is hidden, since nobody can type yet, and the band takes its room, so every line of a step shows (INF-17677).
+The band is wider than the input, so in a short window its foot comes down less than the input's (`--gate-floor`, `app/firstRunGate.css`), which keeps it off the side panels at the window's foot.
 It wears a mark, `data-gate-up`, that the styles read (`docs/renderer.md`, "Styles that follow a state").
 The input comes back when the gate closes, with any words already in it.
 A card takes the stage from the gate, so the input then shows, disabled, and its own line ("connect a subscription first") says why nobody can type.
@@ -119,7 +120,16 @@ Continue runs seven steps in a list under "Setting up your first mate on studio"
    This computer joined it from its own first launch as a Mac that runs work, and that first mate's "Finish setting up" card for this computer (`docs/devices.md`) waits while no subscription answers it, so the subscription step shows first; once one answers, the stage greeting is recorded and the card follows it.
 
 The first five are one core request, `inf:devices:home-at`, asked again with each answer as Join by its address asks (`src/core/devices/homeAt.ts`, `docs/devices.md`, "Setting the first mate up from a first launch").
-A stop marks its step and says what stopped it and what to try (`homeAtRefusalLines`, `src/shared/homeAt.ts`), with **Ask again**, **Set it up with commands** and **Back** (to the address form, its fields kept), and a footer such as "4 more steps not started · nothing changed on studio", or that the first mate keeps running there once it started; once an account was made or the Ubuntu package went in, neither the footer nor the stop's own words say nothing changed, and the stop ends with Ask again or the commands instead.
+A stop marks its step and says what stopped it and what to try (`homeAtRefusalLines`,
+`src/shared/homeAt.ts`),
+with **Ask again**,
+**Set it up with commands** and **Back** (to the address form,
+its fields kept),
+and a footer such as "4 more steps not started nothing changed on studio",
+or that the first mate keeps running there once it started;
+once an account was made or the Ubuntu package went in,
+neither the footer nor the stop's own words say nothing changed,
+and the stop ends with Ask again or the commands instead.
 The Ubuntu package's install asks for that account's password with the install question, as Settings' add does; the `infinitary` account made after a root sign-in has no password, so a password question there stops as the key not taken.
 After it started, connecting is always tried, and Ask again tries it again; when it fails, a computer with no private-network address, a firewall that may keep it out, or a port that did not answer says so, with the one command to run there where there is one; a Linux account that does not linger shows the administrator's `loginctl enable-linger` line with its Copy.
 Cancel stops at the next step: before step 5 the copy sent is deleted and nothing was started there; pressed during step 5 or after it, the first mate keeps running there, the stop says so without connecting, and Ask again connects to it.
@@ -223,6 +233,7 @@ The clock runs only while the crew can be seen (`figuresSeen` in `character/moti
 - **When it counts.**
   Only when shown in full: 6 s at full strength (fade in `--dur-med`, out `--dur-slow`) with the stage visible - the home view, no card over it, the window not hidden, someone at the computer.
   Any interruption (the crewmate closes or leaves, its color changes, a card opens, the summary opens on it, the window is hidden, nobody is at the computer or the clock stalls) cancels the showing, writes nothing, and the word is offered again on the next crewmate that qualifies.
+  A window parked past a display's edge counts as hidden here (`docs/renderer.md`).
   A crewmate idle for an instant before it is closed shows nothing and teaches nothing.
   The two words are independent.
 - **Record.**
@@ -327,7 +338,7 @@ The captain's calls of 2026-10-06 (FI3-1124, on a reviewed plan) and 2026-10-12:
   With no provider to name, it lists the ones that can serve the first mate: Codex, Grok, Claude, Kimi Code, Copilot or OpenCode Go, OpenRouter with an API key, or Amazon Bedrock with your AWS sign-in.
   It never quotes the failure: Pi's own text names its terminal sign-in and paths into the app's files, so the raw text stays on the turn's records.
 - A failed session create (no model, a broken store) ends the ask the turn opened, as a failed question task, instead of stranding it until the next boot files it.
-- The Intelligence tab's "as of · Refresh" header meta renders only once a quota snapshot has providers; an empty tab says nothing about when.
+- The Intelligence tab's "as of Refresh" header meta renders only once a quota snapshot has providers; an empty tab says nothing about when.
 
 ## Account model catalogs
 

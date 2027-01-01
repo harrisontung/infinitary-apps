@@ -9,7 +9,14 @@ export type WorkflowRun = {
   id: number;
   name: string;
   headSha: string;
+  /**
+   * The branch it ran on; for a pull request's run its source branch, except
+   * GitLab's merge request pipelines, which name the request's own ref
+   * (`refs/merge-requests/<N>/head`, `/merge` or `/train`) and its `request`.
+   */
   branch: string | null;
+  /** The number of the change request whose own ref it ran on, where the host names a run by it. */
+  request?: number;
   attempt: number;
   status: string;
   conclusion: string | null;
@@ -195,6 +202,14 @@ export type ReadWorkflowInput = {
   limit?: number;
   /** Save the job's whole log into task evidence instead of answering a page of it. */
   save?: boolean;
+  /** With runId alone: watch a running run that is not the task's own (docs/forge.md, "The run watch"). */
+  watch?: boolean;
+  /**
+   * The branches the task created through the git endpoint of the computer
+   * it runs on, which that computer sends in place of anything the crewmate
+   * wrote.
+   */
+  created?: readonly string[];
 };
 
 export type DownloadArtifactInput = {

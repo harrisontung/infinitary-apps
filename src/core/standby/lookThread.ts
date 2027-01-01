@@ -2,10 +2,10 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { Worker } from "node:worker_threads";
 import { encodeClaudeProjectDir } from "../claude/claudeTranscript";
+import { DATABASE_SIDECARS } from "../files/heldTogether";
 import {
   CLAUDE_FOLDERS,
   CLAUDE_PREFIX,
-  DATABASE_SIDECARS,
   RECORD_ROOTS,
   SIGN_IN_PLACES,
   SKIPPED_IN_TASK,

@@ -228,3 +228,36 @@ describe("the first mate's computers read", () => {
     );
   });
 });
+
+// Intent: the captain's ask that crewmates of the largest open tasks are asked to clear their own
+// files before a cleanup card, wherever the low disk is noticed: the first mate can ask by a
+// computer's name, and an unopened warning reads as why nothing was measured, never as no tasks.
+describe("the read of a computer's largest tasks", () => {
+  const read = (computer: string) => {
+    const asked: (string | null)[] = [];
+    const answer = runAppRead(
+      (() => Promise.resolve(view)) as unknown as CoreDispatch,
+      "computers.largest-tasks",
+      { computer },
+      {
+        lowDiskTasks: async (computerId) => {
+          asked.push(computerId);
+          return { measured: false, why: "no-open-warning" };
+        },
+      },
+    );
+    return { asked, answer };
+  };
+
+  it("measures the computer the name stands for", async () => {
+    const { asked, answer } = read("Studio");
+    expect(await answer).toContain("no-open-warning");
+    expect(asked).toEqual([null]);
+  });
+
+  it("refuses a name no computer has and measures nothing", async () => {
+    const { asked, answer } = read("Attic");
+    expect(await answer).toContain('No computer that runs work is named "Attic"');
+    expect(asked).toEqual([]);
+  });
+});

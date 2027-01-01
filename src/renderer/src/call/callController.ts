@@ -84,6 +84,12 @@ export const callOn = (call: Pick<CallView, "state">): boolean => call.state !==
  */
 export const useSharedCall = create<{ call: SharedCall | null }>(() => ({ call: null }));
 
+/**
+ * The last call a page of this program held, kept once it is over: the first
+ * mate's computer may still name it as on for a moment after it ended here.
+ */
+export const useLastHeldCall = create<{ callId: string | null }>(() => ({ callId: null }));
+
 /** Whether a call is on in this page or another of this program. */
 export function anyCallOn(): boolean {
   return callOn(useCallStore.getState()) || useSharedCall.getState().call !== null;
@@ -300,6 +306,7 @@ function holdForShared(): void {
 
 function heardShared(call: SharedCall | null): void {
   useSharedCall.setState({ call });
+  if (call?.callId) useLastHeldCall.setState({ callId: call.callId });
   holdForShared();
   if (call) return;
   releaseShared?.();
@@ -388,6 +395,7 @@ function heard(call: Attempt, live: CallLive): void {
   if (call.id === null) {
     if (live.kind !== "state" || live.state !== "connecting") return;
     call.id = live.callId;
+    useLastHeldCall.setState({ callId: live.callId });
     // Hung up before the core had named the call: it ends as soon as it has a name.
     if (call.over) tellEnd(live.callId);
     else useCallStore.setState({ callId: live.callId });

@@ -110,7 +110,7 @@ type BranchRequest = {
   merged_at?: string | null;
 };
 
-/** The events whose runs are a pull request's own checks (INF-1891). */
+/** The events GitHub starts a run for because of a pull request, not its branch's push. */
 const REQUEST_EVENTS = new Set(["pull_request", "pull_request_target"]);
 
 function repositoryMatch(
@@ -143,6 +143,10 @@ type CheckReads = {
   firstRead?: (version: string, now: number) => Promise<number>;
 };
 
+/** Whether the change is a batch the app formed, by the one asking or by the app's own branch name. */
+const ofBatch = (change: ForgeChange) =>
+  change.batch === true || change.branch.startsWith(BATCH_BRANCH_PREFIX);
+
 export class GitHubChecks {
   constructor(private readonly options: CheckReads) {}
 
@@ -152,7 +156,7 @@ export class GitHubChecks {
     const sha = encodeURIComponent(head);
     // A batch's own pull request waits by its batch's record instead (`Batches.follow`).
     const firstRead =
-      change.number !== undefined && !change.branch.startsWith(BATCH_BRANCH_PREFIX)
+      change.number !== undefined && !ofBatch(change)
         ? await this.options.firstRead?.(`${change.number} ${head}`, Date.now())
         : undefined;
     const runs = known
@@ -213,7 +217,7 @@ export class GitHubChecks {
       return false;
     });
     const recovered =
-      change.branch.startsWith(BATCH_BRANCH_PREFIX) && change.number !== undefined
+      ofBatch(change) && change.number !== undefined
         ? await this.readAllocationRecovery(jobs, scoped)
         : new Map<number, ForgeCheckState>();
     let rules: Promise<BranchCheckRules> | undefined;
@@ -227,7 +231,13 @@ export class GitHubChecks {
       return required;
     };
     const read: ForgeCheck[] = [
-      ...(await this.withoutSupersededRuns(jobs, scoped, recovered, requiredNames)),
+      ...(await this.withoutSupersededRuns(
+        jobs,
+        scoped,
+        recovered,
+        requiredNames,
+        change.number !== undefined,
+      )),
       ...inPostedOrder(statuses.items).map((status) => {
         const state = STATUS_STATES[status.state] ?? ("pending" as const);
         // A status starts when it was first posted; a settled one finished at its last change.
@@ -241,6 +251,12 @@ export class GitHubChecks {
       }),
     ];
     read.push(...jobless(scoped, runs.items));
+    // The checks no workflow owns, before the rows below that stand for one not reported yet.
+    const unowned = change.batch
+      ? read.flatMap(({ name, state, workflow }) =>
+          workflow === undefined ? [{ name, state }] : [],
+        )
+      : undefined;
     if (change.number !== undefined && change.base)
       read.push(
         ...(await this.unreported(
@@ -284,6 +300,7 @@ export class GitHubChecks {
           ? await this.withAwaitedRuns(read, scoped, head, firstRead)
           : read,
       ...(problem ? { problem } : {}),
+      ...(unowned ? { jobs: unowned } : {}),
       complete,
     };
   }
@@ -422,13 +439,13 @@ export class GitHubChecks {
   /**
    * A pull request's checks are the runs GitHub started for it (INF-1891, the
    * captain: "for merge we only care about the PR checks"): a `pull_request`
-   * or `pull_request_target` run of this request, never a run a person or a
-   * tool started on the branch by hand, or a schedule. A batch's branch is one
-   * the app itself pushed, so the run its push started counts as much as its
-   * request's (docs/forge.md, "Batches of your own"). A branch's own checks,
-   * read with no number, keep every run at its version but a closed, unmerged
-   * pull request's (`withoutClosedRequests`). GitHub can omit the PR links
-   * even for same-repository Actions runs.
+   * or `pull_request_target` run of this request, and a `push` run of its own
+   * head branch in its own head repository, which GitHub's required checks
+   * count too (#449, #1122); never a run a person or a tool started on the
+   * branch by hand, a schedule, or another branch's push of the same commit.
+   * A branch's own checks, read with no number, keep every run at its version
+   * but a closed, unmerged pull request's (`withoutClosedRequests`). GitHub can
+   * omit the PR links even for same-repository Actions runs.
    */
   private async scopeWorkflows(change: ForgeChange, head: string, runs: SuiteRunJson[]) {
     if (change.number === undefined)
@@ -436,17 +453,15 @@ export class GitHubChecks {
     const { source } = this.options;
     const sameSource = (repo: string | undefined) => repo?.toLowerCase() === source.toLowerCase();
     const [owner] = source.split("/");
-    const batch = change.branch.startsWith(BATCH_BRANCH_PREFIX);
     const matched: SuiteRunJson[] = [];
     const unlinked: SuiteRunJson[] = [];
     let ambiguous = false;
     for (const run of runs) {
-      if (run.event === "push" && batch) {
-        if (
-          run.head_branch === change.branch &&
-          (!run.head_repository || sameSource(run.head_repository.full_name))
-        )
-          matched.push(run);
+      if (run.event === "push") {
+        // GitHub lists a push here only where the branch lives here, so one naming no repository is this one's.
+        const pushedTo =
+          run.head_repository?.full_name ?? this.options.repoPath.slice("/repos/".length);
+        if (run.head_branch === change.branch && sameSource(pushedTo)) matched.push(run);
         continue;
       }
       if (run.event !== "pull_request" && run.event !== "pull_request_target") continue;
@@ -679,7 +694,9 @@ export class GitHubChecks {
    * (INF-12323). A job cancelled after it started, such as one past its
    * timeout-minutes, which GitHub reads cancelled, still holds. One GitHub
    * says a newer run replaced reads pending while that run is not listed
-   * yet (`awaitsNewerRun`). A failed job its workflow lets fail holds nothing
+   * yet (`awaitsNewerRun`), and where the pull request's own newer run of the
+   * workflow replaced a push run's check, that run decides
+   * (`decidedByRequest`). A failed job its workflow lets fail holds nothing
    * once its run ended in success (`failureAllowed`). A check the app cannot
    * place in a workflow run counts as it reads, facts preserved.
    */
@@ -688,6 +705,7 @@ export class GitHubChecks {
     workflowRuns: SuiteRunJson[],
     recovered: Map<number, ForgeCheckState>,
     requiredNames: () => Promise<string[] | undefined>,
+    numbered: boolean,
   ): Promise<ForgeCheck[]> {
     const read = runs.map((run) => {
       const workflow = workflowRuns.find((item) => item.check_suite_id === run.check_suite?.id);
@@ -730,6 +748,12 @@ export class GitHubChecks {
       from: SuiteRunJson,
       later: SuiteRunJson[],
     ): Promise<ForgeCheck[]> => {
+      if (
+        numbered &&
+        check.state === "cancelled" &&
+        (await this.decidedByRequest(run, from, workflowRuns, runs, messagesOf))
+      )
+        return [];
       if (
         check.state === "cancelled" &&
         (await this.awaitsNewerRun(run, from, later, runs, messagesOf))
@@ -803,7 +827,6 @@ export class GitHubChecks {
     runs: CheckRunJson[],
     messagesOf: (id: number) => Promise<string[]>,
   ): Promise<boolean> {
-    if (run.id === undefined) return false;
     if (from.status === "completed" && from.conclusion !== "cancelled") return false;
     // The newest listed run may itself be replaced, before it made any job to annotate.
     const newest = later.reduce<SuiteRunJson | undefined>(
@@ -816,6 +839,17 @@ export class GitHubChecks {
       Date.parse(newest?.updated_at ?? "") || 0,
     );
     if (Date.now() - ended >= REPLACED_RUN_WAIT_MS) return false;
+    return this.replacedByNewer(run, from, runs, messagesOf);
+  }
+
+  /** Whether GitHub says a newer run of its concurrency group cancelled this check, or its run's others. */
+  private async replacedByNewer(
+    run: CheckRunJson,
+    from: SuiteRunJson,
+    runs: CheckRunJson[],
+    messagesOf: (id: number) => Promise<string[]>,
+  ): Promise<boolean> {
+    if (run.id === undefined) return false;
     const replaced = (messages: string[]) =>
       messages.some((message) => message.startsWith(REPLACED_BY_NEWER_RUN));
     const own = await messagesOf(run.id);
@@ -830,6 +864,37 @@ export class GitHubChecks {
       )
         return true;
     return false;
+  }
+
+  /**
+   * Whether a cancelled check of a push run is the pull request's own run's to
+   * decide: the pull request started a newer run of the same workflow at this
+   * version, and GitHub says a newer run of its concurrency group replaced the
+   * check. GitHub's note never names that newer run, so an older one of the
+   * pull request decides nothing: a run started by hand did the replacing. One
+   * that finished with no check, as when it was cancelled before any job,
+   * decides nothing either: it would leave nothing to hold the version.
+   */
+  private async decidedByRequest(
+    run: CheckRunJson,
+    from: SuiteRunJson,
+    workflowRuns: SuiteRunJson[],
+    runs: CheckRunJson[],
+    messagesOf: (id: number) => Promise<string[]>,
+  ): Promise<boolean> {
+    return (
+      from.event === "push" &&
+      from.conclusion === "cancelled" &&
+      workflowRuns.some(
+        (next) =>
+          next.workflow_id === from.workflow_id &&
+          REQUEST_EVENTS.has(next.event) &&
+          startedAfter(next, from) &&
+          (next.status !== "completed" ||
+            runs.some((check) => check.check_suite?.id === next.check_suite_id)),
+      ) &&
+      (await this.replacedByNewer(run, from, runs, messagesOf))
+    );
   }
 
   /**
@@ -858,6 +923,22 @@ export class GitHubChecks {
   }
 
   /**
+   * What a base branch asks of the checks of the pull requests into it, as
+   * `requiredNames` and `unreported` use it: it changes a reading while the
+   * pull request and its checks stay as they were.
+   */
+  async asksOf(base: string): Promise<unknown> {
+    const rules = await readBranchCheckRules(this.options.repoPath, base, this.options.pages);
+    return [rules, (await this.protectionOf(base)) ?? null];
+  }
+
+  private protectionOf(base: string) {
+    return this.known<{ protection?: { required_status_checks?: { contexts?: string[] } } }>(
+      `branches/${base.split("/").map(encodeURIComponent).join("/")}`,
+    ).then((branch) => branch && (branch.protection?.required_status_checks?.contexts ?? []));
+  }
+
+  /**
    * The checks the branch a pull request goes into requires, by name, from its
    * rule sets and its branch protection, or undefined where GitHub does not
    * say. The branch itself names what its protection requires to anyone who
@@ -874,12 +955,10 @@ export class GitHubChecks {
       change.base ??
       (await this.known<{ base?: { ref?: string } }>(`pulls/${change.number}`))?.base?.ref;
     if (!base) return undefined;
-    const branch = await this.known<{
-      protection?: { required_status_checks?: { contexts?: string[] } };
-    }>(`branches/${base.split("/").map(encodeURIComponent).join("/")}`);
-    if (!branch) return undefined;
+    const protection = await this.protectionOf(base);
+    if (!protection) return undefined;
     const { required } = await rulesOf(base);
-    return [...required, ...(branch.protection?.required_status_checks?.contexts ?? [])];
+    return [...required, ...protection];
   }
 
   /** One read of the repository's, or undefined where GitHub knows no such thing or refuses it. */
@@ -991,6 +1070,16 @@ function laterRuns(run: SuiteRunJson, runs: SuiteRunJson[]): SuiteRunJson[] {
       next.event === run.event &&
       next.run_number > run.run_number,
   );
+}
+
+/**
+ * Whether `next` started after `run`, across events. A re-run keeps its run
+ * number and moves only `run_started_at`, so the number decides only where the
+ * times are equal or missing.
+ */
+function startedAfter(next: SuiteRunJson, run: SuiteRunJson): boolean {
+  const gap = Date.parse(next.run_started_at ?? "") - Date.parse(run.run_started_at ?? "");
+  return gap ? gap > 0 : next.run_number > run.run_number;
 }
 
 function passed(run: SuiteRunJson): boolean {

@@ -50,8 +50,11 @@ function project(): string {
   const root = scratchDir("phone-files-");
   git(root, "init", "--quiet", "--initial-branch=main");
   mkdirSync(join(root, "scripts/bench"), { recursive: true });
+  mkdirSync(join(root, "tests/helpers"), { recursive: true });
   for (const script of [
     "scripts/phone-files.ts",
+    "scripts/command-scratch.ts",
+    "tests/helpers/removeFolder.ts",
     "scripts/clone-or-copy.ts",
     "scripts/bench/lock.ts",
   ])

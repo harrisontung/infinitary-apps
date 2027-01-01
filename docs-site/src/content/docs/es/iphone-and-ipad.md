@@ -201,6 +201,7 @@ La Configuración del teléfono tiene dos lados, que se eligen en su parte super
 **Primer oficial** reúne los ajustes de tu computadora: su fila, luego **Proyectos**, **Inteligencia**, **Manuales**, **Uso**, **Automatización**, **Integraciones** y **Comunidad**, con las propias palabras de tu computadora.
 La página de tu computadora también dice lo que este teléfono puede hacer allí, muestra Infinitary en esa computadora y contiene **Tailscale en esta app**.
 **Comunidad** tiene tres lados: **Buscar** encuentra los manuales y paneles que comparte la gente, **Agregados** actualiza o quita los que agregaste y **Míos** comparte lo que hiciste o lo retira.
+En **Buscar**, toca un elemento para abrir su página, con lo que contiene, la imagen si es un panel, sus versiones y **Denunciar**.
 Agregar, compartir y retirar te preguntan primero en una tarjeta, la misma que en tu computadora.
 **Este teléfono** (**Este iPad** en un iPad) reúne los del propio dispositivo: **Notificaciones**, **Apariencia**, **Aprobaciones de Secretos** y **Acerca de**, con la versión de la app y nuestra política de privacidad.
 Cuando tu teléfono se ha unido a una computadora, las palabras del propio teléfono la nombran, como en «Studio Mac mini está fuera de alcance», en lugar de decir «tu computadora».

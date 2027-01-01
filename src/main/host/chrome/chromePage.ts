@@ -5,6 +5,7 @@ import {
   type HostBrowserCookies,
   type HostBrowserOpen,
   type HostBrowserPage,
+  type HostBrowserProxy,
   type HostBrowserViewport,
   type HostLoadOutcome,
   type HostPageEvents,
@@ -133,6 +134,24 @@ function leadsTo(address: string, asker: { host: string; port: number }): boolea
 function outcomeOf(wait: LoadWait): HostLoadOutcome {
   const code = wait.certificate ?? wait.failed;
   return code ? { ok: false, code } : { ok: true };
+}
+
+const challengeOf = (params: Record<string, unknown>): { source?: string; origin?: string } =>
+  params.authChallenge as { source?: string; origin?: string };
+
+/**
+ * Chrome's answer to a sign-in challenge (`Fetch.authRequired`): the guard's
+ * own sign-in for the guard alone, so no site, and no proxy an organization's
+ * policy puts in the guard's place, is given it.
+ */
+export function challengeAnswer(
+  params: Record<string, unknown>,
+  proxy: HostBrowserProxy,
+): Record<string, string> {
+  const { source, origin } = challengeOf(params);
+  return source === "Proxy" && origin === `http://${proxy.host}:${proxy.port}`
+    ? { response: "ProvideCredentials", username: proxy.username, password: proxy.password }
+    : { response: "CancelAuth" };
 }
 
 export type ChromePageInput = {
@@ -479,24 +498,19 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
    */
   const authRequired = (params: Record<string, unknown>, from: string): void => {
     const requestId = String(params.requestId);
-    const challenge = params.authChallenge as { source?: string; origin?: string };
     const request = params.request as { url: string };
-    const proxy = open.proxy;
-    const guard =
-      challenge.source === "Proxy" && challenge.origin === `http://${proxy.host}:${proxy.port}`;
     void pipe
       .send(
         "Fetch.continueWithAuth",
         {
           requestId,
-          authChallengeResponse: guard
-            ? { response: "ProvideCredentials", username: proxy.username, password: proxy.password }
-            : { response: "CancelAuth" },
+          authChallengeResponse: challengeAnswer(params, open.proxy),
         },
         from,
       )
       .catch(() => undefined);
-    if (challenge.source === "Server") open.onRefused({ kind: "sign-in-box", url: request.url });
+    if (challengeOf(params).source === "Server")
+      open.onRefused({ kind: "sign-in-box", url: request.url });
   };
 
   /**

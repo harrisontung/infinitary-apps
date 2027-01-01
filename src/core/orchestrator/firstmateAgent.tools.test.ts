@@ -135,6 +135,7 @@ describe("the graph tools at the Firstmate boundary (task-system P2)", () => {
       title: "Fix the meter",
       goal: "The meter keeps its reading",
       user_words: "fix the meter",
+      kind: "fix",
     });
     await text("create_task", {
       title: "Reproduce the meter reset",
@@ -142,12 +143,14 @@ describe("the graph tools at the Firstmate boundary (task-system P2)", () => {
       user_words: "fix the meter",
       parent: "SCR-1",
       internal_step: true,
+      kind: "fix",
     });
     await text("create_task", {
       title: "Reproduce it again",
       goal: "The reset is reproduced",
       user_words: "fix the meter",
       parent: "SCR-1",
+      kind: "fix",
     });
     expect(tasks.byKey("SCR-2")?.shape?.internal_step).toBe(true);
     // Under the same parent, but not declared: the host does not guess.
@@ -167,12 +170,14 @@ describe("the graph tools at the Firstmate boundary (task-system P2)", () => {
       title: "Requested change",
       goal: "Requested change works",
       user_words: "Implement the handoff correction",
+      kind: "fix",
     });
     await text("create_task", {
       title: "Read-only plan",
       goal: "A ready plan",
       user_words: "Implement the handoff correction",
       parent: "SCR-1",
+      kind: "fix",
     });
     const plan = tasks.byKey("SCR-2");
     if (!plan) throw new Error("missing plan");
@@ -187,6 +192,7 @@ describe("the graph tools at the Firstmate boundary (task-system P2)", () => {
       goal: "Implement the accepted specification",
       user_words: "Implement the handoff correction",
       parent: "SCR-1",
+      kind: "fix",
     });
     const build = tasks.byKey("SCR-3");
     if (!build) throw new Error("missing builder");
@@ -204,8 +210,13 @@ describe("the graph tools at the Firstmate boundary (task-system P2)", () => {
       title: "Choose reduced-motion reveal",
       body: "<p>Reduced-motion reveal needs one choice.</p><p>Should it appear instantly or with a short opacity fade?</p>",
       actions: [
-        { id: "instant", label: "Instant reveal", default: true },
-        { id: "fade", label: "Short opacity fade" },
+        {
+          id: "instant",
+          label: "Instant reveal",
+          follows: "Its author takes it from here.",
+          default: true,
+        },
+        { id: "fade", label: "Short opacity fade", follows: "Its author takes it from here." },
       ],
     });
     supervisor.cards.flushBroadcast();
@@ -219,6 +230,7 @@ describe("the graph tools at the Firstmate boundary (task-system P2)", () => {
       title: "Welcome prerequisite",
       goal: "Welcome merges",
       user_words: "Hold until welcome merges",
+      kind: "fix",
     });
     await text("link_tasks", { from: "SCR-4", to: "SCR-3", type: "blocks" });
     expect(tasks.graph.waitingOn(build.id).map((task) => task.key)).toEqual(["SCR-4"]);
@@ -295,14 +307,25 @@ describe("the graph tools at the Firstmate boundary (task-system P2)", () => {
       if (!tool) throw new Error(`missing ${name}`);
       return (await tool.execute("c", params, undefined, undefined, {})).content[0]?.text ?? "";
     };
-    await text("create_task", { title: "Onboarding", goal: "Onboarding", user_words: "onboard" });
+    await text("create_task", {
+      title: "Onboarding",
+      goal: "Onboarding",
+      user_words: "onboard",
+      kind: "fix",
+    });
     await text("create_task", {
       title: "Teach working colors",
       goal: "First run teaches the working and idle colors",
       user_words: "teach the colors during first run",
       parent: "SCR-1",
+      kind: "fix",
     });
-    await text("create_task", { title: "Color audit", goal: "Audit", user_words: "audit" });
+    await text("create_task", {
+      title: "Color audit",
+      goal: "Audit",
+      user_words: "audit",
+      kind: "fix",
+    });
     await text("link_tasks", { from: "SCR-3", to: "SCR-2", type: "related" });
     const filed = tasks.byKey("SCR-2");
     if (!filed) throw new Error("missing filed task");
@@ -346,7 +369,12 @@ describe("the graph tools at the Firstmate boundary (task-system P2)", () => {
       if (!tool) throw new Error(`missing ${name}`);
       return (await tool.execute("c", params, undefined, undefined, {})).content[0]?.text ?? "";
     };
-    await text("create_task", { title: "Colors", goal: "Colors", user_words: "colors" });
+    await text("create_task", {
+      title: "Colors",
+      goal: "Colors",
+      user_words: "colors",
+      kind: "fix",
+    });
     await text("update_task", {
       task: "SCR-1",
       override_model_id: "claude-fable-5-1",
@@ -373,7 +401,12 @@ describe("the graph tools at the Firstmate boundary (task-system P2)", () => {
       if (!tool) throw new Error(`missing ${name}`);
       return (await tool.execute("c", params, undefined, undefined, {})).content[0]?.text ?? "";
     };
-    await text("create_task", { title: "Colors", goal: "Colors", user_words: "colors" });
+    await text("create_task", {
+      title: "Colors",
+      goal: "Colors",
+      user_words: "colors",
+      kind: "fix",
+    });
     await text("update_task", { task: "SCR-1", start_now: true });
     const id = tasks.byKey("SCR-1")?.id ?? "";
     await startedBehind(tasks, id);
@@ -396,7 +429,12 @@ describe("the graph tools at the Firstmate boundary (task-system P2)", () => {
       if (!tool) throw new Error(`missing ${name}`);
       return (await tool.execute("c", params, undefined, undefined, {})).content[0]?.text ?? "";
     };
-    await text("create_task", { title: "Colors", goal: "Colors", user_words: "colors" });
+    await text("create_task", {
+      title: "Colors",
+      goal: "Colors",
+      user_words: "colors",
+      kind: "fix",
+    });
     await text("update_task", { task: "SCR-1", start_now: true });
     const id = tasks.byKey("SCR-1")?.id ?? "";
     await startedBehind(tasks, id);
@@ -445,7 +483,7 @@ describe("the graph tools at the Firstmate boundary (task-system P2)", () => {
             title: "Teach working colors",
             goal: "First run teaches the working and idle colors",
             user_words: "start the color lesson with a fable crewmate",
-            shape: { override_model_id: "claude-fable-5-1" },
+            shape: { kind: "implement", override_model_id: "claude-fable-5-1" },
           },
           undefined,
           undefined,
@@ -492,6 +530,7 @@ describe("the graph tools at the Firstmate boundary (task-system P2)", () => {
       title: "Color audit",
       goal: "Audit the colors",
       user_words: "start the color work",
+      shape: { kind: "fix" },
     });
     const audit = tasks.list().find((task) => task.title === "Color audit");
     expect(spawned).toContain(
@@ -501,7 +540,12 @@ describe("the graph tools at the Firstmate boundary (task-system P2)", () => {
     // Its tile reads Starting for as long as the start runs.
     expect(tasks.starts.startAttemptOf(audit?.id ?? "")?.phase).toBe("preparing");
 
-    await text("create_task", { title: "Color notes", goal: "Notes", user_words: "notes" });
+    await text("create_task", {
+      title: "Color notes",
+      goal: "Notes",
+      user_words: "notes",
+      kind: "fix",
+    });
     const notes = tasks.list().find((task) => task.title === "Color notes");
     const nudged = await text("update_task", { task: notes?.id ?? "", start_now: true });
     expect(nudged).toContain('"Color notes" is starting.');
@@ -551,6 +595,7 @@ describe("the graph tools at the Firstmate boundary (task-system P2)", () => {
       goal: "Fix the meter",
       user_words: "take over the meter fix",
       branch_from: "t-blocked",
+      shape: { kind: "fix" },
     });
     const takeover = tasks.list().find((task) => task.title === "Take over: fix the meter");
     const id = takeover?.id ?? "";
@@ -618,6 +663,7 @@ describe("the graph tools at the Firstmate boundary (task-system P2)", () => {
       goal: "infinitary-labs/infinitary's first pull request passes every check",
       user_words: "open infinitary's first pull request",
       repo_id: archive.repo.id,
+      kind: "fix",
     });
     const step = tasks.byKey("FI3-1");
     expect(step?.repoId).toBe(archive.repo.id);
@@ -667,6 +713,7 @@ describe("the graph tools at the Firstmate boundary (task-system P2)", () => {
       title: "Write the release checklist",
       goal: "The release checklist is written",
       user_words: "write the release checklist",
+      kind: "fix",
     });
     const id = tasks.byKey("SCR-1")?.id as string;
     const needsProject = "Automatic needs a project that can run on another computer.";
@@ -716,12 +763,14 @@ describe("the graph tools at the Firstmate boundary (task-system P2)", () => {
       goal: "The launch is planned",
       user_words: "plan the launch",
       repo_id: notes.repo.id,
+      kind: "fix",
     });
     await text("create_task", {
       title: "Write the launch checklist",
       goal: "The launch checklist is written",
       user_words: "write its checklist",
       parent: "NOTE-1",
+      kind: "fix",
     });
     const id = tasks.byKey("NOTE-2")?.id as string;
     const before = tasks.get(id);
@@ -749,6 +798,7 @@ describe("the graph tools at the Firstmate boundary (task-system P2)", () => {
       title: "Write the ADR",
       goal: "An ADR exists",
       user_words: "plan the ADR",
+      kind: "fix",
     });
     const adr = tasks.byKey("SCR-1");
     if (!adr) throw new Error("The planned ADR was not filed");
@@ -768,6 +818,7 @@ describe("the graph tools at the Firstmate boundary (task-system P2)", () => {
       goal: "The ADR is implemented",
       user_words: "then the implementation behind it",
       parent: "SCR-1",
+      kind: "fix",
     });
     const impl = tasks.byKey("SCR-2");
     expect(impl).toMatchObject({ parentId: adr?.id, startPolicy: "on-request" });
@@ -885,6 +936,7 @@ describe("the graph tools at the Firstmate boundary (task-system P2)", () => {
         title,
         goal: title,
         user_words: "file the ADR and its implementation",
+        kind: "fix",
       });
     const prerequisite = tasks.byKey("SCR-1")!;
     const piece = tasks.byKey("SCR-2")!;
@@ -972,7 +1024,12 @@ describe("the graph tools at the Firstmate boundary (task-system P2)", () => {
           .execute("c", params, undefined, undefined, {})
       ).content[0]?.text ?? "";
     for (const title of ["Part one", "Part two", "Something else"])
-      await text("create_task", { title, goal: title, user_words: "file the two parts" });
+      await text("create_task", {
+        title,
+        goal: title,
+        user_words: "file the two parts",
+        kind: "fix",
+      });
     const first = tasks.byKey("SCR-1")!;
     const second = tasks.byKey("SCR-2")!;
     const other = tasks.byKey("SCR-3")!;
@@ -1023,7 +1080,12 @@ describe("the graph tools at the Firstmate boundary (task-system P2)", () => {
           .execute("c", params, undefined, undefined, {})
       ).content[0]?.text ?? "";
     for (const title of ["Feature", "Docs"])
-      await text("create_task", { title, goal: title, user_words: "file the feature" });
+      await text("create_task", {
+        title,
+        goal: title,
+        user_words: "file the feature",
+        kind: "fix",
+      });
     const feature = tasks.byKey("SCR-1")!;
     const docs = tasks.byKey("SCR-2")!;
 
@@ -1034,6 +1096,7 @@ describe("the graph tools at the Firstmate boundary (task-system P2)", () => {
         user_words: "release it",
         blocked_by: [feature.key],
         needs_merge: [docs.key],
+        kind: "fix",
       }),
     ).toContain(`needs_merge names ${docs.key}, which is not one of this task's blocked_by`);
     expect(tasks.list().map((record) => record.title)).toEqual(["Feature", "Docs"]);
@@ -1044,6 +1107,7 @@ describe("the graph tools at the Firstmate boundary (task-system P2)", () => {
       user_words: "release it",
       blocked_by: [feature.key, docs.key],
       needs_merge: [feature.id],
+      kind: "fix",
     });
     const release = tasks.byKey("SCR-3")!;
     const read = async () => readTaskQueryText(await text("tasks", { key: release.key }))[0];
@@ -1063,7 +1127,12 @@ describe("the graph tools at the Firstmate boundary (task-system P2)", () => {
 
     // The review's finding: a wait the release needs merged is added with its merge need in
     // one call, as the core guidance says, so no approval can start it between the two.
-    await text("create_task", { title: "Notes", goal: "Notes", user_words: "write the notes" });
+    await text("create_task", {
+      title: "Notes",
+      goal: "Notes",
+      user_words: "write the notes",
+      kind: "fix",
+    });
     const notes = tasks.byKey("SCR-4")!;
     expect(
       await text("update_task", {
@@ -1088,7 +1157,7 @@ describe("the graph tools at the Firstmate boundary (task-system P2)", () => {
           .find((tool) => tool.name === name)!
           .execute("c", params, undefined, undefined, {})
       ).content[0]?.text ?? "";
-    await text("create_task", { title: "Fix", goal: "Fix", user_words: "fix it" });
+    await text("create_task", { title: "Fix", goal: "Fix", user_words: "fix it", kind: "fix" });
     const fix = tasks.byKey("SCR-1")!;
 
     expect(
@@ -1144,7 +1213,7 @@ describe("the graph tools at the Firstmate boundary (task-system P2)", () => {
           .find((tool) => tool.name === name)!
           .execute("c", params, undefined, undefined, {})
       ).content[0]?.text ?? "";
-    await text("create_task", { title: "Fix", goal: "Fix", user_words: "fix it" });
+    await text("create_task", { title: "Fix", goal: "Fix", user_words: "fix it", kind: "fix" });
     const fix = tasks.byKey("SCR-1")!;
     const reply = {
       title: "Reply on the issue",
@@ -1152,7 +1221,7 @@ describe("the graph tools at the Firstmate boundary (task-system P2)", () => {
       user_words: "reply on the issue once the fix is in a release",
       blocked_by: [fix.key],
     };
-    expect(await text("create_task", { ...reply, moment: "tag" })).toBe(
+    expect(await text("create_task", { ...reply, moment: "tag", kind: "fix" })).toBe(
       "Nothing was filed. moment applies only to a side-effect task: set side_effect too, or leave moment out.",
     );
     expect(tasks.list().map((record) => record.title)).toEqual(["Fix"]);
@@ -1188,7 +1257,7 @@ describe("the graph tools at the Firstmate boundary (task-system P2)", () => {
           .find((tool) => tool.name === name)!
           .execute("c", params, undefined, undefined, {})
       ).content[0]?.text ?? "";
-    await text("create_task", { title: "Fix", goal: "Fix", user_words: "fix it" });
+    await text("create_task", { title: "Fix", goal: "Fix", user_words: "fix it", kind: "fix" });
     const fix = tasks.byKey("SCR-1")!;
     const reply = {
       title: "Reply on the issue",
@@ -1197,15 +1266,17 @@ describe("the graph tools at the Firstmate boundary (task-system P2)", () => {
       blocked_by: [fix.key],
       side_effect: true,
     };
-    expect(await text("create_task", { ...reply, moment: "tag", moment_tag: "^v[0-9" })).toMatch(
-      /^Nothing was filed\. The tag expression "\^v\[0-9" is not a regular expression/,
-    );
-    expect(await text("create_task", { ...reply, moment: "merge", moment_tag: "^v[0-9]" })).toBe(
+    expect(
+      await text("create_task", { ...reply, moment: "tag", moment_tag: "^v[0-9", kind: "fix" }),
+    ).toMatch(/^Nothing was filed\. The tag expression "\^v\[0-9" is not a regular expression/);
+    expect(
+      await text("create_task", { ...reply, moment: "merge", moment_tag: "^v[0-9]", kind: "fix" }),
+    ).toBe(
       "Nothing was filed. moment_tag applies only to a side-effect task whose moment is tag: set moment tag too, or leave moment_tag out.",
     );
     expect(tasks.list().map((record) => record.title)).toEqual(["Fix"]);
 
-    await text("create_task", { ...reply, moment: "tag", moment_tag: "^v[0-9]" });
+    await text("create_task", { ...reply, moment: "tag", moment_tag: "^v[0-9]", kind: "fix" });
     const filed = tasks.byKey("SCR-2")!;
     const read = async () => readTaskQueryText(await text("tasks", { key: filed.key }))[0];
     expect(await read()).toMatchObject({ side_effect: true, moment: "tag", moment_tag: "^v[0-9]" });
@@ -1234,7 +1305,7 @@ describe("the graph tools at the Firstmate boundary (task-system P2)", () => {
           .find((tool) => tool.name === name)!
           .execute("c", params, undefined, undefined, {})
       ).content[0]?.text ?? "";
-    await text("create_task", { title: "Fix", goal: "Fix", user_words: "fix it" });
+    await text("create_task", { title: "Fix", goal: "Fix", user_words: "fix it", kind: "fix" });
     const fix = tasks.byKey("SCR-1")!;
     const waiting = {
       title: "Tell the issue how the fix ended",
@@ -1347,7 +1418,12 @@ describe("the graph tools at the Firstmate boundary (task-system P2)", () => {
       if (!tool) throw new Error(`missing ${name}`);
       return (await tool.execute("c", params, undefined, undefined, {})).content[0]?.text ?? "";
     };
-    await text("create_task", { title: "Color audit", goal: "Audit", user_words: "audit" });
+    await text("create_task", {
+      title: "Color audit",
+      goal: "Audit",
+      user_words: "audit",
+      kind: "fix",
+    });
     expect(await text("update_task", { task: "SCR-1", start_now: true })).toContain(
       'SCR-1 "Color audit" is starting.',
     );
@@ -1389,7 +1465,12 @@ describe("the graph tools at the Firstmate boundary (task-system P2)", () => {
       if (!tool) throw new Error(`missing ${name}`);
       return (await tool.execute("c", params, undefined, undefined, {})).content[0]?.text ?? "";
     };
-    await text("create_task", { title: "Color audit", goal: "Audit", user_words: "audit" });
+    await text("create_task", {
+      title: "Color audit",
+      goal: "Audit",
+      user_words: "audit",
+      kind: "fix",
+    });
     await text("update_task", { task: "SCR-1", start_now: true });
     await startedBehind(tasks, tasks.byKey("SCR-1")?.id ?? "SCR-1");
     const started = tasks.byKey("SCR-1");
@@ -1415,6 +1496,7 @@ describe("the graph tools at the Firstmate boundary (task-system P2)", () => {
       user_words: "tokens",
       start_policy: "on-request",
       blocked_by: [],
+      kind: "fix",
     });
     const open = tasks.byKey("SCR-2");
     if (!open) throw new Error("The open task was not filed");
@@ -1430,6 +1512,7 @@ describe("the graph tools at the Firstmate boundary (task-system P2)", () => {
       user_words: "names",
       start_policy: "when-ready",
       blocked_by: [],
+      kind: "fix",
     });
     const running = tasks.byKey("SCR-3");
     if (!running) throw new Error("The third task was not filed");
@@ -1454,6 +1537,7 @@ describe("the graph tools at the Firstmate boundary (task-system P2)", () => {
       goal: "Audit",
       user_words: "file it as its own task for later",
       captain_stop: true,
+      kind: "fix",
     });
     expect(filed).toContain("Recorded that the captain asked SCR-1 to wait.");
     const later = tasks.byKey("SCR-1");
@@ -1469,6 +1553,7 @@ describe("the graph tools at the Firstmate boundary (task-system P2)", () => {
       start_policy: "when-ready",
       blocked_by: [],
       captain_stop: true,
+      kind: "fix",
     });
     expect(queued).toContain("Planned SCR-2");
     expect(queued).toContain("Cannot record a stop on SCR-2");
@@ -1489,6 +1574,7 @@ describe("the graph tools at the Firstmate boundary (task-system P2)", () => {
         title: "Fix the meter",
         goal: "The meter keeps its reading",
         user_words: "fix the meter",
+        kind: "fix",
         // INF-143: this existing independent-work case now declares that it has no blockers.
         blocked_by: [],
         start_policy: "when-ready",

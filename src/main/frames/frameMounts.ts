@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { thisComputerSize } from "@core/browser/browserLimit";
 import { PANEL_BYTES_CAP, PANEL_FILE_CAP } from "@core/personal/panelGraph";
 import type { PanelFiles, PanelFilesRequest, PanelLibrary } from "@shared/personal/panelFiles";
 import { frameCsp, panelFrameCsp } from "@shared/plugins/containment";
@@ -32,6 +33,7 @@ import {
 } from "@shared/plugins/frameVoteScript";
 import { guardScript } from "@shared/plugins/frameWebRtc";
 import { cardLibraryTexts } from "./cardLibraries";
+import { panelMountLimit } from "./panelMountLimit";
 
 /**
  * The live template mounts the shell serves (phase 1's frame vehicle,
@@ -74,8 +76,13 @@ export const FRAME_MOUNT_CAP = 32;
  * src/renderer/src/cards/stageSlots.ts), with room for the card overlay's.
  */
 export const CARD_MOUNT_CAP = 8;
-/** Panel documents held at once: two rails of three, with room for a remount. */
-export const PANEL_MOUNT_CAP = 16;
+/**
+ * The panel mount limit a registry is given when it is given none: this
+ * computer's own, sized from its memory (`panelMountLimit`, panelMountLimit.ts),
+ * read once when the module first loads. The app passes the stand-in-aware
+ * limit explicitly (`app.ts`), as it does for task browsers.
+ */
+export const PANEL_MOUNT_CAP = panelMountLimit(thisComputerSize());
 export type ServedFrameDocument = {
   body: string;
   csp: string;

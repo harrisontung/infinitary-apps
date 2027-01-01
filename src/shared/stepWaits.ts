@@ -1,13 +1,28 @@
-import { type SaidPart, saidPart, wordSaid } from "./i18n/said.ts";
+import * as m from "./i18n/messages.generated.ts";
+import { type SaidPart, saidPart } from "./i18n/said.ts";
 import type { NowGroupInput } from "./nowPanel.ts";
 import type { RequiredActionStatus, StepWayBack } from "./requiredActions.ts";
 
 /** Whether a step or a task waits on the captain, and what brings a step back, apart from the steps' schemas (requiredActions.ts). */
 
-/** What brings a step's card up, in the reader's language; undefined when nothing is set to. */
+/**
+ * What brings a step's card up, in the reader's language; undefined when nothing is set to.
+ * It calls each message `stepWayBackSaid` names: `wordSaid` would keep the whole catalog in
+ * every panel, whose library reads this for a task's status.
+ */
 export function stepWayBackWords(wayBack: StepWayBack): string | undefined {
-  const back = stepWayBackSaid(wayBack);
-  return back && wordSaid(back);
+  switch (wayBack.kind) {
+    case "event":
+      return m.taskStatusStepBackOnEvent({ event: wayBack.event });
+    case "work":
+      return m.taskStatusStepBackOnWork({ tasks: wayBack.work.join(", ") });
+    case "tag":
+      return wayBack.tag
+        ? m.taskStatusStepBackOnTag({ tag: wayBack.tag })
+        : m.taskStatusStepBackOnAnyTag();
+    case "none":
+      return undefined;
+  }
 }
 
 /** `stepWayBackWords` as a fact, worded where it is shown; undefined when nothing is set to. */

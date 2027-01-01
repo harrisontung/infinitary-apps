@@ -1,3 +1,4 @@
+import type { AllowWhy } from "./allowMenu";
 import type { ChangeRequestKind } from "./forgeKinds";
 import type { ShareAskFacts } from "./listingShare";
 import { pickedChoice, type ReaderOfferChoice, type ReaderOfferRow } from "./readerOffers";
@@ -53,6 +54,11 @@ export type ForgeWriteAsk = {
   /** A release file in the working copy, relative to it. The bytes are read when the click sends it. */
   file?: string;
   validationEffect?: string;
+  /**
+   * It asks only because its task was told to change nothing (`onlyAnswers`,
+   * src/core/yeses/outsideYeses.ts), which its strip says.
+   */
+  onlyAnswers?: true;
   /**
    * A /feedback report's issue or comment (docs/feedback.md): the card's
    * strip draws its title and body as readable text, never JSON.
@@ -287,6 +293,14 @@ export type IntegrationAsk = {
    * predates the field reads it as an ordinary ask.
    */
   once?: true;
+  /** Why the one consent check asked, as its card's Why it asks says it; absent on older kept asks. */
+  why?: AllowWhy;
+  /**
+   * The person's yes covered this one call, so a later ask of the task can
+   * say so. An ask that ran without it had a wider yes, or ran before this
+   * field.
+   */
+  given?: "once";
   /**
    * The approval card that lists it (INF-2993 piece 2): an ask that
    * arrives while an unanswered card of the same asker waits for the same
@@ -457,8 +471,14 @@ export function withWriteAskOutcome(
   askId: string,
   outcome: WriteAskOutcome,
   at: number,
+  given?: "once",
 ): { writeAsks: WriteAsk[]; integrationDeclines?: IntegrationDecline[] } {
-  const writeAsks = asks.map((kept) => (kept.id === askId ? { ...kept, outcome } : kept));
+  const writeAsks = asks.map((kept) => {
+    if (kept.id !== askId) return kept;
+    return kept.kind === "integration" && given
+      ? { ...kept, outcome, given }
+      : { ...kept, outcome };
+  });
   const ask = asks.find((one) => one.id === askId);
   if (outcome.kind !== "refused" || outcome.declined !== true) return { writeAsks };
   if (ask?.kind !== "integration" || ask.by !== undefined || ask.connection === undefined)

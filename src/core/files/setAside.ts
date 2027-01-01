@@ -4,6 +4,7 @@ import { basename } from "node:path";
 import { pipeline } from "node:stream/promises";
 import Database from "better-sqlite3";
 import { HANDOVER_FILE_BYTES } from "../tasks/handoverFiles";
+import { DATABASE_SIDECARS, SQLITE_HEADER } from "./heldTogether";
 
 /**
  * One checked file set aside whole, as the files command copies it
@@ -44,11 +45,6 @@ export type SetAsideChildMessage =
   | { type: "set"; database: boolean }
   | { type: "refused"; words: string }
   | { type: "failed"; message: string };
-
-const SQLITE_HEADER = Buffer.from("SQLite format 3\0", "binary");
-
-/** The files SQLite opens by name beside a database: its log, its shared memory and its journal. */
-const DATABASE_SIDECARS = ["-wal", "-shm", "-journal"];
 
 /**
  * How a checked file is opened: to read, never through a link at its end,

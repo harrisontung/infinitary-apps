@@ -126,7 +126,16 @@ class HomeChrome {
     /** The shown page's own reading moved the bar; a bar still returning from the page before moves no words of this one. */
     private var readingMoves = false
     private var readingAside = false
-    private var readingFraction = 0f
+    private var readingFraction by mutableFloatStateOf(0f)
+    /**
+     * The card whose words reading last stepped the edges aside for, on its face or its back. The edges' moves scroll only
+     * that card: a card swiped away while it was read left the return to the next one, which then stood 56 dp below its top.
+     */
+    private var readCard: String? = null
+
+    /** The bar and the row's room stand where the rule has them. While they move, so does the end of the words. */
+    val edgesStill: Boolean get() = readingFraction == (if (barHidden) 1f else 0f) &&
+        (rowAside == null || fold == (if (hidden && inRow) 1f else 0f))
 
     /**
      * The top bar as reading [page] moves it: [aside] while its rule holds it aside, when the lines under the bar fold at
@@ -150,14 +159,15 @@ class HomeChrome {
 
     /**
      * Scrolls the words by the top bar's own moves ([topMoved]) for as long as it is collected, both rules measuring travel
-     * afresh from there; [follows] says whether the words can take one now.
+     * afresh from there; [follows] says whether the words can take this one, in dp, now. A [card]'s words move only when the edges
+     * stepped aside for that card; Panels' one column names none.
      */
-    suspend fun holdWords(scroll: ScrollState, density: Float, follows: () -> Boolean = { true }) {
+    suspend fun holdWords(scroll: ScrollState, density: Float, card: String? = null, follows: (by: Float) -> Boolean = { true }) {
         var seen = topMoved
         snapshotFlow { topMoved }.collect { moved ->
             val by = moved - seen
             seen = moved
-            if (by != 0f && follows()) {
+            if (by != 0f && (card == null || card == readCard) && follows(by)) {
                 change { rebase() }
                 panels { rebase() }
                 // The app's own scroll is no reader's flick: timed against the reading before it, it showed the bars again.
@@ -182,10 +192,10 @@ class HomeChrome {
     private var lastTravel: Double? = null
 
     /**
-     * One reading of the shown card's scroller, in dp; `zone` is the end zone the row rides over. Its speed is the move
+     * One reading of the shown [card]'s scroller, in dp; `zone` is the end zone the row rides over. Its speed is the move
      * since the last reading over the time between them, so an upward flick shows the chrome.
      */
-    fun scrolled(offset: Double, travel: Double, zone: Double, byReader: Boolean = true) {
+    fun scrolled(offset: Double, travel: Double, zone: Double, byReader: Boolean = true, card: String? = null) {
         val now = System.nanoTime()
         val last = lastReading
         lastReading = offset to now
@@ -205,7 +215,9 @@ class HomeChrome {
         // the room's change moved, whose speed would read as a flick.
         val seconds = last?.let { (now - it.second) / 1e9 }
         val speed = if (!relaid && last != null && seconds != null && seconds > 0 && seconds < 0.1) (offset - last.first) / seconds else null
+        val wasHidden = hidden
         change { scrolled(PhoneChrome.Reading(offset, travel, restOverflow, zone, speed, topLift.toDouble())) }
+        if (hidden && !wasHidden) readCard = card
     }
 
     fun change(block: PhoneChrome.() -> Unit) {

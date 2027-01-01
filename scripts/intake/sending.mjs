@@ -91,3 +91,13 @@ export const GITHUB_THANKS = true;
 
 /** `GITHUB_THANKS` in another version of this file, read as `readSetting` reads the others. */
 export const readThanksSetting = (text) => /^export const GITHUB_THANKS = true;$/m.test(text);
+
+/**
+ * Off, GitHub stores which issues a release already fixed or an older open one covers and closes none
+ * (docs/outside-intake.md, "Closed on GitHub"). It stands apart from the settings above: those are
+ * about issues that wait for an answer.
+ */
+export const GITHUB_CLOSES = false;
+
+/** `GITHUB_CLOSES` in another version of this file, read as `readSetting` reads the others. */
+export const readClosesSetting = (text) => /^export const GITHUB_CLOSES = true;$/m.test(text);

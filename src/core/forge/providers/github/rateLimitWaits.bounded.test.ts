@@ -184,6 +184,7 @@ async function lookCase(sequence: readonly Answer[], laterFirst: boolean) {
     integration: "github",
     connection: "github-sign-in",
     name: "GitHub",
+    kind: "github",
     event: "workflow_run_failed",
     label: "A workflow run fails",
     every: 2,

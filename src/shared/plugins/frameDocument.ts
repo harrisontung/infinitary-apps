@@ -19,6 +19,7 @@ import { PANEL_READ_NAMES } from "../personal/panelReadNames";
 import { personalIdSchema } from "../personal/storeRequest";
 import { sqlViewNameSchema } from "../sql";
 import {
+  FRAME_ASKS_EARLY_ATTRIBUTE,
   FRAME_COMPARE_WORDS_ATTRIBUTE,
   FRAME_COPIED_WORD_ATTRIBUTE,
   FRAME_COPY_WORD_ATTRIBUTE,
@@ -330,6 +331,11 @@ export type FrameDocumentParts = {
    * without it and hide nothing.
    */
   private?: boolean;
+  /**
+   * A phone's card, whose scripts run before the host's first messages: its camera and microphone calls wait until
+   * the host initializes it. A `held` page runs its scripts after them, and a page no host answers must not wait.
+   */
+  asksEarly?: boolean;
 };
 
 /**
@@ -379,7 +385,7 @@ export function buildFrameDocument(parts: FrameDocumentParts): string {
   const theme = escapeAttribute(parts.theme);
   return [
     "<!doctype html>",
-    `<html ${languageAttributes(parts.language)} ${compareWordsAttribute(parts.language)} data-theme="${theme}"${parts.held ? " data-inf-held" : ""}${parts.private ? ` ${FRAME_PRIVATE_ATTRIBUTE}` : ""}>`,
+    `<html ${languageAttributes(parts.language)} ${compareWordsAttribute(parts.language)} data-theme="${theme}"${parts.held ? " data-inf-held" : ""}${parts.private ? ` ${FRAME_PRIVATE_ATTRIBUTE}` : ""}${parts.asksEarly ? ` ${FRAME_ASKS_EARLY_ATTRIBUTE}` : ""}>`,
     "<head>",
     `<meta http-equiv="Content-Security-Policy" content="${escapeAttribute(parts.csp)}">`,
     '<meta charset="utf-8">',

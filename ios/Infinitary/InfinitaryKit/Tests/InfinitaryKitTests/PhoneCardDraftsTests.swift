@@ -197,9 +197,9 @@ import Testing
     }
 
     static func draft(_ card: String, revision: Int, answers: [PhoneJSON] = [], words: String = "", notes: [PhoneJSON] = [],
-                      unsentPicks: Int? = nil) -> PhoneCardDraft {
+                      unsentPicks: Int? = nil, broughtOver: [String] = []) -> PhoneCardDraft {
         PhoneCardDraft(cardID: card, lifecycle: "open-1", revision: revision, answers: answers, words: words, notes: notes,
-                       unsentPicks: unsentPicks)
+                       unsentPicks: unsentPicks, broughtOver: broughtOver)
     }
     static func card(_ id: String, opening: String = "open-1", ended: Bool = false) -> PhoneCard {
         let ending: PhoneJSON = ended ? .object(["by": .string("firstmate"), "at": .number(2000),
@@ -845,6 +845,40 @@ import Testing
         #expect(home.sent.count == 1)
     }
 
+    /// Intent (docs/card-authoring.md, "A question asked again", and the captain's answer to its plan: "Filled with your
+    /// earlier picks, marked as brought over"): the phone says which picks were brought over, and Clear empties those
+    /// questions alone and sends that.
+    @Test func picksBroughtOverFromAnEndedCardAreMarkedUntilTheyAreCleared() async throws {
+        let home = await joined()
+        let pilot = Self.answer("boat", "pilot")
+        home.answer = { _, change in
+            .object(["draft": Self.draft("card-1", revision: 2, answers: change["answers"].list + [pilot]).json])
+        }
+        let brought = Self.draft("card-1", revision: 1, answers: [Self.south, pilot], broughtOver: ["harbour"])
+        home.drafts.heard(try #require(PhoneCardDraft(brought.json)))
+        #expect(home.drafts.broughtOver["card-1"] == ["harbour"])
+        var filled: [PhoneJSON] = []
+        let detach = home.drafts.attach("card-1") { filled.append($0); return true }
+        defer { detach() }
+        home.drafts.clearBroughtOver("card-1")
+        // The body hears that this is the captain's Clear, which applies even with the caret in that question.
+        #expect(filled == [.array([.object([
+            "name": .string("harbour"), "values": .array([]), "changed": .bool(false), "skipped": .bool(true), "cleared": .bool(true),
+        ])])])
+        #expect(home.drafts.broughtOver["card-1"] == nil)
+        let none = PhoneJSON.object(["name": .string("harbour"), "values": .array([]), "changed": .bool(false)])
+        // A draft's questions reach the body by name, in no set order.
+        let left = home.drafts.answers["card-1"]?.list ?? []
+        #expect(left.count == 2 && left.contains(none) && left.contains(pilot))
+        await home.pause()
+        #expect(home.sent.map { $0.change["answers"] } == [.array([none])])
+        #expect(home.drafts.broughtOver["card-1"] == nil)
+        // A card that leaves takes its mark along.
+        home.drafts.heard(Self.draft("card-1", revision: 3, answers: [Self.south, pilot], broughtOver: ["harbour"]))
+        home.drafts.cards([])
+        #expect(home.drafts.broughtOver["card-1"] == nil)
+    }
+
     @Test func aChangeRefusedForItsSizeIsNotSentAgainUnchanged() async {
         let home = await joined()
         home.answer = { _, _ in .object(["refused": .string("too-large")]) }
@@ -885,6 +919,7 @@ private extension PhoneCardDraft {
         if reviewModel != .null { fields["reviewModel"] = reviewModel }
         if let lifecycle { fields["lifecycle"] = .string(lifecycle) }
         if let unsentPicks { fields["unsentPicks"] = .number(Double(unsentPicks)) }
+        if !broughtOver.isEmpty { fields["broughtOver"] = .array(broughtOver.map { .string($0) }) }
         return .object(fields)
     }
 }

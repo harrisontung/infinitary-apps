@@ -691,11 +691,14 @@ describe("FirstmateAgent answer delivery", () => {
   it("lists a message whose work runs on among the open messages, and drops it once its answer is accepted", async () => {
     const f = setup({ silent: true });
     await f.agent.converse("build the personal panels in isolation");
-    await toolsOf(f.specs).get("spawn_crewmate")?.execute("spawn", {
-      title: "Build personal panels in isolation",
-      goal: "Build the panels in isolation",
-      user_words: "build the personal panels in isolation",
-    });
+    await toolsOf(f.specs)
+      .get("spawn_crewmate")
+      ?.execute("spawn", {
+        title: "Build personal panels in isolation",
+        goal: "Build the panels in isolation",
+        user_words: "build the personal panels in isolation",
+        shape: { kind: "fix" },
+      });
     await finish(f, "Started the panels.");
     const task = f.tasks.list().find((row) => row.title === "Build personal panels in isolation");
     const open = () =>

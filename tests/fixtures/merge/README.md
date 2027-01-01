@@ -31,7 +31,11 @@ The manifest records up to three votes per base. A pair needs two identical answ
 
 ## Precision-first E4B data
 
-With the same prerequisites, use a new empty output directory:
+For the [precision-first comparison](../../../docs/merge-model-study.md#precision-first-e4b-comparison), use `node scripts/merge-study.ts e4b-prepare "$OUTPUT_DIR"` before selection.
+It writes only the two training sets and development cases, checking those three hashes without reconstructing fresh questions.
+The E4B scorer retains `merge14` and `reading11` so the public prompts match the original runs, even when the app changes its question.
+
+For the full rebuild after selection, use the same prerequisites and a new empty output directory:
 
 ```sh
 node scripts/merge-study.ts e4b-rebuild "$OUTPUT_DIR"

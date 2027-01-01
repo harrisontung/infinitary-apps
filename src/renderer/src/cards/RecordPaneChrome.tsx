@@ -25,7 +25,7 @@ import type {
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
 import { useCommandKeys } from "../app/keyHints";
-import { Badge, Button, IconButton, PinGlyph, pinActionLabel } from "../design";
+import { Badge, Button, IconButton, NamedLines, PinGlyph, pinActionLabel } from "../design";
 import { useCardFindField } from "../design/cards/CardFind";
 import { CardCorner } from "../design/cards/CardSize";
 import { useCutWords } from "../design/core/overflowTitle";
@@ -495,15 +495,16 @@ export function RecordPaneFooter({
   const askingRoom =
     confirming === "start-anyway" && bar.next === "start-anyway" && startNow !== undefined;
   const choosing = !asking && !askingDone && !askingRoom && picking !== null;
-  let confirmLine = "";
+  let confirmLine: React.ReactNode = "";
   if (askingDone) confirmLine = closeDoneConfirm(taskKey);
-  else if (asking) confirmLine = dropQuestionOf(taskKey, end, effects, questions);
+  else if (asking)
+    confirmLine = <NamedLines lines={dropQuestionOf(taskKey, end, effects, questions)} scroll />;
   else if (askingRoom) confirmLine = startAnywayAsk(startNow);
 
   let endButton: React.ReactNode = null;
   let nextButton: React.ReactNode = null;
   let doneButton: React.ReactNode = null;
-  let between: React.ReactNode = confirmLine;
+  let between = confirmLine;
   if (askingDone) {
     // Its own key: the end slot's Drop task must not be reused, or autoFocus never runs.
     endButton = (
@@ -753,7 +754,7 @@ export function RecordPaneFooter({
       );
     } else if (bar.next) {
       const op: TaskLifecycleOp =
-        bar.next === "start" || bar.next === "try-again"
+        bar.next === "start" || bar.next === "try-again" || bar.next === "reopen-plan"
           ? "start-task"
           : bar.next === "start-again"
             ? "start-again"

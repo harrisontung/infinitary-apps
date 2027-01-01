@@ -104,6 +104,7 @@
   "updateUpToDate": "「{channel}」チャンネルの最新バージョンです。",
   "updateUpdatingButton": "アップデート中…",
   "updateViewRelease": "リリースを見る",
+  "updateWaitingButton": "待機中…",
   "updateWindowsChannelNotPutBack": "Infinitary は以前のアップデートチャンネルに戻せませんでした。設定 → 一般 でチャンネルを確認してください。",
   "updateWindowsInstallFailed": "インストーラーが途中で止まったため、このコピーをそのまま残しました。",
   "updateWindowsNoCopy": "Infinitary はアップデート後に再び開けませんでした。{page} からインストーラーをダウンロードして実行してください。タスクと設定はそのまま残ります。",
@@ -114,5 +115,6 @@
   },
   "updateWorkSaving": "アップデートの前に作業を保存しています。実行中の作業は先に終わるため、何も失われません。",
   "updateWorkUpdating": "アップデートしています。Infinitary は新しいコピーを確認して再起動します。",
-  "updateWorkWaitingFor": "「{task}」が実行中の処理を終えるのを待っています。"
+  "updateWorkWaitingFor": "「{task}」が実行中の処理を終えるのを待っています。",
+  "updateWorkWaitingWords": "入力中または音声入力中のメッセージや返信が送信または消去されるまで、アップデートは待機します。"
 }

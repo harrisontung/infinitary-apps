@@ -1,4 +1,4 @@
-import type { CardAnswer } from "@shared/cards";
+import type { FilledAnswer } from "@shared/plugins/bridge";
 import { useEffect, useRef } from "react";
 import type { FrameController } from "../plugins/frames/frameController";
 
@@ -17,12 +17,12 @@ type ShownBody = {
 const shown = new Map<string, Set<ShownBody>>();
 
 /**
- * Applies another window's answers to every body mounted for the card: true
- * when one took them whose next reading the shell takes, which then carries
- * them. A body that has not read its form, or whose readings still wait, is
- * no reason to leave an answer out of the shell's own.
+ * Applies another window's answers, or this one's Clear, to every body
+ * mounted for the card: true when one took them whose next reading the shell
+ * takes, which then carries them. A body that has not read its form, or whose
+ * readings still wait, is no reason to leave an answer out of the shell's own.
  */
-export function fillShownBodies(cardId: string, answers: CardAnswer[]): boolean {
+export function fillShownBodies(cardId: string, answers: FilledAnswer[]): boolean {
   let took = false;
   for (const { controllerRef, admitted } of shown.get(cardId) ?? [])
     if (controllerRef.current?.fill(answers) && admitted()) took = true;

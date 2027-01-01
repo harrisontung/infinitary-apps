@@ -1,3 +1,4 @@
+import { FACT_GAP } from "@shared/factGap";
 import { type ReportSecretPlace, reportSecretPlaceSchema } from "@shared/hiddenSecrets";
 import * as m from "@shared/i18n/messages.generated";
 import { isSafeCardHref } from "@shared/linkify";
@@ -131,7 +132,7 @@ function deliveryWordsOf(detail: TaskDetail): string {
   return [
     ...(mode ? [DELIVERY_WORDS[mode] ?? mode] : []),
     ...(care ? [m.cardRecordCare({ care: RIGOR_LABELS[care] ?? care })] : []),
-  ].join(" · ");
+  ].join(FACT_GAP);
 }
 
 /**

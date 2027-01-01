@@ -1,27 +1,45 @@
-import type { AddedItem, AddedPanelView, AddedUpdateAnswer } from "@shared/addedItems";
+import type { AddedItem, AddedPanelView } from "@shared/addedItems";
 import { addedFromLine, addedStateLine } from "@shared/addedItemWords";
 import * as m from "@shared/i18n/messages.generated";
-import type { MineItem, ShareStart } from "@shared/listingShare";
-import type { ListedAddAnswer, ListedFound, ListedRow } from "@shared/listings";
+import type { MineItem } from "@shared/listingShare";
+import type { ListedFound, ListedRow } from "@shared/listings";
 import type { RunbookView } from "@shared/runbooks";
 import { runbookName } from "@shared/runbookWords";
 import {
   communityLinks,
   foundHeading,
   joinedFound,
+  minePage,
   minePresses,
   mineStandsLine,
   moreWords,
   noSharedItems,
   nothingFound,
+  offeredOrders,
   offersKinds,
   type Question,
-  refusalWords,
   type SharedKind,
   sharedKindName,
-  shareRefusal,
   staleListWords,
 } from "./communityWords";
+import { heldWords, orderWords } from "./itemWords";
+import { addsWords } from "./listedAddsWords";
+import {
+  itemPage,
+  openOf,
+  type PhoneCommunityItem,
+  type PhoneCommunityItemInput,
+  type PhoneCommunityOpen,
+  type PhoneCommunityPictures,
+  picturesOf,
+} from "./phoneCommunityItem";
+import {
+  listedStands,
+  type PhoneCommunitySaid,
+  type PhoneCommunityStands,
+  pressError,
+  updatePress,
+} from "./phoneCommunityRow";
 
 /**
  * Settings → Community on the phone (docs/ios.md, "Community"): Find, Added
@@ -39,27 +57,17 @@ export type PhoneCommunitySide = "find" | "added" | "mine";
  */
 export type PhoneCommunityReach = "ready" | "away" | "older" | "sample";
 
-export type PhoneCommunityPress = {
-  kind: "add" | "update" | "turn-on" | "remove" | "share" | "take-back";
-  /** The listing's, the added item's or the made item's own id. */
-  id: string;
-  item: SharedKind;
-  label: string;
-  /** What a screen reader hears, naming the item. */
-  name: string;
-  /** The question that comes first. */
-  ask?: { question: string; confirm: string; keep: string };
-};
-
-export type PhoneCommunityRow = {
+/** `state` stands in the place of a button, and `error` says what is wrong or why its last press came to nothing. */
+export type PhoneCommunityRow = PhoneCommunityStands & {
   id: string;
   name: string;
   lines: string[];
-  /** What stands in the place of a button. */
-  state?: string;
-  /** What is wrong with the item, or why its last press came to nothing. */
-  error?: string;
-  presses: PhoneCommunityPress[];
+  /** How often a shared item was added and what it holds, each on its own. */
+  facts?: string[];
+  /** A shared panel's; its row is then a tile. */
+  pictures?: PhoneCommunityPictures;
+  /** The item whose page the row opens; absent on one with none. */
+  open?: PhoneCommunityOpen;
 };
 
 type Choice = { value: string; label: string };
@@ -69,8 +77,8 @@ export type PhoneCommunity = {
   summary: string;
   /** Find, Added and Mine; absent on the sample, which has only the links. */
   sides?: Choices;
-  /** The search field, and one kind at a time once there is more than fits. */
-  find?: { label: string; kinds?: Choices };
+  /** The search field, one kind at a time once there is more than fits, and the order of the rows. */
+  find?: { label: string; kinds?: Choices; order?: Choices };
   notice?: { text: string; retry?: string };
   /** What a search that found nothing says, in the place of every section. */
   none?: string;
@@ -88,19 +96,14 @@ export type PhoneCommunity = {
     open: string;
     rows: { id: string; title: string; line: string; url: string; name: string }[];
   };
+  /** The page of the item opened, over the side it was opened from. */
+  item?: PhoneCommunityItem;
 };
-
-/** The answer to a row's last press as the computer gave it; without one, `failed` says why none came. */
-export type PhoneCommunitySaid =
-  | { kind: "add"; answer: ListedAddAnswer | null; failed?: string }
-  | { kind: "update"; answer: AddedUpdateAnswer | null; failed?: string }
-  | { kind: "turn-on" | "remove"; answer: unknown; failed?: string }
-  | { kind: "share" | "take-back"; answer: ShareStart | null; failed?: string };
 
 export type PhoneCommunityInput = {
   side: PhoneCommunitySide;
-  /** Find's reach, and the reach of Added and Mine, which a computer learned to answer on its own. */
-  reach: { find: PhoneCommunityReach; own: PhoneCommunityReach };
+  /** Find's reach, that of Added and Mine, and that of an item's page, each of which a computer learned to answer on its own. */
+  reach: { find: PhoneCommunityReach; own: PhoneCommunityReach; items: PhoneCommunityReach };
   /** Whether the side shown waits for its answer. */
   asking: boolean;
   /** Whether the computer refused a side's last read. */
@@ -114,6 +117,8 @@ export type PhoneCommunityInput = {
   mine: MineItem[] | null;
   /** What each row's last press answered, by the row's id. */
   said: Record<string, PhoneCommunitySaid>;
+  /** The item whose page is open, or null while none is. */
+  item: PhoneCommunityItemInput | null;
   starred: boolean;
   home: string;
   now: number;
@@ -131,20 +136,41 @@ export function communityPage(input: PhoneCommunityInput): PhoneCommunity {
   if (input.reach.find === "sample") return { summary: links.label, sections: [], links };
   const drawn =
     side === "find" ? findSide(input) : side === "added" ? addedSide(input) : mineSide(input);
+  const sides = {
+    find: m.communityTabFind(),
+    added: m.settingsAddedPanels(),
+    mine: m.communityTabMine(),
+  };
   return {
     summary: m.communityShared(),
     sides: {
       name: m.panelSettingsCommunity(),
-      choices: [
-        { value: "find", label: m.communityTabFind() },
-        { value: "added", label: m.settingsAddedPanels() },
-        { value: "mine", label: m.communityTabMine() },
-      ],
+      choices: Object.entries(sides).map(([value, label]) => ({ value, label })),
       value: side,
     },
     ...drawn,
     ...(side === "find" ? { links } : {}),
+    ...(input.item ? { item: openedItem(input, input.item, sides[side]) } : {}),
   };
+}
+
+function openedItem(
+  { side, answered, runbooks, panels, said, reach, home }: PhoneCommunityInput,
+  item: PhoneCommunityItemInput,
+  back: string,
+): PhoneCommunityItem {
+  const { id, kind } = item.opened;
+  // Only Find's rows are read again as Find shows; under another side they may be older than the look.
+  const listed =
+    side === "find"
+      ? answered?.pages
+          .flatMap((page) => page.rows)
+          .find((row) => row.id === id && row.kind === kind)
+      : undefined;
+  const own = kind === "runbook" ? runbooks : panels;
+  const added =
+    side === "added" ? own?.map((one) => one.added).find((one) => one?.id === id) : undefined;
+  return itemPage(item, { listed, added, reach: reach.items, said: said[id], home, back });
 }
 
 type Side = Pick<PhoneCommunity, "find" | "notice" | "none" | "sections">;
@@ -164,6 +190,7 @@ function findSide(input: PhoneCommunityInput): Side {
             : m.communityAwayAdd({ computer: home }),
         }
       : staleNotice(input);
+  const orders = offeredOrders(found);
   const find = {
     label: m.communityFind(),
     ...(offersKinds(found, question)
@@ -178,9 +205,21 @@ function findSide(input: PhoneCommunityInput): Side {
           },
         }
       : {}),
+    ...(orders.length > 0
+      ? {
+          order: {
+            name: m.communityOrder(),
+            choices: orders.map((value) => ({
+              value,
+              label: orderWords(value, question.words.trim() !== ""),
+            })),
+            value: question.order ?? "newest",
+          },
+        }
+      : {}),
   };
   const words = answered?.question.words.trim() ?? "";
-  const kind = answered?.question.kind;
+  const { kind, order } = answered?.question ?? {};
   const searched = words !== "";
   if (searched && found && found.found.runbook + found.found.panel === 0)
     return {
@@ -197,12 +236,12 @@ function findSide(input: PhoneCommunityInput): Side {
     return [
       {
         id,
-        label: foundHeading(id, total, { alone, searched }) ?? sharedKindName(id),
+        label: foundHeading(id, total, { alone, searched, order }) ?? sharedKindName(id),
         // Out of reach with nothing read, the notice above already says why.
         ...(rows.length === 0 && !(never && reach.find === "away")
           ? { empty: noSharedItems(id, never, asking) }
           : {}),
-        rows: rows.map((row) => foundRow(row, input.said)),
+        rows: rows.map((row) => foundRow(row, input.said[row.id])),
         ...(total > rows.length
           ? { more: { label: moreWords(id, total, rows.length, alone), alone: !alone } }
           : {}),
@@ -212,44 +251,17 @@ function findSide(input: PhoneCommunityInput): Side {
   return { find, ...(notice ? { notice } : {}), sections };
 }
 
-function foundRow(
-  { id, kind, name, author, version, description, mine, blocked, update, added }: ListedRow,
-  said: PhoneCommunityInput["said"],
-): PhoneCommunityRow {
-  const row = { id, name, lines: [m.communityBy({ author, version }), description] };
-  const state = mine
-    ? m.communityMine()
-    : blocked
-      ? m.settingsPolicyBlocked()
-      : added && update === undefined
-        ? m.communityAdded()
-        : undefined;
-  if (state !== undefined) return { ...row, state, presses: [] };
-  const press: PhoneCommunityPress =
-    update === undefined
-      ? {
-          kind: "add",
-          id,
-          item: kind,
-          label: m.communityAdd(),
-          name: m.communityAddNamed({ name }),
-        }
-      : updatePress(id, kind, name, update);
-  return { ...row, ...pressError(said[id]), presses: [press] };
-}
-
-function updatePress(
-  id: string,
-  item: SharedKind,
-  name: string,
-  version: string,
-): PhoneCommunityPress {
+function foundRow(listed: ListedRow, said: PhoneCommunitySaid | undefined): PhoneCommunityRow {
+  const { id, kind, name, author, version, description, adds } = listed;
+  const facts = [...(adds ? [addsWords(adds)] : []), ...heldWords(listed)];
   return {
-    kind: "update",
     id,
-    item,
-    label: m.settingsAddedUpdate(),
-    name: m.settingsAddedUpdateNamed({ name, version }),
+    name,
+    lines: [m.communityBy({ author, version }), description],
+    ...(facts.length > 0 ? { facts } : {}),
+    ...(kind === "panel" ? { pictures: picturesOf(listed) } : {}),
+    open: openOf(listed),
+    ...listedStands(listed, said),
   };
 }
 
@@ -288,6 +300,10 @@ function addedSide(input: PhoneCommunityInput): Side {
       lines: [addedFromLine(added), ...(line && !added.stopped ? [line] : [])],
       ...(policyBlocked ? { state: m.settingsPolicyBlocked() } : {}),
       ...(wrong ? { error: wrong } : {}),
+      // Only an item added by its listing has a page.
+      ...(added.commit === undefined
+        ? {}
+        : { open: { id: added.id, kind: item, name: title, author: added.author } }),
       ...pressError(said[id]),
       presses: [
         ...(added.stopped
@@ -340,10 +356,12 @@ function mineSide(input: PhoneCommunityInput): Side {
       ?.filter((one) => one.kind === kind)
       .map((item): PhoneCommunityRow => {
         const id = `mine-${kind}-${item.id}`;
+        const open = minePage(item);
         return {
           id,
           name: item.name,
           lines: [mineStandsLine(item)],
+          ...(open && { open }),
           ...pressError(said[id]),
           presses: minePresses(item).map(({ ask, label, name }) => ({
             kind: ask,
@@ -422,29 +440,4 @@ function staleNotice({
     now,
   );
   return text === null ? null : { text, retry: m.communityTryAgain() };
-}
-
-/** Why a row's last press came to nothing, or nothing when it did what it says. */
-function pressError(said: PhoneCommunitySaid | undefined): { error?: string } {
-  const error = said && pressRefusal(said);
-  return error ? { error } : {};
-}
-
-function pressRefusal(said: PhoneCommunitySaid): string | undefined {
-  switch (said.kind) {
-    case "add":
-      if (said.answer === null) return m.communityWhyUnfetched();
-      return said.answer.state === "refused" ? refusalWords(said.answer.why) : undefined;
-    case "update":
-      return said.answer === null || said.answer.went === "refused"
-        ? m.settingsAddedUpdateFailed()
-        : undefined;
-    case "turn-on":
-    case "remove":
-      return said.failed;
-    case "share":
-    case "take-back":
-      if (said.answer === null) return shareRefusal(null, said.kind);
-      return said.answer.started ? undefined : shareRefusal(said.answer, said.kind);
-  }
 }

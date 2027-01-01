@@ -734,6 +734,10 @@ export class TaskEventStore {
       )
       .run(eventId);
   }
+  /** Names the unresolved close reports of one computer under another (`moveLeftoverNotes`). */
+  moveLeftovers(from: string | null, to: string | null, taskIds?: readonly string[]): number {
+    return moveLeftoverNotes(this.db, from, to, taskIds);
+  }
 
   /**
    * The task's oldest event of `kind` whose data holds an object under `key`
@@ -1556,3 +1560,37 @@ export class TaskEventStore {
 // visits any payload. A candidate another task reads still stays verbatim.
 const COMPACTABLE = `${COMPACTION_CANDIDATE}
   AND id NOT IN (SELECT event_id FROM task_event_concerns)`;
+
+/**
+ * Names each unresolved close report recorded on computer `from` (null for
+ * the home itself) under `to` instead, or only those of `taskIds`, as a
+ * first mate's move or takeover leaves the leftovers on the computer that
+ * holds them (docs/leftover-programs.md, "A first mate's move"); with `to`
+ * "resolved" they leave the notices, as a computer no entry names can never
+ * be asked. Answers how many it changed. Takes any database holding the
+ * task record, such as the copy a takeover lays out.
+ */
+export function moveLeftoverNotes(
+  db: AppDatabase,
+  from: string | null,
+  to: string | null | "resolved",
+  taskIds?: readonly string[],
+): number {
+  // The same rows `leftoverNotes` reads, through the same index where it stands.
+  // i18n-exempt: SQL, never shown to a person
+  const which = `id IN (SELECT id FROM task_events ${indexedBy(db, "task_events_leftovers")}
+     WHERE kind = 'note'
+     AND CASE WHEN json_valid(data_json) THEN json_extract(data_json, '$.leftoversUnresolved') END = 1
+     AND json_extract(data_json, '$.leftoversComputerId') IS ?)
+     AND (? IS NULL OR task_id IN (SELECT value FROM json_each(?)))`;
+  const tasks = taskIds ? JSON.stringify(taskIds) : null;
+  // i18n-exempt: SQL, never shown to a person
+  const set =
+    to === "resolved"
+      ? "json_set(data_json, '$.leftoversUnresolved', json('false'))"
+      : "json_set(data_json, '$.leftoversComputerId', ?)";
+  const args = to === "resolved" ? [from, tasks, tasks] : [to, from, tasks, tasks];
+  // i18n-exempt: SQL, never shown to a person
+  const update = `UPDATE task_events SET data_json = ${set} WHERE ${which}`;
+  return db.prepare(update).run(...args).changes;
+}

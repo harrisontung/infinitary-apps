@@ -62,6 +62,7 @@ import SwiftUI
             PhoneFilterCommands()
             PhoneReportCommands()
             PhoneShareCommands()
+            CardCaptureCommands()
         }
     }
 }

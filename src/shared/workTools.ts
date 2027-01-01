@@ -184,6 +184,8 @@ export const WORK_TOOL_REQUESTS = {
               owner: z.enum(CREW_STOP_OWNERS).optional(),
             })
             .optional(),
+          /** What its cloud sandbox is missing (`leave-sandbox.md`); the home refuses it for a task in none. */
+          sandboxLacks: z.string().optional(),
         })
         .optional(),
     }),
@@ -337,12 +339,16 @@ export const WORK_TOOL_REQUESTS = {
         runId: z.number().int().positive(),
         // Every run of a read of several, `runId` the first (`read-many-runs.md`).
         runIds: z.array(z.number().int().positive()).min(1).max(WORKFLOW_RUNS_A_READ).optional(),
-        // Omitted for the run's short read, which saves the home's run watch (since 8.5).
+        // Omitted for the run's short read, which may save the home's run watch (since 8.5).
         jobId: z.number().int().positive().optional(),
         offset: z.number().int().positive().optional(),
         limit: z.number().int().min(1).max(500).optional(),
         // Saves the job's whole log into task evidence (`save-job-log.md`).
         save: z.boolean().optional(),
+        // Watches a running run that is not the task's own (`read-workflow-watch.md`).
+        watch: z.boolean().optional(),
+        // The branches the task created through this computer's git endpoint (`read-workflow-watch.md`).
+        created: z.array(z.string()).optional(),
       }),
     }),
     response: toolTextSchema,

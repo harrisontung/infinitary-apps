@@ -203,6 +203,22 @@ export function adviceAfterClose(tasks: Tasks, cards: Cards, closed: TaskRecord)
 }
 
 /**
+ * Whether the card this advice reads is still up once its review closed: a
+ * question about the change is, and a permission the reviewer asked for
+ * itself went with the review (`outlivesReview`), leaving nothing to advise on.
+ */
+export function adviceCardUp(
+  tasks: Pick<Tasks, "get">,
+  cards: Pick<Cards, "get">,
+  review: TaskRecord,
+  adviceId: string,
+): boolean {
+  const entries = review.parentId ? tasks.get(review.parentId)?.delivery?.reviewAdvice : undefined;
+  const read = entries?.find(({ run }) => run?.reviewId === adviceId);
+  return read !== undefined && cards.get(read.cardId) !== undefined;
+}
+
+/**
  * The captain's Advise press on a reviewer's own Review finding card and the
  * advice it starts (docs/delivery-rigor.md, "Advising on review findings"):
  * the press closes, approves and files nothing; the advice is a review child

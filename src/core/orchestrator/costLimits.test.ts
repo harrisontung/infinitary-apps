@@ -94,7 +94,7 @@ describe("CostLimits", () => {
   it("stops a task that passed its limit at a safe point and asks on one card", async () => {
     const h = await heldTask();
     const card = h.cards().find((each) => each.id === costCardId(h.taskId));
-    expect(card?.title).toBe("Rewrite the importer passed its $50 limit");
+    expect(card?.title).toBe("“Rewrite the importer” passed its $50 limit");
     expect(card?.body).toContain("spent about $51.50");
     expect(card?.body).toContain("Its crewmate stopped at a safe point");
     expect(card?.actions?.map((action) => [action.label, action.default ?? false])).toEqual([

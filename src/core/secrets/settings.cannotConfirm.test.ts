@@ -11,6 +11,7 @@ import {
 } from "@shared/secrets";
 import { placedSecretUseAnswerSchema } from "@shared/workSecrets";
 import { describe, expect, it } from "vitest";
+import { copyNode } from "../../../tests/helpers/copyNode";
 import { disposableCustody } from "../../../tests/helpers/disposableCustody";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { INPUT, fixture as settingsHome } from "../../../tests/helpers/settingsHome";
@@ -59,6 +60,7 @@ function fixture(
   const dir = scratchDir("secrets-cannot-confirm-");
   const custody = disposableCustody();
   const cards: Raised[] = [];
+  const withdrawn: string[] = [];
   let canConfirm = true;
   let confirms = 0;
   const controlOff = new Set<string>();
@@ -83,7 +85,9 @@ function fixture(
     raise: (card) => {
       cards.push(card);
     },
-    withdraw: () => {},
+    withdraw: (id) => {
+      withdrawn.push(id);
+    },
     changed: () => {},
   });
   const click = async (label: string, card = cards.at(-1)) => {
@@ -124,6 +128,7 @@ function fixture(
   return {
     settings,
     cards,
+    withdrawn,
     brings: undefined as SecretBrings | undefined,
     click,
     command,
@@ -239,7 +244,7 @@ describe("a use card on a computer that cannot confirm the person", () => {
     f.cannotConfirm();
     const use = await f.deploy();
     // A device signs Allow for this task too: here it is the one lasting allow (INF-10968's plan, part 3).
-    const offered = [SECRETS_WORDS.once, SECRETS_WORDS.deny, SECRETS_WORDS.task];
+    const offered = [SECRETS_WORDS.task, SECRETS_WORDS.once, SECRETS_WORDS.deny];
     expect(use.labels()).toEqual(offered);
 
     await f.click(SECRETS_WORDS.once, use.card());
@@ -381,7 +386,7 @@ describe("Secrets on a computer that cannot confirm the person and has no approv
     await expect.poll(first.state).toBe("completed");
     // A new file, not one rewritten in place, which macOS would kill for its cached signature.
     await rm(program);
-    await copyFile(process.execPath, program);
+    await copyNode(program);
     f.cannotConfirm();
     expect(await f.command.check(run)).toMatchObject({ decision: "allow", allowedBy: "task" });
     const raised = f.cards.length;
@@ -398,6 +403,10 @@ describe("Secrets on a computer that cannot confirm the person and has no approv
     const first = await f.deploy(run, "deploy-first");
     await f.click(SECRETS_WORDS.always, first.card());
     await expect.poll(first.state).toBe("completed");
+    // An Always allow press returns once its run has begun, and the run can read
+    // completed while its private folder is still being removed. Its card is then
+    // taken down after that, which draws it once more, so it leaves before the count.
+    await expect.poll(() => f.withdrawn).toContain(first.card()?.id);
     f.cannotConfirm();
     expect(await f.command.check(run)).toMatchObject({ decision: "allow" });
     const raised = f.cards.length;

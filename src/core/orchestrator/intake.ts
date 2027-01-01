@@ -19,12 +19,13 @@ import type { MessageFile } from "../overflow";
 import { NOTHING_SPAWNED, type ReviewAssigned } from "../pi/crewTools";
 import { programShape } from "../program/programRunner";
 import { START_DIRECTION_UNSET } from "../prompts/startDirection";
+import { formatServedLocalTime } from "../prompts/timeZone";
 import { tierFor } from "../routing/policy";
 import type { RouteResult } from "../routing/router";
 import { FIRSTMATE_RECIPIENT } from "../storage/inboxStore";
 import type { TaskLinkType } from "../storage/taskLinkStore";
 import type { TaskGate, TaskRecord, TaskStartPolicy } from "../storage/taskRecords";
-import { eventStartWait } from "../tasks/queueWait";
+import { eventStartWait, startTimeOf } from "../tasks/queueWait";
 import {
   addedWaitRefusal,
   isSideEffectWait,
@@ -646,6 +647,8 @@ export class TaskIntake {
       blockedBy?: string[];
       /** A start wait of its own, as start_plan files a part that waits for an outside event. */
       gate?: TaskGate;
+      /** The start time of a part whose gate holds its outside event (`WorkShape.start_after`). */
+      startAfter?: number;
       startPolicy?: TaskStartPolicy;
       priority?: number;
       shape?: WorkShapeAsk;
@@ -739,6 +742,7 @@ export class TaskIntake {
       ...(moment ? { side_effect_moment: moment } : {}),
       ...(momentTag ? { side_effect_tag: momentTag } : {}),
       ...(program ? { program } : {}),
+      ...(input.startAfter === undefined ? {} : { start_after: input.startAfter }),
     };
     let shape: WorkShape;
     try {
@@ -811,7 +815,8 @@ export class TaskIntake {
 
   /**
    * How a row plan() filed waits, phrased for the feed and the first mate's
-   * reply: it carries no gate, only its blockers. Work on request waits in
+   * reply: its blockers, its outside event and its start time, whichever it
+   * has, since it starts at the last of them. Work on request waits in
    * the backlog for a Start whatever it is blocked by, and only queued work
    * starts with its moment (INF-2715: file means the backlog).
    */
@@ -822,9 +827,14 @@ export class TaskIntake {
     if (record.startPolicy === "on-request") return "waits in the backlog";
     const waiting = this.options.tasks.graph.waitingOn(record.id);
     const event = eventStartWait(record);
+    const time = startTimeOf(record);
+    const held = [
+      ...(event ? [event] : []),
+      ...(time === undefined ? [] : [formatServedLocalTime(time)]),
+    ];
     // i18n-exempt: a tool answer served to the first mate, as the other waiting words are
-    if (event)
-      return `${waiting.length > 0 ? `${blockedText(waiting)} and ` : ""}waits for ${event}`;
+    if (held.length > 0)
+      return `${waiting.length > 0 ? `${blockedText(waiting)} and ` : ""}waits for ${held.join(" and ")}`;
     return waiting.length > 0 ? blockedText(waiting) : "starts now";
   }
 

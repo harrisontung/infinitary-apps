@@ -275,7 +275,22 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
    A named model routes only when it can serve, which a spent allowance where the task runs rules out as it rules out no sign-in; otherwise every start waits for a computer that serves it - Automatic, which passes over a computer whose allowance for the named model is spent for one with room, This computer, a named computer, and Automatic's re-check of the computer it already chose - and the first mate hears that once and asks the captain, while a review's spawn is refused with the same ask, since a review has no queue to wait in (`docs/helper.md`, "Automatic starts"), so the first mate hears that work the captain named a model for has started only when the named one was not available or no model is recorded to confirm it, and then hears the model that took it (FI3-444, `src/core/orchestrator/namedModel.ts`, matched the way `Router.decide` matches the pin): the queued-started wake for work whose wait ended.
    Work `spawn_crewmate` (a review included) or `update_task start_now` started behind its answer (INF-3060), whose answer returns once the task is recorded, before any model takes it, wakes the first mate with `asked` only when it started on another model than the one named or with no model recorded; a start on the named model is no news, and the crew list in the first mate's context names each started task's `model` (INF-5123).
    `tasks.difficulty` still holds the tier, computed now - an older row (or a recorded spawn in replay) is translated by `legacyShapeFromDifficulty`.
-   The first mate may declare the kind; undeclared work comes from a model (`docs/kind-classifier.md`; the implementation is `DecisionKindClassifier` over the decision-model class, and the default answerer is the question's one-shot on the session contract (`session/questionSession.ts`), served by `pi/session.ts` or by its Claude twin `claude/session.ts` when the walk binds a Claude model): one bounded call on the cheapest slotted model, the cheap-first binding walk, a byte-stable versioned instruction, and fail-soft - every failure and the model's own abstention are `unclear`, which R8 still routes high, each naming itself in `kind_source` (`KIND_SOURCE`).
+   The first mate declares the kind,
+   which only read-only or operation work,
+   or work another typed fact settles such as an outside action or a panel,
+   may leave out;
+   the kind of undeclared work,
+   a program's parts included,
+   comes from a model (`docs/kind-classifier.md`;
+   the implementation is `DecisionKindClassifier` over the decision-model class,
+   and the default answerer is the question's one-shot on the session contract (`session/questionSession.ts`),
+   served by `pi/session.ts` or by its Claude twin `claude/session.ts` when the walk binds a Claude model):
+   one bounded call on the cheapest slotted model,
+   the cheap-first binding walk,
+   a byte-stable versioned instruction,
+   and fail-soft - every failure and the model's own abstention are `unclear`,
+   which R8 still routes high,
+   each naming itself in `kind_source` (`KIND_SOURCE`).
    It is skipped, with a `skipped:` source, exactly where the table decides above the kind (R0/R1a/R1b), runs at most once per row (`kindEstablished`), costs one row in `usage_events` under the task, and reaches no user surface.
    `pnpm score:kinds` scores the labelled fixtures and the hand labels in `tests/fixtures/kind-classifier/`; bump `KIND_CLASSIFIER_INSTRUCTION_VERSION` when the instruction text changes and re-run it.
    The routing numbers - tier distribution, classifier-source share, downgrade rate, escalations per lineage - have ONE home, `scoreRouting` in `scripts/interaction-metrics.ts`, fed by `ObservedDispatch` rows so the replay gate and the offline corpus export (`manifest.routing`) cannot disagree; a distribution has no good direction, so those metric rows are `direction: "either"` - written to the baseline, never graded by the gate - while the downgrade rate and the escalation depth still are.

@@ -1,22 +1,32 @@
+import type { UnremovedMounts } from "@shared/folderMounts";
 import { describe, expect, it, vi } from "vitest";
 import { type SettleWorld, settleWorld } from "../../../tests/helpers/settleHarness";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { type ComputerCopiesSide, retireCopy } from "../computers/copies";
+import { FolderHoldsMount } from "../folderMounts";
 import { seedTask } from "../tasks/seedTask";
+import { CopyInUse } from "../workspace/copyInUse";
 import type { SettleOwners } from "./settleOwners";
 
 /**
  * Intent (docs/task-record.md, "After the close answers", from the ask that
- * a close answer without waiting for its working copy). Four rules:
+ * a close answer without waiting for its working copy; rule 5 from
+ * docs/task-retention.md, "What is mounted in a task's folder"; rule 6 from
+ * #3565). Six rules:
  *
  * 1. A close answers without waiting for the sweep of what the task left
  *    running, or for its working copy to be saved or removed.
  * 2. A working copy is deleted only once what it holds is saved, unless the
  *    person discarded a task whose copy was already recorded as staying.
- * 3. A copy a close could not save or remove is told to the first mate and
- *    on the task's record, once for each reason, and never otherwise.
+ * 3. A copy a close could not save or remove, or that something is mounted
+ *    in, is told to the first mate and on the task's record, once for each
+ *    reason, and never otherwise.
  * 4. A quit at any point leaves nothing half done: the next start saves and
  *    removes the copy, and the record says so.
+ * 5. A copy something is, or may be, mounted in stays, the person's own
+ *    discard included, until a try finds nothing mounted there.
+ * 6. A copy a program is using stays, whoever asks for its removal, and goes
+ *    at a later try that finds it free.
  *
  * A bounded check: every order of up to `BOUND` steps after each way a task
  * closes, on the real close, drop, task record and inbox and the real rule
@@ -36,6 +46,11 @@ type Step =
   | "save fails"
   | "removed"
   | "removal fails"
+  /** The removal finds something mounted in the copy, or cannot read what is. */
+  | "a mount found"
+  | "mounts unread"
+  /** The system refuses to move the copy, since a program is using it. */
+  | "in use"
   /** The copy is gone, and the app quits before the record says so. */
   | "removed, then a quit"
   /** The app quits and starts again. */
@@ -44,13 +59,25 @@ type Step =
   | "discard again";
 
 type Wait = "sweep" | "save" | "removal";
-type Why = "unsaved" | "not-removed";
+type Why = "unsaved" | "in-use" | "not-removed" | UnremovedMounts;
+
+/** What a step's try meets in place of going well. */
+const FAILS: Partial<Record<Step, (tries: number) => Error>> = {
+  // Worded anew each time, as git names another temporary file: the inbox
+  // drops an exact repeat by itself, so only the rule can keep the same
+  // reason from being told twice.
+  "save fails": (tries) => new Error(`save fails (try ${tries})`),
+  "removal fails": (tries) => new Error(`removal fails (try ${tries})`),
+  "a mount found": (tries) => new FolderHoldsMount("mounted", `/not-mounted/try-${tries}`),
+  "mounts unread": (tries) => new FolderHoldsMount("unknown", `/not-mounted/try-${tries}`),
+  "in use": (tries) => new CopyInUse(`in use (try ${tries})`),
+};
 
 /** One task's working copy, whose slow work ends when a step says. */
 class Copy {
   there = true;
   saved = false;
-  waiting: { on: Wait; end: (failure?: string) => void } | undefined;
+  waiting: { on: Wait; end: (step: Step) => void } | undefined;
   private failures = 0;
   private sweep: Promise<void> = Promise.resolve();
 
@@ -58,12 +85,10 @@ class Copy {
     return new Promise((resolve, reject) => {
       this.waiting = {
         on,
-        end: (failure) => {
+        end: (step) => {
           this.waiting = undefined;
-          // Worded anew each time, as git names another temporary file: the
-          // inbox drops an exact repeat by itself, so only the rule can keep
-          // the same reason from being told twice.
-          if (failure) reject(new Error(`${failure} (try ${++this.failures})`));
+          const failure = FAILS[step];
+          if (failure) reject(failure(++this.failures));
           else resolve();
         },
       };
@@ -109,7 +134,9 @@ type Expected = {
   waiting: Wait | undefined;
   /** The person's discard of a copy that stayed is removing it now. */
   chosen: boolean;
-  /** Its save failed once more, so the person's choice removes the copy with its work. */
+  /** The rule kept the copy once more, so the discard makes the removal itself. */
+  forced: boolean;
+  /** That removal goes without a save, as the person chose. */
   thrownAway: boolean;
   /** What the first mate has been told since the task was last closed. */
   told: Why[];
@@ -123,10 +150,18 @@ const CLOSED: Expected = {
   there: true,
   waiting: "sweep",
   chosen: false,
+  forced: false,
   thrownAway: false,
   told: [],
   lines: 0,
 };
+
+const STAYS_FOR = {
+  "removal fails": "not-removed",
+  "a mount found": "mounted",
+  "mounts unread": "unknown",
+  "in use": "in-use",
+} as const;
 
 function stays(at: Expected, why: Why): Expected {
   const known = at.told.includes(why);
@@ -144,6 +179,7 @@ function expected(from: Expected, step: Step, close: Close): Expected | undefine
   const restarted: Expected = {
     ...at,
     chosen: false,
+    forced: false,
     waiting: at.there ? "save" : undefined,
   };
   switch (step) {
@@ -153,7 +189,9 @@ function expected(from: Expected, step: Step, close: Close): Expected | undefine
       return at.waiting === "save" ? { ...at, waiting: "removal" } : undefined;
     case "save fails":
       if (at.waiting !== "save") return undefined;
-      return at.chosen ? { ...at, waiting: "removal", thrownAway: true } : stays(at, "unsaved");
+      return at.chosen
+        ? { ...at, waiting: "removal", forced: true, thrownAway: true }
+        : stays(at, "unsaved");
     case "removed":
       return at.waiting === "removal"
         ? {
@@ -161,14 +199,25 @@ function expected(from: Expected, step: Step, close: Close): Expected | undefine
             there: false,
             waiting: undefined,
             chosen: false,
+            forced: false,
             ...(at.chosen ? { discard: "ok" as const } : {}),
           }
         : undefined;
     case "removal fails":
+    case "a mount found":
+    case "mounts unread":
+    case "in use":
       if (at.waiting !== "removal") return undefined;
-      return at.chosen
-        ? { ...at, waiting: undefined, chosen: false, thrownAway: false, discard: "failed" }
-        : stays(at, "not-removed");
+      if (!at.chosen) return stays(at, STAYS_FOR[step]);
+      if (step !== "removal fails" && !at.forced) return { ...at, forced: true };
+      return {
+        ...at,
+        waiting: undefined,
+        chosen: false,
+        forced: false,
+        thrownAway: false,
+        discard: "failed",
+      };
     case "removed, then a quit":
       return at.waiting === "removal"
         ? { ...restarted, there: false, waiting: undefined }
@@ -193,6 +242,9 @@ const STEPS: readonly Step[] = [
   "save fails",
   "removed",
   "removal fails",
+  "a mount found",
+  "mounts unread",
+  "in use",
   "removed, then a quit",
   "restart",
   "discard again",
@@ -279,7 +331,7 @@ async function runOrder(
     const told = world.inbox
       .allOfKind("closed-copy-stays")
       .filter((row) => row.ref === id)
-      .map((row) => row.facts.why);
+      .map((row) => row.facts.mounts ?? row.facts.why);
     expect(
       {
         there: copy.there,
@@ -310,7 +362,7 @@ async function runOrder(
     else if (step === "removed, then a quit") {
       copy.there = false;
       restart();
-    } else copy.waiting?.end(step === "save fails" || step === "removal fails" ? step : undefined);
+    } else copy.waiting?.end(step);
     await settle();
   };
 
@@ -358,6 +410,6 @@ describe("a closed task's working copy, behind the close's answer", () => {
         await runOrder(world, copies, `${close.replaceAll(" ", "-")}-${count}`, close, steps);
       }
       expect(count).toBeGreaterThan(100);
-      // Five times the slowest close's fastest run on a Linux check machine, 2.7 s (docs/test-cohorts.md, "Budgets").
-    }, 15_000);
+      // Five times the slowest close's fastest run on a Linux check machine, 5.6 s (docs/test-cohorts.md, "Budgets").
+    }, 30_000);
 });

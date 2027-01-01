@@ -302,6 +302,7 @@ export function startHome(
     | "runsForAnotherFirstmate"
     | "github"
     | "google"
+    | "x"
     | "browsers"
     | "knowledge"
     | "files"
@@ -347,6 +348,7 @@ export function startHome(
       : {}),
     ...(extra.github ? { github: extra.github } : {}),
     ...(extra.google ? { google: extra.google } : {}),
+    ...(extra.x ? { x: extra.x } : {}),
     ...(extra.browsers ? { browsers: extra.browsers } : {}),
     ...(extra.knowledge ? { knowledge: true } : {}),
     ...(extra.files ? { files: extra.files } : {}),
@@ -505,6 +507,8 @@ export async function world(
     crewApproval?: Parameters<typeof startPlacedHome>[0]["crewApproval"];
     /** Google's stand-in, which the home's integrations reach. */
     google?: Parameters<typeof startPlacedHome>[0]["google"];
+    /** X's stand-in, reached the same way. */
+    x?: Parameters<typeof startPlacedHome>[0]["x"];
     /** The home's knowledge, whose standing directions its crew is told. */
     knowledge?: boolean;
     /** The computer's errors and audit events for its administrator's collector, as the work mode builds them. */

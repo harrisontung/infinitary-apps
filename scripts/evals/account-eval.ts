@@ -1,7 +1,9 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { constants } from "node:os";
 import { join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
+import { STOP_SIGNALS } from "../command-scratch.ts";
 import { accountDataFolder, defaultUserDataDir } from "../dispatch-corpus/userData.ts";
 import { openModuleRunner, REPO_ROOT } from "../moduleRunner.ts";
 import type * as Eval from "./runner.ts";
@@ -47,6 +49,9 @@ if (values.help) {
 Review responses.json independently, then use approval-handoff.ts --responses.`);
 } else {
   const runner = await openModuleRunner();
+  const stop = new AbortController();
+  const interrupt = (signal: NodeJS.Signals) => stop.abort(signal);
+  for (const signal of STOP_SIGNALS) process.on(signal, interrupt);
   try {
     const module = await runner.import<typeof Eval>(join(REPO_ROOT, "scripts/evals/runner.ts"));
     const { hostEnv, shellScriptEnv } = await runner.import<typeof import("../../src/core/hostEnv.ts")>(
@@ -137,6 +142,7 @@ Review responses.json independently, then use approval-handoff.ts --responses.`)
         live: values.live,
         approvedHash: values["approved-hash"],
         claudeCrewTurn: values["claude-crew-turn"],
+        signal: stop.signal,
       },
       { module: evaluation },
     );
@@ -152,6 +158,9 @@ Review responses.json independently, then use approval-handoff.ts --responses.`)
     );
     process.exitCode = 2;
   } finally {
-    await runner.close();
+    try { await runner.close(); } finally {
+      for (const signal of STOP_SIGNALS) process.off(signal, interrupt);
+      if (stop.signal.aborted) process.exitCode = 128 + constants.signals[stop.signal.reason as NodeJS.Signals];
+    }
   }
 }

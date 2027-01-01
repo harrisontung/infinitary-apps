@@ -30,7 +30,7 @@ import type { KeptApproval } from "./keptApproval";
 import { keepLostQuestions, openQuestionsOf } from "./lostQuestions";
 import { endedAuthorization, standingAuthorization } from "./mergeAuthorization";
 import { refreshPlanCard } from "./planCritiques";
-import { adviceAfterClose } from "./reviewAdvices";
+import { adviceAfterClose, adviceCardUp } from "./reviewAdvices";
 import type { SettleServiceHost } from "./settleHost";
 import type { SettleLocks } from "./settleLocks";
 import {
@@ -105,10 +105,11 @@ export type TaskClose = {
 
 /**
  * What became of a closed task's working copy: kept when its work could not
- * be saved, stuck when the work is saved and the copy itself could not be
- * removed, none when its record names none.
+ * be saved, in-use when a program is using it, stuck when the copy itself
+ * could not be removed or something is mounted in it, none when its record
+ * names none.
  */
-type CopyRetired = "removed" | "kept" | "stuck" | "none";
+type CopyRetired = "removed" | "kept" | "in-use" | "stuck" | "none";
 
 type RetireOptions = {
   /** Saves the work even when all of it landed. */
@@ -712,10 +713,10 @@ export class TaskClosing {
    */
   async retireDeliveryChildren(parentId: string, parentTitle?: string): Promise<void> {
     const { graph } = this.host.tasks;
-    // Advice on a reviewer's findings outlives its review's passing close, as
+    // Advice on a reviewer's findings outlives its review's passing close while
     // the card it reads does, and goes when the builder that card asks about does.
-    const passed = this.host.tasks.get(parentId);
-    const keepsAdvice = passed?.shape?.kind === "review" && passed.status === "done";
+    const closed = this.host.tasks.get(parentId);
+    const passed = closed?.shape?.kind === "review" && closed.status === "done";
     const live = graph
       .children(parentId)
       .flatMap((child) =>
@@ -724,7 +725,12 @@ export class TaskClosing {
           : [child],
       )
       .filter((child) => !TaskService.isClosed(child) && TaskService.isDeliveryChild(child))
-      .filter((child) => !keepsAdvice || !isReviewAdvice(child.shape));
+      .filter(
+        (child) =>
+          !passed ||
+          !isReviewAdvice(child.shape) ||
+          !adviceCardUp(this.host.tasks, this.host.cards, closed, child.id),
+      );
     for (const child of live) {
       await this.closeTask(child.id, {
         status: "dropped",
@@ -850,8 +856,8 @@ export class TaskClosing {
    * task closes, its worktree gets cleaned up period. no exceptions"): a
    * done or dropped row never keeps `present`. What it holds that never
    * landed is saved on the task's hidden kept ref first
-   * (`WorkspaceService.retireTaskWorktree`), so nothing is destroyed; the
-   * one exception is a save that fails, which keeps the tree and says so.
+   * (`WorkspaceService.retireTaskWorktree`), so nothing is destroyed; a
+   * save that fails, or something mounted in the tree, keeps it and says so.
    * `keepAlways` makes the save even when all of the work landed.
    */
   retireWorkspace(
@@ -870,9 +876,10 @@ export class TaskClosing {
    * A start's retry of each closed task's copy the last run left here, one
    * after another (`CrewWatch.reconcileFleetHygiene`). Each is found by its
    * task from the start, so a task that builds on one still in line waits
-   * for it too. Answers the tasks whose work could not be saved.
+   * for it too. Answers the tasks whose copy stays as it was: its work could
+   * not be saved (`kept`), or a program is using it (`inUse`).
    */
-  async retireLeftCopies(): Promise<TaskRecord[]> {
+  async retireLeftCopies(): Promise<{ kept: TaskRecord[]; inUse: TaskRecord[] }> {
     let before: Promise<unknown> = Promise.resolve();
     const left = this.host.tasks
       .withPresentWorkspace()
@@ -884,9 +891,13 @@ export class TaskClosing {
         before = retiring;
         return { record, retiring };
       });
-    const kept: TaskRecord[] = [];
-    for (const { record, retiring } of left) if ((await retiring) === "kept") kept.push(record);
-    return kept;
+    const stay = { kept: [] as TaskRecord[], inUse: [] as TaskRecord[] };
+    for (const { record, retiring } of left) {
+      const outcome = await retiring;
+      if (outcome === "kept") stay.kept.push(record);
+      if (outcome === "in-use") stay.inUse.push(record);
+    }
+    return stay;
   }
 
   /**
@@ -995,9 +1006,10 @@ export class TaskClosing {
   /**
    * A closed record's working copy at the home goes by the rule every
    * computer's does (`retireClosedCopy`): what never merged is saved first,
-   * an answer task's work included, and a copy whose save fails stays and
-   * is told, unless `force`, the person's own discard, removes it. Its
-   * synchronous start is a named step, as a close's other parts are.
+   * an answer task's work included, and a copy whose save fails, or that
+   * something is mounted in, stays and is told; `force`, the person's own
+   * discard, removes the first and is refused by the second. Its synchronous
+   * start is a named step, as a close's other parts are.
    */
   private retireClosedCopyOf(
     record: TaskRecord,
@@ -1037,7 +1049,8 @@ export class TaskClosing {
       this.tellCopyStays(
         record.id,
         { ...copy, folder: workspace.cwd },
-        { feed: !(options.atStart && copy.why === "unsaved") },
+        // A start names these copies in a feed line of its own.
+        { feed: !(options.atStart && (copy.why === "unsaved" || copy.why === "in-use")) },
       );
     try {
       const closed = await retireClosedCopy(
@@ -1055,7 +1068,10 @@ export class TaskClosing {
           stays,
         },
       );
-      return closed.outcome;
+      if (closed.outcome !== "kept") return closed.outcome;
+      // `kept` is a save that failed, which a start names in one line of its own.
+      if (closed.mounts) return "stuck";
+      return closed.inUse ? "in-use" : "kept";
     } catch (caught) {
       if (options.force) throw caught;
       warnNotRemoved(record.id, caught);

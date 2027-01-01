@@ -147,9 +147,15 @@ export class IntakeReviews {
     // change with commits can be reviewed on request, at any care. Care is
     // a name the record carries; what it asks for is runbook guidance.
     const delivery = this.host.taskDelivery(builder.id) ?? "local-only";
+    // A review after an earlier pass reads only what changed since that
+    // pass (INF-401), and only the live proof at the passed version itself
+    // (INF-2672): the passed version rides the brief and this review's own
+    // record, so its later turns keep the same scope.
+    const passedHead =
+      builder.delivery?.reviewVerdict === "pass" ? builder.delivery.reviewSha : undefined;
     // The reviewer reads the commit the builder's working copy has checked
     // out and its evidence, including unpublished repairs to an existing PR.
-    const facts = await this.host.reviews.reviewFacts(builder);
+    const facts = await this.host.reviews.reviewFacts(builder, { passed: passedHead });
     const { headSha, prUrl } = facts;
     if (input.passAnswers) {
       const pass = await this.passCovering(builder, headSha, facts.changeReading);
@@ -173,12 +179,6 @@ export class IntakeReviews {
       userWords: input.intent.userWords || builder.intent?.userWords || "",
       goal: `Review the change for "${builder.title}" and report findings.`,
     };
-    // A review after an earlier pass reads only what changed since that
-    // pass (INF-401), and only the live proof at the passed version itself
-    // (INF-2672): the passed version rides the brief and this review's own
-    // record, so its later turns keep the same scope.
-    const passedHead =
-      builder.delivery?.reviewVerdict === "pass" ? builder.delivery.reviewSha : undefined;
     const brief = renderReviewBrief(
       intent,
       delivery,
@@ -318,7 +318,7 @@ export class IntakeReviews {
    * and record keep beside the critique's own read-only one. Refused before
    * a row exists when the planner has no plan card up, a critique already
    * runs or that spawn asks for an operation; with no model to take it,
-   * nothing starts and the line says so.
+   * nothing starts and the block says so.
    */
   async commissionCritique(
     plannerRef: string,
@@ -362,7 +362,7 @@ export class IntakeReviews {
     const card = shown ? this.host.cards.get(shown.cardId) : undefined;
     if (!shown || !card || card.taskId !== planner.id)
       throw new Error(
-        `${NOTHING_SPAWNED} ${handle} has no ready plan card up, so there is no plan to critique. A critique reads a planning task's plan card once it is up and asks nothing more.`,
+        `${NOTHING_SPAWNED} ${handle} has no ready plan card up, so there is no plan to critique. A critique reads a planning task's plan card once it is up; a card that only asks a question or only shows a design is not one.`,
       );
     const open = this.options.tasks.graph
       .children(planner.id)
@@ -454,7 +454,7 @@ export class IntakeReviews {
     const kept = run?.state === "running" && run.version === shown.version ? run : undefined;
     if (!created) {
       const notRun = unserved(routed) ? "no-model" : "failed";
-      // i18n-exempt: an English why the record keeps; the card's line words it from notRun
+      // i18n-exempt: an English why the record keeps; the card's block words it from notRun
       const why =
         notRun === "no-model"
           ? "no model can take it now"

@@ -363,6 +363,11 @@ export class GitEndpoint {
     );
   }
 
+  /** The branches the task created through this endpoint, in every repository: a run on one is its own. */
+  createdBranchesOf(taskId: string): string[] {
+    return Object.values(this.created[taskId] ?? {}).flat();
+  }
+
   /**
    * The branches the task created through another computer's endpoint
    * before it moved here: its pushes here may move them as if made here.

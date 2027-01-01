@@ -19,6 +19,7 @@ import type {
   ReadWorkflowInput,
 } from "../../src/core/forge";
 import { GitHubForge } from "../../src/core/forge/providers/github/githubForge";
+import { hostEnv } from "../../src/core/hostEnv";
 import { HomeImages } from "../../src/core/image/homeImages";
 import {
   FIRSTMATE_READER,
@@ -27,6 +28,7 @@ import {
   googleSetup,
   IntegrationSettingsStore,
   IntegrationsService,
+  mcpIntegration,
   OutsideReads,
   SavedOutsideData,
 } from "../../src/core/integrations";
@@ -73,6 +75,7 @@ import { keptJobId, keptRunningAt } from "../../src/core/tasks/keptRunning";
 import { LeftoverPrograms } from "../../src/core/tasks/leftoverPrograms";
 import { TaskService } from "../../src/core/tasks/taskService";
 import { TaskTimeline } from "../../src/core/tasks/taskTimeline";
+import { atUtilityQos } from "../../src/core/utilityQos";
 import { RepoRegistry } from "../../src/core/workspace/repoRegistry";
 import { WorkspaceService } from "../../src/core/workspace/workspaceService";
 import type { Card } from "../../src/shared/cards";
@@ -206,6 +209,11 @@ export function startPlacedHome(options: {
    * signs in, and the pass over saved conversations with it.
    */
   google?: { base: string };
+  /**
+   * X's stand-in (`tests/helpers/xStandIn.ts`) at `url`, composed beside
+   * Google's: `browse` follows its sign-in page, which comes back on `port`.
+   */
+  x?: { url: string; browse: (page: string) => Promise<unknown>; port: number };
   /**
    * The home's knowledge, composed as `createServices` composes it over its
    * projects, in its folder here: the standing directions a crewmate is
@@ -495,11 +503,12 @@ export function startPlacedHome(options: {
         },
       })
     : undefined;
+  const { x } = options;
   const integrationSecrets = integrationKeys();
   const outsideReads = new OutsideReads(paths.integrationsDir);
   let integrations: IntegrationsService | undefined;
   integrations =
-    (github && accountForge) || google
+    (github && accountForge) || google || x
       ? new IntegrationsService({
           bindings: [
             ...(github && accountForge
@@ -532,6 +541,25 @@ export function startPlacedHome(options: {
                     open: async (url) => {
                       await (await fetch(url)).text();
                     },
+                    now,
+                    changed: () => integrations?.changed(),
+                  }),
+                ]
+              : []),
+            ...(x
+              ? [
+                  mcpIntegration({
+                    root: paths.integrationsDir,
+                    env: () => hostEnv(),
+                    belowUi: (file, args) => atUtilityQos(file, args),
+                    cwd: () => paths.integrationsDir,
+                    version: "0.0.0-test",
+                    keys: integrationSecrets.keys,
+                    open: async (page) => {
+                      void x.browse(page);
+                    },
+                    ownAppPort: x.port,
+                    xReach: x.url,
                     now,
                     changed: () => integrations?.changed(),
                   }),
@@ -659,6 +687,11 @@ export function startPlacedHome(options: {
           ) => delivery.publication.preparePresentation(taskId, input),
           completionPresentation: (taskId: string, revision: number) =>
             delivery.publication.completionPresentation(taskId, revision),
+          mergeCardSteps: (
+            taskId: string,
+            story?: import("@shared/changePresentation").StagedChangePresentation,
+          ) => delivery.mergeCard.walk(taskId, story),
+          checkCi: (taskId: string) => delivery.checks.readForOffer(taskId),
           openChange: (
             taskId: string,
             input: import("@shared/changePresentation").OpenChangeInput,
@@ -716,6 +749,10 @@ export function startPlacedHome(options: {
           },
           placed: (record, due, files, filesOnly) =>
             placed.deleteOutside(record, due, files, filesOnly),
+          keptThere: {
+            listed: () => settings.getKeptFilesThere(),
+            clean: (deviceId, taskId, due) => placed.deleteOutsideKept(deviceId, taskId, due),
+          },
           outputs: {
             computers: () => ["", ...placed.cleaningOutputs()],
             tasks: () => tasks.list(),

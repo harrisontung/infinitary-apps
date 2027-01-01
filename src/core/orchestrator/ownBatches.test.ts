@@ -452,6 +452,39 @@ describe("the batches of a person's own, wired to the task record", () => {
     expect(told()).toHaveLength(1);
   });
 
+  // Intent: outside issue #2971: for a merged version the app does not know, "hold the batch, say
+  // so to the person and the first mate, and offer a way out". The inbox's once rule keeps it to
+  // one wake for that version.
+  it("tells the first mate once when the batch merged at a version the app does not know", async () => {
+    const at = home();
+    at.approve(PARSER);
+    at.approve(EXPORT);
+    await at.pass();
+    const { head, branch } = at.record().open as { head: string; branch: string };
+    // Someone pushes a commit of their own to the batch's branch and merges it on GitHub.
+    const merged = commitId("a commit pushed by hand");
+    at.forge.batchHead = merged;
+    await at.forge.putIn({ number: 31, branch, headSha: merged, url: null }, merged, "rebase");
+    for (let pass = 0; pass < 3; pass++) await at.pass();
+    expect(
+      at.heard.told.filter((t) => t.wake.facts.kind === "batch-merged-unknown").map((t) => t.wake),
+    ).toEqual([
+      {
+        facts: {
+          kind: "batch-merged-unknown",
+          project: { id: REPO, name: "meter" },
+          change: "#31",
+          url: "https://github.com/acme/meter/pull/31",
+          merged,
+          head,
+          members: [at.tasks.get(PARSER.id)?.key, at.tasks.get(EXPORT.id)?.key],
+        },
+        once: `batch-merged-unknown:${REPO}:${merged}`,
+      },
+    ]);
+    expect(at.record().receipts).toEqual([]);
+  });
+
   // Intent: INF-17435: "A start that fails says so on the panel and in Activity, and wakes the
   // first mate if it asked."
   it("tells the first mate once why the start-now it asked for started no batch, and nobody when the captain pressed it", async () => {

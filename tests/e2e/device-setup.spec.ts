@@ -264,6 +264,12 @@ test("an answered setup card stays closed across reconnect until a setup need ch
   if (before?.asOf === undefined) throw new Error("The computer has not reported its sign-ins");
   await shownCard(page, CARD).getByRole("button", { name: label, exact: true }).click();
   await expectNoCard(page, CARD);
+  // The card leaves on the press, but Settings opens only once the press is answered:
+  // an Escape sent before then lands on the home view, and Settings then stays open.
+  await expect(page.getByRole("tab", { name: "Intelligence", exact: true })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
   await page.keyboard.press("Escape");
 
   await work.stop();

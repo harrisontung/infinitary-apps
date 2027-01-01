@@ -208,8 +208,10 @@ export class KeptWorkingFiles {
   async keepTemp(taskId: string, closedAt: number, temp: string): Promise<boolean> {
     const outside = this.outsideOf(taskId);
     const moved = await this.store.keepTemp(taskId, temp, this.keepOf(taskId, closedAt, outside));
-    // Gone from the hand-over folder whether or not the rest moved.
-    if (outside.length > 0) this.options.outside.removed(taskId, outside);
+    // Gone from the hand-over folder whether or not the rest moved. For a task on another
+    // computer the ledger names the files there, which may still stand.
+    if (outside.length > 0 && !this.options.tasks.get(taskId)?.deviceId)
+      this.options.outside.removed(taskId, outside);
     if (moved) await this.homeTempWent(taskId);
     return moved;
   }

@@ -23,8 +23,10 @@ import {
   validationRevision,
 } from "@shared/liveValidation";
 import { fencedListReminder } from "@shared/outsideData";
+import { SANDBOX_LACKS_MAX } from "@shared/placement";
 import { keptRecoveryWaySchema, workWaitSchema } from "@shared/recovery";
 import { deliveryFor } from "@shared/repos";
+import { CLOUD } from "@shared/runsIn";
 import { type PlanItem, planCounts, planOf, readPlanItems } from "@shared/taskPlan";
 import type { CrewStop } from "@shared/tasks";
 import { savedShortTitle, shortTitleRefusal, taskTitleRefusal } from "@shared/taskTitle";
@@ -63,9 +65,10 @@ import { repeatedFixes } from "./repeatedFixes";
 import { implausibleReport } from "./reportPlausibility";
 import type { ReportSortResult } from "./reportSort";
 import { carryPassedReview, taskChangeReader } from "./reviewCarry";
-import { isCaptainWord } from "./reviewHistory";
+import { besidesPermissions, isCaptainWord } from "./reviewHistory";
 import { planOpen, savedPlanText } from "./savedPlan";
 import { carryTakenOverReview } from "./takeoverCarry";
+import { stackAsks } from "./validationQuestion";
 import { retireCheckQuestions } from "./validationQuestionRetire";
 
 /** Why a page a reader waited to open retired when its report declared its work finished. */
@@ -506,8 +509,8 @@ export class ReportIntake {
       );
     }
     // #2120: an auto-fix finding the builder already got at this version,
-    // with no answer or reply of the captain's since, is not sent again; the
-    // reviewer asks the captain or drops it.
+    // with no answer or reply of the captain's since (the reviewer's own
+    // permissions aside), is not sent again; the reviewer asks the captain or drops it.
     if (input.kind === "review" && builder && assigned) {
       const repeated = repeatedFixes({
         validation: builder.delivery?.liveValidation,
@@ -516,7 +519,8 @@ export class ReportIntake {
         revision: assigned.revision,
         stateRevision: assigned.stateRevision ?? 0,
         review: input,
-        answeredAt: this.options.tasks.timeline(task.id).findLast(isCaptainWord)?.at,
+        answeredAt: besidesPermissions(this.options.tasks.timeline(task.id)).findLast(isCaptainWord)
+          ?.at,
         sent: (once) => this.options.inbox.woken(builder.id, once),
       });
       if (repeated.length)
@@ -533,7 +537,11 @@ export class ReportIntake {
       head,
       ...(builder
         ? { reviewer: task.id, assignment: record.delivery?.validationAssignment }
-        : { allowances: kept, publication: await this.publishedFrom(current) }),
+        : {
+            allowances: kept,
+            asks: stackAsks(this.host.cards),
+            publication: await this.publishedFrom(current),
+          }),
     });
     if (currentHead !== undefined)
       this.options.tasks.delivery.recordChangeEvidence(owner.id, { validationHead: currentHead });
@@ -837,6 +845,7 @@ export class ReportIntake {
     }
     const ask = declared?.needsFirstmate?.replace(/\s+/g, " ").trim();
     const record = this.options.tasks.get(task.id);
+    const sandboxLacks = sandboxLacksOf(declared, record);
     const taskKey = record?.key || task.id;
     const whole: WholeAsks = {};
     // A reader's ask and reason arrive cut and marked (`readerReport`): a
@@ -891,6 +900,7 @@ export class ReportIntake {
     const stop = this.checkStop(declared, waitsOn);
     const needs = {
       ...(stop ? { stop } : {}),
+      ...(sandboxLacks ? { sandboxLacks } : {}),
       ...(responses?.length ? { responses } : {}),
       ...(waitsOn ? { waitsOn } : {}),
       ...(workWait ? { workWait } : {}),
@@ -1237,6 +1247,30 @@ export function wholeAsksReceipt(
  */
 function declaresBesideValidation(declaration: Omit<ReportDeclaration, "validation">): boolean {
   return Object.values(declaration).some((value) => value !== undefined);
+}
+
+/** What a report says its task's cloud sandbox lacks, or a refusal with the fix. */
+function sandboxLacksOf(
+  declared: ReportDeclaration | undefined,
+  record: TaskRecord | undefined,
+): string | undefined {
+  if (declared?.sandboxLacks === undefined) return undefined;
+  const missing = declared.sandboxLacks.replace(/\s+/g, " ").trim();
+  if (record?.runsIn !== CLOUD)
+    throw new Error(
+      "Report refused: sandbox_lacks is only for a task whose shell runs in a cloud sandbox, and yours does not.",
+    );
+  if (!missing)
+    throw new Error("Report refused: sandbox_lacks names what the cloud sandbox is missing.");
+  if (missing.length > SANDBOX_LACKS_MAX)
+    throw new Error(
+      `Report refused: sandbox_lacks takes up to ${SANDBOX_LACKS_MAX} characters and yours has ${missing.length}; name what is missing there and put the rest in the report.`,
+    );
+  if (declared.finished || declared.wait || declared.checkBack || declared.stop)
+    throw new Error(
+      "Report refused: sandbox_lacks says how your work goes on; pass it without finished, waiting_on_captain, check_back or stop.",
+    );
+  return missing;
 }
 
 /** What a second report call in one turn is told it adds to (`recordExplicitReport`). */

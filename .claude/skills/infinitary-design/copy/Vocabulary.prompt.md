@@ -43,7 +43,7 @@ The right column is the whole list of allowed forms; pick the one the sentence n
 | machine, node, box, pool, for a device | the device by its own name ("Mac mini"), "another computer", "Running as Builder" |
 | Mac, Linux computer, PC, iPhone, for what a device is | "computer" for every computer, Macs, Linux and Windows computers alike, and "phone" for a phone: "this computer" only on that computer’s own screen in words specific to that screen, "another computer", "+ A computer", "Computers nearby", a row's "a computer" or "a phone" (the captain's choice for the Linux app, FI3-1432). One owner says them in code (`src/shared/deviceNames.ts`). Follow the computer naming row above on other screens, in shared copy and on the docs site. A device's own name stays as it is, "Mac mini" included, and so do macOS's own names for its own settings where the sentence points at macOS: Remote Login, System Settings, a macOS user; on Linux the sentence points at "your desktop's settings" instead |
 | assign, place, placement, schedule, a project on a device | Runs on; "website runs on Mac mini", "runs as Builder" (`components/devices/RunsOn.prompt.md`) |
-| environment, sandbox, isolation, runtime, for where commands run | Runs in; "commands in Docker", "commands in Tart (Linux)", "local container", "container app", "virtual machine" (`components/devices/RunsIn.prompt.md`) |
+| environment, isolation, runtime, instance, for where commands run | Runs in; "commands in Docker", "commands in Tart (Linux)", "local container", "container app", "virtual machine"; these are places on a computer (`components/devices/RunsIn.prompt.md`); a provider's is a "cloud sandbox" and then "a sandbox", as each provider calls it, a choice of Runs on, and never a word for a container or a virtual machine (`components/devices/RunsOn.prompt.md`) |
 | install, uninstall, provision, deploy, for Infinitary on another computer | "set it up", "Preparing Infinitary for Mac mini"; Remove "removes what it set up there" |
 | macOS account, user account, login session, launch agent, background service | running as another user on this computer; "while Builder is logged in"; "Log in as Builder once, then switch back" |
 | credential, secret, token, for what the person types to sign in on another computer | the code, your key: "It goes to Mac mini once. This computer keeps no copy." |
@@ -85,6 +85,7 @@ The right column is the whole list of allowed forms; pick the one the sentence n
 | project key (FM3K-9) | allowed, in mono: it is how the person refers to the row |
 | clone | allowed: the word for bringing a project to this computer from where it lives; "cloned", never "copied" |
 | pull request, PR | allowed: "pull request"; "PR #N" in mono, a link to its page wherever the surface takes a click (`components/cards/TaskRecord`, "Pull request links"). On a plain Git host the change is the pushed branch; a project kept on this computer has a local branch |
+| a standing direction on a card | its whole id in the text (`d:release-review`), which the app links with its words; never its words quoted, except a change to them in a `data-inf-wording` figure |
 | the checks; CI, green, red beside them | allowed: "the checks passed", "the checks failed", "the checks are running". "CI", "green" and "red" may sit beside "the checks"; they do not replace it |
 | Continue: | allowed as a filing's title prefix, the app's own convention. Only the verb around it changes: "starts once it is merged" |
 | where a project lives, by name (GitHub, GitLab, git.example.com) | allowed after "on", for a project whose changes are offered there: "on GitHub", "merged on GitHub", "on git.example.com" - the provider's name is the person's, a host's address is the thing itself. Never on a project kept on this computer or one whose changes merge locally, and never as a stand-in for "where it lives" in a sentence about a host in general |
@@ -123,7 +124,7 @@ The merge card's What changed section says this effect first.
 **A notification's words** (INF-5030's plan, arrangement A).
 A card's notification, on the Mac and on a phone, has three parts, and one owner writes them (`CardNotifier`, `docs/phone-push.md`).
 
-1. The bold line says what the card asks, then the project: "Ready to merge · infinitary".
+1. The bold line says what the card asks, then the project: "Ready to merge infinitary".
    The ask is one word or phrase chosen from typed facts, never from the card's words: Ready to merge (a merge button), Merges on its own (a task that merges by itself), Reply (an author's answer), or the card's kind chip, Decision, Attention or Note.
 2. The next line names the work: a change by its task's title, never by its pull request title; every other card by its own title.
 3. The last line says what it does: a change's first What changed line, an author's answer to a reply, or the card's first sentence, never a heading, a drawing, a folded section or the app's own status lines.

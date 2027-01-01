@@ -89,9 +89,10 @@ const CARD_CHANNELS: Record<string, InvokeChannel> = {
 
 /**
  * A stand-in window API whose card requests leave through the app's own change
- * door, with this store following it as the window's does (`init`).
+ * door, with this store following it as the window's does (`init`). Its fence
+ * stands with no push left ahead of it, unless `infinitary` gives its own.
  */
-export function throughDoor<T extends { cards: object }>(infinitary: T) {
+export function throughDoor<T extends { cards: object; app?: object }>(infinitary: T) {
   const door = createChangeDoor();
   const follow = (listener: Parameters<typeof door.follow>[0]) => door.follow(listener);
   follow((event) => useShellStore.getState().followChange(event));
@@ -106,7 +107,8 @@ export function throughDoor<T extends { cards: object }>(infinitary: T) {
       ];
     }),
   ) as T["cards"];
-  return { ...infinitary, cards, changes: { follow } };
+  const app = { fence: async () => {}, ...infinitary.app };
+  return { ...infinitary, app, cards, changes: { follow } };
 }
 
 /** Lets every answer the store waits on, and what it does with each, run through. */

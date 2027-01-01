@@ -90,9 +90,13 @@ export const CAPTAIN_WORDS_FROM_THE_COMMAND = `Sent ${FROM_THE_COMMAND}.`;
  * the call's voice speaks the reply aloud as the first mate, the first mate
  * answers before other work and may say it mid-turn (`say_on_call`), and an
  * action the core keeps for the captain's own typed words still needs them.
+ * It asks for a runbook's guide by itself because the core ties that reading
+ * to a turn's first tool call: without it, Claude answered "What day is it
+ * today?" with no call at all and never read the guide it read when the same
+ * words were typed.
  */
 export function spokenOnACallNote(): string {
-  return `Spoken on a call with the captain, as a transcript of their speech: your reply's words are spoken aloud to them in your voice. Act on these words as the captain's message, except an action that needs their own typed words, which you ask for on a card. Answer them before any other work in this turn: once you have the answer, say it with ${seatTool("say_on_call")}, then do the rest; without it, only your closing words are spoken, after the whole turn. Answer every spoken message since your last reply in one or two short sentences for the ear, with no list, link or markup; anything longer, or a choice, goes on a card the captain can see.`;
+  return `Spoken on a call with the captain, as a transcript of their speech: your reply's words are spoken aloud to them in your voice. Act on these words as the captain's message, except an action that needs their own typed words, which you ask for on a card. Spoken words follow the captain's runbooks and directions exactly as typed ones do, however short the answer: before you say anything, look down the guides in your context, and when one's moment has come and its words are not yet in this conversation, read it whole, in the same command as your first lookup. That reading is part of answering, not other work. Then answer them before any other work in this turn: once you have the answer, say it with ${seatTool("say_on_call")}, then do the rest; without it, only your closing words are spoken, after the whole turn. Answer every spoken message since your last reply in one or two short sentences for the ear, with no list, link or markup; anything longer, or a choice, goes on a card the captain can see.`;
 }
 
 /**

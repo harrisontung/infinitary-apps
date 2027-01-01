@@ -259,6 +259,19 @@ describe("the update ladder", () => {
     });
   });
 
+  // Intent (#3530): the update waits for the person's own words, which only they can send or clear.
+  it("says the update waits for words not yet sent, and offers Update later", () => {
+    expect(
+      step({ ...OFFERED, phase: "installing", work: { state: "saving", tasks: [], words: true } }),
+    ).toEqual({
+      state: "saving",
+      line: "The update waits until the message or reply you are typing or dictating is sent or cleared.",
+      problem: false,
+      primary: { action: "install", label: UPDATE_WORDS.restart, pending: "Waiting…" },
+      secondary: { action: "later", label: UPDATE_WORDS.later },
+    });
+  });
+
   it("says the update waits after Update later, and offers it again", () => {
     expect(reads(OFFERED, { later: UPDATE_LATER })).toEqual([
       `${UPDATE_NOTICES.available("0.1.31")} Checked just now. ${UPDATE_LATER}`,

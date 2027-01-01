@@ -1,4 +1,7 @@
+import type { AskingTask } from "@shared/allowMenu";
 import type { Card } from "@shared/cards";
+import { HOME } from "@shared/deviceNames";
+import * as m from "@shared/i18n/messages.generated";
 import { SECRET_GIVE_WORDS } from "@shared/secretGive";
 import { secretName as nameOf } from "@shared/secretNames";
 import {
@@ -12,6 +15,7 @@ import {
 import { answersForRows } from "./answersForRows";
 import { answersForUse } from "./answersForUse";
 import {
+  offersLasting,
   type SecretAsk,
   secretAllowsWhere,
   secretApprovalBody,
@@ -28,6 +32,7 @@ import type { SecretUseConsent, UseRequesters } from "./requesters";
 import type { SecretRequests, UseReceipt } from "./requests";
 import { savedIdentities, withUse } from "./settingsUseView";
 import { cardGroupOf, UseCards } from "./useCards";
+import { secretYeses } from "./useYeses";
 
 /** Why a use card leaves when its last row stopped waiting, as a window reads it. */
 const NO_LONGER_WAITING = "This Secrets request is no longer waiting.";
@@ -43,8 +48,11 @@ export type UseOffersHost = {
     withdraw: (id: string, reason: string) => void;
     changed: () => void;
     taskTitle?: (task: string) => string | undefined;
+    askingTask?: (task: string) => AskingTask | undefined;
     alwaysOff?: () => boolean;
     approvingComputer?: (paired: string) => boolean;
+    /** This computer's name, for words a person reads elsewhere too. */
+    homeName?: () => string | undefined;
   };
   now: () => number;
   /** The owner open now, without opening one. */
@@ -180,6 +188,7 @@ export class SecretUseOffers {
       owner.protected,
       request,
       task ? (this.host.options.taskTitle?.(task) ?? null) : null,
+      task ? this.host.options.askingTask?.(task) : undefined,
     );
   }
 
@@ -242,6 +251,7 @@ export class SecretUseOffers {
     const { now, options, requesters, say } = this.host;
     const rows = this.cards.on(card).filter((one) => owner.requests.pending(one));
     if (rows.length === 0) return;
+    const home = options.homeName?.() ?? HOME.the;
     const saved = await savedIdentities(owner);
     const available = await secretAllowsWhere(owner.protected);
     const where =
@@ -251,6 +261,7 @@ export class SecretUseOffers {
         .some(({ paired }) => paired && options.approvingComputer?.(paired))
         ? ("computer" as const)
         : available;
+    const policyOff = offersLasting(where) && options.alwaysOff?.() === true;
     const noPassword = where === "nowhere" && (await owner.protected.lacksPassword());
     const tasks = new Set(rows.map((one) => requesters.first(one)));
     const taskId = tasks.size === 1 ? [...tasks][0] : undefined;
@@ -268,6 +279,7 @@ export class SecretUseOffers {
       const offers = {
         where,
         forTask: rows.every((one) => owner.protected.describe(one)?.forTask !== undefined),
+        forProject: rows.every((one) => owner.protected.offersProject(one) !== undefined),
         always:
           !options.alwaysOff?.() &&
           drawn.every(
@@ -278,6 +290,7 @@ export class SecretUseOffers {
       const actions = answersForRows({
         owner,
         rows,
+        home,
         ask: (one) => this.ask(owner, one),
         now,
         say,
@@ -285,19 +298,32 @@ export class SecretUseOffers {
         pressing: (message) => this.drawPressed(owner, card, message),
         offers,
       });
+      const asker = tasks.size === 1 ? drawn[0]?.ask.asker : undefined;
+      const answers = secretYeses(actions, {
+        rows: true,
+        many: true,
+        off: {
+          project:
+            policyOff &&
+            rows.every((one) => owner.protected.describe(one)?.forProject !== undefined),
+          always: policyOff,
+        },
+      });
       this.raise(
         card,
-        SECRET_ROWS_WORDS.title(rows.length),
+        asker
+          ? m.allowTitleSecretRows({ task: asker.short, count: rows.length })
+          : SECRET_ROWS_WORDS.title(rows.length),
         secretRowsBody(
           drawn,
           identities,
           notice,
           where,
           secretApprovers(owner.protected),
-          { task: offers.forTask, always: offers.always },
+          { task: offers.forTask, project: offers.forProject, always: offers.always },
           noPassword,
         ),
-        pressing ? actions.filter(({ kind }) => kind === "deny") : actions,
+        pressing ? answers.filter(({ kind }) => kind === "deny") : answers,
         taskId,
       );
       return;
@@ -315,6 +341,7 @@ export class SecretUseOffers {
     // use as eligible: a task's ask, here or on a computer that runs a covered
     // run in place, under no saved rule.
     const forTask = owner.protected.describe(request)?.forTask !== undefined;
+    const project = owner.protected.offersProject(request);
     const always =
       !options.alwaysOff?.() && !(ask.run.kind === "program" && ask.run.inside?.provider);
     const give = owner.protected.describeBrokered(request)?.facts.give;
@@ -323,6 +350,7 @@ export class SecretUseOffers {
       request,
       pending,
       refs: use.secrets.map((secret) => secret.ref),
+      home,
       ask,
       now,
       say,
@@ -333,11 +361,24 @@ export class SecretUseOffers {
         where,
         short: use.shortReadEligible,
         forTask,
+        forProject: project !== undefined,
         always,
         give: !!give,
       },
     });
-    const offered = pressing ? actions.filter(({ kind }) => kind === "deny") : actions;
+    const answers = secretYeses(actions, {
+      rows: false,
+      many: names.length > 1,
+      ...(ask.run.kind === "program" && ask.run.computer ? { computer: ask.run.computer } : {}),
+      // Past two, the title counts them and names none.
+      ...(names.length <= 2 ? { named: names } : {}),
+      ...(project ? { project: project.name } : {}),
+      off: {
+        project: policyOff && owner.protected.describe(request)?.forProject !== undefined,
+        always: policyOff && !use.shortReadEligible,
+      },
+    });
+    const offered = pressing ? answers.filter(({ kind }) => kind === "deny") : answers;
     if (give) {
       this.raise(
         card,
@@ -359,9 +400,13 @@ export class SecretUseOffers {
     }
     this.raise(
       card,
-      ask.run.kind === "program"
-        ? words.titleProgram(names, secretProgramName(ask.run.program))
-        : words.title(named, ask.task),
+      ask.asker
+        ? names.length === 1
+          ? m.allowTitleSecretOne({ task: ask.asker.short, name: names[0] ?? "" })
+          : m.allowTitleSecrets({ task: ask.asker.short, secrets: named })
+        : ask.run.kind === "program"
+          ? words.titleProgram(names, secretProgramName(ask.run.program))
+          : words.title(named, ask.task),
       secretApprovalBody(
         use,
         ask,
@@ -372,6 +417,7 @@ export class SecretUseOffers {
         secretApprovers(owner.protected),
         noPassword,
         always,
+        project?.name,
       ),
       offered,
       requesters.first(request),

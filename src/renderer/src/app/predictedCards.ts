@@ -21,6 +21,7 @@ import {
   stepLedger,
   type ThreadLine,
 } from "./pressLedger";
+import { linkNow, noteChange, sendWatched } from "./sentChanges";
 import { heldEntryId, reconcileStack, shownEntry, stackOf } from "./stack";
 import type { ShellGet, ShellSet, ShellState } from "./store";
 import { typingInShownCard } from "./typingInCard";
@@ -41,8 +42,11 @@ export type PredictionSlice = {
   homeThreads: Record<string, ThreadLine[]>;
   /** Cards a refusal brought back behind the one being read: new until shown. */
   returnedCardIds: string[];
-  /** What became of a press whose card is not on the stage to say it, such as a refused bring back. */
-  pressNotice: { card: string; words: string } | null;
+  /**
+   * What became of a press whose own place is not on screen to say it: a
+   * refused bring back, or with no card a change in a part of Settings since left.
+   */
+  pressNotice: { card: string | null; words: string } | null;
   dismissPressNotice: () => void;
   /** One change request left or settled (`FirstmateApi.changes`). */
   followChange: (event: ChangeEvent) => void;
@@ -85,8 +89,6 @@ type Sent = {
 };
 
 const sentRequests = new Map<number, Sent>();
-/** The requests leaving right now, for the sender whose call they answer. */
-let leaving: number[] | null = null;
 /** Presses held until everything pressed together has left, so the stage moves once. */
 let gathering: { event: SentEvent; at: number }[] | null = null;
 /** Draws what gathered: set by the slice, which alone writes the store. */
@@ -125,24 +127,23 @@ export async function sendPress<T>(
   send: () => Promise<T>,
   unconfirmed?: () => void,
 ): Promise<PressAnswer<T>> {
-  const outer = leaving;
-  const mine: number[] = [];
-  leaving = mine;
-  let answered: Promise<T>;
-  try {
-    answered = send();
-  } finally {
-    leaving = outer;
-  }
-  const sent = mine[0] === undefined ? undefined : sentRequests.get(mine[0]);
+  const { answered, request } = sendWatched(send);
+  const sent = request.id === undefined ? undefined : sentRequests.get(request.id);
   if (sent) sent.unconfirmed = unconfirmed;
   try {
     return { answer: await answered };
   } catch (error) {
-    if (sent?.outcome !== "lost") throw error;
-    if (sent.drawn) return { lost: true, made: sent.made };
+    if (request.outcome !== "lost") throw error;
+    if (sent?.drawn) return { lost: true, made: sent.made };
     throw new Error(m.phoneJoinUnconfirmed());
   }
+}
+
+/** Whether a press whose answer was lost may still put back what it took from its field. */
+export function lostPressCarries({ presses }: Pick<ShellState, "presses">): boolean {
+  return presses.some(
+    (press) => press.state === "lost" && sentRequests.get(press.id)?.unconfirmed !== undefined,
+  );
 }
 
 const cardPressIds = (presses: readonly Press[]): string =>
@@ -165,8 +166,12 @@ function keptFor(s: ShellState, homeCards: readonly Card[]): Partial<ShellState>
     cardActionErrors: keyedBy(s.cardActionErrors, has),
     cardAnswers: keyedBy(s.cardAnswers, has),
     reviewModelPicks: keyedBy(s.reviewModelPicks, has),
+    buildSettings: keyedBy(s.buildSettings, has),
+    allowPicks: keyedBy(s.allowPicks, has),
     unsentPicks: keyedBy(s.unsentPicks, has),
+    broughtOver: keyedBy(s.broughtOver, has),
     cardDrags: keyedBy(s.cardDrags, hasEntry),
+    menuReads: keyedBy(s.menuReads, hasEntry),
     closedThreadIds: s.closedThreadIds.filter(has),
     openedThreadIds: s.openedThreadIds.filter(has),
     requestColumns: keyedBy(s.requestColumns, hasEntry),
@@ -315,6 +320,21 @@ export function predictionSlice(
     else requestCharacterNotice();
   };
 
+  /**
+   * Lets an accepted press go once `PRESS_WAIT_MS` pass with no list showing
+   * it. Its answer may have gone ahead of the very list that does, which a slow
+   * link takes minutes to bring, so while one is on its way the wait starts over,
+   * as it does while the window reads the cards again after a drop that ended
+   * with no replay, until that read lands or fails.
+   */
+  const waitForList = (id: number, sent: Sent): void => {
+    sent.timer = setTimeout(() => {
+      const { cardsSnapshotLoaded, cardsReadFailed } = get();
+      if (linkNow().behind || (!cardsSnapshotLoaded && !cardsReadFailed)) waitForList(id, sent);
+      else advance({ kind: "waited", id });
+    }, PRESS_WAIT_MS);
+  };
+
   /** What an earlier press on these cards was answered with no longer stands once they are pressed or answered again. */
   const clearWords = (sent: readonly { event: SentEvent }[]): void => {
     const again = new Set(
@@ -323,7 +343,7 @@ export function predictionSlice(
     if (again.size === 0) return;
     set((s) => ({
       cardActionErrors: keyedBy(s.cardActionErrors, (id) => !again.has(id)),
-      pressNotice: s.pressNotice && again.has(s.pressNotice.card) ? null : s.pressNotice,
+      pressNotice: s.pressNotice?.card && again.has(s.pressNotice.card) ? null : s.pressNotice,
     }));
   };
 
@@ -351,6 +371,7 @@ export function predictionSlice(
     pressNotice: null,
     dismissPressNotice: () => set({ pressNotice: null }),
     followChange: (event) => {
+      noteChange(event);
       if (event.phase === "sent") {
         let settle: Sent["settle"] = () => {};
         const made = new Promise<boolean>((resolve) => {
@@ -363,7 +384,6 @@ export function predictionSlice(
           pressesThen: pressesSoFar(),
           together: gathering !== null,
         });
-        leaving?.push(event.id);
         const one = { event, at: Date.now() };
         if (gathering) gathering.push(one);
         else draw([one]);
@@ -379,8 +399,7 @@ export function predictionSlice(
       }
       advance({ kind: "settled", id: event.id, outcome: event.outcome, readings });
       if (!waits()) return;
-      if (event.outcome === "accepted")
-        sent.timer = setTimeout(() => advance({ kind: "waited", id: event.id }), PRESS_WAIT_MS);
+      if (event.outcome === "accepted") waitForList(event.id, sent);
       else get().confirmLost();
     },
     applyCards: (cards, reading) => advance({ kind: "heard", reading }, { cards }),
@@ -428,6 +447,7 @@ export function predictionSlice(
         cards: [],
         threads: {},
         threadsLoaded: {},
+        menuReads: {},
       });
     },
   };

@@ -2,13 +2,10 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import * as m from "../../src/shared/i18n/messages.generated";
-import {
-  INTEGRATION_APPROVAL_WORDS,
-  integrationApprovalsTitle,
-  NOT_ALLOWED_WHY,
-} from "../../src/shared/integrations";
+import { integrationApprovalsTitle, NOT_ALLOWED_WHY } from "../../src/shared/integrations";
 import { type NotesBook, toolCallNote } from "../helpers/mcpStandIn";
 import { scratchDir } from "../helpers/scratchDirs";
+import { askTitle, pressAllow } from "./allowMenu";
 import { cardBody, panelBody } from "./frames";
 import { askFirstmate } from "./lastTurn";
 import { type LaunchedApp, launchApp } from "./launch";
@@ -90,17 +87,23 @@ const approvals = (page: Page) =>
   page.evaluate(async () =>
     (await window.infinitary.cards.list()).filter((card) => card.id.startsWith("integration-ask-")),
   );
-const rowsOf = (page: Page, count: number) =>
-  cardBody(page, integrationApprovalsTitle(count, CLUB_DESK_NAME)).locator("[data-inf-ask-row]");
+const rowsOf = (
+  page: Page,
+  count: number,
+  title = integrationApprovalsTitle(count, CLUB_DESK_NAME),
+) => cardBody(page, title).locator("[data-inf-ask-row]");
 
 /** The one card listing `count` calls, shown, once every call reached it. */
-async function oneCard(page: Page, count: number) {
-  const title = integrationApprovalsTitle(count, CLUB_DESK_NAME);
+async function oneCard(
+  page: Page,
+  count: number,
+  title = integrationApprovalsTitle(count, CLUB_DESK_NAME),
+) {
   await expect
     .poll(async () => (await approvals(page)).map((card) => card.title), { timeout: 120_000 })
     .toEqual([title]);
   await showCard(page, title);
-  await expect(rowsOf(page, count)).toHaveCount(count);
+  await expect(rowsOf(page, count, title)).toHaveCount(count);
   return shownCard(page, title);
 }
 
@@ -316,15 +319,13 @@ test("a crewmate's nine calls wait on one card, and one press runs them", async 
   await input.click();
   await input.fill(`${SPAWN_PROMPT_MARKER} ${CLUB_DESK_CREW_MARKER}`);
   await input.press("Enter");
+  const title = askTitle.actions(CLUB_DESK_CREW_MARKER, 9, CLUB_DESK_NAME);
   await expect
     .poll(async () => (await approvals(page)).map((card) => card.title), { timeout: 240_000 })
-    .toEqual([integrationApprovalsTitle(9, CLUB_DESK_NAME)]);
-  const card = await oneCard(page, 9);
+    .toEqual([title]);
+  const card = await oneCard(page, 9, title);
   if (EVIDENCE) await regionShot(card, join(EVIDENCE, "crewmate-nine-after.png"));
-  await pressKey(
-    card.getByRole("button", { name: INTEGRATION_APPROVAL_WORDS.once, exact: true }),
-    "Enter",
-  );
+  await pressAllow(card, "once");
   await expect.poll(desk.asked, { timeout: 60_000 }).toEqual(CLUB_DESK_NINE.map(noted));
 });
 
@@ -344,10 +345,7 @@ test("a panel's nine calls wait on one card, and one press runs them", async () 
   await pressKey(panelBody(page, PANEL).getByRole("button", { name: "Get ready" }), "Enter");
   const card = await oneCard(page, 9);
   if (EVIDENCE) await regionShot(card, join(EVIDENCE, "panel-nine-after.png"));
-  await pressKey(
-    card.getByRole("button", { name: INTEGRATION_APPROVAL_WORDS.once, exact: true }),
-    "Enter",
-  );
+  await pressAllow(card, "once");
   await expect
     .poll(desk.asked, { timeout: 60_000 })
     .toEqual(

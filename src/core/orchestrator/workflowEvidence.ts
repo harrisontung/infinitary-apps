@@ -27,11 +27,14 @@ import { type JobLog, KeptJobLogs } from "../forge/jobLogs";
 import { type ForgeWorkflows, WORKFLOW_ARTIFACT_MAX_BYTES } from "../forge/workflows";
 import { zipFile } from "../forge/zipFile";
 import { isUnder, packedBytes, type ZipEntry, zipEntries, zipOf } from "../forge/zipParts";
+import type { TaskRecord } from "../storage/taskRecordTypes";
 import { evidenceDirectory, writeEvidenceFile } from "../tasks/evidenceFile";
 import { sha256OfFile } from "../tasks/handoverFiles";
+import { ownedBranches, ownedChangeNumbers } from "../tasks/ownedBranches";
 import { isOwnRun } from "../tasks/ownRuns";
 import { TaskService } from "../tasks/taskService";
 import { ArtifactFolderError, writeArtifact } from "../workspace/artifacts";
+import { changingCopy } from "../workspace/copyReadings";
 import type { RepoRegistry } from "../workspace/repoRegistry";
 import { publicationPlace, publicationRepo } from "./publicationRepo";
 import {
@@ -57,6 +60,12 @@ export type ArtifactElsewhere = (
   deviceId: string,
   artifact: { runId: number; artifactId: number; bytes: Uint8Array; part?: string },
 ) => Promise<string>;
+
+/** How many started runs a task keeps (`TaskDelivery.startedRuns`); an older one reads as any other run. */
+const STARTED_RUNS_KEPT = 20;
+
+/** Whether a read asked for the watch, and the branches the task made on the computer it runs on. */
+type Watching = { asked: boolean; created: readonly string[] };
 
 /** The short read stops naming jobs past this, and says how many it left out. */
 const SHORT_READ_MAX_CHARS = 20_000;
@@ -87,6 +96,11 @@ export class WorkflowEvidenceService {
         file: string,
       ) => Promise<string>;
       filesElsewhere?: (deviceId: string) => boolean;
+      /**
+       * The branches the task created through this computer's git endpoint,
+       * by any name (`GitEndpoint.createdBy`): a run on one is the task's own.
+       */
+      createdBranches?: (taskId: string) => readonly string[];
       now?: () => number;
     },
   ) {}
@@ -101,15 +115,22 @@ export class WorkflowEvidenceService {
       const context = this.context(taskId);
       const runIds = runIdsOf(input);
       const runId = runIds[0] as number;
-      if (runIds.length > 1) return this.readMany(taskId, context, runIds);
+      const watching = { asked: input.watch === true, created: input.created ?? [] };
+      if (runIds.length > 1) return this.readMany(taskId, context, runIds, watching);
       if (input.save && (!input.jobId || input.offset !== undefined || input.limit !== undefined))
         throw new ForgeError(
           "refused",
           "save takes jobId and saves that job's whole log, without offset or limit.",
         );
+      if (input.watch !== undefined && input.jobId !== undefined)
+        throw new ForgeError(
+          "refused",
+          // i18n-exempt: served to the crew in English
+          "watch takes runId alone: it watches the run of a short read, not a job's log.",
+        );
       if (input.jobId === undefined) {
         const reading = await this.readAlone(taskId, context, runId);
-        return `${formatShortRunRead(reading.run, reading.list)}\n${this.observe(taskId, reading)}`;
+        return `${formatShortRunRead(reading.run, reading.list)}\n${this.observe(taskId, reading, watching)}`;
       }
       const jobId = integer(input.jobId, "jobId");
       const offset = integer(input.offset ?? 1, "offset");
@@ -157,6 +178,7 @@ export class WorkflowEvidenceService {
     taskId: string,
     context: RunContext,
     runIds: readonly number[],
+    watching: Watching,
   ): Promise<string> {
     const together = await this.readTogether(taskId, context, runIds);
     const readings = new Map<number, RunReading | string>(together);
@@ -186,7 +208,8 @@ export class WorkflowEvidenceService {
       }
       chars += read.length;
       // Only a run this answer shows counts as read, which ends its watch's wakes.
-      const watch = typeof reading === "string" ? "" : `\n${this.observe(taskId, reading)}`;
+      const watch =
+        typeof reading === "string" ? "" : `\n${this.observe(taskId, reading, watching)}`;
       parts.push(`${runHeading(id)}\n${read}${watch}`);
     }
     return parts.join("\n\n");
@@ -396,6 +419,11 @@ export class WorkflowEvidenceService {
     integer(runId, "runId");
     const task = this.options.tasks.get(taskId);
     if (!task || TaskService.isClosed(task)) return "The task is closed; no watch was started.";
+    const started = task.delivery?.startedRuns ?? [];
+    if (!started.includes(runId))
+      this.options.tasks.delivery.recordChangeEvidence(taskId, {
+        startedRuns: [...started, runId].slice(-STARTED_RUNS_KEPT),
+      });
     const watches = task.delivery?.runWatches ?? [];
     const existing = watches.find((w) => w.runId === runId);
     if (!existing && watches.length >= RUN_WATCH_LIMIT)
@@ -421,7 +449,12 @@ export class WorkflowEvidenceService {
     return `The app watches run ${runId} for up to 3 hours, not counting time it waits in its CI's queue behind another run of the project and never past 24 hours, and wakes you once on its first failed job and once when it ends. End your turn and wait; never sleep or loop on reads.`;
   }
 
-  private observe(taskId: string, { run, list }: RunReading): string {
+  /**
+   * A short read's watch. The task's own run is watched by the read alone;
+   * any other only when the read asks, so a look at another task's run never
+   * keeps this one waiting or wakes it for that run (INF-17847).
+   */
+  private observe(taskId: string, { run, list }: RunReading, { asked, created }: Watching): string {
     const task = this.options.tasks.get(taskId);
     if (!task || TaskService.isClosed(task)) return "The task is closed; no watch was started.";
     recordRunFailures(this.options.tasks, taskId, { run, list });
@@ -442,6 +475,7 @@ export class WorkflowEvidenceService {
       }
       return "The run has ended; no wake will come for this reading.";
     }
+    if (!existing && !asked && !this.ownRun(task, run, created)) return this.notWatched(task, run);
     if (!existing && watches.length >= RUN_WATCH_LIMIT) {
       return "The task already watches 5 runs; this run is not watched. No wake will come for it until a slot is free and you read it again.";
     }
@@ -467,6 +501,43 @@ export class WorkflowEvidenceService {
         { news: false },
       );
     return "The app watches this run for up to 3 hours, not counting time it waits in its CI's queue behind another run of the project and never past 24 hours, and wakes you once on its first failed job and once when it ends. A failure you already read sends no early wake. End your turn and wait; never sleep or loop on reads.";
+  }
+
+  /**
+   * A run on a branch the task owns, pushed or created here or on the
+   * computer it runs on (`createdThere`), a pipeline on its own change
+   * request's ref, or one it started or ran again.
+   */
+  private ownRun(task: TaskRecord, run: WorkflowRun, createdThere: readonly string[]): boolean {
+    if (task.delivery?.startedRuns?.includes(run.id)) return true;
+    if (!run.branch) return false;
+    if (run.request !== undefined)
+      return ownedChangeNumbers(this.options.tasks, task.id).includes(run.request);
+    const own = new Set([
+      ...ownedBranches(this.options.tasks, task.id),
+      ...(task.delivery?.formerBranches ?? []).map((former) => former.branch),
+      ...(this.options.createdBranches?.(task.id) ?? []),
+      ...createdThere,
+    ]);
+    return own.has(run.branch);
+  }
+
+  /** Why a read of another task's or the project's run saved no watch, and how to ask for one. */
+  private notWatched(task: TaskRecord, run: WorkflowRun): string {
+    const owner = run.branch
+      ? this.options.tasks
+          .listLive()
+          .find(
+            (other) =>
+              other.id !== task.id && other.repoId === task.repoId && other.branch === run.branch,
+          )
+      : undefined;
+    // i18n-exempt: served to the crew in English
+    const where = run.branch
+      ? `branch ${run.branch}, ${owner ? `${owner.key}'s branch` : "no branch of this task"}`
+      : "no branch of this task";
+    // i18n-exempt: served to the crew in English
+    return `Not watched: this run is on ${where}, and this task did not start it, so the app does not watch it and no wake will come for it. If your work does wait for it to end, such as a batch, release or default-branch run, read it again with watch true and the app watches it for you.`;
   }
 
   async download(taskId: string, input: DownloadArtifactInput): Promise<string> {
@@ -602,12 +673,14 @@ export class WorkflowEvidenceService {
   ): Promise<string> {
     try {
       if (deviceId) return await this.elsewhere(taskId, deviceId, artifact);
-      return await writeArtifact(
-        cwd as string,
-        artifact.runId,
-        artifact.artifactId,
-        artifact.bytes,
-        artifact.part,
+      return await changingCopy(taskId, () =>
+        writeArtifact(
+          cwd as string,
+          artifact.runId,
+          artifact.artifactId,
+          artifact.bytes,
+          artifact.part,
+        ),
       );
     } catch (caught) {
       if (caught instanceof ArtifactFolderError) throw new ForgeError("refused", caught.message);

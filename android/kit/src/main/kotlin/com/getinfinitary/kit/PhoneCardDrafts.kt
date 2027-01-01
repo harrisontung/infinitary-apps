@@ -32,6 +32,11 @@ data class PhoneCardDraft(
      * from a computer that keeps no ended card's draft.
      */
     val unsentPicks: Int? = null,
+    /**
+     * On an open card, the questions that still hold a pick brought over from an ended card that asked the same
+     * (docs/card-authoring.md, "A question asked again").
+     */
+    val broughtOver: List<String> = emptyList(),
 ) {
     companion object {
         /** A draft as the computer sent it; null for anything else in its place. */
@@ -46,7 +51,7 @@ data class PhoneCardDraft(
             val lifecycle = value["lifecycle"]
             if (lifecycle != null && lifecycle !is JsonNull && lifecycle.text == null) return null
             return PhoneCardDraft(cardId, lifecycle.text, revision.toInt(), answers, words, notes, value["reviewModel"] ?: JsonNull,
-                value["unsentPicks"].numeric?.toInt())
+                value["unsentPicks"].numeric?.toInt(), value["broughtOver"].list.mapNotNull { it.text })
         }
     }
 }
@@ -85,6 +90,8 @@ class PhoneDraftDeps(
     val apply: (String, PhoneDraftParts) -> Unit,
     /** The picks not sent of the draft the phone just took; null for an open card's. */
     val unsentPicks: (String, Int?) -> Unit,
+    /** The questions of the draft the phone just took that hold a pick brought over from an ended card. */
+    val broughtOver: (String, List<String>) -> Unit,
     /** Sends one change (`inf:cards:draft`) and returns the computer's answer; throws when it did not go or was lost. */
     val send: suspend (String, JsonElement) -> JsonElement,
     val canSend: () -> Boolean,
@@ -311,7 +318,11 @@ class PhoneDraftSync(private val deps: PhoneDraftDeps) {
             if (was == null && local[part] == value) continue
             take[part] = value
         }
-        if (!stale) { heard[cardId] = draft; deps.unsentPicks(cardId, draft.unsentPicks) }
+        if (!stale) {
+            heard[cardId] = draft
+            deps.unsentPicks(cardId, draft.unsentPicks)
+            deps.broughtOver(cardId, draft.broughtOver)
+        }
         if (take.isEmpty()) return
         deps.apply(cardId, draftParts(take))
         notePlaced(cardId, take, local)
@@ -445,6 +456,12 @@ class PhoneCardDrafts(
      * from a computer that keeps no ended card's draft.
      */
     val unsentPicks: StateFlow<Map<String, Int>> = _unsentPicks.asStateFlow()
+    private val _broughtOver = MutableStateFlow<Map<String, List<String>>>(emptyMap())
+    /**
+     * The questions of each open card that still hold a pick brought over from an ended card that asked the same
+     * (docs/card-authoring.md, "A question asked again"); no entry where none does.
+     */
+    val broughtOver: StateFlow<Map<String, List<String>>> = _broughtOver.asStateFlow()
     private val bodies = mutableMapOf<String, MutableMap<Any, (JsonElement) -> Boolean>>()
     private val typing = mutableSetOf<String>()
     private val waitingWords = mutableMapOf<String, Pair<String, String?>>()
@@ -456,7 +473,8 @@ class PhoneCardDrafts(
         opening = { if (it in openings) PhoneDraftOpening.Known(openings[it]) else PhoneDraftOpening.Unknown },
         ended = { it in ended },
         apply = ::apply,
-        unsentPicks = { cardId, picks -> _unsentPicks.value = _unsentPicks.value.with(cardId, picks) }, send = send, canSend = canSend, later = later, scope = scope,
+        unsentPicks = { cardId, picks -> _unsentPicks.value = _unsentPicks.value.with(cardId, picks) },
+        broughtOver = { cardId, names -> _broughtOver.value = _broughtOver.value.with(cardId, names.ifEmpty { null }) }, send = send, canSend = canSend, later = later, scope = scope,
     ))
 
     /** Whether the computer keeps drafts, as a welcome's reading said. */
@@ -521,6 +539,23 @@ class PhoneCardDrafts(
         sync.changed(cardId, before, local(cardId))
     }
 
+    /**
+     * The person cleared the picks brought over to the card, as if none had been. A body on screen takes each question
+     * back to how the card wrote it and reads that back, so one they may skip shows and sends its Default again.
+     */
+    fun clearBroughtOver(cardId: String) {
+        val names = _broughtOver.value[cardId] ?: return
+        val cleared = names.map { name ->
+            JsonObject(mapOf("name" to JsonPrimitive(name), "values" to JsonArray(emptyList()), "changed" to JsonPrimitive(false)))
+        }
+        val skips = JsonArray(cleared.map { JsonObject(it + mapOf("skipped" to JsonPrimitive(true), "cleared" to JsonPrimitive(true))) })
+        val before = local(cardId)
+        _broughtOver.value -= cardId
+        for (fill in bodies[cardId]?.values.orEmpty().toList()) fill(skips)
+        _answers.value += cardId to JsonArray(PhoneDraftSync.withDraftAnswers(_answers.value[cardId]?.list.orEmpty(), cleared))
+        sync.changed(cardId, before, local(cardId))
+    }
+
     /** What the welcome said of model picks, said before [welcome] reads the drafts. */
     internal fun readsReviewModels(takes: Boolean) { _takesReviewModels.value = takes }
 
@@ -567,6 +602,7 @@ class PhoneCardDrafts(
         sync.forget(cardId)
         openings.remove(cardId)
         _answers.value -= cardId; _words.value -= cardId; _notes.value -= cardId; _reviewModels.value -= cardId; _unsentPicks.value -= cardId
+        _broughtOver.value -= cardId
         pageSet.remove(cardId); waitingWords.remove(cardId); typing -= cardId
     }
 

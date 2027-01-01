@@ -9,4 +9,4 @@ so a file that starts many gits slows there far more than the files beside it.
 
 | File | Depends on | Budget |
 | --- | --- | --- |
-| `src/core/orchestrator/shortStory.local.git.test.ts` | real git: a local-only task's working copy and the 54 to 176 gits each case starts there, at the run's own priority | 10 s (Linux fastest 1.5 s for its slowest case) |
+| `src/core/orchestrator/changeStory.local.git.test.ts` | real git: a local-only task's working copy and the 54 to 176 gits each case starts there, at the run's own priority | 10 s (Linux fastest 1.5 s for its slowest case) |

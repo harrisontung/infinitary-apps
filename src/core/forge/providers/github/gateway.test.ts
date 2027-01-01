@@ -1048,7 +1048,7 @@ describe("the GitHub gateway through crewmate tools and the app's sign-in", () =
     const unwatched = (await race.write.run(dispatch)).text;
     expect(raced).not.toHaveBeenCalled();
     expect(unwatched).toContain(
-      "The write was accepted, but it supplied no run number to watch. Find the run with infinitary-forge-axi read, then call infinitary-forge-axi workflow with runId alone. Do not repeat the write.",
+      "The write was accepted, but it supplied no run number to watch. Find the run with infinitary-forge-axi read, then call infinitary-forge-axi workflow with runId alone and watch true. Do not repeat the write.",
     );
   });
 

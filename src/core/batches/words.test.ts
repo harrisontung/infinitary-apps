@@ -44,4 +44,21 @@ describe("the Activity line of a batch whose checks did not pass", () => {
       );
     }
   });
+
+  // INF-23273: the first batch under a project's new batch branch name holds for what did not run
+  // there. A job that is skipped skips every job that needs it, so one rule can keep many back.
+  it("names the one check that did not run on a newly named branch, and only counts several", () => {
+    const unrun = (...names: string[]) =>
+      held({
+        checks: names.map((name) => `${name} (skipped)`),
+        notRun: names,
+        notStarted: { checks: names, branch: "acme/batch-3f9c21d7", before: "infinitary-batch/" },
+      });
+    expect(unrun("Browser tests (Linux)")).toBe(
+      "meter: #3211 is held because Browser tests (Linux) did not run on its newly named branch.",
+    );
+    expect(unrun("Build (Linux)", "Browser tests (Linux)", "Unit tests (Linux)")).toBe(
+      "meter: #3211 is held because 3 checks did not run on its newly named branch.",
+    );
+  });
 });

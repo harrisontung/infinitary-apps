@@ -93,7 +93,7 @@ test("the captain starts a task that waits for room from its menu with the keybo
 
     const asking = boardConfirm(page, second.key);
     await expect(asking.card).toHaveAttribute("data-board-confirm", "start-anyway");
-    await expect(asking.card.locator("p")).toHaveText(ask);
+    await expect(asking.text).toHaveText(ask);
     expect(ask).toContain("is low on memory.");
     await focusedOn(page, asking.cancel);
     // Esc lets go of the ask: the task still waits, and nothing starts before a confirm.

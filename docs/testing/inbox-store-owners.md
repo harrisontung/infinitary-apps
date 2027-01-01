@@ -9,4 +9,4 @@ A row in `scripts/unit-reach-links.ts` keeps the tests that read a lane's rows b
 
 Rule 14 of `docs/testing.md`, "Journeys on the pull request", stops one import short of `laneHolds.ts` and `placeholders.ts`.
 A row of `FALLBACKS` in `scripts/affected-journeys.ts` requests every journey the store requests.
-`tests/unit-reach.test.ts` and `tests/affected-journeys.test.ts` hold both.
+`tests/unit-reach-owners.test.ts` and `tests/affected-journeys.test.ts` hold both.

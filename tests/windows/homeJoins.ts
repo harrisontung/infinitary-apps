@@ -271,6 +271,7 @@ export async function checkHomeJoins(on: HomeJoinsOn): Promise<void> {
           cannot: "windows-hello",
         });
 
+      const seen = Date.now();
       home.remove(device?.id ?? "");
       await expect.poll(() => runTask(label), { timeout: 120_000 }).toBe(null);
       await expect.poll(() => new JoinedHome(workDir).read(), { timeout: 60_000 }).toBeNull();
@@ -280,7 +281,7 @@ export async function checkHomeJoins(on: HomeJoinsOn): Promise<void> {
       await expect
         .poll(() => new JoinedHome(join(dataDir, "joined")).read(), { timeout: 60_000 })
         .toBeNull();
-      await startedAgainBesideCommand(launched);
+      await startedAgainBesideCommand(launched, seen);
       if (evidence) screenshot(join(evidence, "window-left-started-again.png"));
     } finally {
       await launched.close();
@@ -384,6 +385,7 @@ export async function checkHomeJoins(on: HomeJoinsOn): Promise<void> {
       await expect.poll(() => home.reached, { timeout: 120_000 }).toContain(device?.id);
       if (evidence) screenshot(join(evidence, "address-joined.png"));
 
+      const seen = Date.now();
       home.remove(device?.id ?? "");
       await expect.poll(() => runTask(label), { timeout: 120_000 }).toBe(null);
       await expect.poll(() => new JoinedHome(workDir).read(), { timeout: 60_000 }).toBeNull();
@@ -391,7 +393,7 @@ export async function checkHomeJoins(on: HomeJoinsOn): Promise<void> {
       await expect
         .poll(() => new JoinedHome(join(dataDir, "joined")).read(), { timeout: 60_000 })
         .toBeNull();
-      await startedAgainBesideCommand(launched);
+      await startedAgainBesideCommand(launched, seen);
       if (evidence) screenshot(join(evidence, "address-left-started-again.png"));
     } finally {
       keep("address-join-sshd.log", sshd.log());
@@ -491,8 +493,10 @@ async function joinReady(page: Page): Promise<void> {
  * the window's own program ends, and the new launch starts the command again through Task
  * Scheduler and opens its window beside it.
  */
-async function startedAgainBesideCommand(left: InstalledApp): Promise<void> {
-  await expect.poll(() => stillRunning([left.process.pid ?? -1]), { timeout: 60_000 }).toEqual([]);
+async function startedAgainBesideCommand(left: InstalledApp, seen: number): Promise<void> {
+  await expect
+    .poll(() => stillRunning([left.process.pid ?? -1], seen), { timeout: 60_000 })
+    .toEqual([]);
   await expect
     .poll(() => runTask(runLabelOf("release"))?.state, { timeout: 120_000 })
     .toBe("Running");

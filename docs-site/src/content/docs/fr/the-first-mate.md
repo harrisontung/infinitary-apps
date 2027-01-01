@@ -114,12 +114,12 @@ On y trouve chaque fournisseur par lequel Infinitary peut tenir un appel, que vo
 
 - **Grok** : Grok Voice, avec un abonnement Grok. Une clé API Grok ne l’inclut pas.
 - **Google** : les modèles en direct de Gemini, avec une clé Gemini que vous y ajoutez. Elle reste distincte de la clé Gemini des Décisions.
-- **OpenAI** : GPT-Live et GPT-Realtime, avec une [API personnalisée](/fr/subscriptions-and-quota/#custom-api) qui utilise votre clé OpenAI à `https://api.openai.com/v1`. Un abonnement Codex ne les inclut pas.
+- **OpenAI** : GPT-Live et GPT-Realtime, avec une clé API OpenAI que vous y ajoutez, ou une [API personnalisée](/fr/subscriptions-and-quota/#custom-api) qui utilise votre clé OpenAI à `https://api.openai.com/v1`. Un abonnement Codex ne les inclut pas.
 - **Amazon Bedrock** : Nova 2.5 Sonic et Nova 2 Sonic, avec une connexion Amazon Bedrock qui utilise un profil AWS dans une région où Nova Sonic est proposé.
 - **OpenRouter** : Grok Voice via OpenRouter, avec une connexion OpenRouter.
 
 Chaque voix que vous pouvez choisir indique ce qu’elle sait faire pendant un appel et qui le paie.
-Un fournisseur que vous ne pouvez pas encore utiliser indique ce qu’il lui faut, pourquoi une connexion que vous avez déjà ne compte pas, et propose un bouton qui lance l’étape : une connexion dans Intelligence, la clé Gemini, ou le formulaire d’API personnalisée prérempli pour OpenAI.
+Un fournisseur que vous ne pouvez pas encore utiliser indique ce qu’il lui faut, pourquoi une connexion que vous avez déjà ne compte pas, et propose un bouton qui lance l’étape : une connexion dans Intelligence, ou la clé dont Google ou OpenAI a besoin.
 Ses voix apparaissent dès que cette étape est faite.
 Votre premier choix chez chaque fournisseur montre ce qui lui est envoyé et qui facture l’appel.
 Chaque choix passe ensuite un court appel de test, et le modèle n’est gardé que si cet appel fonctionne ; s’il n’est pas gardé, la ligne en dessous dit pourquoi.
@@ -152,6 +152,8 @@ Pour raccrocher, appuyez sur **Raccrocher** ou de nouveau sur ⌥⌘C ; Échap
 Si un appel est coupé ou ne peut pas démarrer, une ligne sous la zone de message dit pourquoi, avec un bouton pour la suite.
 Appuyez sur **Ignorer** pour retirer la ligne.
 Avec **Afficher les cartes par-dessus les autres apps** activé dans Réglages → Clavier, vous pouvez aussi appeler depuis le champ de message sous les cartes, même par-dessus un jeu en plein écran. Cet appel se termine quand les cartes disparaissent. Un appel lancé depuis la fenêtre d’Infinitary continue, et une petite pastille en haut de l’écran l’affiche tant qu’une autre app est au premier plan. Pendant un appel, ⌃⇧M (Ctrl+Maj+M sous Windows) coupe et rétablit le micro depuis n’importe quelle app.
+Pendant un appel, chaque autre ordinateur, téléphone et navigateur qui utilise ce second dit sur quel appareil il a lieu, par exemple « Un appel est en cours sur Studio », et **Raccrocher** y met fin de là et ferme le micro de cet appareil.
+Vous pouvez aussi demander à votre second de mettre fin à l’appel.
 Les apps iPhone, iPad et Android appellent votre second de la même façon, en passant par votre ordinateur ([iPhone et iPad](/fr/iphone-and-ipad/#talk-to-your-first-mate)).
 Ce qu’un appel envoie, et à qui, se trouve dans [Ce qui quitte votre ordinateur](/fr/what-leaves-your-computer/#calls-with-your-first-mate).
 

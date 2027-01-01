@@ -1,4 +1,5 @@
 import type { FetchFailure, StatusFailure } from "@shared/folderRefresh";
+import { refusalLine } from "@shared/gitRefusals";
 import { keptText } from "../keptRecord";
 
 /** How long git's kept line may be: enough for a ref, a lock's path and git's reason. */
@@ -54,8 +55,9 @@ export function hostSaid(caught: unknown): string {
 }
 
 /**
- * Git's own first error line from a failure `runGitProcess` rejected with,
- * or the reason SSH gave just before git's closing line for it, cut to
+ * The app's refusal line (`refusalLine`) from a failure `runGitProcess`
+ * rejected with, or else git's own first error line, or the reason SSH gave
+ * just before git's closing line for it, cut to
  * `SAID_CHARS` once any sign-in is taken out. With `ownWords`, the failure's
  * own message stands in when git wrote nothing, as when git could not start.
  */
@@ -77,7 +79,10 @@ function gitSaid(caught: unknown, ownWords: boolean): string {
   const closing =
     first > 0 && /^fatal: Could not read from remote repository\./.test(stderr[first] ?? "");
   const line =
-    (closing ? stderr[first - 1] : stderr[first]) ?? stderr[0] ?? (ownWords ? own : undefined);
+    refusalLine(stderr) ??
+    (closing ? stderr[first - 1] : stderr[first]) ??
+    stderr[0] ??
+    (ownWords ? own : undefined);
   return line ? keptText(withoutSignIn(line), SAID_CHARS) : "";
 }
 
@@ -87,7 +92,7 @@ function gitSaid(caught: unknown, ownWords: boolean): string {
  * echoes as given may hold a slash or a quote, and everything before the
  * last `@` ahead of the host in git's `user@host:path` form.
  */
-function withoutSignIn(text: string): string {
+export function withoutSignIn(text: string): string {
   return text
     .replace(/(\b[a-z][a-z0-9+.-]*:\/\/)\S*@/gi, "$1")
     .replace(/(?<![^\s'"(])[^\s'"(]\S*@(?=[a-z0-9.-]+:)/gi, "");

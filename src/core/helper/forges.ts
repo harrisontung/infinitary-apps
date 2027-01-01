@@ -148,6 +148,7 @@ export function computerGitSource(options: {
   return {
     gitHosts: () => forgeGitHosts({ store, providers, servers }, { servers: false }),
     routedGitHosts: (hosts = []) => hosts.filter(signedIn),
+    loginsOn: (host) => store.loginsOn(host),
     gitSignIn: async (key) => (await options.held()).git.gitSignIn(key),
     keyServing: (project) => signInServingProject(project, held(project.host)),
     keyOn: (host) => firstAccountOn(host, held(host)),

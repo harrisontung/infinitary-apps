@@ -9,6 +9,7 @@ import type {
   HostBrowserCookies,
   HostBrowserOpen,
   HostBrowserPage,
+  HostBrowserProxy,
   HostChromeFallback,
   HostCookie,
   HostDownloadTarget,
@@ -25,6 +26,7 @@ import type { InstalledBrowserPolicy } from "./chromePolicy";
 import { ComputerCalls } from "./computerCalls";
 import { clearEmbeddedStorage } from "./embeddedStorage";
 import { browserNames } from "./findChrome";
+import { askGuard } from "./guardSignInCheck";
 import { CLIPBOARD_SITE, type ClipboardPage, ownClipboard } from "./ownClipboard";
 
 /**
@@ -35,8 +37,8 @@ import { CLIPBOARD_SITE, type ClipboardPage, ownClipboard } from "./ownClipboard
  * private pipe. Each browser is a separate empty context of that Chrome,
  * with its own minimized window and the browser's connection guard as its
  * proxy, and goes with everything it holds when it closes; Chrome stops
- * once no browser is open. The kept profile's Chrome is the exception: it
- * runs until the app quits or Remove all empties it.
+ * once no browser is open. The kept profile's Chrome is the exception: once a
+ * browser opened in it, it runs until the app quits or Remove all empties it.
  */
 
 /**
@@ -384,6 +386,8 @@ type Running = {
   extensionsReady?: Promise<void>;
   /** The proxy the kept profile's Chrome started with. */
   proxy?: string;
+  /** Whether a browser of it ever signed in to its guard; false once one was asked to and none has. */
+  signedIn?: boolean;
   /** The kept profile's permissions and downloads, set once for its default context. */
   keptReady?: Promise<void>;
   /** Kept browsers whose first page Chrome has not attached yet, oldest first. */
@@ -679,10 +683,12 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
    * Chrome, once it started for a browser behind the kept guard, runs until
    * the app quits or Remove all empties it, as the built-in engine's kept
    * partition does: a sign-in a site keeps only in a cookie for the browser's
-   * session lives in that Chrome's memory, and would go with it.
+   * session lives in that Chrome's memory, and would go with it. One that
+   * never signed in to its guard opened no browser, so it stops too.
    */
   const stopIfIdle = (state: Running): void => {
-    if (options.kept && !options.fresh && state.proxy !== NOWHERE_PROXY) return;
+    const keepsSignIns = options.kept && !options.fresh && state.proxy !== NOWHERE_PROXY;
+    if (keepsSignIns && state.signedIn !== false) return;
     if (state.contexts.size === 0 && opening === 0 && current === state) {
       current = undefined;
       running = undefined;
@@ -716,6 +722,9 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
           params.disposition !== "download"
         ) {
           askedToOpen(state, String(params.url ?? ""));
+        }
+        if (method === "Page.javascriptDialogOpening" && params.type === "beforeunload") {
+          state.dock.leaveQuestionRaised();
         }
         page.message(method, params, sessionId);
         // A frame or worker attached under a page sends its events under its own session.
@@ -1214,6 +1223,7 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
         });
         const page = await ready;
         await minimize(running, targetId);
+        await signInToGuard(running, input.proxy);
         return page;
       }
       const running = await ensure();
@@ -1269,6 +1279,7 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
       });
       const page = await ready;
       await minimize(running, targetId);
+      await signInToGuard(running, input.proxy, browserContextId);
       return page;
     })();
     // The whole open is bounded: Chrome's start and then its page each get
@@ -1440,13 +1451,17 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
   };
 
   /** A blank page of the engine's own, held before anything runs in it. */
-  const ownPage = async (state: Running): Promise<{ targetId: string; sessionId: string }> => {
+  const ownPage = async (
+    state: Running,
+    browserContextId?: string,
+  ): Promise<{ targetId: string; sessionId: string }> => {
     const address = `${OWN_PAGE}${randomUUID()}`;
     const lent = new Promise<string>((resolve) => state.ownPages.set(address, resolve));
     let targetId: string | undefined;
     try {
       ({ targetId } = await state.pipe.send<{ targetId: string }>("Target.createTarget", {
         url: address,
+        ...(browserContextId ? { browserContextId } : {}),
         newWindow: true,
         background: true,
         ...hidden,
@@ -1461,6 +1476,29 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
     }
     await state.pipe.send("Target.closeTarget", { targetId }).catch(() => undefined);
     throw new Error("Chrome lent the engine no page of its own");
+  };
+
+  /** The browser signs in to its guard before the core has it, or it is declined. */
+  const signInToGuard = async (
+    state: Running,
+    proxy: HostBrowserProxy,
+    browserContextId?: string,
+  ): Promise<void> => {
+    const check = proxy.checkSignIn?.();
+    if (!check) return;
+    state.signedIn ??= false;
+    const answer = await askGuard({
+      pipe: state.pipe,
+      page: () => ownPage(state, browserContextId),
+      proxy,
+      check,
+      waitMs: START_MS,
+    });
+    if (answer !== "signed-in") {
+      // i18n-exempt: a log detail; the person reads the catalog words for its reason
+      throw new ChromeUnavailable(answer, `${name} did not sign in to its connection guard`);
+    }
+    state.signedIn = true;
   };
 
   /** The page Chrome's own clipboard is read and written through, at an address the engine answers itself. */

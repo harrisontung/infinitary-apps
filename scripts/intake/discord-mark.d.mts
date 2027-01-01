@@ -20,5 +20,5 @@ export function trustedCommentMark(comment: MarkedItem, login: string): DiscordM
 export const FILING_ACCOUNT: string;
 /** The person on Discord an issue is from, or null for anyone else's issue and for every pull request. */
 export function discordAuthor(item: MarkedItem & { pull_request?: unknown }): string | null;
-/** The person on Discord whose words a comment carries over; null with no `author`, the issue's `discordAuthor`. */
-export function relayedFor(comment: MarkedItem, author: string | null): string | null;
+/** The person on Discord whose words a comment carries over, on any issue or pull request. */
+export function relayedFor(comment: MarkedItem): string | null;

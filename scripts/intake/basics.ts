@@ -191,11 +191,27 @@ function parsed(text: string | undefined): unknown {
   }
 }
 
+const CATALOG_FILE = /^src\/shared\/i18n\/messages\/([^/]+)\/([^/]+)\.json$/;
+
+/** The languages these files hold a catalog of. */
+const languagesOf = (paths: Iterable<string>) => [...new Set([...paths].flatMap((path) => CATALOG_FILE.exec(path)?.[1] ?? []))];
+
+/** Whether a file is one of these languages' alone: its catalog, its pages or its words. A page's fingerprints hold every language's. */
+function inLanguages(tags: readonly string[]): (path: string) => boolean {
+  const starts = tags.flatMap((tag) => [`${CATALOGS}${tag}/`, `${DOCS_SITE_DIR}/${segmentOf(tag)}/`, `${SITE_WORDS}${tag}.json`]);
+  return (path) => starts.some((start) => path.startsWith(start));
+}
+
+function withoutLanguages(files: Files, tags: readonly string[]): Files {
+  const theirs = inLanguages(tags);
+  return new Map([...files].filter(([path]) => !theirs(path)));
+}
+
 /** The catalogs' area files among `files`, by language, as main's compiler reads them. */
 function catalogFiles(files: Files): CatalogFiles {
   const found: CatalogFiles = byAnyName();
   for (const [path, text] of files) {
-    const [, tag, area] = /^src\/shared\/i18n\/messages\/([^/]+)\/([^/]+)\.json$/.exec(path) ?? [];
+    const [, tag, area] = CATALOG_FILE.exec(path) ?? [];
     if (!tag || !area) continue;
     found[tag] ??= byAnyName();
     found[tag][area] = text;
@@ -203,13 +219,17 @@ function catalogFiles(files: Files): CatalogFiles {
   return found;
 }
 
-/** The compiler's problems over the messages in `ids` alone, since it reads a whole catalog in seconds. */
+/**
+ * The compiler's problems over the messages in `ids` alone, since it reads a whole catalog in seconds.
+ * One with any file but a catalog is about main's own copy of it, such as the table a new language adds
+ * its row to in the same pull request, so it says nothing of the change.
+ */
 function compiledProblems(catalogs: Record<string, Record<string, unknown>>, ids: ReadonlySet<string>): string[] {
   const sources = Object.entries(catalogs).map(([tag, messages]) => [
     tag,
     JSON.stringify(Object.fromEntries(Object.entries(messages).filter(([id]) => ids.has(id)))),
   ]);
-  return compileCatalogs(Object.fromEntries(sources)).problems;
+  return compileCatalogs(Object.fromEntries(sources)).problems.filter((problem) => problem.startsWith(CATALOGS));
 }
 
 /** What `now` says that `before` did not, so a fault main already has is nobody's to fix here. */
@@ -380,17 +400,34 @@ async function releaseNote(objects: Objects, main: Main, head: string, own: read
   return problems.length > 0 ? { problems } : null;
 }
 
-/** A catalog file both sides changed, merged by message: main's, with each message the pull request changed as it has it. */
-function mergedCatalog(base: string | undefined, ours: string | undefined, theirs: string | undefined): string | undefined {
+type Json = Record<string, unknown>;
+
+/** Main's object with each key a change set or removed as the change has it, compared `levels` deep. */
+function mergedObject(was: Json, main: Json, own: Json, levels: number): Json {
+  const out = new Map(Object.entries(main));
+  for (const key of new Set([...Object.keys(was), ...Object.keys(own)])) {
+    if (JSON.stringify(was[key]) === JSON.stringify(own[key])) continue;
+    const [before, now, theirs] = [was[key], out.get(key), own[key]];
+    if (!Object.hasOwn(own, key)) out.delete(key);
+    else if (levels > 1 && isObject(now) && isObject(theirs)) out.set(key, mergedObject(isObject(before) ? before : {}, now, theirs, levels - 1));
+    else out.set(key, theirs);
+  }
+  return Object.fromEntries(out);
+}
+
+/** A file of JSON both sides changed, merged by its keys: a catalog by message, a page's fingerprints by language and part. */
+function mergedJson(base: string | undefined, ours: string | undefined, theirs: string | undefined, levels = 1): string | undefined {
   const [was, main, own] = [parsed(base) ?? {}, parsed(ours) ?? {}, parsed(theirs)];
   if (!isObject(was) || !isObject(main) || !isObject(own)) return theirs;
-  const out = new Map(Object.entries(main));
-  for (const id of new Set([...Object.keys(was), ...Object.keys(own)])) {
-    if (JSON.stringify(was[id]) === JSON.stringify(own[id])) continue;
-    if (Object.hasOwn(own, id)) out.set(id, own[id]);
-    else out.delete(id);
-  }
-  return JSON.stringify(Object.fromEntries(out));
+  return JSON.stringify(mergedObject(was, main, own, levels));
+}
+
+/** What a version that adds a language holds of it and of English, as its author wrote both. */
+async function authoredFiles(objects: Objects, head: string, others: readonly string[]): Promise<Map<string, string>> {
+  const theirs = inLanguages(others);
+  const files = (await objects.files(head, [CATALOGS, "docs-site"])).filter(({ path }) => readsText(path) && !theirs(path));
+  await objects.fetch(files.map((file) => file.oid));
+  return objects.texts(files);
 }
 
 /** What one version lacks; an empty answer means nothing. */
@@ -407,7 +444,10 @@ export async function missingFrom(objects: Objects, main: Main, pull: SavedPull)
   const clean = changed.filter((file) => !conflicted.has(file.path));
   const clashing = own.filter((file) => conflicted.has(file.path) && file.path.startsWith(CATALOGS) && readsText(file.path));
   const touched = [...clean, ...clashing].map((file) => file.path);
-  const tags = Object.keys(catalogFiles(main.files));
+  const known = languagesOf(main.files.keys());
+  const others = known.filter((tag) => tag !== SOURCE_LANGUAGE);
+  const fresh = languagesOf(own.filter((file) => file.status !== "D" && file.mode.startsWith("100")).map((file) => file.path)).filter((tag) => !known.includes(tag));
+  const tags = [...known, ...fresh];
   const segments = tags.filter((tag) => tag !== SOURCE_LANGUAGE).map(segmentOf);
   // The files a person wrote come first, since a generator makes the others again.
   if (merge.code === 1)
@@ -427,7 +467,7 @@ export async function missingFrom(objects: Objects, main: Main, pull: SavedPull)
     const before = await objects.texts(await objects.files(base, clashing.map((file) => file.path)), Infinity);
     const theirs = await objects.texts(clashing);
     for (const { path } of clashing) {
-      const text = mergedCatalog(before.get(path), main.files.get(path), theirs.get(path));
+      const text = mergedJson(before.get(path), main.files.get(path), theirs.get(path));
       if (text === undefined) merged.delete(path);
       else merged.set(path, text);
     }
@@ -440,9 +480,28 @@ export async function missingFrom(objects: Objects, main: Main, pull: SavedPull)
   const edited = new Set(own.filter((file) => file.status !== "D").map((file) => file.path));
   const note = await releaseNote(objects, main, head, own, merged, edited);
   if (note) missing.releaseNote = note;
-  const languages = catalogProblems(main.files, merged, touched, conflicted);
-  if (touched.some((path) => inSite(path) || path.startsWith(CATALOGS)))
-    languages.push(...added(siteProblems(merged), main.siteProblems));
+  const problemsOf = (before: Files, now: Files) => [
+    ...catalogProblems(before, now, touched, conflicted),
+    ...(touched.some((path) => inSite(path) || path.startsWith(CATALOGS)) ? added(siteProblems(now), main.siteProblems) : []),
+  ];
+  const languages: string[] = [];
+  if (fresh.length > 0) {
+    const authored = await authoredFiles(objects, head, others);
+    // Git pairs lines, so a new language's block in a page's fingerprints can take the lines main changed
+    // in the language beside it, which would then read as behind.
+    const held = (await objects.files(base, [`${FINGERPRINTS}/`])).filter(({ path }) => clean.some((file) => file.path === path) && merged.has(path));
+    await objects.fetch(held.map((file) => file.oid));
+    for (const [path, before] of await objects.texts(held, Infinity)) {
+      const text = mergedJson(before, main.files.get(path), authored.get(path), 2);
+      if (text !== undefined) merged.set(path, text);
+    }
+    // The maintainers write a new language for what main changed since its author's version ("Carrying it to
+    // the merge"), so its author is asked only for what that version has wrong already.
+    const english = withoutLanguages(main.files, others);
+    const theirs = new Set(problemsOf(english, authored));
+    languages.push(...problemsOf(english, withoutLanguages(merged, others)).filter((problem) => theirs.has(problem)));
+  }
+  languages.push(...problemsOf(main.files, withoutLanguages(merged, fresh)));
   if (languages.length > 0) missing.languages = { problems: languages };
 
   const uncredited = new Set(pull.unlinked);
@@ -456,7 +515,7 @@ export async function missingFrom(objects: Objects, main: Main, pull: SavedPull)
 }
 
 /** Runs `work` over every item, a few at a time. */
-async function eachOf<T>(items: readonly T[], work: (item: T) => Promise<void>): Promise<void> {
+export async function eachOf<T>(items: readonly T[], work: (item: T) => Promise<void>): Promise<void> {
   const queue = [...items];
   await Promise.all(
     Array.from({ length: AT_ONCE }, async () => {

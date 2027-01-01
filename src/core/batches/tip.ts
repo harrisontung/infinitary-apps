@@ -6,7 +6,7 @@ import {
 } from "@shared/batches";
 import { z } from "zod";
 import { git } from "../workspace/git";
-import { type Combined, contains, readable } from "./combine";
+import { type Combined, contains, markLanded, readable } from "./combine";
 import { sameCommitWords } from "./commitWords";
 import {
   carriedTrees,
@@ -101,17 +101,25 @@ function refreshed({ member }: TipMember, entry: BatchChange): BatchMember {
 export async function standingTip(
   repoDir: string,
   tip: WaitingTip,
+  /** The default branch's version its changes were tried with (`markLanded`). */
+  main: string,
   /** The approved waiting changes, each with its key now. */
   waiting: ReadonlyMap<string, { change: BatchChange; key: string }>,
   /** Whether a stacked change on the tip still goes behind the ones before it. */
   stackStands: (members: readonly BatchMember[]) => boolean,
   at: number,
 ): Promise<WaitingTip> {
-  const stands = ({ key, member }: TipMember, before: readonly TipMember[]) => {
+  const stands = async ({ key, member }: TipMember, before: readonly TipMember[]) => {
     const now = waiting.get(member.taskId);
     if (now?.key !== key) return false;
     const mark = now.change.onBatch;
-    if (mark && member.onBatch && mark.head !== member.onBatch.head) return false;
+    if (
+      mark &&
+      member.onBatch &&
+      mark.head !== member.onBatch.head &&
+      !(await markLanded(repoDir, main, mark))
+    )
+      return false;
     return (
       member.appliedParent === undefined || stackStands([...before.map((on) => on.member), member])
     );
@@ -129,7 +137,7 @@ export async function standingTip(
     return carried.length === behind.length;
   };
   for (const on of tip.members) {
-    if (stands(on, [...members, ...behind])) {
+    if (await stands(on, [...members, ...behind])) {
       if (left === undefined) members.push(on);
       else behind.push(on);
       continue;

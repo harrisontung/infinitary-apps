@@ -44,6 +44,9 @@ import {
 import { listSurfaces } from "./personalizeTool";
 import { actionLines } from "./settingsLines";
 
+/** Where the captain's words a direction change cites were heard, and when they gave them; neither when it cites none. */
+export type HeardDirection = { ok: true; heard?: KnowledgeDirectionHeard; heardAt?: number };
+
 export type AppToolsDelegate = {
   dispatch: CoreDispatch;
   /** Files the hands line's card for the captain; answers what the Firstmate is told. */
@@ -62,7 +65,7 @@ export type AppToolsDelegate = {
    */
   heard?: (
     change: DirectionCitation & { op: string; id?: string; text?: string; scope?: string },
-  ) => { ok: true; heard?: KnowledgeDirectionHeard } | { ok: false; text: string };
+  ) => HeardDirection | { ok: false; text: string };
   /**
    * For a direction change that cites no words of the captain's, read before
    * it saves: the words its answer opens with once saved, when the turn
@@ -77,6 +80,8 @@ export type AppToolsDelegate = {
   installedKeys?: () => KeymapSnapshot | null;
   /** The runbooks, which `runbooks.crew` and a runbook's `firstmate.guide` read; absent reads that none are connected. */
   runbooks?: ReadHost["runbooks"];
+  /** Measures a computer's low disk by open task, which `computers.largest-tasks` reads. */
+  lowDiskTasks?: ReadHost["lowDiskTasks"];
 };
 
 /** A direction change's value, as the delegate's checks read it. */
@@ -95,7 +100,7 @@ function heardChange(
 function heardOf(
   delegate: AppToolsDelegate,
   value: unknown,
-): { ok: true; heard?: KnowledgeDirectionHeard } | { ok: false; text: string } {
+): HeardDirection | { ok: false; text: string } {
   const change = heardChange(value);
   if (typeof change === "object" && change !== null && Object.hasOwn(change, "heard"))
     return { ok: false, text: DIRECTION_HEARD_FIELD_REFUSAL };
@@ -481,7 +486,7 @@ export function createAppTools(delegate: AppToolsDelegate) {
       parameters: changeParameters,
       // A guessed action must fail preflight, before any earlier command on its line runs.
       validationFields: { action: stringEnum(ACTION_NAMES) },
-      run: async (params) => {
+      run: async (params, signal) => {
         try {
           const action = params.action as ActionName;
           if (!ACTION_NAMES.includes(action)) return { text: "No such app action." };
@@ -513,9 +518,11 @@ export function createAppTools(delegate: AppToolsDelegate) {
             action,
             evidence: params.evidence as string,
             projectWords: params.on_words === true,
+            ...(signal ? { signal } : {}),
             ...(action === "panel" && typeof named === "string" ? { target: named } : {}),
             ...(window ? { window } : {}),
             ...(cited.heard ? { heard: cited.heard } : {}),
+            ...(cited.heardAt === undefined ? {} : { heardAt: cited.heardAt }),
           };
           // A window's own request, and the reads around it, go to that window.
           const asked: CoreDispatch = ((channel: CoreInvokeChannel, args: unknown) =>

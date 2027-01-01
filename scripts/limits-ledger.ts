@@ -18,6 +18,19 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
       "the registry refuses a larger picture, so a record naming one is not its own; the panel shows its name in place of a picture",
     ),
   },
+  // The start of every batch's branch (docs/forge.md, "A project's batch branch name").
+  "src/shared/batchBranchName.ts": {
+    BATCH_BRANCH_NAME_MAX: outside(
+      "the field takes no more, since GitHub refuses a longer ref; the person or the first mate gives a shorter name",
+    ),
+  },
+  // The captain's approved plan for new versions asks for one or two sentences for people.
+  "src/shared/versionNotes.ts": {
+    VERSION_NOTE_MAX: {
+      rests: "consent",
+      way: "a longer note is refused and the crewmate says it in one or two sentences; one an author wrote by hand is cut, and their repository holds the whole",
+    },
+  },
   // A shared panel's pictures, drawn from made-up answers (docs/listing-share.md, "A panel's pictures").
   "src/shared/panelPreview.ts": {
     PANEL_PREVIEW_MAX_CSS_HEIGHT: physical(
@@ -307,7 +320,26 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
   "src/main/frames/frameMounts.ts": {
     FRAME_MOUNT_CAP: physical("refused in words naming the cap: unmount one first"),
     CARD_MOUNT_CAP: physical("refused in words naming the cap: unmount one first"),
-    PANEL_MOUNT_CAP: physical("refused in words naming the cap: unmount one first"),
+    PANEL_MOUNT_CAP: record(
+      "sized from the computer's memory as its task browsers are, from 32 up to 256 panel mounts; a mount past the limit is refused in words naming the cap, and the next mounts once a panel is closed",
+    ),
+  },
+  "src/main/frames/panelMountLimit.ts": {
+    PANEL_MOUNT_MEMORY_BUDGET: record(
+      "each panel mount is a renderer process of its own carrying the panel library, budgeted 256 MiB; a mount past the limit is refused in words naming the cap, and the next mounts once a panel is closed",
+    ),
+    PANEL_MOUNTS_FLOOR: record(
+      "the least memory-sized limit on any computer, so both rails hold a full arrangement and every panel can draw",
+    ),
+    PANEL_MOUNTS_CEILING: record(
+      "the most memory-sized limit on any computer; a mount past it is refused in words naming the cap, and the next mounts once a panel is closed",
+    ),
+  },
+  // A window's record of its own slow waits (docs/freeze-recorder.md, "A window's own waits").
+  "src/main/windowWaits.ts": {
+    WAIT_LINES_MAX: physical(
+      "the oldest line goes, since the file is written whole for each wait; the newest waits are the ones someone asks about",
+    ),
   },
   "src/main/host/claudeKeychainTool.ts": {
     MAX_OUTPUT: physical("the read counts as incomplete or untrusted; the next refresh retries"),
@@ -318,6 +350,9 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
     ),
   },
   "src/main/host/linuxSecretCustody.ts": {
+    KEYRING_LIMIT_MS: physical(
+      "the operation ends as unavailable, a secret use asks again until the keyring answers, and Settings and the feed say it is not answering",
+    ),
     KEYRING_PROMPT_LIMIT_MS: physical("Unlock cancels the store's prompt and stops waiting on it, and the card offers Set up keyring again, whose next press opens a fresh prompt"),
   },
   "src/main/host/linuxPasswordStore.ts": {
@@ -364,17 +399,33 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
       "bounds the open-external request a window may send; a thread keeps a longer address as words to select and copy",
     ),
   },
+  // A sign-in's page and its browser's return cross between two computers
+  // (docs/view.md, "A sign-in that returns to the first mate's computer").
+  "src/shared/signInAddress.ts": {
+    SIGN_IN_ADDRESS_MAX: physical(
+      "bounds the request a loopback listener reads and passes on; a longer return is refused in words in the browser and on the form, and signing in on the first mate's own computer hands nothing over",
+    ),
+    SIGN_IN_ADDRESS_MAX_BEFORE: outside(
+      "what the versions already out take; a longer return is refused in words naming the computer to update",
+    ),
+    SIGN_IN_PAGE_MAX: physical(
+      "bounds the page address a window is sent; a longer one is not opened there, and the first mate's own computer can still sign in",
+    ),
+  },
   "src/shared/cardNotes.ts": {
     NOTE_KEY_MAX: physical(
       "a block with a longer one is no place of its own, so words selected in it take their note on the whole card, whose key is cut to this length",
     ),
     NOTE_LINE_POINTS_MAX: physical("a longer line is thinned evenly as it is drawn; its start and end are kept"),
     NOTE_PLACE_LINES_MAX: physical("refused as an invalid note; the window writes one line to a note"),
-  },
-  "src/shared/cardNoteWhere.ts": {
+    NOTE_SETTINGS_MAX: physical(
+      "a note rides one connection frame beside its reply, so a preview with more settings keeps those nearest the pick",
+    ),
     NOTE_WHERE_PHRASE_MAX: record(
       "the approved plan bounds each place phrase near 120 characters; a longer one is cut with an ellipsis, around the picked words for a line",
     ),
+  },
+  "src/shared/cardNoteWhere.ts": {
     EXCERPT_MAX: physical(
       "the frame keeps only a pick's first 240 characters as its excerpt, so only those are compared",
     ),
@@ -438,6 +489,13 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
     DEFAULT_COST_LIMIT: {
       rests: "consent",
       way: "the task asks on its card; the captain allows more, lifts it, or changes it in Settings",
+    },
+  },
+  "src/shared/cloudSandboxes.ts": {
+    // It stands in the row of an account the person connected (docs/integrations.md, "Cloud sandboxes").
+    DEFAULT_LIMIT_USD: {
+      rests: "consent",
+      way: "the person sets another amount in the account's row in Settings → Integrations",
     },
   },
   "src/shared/feedback.ts": {
@@ -554,6 +612,9 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
   },
   "src/shared/placement.ts": {
     RESOLVED_TOOL_LIMIT: record("none needed: no resolved set can exceed it"),
+    SANDBOX_LACKS_MAX: record(
+      "the refusal says so, and the crewmate names what is missing in fewer words and puts the rest in its report",
+    ),
     FLOOR_REJECTIONS: record("the start is held until that level's reset, then placed again"),
   },
   "src/shared/protocolVersion.ts": {

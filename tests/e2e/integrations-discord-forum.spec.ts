@@ -3,17 +3,14 @@ import { expect, type Page, test } from "@playwright/test";
 import { forumWords } from "../../src/core/integrations/providers/discord/discordActions";
 import { DISCORD_NAME } from "../../src/shared/discord";
 import * as m from "../../src/shared/i18n/messages.generated";
-import {
-  INTEGRATION_APPROVAL_WORDS,
-  INTEGRATION_ASK_WORDS,
-  integrationApprovalTitle,
-} from "../../src/shared/integrations";
+import { INTEGRATION_APPROVAL_WORDS, INTEGRATION_ASK_WORDS } from "../../src/shared/integrations";
 import {
   DISCORD_FORUM_NAMES,
   DISCORD_STAND_IN as S,
   serveDiscord,
 } from "../helpers/discordStandIn";
 import { scratchDir } from "../helpers/scratchDirs";
+import { askTitle, pressAllow } from "./allowMenu";
 import { cardBody } from "./frames";
 import type { LaunchedApp } from "./launch";
 import { resizeWindow } from "./layout";
@@ -42,6 +39,7 @@ import {
   pressWindowKey,
   runFromSearch,
   typeInto,
+  typeToOption,
   untilFocused,
 } from "./windowKeys";
 
@@ -141,7 +139,7 @@ test("one yes for a Discord forum lets any task answer its posts, and a post in 
       await pressKey(create, "Enter");
       const sheet = automation.locator('[data-automation-sheet="new"]');
       const when = sheet.locator("#automation-when");
-      await pressKey(when, "w");
+      await typeToOption(when, "event");
       await expect(when).toHaveValue("event");
       const what = sheet.locator("[data-automation-event]");
       await what.selectOption({
@@ -158,8 +156,10 @@ test("one yes for a Discord forum lets any task answer its posts, and a post in 
       await pressWindowKey(app, "Escape", []);
     });
 
-    const title = integrationApprovalTitle(m.integrationsDiscordActionSend(), DISCORD_NAME);
+    const asks = (task: string) =>
+      askTitle.action(task, m.integrationsDiscordActionSend(), DISCORD_NAME);
     await test.step("a send that names its forum asks on a card naming the forum, and Always allow here sends it", async () => {
+      const title = asks(FORUM_FIRST_MARKER);
       await brief(page, FORUM_FIRST_MARKER);
       await expect.poll(() => askTitles(page, title), { timeout: 60_000 }).toBe(1);
       await showCard(page, title);
@@ -172,14 +172,12 @@ test("one yes for a Discord forum lets any task answer its posts, and a post in 
         forumWords(S.ideas, DISCORD_FORUM_NAMES.ideas),
       );
       expect(posted()).toEqual([]);
-      await pressKey(
-        card.getByRole("button", { name: INTEGRATION_ASK_WORDS.alwaysHere, exact: true }),
-        "Enter",
-      );
+      await pressAllow(card, "place");
       await expect.poll(posted, { timeout: 60_000 }).toEqual([[FORUM_POST, FORUM_FIRST_WORDS]]);
     });
 
     await test.step("another task answers another post there with no card; a post in another forum is refused under that name and asks under its own", async () => {
+      const title = asks(FORUM_LATER_MARKER);
       await brief(page, FORUM_LATER_MARKER);
       // The task's third call is its first to ask, so its card is the one up.
       await expect.poll(() => askTitles(page, title), { timeout: 60_000 }).toBe(1);

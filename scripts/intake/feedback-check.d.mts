@@ -64,6 +64,10 @@ export function checkWrite(options: {
   /** The GitHub name the author gave as their own. */
   credit?: string;
   told?: string;
+  /** The writer's message that agrees to an issue or a comment. */
+  yes?: string;
+  /** The thread named is a chat channel many people share, not one report's post. */
+  chat?: boolean;
 }): HeldReason[];
 export function parseDiscordRead(text: string, file?: string): unknown;
 export function readFeedback(dir: string): SavedFeedback;

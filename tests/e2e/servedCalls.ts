@@ -1,5 +1,7 @@
 import { SEAT_COMMAND_TOOL_NAME } from "../../src/core/axi/seatCommands";
+import { type SpawnIntent, undeclaredWorkRefusal } from "../../src/core/orchestrator/intentBrief";
 import { CLAUDE_SEAT_TOOL_PREFIX } from "../../src/core/storage/sessionReader";
+import { isAnswerKind } from "../../src/shared/routingPolicy";
 import { appCommandLine, type ScriptedCall } from "../helpers/scriptedCalls";
 import { requestToolNames } from "./providerRequest";
 
@@ -37,6 +39,32 @@ export function asServed(
   if (offersTool(body, call.name)) return call;
   const command = appCommandLine(call, isFirstmate);
   return (command && commandCall(body, command)) || call;
+}
+
+/**
+ * A scripted filing that names neither a kind nor the read-only or operation
+ * constraint goes out as `implement`. Both filing tools refuse it otherwise
+ * (#3364), and an undeclared change routed as `implement` does with no
+ * verified basis, so a journey about something else needs no kind of its own.
+ * A script that declares an answer kind goes out as written.
+ */
+export function withDeclaredKind(call: ScriptedCall): ScriptedCall {
+  if (call.name !== "spawn_crewmate" && call.name !== "create_task") return call;
+  const filed = call.name === "spawn_crewmate" ? (call.args.shape ?? {}) : call.args;
+  const intent = {
+    goal: "",
+    userWords: "",
+    constraints: call.args.constraints as SpawnIntent["constraints"],
+    ...("personal_ui" in call.args && call.args.personal_ui
+      ? { kind: "personal-ui" as const }
+      : {}),
+  };
+  if (isAnswerKind(filed.kind) || !undeclaredWorkRefusal(intent, filed)) return call;
+  return (
+    call.name === "spawn_crewmate"
+      ? { ...call, args: { ...call.args, shape: { ...filed, kind: "implement" } } }
+      : { ...call, args: { ...call.args, kind: "implement" } }
+  ) as ScriptedCall;
 }
 
 function offersTool(body: string, name: string): boolean {

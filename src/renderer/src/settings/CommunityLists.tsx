@@ -12,12 +12,14 @@ import {
   moreWords,
   noSharedItems,
   nothingFound,
+  offeredOrders,
   offersKinds,
   type Question,
   type SharedKind,
   sharedKindName,
   staleListWords,
 } from "./communityWords";
+import { heldWords, orderWords } from "./itemWords";
 import { ListedSide, useListedStands } from "./ListedStands";
 import { PanelPicture } from "./PanelPicture";
 import { ROW_GAP, SECTION_GAP, SETTINGS_QUIET_TEXT, SectionLabel } from "./settingRows";
@@ -46,9 +48,7 @@ export function CommunityLists({
   // The rows drawn answer this one, which trails a key just typed by one answer.
   const words = answered?.question.words.trim() ?? "";
   const { kind, order } = answered?.question ?? {};
-  // A list with nothing to put in order needs no menu, and a home older than orders answers none.
-  const orders =
-    found?.orders && Math.max(found.shared.runbook, found.shared.panel) > 1 ? found.orders : [];
+  const orders = offeredOrders(found);
   const choose = (next: SharedKind) => {
     find.ask({ ...question, kind: next });
     field.current?.scrollIntoView({ block: "nearest" });
@@ -166,13 +166,6 @@ export function CommunityLists({
       )}
     </div>
   );
-}
-
-/** An order's name; Best match takes Newest's place while words are typed. */
-function orderWords(order: ListedOrder, searched: boolean): string {
-  if (order === "added") return m.communityOrderAdded();
-  if (order === "updated") return m.communityOrderUpdated();
-  return searched ? m.communityOrderBest() : m.communityOrderNewest();
 }
 
 export const LINE: React.CSSProperties = {
@@ -299,15 +292,6 @@ function SharedList({
   );
 }
 
-/** What a runbook holds, a kind it has none of left out. */
-function factsOf({ holds }: ListedRow): string[] {
-  return [
-    ...(holds?.skills ? [m.communitySkillCount({ count: holds.skills })] : []),
-    ...(holds?.cardParts ? [m.communityPartCount({ count: holds.cardParts })] : []),
-    ...(holds?.panels ? [m.communityPanelCount({ count: holds.panels })] : []),
-  ];
-}
-
 function SharedRow({
   listing,
   onOpen,
@@ -318,7 +302,7 @@ function SharedRow({
   onChanged: () => Promise<unknown>;
 }) {
   const { control, error, box } = useListedStands(listing, onChanged);
-  const facts = factsOf(listing);
+  const facts = heldWords(listing);
   return (
     <li ref={box} data-setting-row="" data-shared-item={listing.id} className="fm-shared-row">
       <button type="button" className="fm-shared-open" data-shared-open="" onClick={onOpen}>

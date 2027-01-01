@@ -104,6 +104,7 @@
   "updateUpToDate": "Đã cập nhật mới nhất trên kênh “{channel}”.",
   "updateUpdatingButton": "Đang cập nhật…",
   "updateViewRelease": "Xem bản phát hành",
+  "updateWaitingButton": "Đang chờ…",
   "updateWindowsChannelNotPutBack": "Infinitary không thể khôi phục kênh cập nhật đã theo dõi trước đó, nên hãy kiểm tra kênh trong Cài đặt → Chung.",
   "updateWindowsInstallFailed": "Trình cài đặt đã dừng trước khi hoàn tất, nên bản sao này được giữ nguyên.",
   "updateWindowsNoCopy": "Infinitary không thể mở lại sau khi cập nhật. Hãy tải trình cài đặt từ {page} và chạy nó; các tác vụ và cài đặt của bạn vẫn được giữ nguyên.",
@@ -114,5 +115,6 @@
   },
   "updateWorkSaving": "Đang lưu công việc trước khi cập nhật. Công việc đang chạy sẽ hoàn tất trước, nên không mất gì.",
   "updateWorkUpdating": "Đang cập nhật. Infinitary kiểm tra bản sao mới rồi khởi động lại.",
-  "updateWorkWaitingFor": "Đang chờ “{task}” hoàn tất phần đang chạy."
+  "updateWorkWaitingFor": "Đang chờ “{task}” hoàn tất phần đang chạy.",
+  "updateWorkWaitingWords": "Bản cập nhật chờ đến khi tin nhắn hoặc câu trả lời bạn đang gõ hoặc đọc chính tả được gửi hoặc xóa."
 }

@@ -114,12 +114,12 @@ Gemini 的即時模型和 Nova Sonic 不會標出你每次發言從哪裡開始�
 
 - **Grok**：Grok Voice，需要 Grok 訂閱方案。Grok API 金鑰不包含它。
 - **Google**：Gemini 的即時模型，需要你在這裡加入的 Gemini 金鑰。它與「決定」使用的 Gemini 金鑰分開保存。
-- **OpenAI**：GPT-Live 和 GPT-Realtime，需要在 `https://api.openai.com/v1` 使用你的 OpenAI 金鑰的[自訂 API](/zh-hant/subscriptions-and-quota/#custom-api)。Codex 訂閱方案不包含它們。
+- **OpenAI**：GPT-Live 和 GPT-Realtime，需要你在這裡加入的 OpenAI API 金鑰，或在 `https://api.openai.com/v1` 使用你的 OpenAI 金鑰的[自訂 API](/zh-hant/subscriptions-and-quota/#custom-api)。Codex 訂閱方案不包含它們。
 - **Amazon Bedrock**：Nova 2.5 Sonic 和 Nova 2 Sonic，需要一個使用 AWS 設定檔的 Amazon Bedrock 登入，且該設定檔所在區域提供 Nova Sonic。
 - **OpenRouter**：透過 OpenRouter 的 Grok Voice，需要 OpenRouter 登入。
 
 每個可選的聲音都會說明它在通話中能做什麼，以及由誰付費。
-還不能使用的供應商會說明它需要什麼、為什麼你已有的登入不算數，並提供一個開始這一步的按鈕：在智慧中登入、加入 Gemini 金鑰，或開啟已為 OpenAI 填好的自訂 API 表單。
+還不能使用的供應商會說明它需要什麼、為什麼你已有的登入不算數，並提供一個開始這一步的按鈕：在智慧中登入，或加入 Google 或 OpenAI 所需的金鑰。
 這一步完成後，它的聲音就會出現。
 你第一次選擇某個供應商的模型時，會顯示傳送給它的內容，以及由誰為通話計費。
 之後每次選擇都會進行一次簡短的測試通話，只有這次通話成功，這個模型才會保留；如果沒有保留，下方那一行會說明原因。
@@ -152,6 +152,8 @@ Gemini 的即時模型和 Nova Sonic 不會標出你每次發言從哪裡開始�
 如果通話中斷或無法開始，訊息框下方會有一行說明原因，並附上下一步該做什麼的按鈕。
 按「**關閉**」即可移除這一行。
 在「設定 → 鍵盤」中開啟 **在其他 App 上方顯示卡片** 後，你也可以從卡片下方的訊息框撥打通話，即使在全螢幕遊戲上方也可以。這樣的通話會在卡片消失時結束。從 Infinitary 視窗撥打的通話會繼續，其他 App 在前景時，螢幕頂端會有一個小標籤顯示它。通話中，⌃⇧M（Windows 上為 Ctrl+Shift+M）可在任何 App 中將通話靜音及取消靜音。
+通話進行時，使用這位大副的其他每台電腦、手機和瀏覽器都會顯示通話在哪台裝置上，例如「Studio 正在通話」；在那裡按「**結束通話**」就能結束它，並關閉那台裝置的麥克風。
+你也可以請大副結束通話。
 iPhone、iPad 和 Android App 也用同樣的方式，經由你的電腦呼叫你的大副（[iPhone 和 iPad](/zh-hant/iphone-and-ipad/#talk-to-your-first-mate)）。
 通話會傳送什麼、傳給誰，請參閱[哪些東西會離開你的電腦](/zh-hant/what-leaves-your-computer/#calls-with-your-first-mate)。
 

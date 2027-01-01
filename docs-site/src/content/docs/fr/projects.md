@@ -174,6 +174,32 @@ Sur un Mac avec puce Apple, la liste propose aussi une machine virtuelle Linux o
 La première machine virtuelle d’un ordinateur télécharge son système, souvent des dizaines de gigaoctets, et macOS autorise au plus deux machines virtuelles macOS à la fois sur un Mac.
 Une tâche déjà commencée reste où elle est quand vous changez ce réglage.
 
+### Sandbox cloud {#cloud-sandboxes}
+
+Une sandbox cloud exécute les commandes de votre équipage sur les ordinateurs d’un fournisseur, avec votre propre compte chez lui.
+Connectez E2B, boat.dev ou Agent37 une seule fois dans **Réglages → Intégrations**, et n’importe lequel de vos projets peut l’utiliser (voir [comment en connecter un](/fr/integrations/#cloud-sandboxes)).
+
+Pour y envoyer toutes les nouvelles tâches d’un projet, choisissez **Sandbox cloud** sous **S’exécute sur**, sur la page du projet dans **Réglages → Projets**.
+Pour envoyer une seule tâche, dites-le à votre second avant qu’elle commence, par exemple « exécute la correction de la doc dans une sandbox cloud ».
+Quand vous approuvez un plan, le menu à côté du bouton la propose aussi, sous **Ordinateur**.
+
+Quand vous choisissez **Sandbox cloud** pour un projet, Infinitary nomme les fournisseurs à qui son code serait envoyé et qui facturent votre compte chez eux tant qu’une sandbox tourne.
+Il n’y envoie rien avant que vous appuyiez sur **Autoriser**, et un fournisseur connecté plus tard demande son propre accord.
+Quand une seule tâche est la première à y aller, c’est une carte qui demande.
+Elle indique la limite mensuelle et le nombre approximatif de tâches qu’elle couvre.
+**Autoriser** vaut aussi pour les tâches suivantes du projet, et **Exécuter sur un ordinateur** lance la tâche sur un ordinateur.
+Une nouvelle tâche va au premier de ces fournisseurs, dans votre ordre, dont la clé fonctionne et dont la limite mensuelle laisse de la place.
+Une tâche qu’aucun fournisseur ne peut prendre attend, par exemple quand la limite mensuelle est atteinte ou que le fournisseur est en pause, et ne s’exécute jamais sur un ordinateur à la place.
+Ses détails disent pourquoi elle attend, puis quel fournisseur l’exécute et ce qu’elle a coûté jusqu’ici.
+Une tâche commencée reste chez son fournisseur jusqu’à ce que vous l’en sortiez.
+Pour cela, appuyez sur **Déplacer vers un ordinateur** dans sa fiche, ou dites-le à votre second.
+Ses fichiers et ses commits arrivent sur l’ordinateur où vit votre second, la sandbox est supprimée une fois qu’ils sont arrivés, et la même conversation continue là.
+Quand un équipier dit qu’il manque à sa sandbox quelque chose dont le travail a besoin, comme Xcode, une carte demande s’il faut déplacer la tâche.
+
+La clé API reste dans [Secrets](/fr/secrets/), sur l’ordinateur où vit votre second, c’est donc cet ordinateur qui exécute ces tâches.
+Pour l’instant, ce doit être un Mac ou un ordinateur Linux.
+Les modèles Antigravity ne peuvent pas y travailler.
+
 ## Se concentrer sur un projet {#focus-on-one-project}
 
 À partir de deux projets, la barre du haut affiche une pastille de projet.
@@ -217,8 +243,9 @@ Laissez-la vide pour utiliser la branche par défaut du projet.
 Un nom qui n'est pas une branche là où le projet vit est refusé, et le travail ne part pas d'une autre branche.
 Une demande de fusion que vous visez vers une autre branche y reste visée.
 Quand vous nommez une branche pour un seul travail, cette tâche part de cette branche et sa modification y va.
+Un plan que vous approuvez peut en nommer une pour chaque partie : la carte du plan l'affiche sous cette partie, et approuver le plan crée une branche que le plan dit nouvelle.
 Cette modification ouvre sa propre demande de fusion et est fusionnée seule quand vous l'approuvez, même quand le projet fusionne par lots.
-Les détails de la tâche et sa carte de fusion nomment cette branche.
+Les détails de la tâche nomment cette branche, et chaque carte de fusion nomme la branche où va sa modification.
 **Où vont les modifications** propose :
 
 - **demandes de tirage** : chaque changement est proposé en demande de tirage sur GitHub, GitLab ou Bitbucket.
@@ -230,6 +257,7 @@ Un projet qui n’existe que sur l’ordinateur où vit votre second ne propose 
 Quand un changement est prêt, son équipier vous apporte une carte de fusion.
 Le bouton de la carte dit ce qu’il fait, comme **Fusionner la demande de tirage**, **Fusionner la branche** ou **Fusionner dans le prochain lot**.
 Si les vérifications sont encore en cours, le bouton indique **Fusionner une fois les vérifications réussies**, et Infinitary fusionne dès qu’elles réussissent.
+Sur GitHub, les exécutions de workflow qui comptent pour une demande de tirage sont celles qu’elle a lancées et celles que des commits poussés vers sa propre branche ont lancées ; une exécution lancée à la main ou selon un horaire ne retient pas sa fusion et ne l’autorise pas non plus.
 
 Sur un projet en demandes de tirage groupées, le panneau **Lots** vous laisse gérer ses lots à la main, et votre second fait de même quand vous le lui demandez.
 **Démarrer maintenant** lance le lot en attente avant la fin de l’attente entre les lots.
@@ -239,11 +267,13 @@ Ces boutons fonctionnent de la même façon dans la fenêtre d’Infinitary sur 
 Ses vérifications encore en cours là où se trouve le projet sont annulées, sauf sur Bitbucket Data Center, dont les vérifications sont lancées par un autre service.
 **Réessayer** apparaît en premier sur un lot retenu lorsqu’un réglage bloque la fusion, qu’aucune réparation n’y travaille ou que rien ne le fait avancer (sa réparation s’est arrêtée, aucune vérification ne tourne et aucune correction n’est en route) ; il recombine le lot et relance toutes les vérifications.
 Quand rien ne fait avancer un lot retenu, votre second l’apprend une fois et le relance : il relance la réparation, réessaie le lot ou vous dit ce qui le bloque.
+Quand une correction approuvée s’arrête en chemin vers un lot retenu, parce que leur combinaison a échoué ou que rien n’a bougé pendant cinq minutes, votre second et la réparation l’apprennent une fois, avec la raison.
 Un lot attend les vérifications que lance sa propre demande de tirage, même quand la branche de chacune de ses modifications n’en a lancé aucune.
 Quand un lot attend deux heures sans qu’aucune vérification ne commence, votre second l’apprend une fois et propose une issue, comme désactiver **Exiger les vérifications des demandes de tirage** pour un projet dont les demandes de tirage ne lancent aucune vérification.
 Une fois les vérifications d’un lot réussies, le panneau **Lots** indique **fusion** au lieu de **vérification**.
 Si la fusion échoue là où se trouve le projet, par exemple pendant une panne de ce côté, Infinitary réessaie à chaque passage, et les détails du lot indiquent combien d’essais ont échoué et la dernière réponse reçue.
 Quand un lot dont les vérifications ont réussi n’est toujours pas fusionné une demi-heure plus tard, votre second l’apprend une fois et vous indique l’issue qui convient, comme attendre, arrêter le lot et le relancer, ou le fusionner vous-même là où se trouve le projet.
+Si la demande de tirage d’un lot est fusionnée là où se trouve le projet, à la main ou depuis une file de fusion, pendant qu’Infinitary combine une version plus récente, les modifications qu’elle portait sont enregistrées comme fusionnées et les autres reviennent dans la file avec leurs approbations ; quand Infinitary ne connaît pas la version fusionnée, le lot est retenu et **Réessayer** remet ses modifications dans la file pour une nouvelle demande de tirage.
 Pendant qu’une réparation travaille ou qu’un correctif attend votre approbation, le panneau **Lots** affiche seulement l’état (avec **Examiner le correctif** ou **Ouvrir sa carte** quand une carte vous attend), et les actions manuelles restent dans **Réglages → Projets** sous **Intervenir vous-même**.
 Le panneau dit ce qui se passe, comme **en réparation depuis 14 min** ou **vous attend depuis 14 min**, qui a la prochaine étape et la dernière ligne du compte rendu de la réparation, et n’affiche sa barre de vérifications que pendant que des vérifications tournent.
 Sous les modifications en attente, une ligne compte combien sont prêtes pour le prochain lot, en reconstruction, en attente d’une réparation, en attente d’une autre modification sur laquelle elles sont construites (nommée par sa clé) ou pas encore vérifiées, et nomme le correctif d’un lot retenu qui y attend, de sorte que les nombres font le total des modifications en attente.
@@ -278,6 +308,7 @@ Ce qui échoue ou a besoin de vous arrive toujours en carte, tout comme une note
 
 **Les fusions demandent une revue** s’active d’elle-même quand les règles du projet, ou sa première demande de tirage, montrent qu’une fusion attend la revue d’une personne, et vous pouvez aussi l’activer ou la désactiver vous-même.
 Tant qu’elle est activée, chaque demande de tirage s’ouvre en brouillon, et **Envoyer en revue** sur sa carte la marque comme prête pour la revue.
+La fusion attend ensuite qu’Infinitary lise une approbation, même si l’hébergeur du projet n’en exige aucune, sauf si vous cliquez sur **Fusionner sans approbation**.
 Si l’hébergeur du projet refuse les brouillons, la demande de tirage ne s’ouvre pas tant que vous ne désactivez pas cette option.
 
 Même si ce réglage est désactivé, vous pouvez envoyer un brouillon existant de la tâche en revue sans approuver sa fusion.

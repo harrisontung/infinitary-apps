@@ -12,6 +12,8 @@ extension PhoneJourney {
     /// keeps the note and the photo by name, and the card opened again as a past card shows both above its buttons, the
     /// photo small and read from its kept copy (INF-7521's approved plan, part 3). A
     /// computer whose welcome leaves `choice-attachments` out holds every choice while a photo waits, with the Mac's words.
+    /// Outside issue #2901: a choice on a card answered elsewhere before the press arrives leaves its words and photo in the message
+    /// box, in front of what is typed there, unsent and without the keyboard, and the notice says why.
     func testCardChoiceCarries() async throws {
         try await launchJoined()
         let fixture = try await home("carried-card")
@@ -112,6 +114,29 @@ extension PhoneJourney {
         picture("1-past-card-names-what-went")
         reveal(app.buttons["put-aside-card"]); tapOnPhone(app.buttons["put-aside-card"])
         XCTAssertTrue(cardHeading(title).waitForAbsence(timeout: 10), app.debugDescription)
+
+        let late = try await home("carried-card", body: #"{"late":true}"#)
+        XCTAssertTrue(app.staticTexts["card-title"].waitForPresence(timeout: 20), app.debugDescription)
+        showCard(title)
+        XCTAssertTrue(cardHeading(title).waitForPresence(timeout: 10), app.debugDescription)
+        waitForShownBodyRevealed()
+        addPhoneCardPhoto(app: app)
+        let reply = keyboardInput("card-reply")
+        focusForPhoneTyping(reply, in: app, overWebContent: true)
+        let answer = "Print it on the heavy paper."
+        reply.typeText(answer)
+        try await dismissKeyboardForProbe()
+        reveal(hold)
+        waitUntilEnabled(hold)
+        tapOnPhone(hold)
+        let why = app.buttons["change-notice"]
+        XCTAssertTrue(why.waitForPresence(timeout: 10), "The refused choice says nothing\n\(app.debugDescription)")
+        XCTAssertEqual(why.label, try XCTUnwrap(late["refused"] as? String))
+        XCTAssertTrue(cardHeading(title).waitForAbsence(timeout: 10), app.debugDescription)
+        XCTAssertEqual(keyboardInput("message-box").value as? String, "\(answer)\n\n\(later)")
+        XCTAssertEqual(app.buttons.matching(identifier: "photo-chip").count, 1, app.debugDescription)
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "What came back took the keyboard")
+        picture("3-a-late-choice-waits-in-the-message-box")
 
         // A computer without the change: a photo in the field holds the choices, with the Mac's words, so nothing is lost.
         _ = try await home("carried-older-home")

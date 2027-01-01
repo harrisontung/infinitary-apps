@@ -146,6 +146,7 @@ import {
   recordedActions,
   recordedAttribution,
   recordedQuestions,
+  declareRecordedWork,
   recordedShape,
   seededShape,
 } from "./translation.ts";
@@ -1104,6 +1105,7 @@ class Replay {
       // meant, so the replay exercises today's tool with what the captain
       // actually asked for.
       if (call.name === "spawn_crewmate") recordedShape(args);
+      if (call.name === "create_task") declareRecordedWork(args, args);
       // These recordings predate correlated response expectations, just as
       // their spawns predate care. Preserve that recorded contract instead
       // of inventing questions their fixed model outputs could never answer.

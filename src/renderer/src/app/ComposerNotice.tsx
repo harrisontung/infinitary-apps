@@ -23,7 +23,7 @@ export function ComposerNotice({ width }: { width: string }) {
   const dismiss = useShellStore((s) => s.dismissComposerNotice);
   const show = useShellStore((s) => s.showComposerNotice);
   useEffect(() => window.infinitary.app.onSaveUnconfirmed(() => show("not-on-disk")), [show]);
-  // A press whose card is off the stage says here why it was not made.
+  // A press whose card is off the stage, or whose part of Settings was left, says here why it was not made.
   const pressed = useShellStore((s) => s.pressNotice);
   const dismissPressed = useShellStore((s) => s.dismissPressNotice);
   return (
@@ -37,14 +37,14 @@ export function ComposerNotice({ width }: { width: string }) {
 }
 
 /**
- * Settings has no message box, so the one line that is about any change, not only
- * a message, stands at the foot of the window there, where the key reminder gives way to it.
+ * Settings has no message box, so a line that is about any change, not only a message,
+ * stands at the foot of the window there, where the key reminder gives way to it.
  */
 export function SettingsSaveNotice({ width }: { width: string }) {
-  const unsaved = useShellStore((s) => s.composerNotice === "not-on-disk");
+  const says = useShellStore((s) => s.composerNotice === "not-on-disk" || s.pressNotice !== null);
   return (
     <div
-      hidden={!unsaved}
+      hidden={!says}
       style={{
         position: "absolute",
         left: "50%",

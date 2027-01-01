@@ -4,6 +4,7 @@
  * Each case drives a real CrewSupervisor through the crew harness
  * (tests/helpers/crewHarness.ts) and reads what it answers, the cards and the record.
  */
+import { ALLOW_LINE } from "@shared/allowMenu";
 import {
   cardReaderAsksTitle,
   cardReaderCallsLead,
@@ -20,7 +21,7 @@ import {
   integrationsConfirmTitle,
   integrationsConfirmWhyCrewmate,
 } from "@shared/i18n/messages.generated";
-import { INTEGRATION_APPROVAL_WORDS, integrationApprovalsTitle } from "@shared/integrations";
+import { INTEGRATION_APPROVAL_WORDS } from "@shared/integrations";
 import {
   APPROVAL_ROW_LIMIT,
   type ForgeWriteAsk,
@@ -173,7 +174,8 @@ describe("the first mate's integration approval card (INF-1108)", () => {
     await tick();
     expect(sent).toEqual([{ rowId: row?.id, askId: ask.id, choice: "deny" }]);
     expect(wakes()).toHaveLength(1);
-    press(cardId, "once");
+    // Outside issue #2901: a yes pressed late on the card the no closed is refused, never dropped unsaid.
+    expect(() => press(cardId, "once")).toThrow(CardChoiceUnavailableError);
     expect(sent).toHaveLength(1);
   });
 });
@@ -228,7 +230,7 @@ describe("the approval card's Allow for this task (INF-2993, INF-7339)", () => {
       INTEGRATION_APPROVAL_WORDS.always,
       INTEGRATION_APPROVAL_WORDS.task,
     ]);
-    expect(card.title).toBe("Allow a change on GitHub?");
+    expect(card.title).toBe("Let “Write the total” change octo/queue-proof-4ca5 on GitHub?");
     const body = card.body ?? "";
     expect(body).toContain(
       '<dt>Project</dt><dd><span class="inf-mono">octo/queue-proof-4ca5</span></dd>',
@@ -241,7 +243,7 @@ describe("the approval card's Allow for this task (INF-2993, INF-7339)", () => {
       '<dl class="inf-asks-buttons" data-inf-ask-reach><dt>Only this time</dt><dd>This one request</dd><dt>Allow for this task</dt><dd>Any add or change in this project</dd><dt>Always allow</dt><dd>Every use of this action, from any task, until removed in Settings</dd></dl>',
     );
     expect(body).toContain(
-      '<p class="inf-grants-note" data-inf-ask-still>Deleting anything in it still asks. ',
+      `<p class="inf-grants-note" data-inf-ask-still><span ${ALLOW_LINE}>Deleting anything in it still asks. </span>`,
     );
     // The method and the exact call show only once the fold opens.
     expect(body).toMatch(
@@ -267,7 +269,9 @@ describe("the approval card's Allow for this task (INF-2993, INF-7339)", () => {
       },
       task,
     );
-    expect(card.title).toBe("Allow a removal on GitHub?");
+    expect(card.title).toBe(
+      "Let “Write the total” remove something from octo/queue-proof-4ca5 on GitHub?",
+    );
     expect(card.body).toContain('Remove <span class="inf-mono">contents/total.txt</span>');
     expect(card.body).toContain("<dt>Allow for this task</dt><dd>Any removal in this project</dd>");
     expect(card.body).toContain("Adding or changing anything in it still asks.");
@@ -511,7 +515,7 @@ describe("a crewmate's asks folded into one waiting card (INF-2993 piece 2)", ()
     const task = { id: "task-1", title: "Prove the queue" };
     // Its first sentence; the next, on what a decision model may run, is owned below.
     const still = (listed: IntegrationAsk[]) =>
-      /<p class="inf-grants-note" data-inf-ask-still>([^.<]*\.)/.exec(
+      /<p class="inf-grants-note" data-inf-ask-still>(?:<[^>]*>)?([^.<]*\.)/.exec(
         integrationApprovalCard(listed, task).body ?? "",
       )?.[1];
     expect(still([ask(1), ask(2)])).toBe("Deleting anything in it still asks.");
@@ -542,7 +546,9 @@ describe("a crewmate's asks folded into one waiting card (INF-2993 piece 2)", ()
   it("qualifies what still asks on every forge card, naming the switch it depends on", () => {
     const task = { id: "task-1", title: "Prove the queue" };
     const still = (card: { body?: string }) =>
-      /<p class="inf-grants-note" data-inf-ask-still>([^<]*)<\/p>/.exec(card.body ?? "")?.[1];
+      /<p class="inf-grants-note" data-inf-ask-still>(.*?)<\/p>/
+        .exec(card.body ?? "")?.[1]
+        ?.replace(/<[^>]*>/g, "");
     const screened =
       "With Screen approval requests on, a decision model may also run an add or change in another project when it plainly belongs to a job you allowed this task.";
     expect(still(integrationApprovalCard(ask(1), task))).toBe(
@@ -624,7 +630,9 @@ describe("a crewmate's asks folded into one waiting card (INF-2993 piece 2)", ()
     expect(arrive(APPROVAL_ROW_LIMIT + 1)).toBe(true);
     await tick();
 
-    expect(card()?.title).toBe(integrationApprovalsTitle(APPROVAL_ROW_LIMIT, "GitHub"));
+    expect(card()?.title).toBe(
+      `Let “Ship the queue's…” take ${APPROVAL_ROW_LIMIT} actions on GitHub?`,
+    );
     expect(rows("integration-ask-pr-1")).toEqual(firstPage);
     expect(card()?.body).toContain('data-inf-asks-more="1"');
     // The one over names its own card, so no click on the first card covers it.

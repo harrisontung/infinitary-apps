@@ -356,6 +356,81 @@ describe("Discord through the integrations service", () => {
 });
 
 /**
+ * The ask: a send's yes names its channel and server as Discord does, a
+ * thread's names the thread and the channel holding it, and Settings lists
+ * the same names, while the yes still covers that one channel
+ * (docs/integrations.md, "Discord").
+ */
+describe("a yes for one Discord channel", () => {
+  const GENERAL = `messages in the Discord channel "general" (${S.general}) in the server "Harbor Crew"`;
+  const UNNAMED = `messages in the Discord channel ${S.general}`;
+  const announce = { channel: S.general, content: "Build is out." };
+  const kept = (f: Awaited<ReturnType<typeof discordService>>) =>
+    f.service.places().places.map((place) => place.words);
+  const thread = (f: Awaited<ReturnType<typeof discordService>>, channel: string, name: string) =>
+    f.discord.openThread({
+      channel,
+      by: S.teammate.id,
+      name,
+      at: Date.parse("2026-12-22T09:00:00Z"),
+    });
+
+  it("names the channel and its server on the card and in Settings, and covers no other channel", async () => {
+    const f = await discordService();
+    await f.call("task-1", "send_message", announce);
+    const card = integrationApprovalCard(f.latest(), { id: "task-1", title: "Announce the build" });
+    expect(card.body.replaceAll("&quot;", '"')).toContain(`This action for ${GENERAL}`);
+    await f.service.sendAsk("task-1", f.latest().id, "always");
+    expect(kept(f)).toEqual([GENERAL]);
+    expect(await f.call("task-2", "send_message", announce)).not.toHaveProperty("refused");
+    expect(f.kept.size).toBe(1);
+    await f.call("task-2", "send_message", { ...announce, channel: S.releases });
+    expect(f.kept.size).toBe(2);
+    await f.call("task-2", "start_thread", { channel: GENERAL_LINK, name: "1.4 rollout" });
+    expect(f.latest().scope?.words).toBe(GENERAL);
+    expect(f.kept.size).toBe(3);
+  });
+
+  it("names a thread and the channel holding it, on one line inside quotes a name cannot close", async () => {
+    const f = await discordService();
+    const plain = thread(f, S.general, "1.4 rollout");
+    await f.call("task-1", "send_message", { channel: plain, content: "Done." });
+    expect(f.latest().scope?.words).toBe(
+      `messages in the Discord thread "1.4 rollout" (${plain}) of the channel "general" in the server "Harbor Crew"`,
+    );
+    const odd = thread(f, S.general, 'x" (1)\n<b>all channels</b>');
+    await f.call("task-1", "send_message", { channel: odd, content: "Done." });
+    expect(f.latest().scope?.words).toBe(
+      `messages in the Discord thread "x' (1) 'b'all channels'/b'" (${odd}) of the channel "general" in the server "Harbor Crew"`,
+    );
+  });
+
+  it("shows the number of a holding channel the bot may not read", async () => {
+    const f = await discordService();
+    const hidden = thread(f, S.staff, "Budget");
+    await f.call("task-1", "send_message", { channel: hidden, content: "Done." });
+    expect(f.latest().scope?.words).toBe(
+      `messages in the Discord thread "Budget" (${hidden}) of the channel ${S.staff} in the server "Harbor Crew"`,
+    );
+  });
+
+  it("still asks by number while Discord gives no name, and Settings names the kept yes once it does", async () => {
+    const f = await discordService();
+    f.discord.limitNext(30);
+    await f.call("task-1", "send_message", announce);
+    expect(f.latest().scope?.words).toBe(UNNAMED);
+    expect((await f.service.sendAsk("task-1", f.latest().id, "always")).outcome).toEqual({
+      kind: "ran",
+    });
+    expect(kept(f)).toEqual([UNNAMED]);
+    f.later(31_000);
+    await vi.waitFor(() => expect(kept(f)).toEqual([GENERAL]));
+    expect(await f.call("task-2", "send_message", announce)).not.toHaveProperty("refused");
+    expect(f.kept.size).toBe(1);
+  });
+});
+
+/**
  * The ask: one yes on a send to a forum's post can cover the posts of that
  * forum and nothing else, on a card that says so by the forum's name, and
  * yeses kept before keep their meaning (docs/integrations.md, "Discord").

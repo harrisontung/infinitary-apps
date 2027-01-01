@@ -71,6 +71,8 @@ export type ShellOptions = {
     packaged: boolean;
     voice: NonNullable<HostCapabilities["voice"]>;
   };
+  /** The words this app's windows hold, which its updates wait for; one of its own when absent. */
+  unsentWords?: import("@core/update/unsentWords").UnsentWords;
   /** This computer's key reminder, once the window's profile has one (`./keyReminders.ts`). */
   keyReminders?: () => WindowKeyReminders | null;
   /**
@@ -174,6 +176,8 @@ export type ShellOptions = {
   ownAuthentication?: ViewBackendOptions["ownAuthentication"];
   /** How a view hears its home's announcement (`ViewBackendOptions.find`). */
   findHome?: (signal?: AbortSignal) => Promise<readonly string[]>;
+  /** The record of this window's slow waits, kept while it shows another computer's first mate. */
+  waits?: ViewBackendOptions["waits"];
   now?: () => number;
   /** Opens a view; tests stand in their own link. */
   view?: Pick<ViewBackendOptions, "link">;

@@ -57,6 +57,14 @@ public enum PhoneFormats {
         return items.formatted(.list(type: or ? .or : .and, width: .standard).locale(locale))
     }
 
+    /// The names as a sentence says them (`fewNames`, src/shared/namedList.ts; docs/named-lists.md): `a, b and c`, or
+    /// `a, b, c and 32 more` past `PhoneContract.namesInSentence`.
+    public static func fewNames(_ names: [String], locale: Locale = locale) -> String {
+        let more = names.count - PhoneContract.namesInSentence
+        guard more > 0 else { return list(names, locale: locale) }
+        return list(names.prefix(PhoneContract.namesInSentence) + [PhoneMessages.uiNamesMore(count: more)], locale: locale)
+    }
+
     public static func time(_ date: Date, locale: Locale = locale) -> String {
         date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: locale))
     }

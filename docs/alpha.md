@@ -57,7 +57,13 @@ The host enables native replacement only for an installed release Mac, not a dev
 - **Consent before replacement.**
   Checking never downloads; Update and restart (Install on Linux, and Try again after an install that can pass) first reads the release source, so it installs the newest version on the channel, falling back to the version already offered when that read fails; a staged update reads nothing.
   An app following the version of the computer it controls is the one exception: its offer is that exact version, read from its own manifest whatever the channel, and its install refuses any other (`docs/view.md`, "Following the home's version").
-  It then downloads, checks the checksum, saves the crew's work ("Saving work before an update" below), stages through native signature verification, awaits core shutdown, and restarts.
+  It then downloads,
+  checks the checksum,
+  waits for words not yet sent ("Words not yet sent" below),
+  saves the crew's work ("Saving work before an update" below),
+  stages through native signature verification,
+  awaits core shutdown,
+  and restarts.
   Automatic downloads and automatic installation on quit are disabled, except that an app following the computer it controls downloads that version in the background and starts again on it while nobody uses it (`docs/view.md`, "Following the home's version").
   The notice shows progress and bounded errors, with a link to the release page for recovery.
   The app refuses updates from a mounted or translocated copy, an unwritable installation, or an unsupported system.
@@ -86,7 +92,14 @@ The host enables native replacement only for an installed release Mac, not a dev
   A failed check keeps a version already found ("Updates could not be checked.
   Version 0.6.5 is still available."), and the quiet read keeps it without a word, on every system.
   Once an update downloads, saves work, updates or waits to restart, the row offers no check, and a check from the menu or command search changes nothing.
-  While an update downloads the line shows its progress; while it saves the crew's work it says Saving work and whose running work it waits for, with Update later and when its 2-minute limit passes, when what still runs is cut, then Updating, and after the restart Resuming work until every turn the update stopped has started again.
+  While an update downloads the line shows its progress;
+  while it waits for words not yet sent the line says the update waits until the message or reply being typed or dictated is sent or cleared,
+  beside a button that says Waiting… and Update later;
+  while it saves the crew's work it says Saving work and whose running work it waits for,
+  with Update later and when its 2-minute limit passes,
+  when what still runs is cut,
+  then Updating,
+  and after the restart Resuming work until every turn the update stopped has started again.
   A staged update whose restart did not finish offers Restart; a copy of unknown installation explains itself beside Open the releases page.
   The Update channel row shows only its own problem, a failed channel change.
   A computer controlling another whose first mate lists `home-update-check` checks and changes the channel of the first mate's computer, which its own copy then follows, and never offers or installs a version newer than that computer says it runs (`docs/view.md`, "Following the home's version"); against an older first mate it changes and checks its own installed app.
@@ -208,7 +221,13 @@ A Windows installation updates through the same update reader, from the builds f
   requiring the expected publisher's signature is a later piece of the Windows plan.
 - **When installing cannot finish.**
   A download that stops at both of its places, a refused checksum, or an installer that cannot start each say so on the Version row, nothing changes, and the crew's work carries on.
-  An app still running five minutes after the hand-over began has not finished saving, so the hand-over installs nothing; once the app ends it opens it again.
+  An app still running five minutes after the hand-over began has not finished saving,
+  or waits for words begun after it was handed over ("Words not yet sent" below),
+  so the hand-over installs nothing;
+  once the app ends it opens it again.
+  An update let go by Update later while those words wait takes its hand-over back:
+  the app puts the earlier channel marker back and removes the file that says the update is wanted (`updates/<id>.wanted`),
+  and a hand-over that no longer finds its own file installs, writes and opens nothing, whenever the app ends.
   An installer that exits with an error leaves the copy in place, and the hand-over opens it again.
   Either way the hand-over first puts back the channel marker the kept copy followed, then ends that data folder's windows still open, as the installer would, and only windows: a command or a work run has none, and another data folder's are left alone.
   It reads each process's data folder as Chromium does, from its command line split as Windows splits it (the last `--user-data-dir=` switch, any prefix or case, before a lone `--`), compares full paths, and leaves alone a process whose command line it cannot read, leaves a quote open, or names a folder with no drive or share, since a relative folder means the folder that process started in; the app reads its own switch the same way (`openedOnSwitch`).
@@ -279,6 +298,74 @@ The Mac updater asks once the download is done and before native installation; t
   A turn on another computer goes on there; the connection and Remote Login updates of a computer that runs work still pause its turns the earlier way ("Updating" in `docs/devices.md`).
   The guarantee starts with the copy that has this code: an update that replaces an older copy stops work the way that copy did.
 
+## Words not yet sent
+
+An update never ends the app while one of its windows holds words the restart would lose,
+however the update was started:
+Update and restart or Install pressed here,
+Update pressed from another computer or a phone,
+or a copy following its home's version.
+A window holds such words while a dictation records or becomes words,
+whichever field it goes to,
+while the message box,
+a reply under a card or the message box of a crewmate whose task is open holds something written there and not yet sent,
+and while any of it is on its way,
+until the first mate's computer answers,
+since a refusal puts it back (`holdsUnsentWords`,
+`src/renderer/src/app/unsentWords.ts`).
+Each window says when that changes (`inf:update:unsent`),
+and one record for the program keeps it (`UnsentWords`,
+`src/core/update/unsentWords.ts`),
+which every updater reads through the one save they share (`createUpdateSaving`,
+`src/core/update/updateWork.ts`).
+
+- **When it asks.**
+  Before the crew's work is saved,
+  so the crew works on while the person finishes;
+  again once the work is saved;
+  and again right before the app ends,
+  since a dictation can begin while running work finishes or a password is typed.
+  Words begun by then let the crew's work carry on, and the update waits for them and saves again.
+- **Each system.**
+  A direct Mac copy asks before it stages the new version, once it is staged and as it quits; a version staged by then stays ready, and the wait ends in the quit alone.
+  A Linux package or AppImage and a Windows installer ask before they replace or hand over anything,
+  and once more before the app ends (`beforeEnd`,
+  `src/core/update/linuxInstall.ts` and `windowsInstall.ts`).
+  A copy run from source asks before it asks its starter for the newer commit.
+- **Update later.**
+  It lets a waiting update go, as it does while work is saved; the wait has no limit of its own.
+  Let go once a Linux package or AppImage was replaced, the running program goes on and the next start opens the new version;
+  let go once a Windows hand-over started, nothing is installed ("When installing cannot finish" above).
+- **A window beside a command.**
+  The window opened beside a first mate a command started ends or restarts with that program's update,
+  so it says on its connection whether it holds words (`inf:own-window:unsent-words`),
+  at each change and again at each welcome,
+  and the first mate forgets it when that connection drops.
+  Words can still stand there when the first mate comes back on a replaced program:
+  they began after its last question, or a package manager replaced the program without asking.
+  The window then keeps its page, and starts again on the new copy once they are sent or cleared (`followNewCopy`,
+  `src/main/besideWindow.ts`).
+- **What it says.**
+  The update's `work` carries `words` while it waits,
+  so the update panel and the Version row say so;
+  the row for that computer on another computer and on a phone says the update waits for what is typed or dictated there (`words` in `src/shared/homeUpdate.ts`).
+- **What it does not cover.**
+  A `brew upgrade` or a package manager's own upgrade run in a terminal replaces the copy without asking the app,
+  and a copy following its home through Homebrew asks only before it starts the upgrade,
+  since brew quits the app itself.
+- **Tests.**
+  `src/core/update/updateWords.bounded.test.ts` runs every order of a press,
+  words begun and sent,
+  the crew's save,
+  the replacement and Update later on the real Mac and Linux updaters;
+  `macUpdates.test.ts`,
+  `linuxInstall.test.ts`,
+  `windowsInstall.test.ts` and `sourceUpdates.test.ts` hold each system's order;
+  `src/renderer/src/app/unsentWords.test.ts` holds what counts while it is sent and once its task closed;
+  `src/main/shell.beside.test.ts` holds the window beside a command;
+  `tests/windows/windows-update.spec.ts` ends the app under a hand-over let go;
+  `tests/e2e/update-dictation.spec.ts` keeps a dictation going while the crew's work finishes.
+
 ## Updates from source
 
 A copy run by `pnpm dev` updates from where the project lives instead of from a release, through a starter that stays as the app's parent (`scripts/dev.ts`, `scripts/dev-starter.ts`).
@@ -294,7 +381,8 @@ Such a copy has no releases page, so a failed check with nothing found offers Tr
 It offers Update and restart only when that branch has newer commits, no tracked file is edited and the copy has no commit of its own; otherwise it says why.
 A copy on no branch, or on one that follows none, says it cannot update itself.
 
-Update and restart saves the crew's work as an installed update does ("Saving work before an update"), writes its request naming both commits into the starter's folder and quits.
+Update and restart waits for words not yet sent and saves the crew's work as an installed update does ("Words not yet sent" and "Saving work before an update"),
+writes its request naming both commits into the starter's folder and quits.
 The starter moves the copy forward only when it is still on the offered commit and clean, with a fast-forward merge.
 It runs `pnpm install --frozen-lockfile` when the lockfile, `package.json`, `pnpm-workspace.yaml` or `patches/` changed, then `predev`, and starts the app again.
 A commit whose packages do not install, whose `predev` fails or whose app ends before its main process runs moves the copy back to the commit before, installs and prepares that one again, and starts it; the app then says why it went back.
@@ -363,7 +451,13 @@ The switch lists `alpha` and `stable`; releases of either channel also update th
   The gate starts the app in a process group of its own; afterwards it asks the app to quit and waits for it, stops outright whatever of that group, or whatever names the profile, is still running, reaps the app, and removes the profile only once nothing can write into it.
   Every launch runs the workflow's own copy of the gate and its probe: the signing job puts them in place of the source's once the app is packaged, and the publication job and the old-cask check before they launch anything, so a stable promoting an older alpha launches through the current gate while its app stays the alpha's.
 - **The Windows check in every release.**
-  The `windows` job calls `windows.yml` at the release's version on its one source commit, for both channels, a stable promotion included: it builds the unsigned Windows installer and the zip of the same app, checks the zip unpacks and answers `work version`, and installs and runs the installer on a fresh Windows 11 virtual machine (`docs/windows.md`, "The checks").
+  The `windows` job calls `windows.yml` at the release's version on its one source commit,
+  for both channels,
+  a stable promotion included:
+  it builds the unsigned Windows installer and the zip of the same app,
+  checks the zip unpacks and answers `work version`,
+  and installs and runs the installer on fresh hosted Windows machines (`docs/windows.md`,
+  "The checks").
   The upload and publication wait for it to succeed, so a failed Windows check holds an alpha or a stable.
   The upload job checks its own copy of the `windows-installer` artifact against the windows job's `sums` output and uploads the installer and the zip beside the Mac zip to the record and Cloudflare, never a tap; the publication job fetches both back from the record and Cloudflare before the builds file names them (`docs/windows.md`, "Published on every release").
 - **Linux in every release.**
@@ -447,7 +541,9 @@ The switch lists `alpha` and `stable`; releases of either channel also update th
   Every Mac check there - signature, Gatekeeper, launch and version, the disk image against the zip - still runs on the fetched copies, never replaced by a checksum.
   Only after every check passed does it switch the Homebrew casks, the old cask and the feeds; a rehearsal runs its tap and feed rehearsals on the handoff's own copies instead.
   The Apple signing material stays on the real Mac; the upload job holds the upload keys - the workflow token that writes, the storage keys and both tap tokens - and the virtual Mac holds only the tap tokens and storage keys its switch steps write with (`tests/release-workflows-resolve.test.ts`, "pins which machine holds which key").
-  Rerunning only the upload or publication job reuses the signing job's handoff from whichever attempt produced it; rerunning the signing job hands off anew, and the record's immutable adoption still decides which bytes publish.
+  Rerunning only the upload or publication job reuses the signing job's handoff from whichever attempt produced it;
+  a signing job run again hands over the zip an earlier attempt of the run kept ("The update check" below),
+  and the record's immutable adoption still decides which bytes publish.
   The handoff and upload code lives in the workflow itself, though promoting an alpha cut before ARM64 Linux release publication is refused early in `resolve` with a message asking for a new alpha first.
 - **Signing steps that overlap (INF-3193, INF-17887).**
   The signed app's signature, launch, data-folder and run-work gates run while Apple notarizes it: the job archives and submits the app in the background, and both only read it.
@@ -458,7 +554,7 @@ The switch lists `alpha` and `stable`; releases of either channel also update th
   so it need not wait for the rest:
   the `zip` job reads the run every half minute until it lists a zip artifact made since the signing job's latest execution started,
   then hands its id to the update check (`scripts/release-zip.mjs`).
-  The upload job checks that the zip the update check tested is the one the signing job handed over; when the signing job ran again after its zip passed the update check, the upload job refuses and asks for every job to run again.
+  The upload job checks that the zip the update check tested is the one the signing job handed over, and refuses any other.
 - **Notarization survives a dropped connection to Apple.**
   The app and the disk image are each notarized through the workflow's own `scripts/notarize.ts`, so a release that builds an older commit notarizes the same way.
   It uploads the archive, saves the submission ID Apple assigns, reads that submission until Apple accepts or rejects it, then staples the ticket and validates it.
@@ -896,7 +992,8 @@ A phone build keeps changing things on a release when the release's view floor r
   An alpha reads that from `android-release.yml`'s runs alone.
   A stable waits until every build Play has published on its production track is such a build, whatever moved it there: `android-release.yml`'s move or Play Console.
   A build in a staged or halted rollout counts, as Play still offers it; one in review or approved but not yet published does not; while Play publishes none, a stable waits for no Android build.
-  Each build's contract is the commit of the upload run its version code names, so a published build with no such run makes a stable wait.
+  Each build's contract is its own source's: the commit of the upload run its version code names or, for a replacement built off `main`, the commit that run's title names.
+  So a published build with no such run makes a stable wait.
   Play's service account lives only in the main-only `android-release` environment, so the release's Play job, which runs only for a stable from main, lists the production track there without opening an edit and hands the phone job what Play listed; the phone job holds no Play credential.
   It hands that list on as base64: GitHub masks each line of the key's JSON file as a secret of its own, a lone brace among them, and drops a job output that holds one.
   An output GitHub dropped reaches the phone job empty, which it refuses as unread.
@@ -917,8 +1014,12 @@ The captain's words "promote the current alpha" start one, and its crewmate firs
 
 A release crewmate sends `"return_run_details": true` with its GitHub dispatch; an accepted answer with `workflow_run_id` starts the app's minute watch automatically.
 It confirms the run's version through `github_read` and ends its turn when the answer says the watch stands.
-If the accepted answer supplies no run number, it finds the run through `github_read`, confirms its version, and calls `read_workflow` with `runId` alone.
-That short read saves the app's minute watch while the run goes on: end the turn, never sleep or loop on run reads.
+If the accepted answer supplies no run number, it finds the run through `github_read`, confirms its version, and calls `read_workflow` with `runId` and `watch: true`.
+That short read saves the app's minute watch while the run goes on,
+although the run is on the default branch rather than the task's own (`docs/forge.md`,
+"The run watch"):
+end the turn,
+never sleep or loop on run reads.
 The app wakes the crewmate on the first failed job,
 which in an alpha can be a first try whose second is still to run ("Failed alpha checks" above),
 and when the run ends,
@@ -1104,6 +1205,19 @@ In an alpha, one that fails runs once more in a new virtual Mac (`update-again`;
 It is the release's only update check: the rehearsal that ran before signing repeated only its first checks, so INF-2498's plan removed it.
 
 - The handoff's zip must be the one the signing job handed over, and the upload job publishes only the zip the update check tested.
+- GitHub's Re-run failed jobs keeps an update check that passed, and a rebuilt zip never has the same bytes.
+  So a signing job run again hands over the newest zip an earlier attempt of the same run kept (`findKeptZip`,
+  `scripts/release-zip.mjs`),
+  after that zip passes the signature,
+  Gatekeeper,
+  launch,
+  version and source checks again;
+  the disk image is built from it,
+  and this attempt's own rebuild is dropped.
+  The record's zip still comes first, and a kept zip of another version, which only Re-run all jobs can leave, is not used.
+  GitHub holds that zip for 7 days; after that, a signing job run again hands over its rebuild, which the upload refuses until every job runs again.
+  To release a new build of the same commit, cut a new alpha.
+  `tests/release-zip-rerun.bounded.test.ts` tries every order of reruns up to three attempts.
 - The release must be newer than the version alpha subscribers have, or the check stops before installing anything and names both versions.
 - The installed app must trust the local feed and offer the release on Alpha without downloading anything before consent.
 - A real streaming turn through a local custom connection is running when the installed app takes the update; the release's own signed zip must replace it natively, the app must restart on its own as the new version on Alpha, with a valid signature and its direct receipt.
@@ -1305,6 +1419,7 @@ An item is done when its result is recorded where it names; it is never ticked h
 - `src/main/host/macUpdates.test.ts` owns native configuration, writable-install checks, signature failure and shutdown ordering.
 - `src/core/update/releaseFeeds.test.ts` exercises the actual updater metadata parser, immutable manifests and channel advancement.
 - `tests/e2e/mac-updates.spec.ts` drives keyboard selection, restart persistence, progress, recovery, cancellation, Saving work and Update later, through the hermetic app.
+- `tests/e2e/update-dictation.spec.ts` keeps a dictation recording over an update the person started, through the hermetic app: nothing installs until the dictated words are sent.
 - `src/core/orchestrator/crewSessions.reopen.test.ts` ("saving work before this computer's update") owns the hold, the safe stop, a later turn of a task already stopped, Update later and the carry-on after the restart, and a later turn on a computer that runs work held by the same row; `tests/helpers/sessionContract.ts` owns each backend's safe stop.
 - `src/core/update/linuxInstall.test.ts` and `src/core/update/updateChecker.test.ts` own the Linux save before replacement and its Update later.
 - `src/core/update/updateChecker.test.ts` ("choosing Stable or Alpha outside a Mac") and `src/core/update/updateDownload.test.ts` own the Windows and Linux channel choice and how an update keeps it; `tests/e2e/update-channels.spec.ts` drives it from Settings on a deb copy and on a deb window controlling another computer.

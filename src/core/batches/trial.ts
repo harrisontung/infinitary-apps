@@ -5,11 +5,10 @@ import {
   type OpenBatch,
   repairTrialOf,
 } from "@shared/batches";
-import { checkSnapshotSummary, isRedCheckState } from "@shared/checkSnapshot";
+import { checkSnapshotSummary } from "@shared/checkSnapshot";
 import type { RepoView } from "@shared/repos";
 import { resolvedWorkBranch } from "@shared/workingBranch";
 import type { Forge, ForgeChange, ForgeCheck, ForgeChecks, ForgePull } from "../forge";
-import { awaitingWorkflows } from "../forge/awaitedWorkflows";
 import { gitFailure } from "../workspace/git";
 import type { BatchesOptions } from "./batches";
 import { batchVersionIn, combine as combineChanges, pushBatch } from "./combine";
@@ -38,6 +37,7 @@ import { heldChecks } from "./redChecks";
 import type { RecordTrialBlock } from "./repairSet";
 import { stackReady } from "./stackPractice";
 import { BATCH_WORDS } from "./words";
+import { batchItems } from "./workflows";
 
 /**
  * A held batch's early run with its declared fix (docs/forge.md, "A held
@@ -548,23 +548,18 @@ export async function followTrial(
       number: pull.number,
       url: open.url ?? null,
       branch: open.branch,
+      batch: true,
       headSha: trial.head,
       title: pull.title ?? "",
     };
     const checks = await forge.checks(change);
-    const answered =
-      record.repairSet?.passed?.head === trial.head ? record.repairSet.passed.checks : [];
-    // The same wait for the project's batch workflows as the batch's own reading's.
-    const items = awaitingWorkflows(
-      checks.items.map((item) =>
-        isRedCheckState(item.state) && answered.includes(item.name)
-          ? { ...item, state: "success" as const }
-          : item,
-      ),
-      record.workflows,
-      trial.pushed ?? trial.at,
-      options.now(),
-    );
+    const items = batchItems(checks, record, {
+      branch: open.branch,
+      head: trial.head,
+      pushed: trial.pushed ?? trial.at,
+      now: options.now(),
+      conflicts: pull.readiness === "conflict",
+    });
     owner.read(repo.id, trial.head, items, checks);
     return { checks, items };
   };

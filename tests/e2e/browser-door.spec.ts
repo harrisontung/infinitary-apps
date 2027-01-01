@@ -19,6 +19,7 @@ import { openDevices } from "./deviceFixtures";
 import { dictationCap } from "./dictation";
 import { cardBody, cardBodyElement } from "./frames";
 import { launchApp } from "./launch";
+import { linkHere } from "./pairedBrowser";
 import { encodePng } from "./pictureFixtures";
 import { pastePictures, promptInput } from "./prompt";
 import { readSavedData } from "./savedData";
@@ -135,12 +136,8 @@ test("a browser on this computer pairs with a one-use link, answers a card, and 
     await expect(fetch(`${origin}/`)).rejects.toThrow();
 
     await openDevices(page);
-    const add = page.locator('[data-device-add="browser"]');
-    await add.scrollIntoViewIfNeeded();
-    await pressKey(add, "Enter");
-    const link = page.locator("[data-browser-panel] [data-browser-link]").first();
-    await expect(link).toHaveText(new RegExp(`^${origin}/pair#`));
-    const pairing = (await link.textContent()) ?? "";
+    const pairing = await linkHere(launched.app, page);
+    expect(pairing).toMatch(new RegExp(`^${origin}/pair#`));
 
     browser = await chromium.launch(chromiumLaunchOptions({}));
     const tab = await browser.newPage();
@@ -335,19 +332,19 @@ test("a browser on this computer pairs with a one-use link, answers a card, and 
     );
 
     // A second link keeps the door open once the only paired browser is gone.
-    await pressKey(add, "Enter");
-    const copy = page.locator("[data-browser-panel] [data-browser-copy-line] button").first();
-    await expect(copy).toBeFocused();
+    await pressKey(page.locator('[data-device-add="browser"]'), "Enter");
+    const next = page.locator("[data-browser-panel] [data-web-address-go] button");
+    await expect(next).toBeFocused();
 
     // Remove, from the list's one Tab stop: the browser's tab is cut at once and says so, and
-    // focus goes to the open link, since the button is off while it is open.
+    // focus goes to the open panel's own button, since the one that opened it is off meanwhile.
     // The row's one button is Remove; its accessible name also names the browser it removes.
     const removeButton = row.getByRole("button");
     await expect(removeButton).toHaveText(m.devicesBrowserRemove());
     await pressKey(removeButton, "Enter");
     await expect(page.locator("[data-browser-row]")).toHaveCount(0);
     await expect(tab.getByText(m.devicesBrowserPageRemoved())).toBeVisible();
-    await expect(copy).toBeFocused();
+    await expect(next).toBeFocused();
 
     // The removed key, signing a fresh challenge of the door's own origin, is refused.
     const fresh = await challenge(port, origin);

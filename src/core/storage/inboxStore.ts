@@ -10,6 +10,13 @@ import { LaneRefusals } from "./laneRefusals";
 import { outsideMarkIn, type RowScrub } from "./outsideDataScrub";
 import { placeholders } from "./placeholders";
 import { presentationRead } from "./presentationReads";
+import { ReadQuestions } from "./readQuestions";
+import {
+  type ResponseRequestRow,
+  responseRequestOf,
+  type SavedCrewResponseRow,
+  savedCrewResponseOf,
+} from "./responseRows";
 import { prepared } from "./statements";
 
 /**
@@ -62,7 +69,9 @@ import { prepared } from "./statements";
  * - Every firstmate- and supervision-lane row carries its `origin` (migration
  *   32, `ServedOrigin`): the emitter says what the message is, so the reader
  *   classifies it structurally and never by the `[fm-op]`/`[user]` wording
- *   in the payload. Task-lane rows (guidance to a crewmate) carry none.
+ *   in the payload. Task-lane rows (guidance to a crewmate) carry none,
+ *   except the first mate's own message, whose column says so
+ *   (`InboxRow.fromFirstmate`): its prose reads like the host's otherwise.
  *
  * - The payload is a typed wake envelope (migration 48, the primitives
  *   review's P3; `orchestrator/wakes.ts`): `{v, facts, ways}` for every
@@ -90,7 +99,7 @@ export const INBOX_GRACE_MS = 90_000;
 export const WAKE_COALESCE_MS = 3_000;
 /** Attempts before a task-lane row escalates (FM_TASK_INBOX_RING_MAX). */
 export const INBOX_ATTEMPT_MAX = 3;
-/** The most due rows `pending` selects, unless asked for fewer. */
+/** The most rows one delivery on a task lane takes (`oneDelivery`, `orchestrator/laneSelection.ts`). */
 export const INBOX_PENDING_LIMIT = 50;
 /**
  * How many provider failures in a row with the same words make a lane stuck
@@ -103,6 +112,8 @@ export const STUCK_REFUSAL_LIMIT = 3;
 export const FIRSTMATE_RECIPIENT = "firstmate";
 /** The supervision session's lane (design B); its owner drains it. */
 export const SUPERVISION_RECIPIENT = "supervision";
+/** The `origin` column of a first mate's own message on a task's lane; no served frame carries it. */
+export const FROM_FIRSTMATE = "firstmate";
 /**
  * How long an acked wake still counts as the lane's last one (WI-3). Long
  * enough to swallow a replay storm (Sep 14: one stale text re-sent for five
@@ -202,6 +213,8 @@ export type InboxRow = WakeEnvelope & {
   id: number;
   recipient: string;
   createdAt: number;
+  /** A message the first mate wrote to this task's crewmate; a row from before it was kept reads as the host's. */
+  fromFirstmate?: true;
   /** Set while a live session holds the row, awaiting the handling ack. */
   deliveredAt: number | null;
   attempts: number;
@@ -224,64 +237,6 @@ export type InboxRow = WakeEnvelope & {
   /** Beside `stuckAt`: the unexpected ends that held the lane; null for a lane stuck at its provider. */
   stuckCrashes: number | null;
 };
-
-type ResponseRequestRow = {
-  id: string;
-  inbox_id: number;
-  source_session: string | null;
-  source_message: string | null;
-  target_task: string;
-  target_session: string | null;
-  body: string;
-  card_json: string | null;
-  state: ResponseRequest["state"];
-  created_at: number;
-};
-
-function responseRequestOf(row: ResponseRequestRow): ResponseRequest {
-  return {
-    id: row.id,
-    inboxId: row.inbox_id,
-    sourceSession: row.source_session,
-    sourceMessage: row.source_message,
-    targetTask: row.target_task,
-    targetSession: row.target_session,
-    body: row.body,
-    card: row.card_json ? JSON.parse(row.card_json) : null,
-    state: row.state,
-    createdAt: row.created_at,
-  };
-}
-
-type SavedCrewResponseRow = {
-  response_id: string;
-  request_id: string;
-  contributor_task: string;
-  contributor_session: string | null;
-  status: CrewResponse["status"];
-  text: string;
-  at: number;
-  wake_id: number;
-  delivered_at: number | null;
-  handled_at: number | null;
-  card_message_id: number | null;
-};
-
-function savedCrewResponseOf(row: SavedCrewResponseRow): SavedCrewResponse {
-  return {
-    responseId: row.response_id,
-    requestId: row.request_id,
-    contributorTask: row.contributor_task,
-    contributorSession: row.contributor_session,
-    status: row.status,
-    text: row.text,
-    at: row.at,
-    wakeId: row.wake_id,
-    deliveredAt: row.delivered_at,
-    handledAt: row.handled_at,
-    ...(row.card_message_id !== null ? { cardMessageId: row.card_message_id } : {}),
-  };
-}
 
 type Row = {
   id: number;
@@ -350,6 +305,7 @@ function fromRow(row: Row): InboxRow {
     stuckCrashes: row.stuck_crashes ?? null,
     ref: row.ref,
     origin: originOf(row.origin),
+    ...(row.origin === FROM_FIRSTMATE ? { fromFirstmate: true as const } : {}),
   };
 }
 
@@ -453,6 +409,7 @@ export class InboxStore {
   readonly laneRefusals: LaneRefusals;
   /** The heartbeat's looks and the first mate's waits, beside the once-names in `inbox_once`. */
   readonly looks: HeartbeatLooks;
+  readonly readQuestions: ReadQuestions;
 
   constructor(
     private readonly db: AppDatabase,
@@ -469,6 +426,7 @@ export class InboxStore {
     );
     this.laneRefusals = new LaneRefusals(db, () => this.changed(), inboxContentHash);
     this.looks = new HeartbeatLooks(db);
+    this.readQuestions = new ReadQuestions(db, () => this.changed());
   }
 
   /**
@@ -477,7 +435,12 @@ export class InboxStore {
    * crewmate's own acts, and their callers hold the returned id. A message
    * for the firstmate or supervision lane names its `origin`.
    */
-  enqueue(recipient: string, body: WakeBody, ref?: string, origin?: ServedOrigin): number {
+  enqueue(
+    recipient: string,
+    body: WakeBody,
+    ref?: string,
+    origin?: ServedOrigin | typeof FROM_FIRSTMATE,
+  ): number {
     this.changed();
     const info = this.db
       .prepare(
@@ -488,7 +451,7 @@ export class InboxStore {
         encodeWake(body),
         this.now(),
         ref ?? null,
-        wakeIdentity(body, origin ?? null),
+        wakeIdentity(body, originOf(origin ?? null)),
         origin ?? null,
       );
     const id = Number(info.lastInsertRowid);
@@ -688,7 +651,9 @@ export class InboxStore {
    * immediately, a released one waits out the grace or its backoff.
    * `maxAttempts` (task lanes) additionally excludes rows whose ladder
    * budget is spent; the firstmate lane omits it and retries forever at
-   * the grace cadence.
+   * the grace cadence. Every due row unless the caller names a `limit`: a
+   * delivery is cut after its rules read the lane (`laneSelection.ts`), or
+   * rows that start no turn hide one that does.
    */
   pending(
     recipient: string,
@@ -709,7 +674,7 @@ export class InboxStore {
         recipient,
         now,
         ...(options.maxAttempts !== undefined ? [options.maxAttempts] : []),
-        options.limit ?? INBOX_PENDING_LIMIT,
+        options.limit ?? -1,
       ) as Row[];
     return rows.map(fromRow);
   }
@@ -1093,6 +1058,21 @@ export class InboxStore {
       "SELECT * FROM inbox WHERE recipient = ? AND delivered_at IS NULL ORDER BY id",
     ).all(recipient) as Row[];
     return rows.map(fromRow);
+  }
+
+  /**
+   * `allFor`'s rows whose typed facts are of one of `kinds`, decoding no other: each delivery
+   * folds its notices first, and a lane can hold thousands of rows. `instr` finds a superset, as
+   * in `allOfKind`.
+   */
+  allForOfKinds(recipient: string, kinds: readonly WakeFacts["kind"][]): InboxRow[] {
+    const rows = prepared(
+      this.db,
+      // i18n-exempt: SQL, never shown to a person
+      `SELECT * FROM inbox WHERE recipient = ? AND delivered_at IS NULL
+         AND (${kinds.map(() => "instr(payload, ?) > 0").join(" OR ")}) ORDER BY id`,
+    ).all(recipient, ...kinds) as Row[];
+    return rows.map(fromRow).filter((row) => row.facts && kinds.includes(row.facts.kind));
   }
 
   /**

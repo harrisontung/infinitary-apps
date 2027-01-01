@@ -114,12 +114,12 @@ Ahí aparecen todos los proveedores con los que Infinitary puede mantener una ll
 
 - **Grok**: Grok Voice, con una suscripción de Grok. Una clave de API de Grok no lo incluye.
 - **Google**: los modelos en vivo de Gemini, con una clave de Gemini que agregas ahí. Se guarda aparte de la clave de Gemini para Decisiones.
-- **OpenAI**: GPT-Live y GPT-Realtime, con una [API personalizada](/es/subscriptions-and-quota/#custom-api) que usa tu clave de OpenAI en `https://api.openai.com/v1`. Una suscripción de Codex no los incluye.
+- **OpenAI**: GPT-Live y GPT-Realtime, con una clave de API de OpenAI que agregas ahí, o una [API personalizada](/es/subscriptions-and-quota/#custom-api) que usa tu clave de OpenAI en `https://api.openai.com/v1`. Una suscripción de Codex no los incluye.
 - **Amazon Bedrock**: Nova 2.5 Sonic y Nova 2 Sonic, con un inicio de sesión de Amazon Bedrock que usa un perfil de AWS en una región donde Nova Sonic está disponible.
 - **OpenRouter**: Grok Voice a través de OpenRouter, con un inicio de sesión de OpenRouter.
 
 Cada voz que puedes elegir dice qué puede hacer en una llamada y quién la paga.
-Un proveedor que aún no puedes usar dice qué necesita, por qué no cuenta un inicio de sesión que ya tienes, y tiene un botón que inicia el paso: un inicio de sesión en Inteligencia, la clave de Gemini o el formulario de API personalizada ya rellenado para OpenAI.
+Un proveedor que aún no puedes usar dice qué necesita, por qué no cuenta un inicio de sesión que ya tienes, y tiene un botón que inicia el paso: un inicio de sesión en Inteligencia, o la clave que necesita Google u OpenAI.
 Sus voces aparecen en cuanto terminas ese paso.
 Tu primera elección de cada proveedor muestra qué se le envía y quién cobra la llamada.
 Después, cada elección hace una breve llamada de prueba, y el modelo solo se conserva si esa llamada funciona; si no se conserva, la línea de debajo dice por qué.
@@ -152,6 +152,8 @@ Para colgar, presiona **Colgar** o ⌥⌘C otra vez; Esc nunca termina una llama
 Si una llamada se corta o no puede empezar, una línea bajo el cuadro de mensaje dice por qué, con un botón para lo que puedes hacer a continuación.
 Pulsa **Descartar** para quitar la línea.
 Con **Mostrar tarjetas sobre otras apps** activado en Ajustes → Teclado, también puedes llamar desde el cuadro de mensajes bajo las tarjetas, incluso sobre un juego a pantalla completa. Esa llamada termina cuando las tarjetas se van. Una llamada desde la ventana de Infinitary sigue, y una pequeña etiqueta en la parte superior de la pantalla la muestra mientras otra app está delante. Durante una llamada, ⌃⇧M (Ctrl+Mayús+M en Windows) silencia y reactiva el micrófono desde cualquier app.
+Mientras hay una llamada en curso, cualquier otra computadora, teléfono o navegador que use este primer oficial dice en qué dispositivo está, por ejemplo "Hay una llamada en curso en Studio", y **Colgar** la termina desde ahí y cierra el micrófono de ese dispositivo.
+También puedes pedirle a tu primer oficial que termine la llamada.
 Las apps de iPhone, iPad y Android llaman a tu primer oficial de la misma forma, a través de tu computadora ([iPhone y iPad](/es/iphone-and-ipad/#talk-to-your-first-mate)).
 Qué envía una llamada, y a quién, está en [Lo que sale de tu computadora](/es/what-leaves-your-computer/#calls-with-your-first-mate).
 

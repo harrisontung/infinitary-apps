@@ -15,21 +15,25 @@ extension PhoneJourney {
     func testSettingsCommunity() async throws {
         try await launchFresh()
         try await join()
+        openSettingsCommunity()
+        try await settingsCommunity()
+        try await settingsCommunityOwn()
+    }
+
+    func openSettingsCommunity() {
         tapOnPhone(app.buttons["phone-settings"], repeatDiscarded: false)
         let community = app.buttons["phone-settings-community"]
         XCTAssertTrue(community.waitForPresence(timeout: 20), app.debugDescription)
         settingsShows(community, "Runbooks and panels people share")
         waitForSteadyTarget(community)
         tapOnPhone(community, repeatDiscarded: false)
-        try await settingsCommunity()
-        try await settingsCommunityOwn()
     }
 
     private func settingsCommunity() async throws {
         let recap = settingsPart("community-item-evening-recap"), clock = settingsPart("community-item-tokyo-clock")
         let addRecap = app.buttons["community-add-evening-recap"], addLost = app.buttons["community-add-lost-clock"]
         XCTAssertTrue(recap.waitForPresence(timeout: 20), app.debugDescription)
-        for words in ["Evening recap", "by ana-r · v1.0.0", "Gathers what each task did today into one evening note."] { settingsShows(recap, words) }
+        for words in ["Evening recap", "by ana-r\u{2003}v1.0.0", "Gathers what each task did today into one evening note."] { settingsShows(recap, words) }
         XCTAssertEqual(addRecap.label, "Add Evening recap", "VoiceOver names what Add adds")
         XCTAssertLessThan(recap.frame.minY, clock.frame.minY, "Runbooks come before panels")
         try await appearances("settings-community", showing: recap)
@@ -64,8 +68,7 @@ extension PhoneJourney {
         _ = try await home("offline")
         XCTAssertEqual(waitForPhonePredicate(NSPredicate { _, _ in !addRecap.isEnabled }, object: nil, timeout: 40), .completed, app.debugDescription)
         settingsShows(settingsPart("community-notice"), "Test Mac mini is out of reach, so nothing can be added now.")
-        for _ in 0..<12 where !(addRecap.exists && addRecap.isHittable) { app.swipeDown(velocity: .slow) }
-        waitForSteadyTarget(addRecap)
+        settingsUp(to: addRecap)
         picture("settings-community-away")
         for link in ["github", "discord", "x"] {
             let page = app.buttons["community-\(link)"]
@@ -76,8 +79,7 @@ extension PhoneJourney {
         XCTAssertEqual(waitForPhonePredicate(NSPredicate { _, _ in addRecap.isEnabled }, object: nil, timeout: 40), .completed, app.debugDescription)
 
         // Add closes Settings on the computer's own consent card, whose Add it adds the runbook there.
-        for _ in 0..<12 where !(addRecap.exists && addRecap.isHittable) { app.swipeDown(velocity: .slow) }
-        waitForSteadyTarget(addRecap)
+        settingsUp(to: addRecap)
         tapOnPhone(addRecap, repeatDiscarded: false)
         XCTAssertTrue(cardHeading("Add Evening recap?").waitForPresence(timeout: 30), app.debugDescription)
         XCTAssertTrue(app.buttons["close-phone-settings"].waitForAbsence(timeout: 10), "Settings makes way for the card")
@@ -92,16 +94,23 @@ extension PhoneJourney {
         try await settingsHolds("shared.added.evening-recap", "true")
     }
 
+    func settingsUp(to element: XCUIElement) {
+        for _ in 0..<12 where !(element.exists && element.isHittable) { app.swipeDown(velocity: .slow) }
+        waitForSteadyTarget(element)
+    }
+
     /// The approved plan for Community's tabs, "Yes, Find, Added and Mine on both apps": Added shows the runbook just
     /// added over the one added before, whose newer version offers Update, asks once before each Remove, then says
     /// nothing is added; Mine says how each made item stands, and Share starts the computer's own task, whose card asks before anything is public.
     private func settingsCommunityOwn() async throws {
         tapOnPhone(app.buttons["phone-settings"], repeatDiscarded: false)
         let community = app.buttons["phone-settings-community"], sides = app.segmentedControls["community-sides"]
-        // Settings opens again on the page the card took it from, or on its list.
+        // Settings opens again on the page the card took it from, or on its list: whichever shows ends the wait, since on a
+        // busy Mac a wait for the page alone runs a minute before it says the list is up.
         XCTAssertTrue(app.buttons["close-phone-settings"].waitForPresence(timeout: 20), app.debugDescription)
-        if !sides.waitForPresence(timeout: 5) {
-            XCTAssertTrue(community.waitForPresence(timeout: 10), app.debugDescription)
+        let opened = NSPredicate { _, _ in sides.exists || community.exists }
+        XCTAssertEqual(waitForPhonePredicate(opened, object: nil, timeout: 15), .completed, app.debugDescription)
+        if !sides.exists {
             waitForSteadyTarget(community)
             tapOnPhone(community, repeatDiscarded: false)
         }
@@ -142,7 +151,7 @@ extension PhoneJourney {
 
         tapOnPhone(sides.buttons["Mine"], repeatDiscarded: false)
         for (id, words) in [
-            ("release-checklist", "Shared as version 1.1.0."), ("weekly-budget", "Not shared."),
+            ("release-checklist", "Shared as version 1.1.0, added 30 times."), ("weekly-budget", "Not shared."),
             ("trip-planner", "You took it back."), ("garden-log", "Its files are gone from your repository"),
             ("inbox-sweeper", "Withdrawn from Community as harmful."),
         ] { settingsShows(settingsPart("community-item-mine-runbook-\(id)"), words) }

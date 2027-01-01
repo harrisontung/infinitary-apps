@@ -232,6 +232,22 @@ export type LinuxInstallerOptions = {
   rootUpdater?: RootUpdater;
 };
 
+/** Installs one build, asking its update twice on the way whether to go on. */
+export type LinuxInstaller = (
+  plan: LinuxInstallPlan,
+  /**
+   * Runs once the download is checked and before anything is replaced or
+   * handed over (docs/alpha.md, "Saving work before an update"); a throw
+   * there replaces nothing.
+   */
+  beforeReplace?: () => Promise<void>,
+  /**
+   * Runs once the copy is replaced or handed over, right before this program
+   * ends (docs/alpha.md, "Words not yet sent"); a throw there leaves it running.
+   */
+  beforeEnd?: () => Promise<void>,
+) => Promise<void>;
+
 /**
  * The installer an update notice runs. It downloads the offered build,
  * refuses bytes whose checksum is not the published one, installs them,
@@ -245,9 +261,7 @@ export type LinuxInstallerOptions = {
  * system asks nothing. With `allowPasswordFree` the password is asked once
  * to allow it first; a refused or closed prompt installs nothing.
  */
-export function createLinuxInstaller(
-  options: LinuxInstallerOptions,
-): (plan: LinuxInstallPlan, beforeReplace?: () => Promise<void>) => Promise<void> {
+export function createLinuxInstaller(options: LinuxInstallerOptions): LinuxInstaller {
   const spawnImpl = options.spawnImpl ?? spawn;
 
   const download = (plan: LinuxInstallPlan, file: string) =>
@@ -304,10 +318,7 @@ export function createLinuxInstaller(
   const rememberChannel = (plan: LinuxInstallPlan) =>
     rememberUpdateChannel(options.dataRoot, plan.channel, plan.version);
 
-  // `beforeReplace` runs once the download is checked and before anything
-  // is replaced (docs/alpha.md, "Saving work before an update"); a throw
-  // there replaces nothing.
-  return async (plan, beforeReplace) => {
+  return async (plan, beforeReplace, beforeEnd) => {
     const root = options.rootUpdater;
     if ((plan.package === "deb" || plan.package === "rpm") && root?.ships()) {
       if (plan.allowPasswordFree && !(await root.allowed())) await root.allow();
@@ -316,6 +327,7 @@ export function createLinuxInstaller(
         // Exactly the version offered and clicked, or nothing.
         await root.run(plan.channel, plan.version);
         await rememberChannel(plan);
+        await beforeEnd?.();
         options.relaunch();
         return;
       }
@@ -333,6 +345,7 @@ export function createLinuxInstaller(
         await rm(folder, { recursive: true, force: true });
       }
       await rememberChannel(plan);
+      await beforeEnd?.();
       options.relaunch();
       return;
     }
@@ -361,6 +374,7 @@ export function createLinuxInstaller(
         throw new UpdateInstallProblem(m.updateAppImageNotReplaced({ target }));
       }
       await rememberChannel(plan);
+      await beforeEnd?.();
       options.relaunch(target);
       return;
     }

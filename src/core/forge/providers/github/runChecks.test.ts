@@ -154,7 +154,8 @@ describe("checks timing for a hand-started run (INF-594)", () => {
   it("counts a watched run from the host's start, while it runs and after it passes", async () => {
     let run = { ...RUN };
     const { tasks, evidence, watcher, checksWords, advance, clock } = setup(() => run);
-    await evidence.read("alpha", { runId: RUN.id });
+    // A release run on the default branch is not the task's own: the read asks to watch it.
+    await evidence.read("alpha", { runId: RUN.id, watch: true });
     // GitHub started the run at 7:53:24 PM Pacific; at 11:00 PM that is 3h 06m.
     expect(checksWords()).toBe("running for 3h 06m");
 

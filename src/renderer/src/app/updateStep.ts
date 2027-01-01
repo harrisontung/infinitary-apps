@@ -101,6 +101,14 @@ export function updateStep(
     return { state: "unknown", line: statusProblem, problem: true, primary: releasesPage() };
   const install = status.install;
   const installLabel = install?.restarts ? UPDATE_WORDS.restart : m.shellUpdateInstall();
+  if (status.work?.state === "saving" && status.work.words)
+    return {
+      state: "saving",
+      line: UPDATE_WORK_WORDS.words,
+      problem: false,
+      primary: { action: "install", label: installLabel, pending: UPDATE_WORDS.waiting },
+      secondary: { action: "later", label: UPDATE_WORDS.later },
+    };
   if (status.work?.state === "saving")
     return {
       state: "saving",

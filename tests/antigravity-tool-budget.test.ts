@@ -12,6 +12,7 @@ import { CREWMATE_TOOLS } from "../src/core/pi/crewmateTaskTools";
 import { type BoundTool, bindTools } from "../src/core/session/tools";
 import { crewmateToolDelegate } from "./helpers/crewmateToolDelegate";
 import { firstmateTools } from "./helpers/firstmateTools";
+import { overListLine } from "./helpers/promptBudget";
 
 /**
  * Intent: issue #324 and the captain's words on INF-9197, "we should make it
@@ -26,15 +27,24 @@ import { firstmateTools } from "./helpers/firstmateTools";
 /** The most the app's own tools may take of the budget; the rest is the person's. */
 const CEILING = 17_000;
 
+/**
+ * Where the prompt-budget check on main asks for a trim of the crewmate list
+ * (docs/testing.md, "The prompt budget's two lines"). The captain approved it
+ * after the ceiling, the list's only line, failed three changes and two
+ * batches in one day.
+ */
+const CREWMATE_WARNING = 16_000;
+
 function servedBy(tools: readonly BoundTool[]) {
   return new AcpToolServer(tools).served;
 }
 
 describe("Antigravity's tool budget", () => {
-  it("serves every crewmate tool well under the budget, cutting none", () => {
+  it("serves every crewmate tool under its hard line, cutting none", () => {
     const served = servedBy(bindTools(CREWMATE_TOOLS, crewmateToolDelegate()));
     expect(served.map((tool) => tool.name)).toEqual(CREWMATE_TOOLS.map((tool) => tool.name));
-    expect(agyListTokens(served)).toBeLessThanOrEqual(CEILING);
+    const lines = { warning: CREWMATE_WARNING, limit: CEILING };
+    expect(overListLine("Crewmate tool list", lines, agyListTokens(served))).toEqual([]);
     expect(agyCut(served)).toEqual([]);
   });
 

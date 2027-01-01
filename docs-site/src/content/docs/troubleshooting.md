@@ -166,6 +166,16 @@ Without it, Infinitary says "Claude Code isn't installed on this computer. Insta
 If yours is too old, it names the version needed and says to run `claude update`.
 On another computer, Claude Code signs in there itself: log in to it there once, and Infinitary uses that login.
 
+## Commands cannot reach the network through your proxy
+
+Infinitary uses the proxy it is started with, such as when you open it from a terminal where `HTTPS_PROXY` is set.
+Your first mate and the commands crewmates run then get `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY` and `NO_PROXY`, and addresses on the same computer are reached without the proxy.
+Infinitary's own requests go through it only when you also set `NODE_USE_ENV_PROXY=1`.
+To add, change or remove the proxy, press **Stop** in Settings → **General**, quit Infinitary, and start it again with the proxy you want, or with none.
+**Start at login** uses the proxy from the last time you started it yourself, if there was one.
+Another computer that runs work uses the proxy that was set there when it joined.
+Commands that run in a container and the crew's browser do not use this proxy.
+
 ## Still stuck
 
 See [Get help](/get-help/).

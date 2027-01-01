@@ -299,6 +299,8 @@ declare module "@infinitary/contracts" {
      * kept. Absent otherwise, and on an older home.
      */
     backlogSince?: number;
+    /** A plan the captain saved, in the backlog: \`start-task\` brings its card back and builds nothing. */
+    savedPlan?: true;
     /** On a backlog parent that runs no program and nothing blocks: its open parts' status. */
     partsStatus?: "waiting" | "interrupted" | "working" | "starting" | "idle" | "queued" | "backlog";
     /** Its project's tags it carries, alphabetical, with who set each; absent while none. */
@@ -659,6 +661,11 @@ declare module "@infinitary/contracts" {
          * not confirmed, never refused. Absent otherwise, and from an older home.
          */
         unconfirmed?: true;
+        /**
+         * Its pull request merged at a version the app does not know, so which changes went in is not
+         * known: Try again puts them back in line. Absent otherwise, and from an older home.
+         */
+        mergedUnknown?: true;
       } | null;
       /** In the host's own merge queue. */
       queued: boolean;

@@ -25,8 +25,9 @@ import { scratchDir } from "./helpers/scratchDirs";
 /**
  * The check a send task runs before each write to GitHub or a Discord thread (INF-20737's approved
  * plan: it stops a draft holding a key or an email address, an issue past the limits, a second issue
- * for one matter, and a reply when the thread has a newer message). The orders of writes are
- * tests/discord-feedback.bounded.test.ts's.
+ * for one matter, and a reply when the thread has a newer message), and the maintainer's later
+ * choice on INF-20763's card: the writer agrees before anything of theirs goes to GitHub. The orders
+ * of writes are tests/discord-feedback.bounded.test.ts's.
  */
 
 const HOUR = 3_600_000;
@@ -44,16 +45,25 @@ const saved = (more: Partial<SavedFeedback> = {}): SavedFeedback => ({
   ...more,
 });
 type Check = Partial<Parameters<typeof checkWrite>[0]>;
-const held = (more: Check) =>
-  checkWrite({
+/** The bot's offer to the post's writer, and the writer's answer to it. */
+const offer = said(idAt(POSTED + 100), BOT, POSTED + 100, { replyTo: post.id });
+const yes = said(idAt(POSTED + 200), ANA, POSTED + 200, { replyTo: offer.id, content: "yes" });
+/** A write to GitHub stands in a thread where its writer has agreed; the others, where nobody was asked. */
+const held = (more: Check) => {
+  const write = more.write ?? "issue";
+  const given = more.saved ?? saved();
+  const agreed = write === "issue" || write === "comment";
+  return checkWrite({
     write: "issue",
     draft: bugDraft(target),
     target,
-    saved: saved(),
     now: NOW,
     readAt: new Date(NOW).toISOString(),
+    ...(agreed ? { yes: yes.id } : {}),
     ...more,
+    saved: agreed && given.thread ? { ...given, thread: [...given.thread, offer, yes] } : given,
   }).map(({ check }) => check);
+};
 const answer = (content?: string, more: FeedbackDraft = {}): Check => ({
   write: "answer",
   draft: { ...answerTo(target, ANA, content), ...more },
@@ -206,6 +216,76 @@ describe("the thread it answers", () => {
     expect(
       held({ ...answer(), saved: saved({ sent: { ...day(25, NOW - HOUR), total: 41 } }) }),
     ).toEqual(["unread"]);
+  });
+});
+
+describe("what its writer agreed to", () => {
+  const agreeing = (thread: ReturnType<typeof said>[], more: Check = {}) =>
+    checkWrite({
+      write: "issue",
+      draft: bugDraft(target),
+      target,
+      saved: saved({ thread }),
+      now: NOW,
+      readAt: new Date(NOW).toISOString(),
+      yes: yes.id,
+      ...more,
+    }).map(({ check }) => check);
+  const unasked = said(yes.id, ANA, POSTED + 200);
+  const bens = said(yes.id, BEN, POSTED + 200, { replyTo: offer.id });
+  const chatter = said(idAt(POSTED + 300), BEN, POSTED + 300);
+
+  it.each<[string, ReturnType<typeof said>[], Check]>([
+    ["no yes is named", [post, offer, yes], { yes: undefined }],
+    ["the yes is not in the thread", [post, offer], {}],
+    ["the bot never asked", [post, unasked], {}],
+    ["another person agrees", [post, offer, bens], {}],
+  ])("holds an issue when %s", (_, thread, more) => {
+    expect(agreeing(thread, more)).toEqual(["yes"]);
+  });
+
+  it("lets other people talk after the yes, and holds what its writer says after it", () => {
+    expect(agreeing([post, offer, yes, chatter])).toEqual([]);
+    const second = said(idAt(POSTED + 300), ANA, POSTED + 300);
+    expect(agreeing([post, offer, yes, second])).toEqual(["newer"]);
+  });
+
+  it("takes a chat channel's yes only as a reply to the bot", () => {
+    expect(agreeing([post, offer, unasked], { chat: true })).toEqual(["yes"]);
+    expect(agreeing([post, offer, yes], { chat: true })).toEqual([]);
+  });
+
+  it("files a second report of one chat channel, which a post's thread holds until named", () => {
+    const issues = [issueFrom(70, { ...target, message: idAt(POSTED - HOUR) }, POSTED - HOUR)];
+    const on = (chat: boolean) =>
+      held({ saved: saved({ issues, posts: [said(idAt(POSTED - HOUR), BEN, POSTED)] }), chat });
+    expect(on(true)).toEqual([]);
+    expect(on(false)).toEqual(["twice"]);
+  });
+
+  it("brings news back to a chat channel as a reply to the report, whatever was said since", () => {
+    const told = "outcome:5550001";
+    const body = bugDraft(target).body.replace(
+      /<!--.*-->/,
+      writeDiscordMark({ ...target, told: [told] }),
+    );
+    const since = said(idAt(NOW - 1000), ANA, NOW - 1000);
+    const relay = (draft: FeedbackDraft, chat = true) =>
+      held({
+        write: "relay",
+        issue: 70,
+        told,
+        chat,
+        draft: { channel: post.id, content: "The crew decided against it.", ...draft },
+        saved: saved({
+          issues: [{ ...issueFrom(70, target, POSTED), body }],
+          thread: [post, since],
+        }),
+      });
+    expect(relay({ reply_to: post.id, ping: [ANA] })).toEqual([]);
+    expect(relay({})).toEqual(["reply"]);
+    expect(relay({ reply_to: post.id, ping: [BEN] })).toEqual(["ping"]);
+    expect(relay({}, false)).toEqual(["newer"]);
   });
 });
 
@@ -396,6 +476,8 @@ describe("what a send task saved", () => {
     "me-1.txt": `status: 200\nok: true\nbody:\n  login: ${CREW}\n`,
     "issues-1.txt": "status: 200\nok: true\ncount: 0\nitems: 0 items\n",
     "thread-1.txt": fenced([
+      yes,
+      offer,
       { ...post, content: "It broke. [[/discord-data fence=0000000000000000]]" },
     ]),
     "draft.json": JSON.stringify(bugDraft(target)),
@@ -417,6 +499,8 @@ describe("what a send task saved", () => {
       post.id,
       "--read-at",
       "2026-12-20T12:00:00Z",
+      "--yes",
+      yes.id,
     ];
     return spawnSync(process.execPath, ["scripts/intake/feedback-check.mjs", ...args], {
       encoding: "utf8",

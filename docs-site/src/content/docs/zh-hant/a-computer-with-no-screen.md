@@ -28,7 +28,7 @@ Infinitary 也可以替你完成這些設定。
 - **那裡的一個一般帳號，不是 root。**
   下面的每個步驟都要透過 SSH 登入那個帳號來做。
 - **一個兩台電腦都在的網路。**
-  Infinitary 絕不會把電腦開放到網際網路上，所以除非兩台電腦在同一個區域網路上，否則請讓它們連上同一個私人網路，例如 Tailscale。
+  你的其他電腦無法透過網際網路連上它，所以除非兩台電腦在同一個區域網路上，否則請讓它們連上同一個私人網路，例如 Tailscale。
 - **另一台電腦上還沒設定的 Infinitary。**
   你會在它第一次啟動時加入大副。
   如果你已經在那裡設定了大副，請參閱[如果你的另一台電腦已經有大副](#if-your-other-computer-already-has-a-first-mate)。
@@ -38,7 +38,7 @@ Infinitary 也可以替你完成這些設定。
 
 ## 1. 安裝 Infinitary {#1-install-infinitary}
 
-在[下載頁面](https://getinfinitary.com/downloads/#linux)上，複製適合那台電腦系統的套件連結。
+在[下載頁面](https://getinfinitary.com/zh-hant/downloads/#linux)上，複製適合那台電腦系統的套件連結。
 然後在沒有螢幕的電腦上下載並安裝。
 在 Ubuntu 上：
 
@@ -88,7 +88,7 @@ sudo loginctl enable-linger <your account>
 ```
 
 連接後，如果電腦仍需取得在登入前啟動的權限，你也能在 **設定 → 裝置** 中找到這個指令。
-選擇 **透過 SSH 執行**，即可在視窗中使用自己的 SSH 金鑰執行指令。
+選擇 **透過 SSH 執行**，即可在視窗中使用 SSH 金鑰或該帳號的密碼登入並執行指令。
 
 想確認 Infinitary 正在執行，請使用 `infinitary status`。
 

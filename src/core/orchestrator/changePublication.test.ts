@@ -1539,8 +1539,12 @@ describe("the crew's pull request in a project whose merges need a review", () =
     const harness = setup({ forge });
     await insertDirectPrTask(harness.tasks, harness.repos);
     const repoId = harness.tasks.get("ab12cd34")?.repoId as string;
-    const open = () =>
-      harness.service.publication.open("ab12cd34", { title: "fix: ship the meter", body: "b" });
+    const open = (extra: { branch?: string; base?: string } = {}) =>
+      harness.service.publication.open("ab12cd34", {
+        title: "fix: ship the meter",
+        body: "b",
+        ...extra,
+      });
     return { ...harness, forge, repoId, open };
   }
 
@@ -1551,6 +1555,43 @@ describe("the crew's pull request in a project whose merges need a review", () =
     expect(forge.ruleReads).toEqual(["main"]);
     expect(repos.get(repoId)?.reviewGate).toMatchObject({ state: "on", from: "rules" });
     expect(tasks.get("ab12cd34")?.delivery?.reviewDraft).toEqual({ number: 42, draft: true });
+  });
+
+  it("opens a locally renamed task branch as a review draft when its base is named", async () => {
+    const own = "fm/task-ab12cd34";
+    const renamed = "bugfix/abo/renamed-review-draft";
+    const forge = new RuledForge();
+    forge.rules = true;
+    forge.change = null;
+    const harness = setup({ forge });
+    const { repo } = await harness.repos.setup({ kind: "init", name: "review-renamed-local" });
+    harness.repos.configure(repo.id, { delivery: "direct-pr" });
+    const { id: repoId, path } = repo;
+    execFileSync("git", ["-C", path, "checkout", "-q", "-b", own]);
+    execFileSync("git", ["-C", path, "branch", "-m", renamed]);
+    insertTask(harness.tasks, { repoId, repoDir: path, worktreeDir: path, branch: own });
+    const opened = await harness.service.publication.open("ab12cd34", {
+      title: "fix: ship the meter",
+      body: "b",
+      base: "main",
+    });
+    expect(opened).toContain("Opened pull request #42");
+    expect(forge.drafts).toEqual([true]);
+    expect(forge.bases).toEqual(["main"]);
+    expect(forge.ruleReads).toEqual(["main"]);
+    expect(harness.tasks.get("ab12cd34")?.delivery?.reviewDraft).toEqual({
+      number: 42,
+      draft: true,
+    });
+  });
+
+  it("opens a different explicitly named branch as before when reviews are required", async () => {
+    const { forge, repos, repoId, open } = await opening(true);
+
+    expect(await open({ branch: "bugfix/abo/other-change" })).toContain("Opened pull request #42");
+    expect(forge.drafts).toEqual([false]);
+    expect(forge.ruleReads).toEqual([]);
+    expect(repos.get(repoId)?.reviewGate).toBeUndefined();
   });
 
   it("opens it ready when the rules ask for none, the read fails, or the person turned it off", async () => {
@@ -1657,6 +1698,7 @@ describe("the crew's review draft keeps its record whatever its story's first wr
         title: change.title,
         readiness: change.draft ? "draft" : "clean",
         review: change.draft ? { state: "none", asks: [{ name: "alice" }] } : { state: "approved" },
+        approvals: { by: change.draft ? [] : [{ name: "alice" }], changesBy: [] },
       };
     }
     override async putIn(change: ForgeChange, sha: string) {
@@ -1668,23 +1710,29 @@ describe("the crew's review draft keeps its record whatever its story's first wr
     }
   }
 
-  async function run(opener: (typeof OPENERS)[number], lose: Loss) {
+  async function run(opener: (typeof OPENERS)[number], lose: Loss, rename = false) {
+    const own = "fm/task-ab12cd34";
+    const branch = rename ? "bugfix/abo/recovered-review-draft" : own;
     const forge = new LossyForge();
     forge.opened = { ...forge.opened, headSha: head };
     forge.change =
-      opener === "a person"
-        ? { ...forge.opened, branch: "fm/task-ab12cd34", body: "", draft: true }
-        : null;
-    const { tasks, repos, service, readHead } = setup({ forge });
-    await insertDirectPrTask(tasks, repos);
+      opener === "a person" ? { ...forge.opened, branch, body: "", draft: true } : null;
+    const { tasks, repos, service, readHead } = setup({
+      forge,
+      ...(rename
+        ? { checkedOut: async () => ({ branch, head, dirty: false, renamedFrom: [own] }) }
+        : {}),
+    });
+    await insertDirectPrTask(tasks, repos, rename ? { deviceId: "remote" } : {});
     repos.configure(tasks.get("ab12cd34")?.repoId as string, {
       origin: "https://github.com/x/y.git",
     });
     readHead.mockResolvedValue(head);
-    tasks.delivery.updateChangePresentation("ab12cd34", () => ({
-      revisions: [{ ...storyFixture(), destination }],
-      receipts: [],
-    }));
+    tasks.delivery.updateChangePresentation(
+      "ab12cd34",
+      () => ({ revisions: [{ ...storyFixture(), destination }], receipts: [] }),
+      branch,
+    );
     const open = () =>
       service.publication.open("ab12cd34", { title: "fix: ship it", presentation: 1 });
     forge.lose = lose;
@@ -1693,7 +1741,6 @@ describe("the crew's review draft keeps its record whatever its story's first wr
     if (lose !== "nothing") await open();
     forge.states = ["success"];
     await service.checks.run("ab12cd34");
-    const before = forge.calls.length;
     const click = await service.merges.merge("ab12cd34", {
       head,
       prNumber: 42,
@@ -1706,7 +1753,7 @@ describe("the crew's review draft keeps its record whatever its story's first wr
       delivery: tasks.get("ab12cd34")?.delivery,
       opened: [...forge.drafts],
       click,
-      sent: forge.calls.slice(before).filter((call) => /^(markReady|putIn)/.test(call)),
+      sent: forge.calls.filter((call) => /^(markReady|putIn)/.test(call)),
     };
   }
 
@@ -1737,5 +1784,17 @@ describe("the crew's review draft keeps its record whatever its story's first wr
         }
       }
     expect(cases).toBe(OPENERS.length * LOSSES.length);
+  });
+
+  it("keeps a renamed task branch's draft record when its opening answer was lost", async () => {
+    const seen = await run("the review rule", "answer", true);
+
+    expect(seen.opened).toEqual([true]);
+    expect(seen.delivery?.reviewDraft).toMatchObject({ number: 42, draft: false });
+    expect(seen.click).toMatchObject({ ok: true });
+    expect(seen.sent).toEqual([
+      `markReady ${head}`,
+      `putIn bugfix/abo/recovered-review-draft ${head}`,
+    ]);
   });
 });

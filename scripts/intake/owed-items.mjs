@@ -490,15 +490,15 @@ export function botCommentsToRead({ open = [], comments = [], permissions = {} }
  * words by its number and a comment's by its id where they were read; without them nothing is marked.
  */
 export function markDiscord({ open, closed, comments }, bodyOf) {
-  const authors = new Map();
   const markItem = (item) => {
     const discord = discordAuthor({ ...item, body: bodyOf.item(item) });
-    if (!discord) return item;
-    authors.set(item.number, discord);
-    return { ...item, discord };
+    return discord ? { ...item, discord } : item;
   };
-  const items = { open: open.map(markItem), closed: closed.map(markItem) };
-  return { ...items, comments: comments.map((c) => (relayedFor({ ...c, body: bodyOf.comment(c) }, authors.get(issueOf(c)) ?? null) ? { ...c, relay: true } : c)) };
+  return {
+    open: open.map(markItem),
+    closed: closed.map(markItem),
+    comments: comments.map((c) => (relayedFor({ ...c, body: bodyOf.comment(c) }) ? { ...c, relay: true } : c)),
+  };
 }
 
 /** The issues the filing account made with the label, whose own words say whether their mark holds. */
@@ -506,14 +506,16 @@ const maybeDiscord = ({ open = [], closed = [] }) => [...open, ...closed].filter
 
 /**
  * The filing account's comments whose words can still change what the round lists, the newest one of
- * each Discord issue at a time: only the newest crew reply sets an item's clock, so the reading of
- * one issue ends at the first comment that carries nobody's words over. None on an issue the list
- * leaves out anyway, nor from before a closed one closed.
+ * each issue labeled from Discord at a time: only the newest crew reply sets an item's clock, so the
+ * reading of one issue ends at the first comment that carries nobody's words over. None on an issue
+ * the list leaves out anyway, nor from before a closed one closed.
  */
 export function relaysToRead({ open = [], closed = [], comments = [], permissions = {}, commentsRead = [] }) {
   const canWrite = writerIn(permissions);
   const known = new Set(commentsRead.map(String));
-  return [...open, ...closed].filter((item) => item.discord && !neverListed(item, canWrite)).flatMap((item) => {
+  // The crew labels an issue it did not file when it notes a Discord post there.
+  const noted = (item) => item.discord || labelsOf(item).includes(FROM_DISCORD);
+  return [...open, ...closed].filter((item) => noted(item) && !neverListed(item, canWrite)).flatMap((item) => {
     const seen = comments.filter((c) => issueOf(c) === item.number && !(at(c.created_at) <= at(item.closed_at)));
     const newest = seen.filter((c) => !c.relay && (c.crewReply || canWrite(c))).reduce((last, c) => (last && at(last.created_at) > at(c.created_at) ? last : c), null);
     return newest?.id && loginOf(newest) === FILING_ACCOUNT && !known.has(String(newest.id)) ? [newest.id] : [];

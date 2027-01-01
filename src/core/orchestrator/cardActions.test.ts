@@ -14,7 +14,6 @@ import {
   allowFieldOf,
   INTEGRATION_APPROVAL_WORDS,
   type IntegrationApprovalChoice,
-  integrationApprovalsTitle,
   NOT_ALLOWED_WHY,
 } from "@shared/integrations";
 import type { IntegrationAllowance, IntegrationAsk, WriteAsk } from "@shared/writeAsk";
@@ -485,7 +484,7 @@ describe("a crewmate's integration approval card (INF-2993)", () => {
       "integration-ask-pr-a",
     ]);
     const folded = cards.find((card) => card.id === "integration-ask-pr-a");
-    expect(folded?.title).toBe(integrationApprovalsTitle(3, "GitHub"));
+    expect(folded?.title).toBe("Let “Open the proof…” take 3 actions on GitHub?");
     expect(folded?.actions.map((action) => action.label)).toEqual([
       INTEGRATION_APPROVAL_WORDS.deny,
       INTEGRATION_APPROVAL_WORDS.once,
@@ -775,7 +774,7 @@ describe("a crewmate's integration approval card (INF-2993)", () => {
     await tick();
     expect(send).not.toHaveBeenCalled();
     expect(h.supervisor.cards.get("integration-ask-pr-a")?.title).toBe(
-      integrationApprovalsTitle(2, "GitHub"),
+      "Let “Open the proof…” take 2 actions on GitHub?",
     );
   });
 });
@@ -854,6 +853,7 @@ describe('Yes, and make it standing on a crewmate\'s kept write (docs/forge.md, 
     const h = await askedStanding(sendWriteAsk);
     const before = h.ops.length;
 
+    const clickedAt = Date.now();
     expect(h.supervisor.cardActions.act(h.card.id, STANDING_YES_ACTION_ID)).toEqual({});
     await tick();
 
@@ -866,7 +866,8 @@ describe('Yes, and make it standing on a crewmate\'s kept write (docs/forge.md, 
     expect(told[0]).toContain("infinitary-app-axi change direction, op add, scope meter");
     expect(told[0]).toContain(`from ${h.card.id}`);
     // The click is the captain's words on that card, so the first mate's
-    // citation of it is heard there, for the card's own words and project.
+    // citation of it is heard there, for the card's own words and project,
+    // as of the click (outside request #3225).
     expect(
       h.supervisor.overrides.directionWords(h.card.id, undefined, undefined, {
         text: COVERS,
@@ -875,6 +876,7 @@ describe('Yes, and make it standing on a crewmate\'s kept write (docs/forge.md, 
     ).toEqual({
       ok: true,
       heard: { from: "card", card: h.card.id, title: "Post the reply on issue 141?" },
+      heardAt: clickedAt,
     });
     for (const saved of [
       { text: "Post anything on this project", scope: "meter" },

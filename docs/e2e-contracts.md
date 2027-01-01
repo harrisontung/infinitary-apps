@@ -70,6 +70,7 @@ The journey still owns its scenario values, enabled accounts, timestamps, author
 | Predecessor/future profile formats, retired stores and installer markers | `tests/e2e/savedDataFixtures.ts` |
 | A paired computer reached from elsewhere | `tests/e2e/deviceFixtures.ts` |
 | Staged card media directories | `tests/e2e/cardFixtures.ts` |
+| Folders finished moves set aside, and how far a move to the computer went | `tests/e2e/setAsideFixtures.ts` |
 | Closed tasks' working files kept apart | `tests/e2e/keptFilesFixtures.ts` |
 | Isolated service-manager behavior, retained sign-in sentinels, a taken-back join's note and a join held part way | `tests/e2e/workFixtures.ts` |
 
@@ -113,6 +114,11 @@ This guard catches accidental observer writes directly, rather than waiting for 
 ## Named save points in forge and personal fixtures
 
 The GitHub stand-in (`tests/e2e/githubStub.ts`) is a coherent external system, checked through the app's own forge by `tests/githubStub.test.ts`.
+Its sign-ins (`githubStubSignIn.ts`),
+runs,
+checks and commit statuses (`githubStubRuns.ts`),
+issues and comments (`githubStubIssues.ts`) and the project's git repository (`githubStubRepo.ts`) live beside it,
+and a spec imports them all from `githubStub.ts`.
 A change carries the title and body it was opened with (`open_change`) or served with (`servePull` names both); the stand-in never makes one up.
 Its head is the task branch's own commit, read live through `headOf`, so a later push moves it.
 A merge is GitHub's squash at the head the app asks for, recorded with its title and message (`merges()`), and refused with 409 when the head moved on since (`onMergeRequest` lands such a push), or with 405 for a head `conflicts` names as in conflict with newer work.
@@ -141,7 +147,12 @@ A behavior a few journeys share across many turns is a scenario the journey name
 
 After a card script finishes sending synthetic gestures while focus is elsewhere, `frameGesturesDecided(page)` (`tests/e2e/frames.ts`) waits out the app's focus-grace frames before a journey checks that nothing opened or gives the frame focus with a real press.
 
-Chromium drops native clicks into a hidden window's sandboxed frames, so an e2e spec dispatches clicks in-frame with `clickInBody` (`tests/e2e/stack.ts`), which focuses the target before dispatching its click.
+Chromium drops native clicks into a hidden window's sandboxed frames,
+so an e2e spec dispatches clicks in-frame with `clickInBody` (`tests/e2e/stack.ts`),
+which focuses the target and presses Shift in its frame before dispatching its click.
+A card's page keeps what it stages in the unsent draft only once the browser itself says the person did something there (`src/shared/plugins/frameFormScript.ts`),
+which it never says of a dispatched event,
+so a journey that dispatches a click itself reads no staged setting back from the draft.
 The `e2e-frame-actions` lint follows frame locator chains and helpers and refuses native pointer actions; a journey whose subject is native input itself keeps a reason next to that action (`docs/testing.md`, "The lint").
 Such a native press, or a wheel turn, into the shown card right after the stage changed waits for `stageAtRest` (`tests/e2e/stack.ts`): as a stage move ends, Chromium can still aim a press by the window's earlier drawing and send it to the window's own page, on the frame's element, so the page inside never hears it.
 A card refuses its commands until its incoming move ends, so every journey key waits for `cardArrived` (`tests/e2e/cardArrival.ts`) on its own: `pressWindowKey`, `pressKey`, the keyboard of each page `launchApp` opens and every `locator.press` wait until nothing on the stage is leaving, the shown entry has drawn and nothing on it is moving.
@@ -162,7 +173,12 @@ A row's card takes that focus only once the Tasks panel's page has answered as w
 A journey's own `focus()` and a window key the app takes begin no press, so a journey that moves focus or presses a key after `pressRow` first waits for `shownEntry` to hold the focus, or the card's focus lands after the journey's and takes it away (`tests/e2e/card-leave.spec.ts`).
 A press that begins with its `pointerdown` keeps that focus, as the captain's does (`tests/e2e/row-press-card-appears.spec.ts`).
 In a serial file the next test's press is right after too, so a test that brings a card forward ends once it has appeared (`tests/e2e/record-controls.spec.ts`).
-`clickInBody` is a focus and a click, not a full pointer press: where the target acts on `pointerdown` as well, such as a Tasks row that closes its summary on `pointerdown` and opens its record on the click, the journey dispatches `pointerdown` before it (`tests/e2e/crew-hover.spec.ts`).
+`clickInBody` is a focus,
+a Shift press and a click,
+not a full pointer press:
+where the target acts on `pointerdown` as well,
+such as a Tasks row that closes its summary on `pointerdown` and opens its record on the click,
+the journey dispatches `pointerdown` before it (`tests/e2e/crew-hover.spec.ts`).
 A dispatched pointer event never moves Chromium's native pointer, so a journey keeps a target's entry and exit in one stream.
 After a native hover onto a key, a dispatched `pointerover` elsewhere leaves the native pointer on that key, and its next native hover sends only `pointermove`, never the `pointerover` that opens a summary; `tests/e2e/card-task-keys.spec.ts` dispatches both, and keeps one sliding journey for native entry across the frame boundary.
 Playwright emulates a focused window for the hidden window's main frame alone, and a card's or a panel's frame in a process of its own can then miss that focus: its `document.hasFocus()` stays false, so neither the shell nor the frame's script can put the keyboard in it.
@@ -372,11 +388,21 @@ A session runs turns when it names a session (`--session-id=`, `--resume=`) or a
 
 - **The box.**
   The client runs with `CLAUDE_CONFIG_DIR`, `TMPDIR` and `CLAUDE_CODE_TMPDIR` inside the run's throwaway HOME - the account's own folder when the app names one, else that HOME's `.claude`, and a folder outside HOME is refused; the client keeps its own scratch in `/tmp/claude-<uid>` unless `CLAUDE_CODE_TMPDIR` names another folder, and never removes it, so the box keeps a `CLAUDE_CODE_TMPDIR` the app names inside that HOME, as a crewmate's task's temporary folder, and otherwise names its own - the dummy `MOCK_CLAUDE_API_KEY`, `ANTHROPIC_BASE_URL` at the mock provider, nonessential traffic and the updater off, and a Keychain shim first on its `PATH`.
-  Neither the client nor the app inherits the session that ran the tests: the e2e global setup drops its `CLAUDECODE`, `AI_AGENT`, `CLAUDE_*` and `ANTHROPIC_*`, and `tests/e2e/launch.ts` builds the app's environment without them (`tests/helpers/runnerSession.ts`).
+  Neither the client nor the app inherits the session that ran the tests:
+  the e2e global setup drops its `CLAUDECODE`,
+  `AI_AGENT`,
+  `CLAUDE_*` and `ANTHROPIC_*`,
+  and every model provider key Pi would read (`*_API_KEY`,
+  `HF_TOKEN`,
+  `COPILOT_GITHUB_TOKEN`,
+  `GOOGLE_APPLICATION_CREDENTIALS`,
+  `GOOGLE_CLOUD_LOCATION`,
+  in any case),
+  and `tests/e2e/launch.ts` builds the app's environment without them (`tests/helpers/runnerSession.ts`).
   A run from a Claude crewmate therefore hands the client no messaging socket, token, session id or effort, and the client's entrypoint and SDK version are the SDK's own, as in CI; every `CLAUDE_*` it sees is the app's or the box's.
   The shim records each lookup and answers "not found" (exit 44).
   With `credential: "settings"` the box adds neither the dummy key nor an `ANTHROPIC_BASE_URL` and keeps the one its session handed it,
-  so only the session can name a token command and an address (`claudeAccess.integration.test.ts`).
+  so only the session can name a token command, an address and its key (`claudeAccess.integration.test.ts`).
   A set `CLAUDE_CONFIG_DIR` already suffixes the Keychain service name (`docs/claude-client.md`).
   The spec asserts both: every lookup names a suffixed service (measured on client 2.1.234: `Claude Code-<hash>` and `Claude Code-credentials-<hash>`), and every request carries the dummy key and no `authorization` header.
   The bundled binary runs windowless on macOS, so the plan's hand-written protocol fallback was not needed.
@@ -384,6 +410,11 @@ A session runs turns when it names a session (`--session-id=`, `--resume=`) or a
   The app's `settingSources: []` keeps out every agent definition in the box's HOME, the working copy and the folders above it.
   `src/core/claude/claudeCrewAgents.integration.test.ts` plants one in each place; none reaches the model, and with the client's own agents off the crewmate is offered none.
   The client always reads one folder the box cannot move, the machine's managed Claude folder (`/Library/Application Support/ClaudeCode` on macOS, `/etc/claude-code` on Linux); on a machine with agents there, that test fails and names them.
+  A hook there runs on the boxed client's tool calls too:
+  on a machine whose managed hook refuses a stand-in's shell command,
+  the journey cannot pass there,
+  and the git stand-in (`scenarios/gitStatus.ts`) reports the refusal's first line in git's place,
+  so the failure names the hook.
   `credential: "subscription"` swaps the key for a dummy subscription token (`MOCK_CLAUDE_OAUTH_TOKEN`), with which the client pushes plan readings a key never gets, and `maxRetries` sets its retries; the Claude seat's integration test uses both.
 - **Reuse only executable preparation.**
   Turn-mode `writeMockClaudeClient(home, options)` prepares its launcher, auth/catalog script and Keychain shim once per worker process.
@@ -442,8 +473,13 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
   Those temp dirs are removed when the Playwright worker exits (`close()` keeps them: a relaunch reads the same userData after quit).
   `close()` asks the app to quit and waits for its process to end; the quit itself takes milliseconds, and the rest is Chromium's own shutdown, which a loaded Mac can stretch to seconds (`docs/architecture.md`, the sharp edges).
   After 20 seconds the helper kills the process and says so on the log, so a quit that never ends costs a warning rather than a file's `afterAll`; `close()` then answers `killed`, and otherwise `quit`, which a journey whose intent is a prompt quit asserts (the Secrets restart journey in `secrets.spec.ts`).
-  Playwright's own close also waits for every pipe to the process to close and for the app's debugging connection to drop, and on Linux a program the app starts inherits the app's descriptors, those pipes and that connection among them.
-  So once the process has ended, the helper gives Playwright 2 more seconds, then closes its ends of the pipes, says so on the log and answers `quit`: a program the app leaves running, such as an approved Secrets run, does not hold the close until it ends.
+  Playwright's own close also waits for every pipe to the process to close and for the app's debugging connection to drop.
+  A program the app starts on Linux holds neither (`docs/architecture.md`, "The descriptors every child holds").
+  Should another process still hold one once the app's has ended,
+  the helper gives Playwright 2 more seconds,
+  then closes its ends of the pipes,
+  says so on the log and answers `quit`,
+  so nothing the app leaves running holds the close until it ends.
   On a Mac such a program keeps the app's crash handler alive instead,
   which holds the pipes alone,
   so there the helper closes its ends a quarter of a second after the process has ended,

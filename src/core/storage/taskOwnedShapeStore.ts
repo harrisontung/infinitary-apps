@@ -42,6 +42,7 @@ export const PLACEMENT_FIELDS = [
   "home_copy",
   "away_copies",
   "start_at_approval",
+  "start_after",
   "needs_merge",
   "side_effect",
   "side_effect_moment",

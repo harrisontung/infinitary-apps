@@ -17,7 +17,7 @@ import type { AddressInfo } from "node:net";
 import { dirname, join, relative } from "node:path";
 import type { Card } from "@shared/cards";
 import { FILES_COMMAND } from "@shared/files";
-import { AHEAD_CARD_WORDS, GOOGLE_DATA_KEPT, NOTICE_ACCEPTED } from "@shared/integrations";
+import { GOOGLE_DATA_KEPT, NOTICE_ACCEPTED } from "@shared/integrations";
 import { PROTOCOL_VERSION } from "@shared/ipc";
 import { outsideDataDeletedNote } from "@shared/savedOutsideData";
 import { secretBringRows } from "@shared/secretBring";
@@ -288,7 +288,7 @@ describe("the integrations command on a computer that runs work", () => {
     ]);
     expect(answers[0]?.output).toContain(kept[0]?.id);
     const card = home.supervisor.cards.snapshot().find((one) => one.taskId === "t-ahead");
-    expect(card?.title).toBe(AHEAD_CARD_WORDS.title("GitHub"));
+    expect(card?.title).toBe("Let “website” use GitHub?");
     expect(github.seen).toEqual([]);
   });
 

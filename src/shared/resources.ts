@@ -5,7 +5,10 @@ import {
   diskObservationSchema,
   diskReceiptSchema,
   diskResourcesSchema,
+  diskTasksRequestSchema,
+  diskTasksSchema,
 } from "./diskResources";
+import { FACT_GAP } from "./factGap.ts";
 import { formatNumber } from "./i18n/format.ts";
 import * as m from "./i18n/messages.generated.ts";
 import { keptFilesOrders } from "./keptFiles";
@@ -23,6 +26,8 @@ export const RESOURCE_MAX_AGE_MS = 10_000;
 export { RESOURCE_READ_TIMEOUT_MS } from "./resourceReadTimeout";
 export const RESOURCE_OBSERVATIONS_SINCE = "6.3.0";
 export const DISK_ORDER = "inf:computer:disk";
+/** The open tasks whose own files hold the most of the volumes named. */
+export const DISK_TASKS_ORDER = "inf:computer:disk-tasks";
 export const RESOURCE_ORDER = "inf:computer:resources";
 
 const bytes = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
@@ -284,6 +289,11 @@ export const resourceOrders = {
     request: z.union([z.tuple([]), z.tuple([diskReceiptSchema])]),
     response: diskObservationSchema.nullable(),
   },
+  [DISK_TASKS_ORDER]: {
+    effect: "read",
+    request: z.tuple([diskTasksRequestSchema]),
+    response: diskTasksSchema.nullable(),
+  },
   [FSEVENTSD_RESTART_ORDER]: {
     effect: "change",
     // The second item turns the automatic restart on in the same administrator prompt.
@@ -372,7 +382,7 @@ export function taskResourceWords(share: {
       ? []
       : [m.uiTaskResourceGraphics({ percent: fixed(share.graphicsFraction * 100, 0) })]),
     m.uiTaskResourceUseProcesses({ processes: share.processCount }),
-  ].join(" · ");
+  ].join(FACT_GAP);
 }
 
 function memoryWords(share: { residentBytes: number; heldBytes?: number }): string {

@@ -19,6 +19,7 @@ export function decide(input: {
   digest?: Json;
   judged?: Json[];
   verdict?: Json;
+  find?: Json;
   meta?: Meta | null;
   releases: Json[];
   strategyFile: string;
@@ -30,6 +31,7 @@ export function gateBatch(input: {
   drafts: Json;
   answers: Json;
   verdicts: Json;
+  finds?: Json;
   metas: Record<number, Meta | null>;
   releases: Json[];
   strategyFile: string;

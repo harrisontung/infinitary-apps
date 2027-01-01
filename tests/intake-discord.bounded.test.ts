@@ -21,9 +21,12 @@ import { closeComment, reminderComment, waitingSince } from "../scripts/waiting-
  * every reader of whose an issue or a comment is, over every account, label, mark and kind of an
  * item, each with every account, mark and text of the one comment that follows the crew's question.
  *
- * - A Discord label or mark on anyone else's issue or comment, or on a pull request, changes nothing.
- * - An issue the filing account made with the label and one whole mark is that thread's person's, and
- *   only a comment of that account with one whole mark there carries a person's words.
+ * - A Discord label or mark on anyone else's issue or comment, or on a pull request, changes nothing
+ *   about whose it is.
+ * - An issue the filing account made with the label and one whole mark is that thread's person's.
+ * - Only a comment of that account with one whole mark carries a person's words, on any item: the
+ *   note a post leaves on someone's own issue is never the first reply they are owed
+ *   (docs/outside-intake.md, "Filed from Discord").
  * - Carried words are never the crew's reply, and only those of the issue's own thread are its author's.
  */
 
@@ -94,11 +97,10 @@ function* cases(): Generator<Case> {
 /** The rule, typed from the page's words over the case's own parts, with nothing of the scripts'. */
 function expected({ by, labeled, mark, pull, comment }: Case) {
   const discord = by === FILER && labeled && mark === "own" && !pull;
-  const carried =
-    discord && comment.by === FILER && (comment.mark === "own" || comment.mark === "other");
+  const carried = comment.by === FILER && (comment.mark === "own" || comment.mark === "other");
   const outside = discord || by === REPORTER;
   const commentIsCrews = !carried && (comment.by === FILER || comment.by === WRITER);
-  const byAuthor = discord ? carried && comment.mark === "own" : comment.by === by;
+  const byAuthor = discord ? carried && comment.mark === "own" : !carried && comment.by === by;
   // A crew comment with a triage mark is the crew's act; in anyone else's words the mark is text.
   const acts = commentIsCrews && comment.words === "triage";
   return { discord, carried, outside, commentIsCrews, byAuthor, acts };
@@ -241,7 +243,7 @@ async function readersSay(one: Case) {
   });
   return {
     person,
-    carried: relayedFor(comments[1]!, person),
+    carried: relayedFor(comments[1]!),
     listed: owedItems({ ...saved, permissions })
       .batches.flat()
       .includes(NUMBER),
@@ -321,5 +323,6 @@ it("reads a Discord mark only on the filing account's own labeled issue, at ever
   }
   // 3 accounts x 2 labels x 4 marks x 2 kinds, each with 4 accounts x 5 marks x 2 texts of a comment.
   expect(count).toBe(1920);
-  expect(met).toEqual({ discord: 40, own: 2, other: 2 });
+  // Carried words: the filing account's two marks and two texts, on each of the 48 items.
+  expect(met).toEqual({ discord: 40, own: 96, other: 96 });
 });

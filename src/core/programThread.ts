@@ -1,6 +1,11 @@
 import { spawn } from "node:child_process";
 import { Worker } from "node:worker_threads";
 import { hostEnv } from "./hostEnv";
+import {
+  descriptorsForThread,
+  endAfterKoffi,
+  THREAD_DESCRIPTORS_SOURCE,
+} from "./programDescriptors";
 
 /**
  * The thread that runs the programs the app starts often and reads to their
@@ -238,7 +243,13 @@ export class ProgramThread {
 
   /** `ended` hears once that this thread takes no more programs. */
   constructor(ended: () => void) {
-    this.thread = new Worker(`${CORE}\n${THREAD}`, { eval: true, env: hostEnv() });
+    const descriptors = descriptorsForThread();
+    this.thread = new Worker(`${THREAD_DESCRIPTORS_SOURCE}\n${CORE}\n${THREAD}`, {
+      eval: true,
+      env: hostEnv(),
+      workerData: { descriptors },
+    });
+    endAfterKoffi(this.thread, descriptors);
     this.thread.on("message", (answer: Answer) => {
       const settle = this.waiting.get(answer.id);
       if (!settle) return;

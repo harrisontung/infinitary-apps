@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { changeFileStatSchema } from "./changeFileStat";
+import { unremovedMountsSchema } from "./folderMounts";
 import { saidPartSchema } from "./i18n/said";
 import { projectBlockSchema } from "./projectBlocks";
 import {
@@ -13,6 +14,7 @@ import {
   bundledRefSchema,
   bundleSchema,
   COMMITS_UNDER_READ,
+  changeOnBatchSchema,
   checkedOutSchema,
   dispatchBaseSchema,
   keptWorkSchema,
@@ -35,6 +37,18 @@ import { staySchema } from "./workStay";
  * home sends a read's files past it in the next order.
  */
 export const CHECKED_FILES_MAX_PER_ORDER = 64;
+
+/**
+ * How a prepare order's id says it follows the task's project to a new
+ * address: a started task's copy keeps its work and takes the new address,
+ * where any other prepare order reuses only a copy of the project it names.
+ * Homes from before these were named sent the same ids.
+ */
+export const followProjectOrder = (id: string): string => `follow-project:${id}`;
+export const movedAddressOrder = (orderId: string, digest: string): string =>
+  `${orderId}:origin:${digest}`;
+export const followsProjectAddress = (orderId: string): boolean =>
+  orderId.startsWith(followProjectOrder("")) || orderId.includes(movedAddressOrder("", ""));
 
 /** A task's branch name, as git would take it; git itself refuses the rest when it makes the branch. */
 const taskBranchSchema = z.string().min(1).max(255);
@@ -281,6 +295,13 @@ export const workingCopyOrders = {
        */
       base: z.string().min(1).max(512).optional(),
       changedFiles: z.array(z.string()),
+      /**
+       * Where `changeLines` counts from a batch version: that commit and the
+       * paths changed since it, which a review reads in place of
+       * `changedFiles` (`revision-change-on-batch.md`). Absent for any other
+       * version, beside `changeLines.ownLeftIn`, and from an older computer.
+       */
+      onBatch: changeOnBatchSchema.optional(),
       fileStats: z.array(changeFileStatSchema).optional(),
       /**
        * The commits under `headSha` that the default branch does not hold,
@@ -292,6 +313,11 @@ export const workingCopyOrders = {
       changeLines: z
         .object({
           base: commitSchema,
+          /**
+           * `base` holds earlier work of this change that could not be taken
+           * out of the batch version under it (`revision-change-on-batch.md`).
+           */
+          ownLeftIn: z.literal(true).optional(),
           added: z.number().int().nonnegative(),
           deleted: z.number().int().nonnegative(),
           /** Lines in files marked generated, apart from the counts above; absent from an older computer. */
@@ -449,7 +475,10 @@ export const workingCopyOrders = {
   /**
    * The task closed at home: what its working copy holds that never merged
    * is saved there as one commit on its kept ref, once, and answered the
-   * same when asked again. Null when nothing is unmerged.
+   * same when asked again. Null when nothing is unmerged. With `sayMounts`
+   * (`mounted-folders-stay.md`), a copy that could not be saved while
+   * something is mounted in it is answered with `mounts` and null, and nothing
+   * of it was saved; without it, the order fails as any refusal does.
    */
   "inf:working-copy:keep": {
     effect: "change",
@@ -457,8 +486,14 @@ export const workingCopyOrders = {
      * `always`: save one commit even when nothing is unmerged, as a
      * stronger-model retry's brief names it (`working-copy-shape.md`).
      */
-    request: ordered({ always: z.literal(true).optional() }),
-    response: z.object({ kept: keptWorkSchema.nullable() }),
+    request: ordered({
+      always: z.literal(true).optional(),
+      sayMounts: z.literal(true).optional(),
+    }),
+    response: z.object({
+      kept: keptWorkSchema.nullable(),
+      mounts: unremovedMountsSchema.optional(),
+    }),
   },
   /**
    * The task's work was rebuilt on `to`, the branch its working copy there
@@ -482,12 +517,29 @@ export const workingCopyOrders = {
    * `kept` names the commit the home holds, and must be the one the keep
    * answered; with null, nothing may be unmerged. `discard`: the person's
    * own discard of a kept copy, removed with whatever it holds
-   * (`working-copy-shape.md`).
+   * (`working-copy-shape.md`). With `sayMounts` (`mounted-folders-stay.md`) a
+   * copy that stays because something is mounted in it is answered with
+   * `mounts`; without it, the order fails as any refusal does. `tellInUse`: a
+   * copy a program is using, which stays whole, is answered as `refused`
+   * rather than as an error's words (`working-copy-in-use.md`). `left`: the
+   * folder there was not the task's copy and stands as it was
+   * (`folder-not-the-tasks.md`).
    */
   "inf:working-copy:retire": {
     effect: "change",
-    request: ordered({ kept: commitSchema.nullable(), discard: z.literal(true).optional() }),
-    response: doneSchema,
+    request: ordered({
+      kept: commitSchema.nullable(),
+      discard: z.literal(true).optional(),
+      sayMounts: z.literal(true).optional(),
+      tellInUse: z.literal(true).optional(),
+    }),
+    response: z.union([
+      doneSchema.extend({
+        mounts: unremovedMountsSchema.optional(),
+        left: z.literal(true).optional(),
+      }),
+      z.object({ refused: z.literal("in-use"), reason: z.string() }),
+    ]),
   },
   /**
    * One piece of an artifact the home downloaded for the task's crewmate,

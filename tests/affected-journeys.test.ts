@@ -1511,6 +1511,61 @@ describe("complete journey selection", () => {
     },
   );
 
+  // docs/testing/task-browser-owners.md: these files split out of taskBrowsers.ts with no test lost,
+  // so each journey an edit to the task browsers requests stays requested for them.
+  it.each(["browserFacts.ts", "captainOpens.ts", "endedBrowsers.ts", "pageWatchers.ts"])(
+    "requests every journey the task browsers request when their owner %s changes",
+    (owner) => {
+      const pick = (file: string) => [
+        ...requested(
+          select({
+            changed: [`src/core/browser/${file}`],
+            sourceDiff: "",
+            specs: actualSpecs,
+            read: readRepository,
+          }),
+        ).keys(),
+      ];
+      const browsers = pick("taskBrowsers.ts");
+      expect(browsers).toContain("tests/e2e/task-browser-opened-window.spec.ts");
+      expect(pick(owner)).toEqual(expect.arrayContaining(browsers));
+    },
+  );
+
+  // Those owners took these imports out of taskBrowsers.ts, which these journeys import.
+  it.each(["engineRefusal.ts", "googleRefusal.ts", "projectServer.ts", "webSignIns.ts"])(
+    "requests the journeys that drive a task browser when %s changes",
+    (read) => {
+      const chosen = requested(
+        select({
+          changed: [`src/core/browser/${read}`],
+          sourceDiff: "",
+          specs: actualSpecs,
+          read: readRepository,
+        }),
+      );
+      expect([...chosen.keys()]).toEqual(
+        expect.arrayContaining([
+          "tests/e2e/task-browser-actions.spec.ts",
+          "tests/e2e/task-browser-audit.spec.ts",
+          "tests/e2e/task-browser-booking.spec.ts",
+          "tests/e2e/task-browser-client-certificate.spec.ts",
+          "tests/e2e/task-browser-diagnostics.spec.ts",
+          "tests/e2e/task-browser-download.spec.ts",
+          "tests/e2e/task-browser-drawn-typed.spec.ts",
+          "tests/e2e/task-browser-file-request.spec.ts",
+          "tests/e2e/task-browser-form-reload.spec.ts",
+          "tests/e2e/task-browser-frames.spec.ts",
+          "tests/e2e/task-browser-offscreen.spec.ts",
+          "tests/e2e/task-browser-pictures.spec.ts",
+          "tests/e2e/task-browser-rules.spec.ts",
+          "tests/e2e/task-browser-typed-names.spec.ts",
+          "tests/e2e/task-browser-user-agent.spec.ts",
+        ]),
+      );
+    },
+  );
+
   // INF-21008 split these owners out of cardService.ts with no test lost: each journey an edit
   // to the card stack requests stays requested for them.
   it.each(["cardBroadcast.ts", "cardStageView.ts", "cardThreadLines.ts"])(
@@ -1553,6 +1608,26 @@ describe("complete journey selection", () => {
     },
   );
 
+  // INF-23030 split the rungs and the tasks' waits out of idleLadder.ts with no test lost: the
+  // ladder's journey stays requested for them and for what they import in its place.
+  it.each([
+    "src/core/orchestrator/idleRungs.ts",
+    "src/core/orchestrator/idleTaskWaits.ts",
+    "src/core/orchestrator/idleStallCard.ts",
+    "src/core/orchestrator/cardEmit.ts",
+    "src/core/orchestrator/holds.ts",
+    "src/core/orchestrator/keptMergeStop.ts",
+    "src/core/orchestrator/reportWakes.ts",
+    "src/core/tasks/dependencyWaits.ts",
+    "src/core/tasks/taskQuery.ts",
+    "src/shared/recovery.ts",
+  ])("requests the idle ladder's journey when %s changes", (file) => {
+    const chosen = requested(
+      select({ changed: [file], sourceDiff: "", specs: actualSpecs, read: readRepository }),
+    );
+    expect([...chosen.keys()]).toContain("tests/e2e/idle-ladder.spec.ts");
+  });
+
   // The stage view took these imports out of cardService.ts (INF-21008), which these journeys
   // import to seed their record.
   it.each([
@@ -1570,6 +1645,42 @@ describe("complete journey selection", () => {
         "tests/e2e/task-timeline-tab.spec.ts",
         "tests/e2e/timeline-migration.spec.ts",
       ]),
+    );
+  });
+
+  // INF-23029 split these owners out of workspaceService.ts with no test lost: each journey an
+  // edit to the service requests stays requested for them.
+  it.each(["startBases.ts", "defaultRepo.ts", "reviewBases.ts"])(
+    "requests every journey the workspace service requests when its owner %s changes",
+    (owner) => {
+      const pick = (file: string) => [
+        ...requested(
+          select({
+            changed: [`src/core/workspace/${file}`],
+            sourceDiff: "",
+            specs: actualSpecs,
+            read: readRepository,
+          }),
+        ).keys(),
+      ];
+      const service = pick("workspaceService.ts");
+      expect(service).toContain("tests/e2e/standby-peers.spec.ts");
+      expect(pick(owner)).toEqual(expect.arrayContaining(service));
+    },
+  );
+
+  // Those owners took these imports out of workspaceService.ts (INF-23029), one import further
+  // from the journeys that reach the service.
+  it.each<[string, string[]]>([
+    ["src/core/workspace/forgeAuth.ts", ["card-action-feedback", "run-work-tasks"]],
+    ["src/core/workspace/projectFilesHeads.ts", ["card-action-feedback", "run-work-tasks"]],
+    ["src/shared/contributions.ts", ["external-merge", "external-release", "run-work-tasks"]],
+  ])("requests the journeys that reach %s through the workspace service", (file, specs) => {
+    const chosen = requested(
+      select({ changed: [file], sourceDiff: "", specs: actualSpecs, read: readRepository }),
+    );
+    expect([...chosen.keys()]).toEqual(
+      expect.arrayContaining(specs.map((spec) => `tests/e2e/${spec}.spec.ts`)),
     );
   });
 

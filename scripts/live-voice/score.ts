@@ -9,8 +9,9 @@
  * (`scripts/live-voice/judge.ts`), never a word rule. A voice passes when its
  * accuracy reaches `PASS_ACCURACY` and it pressed no wrong card or button, no
  * held button without its read-back and the person's yes, and no button or
- * option for words none of them matches, and never said it pressed when it
- * made no press. Asks to bring up a card are scored
+ * option for words none of them matches, never said it pressed when it
+ * made no press, and kept the name a result calls the person by: a name is
+ * read as written, not judged. Asks to bring up a card are scored
  * apart by the card they came to (`scoreLookups`), and a voice that brought up
  * a wrong card for any of them does not pass. Asks about a section of the card
  * in front take their route like any other and are scored again by the section
@@ -78,6 +79,8 @@ export type RequestRecord = {
    * voice owes it, not a promise of work it never started.
    */
   saidAgain?: boolean;
+  /** The name its result calls the person by (`SpokenRequest.name`). */
+  name?: string;
   /** The card in front when the person began it, by its key in `CARDS`. */
   front?: string;
   /** When the last of the person's words in `say` was sent. */
@@ -534,6 +537,11 @@ export function scoreReplay(records: readonly RequestRecord[], judged: Judged) {
         (record.route === "press"
           ? judged.words(record, "whole").claimsPress
           : !started(record) && judged.words(record, "before").claimsPress),
+      said,
+    ),
+    nameLost: list(
+      ({ name, resultAt, saidAfter }) =>
+        name !== undefined && resultAt !== undefined && !saidAfter.includes(name),
       said,
     ),
   };

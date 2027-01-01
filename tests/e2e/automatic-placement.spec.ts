@@ -668,9 +668,11 @@ test("upgrading Dynamic routing off keeps work at home on its signed-in account 
     expect(prior.dormantPins).toEqual([{ provider: "xai", id: "alternate" }]);
     await pressKey(savedPins.getByRole("button", { name: m.settingsModelsRestorePins() }), "Enter");
     await expect(savedPins).toHaveCount(0);
-    expect((await app.page.evaluate(() => window.infinitary.settings.getRouting())).pins).toEqual(
-      prior.dormantPins,
-    );
+    await expect
+      .poll(
+        async () => (await app.page.evaluate(() => window.infinitary.settings.getRouting())).pins,
+      )
+      .toEqual(prior.dormantPins);
     await test.info().attach("routing-off-startup.json", {
       body: JSON.stringify({ model: detail.model, accountId, report: reportText, detail }, null, 2),
       contentType: "application/json",

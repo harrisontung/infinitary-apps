@@ -167,6 +167,27 @@ public struct PhoneCallStarted: Decodable, Sendable {
     }
 }
 
+/// What the home tells every device of the one call it holds (`inf:call:now`, `callNowSchema` in
+/// `src/shared/liveVoice.ts`): the call on now, whichever device it is on, and the last one that ended.
+public struct PhoneCallNow: Sendable, Equatable {
+    public struct Call: Sendable, Equatable {
+        public let id: String
+        /// What the captain calls the device it is on; nil where the home names none.
+        public let device: String?
+    }
+    struct Ended: Sendable, Equatable { let id: String, reason: String }
+    let call: Call?
+    let ended: Ended?
+
+    static func read(_ payload: PhoneJSON) -> PhoneCallNow? {
+        guard case .object(let now) = payload, let call = now["call"] else { return nil }
+        let on = call["callId"].text.map { Call(id: $0, device: call["device"].text) }
+        guard on != nil || call == .null else { return nil }
+        let ended = payload["ended"]
+        return PhoneCallNow(call: on, ended: ended["callId"].text.flatMap { id in ended["reason"].text.map { Ended(id: id, reason: $0) } })
+    }
+}
+
 /// The live voice model as it stands on the home; the phone reads only whether a call can open on it.
 struct PhoneLiveVoice: Decodable, Sendable { let state: String }
 struct PhoneCallsShown: Decodable, Sendable { let shown: Bool }
@@ -331,6 +352,14 @@ struct PhoneSpeechOnItsWay {
     /// The button the voice got ready and waits on the captain's yes for, lit on its card.
     public private(set) var armed: PhoneCallArmed?
     public var on: Bool { stage != .idle }
+    /// The call the home holds, whichever device it is on, as the home last said.
+    private var atHome: PhoneCallNow.Call?
+    /// The last call this phone held, kept once it is over: the home may still name it as on for a moment.
+    private var lastHeld: String?
+    /// The call on another of the captain's devices, which this phone shows and may end; nil while this phone holds one.
+    public var elsewhere: PhoneCallNow.Call? { on || atHome?.id == lastHeld ? nil : atHome }
+    /// A call is on, here or on another device, so the message box has its row.
+    public var onAnywhere: Bool { on || elsewhere != nil }
 
     /// Read by the drawn level on each frame, never observed.
     @ObservationIgnored public var captainLevel: Double { gate.level }
@@ -380,6 +409,8 @@ struct PhoneSpeechOnItsWay {
     /// call the home names after a start is that start's.
     @ObservationIgnored private var settled: Task<Void, Never>?
     @ObservationIgnored private var gate = PhoneSpeechGate()
+    /// Every call `heardNow` heard end on this connection, and why.
+    @ObservationIgnored private var over: [String: String] = [:]
     /// Lets an ended call's turns go once they were read.
     @ObservationIgnored private var leaving: Task<Void, Never>?
 
@@ -430,11 +461,11 @@ struct PhoneSpeechOnItsWay {
         }
         if call.over {
             // Hung up before the home had named it.
-            if call.id == nil { call.id = id; end(id) }
+            if call.id == nil { named(call, id); end(id) }
             return
         }
-        call.id = id
-        if call.card != shown { tellCard(call) }
+        named(call, id)
+        if !call.over, call.card != shown { tellCard(call) }
     }
 
     private func openSound(_ call: Attempt, audio: any PhoneCallAudio) async {
@@ -463,7 +494,10 @@ struct PhoneSpeechOnItsWay {
     public func left() { if let current { endAndFinish(current, .left) } }
 
     /// The connection to the home ended, and the home ended the call with it.
-    func dropped() { if let current { finish(current, broken) } }
+    func dropped() {
+        over = [:]
+        if let current { finish(current, broken) }
+    }
 
     /// What a call that broke off says: one that never came on could not start.
     private var broken: Problem { stage == .live ? .dropped : .notStarted }
@@ -552,16 +586,14 @@ struct PhoneSpeechOnItsWay {
     func heard(_ callID: String, _ live: PhoneCallLive) {
         if let opening, opening.id == nil {
             guard live == .connecting else { return }
-            opening.id = callID
             if opening.over { end(callID) }
+            named(opening, callID)
             return
         }
         guard let call = current, call.id == callID else { return }
         switch live {
         case .connecting, .live: break
-        case .ended(let reason):
-            let problem = Self.refused(reason)
-            finish(call, problem == .notStarted ? broken : problem)
+        case .ended(let reason): ended(call, reason)
         case .audio(let pcm, let reply):
             if call.sound { audio?.play(pcm, reply: reply) } else { call.early.append((pcm, reply)) }
             follow(call)
@@ -583,6 +615,34 @@ struct PhoneSpeechOnItsWay {
         case .armed(let lit): if armed != lit { armed = lit }
         }
     }
+
+    /// The home named the call this start opened, which may have ended before its name came.
+    private func named(_ call: Attempt, _ id: String) {
+        call.id = id; lastHeld = id
+        if let reason = over[id] { ended(call, reason) }
+    }
+
+    /// The home says the call is over.
+    private func ended(_ call: Attempt, _ reason: String?) {
+        let problem = Self.refused(reason)
+        finish(call, problem == .notStarted ? broken : problem)
+    }
+
+    /// What the home tells every device of the call it holds; nil while the home in reach tells none. It names the last
+    /// call that ended, so an end asked on another device closes the microphone here even when the call's own word of it
+    /// comes late or never. Another call being on ends nothing here: only this call's own id does.
+    func heardNow(_ now: PhoneCallNow?) {
+        if atHome != now?.call { atHome = now?.call }
+        // What kept a call from starting here is over.
+        if let now, now.call == nil, problem == .busy { problem = nil }
+        guard let gone = now?.ended else { return }
+        over[gone.id] = gone.reason
+        if let current, current.id == gone.id { ended(current, gone.reason) }
+    }
+
+    /// End, on the call of another device. It shows as on until the home says it is over, so an end that never arrived
+    /// never looks like one that did.
+    public func endElsewhere() { if let elsewhere { end(elsewhere.id) } }
 
     /// Runs the voice's move after the one before it and answers what it came to, unless the call ended meanwhile.
     private func run(_ move: PhoneVoiceMove, on call: Attempt, _ callID: String) {
