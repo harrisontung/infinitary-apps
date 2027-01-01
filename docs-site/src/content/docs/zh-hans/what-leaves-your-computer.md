@@ -17,6 +17,20 @@ Infinitary 在你的电脑上运行，使用的是你已有的订阅。
 
 你的登录信息会留在你的电脑上。
 
+## Claude Code 自己发送的内容 {#what-claude-code-sends-on-its-own}
+
+用 Claude 工作时，Claude Code 自己也会发送关于其运行情况的报告，除非你把它们关闭：使用情况指标发送给 Anthropic 和其他公司的日志服务，错误报告发送给另一家公司的错误跟踪服务。
+Claude 在读取网页之前，还会把网站名称发送给 Anthropic，与不安全网站列表进行核对。
+你为 Claude Code 关闭的内容，在 Infinitary 中同样保持关闭，无论是在你的设置文件 `~/.claude/settings.json` 中还是在你的 shell 中关闭的：`DISABLE_TELEMETRY`、`DISABLE_ERROR_REPORTING`、`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`，以及 [Claude Code 的数据使用页面](https://code.claude.com/docs/en/data-usage)列出的其他开关。
+当该文件把 `skipWebFetchPreflight` 设为 `true` 时，这项网站检查会关闭。
+文件中的更改会在 Claude 下次启动时生效，shell 中的更改会在 Infinitary 下次启动时生效。
+把开关放在该文件中最可靠：Infinitary 只在启动时询问一次你的 shell，如果 shell 超过三秒才回应，其中的开关可能会被漏掉。
+每台运行工作的电脑遵循在该电脑上做出的选择。
+Infinitary 仍会显示 Claude 工作的费用：Claude Code 只把它报告给同一台电脑上的 Infinitary，不会发送到其他地方。
+设置 `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` 后，Claude Code 告诉 Infinitary 的内容也会减少：Anthropic 只提供给你账户的模型可能不会出现在你的模型中，而在 Mac 前没有人时，你的 Claude 额度可能一直读不到。
+
+使用 Antigravity 时，你的船员遵循保存在你 Google 账户中的 **Enable Telemetry** 选择。
+
 ## 你的船员们发出的网页搜索 {#web-searches-your-crew-makes}
 
 船员搜索网页时，它搜索的词会离开，发送到你在“设置”→**智能**的**网页搜索**中允许的来源；如果该来源是你添加的服务，你的 API 密钥也会一起发送。
@@ -40,6 +54,13 @@ Infinitary 在你的电脑上运行，使用的是你已有的订阅。
 在设置 → **智能** 中关闭 **视频生成**，就不会发送任何内容。
 请参阅[视频生成](/zh-hans/subscriptions-and-quota/#video-generation)。
 
+## 云沙盒中的代码 {#code-in-a-cloud-sandbox}
+
+让项目的全部任务或其中一个在云沙盒中运行时，项目的代码、任务的文件和命令会发送到你允许的服务商：E2B、boat.dev 或 Agent37。
+它们只会进入你在那里的账户，而且只在你为这个项目允许之后才会发送。
+你的登录信息留在你的电脑上，机密只会在你允许的那次运行中进入沙盒。
+请参阅[云沙盒](/zh-hans/projects/#cloud-sandboxes)。
+
 ## 你的项目留在它们所在的地方 {#your-projects-go-where-they-live}
 
 船员在你电脑上的项目工作副本中工作。
@@ -52,7 +73,8 @@ Infinitary 在你的电脑上运行，使用的是你已有的订阅。
 
 你添加的电脑和手机会与大副所在的电脑通信。
 设置 → “**设备**”会说明它们如何找到那台电脑。
-“**通过互联网**”写着“从不。Infinitary 不会把这台电脑开放到互联网。”
+**通过互联网** 会说明：只有在开启**允许任何设备打开你的网址**时，Infinitary 才会把这台电脑开放到互联网。
+在你开启之前，它一直是关闭的。开启后，陌生人可以访问那个页面，但只有你用一次性代码连接的浏览器才能进入。
 
 当你在已配对的浏览器中开启通知时，你的电脑会把每张新卡片的标题和开头文字发送到该浏览器自己的推送服务，它由 Google、Mozilla、Microsoft 或 Apple 运营。
 内容经过端到端加密，只有那个浏览器能读取：推送服务能知道有通知到达，但永远不知道内容。
@@ -168,7 +190,7 @@ Infinitary 每天读取一次大家共享的面板和操作手册的公开列表
 
 ## 使用摄像头或麦克风的卡片 {#a-card-that-uses-your-camera-or-microphone}
 
-卡片通过你允许的摄像头或麦克风看到或听到的内容，会留在那台电脑上，直到你在卡片里按下某处。
+卡片通过你允许的摄像头或麦克风看到或听到的内容，会留在那台电脑或手机上，直到你在卡片里按下某处。
 按下时，其中的一小部分可能会随你的回答一起发送，例如得分、一个动作或一小段声音。
 它会发送给编写这张卡片的大副或船员，因此也会发送给他们思考时使用的服务商。
 请参阅[使用摄像头或麦克风的卡片](/zh-hans/cards-and-decisions/#a-card-that-uses-your-camera-or-microphone)。
@@ -185,6 +207,7 @@ Infinitary 每天读取一次大家共享的面板和操作手册的公开列表
 Infinitary 会把通话中听到和说出的话以文字形式保存在你的电脑上，绝不保存声音。
 为了查明通话开头为何被截断，alpha 版还会把每次通话前 20 秒的记录保存一周：每 0.1 秒的音量、双方各在何时说话以及字数，但绝不保存话语内容或声音。
 Gemini 密钥留在你电脑上的[机密](/zh-hans/secrets/)中，Infinitary 只把它发送给 Google，用于列出其实时模型和开启每次通话。
+你在实时语音中添加的 OpenAI 密钥也留在那里，只发送给 OpenAI，用于检查密钥和开启每次通话。
 
 ## 诊断，唯一向我们发送内容的开关 {#diagnostics-the-one-switch-that-sends-to-us}
 
@@ -203,7 +226,7 @@ Gemini 密钥留在你电脑上的[机密](/zh-hans/secrets/)中，Infinitary �
 - 你用**创建链接**分享了一张卡片，不带卡片或链接的任何内容，
 - 以及，来自你添加的 iPhone、iPad 或 Android 手机：应用打开、完成设置、发送了一条消息，以及回答了一张卡片。
 
-Android 手机还会发送船员场景稳定下来的画质级别：完整、轻量或精简。
+Android 手机还会发送其 Android 版本、应用上次运行是如何结束的（例如正常结束或崩溃），以及船员场景稳定下来的画质级别：完整、轻量或精简。
 每个事件都带有应用版本和一个随机的安装 ID。
 这个 ID 与你或你的电脑的任何信息都无关，并且每次关闭再重新打开“诊断”时都会换成新的。
 不会发送你写的任何文字、任何名称或任何路径：绝不会发送对话、代码或卡片。

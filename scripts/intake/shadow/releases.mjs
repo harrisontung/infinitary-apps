@@ -26,13 +26,13 @@ export async function readReleases(gh, { maxPages = PAGES } = {}) {
 }
 
 async function main() {
-  const { values } = parseArgs({ options: { out: { type: "string" } } });
+  const { values } = parseArgs({ options: { out: { type: "string" }, pages: { type: "string", default: String(PAGES) } } });
   if (!values.out) {
-    console.error("Usage: releases.mjs --out FILE");
+    console.error("Usage: releases.mjs --out FILE [--pages N]");
     process.exit(2);
   }
   const gh = gitHubReader({ repository: process.env.GITHUB_REPOSITORY, token: process.env.GITHUB_TOKEN });
-  const releases = await readReleases(gh);
+  const releases = await readReleases(gh, { maxPages: Number(values.pages) });
   writeFileSync(values.out, `${JSON.stringify(releases, null, 2)}\n`);
   console.log(`Read ${releases.length} published releases.`);
 }

@@ -103,7 +103,16 @@ extension PhoneCardPane {
             pending = action["id"].text
             defer { pending = nil }
             let prepared = try await buildSwipeRequest(.action(action, label: label))
-            if let task = try await session.pressOpenBrowser(prepared.args, gate: .phone) {
+            let task: String?
+            do { task = try await session.pressOpenBrowser(prepared.args, gate: .phone) } catch let refused as PhoneRequestError {
+                // The card's own line for a refusal went with its question.
+                if prepared.goesToMessageBox(session, messageContext) {
+                    PhoneCardHeld(photos: prepared.photos, notes: prepared.notes).take(from: $desk.photos, $desk.notes)
+                    session.say(refused.words, place: PhoneIntent.messagePlace)
+                }
+                throw refused
+            }
+            if let task {
                 messageContext.browser = PhoneBrowserOpening(task: task, card: card)
             } else {
                 // Its browser was gone, and the press answered the card instead, words and all.
@@ -191,8 +200,10 @@ extension PhoneCardPane {
             if replyWords == prepared.words { reply = "" }
             held.take(from: $desk.photos, $desk.notes)
         }
-        return await send(prepared.intent, prepared.channel, prepared.args,
-                          restore: prepared.clearsDraft ? held.restoring(words: prepared.words, $desk.reply, $desk.photos, $desk.notes) : nil)
+        let field = held.restoring(words: prepared.words, $desk.reply, $desk.photos, $desk.notes)
+        return await send(prepared.intent, prepared.channel, prepared.args, restore: prepared.clearsDraft ? { [session, messageContext] in
+            if !prepared.goesToMessageBox(session, messageContext) { field() }
+        } : nil)
     }
 
     /// Sends one change through the session's intent layer, which shows it now and says why when it is taken back,
@@ -237,6 +248,7 @@ extension PhoneCardPane {
         host.onQuestioned = { step in if shown { followQuestion(step) } }
         // INF-3110: a card beside the shown one keeps its body out of accessibility, which a hidden view above it cannot do.
         host.aside = !shown; factsHost?.aside = !shown
+        host.capture?.pane(front: shown && visible && !card.isPast && card.value["ended"] == .null)
         // INF-4353: a body the row kept loaded beside the shown card drew with no pane listening, so its drawing never
         // came to tell it how the notes stand, and its frame took no Annotate. The pane tells it now; a body still
         // loading hears it when it draws.
@@ -364,7 +376,8 @@ extension PhoneCardPane {
                 cardID: card.id, label: label,
                 intent: .choose(card: card.id, lifecycle: card.lifecycleID, offer: card.offerID),
                 channel: .act, args: args,
-                words: words, photos: held.photos, notes: held.notes, clearsDraft: true
+                words: words, photos: held.photos, notes: held.notes, clearsDraft: true,
+                message: PhoneRefusedPress.message(answers: answers, questions: reading["questions"].list, notes: held.notes, words: words)
             )
 
         case .noteDone(let label):
@@ -379,7 +392,8 @@ extension PhoneCardPane {
                 cardID: card.id, label: label,
                 intent: .close(card: card.id, lifecycle: card.lifecycleID, offer: card.offerID),
                 channel: .noteDone, args: args,
-                words: words, photos: held.photos, notes: held.notes, clearsDraft: true
+                words: words, photos: held.photos, notes: held.notes, clearsDraft: true,
+                message: PhoneRefusedPress.message(answers: [], questions: [], notes: held.notes, words: words)
             )
 
         case .putAside(let label):

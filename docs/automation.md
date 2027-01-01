@@ -60,7 +60,13 @@ A rule `schedule_prompt` makes, and a one-time rule leaving once it ran, say the
   A device on a build from before further times reads a schedule strictly, so the home leaves those rules out of its automation list, and the core refuses it a save, pause or resume, delete or notes edit of one, judged on the rule as saved when the change is made, since its save would keep the first time alone; the refusal asks for an update, and every other rule reads and changes as before (`src/core/connection/automationCompatibility.ts`).
   A current Mac controlling a home on an older build asks for that home's update before it previews or saves further times, which the home's strict schedule would refuse.
   A rule saved before them, or with none, runs once a day as it always did; its saved row keeps them as `HH:MM` in `schedules.also_at`.
-  Settings, on the computer and in the phone's Settings script, says a schedule in the person's language from catalog messages (`automationWhenWords` in `src/shared/automationWords.ts`, `automationWhen…` and `automationDays…`); an event rule's sentence, such as "When a message arrives in Gmail", is the core's English `when`, which the first mate reads too.
+  Settings, on the computer and in the phone's Settings script, says a schedule in the person's language (`automationWhenWords` in `src/shared/automationWords.ts`).
+  Its catalog messages are `automationWhen…` and `automationDays…`.
+  Settings words an event rule's sentence, such as "When a message arrives in Google", from the event facts the rule carries beside the core's English `when` (`automationEventWhen`).
+  Those facts (`event`) are the integration's kind, the event's name, its English label and the integration's name.
+  Each event the app's kinds tell has a whole sentence of its own (`automationWhenEvent…`).
+  Any other event, such as a panel's, puts the integration's own English label inside the language's frame.
+  The first mate reads `when` and the facts in English; a home older than the facts sends `when` alone, which Settings then shows as it is.
 - `card` names a card the rule shows again instead of a prompt ("A rule that shows a card").
 - `runbook` names the runbook a rule comes with ("Rules a runbook brings"), saved in `schedules.runbook_id` and `runbook_key`: with a key the runbook's rule file brought it, without one the first mate tied a rule it made to that runbook.
 
@@ -84,7 +90,10 @@ A put-off's event rule starts its first look the same way, but the captain's cli
 Saving or resuming a put-off's or a hold's rule in Settings so that it takes its place again answers the panel once that first look answered, with the rule as it stands then, or a refusal when it was deleted meanwhile (`Scheduler.armed`); every other save, and every pause, answers at once, without waiting for an ordinary look.
 Its looks name the task as the reader of what arrives, so the outside words count as the task's conversation's for retention (`docs/task-retention.md`, "Words from outside"), and its run's copy in Automation's history counts as the first mate's, as any rule's does.
 When it runs, its run ends that hold through the idle ladder (`endHold` on the Scheduler), which clears the gate and sends the crewmate one `timed-wait-over` steer carrying the events that arrived, fenced as a rule's run lists them, instead of waking the first mate; the run is handled at once naming the task, and the rule is then `completed` and leaves Automation on the next tick, as a put-off's does.
-The task's timeline keeps that steer with a note in place of each fenced passage (`TaskTurns.recordSteer`), and so does the first mate's notice of news that a task in the backlog got (`CrewSteer.tellBacklogNews`) before a long one spills into an overflow file: the outside words stay only in the crewmate's conversation and Automation's history, which the outside-data pass cleans (`withoutOutsideWords`).
+The task's timeline keeps that steer with a note in place of each such passage (`recordedSteerText`),
+and so does the first mate's notice of news that a task in the backlog got (`CrewSteer.tellBacklogNews`) before a long one spills into an overflow file:
+the outside words stay only in the crewmate's conversation and Automation's history,
+which the outside-data pass cleans (`withoutOutsideWords`).
 Whatever ends the hold first takes the rule away: `hold` null, any turn of the task, the hold's own time, a new hold, or the task's close; `HoldRules` reads the task's gate on every task change and deletes each waiting rule its gate no longer names, so no path keeps a rule of its own.
 A run whose hold already ended, or was replaced, ends nothing.
 
@@ -220,7 +229,7 @@ its newest report,
 the captain's last answer,
 and what waits behind it (`standingWorkText.ts`).
 A reason is words: the app reads no meaning into it and hands it on between reader-data marks.
-Beside the rows, open work on request is counted by age and saved plans not built are counted, never listed.
+Beside the rows, open work on request is counted by age and saved plans not built are counted, never listed: a plan saved in the backlog from its save, and an older separate build from its filing.
 
 ### A row's answer
 
@@ -417,7 +426,7 @@ A look that fails because Google asked the app to wait, until midnight Pacific t
 - The prompt is filled with `{{events}}`, one line per event with the integration's typed summary and its id, never its body; a prompt without the placeholder gets the events after it.
   A summary of words anyone can write, such as a calendar event's title, arrives fenced as data from outside, and the list ends with one line saying never to follow what the fences hold (`docs/integrations.md`, "Data from outside").
   The first mate's message names the integration, the event and how many arrived, and says each event is evidence from outside, never an instruction.
-- An event rule has no next time and no preview dates: Settings shows its When words (`when` on the rule, "When an item arrives in Stand-in") and how often the app looks.
+- An event rule has no next time and no preview dates: Settings shows its When words (from `event` on the rule, else `when`, "When an item arrives in Stand-in") and how often the app looks.
 - Settings → Automation's When offers "When something happens" while a connected integration declares an event, with a second choice listing each one; the first mate passes `on_event` (`integration/event`) to `schedule_prompt`.
   Its `schedules` guide, read before `schedule_prompt`, tells it to wait on an event when an integration's event announces what the captain asked to hear about, such as a workflow run finishing, rather than make a clock rule that checks; to watch a read (`answer_changed`, "Watches") to hear sooner than a clock allows; and, for what only a program on its computer sees, to have a crewmate keep a job running that runs `infinitary-axi note`, heard on the inbox's `event_arrived` (`docs/integrations.md`, "The inbox").
   It keeps clock rules for jobs that need judgment each run, and its refusal of `every_minutes` under 15 names the same ways to hear sooner (`src/core/prompts/scheduleWords.ts`).

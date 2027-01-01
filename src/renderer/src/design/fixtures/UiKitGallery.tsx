@@ -40,6 +40,7 @@ import {
   TaskPriorityMark,
   TaskStatusMark,
   TextArea,
+  WorkingMark,
 } from "../index";
 
 /**
@@ -108,7 +109,9 @@ export const HELPER_EXPORTS: readonly string[] = [
   "foldForSearch",
   "listEdges",
   "startAnywayAsk",
+  "REOPEN_PLAN_WORDS",
   "NOW_GROUPS",
+  "FACT_GAP",
   "NOW_GROUP_LABELS",
   "NOW_GROUP_TITLES",
   "focusWithRing",
@@ -293,6 +296,9 @@ export function UiKitGallery() {
       </Item>
       <Item name="Switch">
         <Switch checked label="Compact rows" />
+      </Item>
+      <Item name="WorkingMark">
+        <WorkingMark />
       </Item>
       <Item name="GroupedPills">
         <GroupedPills

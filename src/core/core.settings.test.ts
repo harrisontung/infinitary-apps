@@ -282,7 +282,7 @@ describe("the core, driven with no Electron in the process", () => {
           { repoId, control: "pause" },
         ]),
       ).toEqual({ ok: true });
-      const english = "Captain, in the Batches panel · paused new batches of batched-words";
+      const english = "Captain, in the Batches panel\u2003paused new batches of batched-words";
       const line = (await core.dispatch("inf:feed:recent", [])).find(
         (each) => each.text === english,
       );
@@ -458,10 +458,12 @@ describe("the core, driven with no Electron in the process", () => {
     ]);
     const recent = await core.dispatch("inf:feed:recent", []);
     expect(
-      recent.some((line) => line.text === `Captain · notifications ${initial ? "off" : "on"}`),
+      recent.some((line) => line.text === `Captain\u2003notifications ${initial ? "off" : "on"}`),
     ).toBe(true);
     expect(
-      recent.some((line) => line.text === `First mate · notifications ${initial ? "on" : "off"}`),
+      recent.some(
+        (line) => line.text === `First mate\u2003notifications ${initial ? "on" : "off"}`,
+      ),
     ).toBe(true);
     await change.run({
       action: "notifications",
@@ -643,7 +645,8 @@ describe("the core, driven with no Electron in the process", () => {
     expect(
       (await core.dispatch("inf:feed:recent", [])).filter(
         (line) =>
-          line.text === `First mate · saved the standing direction "${rule}" (not heard from you)`,
+          line.text ===
+          `First mate\u2003saved the standing direction "${rule}" (not heard from you)`,
       ),
     ).toHaveLength(1);
     expect(await core.dispatch("inf:knowledge:direction", [{ id: "fix-merge" }])).toMatchObject({
@@ -694,7 +697,7 @@ describe("the core, driven with no Electron in the process", () => {
       (await core.dispatch("inf:feed:recent", [])).filter(
         (line) =>
           line.text ===
-          `Captain · revised the standing direction "${ruleConfirmed}" (now heard from you)`,
+          `Captain\u2003revised the standing direction "${ruleConfirmed}" (now heard from you)`,
       ),
     ).toHaveLength(1);
     const ruleDropped = `${rule} Reworded without citing.`;
@@ -707,7 +710,7 @@ describe("the core, driven with no Electron in the process", () => {
       (await core.dispatch("inf:feed:recent", [])).filter(
         (line) =>
           line.text ===
-          `First mate · revised the standing direction "${ruleDropped}" (no longer heard from you)`,
+          `First mate\u2003revised the standing direction "${ruleDropped}" (no longer heard from you)`,
       ),
     ).toHaveLength(1);
     await change.run({
@@ -1115,7 +1118,7 @@ describe("the core, driven with no Electron in the process", () => {
     expect(forgeStore.read("gitlab.example.com")).toBeUndefined();
     expect(
       (await core.dispatch("inf:feed:recent", [])).some(
-        (line) => line.text === "First mate · gitlab.example.com signed out",
+        (line) => line.text === "First mate\u2003gitlab.example.com signed out",
       ),
     ).toBe(true);
     expect(JSON.parse((await state.run({ action: "purge" })).text)).toMatchObject({
@@ -1223,23 +1226,23 @@ describe("the core, driven with no Electron in the process", () => {
         accountId: account.id,
         enabled: false,
       });
-      expect(await feed()).toContain("First mate · account Studio on Mac mini paused");
+      expect(await feed()).toContain("First mate\u2003account Studio on Mac mini paused");
 
       await ask("account-disconnect", { accountId: account.id, deviceId: "mini" });
       expect(signOut).toHaveBeenCalledWith("mini", account.id);
-      expect(await feed()).toContain("First mate · account Studio on Mac mini disconnected");
+      expect(await feed()).toContain("First mate\u2003account Studio on Mac mini disconnected");
 
       // A further account (#2834) is signed out by its key; the feed names its host, never the key.
       const signedOut = async () => (await feed()).filter((line) => line.includes("signed out on"));
       await ask("forge-sign-out", { host: "github.com+96e8e841738464d4", deviceId: "mini" });
       expect(signOutForge).toHaveBeenCalledWith("mini", "github.com+96e8e841738464d4");
-      expect(await signedOut()).toEqual(["First mate · GitHub signed out on Mac mini"]);
+      expect(await signedOut()).toEqual(["First mate\u2003GitHub signed out on Mac mini"]);
 
       await ask("forge-sign-out", { host: "github.com", deviceId: "mini" });
       expect(signOutForge).toHaveBeenCalledWith("mini", "github.com");
       expect(await signedOut()).toEqual([
-        "First mate · GitHub signed out on Mac mini",
-        "First mate · GitHub signed out on Mac mini",
+        "First mate\u2003GitHub signed out on Mac mini",
+        "First mate\u2003GitHub signed out on Mac mini",
       ]);
       expect(await core.dispatch("inf:accounts:list", [])).toEqual(home);
 

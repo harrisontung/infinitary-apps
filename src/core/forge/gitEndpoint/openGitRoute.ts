@@ -49,7 +49,7 @@ export { isRepository } from "@shared/forge";
 /** What the endpoint reads of a computer's own sign-ins: the home's `ForgeSignIns`, or a computer's held ones. */
 export type GitSignInSource = Pick<
   ForgeSignIns,
-  "gitSignIn" | "routedGitHosts" | "noteGit" | "rejected" | "keyServing" | "keyOn"
+  "gitSignIn" | "routedGitHosts" | "noteGit" | "rejected" | "keyServing" | "keyOn" | "loginsOn"
 >;
 
 export type GitRouteHandle = {
@@ -109,6 +109,7 @@ export async function openGitRoute(options: {
     helper: options.helper,
     hosts: (resetHosts) => signIns.routedGitHosts(resetHosts),
     resetHosts: options.resetHosts,
+    logins: (host) => signIns.loginsOn(host),
     taskKey: (taskId) => endpoint.taskKey(taskId),
     fetchKey: () => endpoint.fetchKey(),
     operationKey: (refs, operation) => endpoint.operationKey(refs, operation),

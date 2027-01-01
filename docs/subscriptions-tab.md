@@ -15,10 +15,13 @@ Refresh and purge retain their in-flight guards, and a refused purge resets the 
 Card wording and behavior remain unchanged.
 
 Routing (including pins), notifications, presence, model-slot membership/reset and decision-model/key writes also use that boundary.
-Each saved view has one ordered writer (`settings/settingSave.ts`): controls show the confirmed value until receipt, and a refusal re-reads the saved view, including partial writes.
+So does every other Settings press whose refusal is shown as it came, such as a website sign-in, a computer's ability or an integration's rule.
+Each saved view has one ordered writer (`settings/settingSave.ts`), on the window's press ledger (`primitives/predicted-changes.md`).
+A control shows its new value at the press, before the first mate's computer has answered, and stays pressable; the writes still leave one at a time in the order made.
+A refusal puts the control back with the words beside it and re-reads the saved view, including partial writes.
+A change only that computer can judge, such as adding an account, reads "Working..." and changes nothing on screen until the answer.
 If recovery cannot read it, the feedback says so rather than claiming the previous value is still saved.
 Older polls cannot overwrite a save or its recovery; feedback remains until the next attempt and is brought into view without moving focus.
-General switches and the model board are disabled during their writes.
 A refused decision-key save stops the dependent model-selection write, and the write-only key draft still clears at submission.
 
 The look (size, theme, wash, crew labels and the usage unit), Your panels, the first mate model, the sharing switches and the one-time ask, and account edits (prefer, rename, pause or resume, disconnect) use that boundary and a writer of their own too.
@@ -26,10 +29,13 @@ A value the core pushes is saved state as well (`SettingSave.apply`), and like a
 The look's writer lives in the shell store, because the usage-unit command writes it from anywhere.
 Its controls show a choice at once, each write sends the whole saved look with only that choice changed, and the window takes the saved look again once every write is answered; a refusal is told beside the control that made it, the usage unit's in Usage.
 Opening Appearance or Usage reads the saved look again, so the advice to reopen Settings after a failed recovery holds there too.
+An account edited on another computer is one write too, drawn at the press under that computer.
 An account's refused edit is told under its row while the list shows what is saved; when that row is gone, as after a disconnect that went through before failing, it is told under the list.
 
-`settings/settingSave.test.ts` covers receipt, partial-write recovery, failed recovery, ordering, stale polls and pushes; `app/appearance.test.ts` covers the look's writer.
+`settings/settingSave.bounded.test.ts` holds the writer to its rules in every order of two moves and a drop of the link;
+`settings/settingSave.test.ts` covers partial-write recovery, failed recovery, ordering, stale polls and pushes; `app/appearance.test.ts` covers the look's writer.
 `tests/e2e/settings-save-recovery.spec.ts` drives the notification, presence, routing, slot, decision and appearance controls through rejected Electron requests, retries real writes and checks their saved state after reopening Settings.
+`tests/e2e/settings-presses.spec.ts` presses Settings controls on one computer whose first mate lives on another, over a link it holds, cuts and slows.
 `tests/browser/settings-save-recovery.test.tsx` does the same for the panels, sharing, Firstmate model and account controls, against the core's answers written in the test.
 The login-item interface is boxed because login items are shared OS state; all other data is disposable.
 
@@ -80,7 +86,14 @@ A computer out of reach keeps its rows' items as the version it last came into r
 The home drops a computer's version when its last connection closes, so it keeps that one in memory, as it keeps the rows.
 Each order checks reach first: an item pressed while the computer is away sends nothing and says it is out of reach, or for Check for new models that the check failed.
 The note to update Infinitary there shows only when that version lacks the item's change.
-A tab carries a `--warn` dot while a row there needs a sign-in, or its computer is out of reach, connecting or updating; its accessible name adds why, in the words the phone's Intelligence row uses ("1 account · 1 needs a sign-in", `accountsSummary`) or the away note (`computerTabWhy`, which reads each row as its group draws it, `groupRowView`).
+A tab carries a `--warn` dot while a row there needs a sign-in,
+or its computer is out of reach,
+connecting or updating;
+its accessible name adds why,
+in the words the phone's Intelligence row uses ("1 account 1 needs a sign-in",
+`accountsSummary`) or the away note (`computerTabWhy`,
+which reads each row as its group draws it,
+`groupRowView`).
 Settings opens on the first mate's computer's tab and keeps the pick while it stays open (`subscriptionsComputer` in the shell store).
 A card's landing on a row or Add account foot (`accountArrival`), a saved reset's use, a run-out card's saved resets, an account's allowance reader sheet and a host card naming `computer:<device id>` as its item, as a computer's setup card's Add a subscription does, show that computer's tab first, in the same render, so the group's own landing finds its row drawn.
 The phone's Intelligence page picks one computer at a time the same way, read only, with the same order, mark and words (`docs/ios.md`, "Settings pages in the computer's words").
@@ -92,9 +105,17 @@ The row's verdict reads only the shared `providerScopes` projection, never a sin
 An account-wide scope stays authoritative even when its headroom or runway is unknown; a readable window cannot bypass an unread bounding window.
 When only narrower scopes exist, the row uses the lowest-headroom scope, giving unknown headroom precedence, and never adds the all-models check mark.
 Each scope includes all its own bounds, excludes extra usage, and warns of projected exhaustion only before the limiting window's reset.
-A reading that says what the provider does past the allowance adds one line under the meters, such as "Extra usage on · 12% of your monthly limit used · change it on claude.ai" or "Credits: 15 left · change it on chatgpt.com" (`creditsLine`, `docs/quota.md` "Credits past the allowance").
+A reading that says what the provider does past the allowance adds one line under the meters,
+such as "Extra usage on 12% of your monthly limit used change it on claude.ai" or "Credits:
+15 left change it on chatgpt.com" (`creditsLine`,
+`docs/quota.md` "Credits past the allowance").
 An unknown fact, a row that is not a reading and a provider Infinitary reads no credits for say nothing.
-A Codex reading that says the account holds saved resets adds one more line under the meters, such as "1 saved reset · use it on chatgpt.com" (`savedResetsLine`, `docs/quota.md` "Saved resets"); none held, or an unknown count, says nothing.
+A Codex reading that says the account holds saved resets adds one more line under the meters,
+such as "1 saved reset use it on chatgpt.com" (`savedResetsLine`,
+`docs/quota.md` "Saved resets");
+none held,
+or an unknown count,
+says nothing.
 A Claude,
 Codex or OpenCode Go row's menu holds "Keep going on credits",
 the account's switch (`docs/quota.md`,
@@ -131,7 +152,11 @@ a Tab stop hooked as `data-crew-preferred` (`docs/keyboard.md`,
 "Facts shown on rest").
 For a one-active provider (`accountMode: "one_active"` in `src/shared/providers.ts`, enabled for Antigravity), that pin is the provider's one active account, and each computer's group holds its own.
 Its account in use carries no tag and no ✱: once a computer's group lists two or more of the provider's accounts, they read as one group in the flat list (`oneActiveSeats` in `src/renderer/src/settings/oneActiveGroup.ts`; design skill `components/core/OneAtATime.prompt.md`).
-The first row names the provider with "one at a time" under it ("one at a time · none active" while none is), each later row names it in `--fg-3`, and a rail joins one stop per account before its name: lit for the account in use, hollow for the others.
+The first row names the provider with "one at a time" under it ("one at a time none active" while none is),
+each later row names it in `--fg-3`,
+and a rail joins one stop per account before its name:
+lit for the account in use,
+hollow for the others.
 A row not in use is dimmed and reads "not active" where its verdict goes, unless it is paused or needs a sign-in, whose own line comes first.
 A lone account is drawn like any other provider's row.
 A provider whose view says `oneAccount` (Antigravity on agy's own sign-in, docs/antigravity-client.md, "One account on agy's own sign-in") lists one account per computer, so this group never forms: its row offers no `Make active` and no "Sign in with another Google account", and its chip, once the row is there, is off with words naming the program's sign-in.
@@ -169,7 +194,7 @@ It offers All projects or Selected projects; while Selected, it adds a search by
 The projects already saved come first, and a chosen project stays chosen while the search hides it.
 Save sends only listed projects, so a project removed since the account named it drops out.
 Save is off until Selected names a project, and says so; Escape or Cancel closes it unsaved; an error the save met shows beside the buttons.
-A limited row shows a quiet mono tag, such as "2 projects", a Tab stop whose rest label names the projects (`docs/keyboard.md`, "Facts shown on rest").
+A limited row shows a quiet tag, such as "2 projects", a Tab stop whose rest label names the projects (`docs/keyboard.md`, "Facts shown on rest").
 A Custom API connection, here or on a computer, has a Use on button beside its actions that opens the same picker.
 This Mac saves it with `inf:accounts:use-on`; a computer that runs work saves its own with the `inf:sign-ins:use-on` order (`account-use-on`), and a computer whose Infinitary predates it shows the item dimmed with "update Infinitary there first".
 Add project appends the new project on the account’s own computer using `inf:sign-ins:allow-new-project`;
@@ -246,7 +271,11 @@ A sign-in that fails shows its reason beside the row or chip it started from (`d
 
 ## A computer's own sign-ins
 
-Once a computer that runs work is on the list (`docs/helper.md`, "Its own sign-ins"), this Mac's accounts sit under the micro label `THIS COMPUTER`, and each computer gets a group of its own below them, as the design skill's `components/devices/SignInOnAMac` draws it (`settings/DeviceSignIns.tsx`).
+Once a computer that runs work is on the list (`docs/helper.md`,
+"Its own sign-ins"),
+this Mac's accounts sit under the micro label `This computer`,
+and each computer gets a group of its own below them,
+as the design skill's `components/devices/SignInOnAMac` draws it (`settings/DeviceSignIns.tsx`).
 A group is labeled by the computer's own name, or `Running as Builder` for another macOS user on this Mac, says "Its own sign-ins.
 A task that runs on Mac mini uses only these.", and holds the same account rows, with the allowance that computer read, or "No sign-ins yet."
 Its "Add account" foot starts the sign-in on that computer, and ends with a Custom API chip while that computer is in reach.
@@ -260,6 +289,7 @@ In **Add account**, every desktop window offers **Install Claude Code** or **Ins
 A click starts a setup task, an operation that needs no model account, and runs the vendor’s own installer as that computer’s user without asking for administrator rights.
 The installer is fixed by the choice of client; the window sends no command, path or URL.
 The installer gets no input, and `CODEX_NON_INTERACTIVE=1` keeps Codex from asking to start on the terminal that launched Infinitary.
+Claude Code's installer starts the client it downloaded, so it runs with the person's own proxy and privacy choices (`docs/claude-client.md`, "What a person turned off").
 A fresh client check and a new reading of the group follow installation; signing in is a separate choice.
 A first mate that restarts before it hears the result closes the setup task as failed, even for an install on another computer.
 It cannot resume the installer, and a new click checks for the client before running it again.

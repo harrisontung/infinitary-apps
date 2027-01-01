@@ -199,6 +199,7 @@
           "ar-XB home/card-drafts-preview",
           "ar-XB home/card-drafts-recommended",
           "ar-XB home/card-find-answer-stays",
+          "ar-XB home/card-footer-long-default",
           "ar-XB home/card-head-narrow",
           "ar-XB home/card-key-late-scroll",
           "ar-XB home/card-maximize-lone-switch",
@@ -206,9 +207,11 @@
           "ar-XB home/card-maximize-pointed",
           "ar-XB home/card-menu",
           "ar-XB home/card-overlay-call-presses",
+          "ar-XB home/card-overlay-late-last-card",
           "ar-XB home/card-overlay-message-last-card",
           "ar-XB home/card-overlay-refused-last-card",
           "ar-XB home/card-overlay-waiting",
+          "ar-XB home/card-preview-note",
           "ar-XB home/card-refusal-same-body",
           "ar-XB home/card-picture-fit",
           "ar-XB home/card-picture-marks",
@@ -231,6 +234,8 @@
           "ar-XB home/card-visual-reread",
           "ar-XB home/card-visual-trust",
           "ar-XB home/card-write-in-limit",
+          "ar-XB home/conversation-task-keys",
+          "ar-XB home/conversation-task-keys-call",
           "ar-XB home/devices-tab-update-from-card",
           "ar-XB home/figures-pause",
           "ar-XB home/language-window",
@@ -250,6 +255,7 @@
           "ar-XB home/thread-working-reveal",
           "ar-XB home/view-card-no-healthcheck",
           "ar-XB home/waiting-pastes",
+          "ar-XB home/waiting-pastes-elsewhere",
           "ar-XB home/waiting-pictures",
           "ar-XB home/work-notice-folds",
           "en-XA home/card-drafts",
@@ -278,15 +284,18 @@
           "pl home/card-drafts-recommended",
           "pl home/card-files-fold",
           "pl home/card-find-answer-stays",
+          "pl home/card-footer-long-default",
           "pl home/card-key-late-scroll",
           "pl home/card-maximize-lone-switch",
           "pl home/card-maximize-panel-slot",
           "pl home/card-maximize-pointed",
           "pl home/card-menu",
           "pl home/card-overlay-call-presses",
+          "pl home/card-overlay-late-last-card",
           "pl home/card-overlay-message-last-card",
           "pl home/card-overlay-refused-last-card",
           "pl home/card-overlay-waiting",
+          "pl home/card-preview-note",
           "pl home/card-refusal-same-body",
           "pl home/card-picture-fit",
           "pl home/card-picture-marks",
@@ -309,6 +318,8 @@
           "pl home/card-visual-reread",
           "pl home/card-visual-trust",
           "pl home/card-write-in-limit",
+          "pl home/conversation-task-keys",
+          "pl home/conversation-task-keys-call",
           "pl home/devices-tab-update-from-card",
           "pl home/figures-pause",
           "pl home/language-window",
@@ -328,6 +339,7 @@
           "pl home/thread-working-reveal",
           "pl home/view-card-no-healthcheck",
           "pl home/waiting-pastes",
+          "pl home/waiting-pastes-elsewhere",
           "pl home/waiting-pictures",
           "pl home/work-notice-folds",
           "ar-XB home/call-turns-beside-cards",
@@ -346,14 +358,17 @@
       },
       {
         "on": [
+          "ar-XB home/allow-menu",
           "ar-XB home/approval-card-five-actions",
           "ar-XB home/card-close-flash",
+          "ar-XB home/card-cursor-while-loading",
           "ar-XB home/card-drafts-prepared",
           "ar-XB home/card-list-keys",
           "ar-XB home/card-list-room",
           "ar-XB home/card-list-short",
           "ar-XB home/card-maximize-keys",
           "ar-XB home/card-maximize-wide",
+          "ar-XB home/card-overlay-call-elsewhere",
           "ar-XB home/card-overlay-call-mic-first",
           "ar-XB home/card-overlay-call-moves",
           "ar-XB home/card-overlay-call-refusals",
@@ -376,18 +391,22 @@
           "ar-XB home/last-card-fidget",
           "ar-XB home/phase4-cards",
           "ar-XB home/phone-layout",
+          "ar-XB home/stage-next-card-under",
           "ar-XB home/stage-reveals-card-after-next",
           "ar-XB home/stage-reveals-plain-next",
           "ar-XB home/story-layout",
           "ar-XB home/story-slider",
+          "pl home/allow-menu",
           "pl home/approval-card-five-actions",
           "pl home/card-close-flash",
+          "pl home/card-cursor-while-loading",
           "pl home/card-drafts-prepared",
           "pl home/card-list-keys",
           "pl home/card-list-room",
           "pl home/card-list-short",
           "pl home/card-maximize-keys",
           "pl home/card-maximize-wide",
+          "pl home/card-overlay-call-elsewhere",
           "pl home/card-overlay-call-mic-first",
           "pl home/card-overlay-call-moves",
           "pl home/card-overlay-call-refusals",
@@ -410,6 +429,7 @@
           "pl home/last-card-fidget",
           "pl home/phase4-cards",
           "pl home/phone-layout",
+          "pl home/stage-next-card-under",
           "pl home/stage-reveals-card-after-next",
           "pl home/stage-reveals-plain-next",
           "pl home/story-layout",
@@ -431,7 +451,7 @@
         "on": [
           "ar-XB home/animation-loop-beat",
           "ar-XB home/board-drop-question",
-          "ar-XB home/board-wait-dot",
+          "ar-XB home/board-wait-gap",
           "ar-XB home/card-action-feedback-accounts",
           "ar-XB home/card-overlay-message-alone",
           "ar-XB home/character-supernova",
@@ -451,6 +471,7 @@
           "ar-XB home/language-record",
           "ar-XB home/load-clock",
           "ar-XB home/past-card-draft-starter",
+          "ar-XB home/past-card-risk-chart",
           "ar-XB home/projects-tab-added-focus",
           "ar-XB home/record-activity-ages",
           "ar-XB home/record-card-kinds",
@@ -460,7 +481,7 @@
           "ar-XB home/top-bar-pill-room",
           "en-XA home/animation-loop-beat",
           "en-XA home/board-drop-question",
-          "en-XA home/board-wait-dot",
+          "en-XA home/board-wait-gap",
           "en-XA home/card-overlay-message-alone",
           "en-XA home/character-supernova",
           "en-XA home/character-warp",
@@ -479,6 +500,7 @@
           "en-XA home/language-record",
           "en-XA home/load-clock",
           "en-XA home/past-card-draft-starter",
+          "en-XA home/past-card-risk-chart",
           "en-XA home/projects-tab-added-focus",
           "en-XA home/record-activity-ages",
           "en-XA home/record-card-kinds",
@@ -488,7 +510,7 @@
           "en-XA home/top-bar-pill-room",
           "pl home/animation-loop-beat",
           "pl home/board-drop-question",
-          "pl home/board-wait-dot",
+          "pl home/board-wait-gap",
           "pl home/card-action-feedback-accounts",
           "pl home/card-overlay-message-alone",
           "pl home/character-supernova",
@@ -508,6 +530,7 @@
           "pl home/language-record",
           "pl home/load-clock",
           "pl home/past-card-draft-starter",
+          "pl home/past-card-risk-chart",
           "pl home/projects-tab-added-focus",
           "pl home/record-activity-ages",
           "pl home/record-card-kinds",
@@ -569,8 +592,78 @@
       },
       {
         "on": [
-          "ar-XB home/card-body-room-thread",
+          "ar-XB home/card-draws-with-no-thread",
+          "pl home/card-draws-with-no-thread"
+        ],
+        "issues": [
+          "data-card-envelope horizontal overflow",
+          "data-card-envelope vertical overflow",
+          "data-card-layer horizontal overflow",
+          "data-card-layer vertical overflow",
+          "data-card-presentation vertical overflow",
+          "data-card-slot horizontal overflow",
+          "data-card-slot vertical overflow",
+          "data-card-title vertical overflow",
+          "data-last-turn horizontal overflow",
+          "data-last-turn vertical overflow",
+          "data-last-turn-pair horizontal overflow",
+          "data-last-turn-pair vertical overflow",
+          "data-round horizontal overflow",
+          "data-round vertical overflow",
+          "div horizontal overflow",
+          "div horizontal overflow",
+          "div vertical overflow",
+          "textarea vertical overflow"
+        ]
+      },
+      {
+        "on": [
+          "en-XA home/card-draws-with-no-thread"
+        ],
+        "issues": [
+          "data-card-envelope horizontal overflow",
+          "data-card-envelope vertical overflow",
+          "data-card-layer horizontal overflow",
+          "data-card-layer vertical overflow",
+          "data-card-presentation vertical overflow",
+          "data-card-slot horizontal overflow",
+          "data-card-slot vertical overflow",
+          "data-card-title vertical overflow",
+          "data-last-turn horizontal overflow",
+          "data-last-turn vertical overflow",
+          "data-last-turn-pair horizontal overflow",
+          "data-last-turn-pair vertical overflow",
+          "data-round horizontal overflow",
+          "data-round vertical overflow",
+          "div horizontal overflow",
+          "div horizontal overflow",
+          "div vertical overflow",
+          "span text: ⇧⌘L",
+          "textarea vertical overflow"
+        ]
+      },
+      {
+        "on": [
           "pl home/card-body-room-thread"
+        ],
+        "issues": [
+          "data-card-envelope vertical overflow",
+          "data-card-files-count-line horizontal overflow",
+          "data-card-layer vertical overflow",
+          "data-card-title vertical overflow",
+          "data-last-turn horizontal overflow",
+          "data-last-turn vertical overflow",
+          "data-last-turn-pair horizontal overflow",
+          "data-last-turn-pair vertical overflow",
+          "data-last-turn-words horizontal overflow",
+          "data-round horizontal overflow",
+          "data-round vertical overflow",
+          "textarea vertical overflow"
+        ]
+      },
+      {
+        "on": [
+          "ar-XB home/card-body-room-thread"
         ],
         "issues": [
           "data-card-envelope vertical overflow",
@@ -659,7 +752,9 @@
       },
       {
         "on": [
+          "ar-XB home/card-maximize-slow-body",
           "ar-XB home/card-overlay-pager",
+          "pl home/card-maximize-slow-body",
           "pl home/card-overlay-pager"
         ],
         "issues": [
@@ -679,8 +774,22 @@
       },
       {
         "on": [
+          "pl home/card-head-narrow"
+        ],
+        "issues": [
+          "data-card-envelope horizontal overflow",
+          "data-card-envelope vertical overflow",
+          "data-card-layer horizontal overflow",
+          "data-card-layer vertical overflow",
+          "data-card-slot horizontal overflow",
+          "data-card-title vertical overflow",
+          "div horizontal overflow",
+          "textarea vertical overflow"
+        ]
+      },
+      {
+        "on": [
           "ar-XB home/card-place",
-          "pl home/card-head-narrow",
           "pl home/card-place"
         ],
         "issues": [
@@ -697,16 +806,25 @@
       },
       {
         "on": [
+          "ar-XB home/build-menu",
+          "ar-XB home/build-menu-older-home",
           "ar-XB home/card-sections",
           "ar-XB home/card-viewport-height",
+          "ar-XB home/menu-keeps-rows",
           "ar-XB home/share-panel-named",
           "ar-XB home/share-panel-width",
+          "en-XA home/build-menu",
+          "en-XA home/build-menu-older-home",
           "en-XA home/card-sections",
           "en-XA home/card-viewport-height",
+          "en-XA home/menu-keeps-rows",
           "en-XA home/share-panel-named",
           "en-XA home/share-panel-width",
+          "pl home/build-menu",
+          "pl home/build-menu-older-home",
           "pl home/card-sections",
           "pl home/card-viewport-height",
+          "pl home/menu-keeps-rows",
           "pl home/share-panel-named",
           "pl home/share-panel-width"
         ],
@@ -951,6 +1069,7 @@
       },
       {
         "on": [
+          "en-XA home/allow-menu",
           "en-XA home/approval-card-five-actions"
         ],
         "issues": [
@@ -963,7 +1082,6 @@
           "data-task-key-part text: SCR",
           "div horizontal overflow",
           "div horizontal overflow",
-          "span text: Not now",
           "span text: ⇧⌘L",
           "textarea vertical overflow"
         ]
@@ -1010,13 +1128,16 @@
           "en-XA home/card-drafts-preview",
           "en-XA home/card-drafts-recommended",
           "en-XA home/card-find-answer-stays",
+          "en-XA home/card-footer-long-default",
           "en-XA home/card-maximize-lone-switch",
           "en-XA home/card-maximize-panel-slot",
           "en-XA home/card-menu",
           "en-XA home/card-overlay-call-presses",
+          "en-XA home/card-overlay-late-last-card",
           "en-XA home/card-overlay-message-last-card",
           "en-XA home/card-overlay-refused-last-card",
           "en-XA home/card-overlay-waiting",
+          "en-XA home/card-preview-note",
           "en-XA home/card-refusal-same-body",
           "en-XA home/card-picture-marks",
           "en-XA home/card-press-input",
@@ -1034,6 +1155,8 @@
           "en-XA home/card-visual-reread",
           "en-XA home/card-visual-trust",
           "en-XA home/card-write-in-limit",
+          "en-XA home/conversation-task-keys",
+          "en-XA home/conversation-task-keys-call",
           "en-XA home/devices-tab-update-from-card",
           "en-XA home/figures-pause",
           "en-XA home/language-window",
@@ -1046,6 +1169,7 @@
           "en-XA home/thread-working-reveal",
           "en-XA home/view-card-no-healthcheck",
           "en-XA home/waiting-pastes",
+          "en-XA home/waiting-pastes-elsewhere",
           "en-XA home/waiting-pictures",
           "en-XA home/work-notice-folds"
         ],
@@ -1198,10 +1322,12 @@
       {
         "on": [
           "en-XA home/card-close-flash",
+          "en-XA home/card-cursor-while-loading",
           "en-XA home/card-drafts-prepared",
           "en-XA home/card-list-keys",
           "en-XA home/card-maximize-keys",
           "en-XA home/card-maximize-wide",
+          "en-XA home/card-overlay-call-elsewhere",
           "en-XA home/card-overlay-call-mic-first",
           "en-XA home/card-overlay-call-moves",
           "en-XA home/card-overlay-call-refusals",
@@ -1221,6 +1347,7 @@
           "en-XA home/keep-cards-maximized",
           "en-XA home/last-card-fidget",
           "en-XA home/phone-layout",
+          "en-XA home/stage-next-card-under",
           "en-XA home/stage-reveals-card-after-next",
           "en-XA home/stage-reveals-plain-next",
           "en-XA home/story-layout",
@@ -1291,7 +1418,7 @@
           "data-card-title vertical overflow",
           "div horizontal overflow",
           "span text: new line",
-          "span text: send ·",
+          "span text: send",
           "span text: ⇧⌘L",
           "textarea vertical overflow"
         ]
@@ -1317,6 +1444,7 @@
       },
       {
         "on": [
+          "en-XA home/card-maximize-slow-body",
           "en-XA home/card-overlay-pager"
         ],
         "issues": [
@@ -1345,7 +1473,7 @@
           "data-card-layer horizontal overflow",
           "data-card-layer vertical overflow",
           "data-card-meta horizontal overflow",
-          "data-card-place text: · on Mac mini",
+          "data-card-place text: on Mac mini",
           "data-card-slot horizontal overflow",
           "data-card-title vertical overflow",
           "data-task-key-part text: SCR",
@@ -1451,7 +1579,7 @@
           "data-round vertical overflow",
           "div horizontal overflow",
           "span text: new line",
-          "span text: send ·",
+          "span text: send",
           "span text: ⇧⌘L",
           "textarea vertical overflow"
         ]
@@ -1608,15 +1736,6 @@
       {
         "platform": "linux",
         "on": [
-          "ar-XB home/card-head-narrow"
-        ],
-        "issues": [
-          "data-card-meta horizontal overflow"
-        ]
-      },
-      {
-        "platform": "linux",
-        "on": [
           "ar-XB home/crew-under-rail",
           "pl home/crew-under-rail"
         ],
@@ -1673,6 +1792,40 @@
         ],
         "issues": [
           "data-card-files-count-line horizontal overflow"
+        ]
+      },
+      {
+        "on": [
+          "ar-XB home/card-brought-over-clear",
+          "pl home/card-brought-over-clear"
+        ],
+        "issues": [
+          "data-button-key vertical overflow",
+          "data-card-envelope horizontal overflow",
+          "data-card-envelope vertical overflow",
+          "data-card-layer horizontal overflow",
+          "data-card-layer vertical overflow",
+          "data-card-slot horizontal overflow",
+          "data-card-title vertical overflow",
+          "div horizontal overflow",
+          "textarea vertical overflow"
+        ]
+      },
+      {
+        "on": [
+          "en-XA home/card-brought-over-clear"
+        ],
+        "issues": [
+          "data-button-key vertical overflow",
+          "data-card-envelope horizontal overflow",
+          "data-card-envelope vertical overflow",
+          "data-card-layer horizontal overflow",
+          "data-card-layer vertical overflow",
+          "data-card-slot horizontal overflow",
+          "data-card-title vertical overflow",
+          "div horizontal overflow",
+          "span text: ⇧⌘L",
+          "textarea vertical overflow"
         ]
       }
     ],
@@ -1764,9 +1917,9 @@
           "en-XA cards frame"
         ],
         "issues": [
-          "data-record-age text: Closed without choosing ·",
-          "data-record-age text: Closed without choosing ·",
-          "data-record-age text: You chose Approve and build ·"
+          "data-record-age text: Closed without choosing",
+          "data-record-age text: Closed without choosing",
+          "data-record-age text: You chose Approve and build"
         ]
       },
       {

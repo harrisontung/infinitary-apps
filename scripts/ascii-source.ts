@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import type { Plugin, Rollup } from "vite";
+import type { Plugin } from "vite";
 
 const WIDE = /(\\*)([^\u0000-\u007f])/g;
 const WIDE_LETTER = /[^\u0000-\u007f]/;
@@ -30,17 +30,14 @@ const SCRIPT = /\.[cm]?js$/;
  * every script in its folder and refuses one still holding a letter past
  * ASCII, such as a file copied from the public folder as it is.
  */
-export function asciiSourcePlugin(options: AsciiSourceOptions = {}): Plugin {
-  const kept = new Set<string>();
+export function asciiSourcePlugin(): Plugin {
   return {
     name: "ascii-source",
     generateBundle: {
       order: "post",
       handler(_options, bundle) {
         for (const file of Object.values(bundle)) {
-          if (file.type === "chunk" && options.keep?.(file)) {
-            kept.add(file.fileName);
-          } else if (file.type === "chunk") {
+          if (file.type === "chunk") {
             file.code = ascii(file.code);
           } else if (SCRIPT.test(file.fileName)) {
             const text = typeof file.source === "string" ? file.source : new TextDecoder().decode(file.source);
@@ -54,28 +51,15 @@ export function asciiSourcePlugin(options: AsciiSourceOptions = {}): Plugin {
       sequential: true,
       handler(output) {
         if (!output.dir) return;
-        refuseWideScripts(output.dir, kept);
+        refuseWideScripts(output.dir);
       },
     },
   };
 }
 
-type AsciiSourceOptions = {
-  /**
-   * A chunk the build leaves as it is, letters past ASCII included, and the
-   * refusal passes. Only for a chunk whose escaped file costs more than the
-   * memory it saves, such as the frame library's word catalog
-   * (scripts/frame-lib.ts).
-   */
-  keep?: (chunk: Rollup.OutputChunk) => boolean;
-};
-
-/**
- * Throws, naming each file and its first letter past ASCII, when a script
- * under `dir` holds one; `kept` names files relative to `dir` that may.
- */
-export function refuseWideScripts(dir: string, kept: ReadonlySet<string> = new Set()): void {
-  const wide = wideScripts(dir).filter(({ file }) => !kept.has(relative(dir, file).split("\\").join("/")));
+/** Throws, naming each file and its first letter past ASCII, when a script under `dir` holds one. */
+export function refuseWideScripts(dir: string): void {
+  const wide = wideScripts(dir);
   if (wide.length === 0) return;
   throw new Error(
     [

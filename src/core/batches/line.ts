@@ -133,6 +133,8 @@ export type Standing =
       hold?: BatchHold["reason"];
       /** True when a checks-kind hold was recorded because a change could not be carried. */
       notCarried?: true;
+      /** True when the host merged its batch at a version the app does not know (`BatchHold.mergedUnknown`). */
+      mergedUnknown?: true;
       number?: number;
       url?: string | null;
       /**
@@ -150,7 +152,7 @@ export type Standing =
    */
   | ({ state: "failed"; number?: number; url?: string | null } & Pick<
       BatchHold,
-      "checks" | "notRun" | "firstFailed"
+      "checks" | "notRun" | "firstFailed" | "notStarted"
     >)
   /**
    * Left out; `ahead` names the task of the unmerged change ahead it clashes
@@ -292,6 +294,7 @@ export function standing(
             ...(hold.reason === "checks" && hold.checks.length === 0 && hold.detail
               ? { notCarried: true as const }
               : {}),
+            ...(hold.mergedUnknown ? { mergedUnknown: true as const } : {}),
             ...request,
           }
         : { state: "waiting", place: "batch", ...request };
@@ -350,12 +353,13 @@ export function sentBackOf(record: BatchRecord, taskId: string): BatchSendBack[]
 /** The checks a failed place names, with what its hold or early run knows of how they ended. */
 function failedThere(
   checks: string[],
-  { notRun, firstFailed }: Pick<BatchHold, "notRun" | "firstFailed">,
-): Pick<BatchHold, "checks" | "notRun" | "firstFailed"> {
+  { notRun, firstFailed, notStarted }: Pick<BatchHold, "notRun" | "firstFailed" | "notStarted">,
+): Pick<BatchHold, "checks" | "notRun" | "firstFailed" | "notStarted"> {
   return {
     checks,
     ...(notRun ? { notRun } : {}),
     ...(firstFailed !== undefined ? { firstFailed } : {}),
+    ...(notStarted ? { notStarted } : {}),
   };
 }
 
@@ -457,7 +461,11 @@ export function batchStatus(place: Standing): BatchStatus {
         : place.place === "held"
           ? {
               kind: "paused",
-              words: BATCH_STATUS_WORDS.held(place.hold ?? "checks", place.notCarried),
+              words: BATCH_STATUS_WORDS.held(
+                place.hold ?? "checks",
+                place.notCarried,
+                place.mergedUnknown,
+              ),
               ...link(place.url),
             }
           : { kind: "in-batch", words: BATCH_STATUS_WORDS.batch, ...link(place.url) };

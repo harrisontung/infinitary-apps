@@ -1,4 +1,5 @@
 import type { NamedCheck } from "./checkNames.ts";
+import * as m from "./i18n/messages.generated.ts";
 import { type Said, said } from "./i18n/said.ts";
 
 /**
@@ -20,4 +21,22 @@ export function checksLead(named: NamedCheck, running = false): Said {
   return more === 1
     ? said("uiChecksFailedFirst", { check })
     : said("uiChecksFailedFirstMore", { check, count: more });
+}
+
+/**
+ * `checksLead` in the process's own language, for the panels. It calls each message `checksLead`
+ * names: `wordSaid` would keep the whole catalog in the library every panel loads.
+ */
+export function checksLeadWords(named: NamedCheck, running = false): string {
+  if ("count" in named) {
+    const { count } = named;
+    if (named.how === "cancelled") return m.uiChecksNoneFailed({ count });
+    if (named.how === "failed") return m.uiChecksFailedCount({ count });
+    return m.uiChecksNotPassed({ count });
+  }
+  const { check, more } = named;
+  if (more === 0) return running ? m.uiChecksFailedRunning({ check }) : m.uiChecksFailed({ check });
+  return more === 1
+    ? m.uiChecksFailedFirst({ check })
+    : m.uiChecksFailedFirstMore({ check, count: more });
 }

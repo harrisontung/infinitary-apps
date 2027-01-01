@@ -122,8 +122,13 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sign
 
-/** A card's press, built when its button, throw or menu pick asked and sent when called. */
-typealias CardSend = suspend () -> Unit
+/**
+ * A card's press, built when its button, throw or menu pick asked and sent when called. `giveBack` is for one held for
+ * Undo that never goes: what it carries is still in its card's field, unless the question left with that field.
+ */
+class CardSend(val giveBack: () -> Unit = {}, private val send: suspend () -> Unit) {
+    suspend operator fun invoke() = send()
+}
 
 /**
  * How Swipe to decide's deck reaches the shown card's page ([CardPage]), which fills it in while it is the card shown:
@@ -404,6 +409,7 @@ internal fun CardDeck(
     fun drop(effect: PhoneSwipeHold.Effect<CardSend>, words: (Boolean) -> String?) {
         val dropped = effect as? PhoneSwipeHold.Effect.Dropped ?: return
         jobs[1]?.cancel()
+        dropped.entry.payload.giveBack()
         val open = stageNow.any { it.id == dropped.entry.version.cardId }
         notSent = words(open)
         if (open) { makesWay(dropped.entry.version.cardId); selected = dropped.entry.version.cardId }
@@ -822,7 +828,7 @@ private fun Bookmark(
 }
 
 /**
- * The Undo capsule in the count's place while a choice is held: the undo mark, "Undo · <choice>", or "Undo" alone
+ * The Undo capsule in the count's place while a choice is held: the undo mark, "Undo", a gap and the choice, or "Undo" alone
  * in the pill beside the message box ([inPill]), and a ring that drains over the 4 seconds, drawn again no faster than the crew scene's level allows, and whole and still with animations off.
  */
 @Composable

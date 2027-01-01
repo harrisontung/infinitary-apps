@@ -2,14 +2,13 @@ import { basename, join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { isGuest, RUNTIME_NAMES } from "../../src/shared/runsIn";
 import { SECRET_INSIDE_WORDS } from "../../src/shared/secretInsideWords";
-import { SECRETS_WORDS } from "../../src/shared/secrets";
+import { askTitle, pressAllow } from "../e2e/allowMenu";
 import { cardBody } from "../e2e/frames";
 import { SPAWN_PROMPT_MARKER } from "../e2e/mockProvider";
 import { regionShot } from "../e2e/pictures";
 import { promptInput } from "../e2e/prompt";
 import { pressRow, recordBar, reportLine, taskKey } from "../e2e/rails";
 import { savedText } from "../e2e/savedText";
-import { programTitle } from "../e2e/secretsFixtures";
 import { launchSecrets, type SecretsJourneyGlobal } from "../e2e/secretsHarness";
 import { shownCard } from "../e2e/stack";
 import { pressKey, runFromSearch } from "../e2e/windowKeys";
@@ -65,8 +64,7 @@ test("a crewmate's protected run starts inside its container, and no answer to i
     await input.press("Enter");
     const key = await taskKey(page, SECRET_TITLE);
 
-    // Debian's /bin/sh is dash, whatever this computer's own is.
-    const title = programTitle([{ ref: SECRET_REFERENCE, label: LABEL }], "dash");
+    const title = askTitle.secret(SECRET_TITLE, LABEL);
     const approval = shownCard(page, title);
     await expect(approval).toBeVisible({ timeout: 4 * 60_000 });
     await expect(cardBody(page, title).locator("body")).toContainText(
@@ -78,10 +76,7 @@ test("a crewmate's protected run starts inside its container, and no answer to i
     const evidence = process.env.INFINITARY_TASK_EVIDENCE_DIR;
     if (evidence) await regionShot(approval, join(evidence, "secret-run-in-container-after.png"));
     const [mine = ""] = containers().filter((one) => !before.includes(one));
-    await pressKey(
-      approval.getByRole("button", { name: SECRETS_WORDS.once, exact: true }),
-      "Enter",
-    );
+    await pressAllow(approval, "once");
     await expect(reportLine(page, key).filter({ hasText: SECRET_REPORT })).toBeVisible({
       timeout: 60_000,
     });

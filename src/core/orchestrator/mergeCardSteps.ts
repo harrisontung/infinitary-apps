@@ -16,12 +16,7 @@ import {
 import { currentChange } from "../storage/changeProjection";
 import { carefulRepairValidation, routineRepairReviewDeferred } from "./carefulRepair";
 import { type ChangeContext, changeWords, crewSignInText, numberLabel } from "./changeContext";
-import {
-  batchConfirmNotes,
-  CAREFUL_STORY_WORDS,
-  type ChangePublication,
-  LOCAL_BRANCH_WORDS,
-} from "./changePublication";
+import { batchConfirmNotes, type ChangePublication, LOCAL_BRANCH_WORDS } from "./changePublication";
 import { type MergedStory, mergedAheadWords, mergedStory } from "./mergedStory";
 import { sameFilesOf } from "./reviewCarry";
 import { carryTakenOverReview } from "./takeoverCarry";
@@ -63,7 +58,7 @@ export type MergeCardWalk = {
   stop?: MergeCardStop;
   /** The committed version the walk verified pushed: the one the card offers (INF-4018). */
   ready?: { revision: number; title: string; head: string; selectedRequest?: number };
-  /** The branch whose short story the walk read, for the report that story is (`reportFromStory`). */
+  /** The branch whose story the walk read, for the report that story is (`reportFromStory`). */
   branch?: string;
 };
 
@@ -143,7 +138,7 @@ export class MergeCardSteps {
         return taken;
       });
       const story = this.context.options.tasks.delivery.changePresentation(taskId, branch);
-      return { ...walk, ...(branch && story?.revisions.at(-1)?.brief ? { branch } : {}) };
+      return { ...walk, ...(branch && story?.revisions.length ? { branch } : {}) };
     } finally {
       // A story the walk stopped before preparing leaves no staged copy behind.
       if (staged) await presentations?.discardStaged(taskId, staged);
@@ -377,16 +372,13 @@ export class MergeCardSteps {
         "crewmate",
       );
     }
-    // Work raised to Careful after its short story was saved.
-    if (newest.brief && this.publication.takesFullStory(taskId))
-      return stop("story", CAREFUL_STORY_WORDS(newest.base), "crewmate");
     // Kept for a local merge before the task's delivery moved where the
     // project lives, the story is prepared there from its words (INF-12624).
     if (!local && localPresentation(newest.destination))
       return stop(
         "story",
         // i18n-exempt: a tool refusal served to the crewmate
-        `Story revision ${newest.revision} was prepared for a local merge, before this task's delivery moved where the project lives. Pass story again at this version, keeping its base and title.`,
+        `Story revision ${newest.revision} was prepared for a local merge, before this task's delivery moved where the project lives. Pass story again at this version, keeping its title.`,
         "crewmate",
       );
     // Prepared for where the project lives before this task's delivery moved
@@ -407,7 +399,7 @@ export class MergeCardSteps {
     if (newest.head !== head && !followsPush)
       return stop(
         "story",
-        `Story revision ${newest.revision} was prepared at another version than the committed one. Pass story again at this version, keeping its base and title.`,
+        `Story revision ${newest.revision} was prepared at another version than the committed one. Pass story again at this version, keeping its title.`,
         "crewmate",
       );
 

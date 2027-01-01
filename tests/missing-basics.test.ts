@@ -19,9 +19,34 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { deflateSync } from "node:zlib";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { siteWords } from "../docs-site/languages";
+import { sourceOf } from "../scripts/docs-site-languages";
 import { findBasics, type Main, Objects, readMain } from "../scripts/intake/basics";
 import { basicsComment, type Missing, type SavedPull } from "../scripts/intake/basics-post.mjs";
+import { generatedJson } from "../scripts/review-records";
+
+/**
+ * The languages main's own message check records the plural forms of, or null while it records none.
+ * Outside pull request #2616 adds that table and refuses a language it lacks, in the words below.
+ */
+const recorded = vi.hoisted(() => ({ tags: null as readonly string[] | null }));
+vi.mock("../scripts/generate-messages", async (original) => {
+  const real = await original<typeof import("../scripts/generate-messages")>();
+  return {
+    ...real,
+    compileCatalogs: (...given: Parameters<typeof real.compileCatalogs>) => {
+      const compiled = real.compileCatalogs(...given);
+      const { tags } = recorded;
+      const lacking = tags ? Object.keys(given[0]).filter((tag) => !tags.includes(tag)) : [];
+      const refused = lacking.map(
+        (tag) =>
+          `scripts/generate-messages.ts: LANGUAGE_FORMS lacks ${tag}; add the plural forms its messages give`,
+      );
+      return { ...compiled, problems: [...refused, ...compiled.problems] };
+    },
+  };
+});
 
 const CATALOG = "src/shared/i18n/messages";
 /** Three messages of the app's own catalog, in English and two of its languages. */
@@ -30,15 +55,15 @@ const MESSAGES: Record<string, Record<string, string>> = {
   de: { attachCancelled: "{name} abgebrochen", attachRemove: "{name} entfernen" },
   cs: { attachCancelled: "Zrušeno: {name}", attachRemove: "Odebrat {name}" },
 };
-const attach = (tag: string, more: Record<string, unknown> = {}) => ({
+const catalog = (tag: string, messages: Record<string, unknown>) => ({
   [`${CATALOG}/${tag}/attach.json`]: `${JSON.stringify(
-    Object.fromEntries(
-      Object.entries({ ...MESSAGES[tag], ...more }).toSorted(([a], [b]) => (a < b ? -1 : 1)),
-    ),
+    Object.fromEntries(Object.entries(messages).toSorted(([a], [b]) => (a < b ? -1 : 1))),
     null,
     2,
   )}\n`,
 });
+const attach = (tag: string, more: Record<string, unknown> = {}) =>
+  catalog(tag, { ...MESSAGES[tag], ...more });
 const exclusion = (id: string) => ({
   [`release-notes/changes/${id}.json`]: JSON.stringify({
     entries: [],
@@ -82,7 +107,7 @@ function commit(from: string, files: Files, email = "octo@octo-contributor.dev",
   return git("rev-parse", "HEAD");
 }
 /** What the script finds missing of one version. */
-async function missing(head: string, pull: Partial<SavedPull> = {}): Promise<Missing> {
+async function missing(head: string, pull: Partial<SavedPull> = {}, onto = main): Promise<Missing> {
   const saved: SavedPull = {
     number: 50,
     head,
@@ -96,7 +121,7 @@ async function missing(head: string, pull: Partial<SavedPull> = {}): Promise<Mis
     askable: true,
     ...pull,
   };
-  const found = await findBasics(new Objects(folder), main, [saved], "2026-12-27T20:00:00.000Z");
+  const found = await findBasics(new Objects(folder), onto, [saved], "2026-12-27T20:00:00.000Z");
   expect(found.failed).toEqual([]);
   expect(found.ready.length).toBe(Object.keys(found.pulls[0]!.missing).length === 0 ? 1 : 0);
   return found.pulls[0]!.missing;
@@ -261,6 +286,159 @@ describe("what a version lacks", () => {
     );
     expect(found.failed).toEqual([1]);
     expect(found.ready).toEqual([{ number: 2, head: good }]);
+  });
+});
+
+/**
+ * The maintainers "keep that pull request up to date with `main`, writing your language for whatever
+ * `main` added meanwhile" (CONTRIBUTING.md, "Translations"), so the script asks its author for none of
+ * it. #3367, which adds Portuguese (Portugal), was asked to split 9,270 lines, 8,079 of them its own help
+ * pages, and to remove messages main had removed.
+ */
+describe("a language main does not have yet", () => {
+  const PAGES = "docs-site/src/content/docs";
+  const catalogs = (tags: string[], messages: Record<string, string>): Record<string, string> =>
+    Object.assign({}, ...tags.map((tag) => catalog(tag, messages)));
+  /** A help page in English and in each language, with the marks of the English parts it was written from. */
+  const page = (name: string, tags: string[], parts: Record<string, string>) => {
+    const text = (heading: (word: string) => string) =>
+      `---\ntitle: ${name}\n---\n\n${Object.entries(parts)
+        .map(([word, body]) => `## ${heading(word)}\n\n${body}\n`)
+        .join("\n")}`;
+    const english = text((word) => word);
+    const segments = tags.map((tag) => tag.toLowerCase());
+    return {
+      [`${PAGES}/${name}.md`]: english,
+      ...Object.fromEntries(
+        segments.map((segment) => [
+          `${PAGES}/${segment}/${name}.md`,
+          text((word) => `${word} {#${word.toLowerCase()}}`),
+        ]),
+      ),
+      [`docs-site/fingerprints/${name}.md.generated.json`]: generatedJson(
+        Object.fromEntries(segments.map((segment) => [segment, sourceOf(english)])),
+      ),
+    };
+  };
+  const words = (tags: string[]) =>
+    Object.fromEntries(
+      tags.map((tag) => [
+        `docs-site/words/${tag}.json`,
+        JSON.stringify(Object.fromEntries(siteWords(tag, true).map((key) => [key, "Word"]))),
+      ]),
+    );
+
+  const MAINS = ["de", "pt-BR"];
+  const MESSAGE = {
+    attachCancelled: "Cancelled {name}",
+    attachOpen: "Open {name}",
+    attachRemove: "Remove {name}",
+  };
+  const SETTINGS = { Language: "Three languages.", Community: "Ask in the forum." };
+  const long = Array.from({ length: 2_200 }, (_, at) => `Line ${at}.`).join("\n");
+  /** What a pull request that adds pt-PT holds beside its release note: every part of it, and the list of languages in Settings. */
+  const added = {
+    ...catalogs(["pt-PT"], MESSAGE),
+    ...words(["pt-PT"]),
+    ...page("long", [...MAINS, "pt-PT"], { Lines: long }),
+    ...page("panels", [...MAINS, "pt-PT"], { Open: "Click it." }),
+    ...page("settings", [...MAINS, "pt-PT"], { ...SETTINGS, Language: "Four languages." }),
+  };
+  let start = "";
+  beforeAll(() => {
+    start = commit(left, {
+      ...catalogs(["en", ...MAINS], MESSAGE),
+      ...words(["en", ...MAINS]),
+      ...page("long", MAINS, { Lines: long }),
+      ...page("panels", MAINS, { Open: "Click it." }),
+      ...page("settings", MAINS, SETTINGS),
+    });
+  });
+
+  /** What main may change of the languages after the version left it. */
+  const MOVES = [
+    "adds a message",
+    "removes a message",
+    "renames a blank",
+    "rewords a help page",
+    "adds a help page",
+    "removes a help page",
+  ] as const;
+  const moved = (moves: readonly (typeof MOVES)[number][]): Files => {
+    const { attachRemove, attachCancelled, attachOpen } = MESSAGE;
+    const did = (move: (typeof MOVES)[number]) => moves.includes(move);
+    return {
+      ...catalogs(["en", ...MAINS], {
+        attachOpen,
+        attachCancelled: did("renames a blank") ? "Cancelled {file}" : attachCancelled,
+        ...(did("removes a message") ? {} : { attachRemove }),
+        ...(did("adds a message") ? { attachPaste: "Paste {name}" } : {}),
+      }),
+      ...(did("rewords a help page")
+        ? page("settings", MAINS, { ...SETTINGS, Community: "Ask in the chat." })
+        : {}),
+      ...(did("adds a help page") ? page("secrets", MAINS, { Keep: "Keep one." }) : {}),
+      ...(did("removes a help page")
+        ? Object.fromEntries(Object.keys(page("panels", MAINS, {})).map((path) => [path, null]))
+        : {}),
+      "docs/reader.md": `Main did: ${moves.join(", ")}.\n`,
+    };
+  };
+
+  it("is asked for what its own version has wrong, and for nothing main changed since, whatever main did", async () => {
+    const whole = commit(start, { ...exclusion("adds-pt-pt"), ...added });
+    const faulty = commit(whole, {
+      ...catalogs(["pt-PT"], { ...MESSAGE, attachOpen: "Abrir {nome}" }),
+      [`${PAGES}/pt-pt/long.md`]: null,
+    });
+    const every = Array.from({ length: 2 ** MOVES.length }, (_, bits) =>
+      MOVES.filter((_move, at) => bits & (1 << at)),
+    );
+    // A page main removes leaves its fingerprints in conflict, which is an ask of its own.
+    const askedOf = async (head: string, onto: Main) => {
+      const { conflict: _, ...asked } = await missing(head, { lines: 9_000 }, onto);
+      return asked;
+    };
+    const asked: unknown[] = [];
+    let onto = main;
+    for (const moves of every) {
+      onto = await readMain(new Objects(folder), commit(start, moved(moves)));
+      asked.push({ moves, ...(await askedOf(faulty, onto)) });
+    }
+    expect(asked).toEqual(
+      every.map((moves) => ({
+        moves,
+        languages: {
+          problems: [
+            `${CATALOG}/pt-PT/attach.json: attachOpen: fills {nome} where English fills {name}`,
+            "pt-pt/long.md is missing: English has long.md",
+          ],
+        },
+      })),
+    );
+    // The last of them did all six.
+    expect(await askedOf(whole, onto)).toEqual({});
+    // Every case starts git dozens of times, so a busy computer needs far more than the usual 5 seconds.
+  }, 120_000);
+
+  it("still counts its other lines against the 2,100", async () => {
+    const onto = await readMain(new Objects(folder), start);
+    const code = "export {};\n".repeat(2_100);
+    const head = commit(start, { ...exclusion("large"), ...added, "src/core/large.ts": code });
+    // Beside the code: one line each of the exclusion and pt-PT's words, and English Settings' line out and in.
+    expect(await missing(head, { lines: 9_000 }, onto)).toEqual({ size: { lines: 2_104 } });
+  });
+
+  // Main's own message check judges it, so the row the same pull request adds to the check's table is not read.
+  it("is not asked for its row in main's own table of plural forms", async () => {
+    const onto = await readMain(new Objects(folder), start);
+    recorded.tags = ["en", ...MAINS];
+    try {
+      const head = commit(start, { ...exclusion("adds-pt-pt"), ...added });
+      expect(await missing(head, {}, onto)).toEqual({});
+    } finally {
+      recorded.tags = null;
+    }
   });
 });
 

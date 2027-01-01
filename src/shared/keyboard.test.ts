@@ -81,6 +81,7 @@ describe("the command catalog", () => {
       "computers.next",
       "project-focus.clear",
       "cards.done",
+      "cards.share-version", // The approved plan: a finished change's Share new version, chosen by name.
       "cards.decline",
       "cards.maximize",
       "cards.link-input", // INF-14427's plan: a shared card's From the link view, chosen by name.
@@ -188,8 +189,12 @@ describe("the command catalog", () => {
       "cards.choice-2",
       "cards.choice-3",
       "cards.choice-4",
-      // INF-17040's plan: the shown card's review button's model menu.
+      // INF-17040's and INF-18856's plans: the menu on the shown card's button.
       "cards.review-model",
+      // INF-19801's approved plan, part carry-picks: clears the picks brought over from an ended card.
+      "cards.clear-brought-over",
+      // INF-21588's plan: the settings menu on a plan's approval.
+      "cards.build-settings",
       "regions.next",
       "regions.previous",
       "regions.left",
@@ -213,6 +218,7 @@ describe("the command catalog", () => {
       "cards.minimize",
       "cards.minimize-all",
       "cards.done",
+      "cards.share-version",
       "cards.decline",
       "cards.maximize",
       // INF-14427's plan: the shell opens the shown card's Share panel.

@@ -42,6 +42,8 @@ export type ReadApi = {
     held?: string,
     round?: ReadRound,
   ) => Promise<unknown>;
+  /** Resolves once this read may be asked for at all; null while it may be now. What is heard meanwhile costs no read of its own. */
+  turn?: (name: ReadName) => Promise<void> | null;
   onEvent: (listener: (event: FmEvent) => void) => () => void;
   onPush: (
     channel: Exclude<CorePushChannel, "inf:event">,
@@ -183,6 +185,7 @@ export class ReadExecutor {
     // The next read was asked for by a resync: it brings changes no push will, so it is asked until an answer counts.
     let resynced = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let awaitsTurn = false;
     // Counts every value delivered. A read that started before a pushed
     // value landed resolves to an older snapshot than the subscriber
     // already holds, so its result is dropped rather than delivered late.
@@ -214,6 +217,17 @@ export class ReadExecutor {
       if (disposed) return;
       if (inFlight) {
         dirty = true;
+        return;
+      }
+      if (awaitsTurn) return;
+      const turn = this.api.turn?.(readName);
+      if (turn) {
+        awaitsTurn = true;
+        void turn.then(() => {
+          awaitsTurn = false;
+          clearTimeout(timer);
+          run();
+        });
         return;
       }
       inFlight = true;

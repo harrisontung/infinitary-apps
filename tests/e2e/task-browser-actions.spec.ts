@@ -36,14 +36,57 @@ item.onmousedown=()=>{from=frames;over=false};
 onmousemove=event=>{if(from<0)return;cancelAnimationFrame(next);next=requestAnimationFrame(()=>{over=document.elementFromPoint(event.clientX,event.clientY)===shelf})};
 onmouseup=()=>{if(from<0)return;cancelAnimationFrame(next);put.textContent='${name} item '+(over?'on the shelf':'dropped')+' after '+(frames-from)+' frames';from=-1};</script>`;
 
-// This journey exercises the real core delegate and Electron host inside the
-// hermetic launcher, not a stand-in. The small bundle is test-only and gives
-// the test no new production IPC or model tool.
-test("guarded browser actions use real input and photograph one element", async ({
-  browserName,
-}, info) => {
-  void browserName;
-  test.setTimeout(120_000);
+/** A list in a frame from another site, which the browser runs in a process of its own. */
+const CABIN = `<!doctype html><title>Cabin</title><div role="listbox" aria-label="Cabin class" style="height:48px;overflow:auto"><div role="option">Economy</div><div role="option">Premium</div><div role="option">Business</div></div><p id="cabin">None</p>
+<script>for(const o of document.querySelectorAll('[role=option]'))o.onmousedown=e=>{if(e.isTrusted)cabin.textContent='Cabin '+o.textContent}</script>`;
+
+// A schedule picker as sites draw one (TikTok Studio's Hours and Minutes): scrolled
+// lists of role=option, a read-only combobox whose list sits elsewhere in the page,
+// and a field that completes what is typed. Each option answers only a trusted pointer.
+// biome-ignore lint/plugin/e2e-frame-door: the list in a frame from another site is this test's subject, built here and read only by the crewmate's own commands.
+const PICKERS = `<!doctype html><title>Schedule picker</title>
+<style>body{font:16px sans-serif;padding:24px}[role=listbox]{height:96px;width:120px;overflow:auto;border:1px solid;display:inline-block;margin:8px;vertical-align:top}[role=option]{padding:4px 8px;height:24px;box-sizing:border-box}#zones{position:absolute;left:24px;top:320px;background:white}#zones[hidden],#movers[hidden]{display:none}</style>
+<h1>Schedule picker</h1><span id="minute" hidden>Minutes</span>
+<div id="hours" role="listbox" aria-label="Hours"></div><div id="minutes" role="listbox" aria-label="Minutes"></div>
+<p>Time <span id="time">--:--</span></p>
+<div id="zone" role="combobox" tabindex="0" aria-label="Zone" aria-expanded="false" aria-controls="zones">Pick a zone</div>
+<label>Place <input id="place" role="combobox" aria-expanded="true" aria-controls="places"></label>
+<div id="places" role="listbox" aria-label="Places"><div role="option">Paris</div></div>
+<div id="zones" role="listbox" aria-label="Zones" hidden></div>
+<div role="listbox" aria-label="Twins"><div role="option">Same</div><div role="option">Same</div></div>
+<div style="position:relative;display:inline-block"><div role="listbox" aria-label="Veiled"><div role="option">Under</div></div><div style="position:absolute;inset:0;background:#8888"></div></div>
+<label>Seat <select id="seat"><option>Aisle</option><option>Window</option></select></label>
+<div role="combobox" tabindex="0" aria-label="Meal" aria-expanded="true" aria-controls="meals"><input type="hidden" name="meal">Choose a meal</div>
+<div id="meals" role="listbox" aria-label="Meals"><div role="option" data-pick="Soup">Soup</div></div>
+<div role="listbox" aria-label="Extras"><div role="option" data-pick="Wifi"><input type="checkbox"> Wifi</div></div>
+<div role="listbox" aria-label="Unmarked"><div data-pick="Alpha">Alpha</div><div data-pick="Beta">Beta</div><div data-pick="Gamma">Gamma</div></div>
+<div role="combobox" tabindex="0" aria-label="Pairs" aria-expanded="true" aria-controls="left right">Both sides</div>
+<div id="left" role="listbox" aria-label="Left"><div role="option">Twin</div></div><div id="right" role="listbox" aria-label="Right"><div role="option">Twin</div></div>
+<div role="listbox" aria-label="Country" aria-controls="regions"><div role="option" data-pick="Country Both">Both</div></div>
+<div id="regions" role="listbox" aria-label="Regions"><div role="option" data-pick="Region Texas">Texas</div><div role="option" data-pick="Region Both">Both</div></div>
+<div role="combobox" tabindex="0" aria-label="Nest" aria-expanded="true"><div role="listbox" aria-label="Inner" aria-controls="outer"><div role="option">Own</div></div></div>
+<div id="outer" role="listbox" aria-label="Outer"><div role="option" data-pick="Outer Only">Only</div></div>
+<div role="listbox" aria-label="Toppings" aria-multiselectable="true"><div role="option" aria-selected="false" id="cheese">Cheese</div></div>
+<p>Toppings <span id="toppings">none</span></p>
+<div id="mover" role="combobox" tabindex="0" aria-label="Mover" aria-expanded="false" aria-controls="movers">Pick a mover</div>
+<div id="movers" role="listbox" aria-label="Movers" hidden><div role="option">Walker</div></div>
+<p>Picked <span id="picked">nothing</span></p>
+<script>const framed=document.createElement('iframe');framed.title='Cabin';framed.src=location.href.replace('127.0.0.1','localhost')+'cabin';document.body.append(framed);const two=n=>String(n).padStart(2,'0');let hh='--',mm='--';
+const option=(list,text,pick,off)=>{const o=document.createElement('div');o.setAttribute('role','option');o.textContent=text;if(off)o.setAttribute('aria-disabled','true');o.onmousedown=e=>{if(e.isTrusted&&!off)pick(text)};list.append(o)};
+for(let n=0;n<24;n++){option(hours,two(n),v=>{hh=v;time.textContent=hh+':'+mm});hours.lastChild.setAttribute('aria-label','Hours '+two(n))}
+for(let n=0;n<60;n+=5){option(minutes,two(n),v=>{mm=v;time.textContent=hh+':'+mm},n===55);const o=minutes.lastChild;o.id='m'+two(n);o.setAttribute('aria-labelledby','minute '+o.id)}
+for(const name of ['Lisbon','Addis Ababa','Los Angeles'])option(zones,name,v=>{zone.textContent=v;zones.hidden=true;zone.setAttribute('aria-expanded','false')});
+mover.onclick=e=>{if(e.isTrusted)location.search='?moved'};
+zone.onclick=()=>{zones.hidden=false;zone.setAttribute('aria-expanded','true')};
+cheese.onmousedown=e=>{if(!e.isTrusted)return;const on=cheese.getAttribute('aria-selected')!=='true';cheese.setAttribute('aria-selected',String(on));toppings.textContent=on?'Cheese':'none'};
+for(const o of document.querySelectorAll('[data-pick]'))o.onmousedown=e=>{if(e.isTrusted)picked.textContent=o.dataset.pick};</script>`;
+
+/**
+ * The real core delegate and Electron host inside the hermetic launcher, not a
+ * stand-in, over a local site. The small bundle is test-only and gives the test
+ * no new production IPC or model tool.
+ */
+async function driveBrowser(site: (path: string, port: number) => string, evidence: string) {
   const dir = scratchDir("infinitary-browser-actions-");
   const require = createRequire(import.meta.url);
   const fromVite = createRequire(require.resolve("vite"));
@@ -64,17 +107,7 @@ test("guarded browser actions use real input and photograph one element", async 
     outfile: bundle,
   });
   let port = 0;
-  const server = createServer((req, res) => {
-    if (req.url === "/frame-list") return res.end(slowList("Frame"));
-    if (req.url !== "/list") return res.end(SITE);
-    res.end(
-      slowList(
-        "Page",
-        // biome-ignore lint/plugin/e2e-frame-door: the site's own frame is this journey's subject, read by the crewmate's browser, never by the spec.
-        `<iframe title="Another site" width="500" height="300" src="http://localhost:${port}/frame-list"></iframe>`,
-      ),
-    );
-  });
+  const server = createServer((req, res) => res.end(site(req.url ?? "/", port)));
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("no site address");
@@ -82,7 +115,6 @@ test("guarded browser actions use real input and photograph one element", async 
   const url = `http://127.0.0.1:${port}/`;
   const launched = await launchApp();
   const transcript: string[] = [];
-  const evidence = process.env.FM_ACTION_EVIDENCE ?? info.outputPath("pictures");
   try {
     await launched.app.evaluate(
       async ({ app }, input) => {
@@ -97,20 +129,77 @@ test("guarded browser actions use real input and photograph one element", async 
       },
       { bundle, evidence: resolve(evidence) },
     );
-    const call = async (method: keyof CrewmateBrowser, input: unknown = {}) => {
-      const result = await launched.app.evaluate(
-        async (_electron, args) => {
-          const probe = (globalThis as typeof globalThis & { __actionProbe: TaskBrowsers })
-            .__actionProbe;
-          const driver = probe.forTask("actions");
-          const invoke = driver[args.method] as (input: unknown) => Promise<{ text: string }>;
-          return invoke(args.input);
-        },
-        { method, input },
+  } catch (error) {
+    await launched.close();
+    await closeSite(server);
+    throw error;
+  }
+  const call = async (method: keyof CrewmateBrowser, input: unknown = {}) => {
+    const result = await launched.app.evaluate(
+      async (_electron, args) => {
+        const probe = (globalThis as typeof globalThis & { __actionProbe: TaskBrowsers })
+          .__actionProbe;
+        const driver = probe.forTask("actions");
+        const invoke = driver[args.method] as (input: unknown) => Promise<{ text: string }>;
+        return invoke(args.input);
+      },
+      { method, input },
+    );
+    transcript.push(`${method} ${JSON.stringify(input)}\n${result.text}`);
+    return result as { text: string };
+  };
+  let outline = "";
+  return {
+    app: launched.app,
+    url,
+    port,
+    call,
+    transcript,
+    /** Read the page again for the refs the next call takes. */
+    read: async (method: "navigate" | "inspect", input?: unknown) => {
+      outline = (await call(method, input)).text;
+      return outline;
+    },
+    ref: (name: string) => {
+      const found = outline
+        .split("\n")
+        .find((line) => line.includes(`"${name}"`))
+        ?.match(/\[(g\d+:e\d+)\]/)?.[1];
+      if (!found) throw new Error(`No ref for ${name}: ${outline}`);
+      return found;
+    },
+    close: async () => {
+      await launched.app.evaluate(() =>
+        (
+          globalThis as typeof globalThis & { __actionProbe: TaskBrowsers }
+        ).__actionProbe.closeAll(),
       );
-      transcript.push(`${method} ${JSON.stringify(input)}\n${result.text}`);
-      return result as { text: string };
-    };
+      await launched.close();
+      await closeSite(server);
+    },
+  };
+}
+
+// This journey exercises the real core delegate and Electron host inside the
+// hermetic launcher, not a stand-in. The small bundle is test-only and gives
+// the test no new production IPC or model tool.
+test("guarded browser actions use real input and photograph one element", async ({
+  browserName,
+}, info) => {
+  void browserName;
+  test.setTimeout(120_000);
+  const evidence = process.env.FM_ACTION_EVIDENCE ?? info.outputPath("pictures");
+  const browser = await driveBrowser((path, port) => {
+    if (path === "/frame-list") return slowList("Frame");
+    if (path !== "/list") return SITE;
+    return slowList(
+      "Page",
+      // biome-ignore lint/plugin/e2e-frame-door: the site's own frame is this journey's subject, read by the crewmate's browser, never by the spec.
+      `<iframe title="Another site" width="500" height="300" src="http://localhost:${port}/frame-list"></iframe>`,
+    );
+  }, evidence);
+  const { app, url, port, call, transcript } = browser;
+  try {
     let outline = (await call("navigate", { url })).text;
     const ref = (name: string) => {
       const found = outline
@@ -122,7 +211,7 @@ test("guarded browser actions use real input and photograph one element", async 
     };
     await call("capture", { name: "actions-initial" });
     await call("act", { action: "hover", ref: ref("Show menu") });
-    expect(await pageSays(launched.app, url, "menu")).toBe("Menu opened");
+    expect(await pageSays(app, url, "menu")).toBe("Menu opened");
     outline = (await call("inspect")).text;
     expect(outline).toContain("Menu opened");
     await call("capture", { name: "hover-after" });
@@ -133,10 +222,10 @@ test("guarded browser actions use real input and photograph one element", async 
         { ref: ref("City"), text: "Paris" },
       ],
     });
-    expect(await pageSays(launched.app, url, "name", "value")).toBe("Ada");
-    expect(await pageSays(launched.app, url, "city", "value")).toBe("Paris");
+    expect(await pageSays(app, url, "name", "value")).toBe("Ada");
+    expect(await pageSays(app, url, "city", "value")).toBe("Paris");
     await call("act", { action: "drag", ref: ref("Drag item"), to: ref("Drop here") });
-    expect(await pageSays(launched.app, url, "result")).toBe("Dropped with real input");
+    expect(await pageSays(app, url, "result")).toBe("Dropped with real input");
     await call("capture", { name: "actions-after" });
     const picture = await call("capture", { name: "element-after", ref: ref("Drop here") });
     expect(picture.text).toContain("Saved");
@@ -154,7 +243,7 @@ test("guarded browser actions use real input and photograph one element", async 
     await call("capture", { name: "top-after" });
     outline = (await call("navigate", { url: `${url}?native` })).text;
     await call("act", { action: "drag", ref: ref("Drag item"), to: ref("Drop here") });
-    expect(await pageSays(launched.app, url, "result")).toBe("Dropped with native drag");
+    expect(await pageSays(app, url, "result")).toBe("Dropped with native drag");
     const stale = ref("Name");
     outline = (await call("navigate", { url: `${url}?new-page` })).text;
     expect(
@@ -168,7 +257,7 @@ test("guarded browser actions use real input and photograph one element", async 
         })
       ).text,
     ).toContain("ref");
-    expect(await pageSays(launched.app, url, "city", "value")).toBe("");
+    expect(await pageSays(app, url, "city", "value")).toBe("");
 
     // Intent, INF-17519: a drag never waits for a frame at each of its moves,
     // on the page and in a frame from another site, and the page still draws
@@ -204,10 +293,107 @@ test("guarded browser actions use real input and photograph one element", async 
     writeFileSync(info.outputPath("actions-transcript.txt"), transcript.join("\n\n"));
     if (process.env.FM_ACTION_EVIDENCE)
       writeFileSync(join(evidence, "after-transcript.txt"), transcript.join("\n\n"));
-    await launched.app.evaluate(() =>
-      (globalThis as typeof globalThis & { __actionProbe: TaskBrowsers }).__actionProbe.closeAll(),
+    await browser.close();
+  }
+});
+
+test("one option of an ARIA list is picked by its label with a real click", async ({
+  browserName,
+}, info) => {
+  void browserName;
+  test.setTimeout(120_000);
+  const evidence = process.env.FM_ACTION_EVIDENCE ?? info.outputPath("pictures");
+  const browser = await driveBrowser(
+    (path) => (path.endsWith("cabin") ? CABIN : PICKERS),
+    evidence,
+  );
+  const { app, url, call, read, ref, transcript } = browser;
+  try {
+    // A page reaches another server on this computer only once its task has opened it.
+    await call("navigate", { url: `${url.replace("127.0.0.1", "localhost")}cabin` });
+    await read("navigate", { url });
+    await call("capture", { name: "pickers-before" });
+    // TikTok Studio's schedule lists name their options "Hours 00" and draw "00".
+    // Both rows start out of their list's view, so each pick has to scroll to it.
+    await call("act", { action: "set", ref: ref("Hours"), text: "17" });
+    await call("act", { action: "select", ref: ref("Minutes"), option: "Minutes 45" });
+    expect(await pageSays(app, url, "time")).toBe("17:45");
+    // The zone's list is closed, and drawn away from its combobox.
+    await call("act", { action: "set", ref: ref("Zone"), text: "addis ababa" });
+    expect(await pageSays(app, url, "zone")).toBe("Addis Ababa");
+    // A native list is still chosen from in the page.
+    await call("act", { action: "set", ref: ref("Seat"), text: "Window" });
+    expect(await pageSays(app, url, "seat", "value")).toBe("Window");
+    expect(
+      (await call("act", { action: "set", ref: ref("Cabin class"), text: "Business" })).text,
+    ).toContain("Cabin Business");
+    await call("capture", { name: "pickers-after" });
+    // A pick that would change nothing is refused, never reported as made.
+    expect((await call("act", { action: "set", ref: ref("Minutes"), text: "55" })).text).toContain(
+      "turned off",
     );
-    await launched.close();
-    await closeSite(server);
+    expect((await call("act", { action: "set", ref: ref("Hours"), text: "24" })).text).toContain(
+      'has no option "24"',
+    );
+    // A name the outline shows is taken as well as the number drawn.
+    await call("act", { action: "set", ref: ref("Hours"), text: "Hours 09" });
+    await call("act", { action: "set", ref: ref("Minutes"), text: "30" });
+    expect(await pageSays(app, url, "time")).toBe("09:30");
+    // Two of that label in one list, or one in each of two lists: neither is picked.
+    expect((await call("act", { action: "set", ref: ref("Twins"), text: "Same" })).text).toContain(
+      "Move to yours",
+    );
+    expect((await call("act", { action: "set", ref: ref("Pairs"), text: "Twin" })).text).toContain(
+      "Name the one list",
+    );
+    // A list's own aria-controls names what its choice changes, never where its options are.
+    expect(
+      (await call("act", { action: "set", ref: ref("Country"), text: "Texas" })).text,
+    ).toContain('has no option "Texas"');
+    expect(await pageSays(app, url, "picked")).toBe("nothing");
+    await call("act", { action: "set", ref: ref("Country"), text: "Both" });
+    expect(await pageSays(app, url, "picked")).toBe("Country Both");
+    // Nor does a list drawn inside a combobox lend the combobox what it controls.
+    expect((await call("act", { action: "set", ref: ref("Nest"), text: "Only" })).text).toContain(
+      'has no option "Only"',
+    );
+    expect(await pageSays(app, url, "picked")).toBe("Country Both");
+    // A picked option of a list that takes several stays picked.
+    for (let round = 0; round < 2; round += 1) {
+      expect(
+        (await call("act", { action: "set", ref: ref("Toppings"), text: "Cheese" })).text,
+      ).toContain('Chose "Cheese"');
+      expect(await pageSays(app, url, "toppings")).toBe("Cheese");
+    }
+    // A hidden form value, or an option's checkbox, does not make a list a field to type into.
+    await call("act", { action: "set", ref: ref("Meal"), text: "Soup" });
+    expect(await pageSays(app, url, "picked")).toBe("Soup");
+    await call("act", { action: "set", ref: ref("Extras"), text: "Wifi" });
+    expect(await pageSays(app, url, "picked")).toBe("Wifi");
+    // A list whose options carry no role is not pressed at its middle.
+    for (const action of ["set", "type"] as const) {
+      expect((await call("act", { action, ref: ref("Unmarked"), text: "Alpha" })).text).toContain(
+        "could not be read",
+      );
+    }
+    expect(await pageSays(app, url, "picked")).toBe("Wifi");
+    expect(
+      (await call("act", { action: "set", ref: ref("Veiled"), text: "Under" })).text,
+    ).toContain("covers the option");
+    expect((await call("act", { action: "set", ref: ref("Hours"), text: "" })).text).toContain(
+      "cannot be cleared",
+    );
+    expect(await pageSays(app, url, "time")).toBe("09:30");
+    // A field that completes as one types still takes the typed words.
+    await call("act", { action: "set", ref: ref("Place"), text: "Par" });
+    expect(await pageSays(app, url, "place", "value")).toBe("Par");
+    // The press that opens a closed list moves the page: nothing is picked, and the answer says so.
+    const moved = (await call("act", { action: "set", ref: ref("Mover"), text: "Walker" })).text;
+    expect(moved).toContain("was opened and the page moved, so nothing was picked");
+  } finally {
+    writeFileSync(info.outputPath("pickers-transcript.txt"), transcript.join("\n\n"));
+    if (process.env.FM_ACTION_EVIDENCE)
+      writeFileSync(join(evidence, "pickers-transcript.txt"), transcript.join("\n\n"));
+    await browser.close();
   }
 });

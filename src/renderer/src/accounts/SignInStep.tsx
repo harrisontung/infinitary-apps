@@ -12,6 +12,7 @@ import type React from "react";
 import { useId, useState } from "react";
 import { Button, Input } from "../design";
 import { useFirstMateName, useFirstMatePlace } from "../devices/useFirstMatePlace";
+import { pendingWhile, useWorking, WorkingButton } from "../settings/PressedButton";
 import { AuthPromptPanel } from "./ConnectChips";
 import { CopyCodeButton, useCopyCode } from "./CopyCode";
 import type { SignInView } from "./signInFlow";
@@ -30,6 +31,9 @@ import type { SignInView } from "./signInFlow";
  * a code, an address or a key, whose words say where what is typed goes,
  * once. A typed question, such as Bedrock's region, keeps its own words
  * there too. Absent, it runs here.
+ *
+ * A press that asks the first mate's computer returns its promise, and its
+ * button reads as working until that ends.
  */
 export function SignInStep({
   flow,
@@ -51,15 +55,15 @@ export function SignInStep({
   place?: Pick<SignInPlace, "where" | "who"> & { onThisMac?: boolean };
   /** The page a code is entered on, where the catalog names none (a host where projects live). */
   page?: string;
-  onAnswer: (value: string | null) => void;
+  onAnswer: (value: string | null) => unknown;
   /** Stops the sign-in. */
-  onCancel: () => void;
+  onCancel: () => unknown;
   /** Starts it again for a new code, after its code ran out. */
-  onNewCode?: () => void;
+  onNewCode?: () => unknown;
   /** Starts it again after it failed; absent, the step offers no Try again. */
-  onRetry?: () => void;
+  onRetry?: () => unknown;
   /** Leaves an ended step; absent where its end stays until the next start. */
-  onClose?: () => void;
+  onClose?: () => unknown;
   /** The Use GitHub Enterprise row, on a new Copilot account's code step here. */
   enterprise?: EnterpriseChoice;
   framed?: boolean;
@@ -124,11 +128,11 @@ function StepBody({
   providerName: string;
   place?: Pick<SignInPlace, "where" | "who"> & { onThisMac?: boolean };
   page?: string;
-  onAnswer: (value: string | null) => void;
-  onCancel: () => void;
-  onNewCode?: () => void;
-  onRetry?: () => void;
-  onClose?: () => void;
+  onAnswer: (value: string | null) => unknown;
+  onCancel: () => unknown;
+  onNewCode?: () => unknown;
+  onRetry?: () => unknown;
+  onClose?: () => unknown;
   enterprise?: EnterpriseChoice;
   children?: React.ReactNode;
 }) {
@@ -139,9 +143,9 @@ function StepBody({
   const firstMateName = useFirstMateName();
   const runsOn = place && !place.onThisMac ? place.who : firstMateName;
   const close = onClose ? (
-    <Button variant="ghost" size="sm" onClick={onClose}>
+    <WorkingButton variant="ghost" size="sm" onPress={onClose}>
       {ended?.expired ? m.accountsConnectCancel() : m.settingsDevicesDone()}
-    </Button>
+    </WorkingButton>
   ) : null;
   if (ended?.outcome === "signs-in-there" && place) {
     return (
@@ -159,9 +163,9 @@ function StepBody({
         <div className="fm-code-step-line">{m.settingsForgeCodeExpired()}</div>
         <div className="fm-code-step-actions">
           {onNewCode && (
-            <Button variant="secondary" size="sm" autoFocus onClick={onNewCode}>
+            <WorkingButton variant="secondary" size="sm" autoFocus onPress={onNewCode}>
               {m.settingsForgeNewCode()}
-            </Button>
+            </WorkingButton>
           )}
           {close}
         </div>
@@ -181,9 +185,9 @@ function StepBody({
         {(onRetry || close) && (
           <div className="fm-code-step-actions">
             {onRetry && (
-              <Button variant="secondary" size="sm" onClick={onRetry}>
+              <WorkingButton variant="secondary" size="sm" onPress={onRetry}>
                 {m.settingsForgeTryAgain()}
-              </Button>
+              </WorkingButton>
             )}
             {close}
           </div>
@@ -247,9 +251,9 @@ function StepBody({
   }
   if (place || !notice) {
     const cancel = (
-      <Button variant="ghost" size="sm" onClick={onCancel}>
+      <WorkingButton variant="ghost" size="sm" onPress={onCancel}>
         {m.settingsDevicesCancel()}
-      </Button>
+      </WorkingButton>
     );
     return (
       <>
@@ -292,7 +296,7 @@ function NoticeLine({
   notice: NonNullable<SignInView["notice"]>;
   /** Offers Cancel: nothing else ends a step waiting on the browser. */
   waiting: boolean;
-  onCancel: () => void;
+  onCancel: () => unknown;
 }) {
   const page = useSignInPage(notice.url, notice.openFailed);
   return (
@@ -319,9 +323,9 @@ function NoticeLine({
           )}
           {notice.url && <CopyAddress key={notice.url} url={notice.url} />}
           {waiting && (
-            <Button variant="ghost" size="sm" onClick={onCancel}>
+            <WorkingButton variant="ghost" size="sm" onPress={onCancel}>
               {m.accountsConnectCancel()}
-            </Button>
+            </WorkingButton>
           )}
         </div>
       )}
@@ -455,8 +459,8 @@ function PromptStep({
   onCancel,
 }: {
   prompt: NonNullable<SignInView["prompt"]>;
-  onAnswer: (value: string | null) => void;
-  onCancel: () => void;
+  onAnswer: (value: string | null) => unknown;
+  onCancel: () => unknown;
 }) {
   const [value, setValue] = useState(prompt.kind === "text" ? (prompt.value ?? "") : "");
   return (
@@ -487,10 +491,11 @@ function PasteBack({
   flow: SignInView;
   providerName: string;
   place: Pick<SignInPlace, "where" | "who"> & { onThisMac?: boolean };
-  onAnswer: (value: string | null) => void;
-  onCancel: () => void;
+  onAnswer: (value: string | null) => unknown;
+  onCancel: () => unknown;
 }) {
   const home = useFirstMatePlace();
+  const [sending, follow] = useWorking();
   const { notice, prompt, link } = flow;
   const [typed, setTyped] = useState(prompt?.kind === "text" ? (prompt.value ?? "") : "");
   const code = prompt?.kind !== "secret";
@@ -513,7 +518,7 @@ function PasteBack({
         className="fm-code-step-actions"
         onSubmit={(event: React.FormEvent) => {
           event.preventDefault();
-          if (typed) onAnswer(typed);
+          if (typed && !sending) follow(onAnswer(typed));
         }}
       >
         <div style={{ flex: 1, minWidth: 200 }}>
@@ -521,6 +526,7 @@ function PasteBack({
             mono
             type="password"
             value={typed}
+            wordHint
             placeholder={
               asked === "key"
                 ? m.settingsDevicesSignInsPasteYourKey()
@@ -539,12 +545,18 @@ function PasteBack({
             }
           />
         </div>
-        <Button variant="primary" size="sm" type="submit" disabled={!typed}>
+        <Button
+          variant="primary"
+          size="sm"
+          type="submit"
+          disabled={!typed}
+          {...pendingWhile(sending)}
+        >
           {m.settingsDevicesSignInsSendTo({ who: place.who })}
         </Button>
-        <Button variant="ghost" size="sm" onClick={onCancel}>
+        <WorkingButton variant="ghost" size="sm" onPress={onCancel}>
           {m.settingsDevicesCancel()}
-        </Button>
+        </WorkingButton>
       </form>
       <div className="fm-sign-in-step-note">
         {m.settingsDevicesSignInsGoesOnce({ who: place.who, home: home.This })}
@@ -558,7 +570,7 @@ export type EnterpriseChoice = {
   /** The Enterprise host this attempt uses; absent is github.com. */
   host?: string;
   /** Start again on a GitHub Enterprise host, or on github.com with null. */
-  onUse: (host: string | null) => void;
+  onUse: (host: string | null) => unknown;
 };
 
 /**
@@ -589,7 +601,7 @@ function CodeStep({
   openFailed?: boolean;
   /** The computer that runs work that finishes the sign-in itself. */
   finishes?: string;
-  onCancel: () => void;
+  onCancel: () => unknown;
   enterprise?: EnterpriseChoice;
 }) {
   const { state, copy, status } = useCopyCode(code, true);
@@ -598,6 +610,7 @@ function CodeStep({
   const fieldId = useId();
   const [host, setHost] = useState("");
   const [hostError, setHostError] = useState<string | null>(null);
+  const [restarting, follow] = useWorking();
   const copilot = Boolean(catalogEntry(providerId)?.codeSignIn?.enterprise);
   // An Enterprise sign-in names the address its code is entered at, even
   // when signing in again took it from the account and not the field.
@@ -615,7 +628,7 @@ function CodeStep({
             setHostError(CODE_STEP_WORDS.badEnterprise);
             return;
           }
-          enterprise.onUse(chosen);
+          if (!restarting) follow(enterprise.onUse(chosen));
         }}
       >
         <label htmlFor={fieldId} className="fm-code-step-line">
@@ -637,7 +650,7 @@ function CodeStep({
               autoFocus
             />
           </div>
-          <Button variant="primary" size="sm" type="submit">
+          <Button variant="primary" size="sm" type="submit" {...pendingWhile(restarting)}>
             {CODE_STEP_WORDS.getCode}
           </Button>
           <Button variant="ghost" size="sm" onClick={() => setEnterpriseOpen(false)}>
@@ -678,18 +691,18 @@ function CodeStep({
           </Button>
         )}
         {url && <CopyAddress url={url} />}
-        <Button variant="ghost" size="sm" onClick={onCancel}>
+        <WorkingButton variant="ghost" size="sm" onPress={onCancel}>
           {m.accountsConnectCancel()}
-        </Button>
+        </WorkingButton>
         {enterprise && (
-          <Button
+          <WorkingButton
             variant="ghost"
             size="sm"
             style={{ marginInlineStart: "auto" }}
-            onClick={() => (enterprise.host ? enterprise.onUse(null) : setEnterpriseOpen(true))}
+            onPress={() => (enterprise.host ? enterprise.onUse(null) : setEnterpriseOpen(true))}
           >
             {enterprise.host ? CODE_STEP_WORDS.useGitHubCom : CODE_STEP_WORDS.useEnterprise}
-          </Button>
+          </WorkingButton>
         )}
       </div>
       <p className="fm-code-step-waiting" data-code-step-waiting="">

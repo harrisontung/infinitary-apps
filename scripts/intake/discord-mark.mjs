@@ -5,8 +5,8 @@
  * `message` is the post the matter was written in, `matter` counts the matters of that post from 1,
  * and `told` lists what already went back to the thread.
  *
- * Anyone can type a mark on GitHub, so nothing reads one except through `trustedMark`: on an issue
- * labeled FROM_DISCORD, or a comment on one, that the account the crew files under made.
+ * Anyone can type a mark on GitHub, so one is trusted only on what the account the crew files under
+ * made: an issue labeled FROM_DISCORD (`trustedMark`), or a comment (`trustedCommentMark`).
  *
  * Outside intake answers such an issue as an outside person's (docs/outside-intake.md, "Filed from
  * Discord"). Its every step asks `discordAuthor` and `relayedFor` here, so no two of them differ on
@@ -48,7 +48,7 @@ export const isFromDiscord = (issue, login) => sameLogin(issue?.user?.login, log
 /** The mark of an issue the crew's account `login` filed from Discord, or null. */
 export const trustedMark = (issue, login) => (isFromDiscord(issue, login) ? readDiscordMark(issue.body) : null);
 
-/** The mark of a comment the crew's account wrote on such an issue, or null. */
+/** The mark of a comment the crew's account wrote, or null. */
 export const trustedCommentMark = (comment, login) => (sameLogin(comment?.user?.login, login) ? readDiscordMark(comment.body) : null);
 
 /** The account the crew files Discord posts under, a maintainer's, whose own issues intake leaves alone. */
@@ -62,6 +62,7 @@ export const discordAuthor = (item) => (item?.pull_request ? null : personOf(tru
 
 /**
  * The person on Discord whose words a comment carries over, or null for a comment of its own
- * account's. `author` is the issue's `discordAuthor`: with none, no mark in a comment counts.
+ * account's. It holds on anyone's issue: the note a post leaves on someone's own issue must never
+ * count as the first reply they are owed.
  */
-export const relayedFor = (comment, author) => (author ? personOf(trustedCommentMark(comment, FILING_ACCOUNT)) : null);
+export const relayedFor = (comment) => personOf(trustedCommentMark(comment, FILING_ACCOUNT));

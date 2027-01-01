@@ -953,7 +953,7 @@ describe("a task that runs on a computer that runs work", () => {
     });
     await expect
       .poll(() => home.cards().find((card) => card.taskId === "t-lines")?.body)
-      .toContain("+1 added · −0 deleted");
+      .toContain("+1 added\u2003−0 deleted");
     expect(home.tasks.get("t-lines")?.delivery?.changeLines).toMatchObject({
       head: first,
       base: project.main,
@@ -986,7 +986,7 @@ describe("a task that runs on a computer that runs work", () => {
     seedDelivery(home.tasks, "t-lines", { headSha: second, ci: "green", ciAt: Date.now() });
     await expect
       .poll(() => home.cards().find((card) => card.taskId === "t-lines")?.body)
-      .toContain("+2 added · −0 deleted");
+      .toContain("+2 added\u2003−0 deleted");
     expect(home.tasks.get("t-lines")?.delivery?.changeLines).toMatchObject({
       head: second,
       base: first,
@@ -1008,8 +1008,18 @@ describe("a task that runs on a computer that runs work", () => {
               title: "The batch did not pass",
               body: "<p>One test group failed, and the batch repair owns the fix.</p>",
               actions: [
-                { id: "look-deeper", label: "Look deeper", default: true },
-                { id: "leave-it", label: "Leave it here", declines: true },
+                {
+                  id: "look-deeper",
+                  label: "Look deeper",
+                  follows: "Its author takes it from here.",
+                  default: true,
+                },
+                {
+                  id: "leave-it",
+                  label: "Leave it here",
+                  follows: "Its author takes it from here.",
+                  declines: true,
+                },
               ],
             },
           },

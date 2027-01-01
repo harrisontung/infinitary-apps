@@ -318,13 +318,14 @@ test("an added panel and runbook are marked, updated on a click and removed", as
       await pressKey(remove, "Enter");
       await page.keyboard.press("Enter");
       await expect(page.locator("[data-panels-added]")).toHaveCount(0);
-      expect(existsSync(join(userDataDir, "plugins", PANEL_ID))).toBe(false);
+      // A row goes at the press; its files leave the disk once the computer has answered.
+      await expect.poll(() => existsSync(join(userDataDir, "plugins", PANEL_ID))).toBe(false);
       await page.getByRole("tab", { name: m.panelSettingsRunbooks(), exact: true }).click();
       await pressKey(notesRow(page).locator("[data-runbook-remove]"), "Enter");
       await expect(notesRow(page).locator("[data-runbook-remove-confirm]")).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(notesRow(page)).toHaveCount(0);
-      expect(existsSync(join(userDataDir, "plugins", NOTES_ID))).toBe(false);
+      await expect.poll(() => existsSync(join(userDataDir, "plugins", NOTES_ID))).toBe(false);
       await closeSettings(page);
       await expect(feedLine(page, panelRemovedLine(CLOCK, AUTHOR))).toBeVisible();
       await expect(feedLine(page, runbookRemovedLine(NOTES, AUTHOR))).toBeVisible();

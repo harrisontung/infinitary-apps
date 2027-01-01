@@ -64,7 +64,6 @@
       "reason": "Tracked shared behavior (INF-14143): card actions, pending sends and pager navigation.",
       "phrases": [
         "phoneCardWebChoiceInProgress",
-        "phoneCardWebMacOnly",
         "phoneCardWebNoAnswer",
         "phoneCardsPagerPast",
         "phoneCommonSending"
@@ -113,12 +112,24 @@
       "phrases": ["commandCardsLinkInput", "commandCardsShare"]
     },
     {
+      "reason": "iPhone and iPad list Share a new version of what a card changed among the View menu's key commands, which a hardware keyboard's Command hold shows; Android reaches the note's own button by Tab and keeps no command list row for it.",
+      "phrases": ["commandCardsShareVersion"]
+    },
+    {
       "reason": "An iPad's Command hold lists the key that opens the review button's model menu; Android reaches the menu's arrow by Tab and gives it no key.",
       "phrases": ["commandCardsReviewModel"]
     },
     {
       "reason": "On iPhone and iPad a card's minus carries a VoiceOver hint of what it keeps; Android's minus carries a label alone.",
       "phrases": ["cardEndedAsideRest"]
+    },
+    {
+      "reason": "iPhone and iPad list a card's Allow, Not now and Stop among the View menu's key commands, which a hardware keyboard's Command hold shows; Android reaches the row's own buttons by Tab and keeps no command list row for them.",
+      "phrases": [
+        "commandCardsCaptureAllow",
+        "commandCardsCaptureNotNow",
+        "commandCardsCaptureStop"
+      ]
     }
   ],
   "android": [

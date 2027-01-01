@@ -450,10 +450,8 @@ function SearchPanel({
                   data-command-settings={setting ? "" : undefined}
                   style={{
                     padding: "var(--space-2) var(--space-3) 0",
-                    fontSize: "var(--text-xs)",
+                    fontSize: "var(--text-sm)",
                     fontWeight: 500,
-                    letterSpacing: "var(--tracking-label)",
-                    textTransform: "uppercase",
                     color: "var(--fg-3)",
                   }}
                 >

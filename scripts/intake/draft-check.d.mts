@@ -23,6 +23,7 @@ export function renderThankYouBody(options: {
 }): string;
 export function renderWelcomeRelease(options: { author: string | null; release: string; releaseUrl: string; prerelease?: boolean; pagePath?: string }): string | null;
 export function renderBugWelcome(options: { author: string | null; reproducedOn?: string; seen?: string; repo?: string; pagePath?: string }): string;
+export function renderClosing(options: { author: string | null; release?: string; releaseUrl?: string; prerelease?: boolean; older?: number; pagePath?: string }): string;
 /** The reply with the page's `@author` placeholder replaced by the item author's login. */
 export function fillAuthor<T>(body: T, author: string | null | undefined): T;
 /** The reply as a person on Discord gets it: with no `@author`, and asked to answer in their thread. */
@@ -58,6 +59,9 @@ export function checkDraft(options: {
   maintainerNamed?: boolean;
   /** Whether the maintainer stopped work the crew had promised, whose declined reply asks its author nothing. */
   stopped?: boolean;
+  /** Whether the reply closes a fixed or repeated issue, whose words are the page's. */
+  closing?: boolean;
+  older?: number;
   repo?: string;
   docsOrigin?: string;
   pagePath?: string;

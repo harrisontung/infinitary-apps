@@ -41,6 +41,7 @@ export function catalogHosts(
  */
 const CARD_CODE_FOLDERS = [
   "ios/Infinitary/CardRuntime/", "src/renderer/src/cards/", "src/renderer/src/plugins/", "src/renderer/src/design/",
+  "src/renderer/src/capture/",
   "src/shared/plugins/", "src/shared/share/", "src/shared/i18n/",
 ];
 /** The catalog's words, which reach the parts whose code calls a changed message (wordsReach). */
@@ -55,7 +56,7 @@ const CARD_CODE_FILES: ReadonlySet<string> = new Set([
   "cardBodySections.ts", "cardFind.ts", "cardSectionView.ts", "cardWords.ts", "searchText.ts", "textCut.ts",
   // The app parts and looks a page draws.
   "appParts.generated.json", "appParts.ts", "browserFrames.ts", "colorThemes.ts", "csp.ts", "designTokens.ts", "durationWords.ts",
-  "keyFormats.ts", "keyboardOffer.ts", "scrollBars.ts", "themeLook.ts",
+  "factGap.ts", "keyFormats.ts", "keyboardOffer.ts", "scrollBars.ts", "themeLook.ts",
   // The reads a page may ask for: the catalog's entries and the schemas the bridge checks them with.
   "firstmateSession.ts", "knowledgeReadArgs.ts", "panelQuota.ts", "panelResources.ts", "panelSettingNames.ts",
   "personal/contracts.ts", "personal/keptFiles.ts", "personal/panelReadNames.ts", "personal/storeRequest.ts", "reads.ts",
@@ -64,8 +65,8 @@ const CARD_CODE_FILES: ReadonlySet<string> = new Set([
   "batchMoves.ts", "boardDelta.ts", "feedLine.ts", "feedRule.ts", "limitBand.ts", "recordBarRule.ts",
   "stepWaits.ts", "taskEventKinds.ts", "taskMoves.ts", "taskPresentation.ts", "taskWaiting.ts", "workPostureWords.ts",
 ].map((name) => `src/shared/${name}`).concat(
-  // What each message of a card's frame needs before it leaves, which the frame controller asks on every page.
-  "src/renderer/src/capture/captureGate.ts",
+  // The microphone a card's capture opens, and the level its row draws.
+  "src/renderer/src/voice/microphone.ts", "src/renderer/src/voice/callLevels.ts",
 ));
 
 export const cardCode = (path: string) =>

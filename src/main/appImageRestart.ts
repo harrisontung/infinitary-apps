@@ -143,35 +143,3 @@ export function startAppImageAfterExit(options: AppImageRestart): void {
   });
   child.unref();
 }
-
-export type RelaunchChoice = "appimage" | "electron" | "held";
-
-/**
- * Starts this copy again. On Linux an AppImage path is started from this
- * process once this process has ended. Any other path uses Electron's
- * relaunch. An isolated run starts nothing: its starter starts it again.
- */
-export function relaunchInstalledCopy(options: {
-  platform: NodeJS.Platform;
-  isolated: boolean;
-  execPath?: string;
-  args: readonly string[];
-  env: NodeJS.ProcessEnv;
-  pid: number;
-  electronRelaunch: (execPath: string | undefined, args: readonly string[]) => void;
-  spawnImpl?: typeof spawn;
-}): RelaunchChoice {
-  if (options.isolated) return "held";
-  if (options.platform === "linux" && options.execPath) {
-    startAppImageAfterExit({
-      target: options.execPath,
-      args: options.args,
-      env: options.env,
-      pid: options.pid,
-      spawnImpl: options.spawnImpl,
-    });
-    return "appimage";
-  }
-  options.electronRelaunch(options.execPath, options.args);
-  return "electron";
-}

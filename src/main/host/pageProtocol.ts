@@ -33,10 +33,12 @@ import { TASK_BROWSER_PASTE_MAX } from "@shared/taskBrowser";
 import { EDITOR_DRAWN_MS, editorAround, type PageElement, replaceInEditor } from "./codeEditor";
 import { type InputSend, inputAtOnce } from "./offscreenInput";
 import { quadOf, shownPart } from "./pageBox";
+import { CHOOSE_OPTION, chosenWords } from "./pageChoose";
 import { furnishDocument, guardDocument, prepareDocument } from "./pageDocument";
 import { focusedField } from "./pageField";
 import { answerScript, type Holding, holdPage, newHolding } from "./pageHold";
 import { KEYS } from "./pageKeys";
+import { leaveAsked } from "./pageLeaving";
 import { inputsBesideStill, takeStill, WATCH_QUALITY } from "./pageStill";
 import { cropPng } from "./pngCrop";
 import { POINTER_BUTTONS } from "./pointerArrival";
@@ -62,21 +64,6 @@ const SELECT_ALL = `function () {
   const selection = getSelection();
   selection.removeAllRanges();
   selection.addRange(range);
-}`;
-
-/** Choose a list's option by label (or value), as a person's pick would announce it. */
-const CHOOSE_OPTION = `function (wanted) {
-  if (!(this instanceof HTMLSelectElement)) return { kind: "not-a-list" };
-  const norm = (text) => String(text).replace(/\\s+/g, " ").trim().toLowerCase();
-  const options = Array.from(this.options);
-  const match =
-    options.find((option) => norm(option.label) === norm(wanted)) ||
-    options.find((option) => option.value === wanted);
-  if (!match) return { kind: "no-match", options: options.map((option) => option.label.trim()) };
-  match.selected = true;
-  this.dispatchEvent(new Event("input", { bubbles: true }));
-  this.dispatchEvent(new Event("change", { bubbles: true }));
-  return { kind: "chosen" };
 }`;
 
 /** The engine's own permissions a yes to each ask grants: none for a passkey, which the page's call itself asks. */
@@ -108,6 +95,8 @@ export type AskPermission =
  * permission handlers read `has` instead.
  */
 export class AskGrants {
+  /** The guard's function the host answers an ask through, and one window's guard finds another's by: one name for the browser. */
+  readonly answerName = `a${randomUUID().replaceAll("-", "")}`;
   private readonly held = new Set<string>();
   /** Whether the captain holds the browser, so a site his input reaches may write the clipboard. */
   private writing = false;
@@ -309,8 +298,6 @@ export type ProtocolState = {
   /** While the newest picture is not the page's size: its next ask (`keepToSize`), and how many asks went. */
   wrongSize?: { asked: number; cancel: () => void };
   pickerBinding: string;
-  /** The guard's function the host answers an ask through, in the asking document. */
-  answerName: string;
   /** Whether the captain holds the browser, which its documents' clipboard follows. */
   holding: Holding;
   /** Each ask let run or still waiting, by its document's session and number. */
@@ -329,6 +316,8 @@ export type ProtocolState = {
   frames: PageFrames;
   /** A sharp still being taken (`./pageStill.ts`), which a resize, an input and a crewmate's picture wait for. */
   still?: Promise<void>;
+  /** Called when a new document replaces the page's, which ends a still the browser was taking. */
+  renewed?: () => void;
   /** Until when the browser may send the pointer by the page as a still drew it. */
   strayUntil?: number;
   /** Set while a still keeps the page's stream stopped: one asked for meanwhile starts at its end. */
@@ -389,7 +378,6 @@ export function protocolState(
     size: { width: size.width, height: size.height },
     watcher: undefined,
     pickerBinding: `b${randomUUID().replaceAll("-", "")}`,
-    answerName: `a${randomUUID().replaceAll("-", "")}`,
     holding: newHolding(),
     asking: new Map(),
     opened: new Map(),
@@ -451,6 +439,7 @@ export function protocolMessage(
   if (method === "Runtime.bindingCalled" && params.name === state.pickerBinding) {
     const payload = String(params.payload ?? "");
     if (payload === "print" || payload === "color") events.onPicker(payload);
+    else if (payload === "leaving") leaveAsked(page);
     else if (payload === "write") {
       // Counted before the read: on Linux the read runs other work while it
       // waits, which may bring this write's end, and an end counted first
@@ -520,6 +509,10 @@ export function protocolMessage(
   }
   // The rest is the page's own: a frame from another site logs nothing to the crewmate.
   if (sessionId) return false;
+  if (method === "Page.frameNavigated") {
+    if (!(params.frame as { parentId?: string }).parentId) state.renewed?.();
+    return false;
+  }
   if (method === "Page.screencastFrame") {
     // Acknowledged at once, so the stream never stalls on a slow window:
     // the window keeps only the newest picture it has not drawn yet.
@@ -608,7 +601,7 @@ function answerPage(
   contextId: number,
   sessionId: string | undefined,
 ): Promise<unknown> {
-  const expression = answerScript(state.answerName, state.holding.key, n, allow);
+  const expression = answerScript(page.grants.answerName, state.holding.key, n, allow);
   return page
     .sendTo("Runtime.evaluate", { expression, contextId }, sessionId)
     .catch(() => undefined);
@@ -675,8 +668,7 @@ function pageAsked(
  * A dialog a frame raised (docs/task-browser.md, "A page's dialog"): the
  * page's call waits until the core answers, and the answer goes to the
  * frame that raised it. A dialog that closed first, or a page that is gone,
- * takes no answer; a core that fails answers Cancel, as a page leaving is
- * let go.
+ * takes no answer; a core that fails answers Cancel, or lets a page leave.
  */
 function pageDialog(
   page: ProtocolPage,
@@ -1395,25 +1387,33 @@ export function protocolCommands(
       // reads the page (wheelScroll).
       await wheelScroll(send, direction, state.size);
     },
-    choose: async (target, option) => {
+    choose: async (target, option, options) => {
       const objectId = await objectOf(target);
       if (!objectId) return { kind: "not-a-list" };
-      const result = await sendTo<{ result?: { value?: unknown } }>(
+      const { sessionId } = placed(target);
+      const { result, exceptionDetails } = await sendTo<{
+        result?: { subtype?: string; value?: unknown; objectId?: string };
+        exceptionDetails?: unknown;
+      }>(
         "Runtime.callFunctionOn",
         {
           objectId,
           functionDeclaration: CHOOSE_OPTION,
-          arguments: [{ value: option }],
-          returnByValue: true,
+          arguments: [{ value: option }, { value: options?.orType === true }],
         },
-        placed(target).sessionId,
+        sessionId,
       );
-      const value = result.result?.value as
-        | { kind: "chosen" }
-        | { kind: "no-match"; options: string[] }
-        | { kind: "not-a-list" }
-        | undefined;
-      return value ?? { kind: "not-a-list" };
+      // A script the page made throw picked nothing: its result is the error.
+      if (exceptionDetails) return { kind: "not-a-list" };
+      // A string is the page's own answer; an element is the option to press.
+      if (typeof result?.value === "string") return chosenWords(result.value);
+      if (result?.subtype !== "node" || !result.objectId) return { kind: "not-a-list" };
+      const { node } = await sendTo<{ node: { backendNodeId: number } }>(
+        "DOM.describeNode",
+        { objectId: result.objectId },
+        sessionId,
+      );
+      return { kind: "option", target: frames.targetOf(node.backendNodeId, sessionId) };
     },
     capture: async ({ fullPage, target }) => {
       const size = state.size;

@@ -23,6 +23,9 @@ import Observation
     /// How many picks each ended card's draft still holds unsent, as the computer counts them; no entry for an open card, or
     /// from a computer that keeps no ended card's draft.
     public private(set) var unsentPicks: [String: Int] = [:]
+    /// The questions of each open card that still hold a pick brought over from an ended card that asked the same
+    /// (docs/card-authoring.md, "A question asked again"); no entry where none does.
+    public private(set) var broughtOver: [String: [String]] = [:]
     /// The bodies on screen for each card, which take another screen's answers at once (the bridge's `fill`).
     @ObservationIgnored private var bodies: [String: [UUID: @MainActor (PhoneJSON) -> Bool]] = [:]
     /// The cards whose field holds the keyboard: another screen's words wait until it lets go.
@@ -46,6 +49,7 @@ import Observation
             ended: { [unowned self] in self.ended.contains($0) },
             apply: { [unowned self] in self.apply($0, $1) },
             unsentPicks: { [unowned self] in self.set(\.unsentPicks, $0, $1) },
+            broughtOver: { [unowned self] in self.set(\.broughtOver, $0, $1.isEmpty ? nil : $1) },
             send: send, canSend: canSend, later: later))
     }
 
@@ -108,6 +112,20 @@ import Observation
         sync.changed(cardID, before: before, after: local(cardID))
     }
 
+    /// The captain cleared the picks brought over to the card, as if none had been. A body on screen takes each question
+    /// back to how the card wrote it and reads that back, so one they may skip shows and sends its Default again.
+    public func clearBroughtOver(_ cardID: String) {
+        guard let names = broughtOver[cardID] else { return }
+        let empty: [String: PhoneJSON] = ["values": .array([]), "changed": .bool(false)]
+        let cleared = names.map { name in PhoneJSON.object(empty.merging(["name": .string(name)]) { $1 }) }
+        let skips = names.map { name in PhoneJSON.object(empty.merging(["name": .string(name), "skipped": .bool(true), "cleared": .bool(true)]) { $1 }) }
+        let before = local(cardID)
+        broughtOver[cardID] = nil
+        for fill in (bodies[cardID] ?? [:]).values { _ = fill(.array(skips)) }
+        set(\.answers, cardID, .array(PhoneDraftSync.withDraftAnswers(answers[cardID]?.list ?? [], cleared)))
+        sync.changed(cardID, before: before, after: local(cardID))
+    }
+
     /// The card's field holds the keyboard, or lets it go; words that waited on it show once it lets go, unless the
     /// captain typed there since they arrived.
     public func typing(_ cardID: String, _ holds: Bool) {
@@ -156,7 +174,7 @@ import Observation
         sync.forget(cardID)
         openings[cardID] = nil
         answers[cardID] = nil; pageSet[cardID] = nil; words[cardID] = nil; notes[cardID] = nil; reviewModels[cardID] = nil
-        unsentPicks[cardID] = nil
+        unsentPicks[cardID] = nil; broughtOver[cardID] = nil
         waitingWords[cardID] = nil; typing.remove(cardID)
     }
 

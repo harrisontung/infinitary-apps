@@ -108,6 +108,7 @@
   "updateUpToDate": "Em dia no canal “{channel}”.",
   "updateUpdatingButton": "Atualizando…",
   "updateViewRelease": "Ver a versão",
+  "updateWaitingButton": "Aguardando…",
   "updateWindowsChannelNotPutBack": "O Infinitary não conseguiu restaurar o canal de atualização que seguia antes; confira o canal em Ajustes → Geral.",
   "updateWindowsInstallFailed": "O instalador parou antes de terminar, então esta cópia foi mantida.",
   "updateWindowsNoCopy": "O Infinitary não conseguiu abrir de novo depois da atualização. Baixe o instalador em {page} e execute-o; suas tarefas e ajustes são mantidos.",
@@ -120,5 +121,6 @@
   },
   "updateWorkSaving": "Salvando o trabalho antes da atualização. O trabalho em andamento termina primeiro, então nada se perde.",
   "updateWorkUpdating": "Atualizando. O Infinitary confere a nova cópia e reinicia.",
-  "updateWorkWaitingFor": "Esperando “{task}” terminar o que está rodando."
+  "updateWorkWaitingFor": "Esperando “{task}” terminar o que está rodando.",
+  "updateWorkWaitingWords": "A atualização espera até que a mensagem ou resposta que você está digitando ou ditando seja enviada ou apagada."
 }

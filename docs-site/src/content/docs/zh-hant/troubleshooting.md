@@ -166,6 +166,16 @@ Infinitary 只有在管理者帳號上才看得到這些詢問。
 如果你的版本太舊，它會說出需要的版本，並告訴你執行 `claude update`。
 在另一台電腦上，Claude Code 會自己在那裡登入：在那裡登入一次，Infinitary 就會使用那份登入。
 
+## 命令無法透過你的代理伺服器連上網路 {#commands-cannot-reach-the-network-through-your-proxy}
+
+Infinitary 使用啟動它時設定的代理伺服器，例如你從設定了 `HTTPS_PROXY` 的終端機開啟它時。
+這時，大副和船員執行的命令會取得 `HTTP_PROXY`、`HTTPS_PROXY`、`ALL_PROXY` 和 `NO_PROXY`，連到同一台電腦上的位址不經過代理伺服器。
+只有當你也設定了 `NODE_USE_ENV_PROXY=1` 時，Infinitary 自己的要求才會經過這個代理伺服器。
+要新增、變更或移除代理伺服器，請在設定 → **一般** 中按 **停止**，結束 Infinitary，再用你想要的代理伺服器重新啟動它，或不使用代理伺服器啟動。
+「**登入時啟動**」使用你上次自己啟動它時的代理伺服器（如果當時有）。
+另一台執行工作的電腦使用它加入時在那裡設定的代理伺服器。
+在容器中執行的命令和船員的瀏覽器不使用這個代理伺服器。
+
 ## 還是卡住了 {#still-stuck}
 
 請看 [取得協助](/zh-hant/get-help/)。

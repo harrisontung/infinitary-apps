@@ -1,3 +1,4 @@
+import { FACT_GAP } from "@shared/factGap";
 import { formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import { offForFocus } from "@shared/panelProjects";
@@ -13,6 +14,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { firstReads } from "../app/firstReads";
 import { useHeldFocus } from "../app/projectFocus";
 import { FOOT_COUNT, HEADER_COUNT, HEADERS_ONLY } from "../app/promptFoot";
 import { useAtRest } from "../app/stage/atRest";
@@ -209,7 +211,7 @@ export function Rail({
               },
             }))}
           />
-          <span data-rail-more-titles="">{hidden.map((panel) => panel.title).join(" · ")}</span>
+          <span data-rail-more-titles="">{hidden.map((panel) => panel.title).join(FACT_GAP)}</span>
           <svg
             aria-hidden="true"
             width="14"
@@ -304,6 +306,13 @@ export function PanelMount({
   const bodyHidden = outOfSight && (keepBody || !collapsed) && content !== null;
   const letGo = usePanelLetGo(panel.id, bodyHidden, resting);
   useKeptScroll(panel.id, letGo, content !== null);
+  // In a paired browser a page out of sight starts after the first card, whose link its files would share.
+  const bodyWaits =
+    useSyncExternalStore(
+      firstReads.subscribe,
+      firstReads.hiddenPanelsWait,
+      firstReads.hiddenPanelsWait,
+    ) && bodyHidden;
   const summary = collapsed && speaks ? said.summary : null;
   const toggle = () => {
     setReveal(true);
@@ -402,7 +411,7 @@ export function PanelMount({
         ) : undefined
       }
     >
-      {letGo ? null : panel.frame ? (
+      {letGo || bodyWaits ? null : panel.frame ? (
         <TemplatePanelBody panel={panel} theme={theme} reveal={reveal} />
       ) : (
         panel.Body && <panel.Body content={content} />
@@ -574,8 +583,8 @@ function SaidSummary({
           parts={parts}
           fit={false}
           style={{
-            fontFamily: "var(--font-mono)",
-            fontSize: "var(--text-xs)",
+            fontFamily: "var(--font-ui)",
+            fontSize: "var(--text-sm)",
             color: "var(--fg-3)",
             whiteSpace: "nowrap",
             flexShrink: 0,
@@ -596,7 +605,7 @@ function moreDetail(summary: RailSaid["summary"]): string | undefined {
     .map((part) =>
       "line" in part ? part.line : "since" in part ? feedRelativeAge(part.since, now) : part.text,
     )
-    .join(" · ");
+    .join(FACT_GAP);
 }
 
 /**

@@ -290,7 +290,7 @@ class PhoneCallTest {
         for (says in listOf(true, false)) assertTrue("$says", spoken(200, share = 5.0, stall = 50, says = says).all { it.first })
     }
 
-    private enum class Event { Press, Yes, No, Named, HangUp, Left, Drop, Mute, Speak }
+    private enum class Event { Press, Yes, No, Named, HangUp, Left, Drop, Mute, Speak, Over }
 
     /** What a first mate's computer says of calls when the phone reaches it. */
     private enum class Build { Alpha, Stable, BeforeCalls }
@@ -480,8 +480,143 @@ class PhoneCallTest {
         assertEquals(PhoneJson.parse("""{"ran":false,"refusal":"No card is new"}"""), PhoneVoiceMoved.Refused(PhoneVoiceMoveRefusal.noNewCard).payload)
     }
 
+    /** The call that is on, as the home tells every device. */
+    private fun now(call: String?, on: String? = "Studio", ended: String? = null, reason: String = "hung-up") =
+        PhoneCallNow(call?.let { PhoneCallNow.Call(it, on) }, ended?.let { PhoneCallNow.Ended(it, reason) })
+
+    /** The same word as `callNowSchema` in `src/shared/liveVoice.ts` writes it. */
+    private fun said(call: String?, on: String? = "Studio", ended: String? = null) = StandInComputer.json(
+        mapOf("call" to call?.let { id -> mapOf("callId" to id) + (on?.let { mapOf("device" to it) } ?: emptyMap()) }) +
+            (ended?.let { mapOf("ended" to mapOf("callId" to it, "reason" to "hung-up")) } ?: emptyMap()),
+    )
+
+    // The outside report that a call left on at an unattended computer could not be seen or stopped from another device:
+    // the phone shows which device is on it and ends it there, and shows it until the home says it is over. The next
+    // connection that reaches a home that tells no calls asks it none.
+    @Test fun showsACallOnAnotherDeviceAndEndsItThere() = runTest {
+        val telling = StandInComputer(mapOf(PhoneRequest.`callNow`.raw to said("call-7")))
+        val older = StandInComputer()
+        val dials = ArrayDeque(listOf(telling, older))
+        val session = PhoneSession(
+            mac = JoinedMac(listOf("192.168.1.20:47623"), "a".repeat(43), "phone-1", "Studio"),
+            dialer = { dials.removeFirstOrNull() ?: throw PhoneSocketEnded(null) },
+            scope = backgroundScope, appVersion = "1.0.0",
+            now = { testScheduler.currentTime }, wall = { testScheduler.currentTime }, random = { 1.0 },
+            decoding = StandardTestDispatcher(testScheduler),
+        )
+        fun elsewhere() = session.call.shown.value.elsewhere
+        session.start(); runCurrent()
+        while (telling.sent.isEmpty()) { advanceTimeBy(1_000); runCurrent() }
+        telling.welcome(seq = 0, catchUp = "reload", changes = listOf(PhoneContract.callElsewhere)); runCurrent()
+        repeat(3) { telling.answer(); runCurrent() }
+        assertEquals(PhoneCallNow.Call("call-7", "Studio"), elsewhere())
+        session.call.endElsewhere(); runCurrent()
+        assertEquals(listOf("call-7"), telling.invokes.filter { it["channel"].text == PhoneRequest.`callEnd`.raw }.map { it["args"].list.single().text })
+        telling.answer(); runCurrent()
+        assertEquals("Gone before the home said it is over", PhoneCallNow.Call("call-7", "Studio"), elsewhere())
+        telling.frame("t" to "push", "seq" to 1, "channel" to PhoneRequest.`callNow`.raw, "payload" to said(null, ended = "call-7")); runCurrent()
+        assertNull(elsewhere())
+        telling.frame("t" to "push", "seq" to 2, "channel" to PhoneRequest.`callNow`.raw, "payload" to said("call-8", on = null)); runCurrent()
+        assertEquals(PhoneCallNow.Call("call-8", null), elsewhere())
+        telling.inbox.close(); runCurrent()
+        assertFalse(session.canChange)
+        assertEquals("The last word is kept while the home is out of reach", PhoneCallNow.Call("call-8", null), elsewhere())
+        while (older.sent.isEmpty()) { advanceTimeBy(1_000); runCurrent() }
+        older.welcome(seq = 0, catchUp = "reload"); runCurrent()
+        repeat(3) { older.answer(); runCurrent() }
+        assertTrue(session.canChange)
+        assertNull(elsewhere())
+        assertFalse(older.invokes.any { it["channel"].text == PhoneRequest.`callNow`.raw })
+        session.stop(); runCurrent()
+    }
+
+    // The same report: a call that has ended must not read as on, nor one that started as none, because the answer to an
+    // older question comes behind the push that tells of it.
+    @Test fun anAnswerOlderThanAPushChangesNothing() = runTest {
+        for (ends in listOf(true, false)) {
+            val on = said("call-7")
+            val off = said(null, ended = "call-7")
+            val computer = StandInComputer(mapOf(PhoneRequest.`callNow`.raw to if (ends) on else off))
+            val session = PhoneSession(
+                mac = JoinedMac(listOf("192.168.1.20:47623"), "a".repeat(43), "phone-1", "Studio"),
+                dialer = { computer },
+                scope = backgroundScope, appVersion = "1.0.0",
+                now = { testScheduler.currentTime }, wall = { testScheduler.currentTime }, random = { 1.0 },
+                decoding = StandardTestDispatcher(testScheduler),
+            )
+            session.start(); runCurrent()
+            while (computer.sent.isEmpty()) { advanceTimeBy(1_000); runCurrent() }
+            computer.welcome(seq = 0, catchUp = "reload", changes = listOf(PhoneContract.callElsewhere)); runCurrent()
+            for (first in listOf(PhoneContract.cards, PhoneContract.feed, PhoneRequest.`lastTurn`.raw, PhoneRequest.`firstRun`.raw,
+                PhoneRequest.`conversationState`.raw, PhoneRequest.`computers`.raw)) computer.answer(only = first)
+            runCurrent()
+            assertTrue("Never asked", computer.invokes.any { it["channel"].text == PhoneRequest.`callNow`.raw })
+            computer.frame("t" to "push", "seq" to 1, "channel" to PhoneRequest.`callNow`.raw, "payload" to if (ends) off else on); runCurrent()
+            computer.answer(only = PhoneRequest.`callNow`.raw); runCurrent()
+            assertEquals("The call ended: $ends", if (ends) null else PhoneCallNow.Call("call-7", "Studio"), session.call.shown.value.elsewhere)
+            computer.inbox.close(); runCurrent()
+            session.stop(); runCurrent()
+        }
+    }
+
+    // The same report, on the phone that calls: its own call is never another device's, not even in the moment after it
+    // ended, and the line that says a call is on somewhere else goes with that call.
+    @Test fun thisPhonesOwnCallIsNeverAnotherDevices() {
+        val bench = Bench()
+        val studio = PhoneCallNow.Call("call-9", "Studio")
+        fun shown() = bench.call.shown.value
+        bench.connect()
+        bench.call.heardNow(now("call-1", on = "Pixel"))
+        assertNull(shown().elsewhere)
+        bench.call.hangUp()
+        assertNull("The home has not heard the hang-up yet", shown().elsewhere)
+        bench.call.heardNow(now("call-9", ended = "call-1"))
+        assertEquals(studio, shown().elsewhere)
+        bench.press()
+        assertNull("While this phone calls", shown().elsewhere)
+        bench.answer(); bench.answer(); bench.answer(false)
+        assertEquals(PhoneCall.Problem.Busy, shown().problem)
+        assertEquals(studio, shown().elsewhere)
+        bench.call.heardNow(now(null, ended = "call-9"))
+        assertNull(shown().problem)
+        bench.press(); bench.answer(false)
+        bench.call.heardNow(now(null))
+        assertEquals("Only a call elsewhere is over", PhoneCall.Problem.Unavailable, shown().problem)
+        bench.close()
+    }
+
+    // The same report: once an end was accepted, the microphone of the device on the call closes, even when the call's own
+    // word of it is lost or comes late. Another call's end, or another call being on, closes nothing.
+    @Test fun theHomesWordThatThisCallEndedClosesTheMicrophone() {
+        val bench = Bench()
+        bench.connect()
+        bench.call.heardNow(now("call-9", ended = "call-8"))
+        assertTrue(bench.call.shown.value.stage == PhoneCall.Stage.Live && bench.sound.microphone)
+        bench.call.heardNow(now(null, ended = "call-1", reason = "provider-closed"))
+        assertFalse(bench.call.on || bench.sound.microphone || bench.sound.open)
+        assertEquals(PhoneCall.Problem.Dropped, bench.call.shown.value.problem)
+        bench.push(PhoneCallLive.Connecting); bench.push(PhoneCallLive.Live)
+        assertFalse("A late word of the call brings nothing back", bench.call.on || bench.sound.microphone)
+        bench.close()
+    }
+
+    // The same rule while the call still opens: the end may come before the home's name for it.
+    @Test fun aCallHeardEndedBeforeItsNameCameOpensNothing() {
+        for (named in listOf(true, false)) {
+            val bench = Bench()
+            bench.press()
+            bench.answer(); bench.answer()
+            bench.call.heardNow(now(null, ended = "call-1"))
+            if (named) { bench.push(PhoneCallLive.Connecting); assertFalse(bench.call.on) }
+            bench.answer()
+            assertFalse("Named first: $named", bench.call.on || bench.sound.opening.isNotEmpty() || bench.sound.microphone)
+            bench.close()
+        }
+    }
+
     // Formal verification, bounded: from every point of a call (idle, each step of connecting, live, muted), every order
-    // of up to four presses, answers, refusals, drops and microphone frames.
+    // of up to four presses, answers, refusals, drops, microphone frames and the home's word to every device that the
+    // newest call is over, which is the outside report's end from another device.
     @Test fun theMicrophoneReachesTheHomeOnlyWhileACallIsOnAndOpen() {
         var tails = listOf(emptyList<Event>())
         repeat(4) { tails = tails.flatMap { tail -> Event.entries.map { tail + it } } }
@@ -494,6 +629,7 @@ class PhoneCallTest {
             repeat(steps.coerceIn(1, 5) - 1) { bench.answer() }
             var mutePresses = 0
             var dropped = false
+            val over = mutableSetOf<String>()
             if (steps == 6) { call.toggleMute(); mutePresses = 1 }
             for (event in tail) {
                 val sent = bench.home.spoke.size
@@ -509,6 +645,7 @@ class PhoneCallTest {
                     Event.Mute -> { if (call.on) mutePresses += 1; call.toggleMute() }
                     // A frame may still arrive after the sound was stopped.
                     Event.Speak -> bench.speak()
+                    Event.Over -> { bench.home.started.lastOrNull()?.let { over += it; call.heardNow(now(null, ended = it)) }; bench.settle() }
                 }
                 val said = bench.home.spoke.drop(sent).any { !silent(it) }
                 assertEquals("speech sent after $at", event == Event.Speak && wasOpen && mutePresses % 2 == 0, said)
@@ -518,13 +655,15 @@ class PhoneCallTest {
             while (bench.owes) bench.answer()
             assertEquals("the sound is open as the call is on after $at", call.on, bench.sound.open)
             assertEquals("the microphone is on as the call is after $at", call.on, bench.sound.microphone)
-            // The home ends a call itself when its phone goes; every other call hung up here is ended there.
+            assertFalse("a call the home said is over is on after $at", call.on && bench.home.started.lastOrNull() in over)
+            // The home ends a call itself when its phone goes; every other call hung up here is ended there, but for one
+            // the home already ended.
             call.hangUp(); bench.settle()
-            if (!dropped && Event.No !in tail) assertEquals("ended at the home after $at", bench.home.started.toSet(), bench.home.ended.toSet())
+            if (!dropped && Event.No !in tail) assertEquals("ended at the home after $at", bench.home.started.toSet() - over, bench.home.ended.toSet() - over)
             bench.close()
             orders += 1
         }
-        assertEquals(7 * 9 * 9 * 9 * 9, orders)
+        assertEquals(7 * 10 * 10 * 10 * 10, orders)
     }
 
     @Test fun muteSendsASecondOfSilenceAndNothingSaidBeforeOrAfterIt() {

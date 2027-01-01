@@ -40,11 +40,12 @@ export function AccountRemoval({
   onDone: () => void;
   onCancel: () => void;
 }) {
-  const [busy, setBusy] = useState(false);
+  // The account the projects are moving to, or null.
+  const [moving, setMoving] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const name = account.login ?? account.host;
   const moveTo = async (to: string) => {
-    setBusy(true);
+    setMoving(to);
     setError(null);
     try {
       for (const repo of projects)
@@ -52,7 +53,7 @@ export function AccountRemoval({
       onDone();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
-      setBusy(false);
+      setMoving(null);
     }
   };
   return (
@@ -77,7 +78,8 @@ export function AccountRemoval({
             key={other.user}
             size="sm"
             variant="secondary"
-            disabled={busy}
+            disabled={moving !== null}
+            pending={moving === other.user}
             data-account-move={other.user}
             onClick={() => void moveTo(other.user)}
           >
@@ -87,13 +89,13 @@ export function AccountRemoval({
         <Button
           size="sm"
           variant="secondary"
-          disabled={busy}
+          disabled={moving !== null}
           data-account-leave=""
           onClick={onDone}
         >
           {m.settingsIntegrationsLeaveProjectsWaiting()}
         </Button>
-        <Button size="sm" variant="ghost" disabled={busy} onClick={onCancel}>
+        <Button size="sm" variant="ghost" disabled={moving !== null} onClick={onCancel}>
           {m.settingsIntegrationsKeepAccount()}
         </Button>
       </div>

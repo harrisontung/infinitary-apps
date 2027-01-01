@@ -17,3 +17,5 @@ export function postsUntil(iso: string): number;
 export function windowOf(since: string | null, sends?: boolean): string | null;
 export const GITHUB_THANKS: boolean;
 export function readThanksSetting(text: string): boolean;
+export const GITHUB_CLOSES: boolean;
+export function readClosesSetting(text: string): boolean;

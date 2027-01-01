@@ -47,7 +47,7 @@ const COMMAND_KEY_RULES: Record<string, { verb: string; says: string }[]> = {
     { verb: "prepare", says: "write for a stranger" },
     {
       verb: "prepare",
-      says: "publishable true declares you read it whole once as that stranger and it holds nothing personal or local",
+      says: "sending it declares you read it whole once as that stranger and it holds nothing personal or local",
     },
     {
       verb: "check",

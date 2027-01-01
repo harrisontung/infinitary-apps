@@ -163,11 +163,13 @@ describe("a change of a project that gets batches of the person's own", () => {
     vi.spyOn(at.service.publication, "presentationHead").mockResolvedValue(HEAD);
     at.prepare();
     expect(await at.service.mergeCard.walk(TASK)).toEqual({
+      branch: BRANCH,
       did: [MERGE_CARD_WORDS.batchConfirmed(BRANCH)],
       ready: { revision: 1, title: STORY.title, head: HEAD },
     });
     expect(at.forge.calls.filter((call) => call.startsWith("openChange"))).toEqual([]);
     expect(await at.service.mergeCard.walk(TASK)).toEqual({
+      branch: BRANCH,
       did: [],
       ready: { revision: 1, title: STORY.title, head: HEAD },
     });
@@ -1643,6 +1645,7 @@ describe("a change whose crewmate renamed its task's branch", () => {
 
     const refused = BATCH_OPEN_WORDS.renamed(OWN, RENAMED);
     expect(await at.service.mergeCard.walk(ID)).toEqual({
+      branch: RENAMED,
       did: [],
       stop: { step: "push", missing: refused, by: "crewmate" },
     });
@@ -1658,6 +1661,7 @@ describe("a change whose crewmate renamed its task's branch", () => {
     vi.spyOn(at.service.publication, "presentationHead").mockResolvedValue(HEAD);
     prepared(at, ID, OWN);
     expect(await at.service.mergeCard.walk(ID)).toEqual({
+      branch: OWN,
       did: [MERGE_CARD_WORDS.batchConfirmed(OWN)],
       ready: { revision: 1, title: STORY.title, head: HEAD },
     });
@@ -1696,6 +1700,7 @@ describe("a change whose crewmate renamed its task's branch", () => {
       prepared(at, ID, RENAMED);
       const refused = BATCH_OPEN_WORDS.undeclared(OWN, RENAMED);
       expect(await at.service.mergeCard.walk(ID)).toEqual({
+        branch: RENAMED,
         did: [],
         stop: { step: "push", missing: refused, by: "crewmate" },
       });
@@ -1738,6 +1743,7 @@ describe("a change whose crewmate renamed its task's branch", () => {
 
     const refused = BATCH_OPEN_WORDS.undeclared(OWN, RENAMED);
     expect(await at.service.mergeCard.walk(ID)).toEqual({
+      branch: RENAMED,
       did: [],
       stop: { step: "push", missing: refused, by: "crewmate" },
     });
@@ -1772,6 +1778,7 @@ describe("a change whose crewmate renamed its task's branch", () => {
 
     const refused = BATCH_OPEN_WORDS.renamed(OWN, RENAMED);
     expect(await at.service.mergeCard.walk(ID)).toEqual({
+      branch: RENAMED,
       did: [],
       stop: { step: "push", missing: refused, by: "crewmate" },
     });

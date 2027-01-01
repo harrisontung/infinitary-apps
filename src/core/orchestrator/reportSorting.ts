@@ -330,14 +330,14 @@ export class ReportSorting {
       : kept?.declared.recoveryWays;
     const refused = record?.delivery?.cardRefusal;
     const ci = ciFactOf(record?.delivery, this.core.now());
-    const waits = (record ? this.core.ladder.unstartedWaits(record) : []).map((wait) => ({
+    const waits = (record ? this.core.ladder.taskWaits.unstartedWaits(record) : []).map((wait) => ({
       key: wait.key || wait.id,
       title: wait.title,
       state: wait.status === "dropped" ? ("dropped" as const) : ("not-started" as const),
     }));
     // A hold on this task's finding ends when it reports, not when it
     // closes (INF-735): the work held on it is named on every wake.
-    const waiting = (record ? this.core.ladder.heldOn(record) : []).map((held) => ({
+    const waiting = (record ? this.core.ladder.taskWaits.heldOn(record) : []).map((held) => ({
       id: held.id,
       key: held.key || held.id,
       title: held.title,

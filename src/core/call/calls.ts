@@ -7,6 +7,7 @@ import {
   type CallEnd,
   type CallLive,
   type CallMoved,
+  type CallNow,
   type CallOutput,
   type CallSection,
   type CallStarted,
@@ -71,7 +72,8 @@ import {
  * anything the app or the crew must do to the first mate's own turn as a
  * message marked spoken, whose reply it speaks as its own. One call at a
  * time; it belongs to the window that started it, and ends when that window
- * goes. Its audio is only ever in memory.
+ * goes. Every other window is told it is on and may end it. Its audio is
+ * only ever in memory.
  */
 
 /** The usage purpose a call's voice tokens land under (docs/usage.md). */
@@ -102,6 +104,8 @@ export type CallListener = {
   turns?: boolean;
   /** It reads a call that ended on the account's limit as `limited` (`call-end-limited`). */
   limited?: boolean;
+  /** The paired device or browser it is on; absent for the first mate's own computer. */
+  device?: string | undefined;
 };
 
 const CALL_VOICE_MOVES = contractChange("call-voice-moves");
@@ -172,6 +176,10 @@ export type CallsOptions = {
   moveWaitMs?: number;
   /** Where each call writes its start's trace (`callTrace.ts`); none when absent. */
   traces?: CallTraces;
+  /** What the person calls a listener's device, as Settings lists it. */
+  deviceName?(device: string | undefined): string | undefined;
+  /** Tells every window and phone which call is on, whole, at each start and end. */
+  tellViews?(now: CallNow): void;
 };
 
 /**
@@ -197,6 +205,8 @@ const TAKEN_KEPT = 64;
 type Call = {
   id: string;
   listener: CallListener;
+  /** The name of the device it is on, read once as it starts. */
+  device: string | undefined;
   opened?: OpenedVoice;
   cardId?: string;
   /** The card note the voice was last given, so a revision is told and nothing else twice. */
@@ -293,6 +303,7 @@ function refusedWords(refusal: Refusal): string {
 
 export class Calls {
   private call: Call | undefined;
+  private lastEnd: CallNow["ended"];
 
   constructor(private readonly options: CallsOptions) {}
 
@@ -301,12 +312,25 @@ export class Calls {
     return this.call !== undefined && !this.call.ended;
   }
 
+  /** The call on now, from the moment it starts connecting, and the device it is on. */
+  get now(): CallNow {
+    const call = this.call;
+    return {
+      call:
+        call && !call.ended
+          ? { callId: call.id, ...(call.device ? { device: call.device } : {}) }
+          : null,
+      ...(this.lastEnd ? { ended: this.lastEnd } : {}),
+    };
+  }
+
   async start(input: { cardId?: string }, listener: CallListener): Promise<CallStarted> {
     if (this.call && !this.call.ended) return { started: false, reason: "busy" };
     const id = randomUUID();
     const call: Call = {
       id,
       listener,
+      device: this.options.deviceName?.(listener.device),
       ...(input.cardId ? { cardId: input.cardId } : {}),
       moves: new Map(),
       handles: new CallCardHandles(),
@@ -325,6 +349,7 @@ export class Calls {
     this.call = call;
     listener.onGone(() => this.end(call.id, "listener-gone"));
     listener.hear({ kind: "state", callId: call.id, state: "connecting" });
+    this.options.tellViews?.(this.now);
     call.unsubscribe = this.options.onEvent((event) => this.heard(call, event));
     try {
       call.opened = await this.options.voices.open(
@@ -442,6 +467,8 @@ export class Calls {
     this.turn(call, [{ at: this.clock(call), kind: "end" }]);
     clearTimeout(call.turnTimer);
     call.ended = true;
+    // Named whole, `limited` included: `call-end-limited` came first, so every reader of `inf:call:now` knows it.
+    this.lastEnd = { callId: call.id, reason };
     delete call.arm;
     call.unsubscribe();
     for (const timer of call.timers.values()) clearTimeout(timer);
@@ -456,6 +483,7 @@ export class Calls {
       state: "ended",
       ended: endFor(call.listener, reason, call.opened !== undefined),
     });
+    this.options.tellViews?.(this.now);
   }
 
   /** A card as the stage shows it, or as the home keeps it on a call that answers no card. */

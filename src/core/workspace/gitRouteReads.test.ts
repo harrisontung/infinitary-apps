@@ -42,9 +42,15 @@ function countedRoute() {
 }
 
 const ROUTE_SETTINGS = [
+  "'core.askPass='",
   "'credential.https://github.com.helper='",
+  `'credential.https://github.com.helper=!sh "/helper" refuse '\\''Infinitary does not sign in at this address. Use https://github.com/OWNER/REPO, in lower case and with no user name, and remove any insteadOf rule in the git settings that changes it.'\\'''`,
   "'credential.https://gitlab.com.helper='",
+  `'credential.https://gitlab.com.helper=!sh "/helper" refuse '\\''Infinitary has no sign-in for gitlab.com on this computer. Sign in to it in Infinitary, under Settings, Integrations.'\\'''`,
   `'url.${ENDPOINT}/forge/github.com/.insteadOf=https://github.com/'`,
+  `'url.${ENDPOINT}/forge/github.com/.insteadOf=http://github.com/'`,
+  `'url.${ENDPOINT}/forge/github.com/.insteadOf=https://www.github.com/'`,
+  `'url.${ENDPOINT}/forge/github.com/.insteadOf=http://www.github.com/'`,
   `'http.${ENDPOINT}/.proxy='`,
   `'credential.${ENDPOINT}.helper='`,
   `'credential.${ENDPOINT}.helper=!sh "/helper"'`,

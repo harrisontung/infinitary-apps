@@ -40,7 +40,8 @@ export type IntegrationAskStore = {
    */
   keepForPanel?: (ask: IntegrationAsk) => PanelAskKept;
   take: (taskId: string, askId: string) => IntegrationAskTaken;
-  record: (taskId: string, askId: string, outcome: WriteAskOutcome) => void;
+  /** `given` marks a yes that covered this one call (`IntegrationAsk.given`). */
+  record: (taskId: string, askId: string, outcome: WriteAskOutcome, given?: "once") => void;
   /**
    * Keep the captain's Allow for the rest of this task on the asking task
    * (INF-2993), and read a task's allowances, none once it closed. Absent,
@@ -54,6 +55,14 @@ export type IntegrationAskStore = {
    * never screens (docs/integrations.md, "Inside a job you allowed").
    */
   declines?: (taskId: string) => readonly IntegrationDecline[];
+  /** What a card's Why it asks reads (`whyActionAsks`); absent, it counts no other task. */
+  past?: (taskId: string, since: number) => PastAsks;
+};
+
+/** The integration asks of a task, and of each other task in its project live since a time. */
+export type PastAsks = {
+  own: readonly IntegrationAsk[];
+  others: readonly (readonly IntegrationAsk[])[];
 };
 
 /** What keeping a panel's ask came to (`IntegrationAskStore.keepForPanel`). */

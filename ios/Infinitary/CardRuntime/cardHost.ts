@@ -5,7 +5,7 @@ import { isPlayableBody } from "../../../src/shared/cardBodyShape";
 import { takesTaskFacts } from "../../../src/shared/cardStanding";
 import { decodedPiece, readCardLibraryPieces } from "../../../src/shared/cardLibraryRead";
 import { cardDataName, cardDataNames, cardLibraryName, demoSources, isReadableLogSource, logSources, parseCardLibraryFileName, playableSoundKind, soundSources, viewablePictures } from "../../../src/shared/cardPictures";
-import { ACTION_VALUE_MAX_BYTES, frameMessageSchema, frameRequestSchema, type FrameAnswers, type FrameMessage } from "../../../src/shared/plugins/bridge";
+import { ACTION_VALUE_MAX_BYTES, filledAnswersSchema, frameMessageSchema, frameRequestSchema, type FrameAnswers, type FrameMessage, selectedWords } from "../../../src/shared/plugins/bridge";
 import { FRAME_SANDBOX, frameCsp } from "../../../src/shared/plugins/containment";
 import { buildFrameDocument, type FrameTheme } from "../../../src/shared/plugins/frameDocument";
 import { cardLibraryNames, guardFrameScripts } from "../../../src/shared/plugins/frameBodyGuard";
@@ -28,7 +28,12 @@ import { cardLinkInputSchema, type CardLinkInput } from "../../../src/shared/car
 import { FRAME_VOTE_AUTHOR_SCRIPT, FRAME_VOTE_AUTHOR_SHA256, frameVoteMessageSchema } from "../../../src/shared/plugins/frameVoteScript";
 import { authorVoteState } from "../../../src/renderer/src/cards/share/authorVotes";
 import { sharePreviewPage } from "../../../src/renderer/src/cards/share/previewPage";
+import { requestNeeds } from "../../../src/renderer/src/capture/captureGate";
+import { HELD_REQUEST } from "../../../src/renderer/src/plugins/frames/frameCapture";
+import { cardCapture, type CaptureOrder, isChromium } from "./cardCapture";
+import { CardDirections } from "./cardDirections";
 import { pageScheme } from "./pageScheme";
+import { personPress } from "./personPress";
 import { phoneReads } from "./phoneReads";
 import { phonePressRule } from "./pressRule";
 import { sha256Hex, sha256Pin } from "./sha256";
@@ -45,11 +50,12 @@ declare global {
       annotate(state: Annotation): void; annotateSelection(): void; reveal(note: unknown): Promise<Revealed>;
       question(ask: QuestionAsk): Promise<Questioned>; questionKey(key: string, shift: boolean): void;
       section(ask: SectionAsk): Promise<SectionShown>; unlight(): void;
-      expanded(index: number, state: string): void; textScale(value: number): void; pressMoved(): void;
+      expanded(index: number, state: string): void; textScale(value: number): void; pressMoved(): void; moved(): void;
       fill(answers: unknown): boolean;
       reads(value: CardReads): void; push(channel: string, payload: unknown): void; resync(): void;
       privateSites(sites: string[]): void;
       votes(value: unknown): void; preview(value: Preview): Promise<void>; stylesheet(): string;
+      capture(order: CaptureOrder): Promise<void>;
     };
   }
 }
@@ -87,6 +93,14 @@ type Input = {
    * links and opens from the body, as on the Mac (src/shared/linkify.ts); `phoneCard.privateSites` hands each change.
    */
   privateSites?: string[];
+  /**
+   * The card's code may ask for the phone's camera and microphone (docs/live-prototype-security.md, "Camera and
+   * microphone"): only the open card's own body, never a past card, a cover or a fact strip. `used` when an earlier
+   * page of this card had a capture, so its sends still wait for a press.
+   */
+  capture?: { offers: boolean; used: boolean };
+  /** The body's standing directions link to their words: a card's own body, never its fact strip or a part's cover. */
+  directions?: boolean;
 } & CardReads;
 /**
  * The Share panel's finished page (docs/card-links.md, "Sharing from a phone"): the copy the computer built, drawn as the
@@ -218,8 +232,6 @@ function grownTo(bottom: number): Promise<void> {
     watch.observe(body);
   });
 }
-/** The captain's own press in the body, as a picture's viewer asks: only then does a link, draft or key leave it. */
-const pressed = () => document.hasFocus() && navigator.userActivation.isActive;
 let next = 0;
 const collections = new Map<number, { resolve: (answers: FrameAnswers) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }>();
 const send = (message: object) => frame?.contentWindow?.postMessage({ fm: 2, ...message }, "*");
@@ -229,9 +241,25 @@ const fail = (message: string) => new Error(message);
  * ask goes to native code, which passes only a read's channel, and the computer's pushes come back through it.
  */
 const reads = phoneReads((channel, args) => native({ type: "ask", channel, args }));
+/** The card's camera and microphone, and the holds on what it sends once it has used one. */
+const capture = cardCapture({
+  native,
+  body: () => input.body,
+  tell: (change) => { if (documentID) send({ type: "capture", document: documentID, ...change }); },
+  // Heard by the iPhone's own hold on the body's sound (`CardSoundHold`), ahead of the body; Android asks as each sound starts.
+  capturing: (on) => { if (!isChromium()) frame?.contentWindow?.postMessage(on ? "inf-capturing" : "inf-captured", "*"); },
+});
+/**
+ * The newest answers kept back for want of a press. The bridge posts a reading once, and each reads the whole body, so
+ * these are what the body still shows and go with the captain's next press.
+ */
+let heldAnswers: FrameMessage | undefined;
 /** Whether the body's document reuses its last value (`ready`'s `reuseReads`), as the desktop's controller reads it. */
 let reuseReads = false;
 const subscriptions = new FrameSubscriptions(reads.executor, (message) => frame?.contentWindow?.postMessage(message, "*"), () => reuseReads);
+/** The standing directions the body names, told to the document that shows it; none in a fact strip or a part's cover. */
+const directions = new CardDirections(reads.executor, () => { if (documentID) sendEntries(); });
+const sendEntries = () => send({ type: "entries", entries: directions.entries });
 /**
  * The documents this mount's frame showed before its current one, so a message an old document queued before its reload
  * never takes the frame back; bounded, as the Mac's frame controller bounds its own.
@@ -247,6 +275,8 @@ function reborn(gone: string) {
   const oldest = retired.size > 32 ? retired.values().next().value : undefined;
   if (oldest !== undefined) retired.delete(oldest);
   subscriptions.drop();
+  // An answer the old document left held must not go with a press in the new one.
+  heldAnswers = undefined;
 }
 /** What the body may read now: the mount's declaration, then each the card's changes hand it. */
 let declaration: FrameReadDeclaration = declared({});
@@ -266,8 +296,9 @@ window.addEventListener("message", (event: MessageEvent) => {
   if (message.type === "ready") {
     if (!message.document || message.document === documentID || retired.has(message.document)) return;
     // The body's own code can reload its frame, as a Restart button does: the new document is the one that answers from
-    // here on, as the Mac's frame controller takes it, so the old one's reads end and the captain's picks so far fill it.
-    if (documentID) reborn(documentID);
+    // here on, as the Mac's frame controller takes it, so the old one's reads and capture end and the captain's
+    // picks so far fill it.
+    if (documentID) { capture.documentGone(); reborn(documentID); }
     documentID = message.document;
     reuseReads = message.reuseReads === true;
     // INF-1338: the body can answer a ping from here on, so the native watchdog starts counting its own answers.
@@ -278,18 +309,53 @@ window.addEventListener("message", (event: MessageEvent) => {
     // A card that may still be answered plays its sound clips in the strip under its body, so the bridge draws their
     // Listen buttons there; a past card and a part's cover draw the caption alone (docs/card-authoring.md "Sound clips").
     // INF-7045: a card body's addresses written as words are links, as on the Mac.
-    send({ type: "keys", pictures: true, escape: false, expand: true, addresses: true, ...(input.readOnly || input.expanded ? {} : { sound: true }) });
+    send({ type: "keys", pictures: true, escape: false, expand: true, addresses: true, ...(input.readOnly || input.expanded ? {} : { sound: true }),
+      ...(capture.spec().capture ? { capture: true as const, ...(isChromium() ? { captureSound: true as const } : {}) } : {}) });
     send({ type: "width", width: input.width });
     // A Text Size change while the body loaded reaches it before it draws.
     send({ type: "text-scale", scale });
     send({ type: "sites", sites: privateSites });
     if (linked.length > 0) send({ type: "tasks", keys: linked });
+    if (directions.entries.length > 0) sendEntries();
     // INF-1562: a picture comes over the connection and waits while the computer is out of reach, so the body draws
     // and takes its height without it; WebKit's fonts.ready alone would wait for every picture.
     send({ type: "initialize", document: documentID, latePictures: true, ...(input.rebuildsAccessibility ? { rebuildAccessibility: true } : {}) });
     return;
   }
   if (!documentID || ("document" in message && message.document && message.document !== documentID)) return;
+  const held = capture.held(message, message.type === "answers" && message.seq !== undefined && collections.has(message.seq));
+  if (message.type === "answers") heldAnswers = held ? message : undefined;
+  if (held) passOnPress(message, held); else heed(message);
+  if (message.type === "interaction" && heldAnswers) {
+    const again = capture.held(heldAnswers, false);
+    if (again) passOnPress(heldAnswers, again);
+  }
+});
+
+function passOnPress(message: FrameMessage, held: Promise<boolean>) {
+  const asked = documentID;
+  void held.then((pressed) => {
+    if (!pressed || documentID !== asked) return;
+    if (message.type === "answers") {
+      if (heldAnswers !== message) return;
+      heldAnswers = undefined;
+    }
+    heed(message, true);
+  });
+}
+
+/**
+ * What one message of the body's bridge does, once nothing holds it. A message `held` for its press was let go by one,
+ * which that hold may have spent, so its press is not asked for again.
+ */
+function heed(message: FrameMessage, held = false) {
+  if (!frame) return;
+  const readPress = (heard: (pressed: boolean) => void) => {
+    const asked = documentID;
+    void (held ? Promise.resolve(document.hasFocus()) : personPress(native)).then((pressed) => { if (documentID === asked) heard(pressed); });
+  };
+  /** Only on the captain's own press does a link, draft or key leave the body. */
+  const onPress = (act: () => void) => readPress((pressed) => { if (pressed) act(); });
   switch (message.type) {
     case "answers": {
       if (message.steps !== undefined && message.steps > message.of) return;
@@ -324,86 +390,69 @@ window.addEventListener("message", (event: MessageEvent) => {
     case "pong": void native({ type: "pong", seq: message.seq }).catch(() => {}); break;
     case "request": {
       const request = frameRequestSchema.safeParse(message);
-      const reply = (ok: boolean, value: unknown) => send({ type: "response", document: documentID, id: message.id,
-        ...(ok ? { ok, result: value } : { ok, error: { code: "refused", message: String(value) } }) });
-      // A live read the open card declared (INF-5531 piece 2), answered as the Mac's frame controller answers it.
-      const answerRead = (refusal: FrameReadRefusal | undefined) => send({ type: "response", document: documentID, id: message.id,
-        ...(refusal ? { ok: false, error: refusal } : { ok: true }) });
-      if (request.success && request.data.verb === "subscribe") { answerRead(subscriptions.subscribe(declaration, request.data)); break; }
-      if (request.success && request.data.verb === "unsubscribe") { answerRead(subscriptions.unsubscribe(request.data.sub)); break; }
-      // A data file the body names (docs/card-authoring.md, "Data by reference"): its text, read from the Mac's copy.
-      if (request.success && request.data.verb === "data") {
-        const name = cardDataName(request.data.src);
-        if (!name || !cardDataNames(input.body).includes(name)) { reply(false, "This card names no such data file."); return; }
-        void native({ type: "data", name }).then((text) => reply(true, text), (error) => reply(false, error));
-        break;
-      }
-      // A binary file the body names, its bytes in a buffer of the frame's own.
-      if (request.success && request.data.verb === "bytes") {
-        const name = cardLibraryName(request.data.src, "bin");
-        if (!name || !cardLibraryNames(input.body).binary.includes(name)) { reply(false, "This card names no such binary file."); return; }
-        const asked = documentID;
-        void library(name).then((bytes) => { if (documentID === asked) reply(true, bytes.buffer); }, (error) => reply(false, error));
-        break;
-      }
-      if (!request.success || request.data.verb !== "action" || input.readOnly || !input.actions.includes(request.data.action)) {
-        reply(false, "This card cannot do that."); return;
-      }
-      const value = request.data.value;
-      if (value !== undefined && new TextEncoder().encode(JSON.stringify(value)).length > ACTION_VALUE_MAX_BYTES) { reply(false, "The answer is too large."); return; }
-      // No chrome source, arbitrary request channel, close, reply, or navigation can cross this bridge.
-      void native({ type: "action", id: request.data.action, value: value ?? null })
-        .then((result) => reply(true, result), (error) => reply(false, error));
+      const needs = request.success ? requestNeeds(request.data.verb) : "none";
+      const held = needs === "none" ? null : capture.spec().holdSends?.(needs) ?? null;
+      if (!held) { answerRequest(message, request); break; }
+      const asked = documentID;
+      void held.then((pressed) => { if (documentID === asked) answerRequest(message, request, !pressed); });
       break;
     }
-    case "image": {
-      if (!document.hasFocus() || !navigator.userActivation.isActive) return;
-      // INF-3107: a tapped diagram comes as a picture of its own; a playable preview's drawings open
-      // nothing from a tap, only when its own script asks (`inf.picture`).
-      const set = viewablePictures(message.index, message.pictures, message.asked === true || !isPlayableBody(input.body));
-      if (set) void native({ type: "image", ...set }).catch(() => {});
+    case "image":
+      onPress(() => {
+        // INF-3107: a tapped diagram comes as a picture of its own; a playable preview's drawings open
+        // nothing from a tap, only when its own script asks (`inf.picture`).
+        const set = viewablePictures(message.index, message.pictures, message.asked === true || !isPlayableBody(input.body));
+        if (set) void native({ type: "image", ...set }).catch(() => {});
+      });
       break;
-    }
-    case "expand":
+    case "expand": {
       // INF-3881: in a card, a press on the part opens its cover; in the cover, the part says where it now stands, which
       // goes back to the card on Done. Neither carries more than the part's own place.
-      if (!input.expanded && !pressed()) return;
-      void native({ type: "expand", index: message.index, state: message.state }).catch(() => {});
+      const go = () => void native({ type: "expand", index: message.index, state: message.state }).catch(() => {});
+      if (input.expanded) go(); else onPress(go);
       break;
+    }
     case "demo":
-      if (document.hasFocus() && navigator.userActivation.isActive && demoSources(input.body).has(message.src) && viewablePictures(0, [message.poster]))
-        void native({ type: "demo", src: message.src, poster: message.poster, caption: message.caption, play: message.play }).catch(() => {});
+      if (demoSources(input.body).has(message.src) && viewablePictures(0, [message.poster]))
+        onPress(() => void native({ type: "demo", src: message.src, poster: message.poster, caption: message.caption, play: message.play }).catch(() => {}));
       break;
     // A sound clip plays in the native strip under the body: only a clip this card's body names, on the captain's own press.
     case "sound":
-      if (pressed() && !input.readOnly && !input.expanded && playableSoundKind(message.src) && soundSources(input.body).has(message.src))
-        void native({ type: "sound", src: message.src, caption: message.caption, durationMs: message.durationMs }).catch(() => {});
+      if (!input.readOnly && !input.expanded && playableSoundKind(message.src) && soundSources(input.body).has(message.src))
+        onPress(() => void native({ type: "sound", src: message.src, caption: message.caption, durationMs: message.durationMs }).catch(() => {}));
       break;
     // INF-3887: a merge card's proof log opens in the phone's log reader, only a log the card names.
     case "log":
-      if (pressed() && isReadableLogSource(message.src) && logSources(input.body).has(message.src))
-        void native({ type: "log", src: message.src, name: message.name, bytes: message.bytes }).catch(() => {});
+      if (isReadableLogSource(message.src) && logSources(input.body).has(message.src))
+        onPress(() => void native({ type: "log", src: message.src, name: message.name, bytes: message.bytes }).catch(() => {}));
       break;
     // INF-1524: a link opens in the phone's own browser, a draft goes to the message box and a key opens its record.
     case "link":
-      if (pressed() && isSafeCardHref(message.href, privateSites)) void native({ type: "link", href: message.href }).catch(() => {});
+      if (isSafeCardHref(message.href, privateSites)) onPress(() => void native({ type: "link", href: message.href }).catch(() => {}));
       break;
     case "draft":
-      if (pressed()) void native({ type: "draft", text: message.text }).catch(() => {});
+      onPress(() => void native({ type: "draft", text: message.text }).catch(() => {}));
       break;
     // A block's Copy whose copy the web view refused: the device's clipboard takes its text on the captain's own press.
     case "copy":
-      if (pressed()) void native({ type: "copy", text: message.text }).catch(() => {});
+      onPress(() => void native({ type: "copy", text: message.text }).catch(() => {}));
       break;
     case "task":
       if (message.gesture === "open" && linked.includes(message.key)) void native({ type: "task", key: message.key }).catch(() => {});
       break;
-    case "entry":
-      void native({ type: "mac-only" }).catch(() => {}); break;
+    case "entry": {
+      const view = { width: frame.clientWidth, height: frame.clientHeight };
+      readPress((pressed) => {
+        const shown = directions.shown(message, pressed, view);
+        if (shown) void native({ type: "direction", ...shown }).catch(() => {});
+      });
+      break;
+    }
     case "annotate": {
       // A selection the captain has not asked to annotate yet only lit itself: the phone's Annotate in its menu asks.
-      const asked = message.target.span ? message.focus === true && selectionAsked : pointing;
-      if (message.target.span && message.focus) selectionAsked = false;
+      const words = selectedWords(message) !== undefined;
+      const asked = words ? message.focus === true && selectionAsked : pointing;
+      if (words && message.focus) selectionAsked = false;
       if (!notes || !asked) { if (notes) native({ type: "annotation-idle" }).catch(() => {}); break; }
       const note = pickedNote({ picked: message.target, parts: notes.parts, source: notes.source, queued: notes.queued, originalToRendered: notes.toRendered });
       if (note) void native({ type: "annotate", note, box: message.box }).catch(() => {});
@@ -430,7 +479,50 @@ window.addEventListener("message", (event: MessageEvent) => {
       break;
     }
   }
-});
+}
+
+/** Answers what the body's bridge asks of its host; `held` when the ask needed a press of the person's and had none. */
+function answerRequest(message: Extract<FrameMessage, { type: "request" }>, request: ReturnType<typeof frameRequestSchema.safeParse>, held = false) {
+  const reply = (ok: boolean, value: unknown) => send({ type: "response", document: documentID, id: message.id,
+    ...(ok ? { ok, result: value } : { ok, error: { code: "refused", message: String(value) } }) });
+  if (held) { reply(false, HELD_REQUEST); return; }
+  if (request.success && request.data.verb === "capture") {
+    const asked = documentID;
+    void capture.answer(request.data.ask, () => documentID === asked).then((given) => {
+      if ("refused" in given) { reply(false, given.refused); return; }
+      if (documentID === asked) frame?.contentWindow?.postMessage({ fm: 2, type: "response", document: asked, id: message.id, ok: true, result: given.answer }, "*", given.transfer);
+    });
+    return;
+  }
+  // A live read the open card declared (INF-5531 piece 2), answered as the Mac's frame controller answers it.
+  const answerRead = (refusal: FrameReadRefusal | undefined) => send({ type: "response", document: documentID, id: message.id,
+    ...(refusal ? { ok: false, error: refusal } : { ok: true }) });
+  if (request.success && request.data.verb === "subscribe") { answerRead(subscriptions.subscribe(declaration, request.data)); return; }
+  if (request.success && request.data.verb === "unsubscribe") { answerRead(subscriptions.unsubscribe(request.data.sub)); return; }
+  // A data file the body names (docs/card-authoring.md, "Data by reference"): its text, read from the Mac's copy.
+  if (request.success && request.data.verb === "data") {
+    const name = cardDataName(request.data.src);
+    if (!name || !cardDataNames(input.body).includes(name)) { reply(false, "This card names no such data file."); return; }
+    void native({ type: "data", name }).then((text) => reply(true, text), (error) => reply(false, error));
+    return;
+  }
+  // A binary file the body names, its bytes in a buffer of the frame's own.
+  if (request.success && request.data.verb === "bytes") {
+    const name = cardLibraryName(request.data.src, "bin");
+    if (!name || !cardLibraryNames(input.body).binary.includes(name)) { reply(false, "This card names no such binary file."); return; }
+    const asked = documentID;
+    void library(name).then((bytes) => { if (documentID === asked) reply(true, bytes.buffer); }, (error) => reply(false, error));
+    return;
+  }
+  if (!request.success || request.data.verb !== "action" || input.readOnly || !input.actions.includes(request.data.action)) {
+    reply(false, "This card cannot do that."); return;
+  }
+  const value = request.data.value;
+  if (value !== undefined && new TextEncoder().encode(JSON.stringify(value)).length > ACTION_VALUE_MAX_BYTES) { reply(false, "The answer is too large."); return; }
+  // No chrome source, arbitrary request channel, close, reply, or navigation can cross this bridge.
+  void native({ type: "action", id: request.data.action, value: value ?? null })
+    .then((result) => reply(true, result), (error) => reply(false, error));
+}
 
 /**
  * The Share panel's page, as the Mac's PreviewFrame hears it: notes stay off, and the bridge's report of selected words
@@ -449,8 +541,9 @@ function previewHeard(message: FrameMessage) {
     if (message.width === 0 || !frame) return;
     frame.style.height = `${Math.max(48, Math.min(1_000_000, message.height))}px`;
     if (message.initialized) void native({ type: "drawn", revision: previewRevision, height: message.height }).catch(() => {});
-  } else if (message.type === "annotate" && message.target.span) {
-    void native({ type: "preview-selection", text: message.target.excerpt.trim() }).catch(() => {});
+  } else if (message.type === "annotate") {
+    const text = selectedWords(message)?.trim();
+    if (text) void native({ type: "preview-selection", text }).catch(() => {});
     send({ type: "annotation", document: documentID, mode: false, queued: [] });
   } else if (message.type === "selection-cleared") {
     void native({ type: "preview-selection", text: "" }).catch(() => {});
@@ -472,12 +565,14 @@ async function draw(given: Input, mount: number): Promise<void> {
   if (!value.votes) voteInput = undefined;
   scale = textScale(value.textScale);
   subscriptions.drop();
+  directions.drop();
   heard = undefined;
   declaration = declared(value);
   // The Mac's split: a settle card's fact strip stands beside its choices, and the body shows the rest.
   const split = value.card && takesTaskFacts(value.card) ? splitSettleFacts(value.body) : undefined;
   const marks = (value.marks ?? []).map((mark) => (split && mark > split.at ? mark - split.facts.length : mark));
   linked = value.keys?.length ? taskKeysIn(value.body).filter((key) => value.keys!.includes(key)) : [];
+  if (value.directions) directions.follow(value.body);
   void native({ type: "mounted", facts: split?.facts ?? null }).catch(() => {});
   // INF-3296: the body carries the stamp the bridge's reveal asks for, as the Mac's revision navigation writes it,
   // after every part, so no part's offset moves. A plain-words body is drawn as the Mac draws it, its paragraphs parts.
@@ -500,6 +595,7 @@ async function draw(given: Input, mount: number): Promise<void> {
   // A shared card also runs the author's vote drawing, the app's own pinned script, as the Mac's frame mount adds it.
   const document = buildFrameDocument({ csp: `${frameCsp(value.votes ? [...hashes, FRAME_VOTE_AUTHOR_SHA256] : hashes, undefined, body.webAssembly)}; base-uri 'none'; form-action 'none'`,
     theme: value.theme, style: `${cardStylesheet()}${phoneTextRule(scale)}${phonePressRule()}${phoneThemeRule(value.theme, value.colorTheme)}`, html: body.html,
+    asksEarly: true,
     ...(value.votes ? { script: FRAME_VOTE_AUTHOR_SCRIPT } : {}) });
   pageScheme(value.theme);
   frame = window.document.createElement("iframe");
@@ -515,6 +611,8 @@ async function draw(given: Input, mount: number): Promise<void> {
   else frame.setAttribute("scrolling", "no");
   // INF-1263 / INF-1651: native code keeps the web view out of reach and out of accessibility until it holds the
   // drawn body's height. Hiding the frame here would stick on iOS 27.0, which never exposes the body again.
+  heldAnswers = undefined;
+  capture.drawn({ offers: value.capture?.offers === true && !value.readOnly && !value.expanded, used: value.capture?.used === true });
   frame.srcdoc = document;
   window.document.body.replaceChildren(frame);
 }
@@ -546,6 +644,14 @@ window.phoneCard = {
   ping(seq) { send({ type: "ping", seq }); },
   // The finger on the body moved on the screen as the card's own scroller or swipe takes it: the press does nothing.
   pressMoved() { send({ type: "press-moved" }); },
+  // Both layouts run inside this call, so nothing is drawn between them.
+  moved() {
+    const { style } = document.body;
+    style.paddingTop = "1px";
+    void document.body.offsetHeight;
+    style.paddingTop = "";
+    void document.body.offsetHeight;
+  },
   annotate(state) {
     if (!notes || !documentID) return;
     const queued = cardNotesSchema.safeParse(state.queued);
@@ -615,12 +721,13 @@ window.phoneCard = {
   // INF-5445 piece 2: another screen changed the card's draft. The bridge applies the answers by name to the body on
   // screen, leaving the question being typed in as it is; a body not yet born takes them at its birth.
   fill(value) {
-    const answers = cardAnswersSchema.safeParse(value);
-    if (!answers.success || input.readOnly || input.expanded) return false;
-    if (!documentID) { input = { ...input, fill: answers.data }; return false; }
+    const filled = filledAnswersSchema.safeParse(value);
+    if (!filled.success || input.readOnly || input.expanded) return false;
+    const answers = filled.data.map(({ cleared: _cleared, ...answer }) => answer);
+    if (!documentID) { input = { ...input, fill: answers }; return false; }
     // Only the changed answers come, and a reload before the body reads them back keeps the rest.
-    heard = answersWith(heard ?? cardAnswersSchema.parse(input.fill ?? []), answers.data);
-    send({ type: "fill", answers: answers.data });
+    heard = answersWith(heard ?? cardAnswersSchema.parse(input.fill ?? []), answers);
+    send({ type: "fill", answers: filled.data });
     return true;
   },
   // INF-5531 piece 2: the card's declaration changed under the body, as when its author ended it: a read it no longer
@@ -645,11 +752,14 @@ window.phoneCard = {
     voteInput = parsed.data;
     sendVotes();
   },
+  capture: (order) => capture.order(order),
   // The look the computer builds a Share preview with: the card stylesheet the Mac's panel sends, from the same source.
   stylesheet() { return cardStylesheet(); },
   async preview(value) {
     setCurrentLanguage(value.language ?? "en");
     previewRevision = value.revision ?? 0;
+    capture.drawn({ offers: false, used: false });
+    directions.drop();
     documentID = undefined;
     voteInput = undefined;
     input = { body: "", theme: value.theme, fill: [], readOnly: true, actions: [], width: "regular" };

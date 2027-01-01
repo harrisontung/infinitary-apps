@@ -128,6 +128,52 @@ export type GuardHoldCase = {
 /** What the button's call answered on one click, and the words on Chromium's clipboard after it. */
 export type GuardHoldReading = { case: GuardHoldCase; answered: string; after: string };
 
+/** A way a page asks before it is left (`pageGuardLeaves`). */
+export type GuardLeaveWay =
+  | "listener"
+  | "return value"
+  | "browser's own call"
+  | "name as an object"
+  | "property"
+  | "body property"
+  | "tag"
+  | "tag set later"
+  | "body not in the page"
+  | "frameset"
+  | "listener from a removed frame"
+  | "property from a removed frame"
+  | "wrapped listener from a removed frame"
+  | "listener from a frame removed later"
+  | "property from a frame removed later"
+  | "listener from a window closed later"
+  | "listener from a closed window"
+  | "listener from an open window"
+  | "property from an open window"
+  | "tag in a frame read before it loads"
+  | "the guard's listener, read twice"
+  | "the guard's property, read twice"
+  | "frame";
+
+/**
+ * One page left in `pageGuardLeaves`: the ways it asks, in order, whether its
+ * script wrote it again over itself (with `document.open`, or with
+ * `document.write` alone), and whether a person pressed in it.
+ */
+export type GuardLeaveCase = {
+  ways: GuardLeaveWay[];
+  written: "once" | "opened again" | "written again";
+  touched: boolean;
+};
+
+/** Which handlers of the page's ran, whether Chromium raised its question, whether the host was told, and the window's listeners for leaving. */
+export type GuardLeaveReading = {
+  case: GuardLeaveCase;
+  ran: string[];
+  drawn: boolean;
+  told: boolean;
+  listeners: number;
+};
+
 /**
  * One clipboard read in `pageGuardReads`: whether the host answers its ask
  * no (the crewmate drives) or yes (the captain allowed it), which call reads,
@@ -190,7 +236,14 @@ export type GuardMediaReading = {
  */
 export type GuardCaptureCase = {
   wants: "camera" | "microphone" | "both";
-  path: "own" | "frame's own" | "borrowed from a frame" | "webkitGetUserMedia" | "getUserMedia";
+  path:
+    | "own"
+    | "frame's own"
+    | "borrowed from a frame"
+    | "webkitGetUserMedia"
+    | "getUserMedia"
+    | "two calls"
+    | "two calls, one older";
   copy:
     | "none"
     | "track clone"
@@ -283,6 +336,7 @@ declare module "vitest/browser" {
       source: string,
       argument?: unknown,
     ): Promise<unknown>;
+    startFramesWithout(interfaces: string[] | null): Promise<void>;
     holdTouchInFrame(frame: string, selector: string, holdMs: number): Promise<void>;
     pressTouchInFrame(frame: string, selector: string): Promise<void>;
     releaseTouch(): Promise<void>;
@@ -317,6 +371,7 @@ declare module "vitest/browser" {
     pressOnNewPicture(): Promise<string | null>;
     pageGuardCopies(held: string, cases: GuardCopyCase[]): Promise<GuardCopyReading[]>;
     pageGuardHolds(held: string, cases: GuardHoldCase[]): Promise<GuardHoldReading[]>;
+    pageGuardLeaves(guarded: boolean, cases: GuardLeaveCase[]): Promise<GuardLeaveReading[]>;
     pageGuardReads(words: string, cases: GuardReadCase[]): Promise<GuardReadReading[]>;
     pageGuardMedia(cases: GuardMediaCase[]): Promise<GuardMediaReading[]>;
     pageGuardCaptures(cases: GuardCaptureCase[]): Promise<GuardCaptureReading[]>;

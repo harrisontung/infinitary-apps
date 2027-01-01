@@ -34,6 +34,7 @@ import { ownedBranches, ownedChangeNumbers } from "../tasks/ownedBranches";
 import { isOwnRun } from "../tasks/ownRuns";
 import { TaskService } from "../tasks/taskService";
 import { ArtifactFolderError, writeArtifact } from "../workspace/artifacts";
+import { changingCopy } from "../workspace/copyReadings";
 import type { RepoRegistry } from "../workspace/repoRegistry";
 import { publicationPlace, publicationRepo } from "./publicationRepo";
 import {
@@ -672,12 +673,14 @@ export class WorkflowEvidenceService {
   ): Promise<string> {
     try {
       if (deviceId) return await this.elsewhere(taskId, deviceId, artifact);
-      return await writeArtifact(
-        cwd as string,
-        artifact.runId,
-        artifact.artifactId,
-        artifact.bytes,
-        artifact.part,
+      return await changingCopy(taskId, () =>
+        writeArtifact(
+          cwd as string,
+          artifact.runId,
+          artifact.artifactId,
+          artifact.bytes,
+          artifact.part,
+        ),
       );
     } catch (caught) {
       if (caught instanceof ArtifactFolderError) throw new ForgeError("refused", caught.message);

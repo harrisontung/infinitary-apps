@@ -2,7 +2,7 @@
  * The gate of GitHub's side of intake, with no model (docs/outside-intake.md, "On GitHub"): for each
  * draft it decides whether the send task would send it or leave it for the maintainer, from
  * draft-check.mjs, the one-reply rule, "What is odd", the answers the drafter and the judges each
- * say fit an issue and the checker's verdicts, and what GitHub's side then does with the item. No agent
+ * say fit an issue, the checker's verdicts and what the closers found, and what GitHub's side then does with the item. No agent
  * certifies its own reply. It writes nothing to GitHub: it stores the decisions, and the posting job
  * posts only a text whose hash this gate recorded.
  */
@@ -142,12 +142,18 @@ function priorityProblems({ answer, draft, verdict }) {
   return { fixed: missing, differs: high.map(([who, said]) => `${who} found the bug high priority (${said})`) };
 }
 
+/** What two closers found of a new bug, for whoever answers it instead (`settleFind` in closing.mjs). */
+const foundSettled = ({ found, older, commits, out }) =>
+  found === "repeated"
+    ? `two closers found that #${older}, an older open issue, covers it`
+    : `two closers found it fixed by ${commits.map((commit) => commit.slice(0, 12)).join(", ")}, ${out?.release ? `out in ${out.release.name}` : `which waits for ${out?.waits ?? "a release"}`}`;
+
 /**
  * One draft's decision: `would-send`, or `hold` with every reason found. `countsHigh` marks a bug
  * with steps held only because its readers differ on whether it is high priority, which counts as
  * high ("Which bugs the crew takes"); the judges, asked only once all else passes, need not have read it.
  */
-export function decide({ draft, digest, judged, verdict, meta, releases, strategyFile, pagePath }) {
+export function decide({ draft, digest, judged, verdict, find, meta, releases, strategyFile, pagePath }) {
   const reasons = [];
   const differs = [];
   const shapes = tokenShapes(JSON.stringify(draft));
@@ -229,6 +235,8 @@ export function decide({ draft, digest, judged, verdict, meta, releases, strateg
       } else if (!Number.isInteger(v.index) || v.index < 0 || v.index >= claims.length) reasons.push("the checker named a claim the draft does not list");
     }
   }
+  // Whatever GITHUB_CLOSES says: every first reply asks for work that is done or belongs on another issue.
+  if (find?.found) reasons.push(foundSettled(find));
   if (digest?.reading === "security") reasons.push("a public report of a security problem");
   // A pull-request-welcome reply here is held by its readers' difference, which counts as high.
   else if (digest?.reading === "bug" && check.disposition !== PR_WELCOME && [draft.high, verdict?.high].includes("security")) reasons.push("a bug read as a security, privacy or compliance problem");
@@ -267,7 +275,7 @@ function withAuthor(draft, meta) {
 }
 
 /** Every item's decision for one batch. */
-export function gateBatch({ batch, digest, drafts, answers, verdicts, metas, releases, strategyFile, pagePath }) {
+export function gateBatch({ batch, digest, drafts, answers, verdicts, finds, metas, releases, strategyFile, pagePath }) {
   const decisions = [];
   const byNumber = (list) => new Map((list ?? []).map((entry) => [entry.number, entry]));
   const digests = byNumber(digest?.items);
@@ -275,6 +283,8 @@ export function gateBatch({ batch, digest, drafts, answers, verdicts, metas, rel
   const leftOut = new Map((digest?.unread ?? []).filter((entry) => entry.number !== null).map((entry) => [entry.number, entry.reason]));
   const judgedBy = Map.groupBy(answers?.items ?? [], (reading) => reading.number);
   const verdictsBy = byNumber(verdicts?.verdicts);
+  // A closer that did not finish leaves no find, which holds nothing.
+  const findsBy = byNumber(finds?.finds);
   const draftsBy = byNumber(drafts?.drafts);
   const skipped = byNumber(drafts?.skipped);
   const record = (number, decision) => {
@@ -296,7 +306,7 @@ export function gateBatch({ batch, digest, drafts, answers, verdicts, metas, rel
       const reason = batchRead ? `${leftOut.get(number) ?? "not in the digest"}; it is read at most twice in a Pacific day for each outside act` : "the batch's read left no digest";
       record(number, { number, actAt, decision: "unread", reasons: [reason] });
     } else if (draft) {
-      const result = decide({ draft, digest, judged: judgedBy.get(number), verdict: verdictsBy.get(number), meta: metas[number], releases, strategyFile, pagePath });
+      const result = decide({ draft, digest, judged: judgedBy.get(number), verdict: verdictsBy.get(number), find: findsBy.get(number), meta: metas[number], releases, strategyFile, pagePath });
       const passed = result.decision === "would-send" ? { passed: hashOf(draft.body) } : {};
       record(number, { number, actAt, kind: draft.kind, reading: digest.reading, noMark: Boolean(draft.noMark), offer: draft.offer ?? null, ...result, ...passed, ...(result.decision === "refused" ? {} : { body: draft.body, said: saidOf(draft, judgedBy.get(number), verdictsBy.get(number)) }) });
     } else {
@@ -344,7 +354,7 @@ export async function readMetas(gh, numbers, { pulls = false } = {}) {
       for (const comment of comments) {
         const bot = comment.user?.type === "Bot" || /\[bot\]$/.test(comment.user?.login ?? "");
         const crewReply = isBotCrewReply(comment, crewmateLine) ? { crewReply: true } : {};
-        facts.push({ bot, canWrite: bot || relayedFor(comment, onDiscord) ? false : await canWrite(comment.user?.login ?? ""), createdAt: comment.created_at, ...crewReply });
+        facts.push({ bot, canWrite: bot || relayedFor(comment) ? false : await canWrite(comment.user?.login ?? ""), createdAt: comment.created_at, ...crewReply });
       }
       metas[number] = { kind: issue.pull_request ? "pull" : "issue", state: issue.state, author: onDiscord ?? issue.user?.login ?? "", ...(onDiscord ? { fromDiscord: true } : {}), labels: (issue.labels ?? []).map((label) => (typeof label === "string" ? label : label.name)), createdAt: issue.created_at, comments: facts };
       if (pulls && !issue.pull_request) metas[number].openPulls = await openPullsNaming(gh, { number, repositoryUrl: issue.repository_url });
@@ -371,13 +381,14 @@ async function main() {
       drafts: { type: "string" },
       answers: { type: "string" },
       verdicts: { type: "string" },
+      finds: { type: "string" },
       releases: { type: "string" },
       strategy: { type: "string" },
       out: { type: "string" },
     },
   });
   if (!values.batch || !values.digest || !values.drafts || !values.answers || !values.verdicts || !values.releases || !values.strategy || !values.out) {
-    console.error("Usage: gate.mjs --batch 1,2 --digest F --drafts F --answers F --verdicts F --releases F --strategy STRATEGY.md --out F");
+    console.error("Usage: gate.mjs --batch 1,2 --digest F --drafts F --answers F --verdicts F [--finds F] --releases F --strategy STRATEGY.md --out F");
     process.exit(2);
   }
   const batch = values.batch.split(",").map(Number);
@@ -389,6 +400,7 @@ async function main() {
     drafts,
     answers,
     verdicts,
+    finds: values.finds ? readJson(values.finds) : null,
     metas: await readMetas(gh, batch, { pulls: true }),
     releases: readJson(values.releases) ?? [],
     strategyFile: values.strategy,

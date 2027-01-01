@@ -13,6 +13,8 @@ import type {
   AutomationWatchPreviewOptions,
 } from "./automation";
 import type { BatchAnswer } from "./batches";
+import type { BatchNameFiles } from "./batchNames";
+import type { BuildMenu } from "./buildMenu";
 import type { CallAsk, SharedCall } from "./callShare";
 import type { CaptureKinds, CaptureStarted } from "./capture";
 import type { CardDraft, CardDraftChange, CardDraftChanged } from "./cardDrafts";
@@ -101,6 +103,7 @@ import type { ListingsApi } from "./listings";
 import type {
   CallLive,
   CallMoved,
+  CallNow,
   CallStarted,
   LiveVoicePick,
   LiveVoiceSet,
@@ -517,6 +520,8 @@ export type FirstmateApi = SignInsApi & {
     move: (repoIds: string[], target: RepoMoveTarget) => Promise<RepoMoveResult>;
     list: () => Promise<RepoView[]>;
     configure: (repoId: string, changes: RepoPolicyPatch) => Promise<RepoView>;
+    /** Which files name the batch branch name in use, before another is saved. */
+    batchNameFiles: (repoId: string, name: string) => Promise<BatchNameFiles>;
     /** Apply a waiting change to the repository's own settings file, at the commit shown. */
     applyFileSettings: (repoId: string, commit: string) => Promise<RepoView>;
     /** Answer a held batch of the captain's own approved changes: try again, or send changes back. */
@@ -916,6 +921,8 @@ export type FirstmateApi = SignInsApi & {
     drafts?: () => Promise<CardDraft[]>;
     /** What a review button's model menu lists (docs/delivery-rigor.md, "Choosing the model that reviews"); absent on an older preload. */
     reviewModels?: (cardId: string, actionId: string) => Promise<ReviewModels>;
+    /** What the settings menu on a plan's approval lists, for the computer picked there now or null (docs/task-graph.md, "Settings picked at approval"); absent on an older preload. */
+    buildMenu?: (cardId: string, actionId: string, computer: string | null) => Promise<BuildMenu>;
     /** What this window changed in one card's draft since it last heard it at `change.since`. */
     draft?: (cardId: string, change: CardDraftChange) => Promise<CardDraftChanged>;
     /** The card a click on its notification asked this window to open, once; null for none. */
@@ -1277,7 +1284,7 @@ export type FirstmateApi = SignInsApi & {
     removeDecisionKey: (id: DecisionModelId) => Promise<DecisionsView>;
     /** One decision model use switched; `approve` only after the person agreed in the consent dialog. */
     setDecisionUse: (request: DecisionUseRequest) => Promise<DecisionsView>;
-    /** Live voice models (docs/live-voice.md): the pick and the list; the Gemini key is write-only. */
+    /** Live voice models (docs/live-voice.md): the pick and the list; its keys are write-only. */
     liveVoice: () => Promise<LiveVoiceView>;
     setLiveVoice: (sent: LiveVoiceSet) => Promise<LiveVoiceView>;
     setLiveVoiceStyle: (sent: LiveVoiceStyleSet) => Promise<LiveVoiceView>;
@@ -1285,6 +1292,8 @@ export type FirstmateApi = SignInsApi & {
     hearLiveVoice: (pick: LiveVoicePick) => Promise<LiveVoiceSample>;
     setLiveVoiceKey: (key: string) => Promise<LiveVoiceView>;
     removeLiveVoiceKey: () => Promise<LiveVoiceView>;
+    setLiveVoiceOpenAiKey: (key: string) => Promise<LiveVoiceView>;
+    removeLiveVoiceOpenAiKey: () => Promise<LiveVoiceView>;
   };
   update: {
     status: () => Promise<UpdateStatus>;
@@ -1433,8 +1442,12 @@ export type FirstmateApi = SignInsApi & {
     callCard: (callId: string, cardId: string | null) => Promise<{ ok: true }>;
     /** What this window's run of a voice move came to (`inf:call:moved`). */
     callMoved: (callId: string, moveId: string, moved: CallMoved) => Promise<{ ok: true }>;
+    /** Ends the call on now by its id, whichever device it is on. */
     callEnd: (callId: string) => Promise<{ ok: true }>;
     onCall: (listener: (live: CallLive) => void) => () => void;
+    /** The call on now and its device (docs/live-voice/a-call-on-another-device.md). */
+    callNow: () => Promise<CallNow>;
+    onCallNow: (listener: (now: CallNow) => void) => () => void;
     /**
      * One call in every page of this program (docs/live-voice/one-call-in-every-page.md): the call
      * another page holds, its changes, and what this page asks of it; the holder tells how its

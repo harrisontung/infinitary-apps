@@ -76,6 +76,7 @@
     // Settings' automation form, which a core test runs against the real Scheduler.
     "src/renderer/src/settings/automationWords.ts",
     "src/renderer/src/devices/viewWords.ts",
+    "src/renderer/src/design/core/desktop.ts",
     // The card words the card e2e specs read: the revised line, the answers
     // line and the picture viewer's.
     "src/renderer/src/cards/revisedLine.ts",

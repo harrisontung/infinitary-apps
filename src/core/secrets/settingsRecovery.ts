@@ -3,6 +3,7 @@ import { canReplaceSeal } from "@shared/secretSeal";
 import { SECRETS_KEYRING_WORDS, SECRETS_RECOVERY_WORDS } from "@shared/secrets";
 import { askingViewLists } from "../askedFromAView";
 import type { HostSecretsRecovery, RecoveryNoPicker } from "../host";
+import type { StandbyLockEntry } from "./authority";
 import type { LinuxSeal, SealRecovery } from "./custody";
 import { SIGNED_SECRET_UPKEEP } from "./fromAWindow";
 import type { ProtectedSecrets, RecoveryRestore } from "./protected";
@@ -260,8 +261,25 @@ export class SecretsRecovery {
   }
 
   /** The values sealed for the copies (`ProtectedSecrets.sealForStandbys`); no card asks. */
-  async sealForStandbys<T>(seal: (files: RecoveryFiles, home: string) => T) {
+  async sealForStandbys<T>(
+    seal: (files: RecoveryFiles, home: string, locks: StandbyLockEntry[]) => T,
+  ) {
     return (await this.openOwner())?.protected.sealForStandbys(seal) ?? "unavailable";
+  }
+
+  /** The copies' confirmed locks (`ProtectedSecrets.standbyLocks`); undefined while Secrets are not open. */
+  async standbyLocks(): Promise<StandbyLockEntry[] | "unset" | undefined> {
+    return (await this.openOwner())?.protected.standbyLocks();
+  }
+
+  /** The lock file's locks that count while the record holds none (`ConfirmedLocks.trust`). */
+  async trustStandbyLocks(file: readonly StandbyLockEntry[]) {
+    return (await this.openOwner())?.protected.trustStandbyLocks(file);
+  }
+
+  /** The copies' confirmed locks replaced (`ProtectedSecrets.saveStandbyLocks`); no card asks. */
+  async saveStandbyLocks(locks: readonly StandbyLockEntry[]): Promise<boolean> {
+    return (await this.openOwner())?.protected.saveStandbyLocks(locks) ?? false;
   }
 
   /** The owner's side of a move's Secrets (`ProtectedSecrets.confirmMove`, `sealForMove`). */

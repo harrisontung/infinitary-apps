@@ -7,6 +7,7 @@ import type {
   ConversationCard as RoundCard,
 } from "@shared/conversation";
 import { newerRound, sentAsMessage } from "@shared/conversation";
+import { FACT_GAP } from "@shared/factGap";
 import { formatDate, formatTime } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import type { LastTurn } from "@shared/lastTurn";
@@ -25,6 +26,7 @@ import { placeTurns, type TurnPart, turnKey, turnLine, turnWords } from "../call
 import { useCardFind } from "../cards/cardFind";
 import { useCardReadingPlace } from "../cards/cardReadingPlace";
 import { SentRows } from "../cards/SentRows";
+import { KeyedText } from "../cards/TaskKey";
 import { ResponseCard } from "../design/cards/ResponseCard";
 import { Badge, type BadgeTone } from "../design/core/Badge";
 import { GroupedPills } from "../design/core/GroupedPills";
@@ -272,14 +274,19 @@ function You({
           data-taken-back={takenBack ? "" : undefined}
         >
           {spoken && <SpokenMark hearing={hearing} />}
-          {parts
-            ? parts.map((part, index) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: a run is only its place in the words
-                <span key={index} data-dim={part.dim ? "" : undefined}>
-                  {part.text}
-                </span>
-              ))
-            : words.trim() || (rows ? null : m.shellLastTurnPictureOnly())}
+          {parts ? (
+            parts.map((part, index) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: a run is only its place in the words
+              <span key={index} data-dim={part.dim ? "" : undefined}>
+                {/* A dim run may still change, so its keys stay text until it settles. */}
+                {part.dim ? part.text : <KeyedText text={part.text} />}
+              </span>
+            ))
+          ) : words.trim() ? (
+            <KeyedText text={words.trim()} />
+          ) : rows ? null : (
+            m.shellLastTurnPictureOnly()
+          )}
           <SentRows sent={sent} files={files} />
         </div>
       </div>
@@ -287,7 +294,7 @@ function You({
         <details className="conversation-edited" data-conversation-edited="">
           <summary>{m.shellConversationEdited()}</summary>
           <div className="conversation-bubble" data-conversation-replaced="">
-            {replaces.trim() || m.shellLastTurnPictureOnly()}
+            {replaces.trim() ? <KeyedText text={replaces.trim()} /> : m.shellLastTurnPictureOnly()}
           </div>
         </details>
       )}
@@ -322,7 +329,15 @@ function Mate({
         data-conversation-words=""
         data-state={words === null ? "working" : problem ? "problem" : "reply"}
       >
-        {words ?? (stopping ? m.shellInterrupting() : m.shellLastTurnWorking())}
+        {words === null ? (
+          stopping ? (
+            m.shellInterrupting()
+          ) : (
+            m.shellLastTurnWorking()
+          )
+        ) : (
+          <KeyedText text={words} />
+        )}
       </div>
       {tryAgain && <TryAgain askId={tryAgain} />}
     </div>
@@ -609,7 +624,9 @@ function Cards({
               <li key={card.id} className="conversation-card-row">
                 <CardTile card={card} onOpen={onOpen} />
                 <span className="conversation-card-fact">
-                  {words} · {when(at)}
+                  <KeyedText text={words} look="quiet" />
+                  {FACT_GAP}
+                  {when(at)}
                 </span>
               </li>
             ))}
@@ -701,11 +718,13 @@ export function ConversationCard({
   const newestMessage = rounds.find(sentAsMessage)?.id;
   const list = useRef<HTMLOListElement | null>(null);
   const [gap, setGap] = useState(0);
+  // The list comes and goes with the view and its rounds; its gap is one token, so each drawing reads it once.
+  const listed = everything && (loaded === null || oldestFirst.length > 0);
   useLayoutEffect(() => {
-    if (!list.current) return;
+    if (!listed || !list.current) return;
     const read = Number.parseFloat(getComputedStyle(list.current).rowGap);
-    if (Number.isFinite(read) && read !== gap) setGap(read);
-  });
+    if (Number.isFinite(read)) setGap(read);
+  }, [listed]);
   const follows = useCallback(
     () =>
       atFoot.current &&
@@ -949,8 +968,8 @@ export function ConversationCard({
         {reading && view === "everything" && (
           <p className="conversation-notice">{m.shellConversationReadingEarlier()}</p>
         )}
-        {view === "everything" ? (
-          loaded && oldestFirst.length === 0 ? (
+        {everything ? (
+          !listed ? (
             <p className="conversation-empty">{m.shellConversationEmpty()}</p>
           ) : (
             <Everything

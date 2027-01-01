@@ -191,6 +191,9 @@ describe("the first mate's computer's update, as a paired view sees it", () => {
       waitingFor: ["Fix the flaky test"],
     });
     expect(mac.install).toHaveBeenCalledTimes(1);
+    // #3530: it says when it waits for words someone there has not sent.
+    mac.move({ work: { state: "saving", tasks: [], words: true } });
+    expect(await home.status()).toMatchObject({ step: "saving", waitingFor: [], words: true });
     mac.move({ work: undefined, phase: "idle" });
     mac.end({ ok: false, problem: "The download could not be verified." });
     await vi.waitFor(async () =>

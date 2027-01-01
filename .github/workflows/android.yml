@@ -35,6 +35,10 @@ on:
         description: Run the emulator journeys and the release bundle's launch; off runs only the build, JVM tests and pictures
         type: boolean
         default: true
+      older_android:
+        description: Join a computer on an emulator of each older Android version the app supports; with journeys off, only this and the build run
+        type: boolean
+        default: false
       base:
         description: Comparison ref for an affected request
         type: string
@@ -51,6 +55,10 @@ on:
         type: string
       journeys:
         description: Run every emulator journey part and the release bundle's launch beside the JVM tests and pictures
+        type: boolean
+        default: false
+      older_android:
+        description: Join a computer on an emulator of each older Android version the app supports, as before a Play upload
         type: boolean
         default: false
       fill:
@@ -231,7 +239,8 @@ jobs:
       # The hosted image carries the Android SDK and its licenses; the build adds the platform it compiles against.
       # :kit:build includes :kit:releaseBuildCheck, which reads saved facts through the kit as R8 renames it for release
       # (docs/android-build.md, "The release build check"), and :kit:animalsnifferMain, which refuses a call Android 10
-      # lacks ("The Android 10 call check").
+      # lacks; :app:lintVitalRelease refuses one in the app module ("The Android 10 call check"). --rerun reruns only
+      # the task named before it, so the JVM tests stay last.
       - id: build
         name: Build, JVM tests and pictures
         working-directory: android
@@ -239,7 +248,7 @@ jobs:
           RERUN_TESTS: ${{ inputs.fill && github.ref == 'refs/heads/main' && steps.robolectric.outputs.cache-hit != 'true' }}
         run: |
           if [ "$RERUN_TESTS" = true ]; then set -- --rerun; fi
-          ./gradlew --stacktrace :kit:build :app:assembleDebug :app:testDebugUnitTest "$@"
+          ./gradlew --stacktrace :kit:build :app:assembleDebug :app:lintVitalRelease :app:testDebugUnitTest "$@"
       # Play requires 16 KB pages of an app targeting Android 15 or later; this reads every native library in the APK.
       - name: Check every native library loads on 16 KB pages
         run: node scripts/android-alignment.ts android/app/build/outputs/apk/debug/app-debug.apk
@@ -588,6 +597,10 @@ jobs:
           avd-name: ${{ matrix.device == 'compact' && 'test' || format('infinitary-{0}', matrix.device) }}
           force-avd-creation: ${{ matrix.device == 'compact' }}
           disable-animations: true
+          # The action's own defaults. Its emulator has only a back camera, and the capture journey changes from one to another.
+          emulator-options: >-
+            -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+            ${{ contains(steps.remaining.outputs.classes, 'CardsCaptureJourney') && '-camera-front emulated' || '' }}
           # The action's own stop waits for the emulator with no limit, so the emulator is stopped first with one
           # (scripts/android-emulator-stop.ts), whatever the journeys ended with, and the step keeps their result.
           script: node scripts/android-journeys.ts "$CLASSES"; journeys=$?; node scripts/android-emulator-stop.ts; exit $journeys
@@ -618,5 +631,92 @@ jobs:
         with:
           name: ${{ format('android-adb-link-job-{0}', matrix.number) }}
           path: android/app/build/adb-link-records/
+          retention-days: 3
+          if-no-files-found: ignore
+
+  # The oldest Android versions the app supports, up to the one before its target, which every other emulator job runs
+  # (docs/android/older-versions.md). Two faults that closed the app there reached a
+  # build because nothing here ran those versions (INF-21216). A Play upload runs it, and a request that asks.
+  older-android:
+    if: ${{ inputs.older_android && inputs.parts != 'play-listing' }}
+    name: ${{ format('{0} · Join a computer on an older Android (emulator; API {1})', inputs.trigger || 'Manual request', matrix.api) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [29, 30, 31, 32, 33, 34, 35]
+    steps:
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &older-android-checkout
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *older-android-checkout
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+        with:
+          cache-read-only: true
+      - *retries
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: ./.github/actions/pnpm
+      - uses: ./.github/actions/electron-download
+      - uses: ./.github/actions/android-tailscale
+      - name: Install the test home's packages
+        run: |
+          home="$RUNNER_TEMP/android-install-home"
+          mkdir -p "$home"
+          HOME="$home" pnpm install --frozen-lockfile --store-dir "$(pnpm store path --silent)"
+          HOME="$home" node scripts/phone-files.ts
+      # Downloaded in each job: seven more system images would crowd main's own entries out of the Actions cache.
+      - name: Install this Android version's emulator packages
+        env:
+          API: ${{ matrix.api }}
+        run: node scripts/android-sdk-install.ts "$API"
+      - id: emulator
+        name: Join a computer and hold Home open
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        env:
+          OLDER_ANDROID: ${{ matrix.api }}
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          avd-name: test
+          force-avd-creation: true
+          disable-animations: true
+          # The action's heap-size input writes hw.heapSize, a name the emulator does not read, so the heap is set here.
+          pre-emulator-launch-script: sed -i '/^vm.heapSize *=/d' "$ANDROID_AVD_HOME/test.avd/config.ini" && echo 'vm.heapSize=256' >> "$ANDROID_AVD_HOME/test.avd/config.ini"
+          script: node scripts/android-journeys.ts com.getinfinitary.app.journeys.JoinActivityJourney; journeys=$?; node scripts/android-emulator-stop.ts; exit $journeys
+      - name: Keep the failed journey's reports
+        if: ${{ failure() && steps.emulator.outcome == 'failure' }}
+        timeout-minutes: 5
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ format('android-older-api-{0}', matrix.api) }}
+          path: |
+            android/app/build/journey-results/
+            android/app/build/adb-link-records/
           retention-days: 3
           if-no-files-found: ignore

@@ -147,7 +147,7 @@ object CardNodes {
      * Whether the shown card's column, the widest scroll view on the row, offers a scroll toward its foot (`forward`) or
      * its top: Compose offers each scroll action only while the column has room left that way. A swipe that starts with
      * the column already at that end stretches it instead, and the swipe back that follows is spent releasing the
-     * stretch, so the card does not move and a reveal reads it as stuck at that end too (INF-16235, CardsMergeJourney).
+     * stretch, so the card does not move and a reveal reads it as stuck at that end too (INF-16235, CardPagesJourney).
      */
     fun canScroll(instrumentation: Instrumentation, forward: Boolean): Boolean {
         val automation = automation(instrumentation)

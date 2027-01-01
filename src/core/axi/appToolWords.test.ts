@@ -91,10 +91,10 @@ describe("fixed text in the first mate's commands", () => {
   it("writes a whole call shown with its arguments as the command line that makes it", () => {
     expect(
       inSeatCommands(
-        'Start it with spawn_crewmate with args {"title": "<title>", "short_title": "<short_title>", "ask_id": "<id>"}. Then stop.',
+        'Start it with spawn_crewmate with args {"title": "<title>", "short_title": "<short_title>", "shape": {"kind": "<kind>"}, "ask_id": "<id>"}. Then stop.',
       ),
     ).toBe(
-      'Start it with infinitary-crew-axi spawn --title "<title>" --short-title "<short_title>" --ask-id "<id>". Then stop.',
+      `Start it with infinitary-crew-axi spawn --title "<title>" --short-title "<short_title>" --shape '{"kind":"<kind>"}' --ask-id "<id>". Then stop.`,
     );
   });
 

@@ -666,6 +666,32 @@ describe("loading a placed task", () => {
     expect(placed.replays).toEqual([]);
   });
 
+  // A computer whose version numbers no stays has the count taken up as its
+  // roster loads the task (`PlacedSessions.takeCount`), before the log thread
+  // has read the task's answers.
+  it("sets an earlier conversation's answers aside reading none of them on the main thread, and still answers one asked again from where they went", async () => {
+    const at = home();
+    const dir = crewmatePlacedDir(at.paths, "t-aside");
+    const ledger = new PlacedLedger(dir);
+    await ledger.keep(answered);
+    await ledger.keepPlace(4, 4);
+    wholeReads.length = 0;
+
+    const placed = loadPlaced(new Map(), "t-aside", "work-computer", at, () => {}, 1);
+    placed.ledger.setAside(`${dir}-before-1`);
+    placed.replays = [];
+    await placed.ledgerRead;
+    expect(callsReadWhole()).toEqual([]);
+
+    const later = listing("listing-later");
+    await placed.ledger.indexed();
+    await placed.ledger.keep(later);
+    expect(await placed.ledger.answered(answered.callId)).toEqual(answered);
+    expect(await placed.ledger.lines()).toEqual([answered, later]);
+    expect(callsReadWhole()).toEqual([]);
+    expect(await new PlacedLedger(`${dir}-before-1`).lines()).toEqual([answered]);
+  });
+
   // Rule (docs/helper.md, "Work requests"): an answer kept is answered from
   // its file, never done again. A stay can end while the log thread has yet to
   // read that file, which is no longer at the place it was told by then.

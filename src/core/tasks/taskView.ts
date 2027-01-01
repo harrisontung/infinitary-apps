@@ -1,6 +1,7 @@
 import { isReadyDecision, mergeHeldOn } from "@shared/cardStanding";
 import type { Card } from "@shared/cards";
 import type { Slot } from "@shared/modelSlots";
+import { savedPlanTasks } from "@shared/putOff";
 import { captainActionResult } from "@shared/requiredActions";
 import { assignedToFirstmate } from "@shared/routingPolicy";
 import { waitsOnCaptain } from "@shared/stepWaits";
@@ -81,6 +82,8 @@ export type Graph = {
   awayCardIds: Set<string>;
   /** Each task's card away for its critique or advice, by task id; a Review finding card's under its builder too. */
   awayCards: Map<string, string>;
+  /** The tasks whose plan the captain saved, by the put-off that keeps each one's card (`savesToBacklog`). */
+  savedPlans: ReadonlySet<string>;
   durableDecisions: Set<string>;
   /** What carries each dropped or superseded row's work on (`TaskService.graph.replacementsOf`). */
   replacedBy: ReadonlyMap<string, string>;
@@ -229,6 +232,7 @@ export function graphOf(
     openCardIds,
     awayCardIds,
     awayCards,
+    savedPlans: savedPlanTasks(options.cards.listPutOff?.() ?? []),
     replacedBy,
   };
 }
@@ -382,6 +386,7 @@ export function viewOf(
       handed: assignedToFirstmate(record) && options.tasks.starts.handedToFirstmate(record.id),
       ...(filing ? { filing } : {}),
       ...(crewStop ? { stop: crewStop } : {}),
+      savedPlan: graph.savedPlans.has(record.id),
     }),
     closedReason: record.closedReason,
     ...(replaced(record) ? { replacedBy: graph.replacedBy.get(record.id) } : {}),
@@ -443,6 +448,7 @@ export function viewOf(
       ? {
           backlogSince: record.backlogSince,
           ...backlogStopOf(crewStop),
+          ...(graph.savedPlans.has(record.id) ? { savedPlan: true as const } : {}),
         }
       : {}),
     ...(record.pinnedAt != null ? { pinnedAt: record.pinnedAt } : {}),

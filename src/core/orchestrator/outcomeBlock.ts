@@ -29,6 +29,12 @@ export function quotedWords(text: string): Markup {
   return `<q>${words}</q>`;
 }
 
+/** A model's words with their full stop, since the app's own sentence follows them. */
+export const asSentence = (words: string): string => {
+  const text = words.trim();
+  return text && !/[.!?。！？…]$/.test(text) ? `${text}.` : text;
+};
+
 /** The most words a reason shows before the rest of it folds. */
 export const REASON_WORDS_MAX = 30;
 

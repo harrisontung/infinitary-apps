@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { UseOnLeftOut, usedOn } from "@shared/accountUseOn";
 import { ANTIGRAVITY_PROVIDER_ID } from "@shared/antigravity";
 import * as m from "@shared/i18n/messages.generated";
+import { englishOf } from "@shared/i18n/said";
 import type { WorkInvokeChannel } from "@shared/ipc";
 import { CLAUDE_PROVIDER_ID, CODEX_PROVIDER_ID, GROK_PROVIDER_ID } from "@shared/providers";
 import type { PlacedSpec } from "@shared/work";
@@ -14,11 +15,12 @@ import { ANTIGRAVITY_CONTROL_PROFILE } from "../antigravity/session";
 import { computerSizeStandIn } from "../browser/browserLimit";
 import { resolvePlacedClaudePolicyFixture } from "../claude/claudeAccess";
 import { claudeReportingDeps } from "../claude/claudeCostPolicy";
-import { claudePersonSetupDeps } from "../claude/claudeNetwork";
+import { claudePersonSetupDeps } from "../claude/claudePersonEnv";
 import { defaultClaudeConfigDir } from "../claude/claudeQuota";
 import { createClaudeSessionFactory } from "../claude/session";
 import { computerEnvironments } from "../environments/computerEnvironments";
 import { protectedPlaces } from "../files/fileReach";
+import { mountsSaid } from "../folderMounts";
 import { ForgeSignInStore } from "../forge";
 import { accountCommitNames } from "../forge/commitAs";
 import { captureLoginPath, hostEnv } from "../hostEnv";
@@ -325,10 +327,10 @@ export async function startConversations(options: {
   /** The last run of the work here ended without its stop (src/core/runNote.ts). */
   lastRunEndedUnexpectedly?: true;
   /**
-   * Whether a crewmate's builds and tests here stay below the UI: on the
-   * home's own Mac, whose window draws the character (`separateMac`).
+   * Whether a crewmate's builds and tests here stay below the UI (tests);
+   * absent follows the run's one answer (`src/core/workPriority.ts`).
    */
-  belowUi: boolean;
+  belowUi?: boolean;
   /** Whether it runs from a packaged app: an unpackaged one may name its own Exa Free (`exaFreeUrl`). */
   packaged?: boolean;
   log?: (line: string) => void;
@@ -403,9 +405,7 @@ export async function startConversations(options: {
     onExit: (exit) => host?.jobExit(exit),
     now: ticker.now,
     ...(options.shellGroups ? { shellGroups: options.shellGroups } : {}),
-    // Below the UI on the home's own Mac, where its window draws the
-    // character; on a separate Mac, at the run's own priority.
-    belowUi: options.belowUi,
+    ...(options.belowUi === undefined ? {} : { belowUi: options.belowUi }),
   });
   // Each task's own browser, here beside its shell (docs/task-browser.md,
   // "On another computer"); with no channel, no crewmate here has one.
@@ -466,7 +466,12 @@ export async function startConversations(options: {
   host = new SessionHost({
     tasks,
     copies,
-    ...(options.load ? { stayBegan: options.load.beganStay.bind(options.load) } : {}),
+    ...(options.load
+      ? {
+          stayBegan: options.load.beganStay.bind(options.load),
+          accountMoved: options.load.accountMoved.bind(options.load),
+        }
+      : {}),
     commitName: async (cwd, taskId) =>
       sessionCommitName(
         cwd,
@@ -641,6 +646,9 @@ export async function startConversations(options: {
     working: (task) => held.working(task) || jobs.hasRunningJobs(task),
     ...copies.restingFiles(),
     now: ticker.now,
+    staysMounted: (task, mounts) =>
+      // i18n-exempt: this computer's own log
+      log(`${task}'s marked caches stay: ${englishOf(mountsSaid(mounts))}`),
   });
   void restingTaskFiles.settle();
   // What a closed task's container left here, once the start's own work is done.

@@ -79,15 +79,15 @@ export class CardResolutions {
    * captain F2 A): the card was the deliverable, and answering it closes
    * the row `done/answered`, unless its crewmate declared the card
    * `continues` (INF-1226), the card asks a permission (`asksPermission`) or
-   * another card on the task still asks (`cardHoldingAnswer`). Explicit Done
-   * also receipts a marked saved
-   * answer. The corner never ends work: aside and saved-answer reads send
-   * no author notification. Only an ordinary read or duplicate closure
-   * reaches the live author, through the separate `tellCardClosed` path;
-   * only the ordinary read acknowledges its note.
+   * something on the task still asks (`CardService.holdingAnswer`). Explicit
+   * Done also receipts a marked saved answer. The corner never ends work:
+   * aside and saved-answer reads send no author notification. Only an
+   * ordinary read or duplicate closure reaches the live author, through the
+   * separate `tellCardClosed` path; only the ordinary read acknowledges its
+   * note.
    * Returns whether it closed, because the click's ordinary round-trip to a
    * still-running crewmate has nowhere to go once the task is closed, or the
-   * card it stays open for, which that crewmate is told.
+   * card or message it stays open for, which that crewmate is told.
    * `observation` is the card evidence's record of the same resolution,
    * which the task's event names as that occurrence (its alias on
    * the unified timeline, docs/task-record.md).

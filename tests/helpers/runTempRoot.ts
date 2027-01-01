@@ -1,14 +1,7 @@
-import {
-  chmodSync,
-  type Dirent,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  renameSync,
-  rmdirSync,
-} from "node:fs";
+import { chmodSync, type Dirent, readdirSync, renameSync, rmdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { makeRunScratch, RUNS_DIR_NAME } from "../../scripts/command-scratch.ts";
 import type { ProgramOutcome } from "../../src/shared/leftoverPrograms";
 import { removeFolder } from "./removeFolder.ts";
 import { RUN_ROOT_ENV, readScratchFolders, SCRATCH_FOLDERS_FILE } from "./runScratchFolders.ts";
@@ -28,9 +21,6 @@ import { RUN_ROOT_ENV, readScratchFolders, SCRATCH_FOLDERS_FILE } from "./runScr
  * every program still running when its stop reached it, even one the end
  * request ended.
  */
-
-/** The one shared-temp entry every run root lives under. */
-const RUNS_DIR_NAME = "infinitary-runs";
 
 /** Where Playwright keeps the JavaScript it compiles from this checkout's TypeScript. */
 const PLAYWRIGHT_TRANSFORM_CACHE = join(
@@ -198,25 +188,6 @@ async function sweepAbandonedRoots(runsDir: string): Promise<RunLeaks> {
 }
 
 /**
- * Makes this run's root. A run that closes takes the shared folder with it
- * once that is empty (`closeRunTempRoot`), at any moment, so a folder gone
- * between the two calls is made again; a Mac answers EINVAL when it goes
- * during the second. The tries are counted because a TMPDIR that is a dead
- * link answers ENOENT every time.
- */
-function makeRoot(runsDir: string, kind: string): string {
-  for (let tries = 1; ; tries++) {
-    try {
-      mkdirSync(runsDir, { recursive: true });
-      return mkdtempSync(join(runsDir, `${kind}-${process.pid}-`));
-    } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code ?? "";
-      if (!["ENOENT", "EINVAL"].includes(code) || tries === 100) throw error;
-    }
-  }
-}
-
-/**
  * Creates this run's root under the shared temp directory and points TMPDIR
  * at it, so child processes started from here on inherit it. `kind` is a
  * short label (`unit`, `e2e`) that shows up in the root's name.
@@ -225,7 +196,7 @@ export async function openRunTempRoot(kind: string): Promise<RunTempRoot> {
   const previousTmpdir = process.env.TMPDIR;
   const runsDir = join(tmpdir(), RUNS_DIR_NAME);
   const abandoned = await sweepAbandonedRoots(runsDir);
-  const root = makeRoot(runsDir, kind);
+  const root = makeRunScratch(kind, runsDir);
   // Each Playwright process picks its transform cache as it loads. Every one
   // this run starts gets the checkout's own, the folder our Playwright patch
   // defaults to, so none keeps a cache in this root, even under an install

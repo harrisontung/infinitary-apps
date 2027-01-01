@@ -7,6 +7,7 @@ import type { TaskBoard, TaskBoardRead } from "@shared/tasks";
 import { afterEach, describe, expect, it } from "vitest";
 import { home } from "../../../tests/helpers/connectionHome";
 import { pickFrom, seededRandom } from "../../../tests/helpers/seededRandom";
+import { onSentFrame } from "../../../tests/helpers/sentFrames";
 import { taskProtocolFixture } from "../../../tests/helpers/taskProtocol";
 import { dialHome } from "../devices/dial";
 import { HomeLink } from "../devices/homeLink";
@@ -76,18 +77,7 @@ function viewLink(grant: DeviceGrant, heldLimits?: { count: number; bytes: numbe
         heard.push({ text, bytes });
         bytes = 0;
       });
-      const send = socket.send.bind(socket) as (...args: unknown[]) => void;
-      // A long frame, as a hello naming every contract change is, goes as the fragments of one
-      // message, `fin` on its last.
-      let fragments: Buffer[] = [];
-      socket.send = ((data: string | Buffer, sending?: { fin?: boolean }, ...rest: unknown[]) => {
-        fragments.push(Buffer.from(data as Buffer));
-        if (sending?.fin !== false) {
-          sent.push(JSON.parse(Buffer.concat(fragments).toString("utf8")));
-          fragments = [];
-        }
-        return send(data, sending, ...rest);
-      }) as typeof socket.send;
+      onSentFrame(socket, (frame) => sent.push(frame));
       return socket;
     },
     onPush: () => {},

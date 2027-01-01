@@ -502,7 +502,12 @@ describe("pasteCodeLink", () => {
 
 // INF-1627: direct auth/status and version processes share the same identity.
 describe("Claude direct launch identity", () => {
-  afterEach(() => vi.unstubAllEnvs());
+  // Both runs read the person's login shell, which here is nobody's.
+  beforeEach(() => configureSettingsPath([]));
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    resetLoginPathForTests();
+  });
 
   it("supplies infinitary to direct runs and version reads", async () => {
     const executable = join(tree(), "claude");

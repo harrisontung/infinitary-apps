@@ -6,11 +6,10 @@ import { seedTask } from "../../src/core/tasks/seedTask";
 import { TaskService } from "../../src/core/tasks/taskService";
 import * as m from "../../src/shared/i18n/messages.generated";
 import { scratchDir } from "../helpers/scratchDirs";
-import { distantLink } from "../helpers/slowLink";
 import { cardBody } from "./frames";
-import { joinAsView } from "./joinView";
-import { type LaunchedApp, launchApp } from "./launch";
+import type { LaunchedApp } from "./launch";
 import { measured, PERF_TAG } from "./perf";
+import { pastePictures, promptInput } from "./prompt";
 import {
   cardLeave,
   cardReply,
@@ -22,6 +21,7 @@ import {
   showCard,
   shownCard,
 } from "./stack";
+import { HOME_NAME, inReach, type LinkSpeed, timesBack, twoComputers } from "./twoComputers";
 import { pressKey, pressWindowKey } from "./windowKeys";
 
 /**
@@ -38,13 +38,12 @@ import { pressKey, pressWindowKey } from "./windowKeys";
  * Promised result: a pressed card is gone, a reply is in its thread, with
  * nothing yet at the first mate's computer; once the link moves both windows
  * agree and each press was made once; a press refused or never made brings its
- * card back with the words. Data: first mate cards and a closed task's card.
+ * card back with the words, or leaves them in the message box when its card is
+ * gone. Data: first mate cards and a closed task's card.
  * Completion signal: the stage's shown card and the first mate's own card
  * list. Platform prerequisites: none beyond a desktop. Shared resources: none.
  */
 
-const HOME = { INFINITARY_DEVICE_NAME: "Mac mini" };
-const VIEW = { INFINITARY_DEVICE_NAME: "MacBook Pro" };
 const DECISION = "Choose the survey's first harbour";
 const NOTE = "The tide tables are in";
 const MERGE = "Merge the harbour charts";
@@ -116,22 +115,6 @@ const atHome = (home: LaunchedApp): Promise<Record<string, "open" | "aside">> =>
     ),
   );
 
-const inReach = (page: Page) =>
-  expect(page.locator("[data-remote-control]")).toHaveAttribute("data-freshness", "live", {
-    timeout: 30_000,
-  });
-
-/**
- * How often the window's link came back after a drop. A short drop leaves the
- * window reading "live" throughout, though a press made before the link is back
- * is refused.
- */
-const timesBack = (page: Page) =>
-  page.evaluate(async () => {
-    const mac = await window.infinitary.devices.thisMac();
-    return mac.role === "view" ? (mac.linkBack ?? 0) : 0;
-  });
-
 /** The three seeded cards stand on the stage in the order they came. */
 async function expectOrder(page: Page): Promise<void> {
   for (const [index, { title }] of CARDS.entries()) {
@@ -143,50 +126,15 @@ async function expectOrder(page: Page): Promise<void> {
 const button = (page: Page, title: string, name: string) =>
   shownCard(page, title).getByRole("button", { name, exact: true });
 
-async function twoComputers(
-  cards: readonly Seed[],
-  link: { roundTripMs: number; loss?: number } = { roundTripMs: 0 },
-) {
+async function twoWithCards(cards: readonly Seed[], link?: LinkSpeed) {
   const userDataDir = scratchDir("infinitary-card-presses-");
   seed(userDataDir, cards);
-  const start = () => launchApp({ userDataDir, withMockProvider: true, env: HOME });
-  const home = await start();
-  let between: Awaited<ReturnType<typeof distantLink>> | undefined;
-  try {
-    const view = await joinAsView(home, VIEW, async (at) => {
-      between = await distantLink(at, link);
-      return between.at;
-    });
-    const through = between as unknown as Awaited<ReturnType<typeof distantLink>>;
-    const two = {
-      home,
-      view,
-      page: view.page,
-      link: through,
-      /** The first mate's computer goes, so no address of its answers, while `during` runs. */
-      without: async (during: () => Promise<void>) => {
-        await two.home.close();
-        await during();
-        two.home = await start();
-      },
-      close: async () => {
-        through.release();
-        await view.close();
-        await through.close();
-        await two.home.close();
-      },
-    };
-    return two;
-  } catch (error) {
-    await between?.close();
-    await home.close();
-    throw error;
-  }
+  return twoComputers(userDataDir, link);
 }
 
 test("a card press is drawn before the link carries it, and is made once", async () => {
   test.setTimeout(180_000);
-  const { home, view, page, link, close } = await twoComputers(CARDS);
+  const { home, view, page, link, close } = await twoWithCards(CARDS);
   try {
     await test.step("one key puts every card aside, and pressed again before the answer brings each back in order", async () => {
       const every = () => pressWindowKey(view.app, "m", ["meta", "alt", "shift"]);
@@ -276,7 +224,7 @@ test("a card press is drawn before the link carries it, and is made once", async
 
 test("a press that was not made brings its card back with the words, and none is made twice", async () => {
   test.setTimeout(180_000);
-  const two = await twoComputers([
+  const two = await twoWithCards([
     ...CARDS,
     { id: "closed", title: CLOSED, button: ENDED, taskId: "winter-survey", body: TELLING_BODY },
   ]);
@@ -340,6 +288,28 @@ test("a press that was not made brings its card back with the words, and none is
       expect((await atHome(home)).merge).toBe("open");
     });
 
+    // Outside issue #2901: it was saved as an answer nobody sees, and what it carried was gone.
+    await test.step("a choice on a card already answered at the other computer is refused, and what it carried waits in the message box", async () => {
+      await showCard(page, MERGE);
+      link.hold("from the home");
+      await showCard(home.page, MERGE);
+      await button(home.page, MERGE, PRESSED).click();
+      await expect.poll(async () => (await atHome(home)).merge).toBeUndefined();
+      const reply = cardReply(page);
+      await reply.field.fill(WORDS);
+      await pastePictures(reply.field, [{ name: "basin.png" }]);
+      await expect(reply.pictures).toHaveCount(1);
+      await button(page, MERGE, PRESSED).click();
+      await expect(shownCard(page, MERGE)).toHaveCount(0);
+      link.release();
+      await expect(page.locator('[data-composer-notice="press"]')).toContainText(
+        new CardChoiceUnavailableError("closed").message,
+      );
+      await expect(promptInput(page)).toHaveValue(WORDS);
+      await expect(page.locator("[data-voice-input-attachment]")).toHaveCount(1);
+      await expect(shownCard(page, MERGE)).toHaveCount(0);
+    });
+
     await test.step("out of reach, a press is refused where it is made and nothing lands afterwards", async () => {
       await showCard(page, NOTE);
       await two.without(async () => {
@@ -349,7 +319,7 @@ test("a press that was not made brings its card back with the words, and none is
         );
         await cardLeave(page).click();
         await expect(shownCard(page, NOTE)).toBeVisible();
-        await expect(shownCard(page, NOTE)).toContainText(HOME.INFINITARY_DEVICE_NAME);
+        await expect(shownCard(page, NOTE)).toContainText(HOME_NAME);
       });
       await inReach(page);
       await expect(shownCard(page, NOTE)).toBeVisible();
@@ -398,7 +368,7 @@ test("a pressed card leaves within a tenth of a second on a distant link", {
   tag: PERF_TAG,
 }, async () => {
   test.setTimeout(180_000);
-  const { home, page, close } = await twoComputers(
+  const { home, page, close } = await twoWithCards(
     Array.from({ length: ROUNDS * PRESSES }, (_, index) => ({
       id: `leg-${index + 1}`,
       title: legTitle(index),

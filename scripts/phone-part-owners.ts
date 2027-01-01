@@ -13,6 +13,7 @@ const family = (name: string) => ALL.filter((part) => part.split("-")[0] === nam
 const SETTINGS = [
   "join-read", "join-activity", "join-away", "talk-drafts", "cards-swipe", "google", "settings-pages",
   "settings-community", "settings-items", "languages", "sample", "panels", "fold", "take-over", "move-reach", "push", "homes", "tailscale", "talk-compose", "rest", "big-home",
+  "cards-capture",
 ];
 const GROUPS: { parts: readonly string[]; files: readonly string[] }[] = [
   // The launch path: what every part builds, signs, starts and draws from launch through joining to Home's first card,
@@ -94,6 +95,9 @@ const GROUPS: { parts: readonly string[]; files: readonly string[] }[] = [
     "ios/Infinitary/InfinitaryApp/PhoneCardActions.swift",
     // A bring card's tick rows sit on every card's face beside its buttons (PhoneCardFoot.swift).
     "ios/Infinitary/InfinitaryApp/PhoneCardBring.swift",
+    // Share new version sits on every card's face beside its buttons too (PhoneCardFoot.swift).
+    "ios/Infinitary/InfinitaryApp/PhoneCardNewVersions.swift",
+    "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneNewVersion.swift",
     "ios/Infinitary/InfinitaryApp/PhoneFont.swift",
     // The computer's own update under every part's message box and in Settings (MessageComposer.swift).
     "ios/Infinitary/InfinitaryApp/PhoneHomeUpdateViews.swift",
@@ -235,8 +239,12 @@ const GROUPS: { parts: readonly string[]; files: readonly string[] }[] = [
     "tests/helpers/phoneSecondHome.ts",
     "tests/helpers/phoneSecondHomeProcess.ts",
   ] },
-  // INF-5608's plan, piece 2: the cards-carried part's card on the test home.
-  { parts: ["cards-carried"], files: ["tests/helpers/phoneCarried.ts"] },
+  // INF-5608's plan, piece 2: the cards-carried part's card on the test home, and what its refused choice puts in the
+  // message box, which no other part reads.
+  { parts: ["cards-carried"], files: [
+    "tests/helpers/phoneCarried.ts",
+    "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneRefusedPress.swift",
+  ] },
   // INF-1183: the Mac's own sshd beside the test home, which joining by address signs in to.
   { parts: ["address"], files: ["tests/helpers/phoneSsh.ts"] },
   // The made-up computer the first screen offers, which only the sample part opens.
@@ -260,7 +268,7 @@ const GROUPS: { parts: readonly string[]; files: readonly string[] }[] = [
   // An open question's hold on a card that loses room, at a large text size in the swipe part.
   { parts: ["cards-swipe"], files: ["ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneQuestionHold.swift"] },
   // INF-4541 and INF-7399: the new cards "N new" walks on the test home, in the pager ring and the new cards walk.
-  { parts: ["cards-merge", "cards-new"], files: ["tests/helpers/phoneNewCards.ts"] },
+  { parts: ["cards-stack", "cards-new"], files: ["tests/helpers/phoneNewCards.ts"] },
   // The typeface the test home holds to keep a body undrawn, in the swipe part's late cards and the new cards walk.
   { parts: ["cards-swipe", "cards-new"], files: ["tests/helpers/phoneLateFontCards.ts"] },
   // INF-6865 and INF-18817: the cards-revised-scroll part's long card and approval card on the test home.
@@ -316,8 +324,25 @@ const GROUPS: { parts: readonly string[]; files: readonly string[] }[] = [
   // card on Home.
   { parts: [...family("cards"), ...family("panels"), "body-field"], files: ["ios/Infinitary/InfinitaryApp/PhoneTypingWebView.swift"] },
   { parts: ["cards-reads"], files: ["tests/helpers/phoneCardReads.ts"] },
+  { parts: ["cards-directions"], files: [
+    "ios/Infinitary/CardRuntime/cardDirections.ts",
+    "ios/Infinitary/InfinitaryApp/PhoneCardDirectionView.swift",
+    "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneCardDirection.swift",
+    "ios/Infinitary/InfinitaryApp/PhonePanelCardPane.swift",
+    "tests/helpers/phoneCardDirections.ts",
+  ] },
   // The made-up home of real size and what the big-home part sends to it and reads of the phone.
   { parts: ["big-home"], files: ["tests/helpers/phoneBigHome.ts"] },
+  // A card's camera and microphone: the row, the chip, the page's own side and the test home's three cards. The call part
+  // takes the microphone, which a card gives up first.
+  { parts: ["cards-capture"], files: [
+    "ios/Infinitary/CardRuntime/cardCapture.ts",
+    "ios/Infinitary/InfinitaryApp/CardCaptureViews.swift",
+    "tests/helpers/phoneCapture.ts",
+    "tests/helpers/simulatorMicrophone.ts",
+    "tests/e2e/scenarios/capture-page.html",
+  ] },
+  { parts: ["cards-capture", "call"], files: ["ios/Infinitary/InfinitaryApp/CardCapture.swift"] },
   // INF-14427's share-phones part: the test home's card to share and the person who votes on its link.
   { parts: ["cards-share"], files: [
     "tests/helpers/phoneShareCard.ts", "tests/helpers/shareViewer.ts",
@@ -512,6 +537,8 @@ const GROUPS: { parts: readonly string[]; files: readonly string[] }[] = [
   { parts: [...family("cards"), ...family("panels")], files: ["scripts/generate-phone-cards.ts"] },
   // The page behind a card's or a panel's frame in its color scheme.
   { parts: [...family("cards"), ...family("panels")], files: ["ios/Infinitary/CardRuntime/pageScheme.ts"] },
+  // The person's own press, which both pages ask native code for once their own activation is gone.
+  { parts: [...family("cards"), ...family("panels")], files: ["ios/Infinitary/CardRuntime/personPress.ts"] },
   // A held press: both the cards and panels parts draw pictures in frames that carry the rule, and both scroll their
   // frames natively under the watch that tells the frame a press moved.
   { parts: [...family("cards"), ...family("panels")], files: [
@@ -555,9 +582,9 @@ const GROUPS: { parts: readonly string[]; files: readonly string[] }[] = [
   // call's voice moves the card under it.
   { parts: ["task-files", "talk-compose"], files: ["ios/Infinitary/InfinitaryApp/CardMediaView.swift"] },
   { parts: ["move-reach"], files: ["ios/Infinitary/InfinitaryApp/PhoneAddressSheet.swift"] },
-  { parts: ["join-read", "talk-drafts", "cards-media", "talk-compose"], files: ["ios/Infinitary/InfinitaryApp/PhoneCallViews.swift"] },
+  { parts: ["join-read", "talk-drafts", "cards-media", "cards-capture", "talk-compose"], files: ["ios/Infinitary/InfinitaryApp/PhoneCallViews.swift"] },
   { parts: ["keyboard-pinned", "keyboard-scrolling"], files: ["ios/Infinitary/InfinitaryApp/PhoneCardNotes.swift"] },
-  { parts: ["join-activity", "cards-merge", "scene-drift", "call", "talk-compose"], files: [
+  { parts: ["join-activity", "cards-stack", "scene-drift", "call", "talk-compose"], files: [
     "ios/Infinitary/InfinitaryApp/PhoneCharacter.swift",
     "ios/Infinitary/InfinitaryApp/PhoneCrewScene.swift",
   ] },

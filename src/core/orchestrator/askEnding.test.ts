@@ -21,12 +21,13 @@ function fixture(pendingReply?: (cardId: string) => number | undefined) {
   const open = new Map<string, Card>();
   const stored = new Map<string, Card>();
   const shown = new Map<string, number>();
+  const seen: { taskId: string; cardId: string; at: number }[] = [];
   const ending = new AskEnding({
     tasks,
     openCards: () => open.values(),
     storedCard: (id) => stored.get(id),
     shownAt: (card) => shown.get(card.id) ?? 0,
-    seenCards: () => [],
+    seenCards: (taskId) => seen.filter((entry) => entry.taskId === taskId),
     ...(pendingReply ? { pendingReply } : {}),
   });
   const later = () => {
@@ -66,6 +67,8 @@ function fixture(pendingReply?: (cardId: string) => number | undefined) {
     return full;
   };
   const closeCard = (id: string) => open.delete(id);
+  const see = (card: Card) =>
+    seen.push({ taskId: card.taskId as string, cardId: card.id, at: later() });
   const finish = (taskId: string) => {
     later();
     tasks.close(taskId, { status: "done", reason: "answered", actor: "host" });
@@ -75,7 +78,7 @@ function fixture(pendingReply?: (cardId: string) => number | undefined) {
     if (!thread) throw new Error(`No thread for ${askId}`);
     return ending.state(thread);
   };
-  return { db, tasks, ending, message, work, show, closeCard, finish, state, later };
+  return { db, tasks, ending, message, work, show, closeCard, see, finish, state, later };
 }
 
 const MERGE = {
@@ -173,6 +176,27 @@ describe("how a captain's message ends", () => {
     f.ending.captainResponded(early, "close");
     expect(f.tasks.capture.getAsk("m1")?.answerCardId).toBe(early.id);
     expect(f.tasks.capture.getAsk("m2")?.answerCardId).toBeNull();
+  });
+
+  // The approved fix for outside #3305: a card written before a question never
+  // counts as its answer, whenever it was read.
+  it("takes a card they saw as the answer to a message only when it was written since that message", () => {
+    const f = fixture();
+    f.work("meter", "Find why the meter drifts");
+    f.message("m1", "why does the meter drift?", "meter");
+    const note = f.show({
+      id: "card-meter-1",
+      taskId: "meter",
+      author: "crewmate",
+      title: "The meter drifts with heat",
+      answering: true,
+    });
+    f.message("m2", "and with the network off?", "meter", "tool:steer_crewmate");
+    f.see(note);
+    f.closeCard(note.id);
+    f.finish("meter");
+    expect(f.state("m1")).toEqual({ kind: "accepted", cardId: note.id });
+    expect(f.state("m2")).toEqual({ kind: "missing" });
   });
 
   it("is not answered by a decision closed without a choice, by a card awaiting its author's answer, or by a choice on a question", () => {

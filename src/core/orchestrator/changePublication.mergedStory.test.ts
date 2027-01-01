@@ -59,6 +59,7 @@ describe("the merge card of a story pull request merged outside the app", () => 
       whatChanged: ["Words written after the merge."],
     });
     expect(walk).toEqual({
+      branch: phone,
       did: [
         `#1413 was merged outside the app at ${original}, so its merge card shows story revision 1, the story it merged with; the story words you passed were not saved, since a merged pull request takes no new story.`,
       ],

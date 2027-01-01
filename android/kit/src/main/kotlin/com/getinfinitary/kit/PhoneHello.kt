@@ -4,7 +4,7 @@ package com.getinfinitary.kit
 internal object PhoneHello {
     /** The contract changes this phone understands, which the computer reads in its hello. */
     val CHANGES = listOf(
-        PhoneContract.frameParts, PhoneContract.cardAnswerSkipped, PhoneContract.cardDrafts, PhoneContract.endedCardDrafts,
+        PhoneContract.frameParts, PhoneContract.cardAnswerSkipped, PhoneContract.cardDrafts, PhoneContract.endedCardDrafts, PhoneContract.broughtOverPicks,
         PhoneContract.reviewModelMenu,
         PhoneContract.cardAnsweredByCrewmate, PhoneContract.catchUpShown, PhoneContract.removalNotice,
         PhoneContract.planStepsInBody, PhoneContract.sentPictures, PhoneContract.sentFiles, PhoneContract.cardLabelFacts, PhoneContract.pastCardFiles,
@@ -18,6 +18,8 @@ internal object PhoneHello {
         PhoneContract.callVoiceSections,
         // The call's voice comes between the parts of a long board or card list, never behind all of it.
         PhoneContract.callBetweenParts,
+        // Once this phone holds the card list, only the cards that changed cross.
+        PhoneContract.cardsDelta,
         // A call's exchanges come whole, each under one key, and each piece of speech names its reply.
         PhoneContract.callTurns,
         // A call that ended on the voice model's account limit says so, never only that it dropped.
@@ -30,7 +32,7 @@ internal object PhoneHello {
         PhoneContract.cardAnnotations,
         // A panel that reads the computer's settings is sent to a phone that says it reads them.
         PhoneContract.settingsCurrent,
-        PhoneGoogleWords.signInReturn, PhoneGoogleWords.accounts,
+        PhoneGoogleWords.signInReturn, PhoneGoogleWords.accounts, PhoneGoogleWords.chat,
         // The look's crew grouping, which a computer leaves out of the look for a phone that does not list it, and
         // No grouping in it, which a computer sends a phone that does not list it as by computer.
         PhoneContract.crewGrouping,
@@ -42,6 +44,8 @@ internal object PhoneHello {
         // Which stop a waiting automation rule has, so Settings names Use on for one it keeps out, and each
         // integration row's Use on, which the settings pages read.
         PhoneContract.integrationUseOn,
+        // An event rule's event as facts, which Settings words in the phone's language.
+        PhoneContract.automationEventFact,
         // A held page's dialog, which this phone draws and answers over the page.
         PhoneContract.browserDialogs,
     )

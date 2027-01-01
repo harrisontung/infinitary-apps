@@ -1,3 +1,5 @@
+import { inLanguage } from "./i18n/current.ts";
+import { SOURCE_LANGUAGE } from "./i18n/languages.ts";
 import * as m from "./i18n/messages.generated.ts";
 import { englishOf, type Said, said } from "./i18n/said.ts";
 import { type NamedLine, namedLine, namedLinesText, namesLeftOut } from "./namedList.ts";
@@ -23,7 +25,11 @@ export const DROP_WORDS = {
     return m.recordDropReviewStale();
   },
 };
-export const DROP_TASK_LABEL = englishOf(said("recordDropTask"));
+/**
+ * Worded by its message's own function, never `englishOf`: the design library
+ * exports it, so a lookup by name here would keep the whole catalog in every panel.
+ */
+export const DROP_TASK_LABEL = inLanguage(SOURCE_LANGUAGE, () => m.recordDropTask());
 export const DROP_CANCEL_LABEL = m.recordDropCancel();
 export const HIDE_RECORD_LABEL = "Hide";
 

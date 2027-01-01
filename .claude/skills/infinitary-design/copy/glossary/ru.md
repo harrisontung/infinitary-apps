@@ -23,7 +23,7 @@ The plural forms are "one", "few", "many" and "other": "one" for 1, 21, 31, "few
 | account | аккаунт | The everyday word, as Google and most services say it. |
 | action (an integration action) | действие | |
 | administrative template (Windows) | административный шаблон | Windows' own Russian word; the Group Policy editor's folder is «Административные шаблоны». |
-| administrator password | Пароль администратора | The account password for sudo, not a password to sign in over SSH. |
+| administrator password | Пароль администратора | The account password for that computer’s SSH sign-in and sudo. |
 | advice (on a review's findings) | совет | The Advise button: "Посоветовать". |
 | adviser (the model an Advise press asks) | советник | On its finding card's Advice block. |
 | agent plugins | плагины агента | Only the plugins turned on in the person's coding agent; a panel stays "панель". |
@@ -36,6 +36,7 @@ The plural forms are "one", "few", "many" and "other": "one" for 1, 21, 31, "few
 | Always allow (secrets approval button) | Разрешать всегда | Sets the secrets its run names to Always allowed. |
 | Always allowed (a secret's or an integration action's setting) | «Всегда разрешено» | Quoted mid-sentence; the status line writes it bare. |
 | Always use | Всегда использовать | Quoted «Всегда использовать» mid-sentence. |
+| any device (who the web address's switch lets in to the page) | любое устройство | Devices outside the person's own Tailscale network too; never Funnel. |
 | Appearance | Оформление | As macOS Russian names it. |
 | approval mode (`allowedApprovalModes`) | режим одобрения | One of the Crew actions modes an organization's policy allows. |
 | Approves secret uses (switch) | Одобряет использование секретов | The computer's Settings → Devices should show the same words. |
@@ -63,7 +64,7 @@ The plural forms are "one", "few", "many" and "other": "one" for 1, 21, 31, "few
 | browser (a web browser paired with the first mate) | браузер | The button that pairs one is «Управлять из веб-браузера», the feature's one name. |
 | built in place | собрано прямо в папке | Says where the work happened without "in place" jargon. |
 | cache mark (what Short adds to a prompt so Claude behind a gateway caches it) | отметка кеша | |
-| Calendar, Drive, Docs, Sheets (Google's products) | Календарь, Диск, Документы, Таблицы | Google's own Russian names; Gmail stays Gmail. |
+| Calendar, Drive, Docs, Sheets (Google's products) | Календарь, Диск, Документы, Таблицы | Google's own Russian names; Gmail and Google Chat stay as they are. |
 | call (a voice call with the first mate) | звонок | Masculine; kept apart from "вызов", one request an integration sends. |
 | call (one request an integration action sends) | вызов | Masculine; "{place} остановил вызов". |
 | camera (a computer's own, which a card may ask for) | камера | Feminine. |
@@ -80,6 +81,7 @@ The plural forms are "one", "few", "many" and "other": "one" for 1, 21, 31, "few
 | claim (recorded claim) | утверждение | "Записанное утверждение" |
 | clipboard | буфер обмена | Where Copy value puts a secret's value. |
 | clone | клонировать | "Клонирован", never "скопирован". |
+| cloud sandbox (a provider's, where a task's commands run) | облачная песочница | Feminine, plural "облачные песочницы". |
 | code host (where a project's repositories live, such as GitHub) | хостинг кода | Masculine; matches "хостинг проекта". |
 | code owners | владельцы кода | The project's own reviewers for a path, as GitHub names them. |
 | collection | коллекция | |
@@ -100,6 +102,7 @@ The plural forms are "one", "few", "many" and "other": "one" for 1, 21, 31, "few
 | crew sections (a runbook's) | разделы для экипажа | What a runbook tells its crewmates; a list item in a merge card's runbook line. |
 | Crew use (a secret's label for Always allowed or Asks you) | Использование экипажем | |
 | crewmate | член экипажа | Masculine, plural "члены экипажа"; "его член экипажа". |
+| critic (the model a Critique press asks) | критик | On its plan card's Critique block. |
 | critique (a plan's) | критика |  |
 | custom API | свой API | A connection to a model server the person adds; "Добавить свой API". |
 | decision / note (card kinds) | решение / заметка | |
@@ -212,6 +215,7 @@ The plural forms are "one", "few", "many" and "other": "one" for 1, 21, 31, "few
 | Models board | Доска моделей | The board of models under Интеллект in Settings. |
 | Most added (an order of Community's Find) | Чаще всего добавляют | How often people added an item, never how good it is. |
 | mount (a FUSE file system's, on Linux) | монтирование | "предел монтирований" for FUSE's limit. |
+| mounted (a disk or folder, inside another folder) | смонтирован | A disk or folder attached inside another folder. |
 | move (a task or a project to another computer) | перенос / перенести | |
 | Move to a computer (the button on a task's record) | Перенести на компьютер | Opens the picker beside Перенести на; its confirm button is Перенести. |
 | Move without it (a task's move, when the computer it runs on is out of reach) | Перенести без этого | The record's button beside Cancel move; "it" is what stays behind on the other computer. |
@@ -221,6 +225,7 @@ The plural forms are "one", "few", "many" and "other": "one" for 1, 21, 31, "few
 | Notifications (the phone's Settings row) | Уведомления | Under This phone. |
 | On demand / Hard / Normal / Simple (a task's level), Difficulty | По запросу / Сложная / Обычная / Простая, Сложность | How hard the task is, agreeing with "задача"; never a reasoning word; On demand is the level the person asks for. |
 | on pace / empty (allowance verdicts) | в норме / исчерпан | "исчерпан через 2 ч", "исчерпан сейчас". |
+| one-use code (what connects a browser) | одноразовый код | |
 | Only this time (secrets approval button) | Только в этот раз | Gives the secret to one run. |
 | Order (the menu that sorts Community's Find) | Порядок | Its choices read as orders or as what comes first, whichever the language's own shops use. |
 | out of reach | вне досягаемости | Replaces offline and unreachable. |
@@ -306,6 +311,7 @@ The plural forms are "one", "few", "many" and "other": "one" for 1, 21, 31, "few
 | sign-in / sign in | вход / войти | "войти снова". |
 | skills (an agent's) | навыки | |
 | spending budget (a pay-per-use account's own amount per day, week or month) | бюджет расходов | «Бюджет» alone on the button, the row and the task's facts; the menu item says «Бюджет расходов» and the command «Задать бюджет расходов»; the crew «распределяет работу» (paces) within it. Kept apart from «лимит» (a plan's allowance). |
+| spending limit (one the person set at the provider itself, such as OpenRouter) | лимит расходов | Never the word for a spending budget, which Infinitary keeps. |
 | squash (the host's merge method) | squash | Kept in Latin letters as GitHub's method name. |
 | Stable, Alpha (the update channels) | Stable, Alpha | The names stay in Latin letters, quoted in a sentence: канала «Stable». |
 | standing reply (your words kept on a task, which pass its holds) | постоянный ответ | |
@@ -362,6 +368,7 @@ The plural forms are "one", "few", "many" and "other": "one" for 1, 21, 31, "few
 | Waiting on you (board lane) | Ждёт вас | |
 | warm working copy | заранее подготовленная рабочая копия |  |
 | watch (on a crewmate's change while its checks run) | отслеживание, отслеживать | «Отслеживание заканчивается». |
+| web address (where a browser opens the first mate) | веб-адрес | Control from a web browser's panel; its words never say certificate, HTTPS or DNS. |
 | web search (Settings > Intelligence list) | веб-поиск | Exa Free keeps its own name. |
 | Website sign-ins | Входы на сайты | |
 | where the project lives | где размещён проект | "там, где размещён проект". |

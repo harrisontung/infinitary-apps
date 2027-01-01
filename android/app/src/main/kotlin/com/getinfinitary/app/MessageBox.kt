@@ -206,7 +206,7 @@ fun MessageBox(
     val hides = focused && WindowInsets.isImeVisible
     val onCall by session.call.shown.collectAsState()
     // Call stands where Send does while there is nothing to send.
-    val callInSendsPlace = offersCall(session) && !onCall.on && text.isBlank() && photos.isEmpty() && !loading
+    val callInSendsPlace = offersCall(session) && !onCall.onAnywhere && text.isBlank() && photos.isEmpty() && !loading
 
     val rounds by session.stripRounds.collectAsState()
     // The sent words stand as the newest round until the computer's own last turn moves past the mark taken at the tap.
@@ -463,11 +463,11 @@ fun MessageBox(
                         .testTag("send-button").semantics { contentDescription = PhoneMessages.`phoneCommonSend`() },
                 ) { Icon(PhoneIcons.send, contentDescription = null, tint = if (canSend) palette.onAccent else palette.muted, modifier = Modifier.size(18.dp)) }
                 // A phone on its side has no height to spare, so there the call's row stands beside the words.
-                if (onCall.on && onItsSide) PhoneCallRow(session.call, Modifier.width(260.dp))
+                if (onItsSide) CallRow(session, onCall, Modifier.width(260.dp))
             }
-            if (onCall.on && !onItsSide) PhoneCallRow(session.call)
+            if (!onItsSide) CallRow(session, onCall)
         }
-        onCall.problem?.let { PhoneCallNotice(it, session.mac.collectAsState().value.name, call, session.call::dismissProblem) }
+        onCall.problem?.let { PhoneCallNotice(it, session.mac.collectAsState().value.name, onCall.elsewhere?.device, call, session.call::dismissProblem) }
         val line = when {
             loading -> PhoneMessages.`phoneComposerAddingPhotos`()
             problem != null -> problem
@@ -481,6 +481,12 @@ fun MessageBox(
         if (!short) QuietNotice(session, canChange)
     }
     if (reportingReply) ReportSheet(session, PhoneOutputReport.Target.Reply) { reportingReply = false }
+}
+
+/** The row a call gives the message box: this phone's own, or the one of a call on another device. */
+@Composable
+private fun CallRow(session: PhoneSession, call: PhoneCall.Shown, modifier: Modifier = Modifier) {
+    if (call.on) PhoneCallRow(session.call, modifier) else call.elsewhere?.let { PhoneOtherCallRow(it, session, modifier) }
 }
 
 /**
@@ -865,6 +871,17 @@ class MessageDraft(val text: TextFieldState, val replacing: MutableState<String?
     fun put(words: String) {
         text.setTextAndPlaceCursorAtEnd(if (text.text.isEmpty()) words else "$words ${text.text}")
         puts.intValue++
+    }
+
+    /**
+     * What a refused press carried goes in front of what is typed here once its question is gone, unsent and without the
+     * keyboard's focus, which nobody asked for.
+     */
+    fun takeBack(words: String, pictures: List<PhonePhoto>, sets: Boolean) {
+        if (words.isEmpty() && pictures.isEmpty()) return
+        text.setTextAndPlaceCursorAtEnd(listOf(words, text.text.toString()).filter { it.isNotEmpty() }.joinToString("\n\n"))
+        val kept = PhonePictureBudget.kept(pictures + photos, sets) { it.data.size }
+        photos.clear(); photos.addAll(kept)
     }
 
     /** A quote goes after what is typed, a blank line between them, as the Mac's message box takes Use in my reply. */

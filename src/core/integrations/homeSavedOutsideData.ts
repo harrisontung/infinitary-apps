@@ -55,7 +55,7 @@ export function startHomeSavedOutsideData({
     >;
     cards: Pick<CrewSupervisor["cards"], "scheduleBroadcast">;
   };
-  placed: Pick<PlacedSessions, "deleteOutside" | "cleaningOutputs">;
+  placed: Pick<PlacedSessions, "deleteOutside" | "deleteOutsideKept" | "cleaningOutputs">;
   ticker: Pick<Ticker, "now" | "register">;
 } & Pick<HomePlaces, "panelOutside" | "scheduleStore" | "inbox" | "jobs">): SavedOutsideData {
   const log = (line: string) => console.warn(`[infinitary] ${line}`);
@@ -91,6 +91,10 @@ export function startHomeSavedOutsideData({
     },
     // A crewmate on a computer that runs work: replaced there, by that computer.
     placed: (record, due, files, filesOnly) => placed.deleteOutside(record, due, files, filesOnly),
+    keptThere: {
+      listed: () => settings.getKeptFilesThere(),
+      clean: (deviceId, taskId, due) => placed.deleteOutsideKept(deviceId, taskId, due),
+    },
     places: homeOutsidePlaces({
       paths,
       outsideReads,

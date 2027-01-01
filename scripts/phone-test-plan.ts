@@ -103,12 +103,16 @@ export const PHONE_PARTS = [
   { name: "task-updates-finish-short", test: "testTaskListFamilyFinishesToFit", photos: false },
   { name: "talk-drafts", test: "testDraftsAcrossHomes", photos: false },
   { name: "cards-merge", test: "testMergeCard", photos: false },
+  // The asked line, readiness, what was seen, the pager's ring, ended and closed cards and a dropped connection: which cards the stack holds.
+  { name: "cards-stack", test: "testCardStack", photos: false },
   // INF-7850 part 2: a card's files as rows with Open, read from the computer with progress and Cancel into the system viewer.
   { name: "cards-files", test: "testCardFiles", photos: false, devices: ["ipad"], why: "the iPad shows the system viewer and its share sheet in a layout of its own, the share sheet as a popover" },
   // INF-9315 part files-place-phone: a task record's Files tab, what its cards hold gathered newest card first.
   { name: "task-files", test: "testTaskFiles", photos: false, devices: ["ipad"], why: "the iPad presents the system viewer and the full-screen picture viewer in layouts of their own" },
   { name: "cards-form", test: "testCardForm", photos: false },
   { name: "cards-media", test: "testCardMediaAndBody", photos: false },
+  // INF-17658: a card's code uses the camera and microphone behind the card's own row, over WebKit's stand-in devices.
+  { name: "cards-capture", test: "testCardCapture", photos: false },
   // INF-1183: joining a home by its address, against the Mac's own sshd beside the test home.
   { name: "address", test: "testJoinByAddress", photos: false, devices: ["ipad"], why: "the iPad's number keyboard opens as a pop-up panel that takes the next field's tap" },
   // INF-2095: the pager pick journey launches fresh, so it needs a simulator no other journey joined first.
@@ -152,10 +156,14 @@ export const PHONE_PARTS = [
   { name: "cards-run", test: "testRunCard", photos: false },
   // INF-5531 piece 2: a crewmate's card reads live app data through the panels' reads while it is open, and stops once ended.
   { name: "cards-reads", test: "testCardLiveReads", photos: false },
+  // A standing direction's id in a card opens its words beside the link, and Open in Knowledge opens it on Home.
+  { name: "cards-directions", test: "testCardDirections", photos: false, keys: true, devices: ["ipad"], why: "the iPad lays the words out beside a link in its wide card, and a keyboard's Tab, Return and Escape reach, open and close them" },
   // INF-14427's share-phones part: a card shared from its menu, a vote and a note from its link, and End link.
   { name: "cards-share", test: "testCardShare", photos: false, devices: ["ipad"], why: "the iPad shows the system share sheet as a popover from Create link, which iOS refuses to show without a place to point at" },
   // Outside request #501: a tap on Copy puts a card's whole block of text to take out on the device's clipboard.
   { name: "cards-copy", test: "testCardBlockCopy", photos: false },
+  // The note of a finished change offers a new version of the shared runbook it changed, on the home that lists it as shared.
+  { name: "cards-new-version", test: "testCardOffersNewVersion", photos: false },
   // INF-2568: the message box and a card's reply with the keyboard up; each launches fresh and the merge fixture runs once a home.
   { name: "keyboard-pinned", test: "testKeyboardOverPinnedCard", photos: false, devices: ["ipad"], why: "the iPad's keyboard and its taller suggestion row, upright and turned, over the message box and a reply" },
   { name: "keyboard-scrolling", test: "testKeyboardOverScrollingCard", photos: false, devices: ["ipad"], why: "a card that scrolls on the iPhone fits whole above the iPad's keyboard (INF-2737 held back a phone release)" },
@@ -236,10 +244,11 @@ export const PHONE_PARTS = [
 export type PhonePart = (typeof PHONE_PARTS)[number]["name"];
 
 /** What an affected request runs once on the iPhone for a file nearly every part owns (SHARED_FILE_OWNERS): one part for
- * each main surface - joining and reading, sending, a card's form, swipe and merge, Panels, a task's record and Settings -
- * 28 recorded minutes in all. The full run checks the rest. */
+ * each main surface - joining and reading, sending, a card's form, swipe and merge, the card stack, Panels, a task's
+ * record and Settings - 35 recorded minutes in all. The full run checks the rest. */
 export const PHONE_CORE_PARTS = [
-  "join-read", "talk-compose", "cards-form", "cards-swipe", "cards-merge", "panels", "task-files", "settings-pages",
+  "join-read", "talk-compose", "cards-form", "cards-swipe", "cards-merge", "cards-stack", "panels", "task-files",
+  "settings-pages",
 ] as const satisfies readonly PhonePart[];
 
 export function partDevices(name: string): PhoneDevice[] {
@@ -427,6 +436,22 @@ export function packageTestsStarted(suites: readonly string[], output: string): 
     const name = suite.split("/").at(-1)!;
     return new RegExp(`\\bSuite "?${name}"? started\\.`).test(output) || output.includes(`Test Suite '${name}' started at `);
   });
+}
+
+/** What a `swift test` run's output shows as started and not ended: its tests, then the suites still open, since Swift
+ * Testing's lines name a test without its suite. Tests of one name in two suites are counted, never merged. */
+export function packageTestsRunning(output: string): { tests: string[]; suites: string[] } {
+  const open = { Test: new Map<string, number>(), Suite: new Map<string, number>() };
+  const count = (kind: keyof typeof open, name: string, by: number) => open[kind].set(name, (open[kind].get(name) ?? 0) + by);
+  for (const line of output.split("\n")) {
+    const xctest = /^Test Case '(-\[\w+\.\w+ \w+\])' (started|passed|failed|skipped)\b/.exec(line);
+    if (xctest) count("Test", xctest[1]!, xctest[2] === "started" ? 1 : -1);
+    // A test is `name()`, `name(label:)` or a quoted title. "Test run" and "Test case passing ..." lines are neither.
+    const testing = /^\S+ (?:(Test) (".*"|\S+\))|(Suite) (".*"|\S+))(?: with \d+ test cases?)? (started\.|passed after|failed after|skipped)/.exec(line);
+    if (testing) count((testing[1] ?? testing[3]) as keyof typeof open, (testing[2] ?? testing[4])!, testing[5] === "started." ? 1 : -1);
+  }
+  const names = (counts: Map<string, number>) => [...counts].flatMap(([name, left]) => Array<string>(Math.max(left, 0)).fill(name));
+  return { tests: names(open.Test), suites: names(open.Suite) };
 }
 
 /** Whether a part drives the app through a UI journey test, rather than running an app-hosted class alone. */

@@ -87,4 +87,22 @@ describe("the change table", () => {
     });
     expect(pressOf("inf:converse", ["Hello"])).toBeUndefined();
   });
+
+  it("reads no card press off a change a Settings section draws over its own view", () => {
+    expect(CHANGE_PRESSES["inf:accounts:rename"]).toEqual({
+      shows: "at-press",
+      over: "saved view",
+    });
+    expect(pressOf("inf:accounts:rename", ["a1", "Work"])).toBeUndefined();
+  });
+
+  /**
+   * The approved plan's Settings part: "Class every settings, sign-in, device,
+   * model, secret, upkeep and knowledge change channel in the table".
+   */
+  it("leaves no Settings change waiting to be moved", () => {
+    const settings =
+      /^inf:(settings|accounts|auth|forges|integrations|devices|standby|home-|browsers|models|decisions|live-voice|quota|secrets|retention|knowledge|repos|projects|automation|browser:(sign-ins|private-sites))/;
+    expect([...NOT_YET_MOVED].filter((channel) => settings.test(channel))).toEqual([]);
+  });
 });

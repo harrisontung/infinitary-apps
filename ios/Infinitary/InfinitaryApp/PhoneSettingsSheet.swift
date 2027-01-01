@@ -201,7 +201,7 @@ struct PhoneSettingsSheet: View {
         case .about:
             VStack(alignment: .leading, spacing: PhoneTheme.space2) {
                 Text("Infinitary").font(PhoneFont.headline)
-                Text(PhoneMessages.phoneSettingsVersion(version: Self.version)).font(PhoneFont.data).foregroundStyle(PhoneTheme.muted)
+                Text(PhoneMessages.phoneSettingsVersion(version: Self.version)).font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted)
                     .accessibilityIdentifier("app-version")
                 if let privacy = URL(string: PhoneContract.privacyPolicyPage),
                    let store = URL(string: PhoneContract.appStorePage) {

@@ -165,13 +165,25 @@ What the close does with a keep follows its close reason (`keepsAtClose`, `src/s
   the task and when;
   retention never removes it.
   The close's one line names each kept job ("job "<label>" keeps running"), and its report carries the jobs (`kept`).
-- A discard, cancel or failure, or a superseded task with no open successor, runs each keep's remove once, newest first, in its kept folder, after the stops and before the programs holding the task's folders are ended (the captain's answer on INF-4381).
+- A superseded close leaves each job to the task that goes on, as "A task carried on by another" says.
+- A discard,
+  cancel or failure,
+  or a superseded task with no task that goes on,
+  runs each keep's remove once,
+  newest first,
+  in its kept folder,
+  after the stops and before the programs holding the task's folders are ended (the captain's answer on INF-4381).
   A remove that ran cleanly takes the kept folder with it; one that failed or did not finish keeps the folder and is kept in `leftovers.json` as a failed stop is, naming that folder, where a cleanup look can run it again.
   The line names each remove and how it went, and the report carries them (`removed`).
-- A task carried on by another hands its keeps on with its stops (below).
 - A task that leaves a computer that runs work while still open, as a move off it does, leaves each job running there, since its own close has not decided it yet (`PlacedCloses.closeThere`).
   The home records the job under that computer as any kept job, marked as kept until the task's close (`untilClose`), so Kept running lists it from the move on.
-  The task's close then decides it as it decides the keeps the task holds then (`LeftoverPrograms.decideKept`): a keeping close leaves it running, a task carried on by another hands it to that task, wherever that task runs, and any other close runs its remove where it runs, as Kept running's Remove does, the timeline saying how it went.
+  The task's close then decides it as it decides the keeps the task holds then (`LeftoverPrograms.decideKept`):
+  a keeping close leaves it running,
+  a task carried on by another leaves it to that task's close,
+  wherever that task runs,
+  and any other close runs its remove where it runs,
+  as Kept running's Remove does,
+  the timeline saying how it went.
   A remove that did not finish, or a computer out of reach, keeps the job listed with how it went, and one that could not start keeps neither the task's other jobs nor the decision from going.
   A close order answered after the task closed, as when the task closes while that computer runs its stops, is decided at once by the close the task has then, even while that close still decides the jobs it read before, and the next start decides the jobs of a closed task that a quit left undecided.
   A move's close order keeps one id for every try of that move (`computer_move.at`), so a try after an answer that never arrived is answered as the first was, with the jobs it kept.
@@ -208,21 +220,61 @@ and it is refused for a job whose remove did not fail.
 
 ## A task carried on by another
 
-A task closed as carried on by a successor (`carriedOnClose`), or as the earlier attempt of a stronger-model retry, hands its stops and keeps to that task, after the successor's own, and runs none of them: what it registered belongs to the work that goes on (`openSuccessor`).
-A handed keep keeps its kept folder, and the successor's own close decides it.
+A task closed as carried on by a successor (`carriedOnClose`),
+or as the earlier attempt of a stronger-model retry,
+hands its stops to that task,
+after the successor's own,
+and runs none of them:
+what it registered belongs to the work that goes on (`keepsDecision`).
+
+The successor's own close decides its keeps (`keepsDecision`, the one rule the home's sweep, each close order and each later decision read), and until then each job runs on, its kept folder in place:
+
+- One that runs on the same computer gets them with the stops and holds them as its own.
+- One that runs on another computer, or has no computer yet, leaves each job running where it runs.
+  The home records it under that computer, kept until the successor's close (`untilClose`), so Kept running lists it from this close on, for a job at the home as for one on a computer that runs work.
+- One that already closed has decided them: its close's own reason keeps them or removes them.
+- A successor that was itself superseded leaves them to the next task in turn, a retry or one that carries it on alike.
+
+`src/core/placed/nextTaskKeeps.bounded.test.ts` runs every place, way and close of the next task, before and after the first one's.
+
 A stop registered inside a container is not handed on: it runs there as that container goes with this close.
 Its working copy and temporary folder still go, so the programs holding them are ended as at any other close, here and on a computer that runs work (the captain's answer on the review of INF-3447's piece 1).
 A successor that is already closed would never run them, so they run at this close instead; one that closes later, even before it started, runs them at its own close.
 The line says how many stops and kept jobs went to which task.
 A successor already on another computer cannot run them there, so they run at this close instead.
+One with no computer yet, as a stronger-model retry has none when its earlier attempt closes, gets them on the computer they were registered on, here or there (below, "On a computer that runs work").
 Stops kept in a task's folder here run at its close here whatever computer it ran on, so stops handed to a successor before it started on a computer that runs work, or registered before a task moved off this computer, still run.
 
 ## On a computer that runs work
 
 A computer that runs work gives its crewmates the command (the placed spec's `stops`) and keeps their stops in each task's folder there.
 Its close order, `inf:session:close`, runs the same sweep there once the conversation, its shell commands and its task channel have closed, and before the home retires the working copy or removes the temporary folder, which both follow that order.
-The home names the task that carries the work on when it runs on that same computer (`carriedTo`), when the task started (`startedAt`), and `keeps: "keep"` for a merged or answered close or for a task still open, as after a move off that computer (`kept-jobs.md`), and the order's answer carries the report (`leftovers`), which the home writes on the task's timeline once (`PlacedCloses.closeThere`).
-An order that says nothing on keeps, as from a home without the change, removes them.
+The home names the task that carries the work on when it runs on that same computer or has no computer yet (`carriedTo`),
+when the task started (`startedAt`),
+and `keeps: "keep"` for a merged or answered close,
+for a task still open,
+as after a move off that computer (`kept-jobs.md`),
+or for one carried on by a task that does not run there,
+and the order's answer carries the report (`leftovers`),
+which the home takes once (`PlacedCloses.closeThere`):
+it records the kept jobs,
+then writes the report on the task's timeline with the order it answers (`leftoversOrder`).
+A computer answers an order asked again as it answered it first,
+and a closed task's order is asked again after each start and at its file cleanup,
+so that line, matched by order and report and outlasting a restart, keeps a job removed or forgotten since from being listed, or removed, again.
+An order that says nothing on keeps, as from a home without the change, removes them, or hands them on with the stops when it names a task that carries the work on.
+With both, the stops go to that task and the jobs stay running; an older version hands both on, and they are decided there by that task's close.
+
+Stops handed there to a task with no computer yet wait in its folder on that computer (`HandedAhead`, `src/core/placed/handedAhead.ts`).
+A start there finds them as its own.
+Another computer chosen for the task,
+its start here,
+or a close before any start,
+leaves them to the leftover rule (`PlacedCopies.retireLeftover`),
+which runs them there at once,
+or at the next contact after a restart of the app;
+until then that rule leaves the folder alone.
+That task's crewmate, which started none of what they stop, hears nothing of them; the task's timeline names them.
 A close there of a task still open that ran a stop, ended a program or left a job running also tells the task's crewmate what it did, once per close order, as guidance its next turn carries (`left-computer-leftovers`, `TaskMoves.tellLeftComputer`): what ran or stopped there is not started again for it; what did not stop may still run there, with no record a cleanup look finds, since the task's folder there is removed with what that close kept in it, so the crewmate names it in its report; and a job left running stays listed under Kept running.
 The report's kept jobs are recorded at the home under that computer, once per kept folder.
 The placed spec's `keeps` grants the command's `keep` there: the home sends true to a computer that lists the change, and false to one that runs as another user on the home's own computer, whose crewmate hears that refusal; a computer the home sent nothing refuses a keep too.
@@ -278,6 +330,20 @@ and each task's stops and keeps with the computer that registered them.
   the stops and keeps its work holds for a task come after the first mate's own for it (`docs/devices.md`,
   "The work already there"),
   so the task's close there runs or decides them.
+- What the old home's closes could not stop stays on it too:
+  no task's `leftovers.json` crosses (`staysWithComputer`, `src/core/homeMove/record.ts`),
+  and at the same step as the stops each task's list goes to its folder in the work's `first-mate-left`,
+  after what that folder keeps (`takeKept`, `src/core/tasks/leftBehind.ts`).
+  The work lists it as that computer's own (`LeftBehindHere`, "What a close leaves"),
+  though the task never ran in that work,
+  and a cleanup look there acts on it;
+  the folder goes once a look has cleared it.
+  At the stop,
+  each unresolved close report saved for the old home names the entry it made for itself (`TaskService.moveLeftoverNotes`),
+  so the memory warning names those leftovers under the old home,
+  and a move that does not finish names them its own again.
+  A first mate that comes back to that computer takes each list into its own task folders again,
+  and those reports with it (`bringFirstMateLeft`, `src/core/homeMove/handOver.ts`).
 
 A first mate that joins the work service a move left beside it (`docs/devices.md`,
 "Work a move left beside the first mate") hands that work over the same way,
@@ -306,6 +372,11 @@ before they arrive (`takeOverKept`, `src/core/standby/takeOverKept.ts`):
   never its command,
   and each keep.
   Nothing on the new home runs them.
+- Each task's `leftovers.json` goes,
+  since the old home's own record keeps it for its work when it returns (above, "A first mate's move"),
+  and each unresolved close report saved for the old home names its way back;
+  with no way back those reports leave the notices,
+  as its jobs leave the list.
 - The task's close on the new home names each of those stops as not run there,
   and records each keep as a job on the old home,
   kept until the task's close,
@@ -313,7 +384,8 @@ before they arrive (`takeOverKept`, `src/core/standby/takeOverKept.ts`):
   "A job the captain asked to keep").
 
 An old home that returns steps down (`docs/devices.md`,
-"An old home that returns") and takes each task's stops and keeps from its set-aside record into its own work, as after a move (`takeStopsLeftHere`).
+"An old home that returns") and takes each task's stops and keeps from its set-aside record into its own work, as after a move (`takeStopsLeftHere`),
+and so with what its closes could not stop.
 The new home closes each such task folder as one a task left there (`PlacedCopies.retireLeftover`),
 so the stops run there,
 and that close order's answer takes what the task's folder on the new home keeps for that computer off it (`PlacedCloses.closeThere`).

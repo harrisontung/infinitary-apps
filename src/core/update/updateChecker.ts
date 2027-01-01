@@ -27,6 +27,7 @@ import {
   createLinuxInstaller,
   INSTALLS_IN_APP,
   type LinuxInstallation,
+  type LinuxInstaller,
   type LinuxInstallPlan,
   linuxUpdateCommand,
   readLinuxInstallation,
@@ -59,12 +60,14 @@ import {
   type CrewWorkForUpdate,
   createUpdateSaving,
   type UpdateSaving,
+  type WordsForUpdate,
   withUpdateWork,
 } from "./updateWork";
 import {
   createWindowsInstaller,
   takeWindowsHandOverResult,
   type WindowsInstallation,
+  type WindowsInstaller,
   type WindowsInstallPlan,
   windowsHandOverProblem,
 } from "./windowsInstall";
@@ -218,7 +221,7 @@ export type CreateUpdateCheckerOptions = {
   /** The published builds file; the public tap's by default. */
   buildsUrl?: string;
   /** Installs an offered Linux build (`createLinuxInstaller`); absent, nothing installs. */
-  installLinux?: (plan: LinuxInstallPlan, beforeReplace?: () => Promise<void>) => Promise<void>;
+  installLinux?: LinuxInstaller;
   /**
    * A deb's or rpm's own updater (./rootUpdater.ts), the same one
    * `installLinux` runs: the status says whether this account may run it
@@ -241,10 +244,10 @@ export type CreateUpdateCheckerOptions = {
   followWindows?: {
     keepsOwnCopy: () => boolean;
     versionDownload: (version: string) => Promise<BuildDownload | null>;
-    install: (plan: WindowsInstallPlan, beforeReplace?: () => Promise<void>) => Promise<void>;
+    install: WindowsInstaller;
   };
   /** Runs an offered Windows installer (`createWindowsInstaller`); absent, nothing installs. */
-  installWindows?: (plan: WindowsInstallPlan, beforeReplace?: () => Promise<void>) => Promise<void>;
+  installWindows?: WindowsInstaller;
   /**
    * What the Windows hand-over said of the last update it did not finish
    * (`takeWindowsHandOverResult`): the Version row says it beside Try
@@ -682,7 +685,9 @@ export function createUpdateChecker(options: CreateUpdateCheckerOptions): Instal
     offer: Offer | undefined | null,
     channel: UpdateChannel,
     allowPasswordFree = false,
-  ): ((beforeReplace: () => Promise<void>) => Promise<void>) | null {
+  ):
+    | ((beforeReplace: () => Promise<void>, beforeEnd: () => Promise<void>) => Promise<void>)
+    | null {
     const download = offer?.download;
     if (!offer || !download) return null;
     const { installLinux, installWindows } = options;
@@ -695,7 +700,7 @@ export function createUpdateChecker(options: CreateUpdateCheckerOptions): Instal
         ...(linux.appImage ? { appImage: linux.appImage } : {}),
         ...(allowPasswordFree && rootUpdater ? { allowPasswordFree: true } : {}),
       };
-      return (beforeReplace) => installLinux(plan, beforeReplace);
+      return (beforeReplace, beforeEnd) => installLinux(plan, beforeReplace, beforeEnd);
     }
     if (windows && installWindows) {
       const plan: WindowsInstallPlan = {
@@ -704,7 +709,7 @@ export function createUpdateChecker(options: CreateUpdateCheckerOptions): Instal
         download,
         page: offer.url ?? releasesPageFor(channel, TAP),
       };
-      return (beforeReplace) => installWindows(plan, beforeReplace);
+      return (beforeReplace, beforeEnd) => installWindows(plan, beforeReplace, beforeEnd);
     }
     return null;
   }
@@ -723,11 +728,18 @@ export function createUpdateChecker(options: CreateUpdateCheckerOptions): Instal
     handOverProblem = undefined;
     let later = false;
     try {
-      await installer(async () => {
-        if (await saving.save()) return;
+      const letGo = () => {
         later = true;
-        throw new UpdateInstallProblem(UPDATE_LATER);
-      });
+        return new UpdateInstallProblem(UPDATE_LATER);
+      };
+      await installer(
+        async () => {
+          if (!(await saving.save())) throw letGo();
+        },
+        async () => {
+          if (!(await saving.stillSaved())) throw letGo();
+        },
+      );
       return { ok: true };
     } catch (caught) {
       if (later) return { ok: false, later: true, problem: UPDATE_LATER };
@@ -808,8 +820,14 @@ export function createUpdateChecker(options: CreateUpdateCheckerOptions): Instal
     let later = false;
     let saved = false;
     const beforeReplace = async () => {
-      saved = await saving.save();
+      saved = await saving.save({ followed: true });
       if (saved && stillWanted()) return;
+      later = true;
+      throw new UpdateInstallProblem(UPDATE_LATER);
+    };
+    const beforeEnd = async () => {
+      saved = await saving.stillSaved();
+      if (saved) return;
       later = true;
       throw new UpdateInstallProblem(UPDATE_LATER);
     };
@@ -831,6 +849,7 @@ export function createUpdateChecker(options: CreateUpdateCheckerOptions): Instal
             ...(linux.appImage ? { appImage: linux.appImage } : {}),
           },
           beforeReplace,
+          beforeEnd,
         );
       } else if (wanted.download && windows && options.followWindows) {
         const { followWindows } = options;
@@ -847,6 +866,7 @@ export function createUpdateChecker(options: CreateUpdateCheckerOptions): Instal
             if (!followWindows.keepsOwnCopy())
               throw new UpdateInstallProblem(m.updateNotFollowed());
           },
+          beforeEnd,
         );
       } else {
         return { ok: false, problem: m.updateNotFollowed() };
@@ -1011,6 +1031,12 @@ export type InstalledUpdateCheckerOptions = {
    */
   work?: CrewWorkForUpdate;
   /**
+   * The words this program's windows hold and its end would lose, which an
+   * update waits for (docs/alpha.md, "Words not yet sent"); absent, a
+   * program with no window an update could take words from.
+   */
+  words?: WordsForUpdate;
+  /**
    * This computer's administrator policy, whose `updateChannel` locks the
    * channel every kind of copy reads (docs/managed-policy.md, "The update
    * channel"); absent, nothing locks it.
@@ -1071,7 +1097,7 @@ export function createInstalledUpdateChecker(
       starterDir,
       session: starter,
       channel: () => policyChannel() ?? resolveUpdateChannel(app.userDataDir, currentVersion),
-      saving: createUpdateSaving(options.work),
+      saving: createUpdateSaving(options.work, Date.now, options.words),
       // The app ends and its starter starts it again.
       ...(options.endForInstaller ? { end: options.endForInstaller } : {}),
       openExternal: options.openExternal,
@@ -1107,7 +1133,7 @@ export function createInstalledUpdateChecker(
       follow: async () => cannotFollow("installation", cannotUpdate),
     };
   }
-  const saving = createUpdateSaving(options.work);
+  const saving = createUpdateSaving(options.work, Date.now, options.words);
   if (options.macDriver && installation?.kind === "direct") {
     return createMacUpdateChecker({
       currentVersion,

@@ -30,7 +30,7 @@ This document is what keeps that durable record honest at scale: what is bounded
   Every other kind stays with its full payload, provenance and specification receipts among them, so an evidence-heavy timeline may exceed the target (`docs/provenance-capture.md`).
   Of the kinds that fold, every line the app reads back later stays too:
   - a `created` line that says why the task was filed or the start policy it was filed with;
-  - a line holding a key of `KEPT_KEYS`, such as a held merge card's `reworkHeld`, where a closed task's work was `saved`, or a review's `reviewVerdict`;
+  - a line holding a key of `KEPT_KEYS`, such as the `commit` a turn saved, a held merge card's `reworkHeld`, where a closed task's work was `saved`, or a review's `reviewVerdict`;
   - the newest line of each key of `NEWEST_KEYS`,
     whose older lines nothing reads:
     a report a failed turn kept,
@@ -143,10 +143,12 @@ since a package store may share a file by hard link.
 What still refuses, such as a folder another account owns, stays in the trash, the log says why, and each start's trash sweep tries it again.
 A delete a quit cut short finishes in that sweep too, and a part a quit left unmoved goes in the next pass.
 A link is moved or removed as a link and never followed, and a task folder that is itself a link is left alone.
+A part something is mounted in stays while the others go ("What is mounted in a task's folder" below).
 For a task on another computer, the home checks the same close age and live-task links, closes its conversation there, and asks `inf:session:clean-files` to remove the leftovers in `work/tasks/<task>/` through `PlacedTasks`.
 The computer keeps the same app-owned parts plus `state.json`, `orders.jsonl`, `outbox.jsonl` and the fallback `work/` folder; working copies remain their own writer's responsibility.
 The cleanup order refuses an open conversation, moves leftovers to that computer's trash without following links, deletes them, and remembers its answer under the order id for that close.
 Only an acknowledged answer clears the task for this run, and the home records the removed names and bytes in a quiet timeline note.
+An answer with `mounts`, why some of them stay there, is not final: the next pass asks again.
 A task whose computer is out of reach waits for that computer, unasked, unread and with no warning, until a pass finds it in reach again, such as the pass its contact starts (INF-4685).
 A failed cleanup on a computer in reach is tried again at the next pass; a computer older than protocol 4.2 needs updating before it answers the cleanup order.
 The crewmate's instructions explain the week and the live-chain protection,
@@ -190,13 +192,28 @@ If the task folder cannot be verified, the temporary folder is itself a link, a 
 Each reason is said once, and compaction keeps its note ("What is bounded").
 Every pass after a start or a close tries each kept folder again.
 So it looks for that reason among the task's notes alone and never decodes the rest of its history (`TaskService.hasNoteWith`, INF-5047).
-The app never force-detaches a volume.
-The week-long leftover pass also leaves a provisioned folder that still holds a volume, so it does not fall through to a recursive delete.
-Both passes walk and delete through `src/core/plainFs.ts`, so an app's `.asar` file, such as one under `node_modules/electron`, is the file it is: Electron's own file reads show it as a folder on a device of its own, which reads as a mounted volume and stops an in-process delete.
+Whether a volume is mounted has one reading ("What is mounted in a task's folder" below), and the app never force-detaches one.
+The week-long leftover pass leaves such a folder to this one.
+Both passes walk and delete through `src/core/plainFs.ts`,
+so an app's `.asar` file,
+such as one under `node_modules/electron`,
+is the file it is:
+Electron's own file reads show it as a folder on a device of its own,
+which stops an in-process delete.
 A successful removal notes the byte count; a pending removal does not claim the space is free.
 
 On another computer the home asks `inf:session:clean-temp` only after that computer's conversation is closed, and only when it speaks protocol 7.1 or later.
-An acknowledged removal or an absent folder clears the task.
+After that answer, removed or absent, the home removes the marked folder on this computer too,
+which a task that moved off it left here,
+under the same choice of how long working files stay.
+It waits for the answer because the answer settles which files from outside still stand in this computer's hand-over folder,
+and those are deleted, never kept.
+The task is cleared, and its timeline says how many bytes went, only once no computer it worked on still holds one:
+a copy left on a computer the task moved off while that computer was out of reach goes by its own rule (`docs/helper.md`, "Moving a task off a computer that is out of reach"),
+and until it has gone the timeline says a computer is out of reach.
+A task that moves to this computer gets its folder marked before its handed files arrive in it, so the close removes that one too.
+`src/core/tasks/closedTaskTemp.bounded.test.ts` runs every state the two folders can be in against this,
+with each choice of keeping.
 A pending answer is asked again; the computer does not treat a pending answer as finished.
 An out-of-reach computer, or one that needs an update, is not reported as cleaned, and the next contact or hourly pass tries again.
 
@@ -256,7 +273,8 @@ from one rule both build (`homeTaskFiles.ts`,
   the attribute Xcode's build system sets on the folders its own clean may delete;
   and `node_modules/.cache`.
   Inside a checkout the folder must also hold no tracked file and none `git status` would show.
-  A folder that holds a linked working copy or a mounted volume stays, and so does a marked Python environment, which nothing makes again by itself.
+  A folder that holds a linked working copy stays, and so does a marked Python environment, which nothing makes again by itself.
+  So does one something is mounted in, and the task's record says why ("What is mounted in a task's folder" below).
   Each goes into `worktree-trash/` in one rename and is deleted in the background, so a task that wakes finds it whole or gone.
 - **Unchanged files share space again** (`src/core/workspace/sharedFiles.ts`, Macs only, since only they keep a clean checkout per project in `worktree-seeds/`).
   A branch switch, a rebase or a second checkout writes whole files that a clone would have shared.
@@ -301,6 +319,55 @@ Both are changed when one program opened the file before it was shared, and anot
 No order there has a close, a save or a removal meet a quit, or a program open the file again.
 Only this account's programs can be read, so a write by another account's program, or one an open file is handed to while the list is read, stays outside the rule.
 So does an attribute set by the file's path in the instant of the trade, or after it when the original then goes back.
+
+## What is mounted in a task's folder
+
+A disk image, a network share or another folder can be mounted inside a task's working copy, temporary folder or build cache, by its crewmate or by a person.
+A rename takes the mount along, and a delete then empties what is mounted, so no delete of a task's folders touches a folder that holds one:
+the folder stays where it is, whole, and the app says why.
+The app never unmounts anything.
+
+`folderMounts` (`src/core/folderMounts.ts`) is the one reading, and it answers `none`, `mounted` or `unknown`:
+
+- **Linux** reads its own list,
+  `/proc/self/mountinfo`,
+  so a folder mounted from the same disk counts,
+  and a sandbox's layered disk,
+  whose files and folders have different device numbers,
+  does not (#1728).
+- **macOS** reads the list `/sbin/mount` prints, so a folder without read permission is no mount.
+- **Windows** has no such list for a folder, and mounts whole volumes only, so it is read folder by folder: a folder on another volume than the folder over it is a mount.
+  A folder this account cannot read there is passed over, since a delete cannot enter it either.
+- A mount on the folder itself counts, and so does one between a part that would go and the task's own folder.
+- A link is no mount, since a delete removes it without following it, and neither is a path that is not there.
+- `unknown` means the computer's mounts could not be read, and the folder stays as if one held it.
+
+The check sits in the steps every delete goes through,
+so a new delete that uses them has it:
+the move into the trash (`renameUnlocking`) and the delete in place (`removeUnlocking`,
+both in `src/core/removePastRefusals.ts`),
+the trash's own delete (`deleteTree`,
+`src/core/workspace/deleteTree.ts`),
+and the one a reset ends with (`finishReset`,
+`src/core/reset/finish.ts`).
+A mount made after the check and before the delete is not seen.
+
+| What would go | What happens while something is mounted in it |
+| --- | --- |
+| A closed task's working copy | Its unmerged work is saved while its checkout can be read, nothing in the copy changes, and its record, the feed and the first mate are told once that it stays and why (`docs/task-record.md`, "After the close answers"). Each start tries again, and for a copy on another computer each contact with it. A person's discard is refused the same way. |
+| A working copy no task's record explains | It stays, each start says so in the feed, and the next one tries again. |
+| A copy going back to the pool of warm copies | It is neither registered anew, cleaned nor reset (`WorktreePool.finishReturn`), and it stays in the pool's folder, unused. Each start tries again. |
+| A provisioned temporary folder | It stays as "A task's temporary folder" says. |
+| Leftover files a week after the close | The parts that hold a mount stay and the others go. The record says why once, and each hourly pass tries again. |
+| A resting task's marked cache | It stays and the other caches go. The record says why once, or for a task on another computer that computer's log does, and each later look at the resting task tries again. |
+| A purged task's folder | The purge answers the refusal, and the folder is held for the next start, which tries again. |
+| A folder in the trash | It stays there, the log says why, and each start's trash sweep tries again. |
+| The whole data folder, at a reset | The folder the reset renamed aside stays, and so does an older copy beside it that holds a mount. The log says why. Up to three starts try both again while a folder renamed aside is still there; an older copy alone is not tried again (`docs/reset.md`, "At the next start"). |
+
+A disk mounted on a working copy itself hides its checkout, so the copy reads as empty, or as no working copy at all.
+What could not be read or saved there is then told as what is mounted, on every computer.
+
+For leftover files and marked caches, each reason is said once on the task's record (`noteMounts`, `src/core/tasks/mountNotes.ts`), and compaction keeps the note.
 
 ## Keeping working files longer
 
@@ -450,8 +517,8 @@ Every step is noted first in the work folder's `taking-kept-files.json`:
 a failure takes all of it back,
 and a run that ended part way takes it back at its next start before it tries again.
 The used indexes and the folders left empty are then deleted, so nothing lists them twice.
-No pass over words from outside reads these files for a task whose record names no computer that runs work,
-since that pass looks for them on the home itself.
+A task run while that computer was the home names no computer in its record,
+so the pass over words from outside asks each computer that lists a task's kept files, not only the one its record names ("Kept files a task's record does not place" below).
 
 ## The session footprint (measured, not pruned)
 
@@ -649,7 +716,8 @@ that no store keeps a due word and none goes without one.
 
 ## Words from outside
 
-What an integration hands an agent from a kind that fences its words, Google's Gmail, Calendar, Drive, Docs and Sheets today (`google-data`, [Integrations](integrations.md#data-from-outside)), stays in saved conversations only for the days that kind declares (`IntegrationBinding.kept`).
+What an integration hands an agent from a kind that fences its words, Google's Gmail, Calendar, Drive, Docs, Sheets and Chat today (`google-data`, [Integrations](integrations.md#data-from-outside)),
+stays in saved conversations only for the days that kind declares (`IntegrationBinding.kept`).
 Google keeps 30, the same as the Claude client's own sweep (`GOOGLE_DATA_KEPT`, the captain's INF-952 answer).
 Once they pass, a note, `[Google content deleted]`, takes the place of each passage (`[Gmail and Calendar content deleted]` in a passage an earlier version replaced), and the conversation stays (the captain's INF-952 answer: "Yes, replace the passage and keep the conversation").
 Delete Google content, in Settings → Integrations' Data section, does the same at once for Google's words read so far, and only Google's (`inf:retention:delete-outside` with the kind's label), and the captain can ask the first mate to delete one kind's, Google's or X's, or every kind's (`delete-outside` with its `kind`, or none for every kind); a home without the `x-integration` change offers one row that deletes every kind's.
@@ -752,7 +820,8 @@ A place no conversation keeps must be given a pass of its own, or the app does n
 | `crew-conversation` | A crewmate's saved conversation, `crewmates/<taskId>/sessions/`. | With its task's visit. |
 | `claude-transcript` | The Claude client's transcript and the outputs it saved beside it, under `projects/` in each login's own folder, every copy a move between accounts left included. | With the visit of the conversation it belongs to. |
 | `firstmate-conversation` | `firstmate/sessions/`, `firstmate/claude/` and a retired `supervision/sessions/`. | With the first mate's visit. |
-| `command-output`, `long-answer`, `client-output`, `kept-client-output` | The outputs saved apart from a conversation, below. | With its task's visit. |
+| `command-output`, `long-answer`, `client-output` | The outputs saved apart from a conversation, below. | With its task's visit. |
+| `kept-client-output` | The Claude client's outputs in kept working files, on every computer that lists some. | With its task's visit, or by an order of its own where the task's record names another computer or none, below. |
 | `placed-answers`, `unanswered-events` | What the two computers of a placed task keep to answer each other. | With its task's visit, through the store that holds the file. |
 | `saved-file` | A file from outside in a task's hand-over folder. | Removed whole, by its name in the ledger. |
 | `overflow` | The long texts in the first mate's `overflow/`. | At most once an hour, or at once on a delete. |
@@ -767,6 +836,37 @@ A place no conversation keeps must be given a pass of its own, or the app does n
 It plants made-up words through the Google and X stand-ins, uses them in every live flow, and searches the app's whole data folder, each table of its database and the Claude client's files.
 It fails on words in a place the list does not name, on words left after both deletes, and on words left once their days have passed.
 A new place that keeps such words is one entry in `LIVE_PLACES` and one flow in that test.
+
+### Kept files a task's record does not place
+
+A task's visit reaches this computer and the one its record names.
+Its kept working files can also be on another computer that runs work,
+such as one a first mate left ("Kept files on a computer a first mate leaves" above),
+so `KeptOutsideThere` (`src/core/integrations/keptOutsideThere.ts`) asks each such computer for them,
+by the list its last answer gave (`KeptFilesElsewhere`).
+It sends the same `inf:session:delete-outside` order,
+which reads a task's kept files there whether or not the task ever ran as that computer's work,
+and what that computer still has of the task itself.
+The ledger names each listed entry with the moment up to which it was read (`keptRead`),
+so files that computer lists only after their task was cleaned are read on the next pass,
+and every listed one is read once after an update.
+Its files there are read again when words the task read come due after that moment,
+and on each delete.
+A home that took over began from a copy of the ledger,
+which may lack words the one before it noted,
+so every entry is also read once more when 30 days have passed since its task closed:
+words no ledger names go then at the latest.
+Files the record's own computer lists are read with their task's own visit.
+A computer out of reach, or one that must be updated first, is asked once it can answer,
+and a delete says so in its answer.
+`src/core/integrations/keptOutsideThere.bounded.test.ts` runs every order of listing,
+waiting,
+deleting,
+sweeping,
+losing reach and restarting:
+of four steps where the record names no computer,
+and of three where it names one,
+each for a home that recorded the words and for one that took over without a record of them.
 
 A question a place asks on a card is kept once,
 in its ask;

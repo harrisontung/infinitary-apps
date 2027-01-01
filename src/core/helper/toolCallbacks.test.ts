@@ -167,9 +167,10 @@ describe("toolCallbacks", () => {
     expect(asked).toEqual([{ channel: "inf:work:prepare-change", input: story }]);
   });
 
-  // short-story.md (INF-15990's plan, "One story, one report"): an older home's strict story
-  // schema refuses the short form's mark, so it gets the same story without it.
-  it("sends the short story's mark only to a home that reads it", async () => {
+  // short-story.md and story-base-measured.md (INF-21966's plan, "older homes keep working"): an
+  // older home's strict story schema refuses a mark it does not know, so it gets the same story
+  // without it.
+  it("sends each of a story's marks only to a home that reads it", async () => {
     const tasks = new PlacedTasks(scratchDir("infinitary-tool-callbacks-"));
     const folders = tasks.ensure(TASK);
     const sent: unknown[] = [];
@@ -183,10 +184,14 @@ describe("toolCallbacks", () => {
       log: () => {},
     };
     const plain = { title: "fix: link the turn to its cards", views: [], pictures: [], assets: [] };
-    const story = { ...plain, brief: true } as unknown as Parameters<
+    const story = { ...plain, brief: true, baseMeasured: true } as unknown as Parameters<
       NonNullable<ReturnType<typeof toolCallbacks>["onPrepareChange"]>
     >[0];
-    for (const homeChanges of [["story-map-packing"], ["story-map-packing", "short-story"]])
+    for (const homeChanges of [
+      ["story-map-packing"],
+      ["story-map-packing", "short-story"],
+      ["story-map-packing", "short-story", "story-base-measured"],
+    ])
       await toolCallbacks(asks, folders, {
         tasks,
         homeChanges: () => homeChanges,
@@ -194,7 +199,7 @@ describe("toolCallbacks", () => {
         story,
         card: { id: "merge-turn-links" },
       });
-    expect(sent).toEqual([plain, { ...plain, brief: true }]);
+    expect(sent).toEqual([plain, { ...plain, brief: true }, story]);
   });
 
   // INF-17658's plan, section 3: a card carries its own code library and binary files, and a merge

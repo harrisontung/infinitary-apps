@@ -70,6 +70,8 @@ export type SecretUsesThereOptions = {
   takesCheckedAgain?: () => boolean;
   /** Whether the home reads a failed run's typed reason (`secret-use-failure`); an older one refuses it. */
   takesFailure?: () => boolean;
+  /** Whether the home reads the library fact on a signal end (`secret-library-not-loaded`); an older one refuses it. */
+  takesLibraryNotLoaded?: () => boolean;
   /** The environment this task's programs run in here, none for one in a working copy. It throws for one that is not open. */
   environmentOf?: () => Promise<RunEnvironment | undefined>;
   /** Whether the home names a run's environment and decides by it (`secret-runs-inside`); without that no run starts in one. */
@@ -472,6 +474,10 @@ export class SecretUsesThere implements SecretsCommand {
           ended = older;
         }
         if (!this.options.takesFailure?.()) ended = withoutReason(ended);
+        if ("libraryNotLoaded" in ended && !this.options.takesLibraryNotLoaded?.()) {
+          const { libraryNotLoaded: _libraryNotLoaded, ...older } = ended;
+          ended = older;
+        }
       } catch {
         ended = { outcome: "failed" };
       } finally {

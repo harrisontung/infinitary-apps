@@ -10,7 +10,7 @@ import { hostEnv, loginPathCapture } from "../hostEnv";
 import { unpackedAsarPath } from "../plainFs";
 import { hostPlatform, hostPlatformProfile } from "../platform";
 import { homeFolders } from "../userBin";
-import { readClaudeNetwork, withClaudeNetwork, withoutProxyAddresses } from "./claudeNetwork";
+import { readClaudePersonEnv, withClaudePersonEnv, withoutPrivateValues } from "./claudePersonEnv";
 import { isDefaultClaudeConfigDir } from "./claudeQuota";
 
 /**
@@ -321,17 +321,19 @@ function readSdkManifestVersion(): string | undefined {
 
 export type ReadClientVersion = (executable: string) => Promise<string | undefined>;
 
-export const readClaudeClientVersion: ReadClientVersion = (executable) =>
-  new Promise((resolve) => {
+export const readClaudeClientVersion: ReadClientVersion = async (executable) => {
+  const env = withClaudePersonEnv(claudeEnvFor(), await readClaudePersonEnv());
+  return new Promise((resolve) => {
     execFile(
       executable,
       ["--version"],
-      { timeout: VERSION_TIMEOUT_MS, env: claudeEnvFor(), windowsHide: true },
+      { timeout: VERSION_TIMEOUT_MS, env, windowsHide: true },
       (error, stdout) => {
         resolve(error ? undefined : parseClaudeVersion(String(stdout)));
       },
     );
   });
+};
 
 /**
  * The installed client's version, read once per build of the binary: the
@@ -472,8 +474,8 @@ export function claudeEnvFor(
   delete env.CLAUDE_SECURESTORAGE_CONFIG_DIR;
   if (ownFolder !== undefined) env.CLAUDE_CONFIG_DIR = ownFolder;
   // Ambient credentials would silently serve a key the user never connected
-  // here. The machine login, and a token command an organization or the
-  // person set up for Claude Code with the address it is sent to
+  // here. The machine login, and a token command or an address with its own
+  // key an organization or the person set up for Claude Code
   // (laid over this environment by `carriedAccess` in `claudeAccess.ts`), are
   // the only credential sources a run of ours may have.
   delete env.ANTHROPIC_API_KEY;
@@ -521,12 +523,12 @@ export const NO_BROWSER = "/usr/bin/true";
 export const runClaude: RunClaude = async (args, configDir, options = {}) => {
   const executable = resolveClaudeExecutable();
   if (!executable) throw new Error(CLAUDE_CLIENT_MISSING_TEXT);
-  const clientEnv = withClaudeNetwork(
+  const clientEnv = withClaudePersonEnv(
     claudeEnvFor(hostEnv(), configDir),
-    await readClaudeNetwork(),
+    await readClaudePersonEnv(),
   );
   const env = withoutAwsEnvironment({ ...clientEnv, ...options.env });
-  const shown = withoutProxyAddresses(env);
+  const shown = withoutPrivateValues(env);
   return new Promise<ClaudeRunResult>((resolve, reject) => {
     const child = spawn(executable, args, {
       stdio: ["pipe", "pipe", "pipe"],

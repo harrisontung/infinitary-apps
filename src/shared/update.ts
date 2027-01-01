@@ -28,6 +28,13 @@ export const updateWorkSchema = z.object({
    * Absent from an older core, and from a save with no limit.
    */
   until: z.number().optional(),
+  /**
+   * Saving: the update waits until the words written or dictated in a window
+   * on the computer it updates are sent or cleared, with no crew's work held
+   * (docs/alpha.md, "Words not yet sent"). Absent otherwise, and from a core
+   * before `update-waits-for-words.md`.
+   */
+  words: z.literal(true).optional(),
 });
 export type UpdateWork = z.infer<typeof updateWorkSchema>;
 

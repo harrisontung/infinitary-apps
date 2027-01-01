@@ -110,7 +110,13 @@ A question that needs a structured answer uses the questions in the body ([decis
   Every merge offer names the change it was shown for, and its click refuses once another change is current.
   A merge leaves a task open while a question or another of its pull requests is open, and the crewmate judges what comes next (INF-2525; `docs/forge.md`, "A requested merge").
   First-mate cards, including older restored merge cards, never count as replacement merge cards that end a kept approval.
-- What a choice authorizes (`HANDOFF`, contract v4.41): Approve and build authorizes implementation, not merging; Save and defer keeps the plan and authorizes no build; Abandon files nothing.
+- What a choice authorizes (`HANDOFF`,
+  contract v4.41):
+  Approve and build authorizes implementation,
+  not merging;
+  Save and defer puts the plan's own task back in the backlog and authorizes no build,
+  and reopening it builds nothing;
+  Abandon files nothing.
 - Explicit build words in a reply authorize implementation, not merging; settings, selection, praise, dismissal, script-triggered actions and a preview's controls authorize neither.
 - Merge, discard, a stronger model and unrelated work asked for under a crewmate's card are not the crewmate's to run: it closes its card and reports the captain's words verbatim with `needs_firstmate`.
 - Cards are threads (`docs/card-threads.md`): a reply goes to the card's author and resolves nothing but its author's signed-off line, and putting it away resolves nothing; nothing in the host reads the captain’s words.
@@ -155,8 +161,24 @@ A question that needs a structured answer uses the questions in the body ([decis
 One check decides whether an outside write goes without the captain's click, whichever tool sends it: `cover` in [`src/core/yeses/outsideYeses.ts`](../src/core/yeses/outsideYeses.ts).
 The integrations service asks it for every integration call and the forge gateway for every `github_write`; neither keeps coverage rules of its own.
 It reads the place facts a kind declares and names no kind, and each store it reads keeps its one writer: the action's Settings rule, Always allow here and Allow for this task through [`IntegrationYeses`](../src/core/yeses/integrationYeses.ts), and a yes in words through the Already allowed list (`keptYeses`).
-It answers in order: an unsafe data reader's write waits for the click; a shipping task's write to its own project goes, and so does a run start or rerun there from a task that only answers or does an outside action; the crew's mode on the task's computer decides a crewmate's change or send, so under Ask first it asks once for Only this time and under Automatic review the action gate's reviewer reads it first ([`docs/integrations.md`](../docs/integrations.md), "The crew's mode"); a typed yes goes; a yes in words the crewmate names goes where the write would be kept softly, unless the action gate kept it, which passes no write; otherwise it asks.
-A write that goes names the one source that let it go, by the audit stream's approval names for an integration call, and `words` for a `github_write` a yes in words sent.
+It answers in order:
+an unsafe data reader's write waits for the click;
+a shipping task's write to its own project goes,
+and so does a run start or rerun there from a task that only answers or does an outside action;
+the crew's mode on the task's computer decides a crewmate's change or send,
+so under Ask first it asks once for Only this time and under Automatic review the action gate's reviewer reads it first ([`docs/integrations.md`](../docs/integrations.md),
+"The crew's mode");
+a change or send of a task that only answers goes on Allow for this task alone,
+else it asks;
+a typed yes goes;
+a yes in words the crewmate names goes where the write would be kept softly,
+unless the action gate kept it,
+which passes no write;
+otherwise it asks.
+A write that goes names the one source that let it go,
+by the audit stream's approval names for an integration call,
+and `words` for a `github_write` a yes in words sent;
+a task's timeline names the saved yes each change or send went on (`savedYesLine`).
 A `github_write` it keeps asks through the connection that serves its sign-in, when one does (`through`): the integrations service answers it with the same typed yeses and approval card as that connection's `write` (`docs/forge.md`, "A write that asks").
 The other way round,
 a crewmate's integration call for a read or write its own tool makes at once is answered with that tool's call and raises no card,
@@ -164,7 +186,49 @@ unless a yes runs it with no reviewer (`IntegrationBinding.insteadOfAsking`;
 `docs/integrations.md`,
 "The rules").
 A task's typed yeses carry to the same work: a takeover or retry along `sameWorkLineage` reads them, a follow-up does not.
-Its rules are checked over every case in [`cover.bounded.test.ts`](../src/core/yeses/cover.bounded.test.ts), [`mode.bounded.test.ts`](../src/core/yeses/mode.bounded.test.ts), [`oneCard.bounded.test.ts`](../src/core/forge/providers/github/oneCard.bounded.test.ts), [`sentOnce.bounded.test.ts`](../src/core/yeses/sentOnce.bounded.test.ts) and [`lastingYes.bounded.test.ts`](../src/core/yeses/lastingYes.bounded.test.ts).
+Its rules are checked over every case in [`cover.bounded.test.ts`](../src/core/yeses/cover.bounded.test.ts),
+[`mode.bounded.test.ts`](../src/core/yeses/mode.bounded.test.ts),
+[`oneCard.bounded.test.ts`](../src/core/forge/providers/github/oneCard.bounded.test.ts),
+[`sentOnce.bounded.test.ts`](../src/core/yeses/sentOnce.bounded.test.ts),
+[`lastingYes.bounded.test.ts`](../src/core/yeses/lastingYes.bounded.test.ts),
+[`answerKindWrites.bounded.test.ts`](../src/core/yeses/answerKindWrites.bounded.test.ts) and,
+for the reviews and critiques the app starts,
+[`hostReviewWrites.bounded.test.ts`](../src/core/orchestrator/hostReviewWrites.bounded.test.ts).
+
+## One Allow button with a menu
+
+Two or more yeses to the same ask that differ only in how far they reach draw as one Allow button with a menu,
+the shape a review button's model menu and a plan approval's settings menu have (`MenuSplit`;
+`docs/task-graph.md`,
+"Settings picked at approval").
+Each yes stays its own card action,
+with its own id,
+effect and checks;
+the host names its kind and its words in one typed field,
+`CardAction.yes` ([`src/shared/allowMenu.ts`](../src/shared/allowMenu.ts)),
+and an agent's card that sets it is refused.
+`allowMenu` is the one reading of those actions: the button's words, the line above the footer and the press all come from it, so they name the same yes.
+
+- **Rows** run from the narrowest yes to the widest, each with one line on what it covers and when it ends; a separator comes before those that last until the person ends them.
+- **The start** is the card's default action; a card gives the start by where it puts its default, never in the window.
+- **A pick starts nothing.**
+  It changes the button's words and the one line above the footer,
+  belongs to that card alone,
+  and is part of its unsent draft,
+  so every window shows it ([`docs/card-authoring.md`](../docs/card-authoring.md),
+  "Unsent picks follow you").
+  Delete on the chevron goes back to the start, and so does a revision that no longer offers the pick.
+- **The press** sends the picked action's own id with the offer it was drawn from; `CardActions` refuses one from an older drawing as `action-changed`, whatever the card offers now.
+- **A yes left out** by a setting, a policy or the computer the card is read on stays as a dim row with why (`without`); any other yes the card cannot offer has no row.
+- **One yes** draws as a plain button, with the same line above it only where a dim row stands beside it.
+- **Older windows and the phone apps** read the same actions as separate buttons, with the body's own lines on their reach; a window that draws the menu hides those lines (`ALLOW_LINES_HIDDEN`).
+
+A merge, an action gate's question, a crewmate's own consent card, a site sign-in and a place's own question keep their buttons: their choices differ in what happens, not in how long one yes lasts.
+[`allowMenu.bounded.test.ts`](../src/core/orchestrator/allowMenu.bounded.test.ts) runs every set of the three kinds Only this time, For this task and Always, with no dim row,
+each start,
+pick and revision, through the real press:
+it gives the yes the button names,
+and never one the current card does not offer.
 
 ## Compositions
 

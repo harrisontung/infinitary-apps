@@ -80,7 +80,11 @@ export const LIVE_PLACES = {
     root: "task",
     paths: ["temp/claude/*/*/tasks/**", "temp/claude-*/*/*/tasks/**"],
   },
-  /** The same scratch among a closed task's kept working files; each later close adds a folder beside the first. */
+  /**
+   * The same scratch among a closed task's kept working files; each later close adds a folder beside the first.
+   * On this computer and on every one that lists such files, whichever computer the task's record names, or none:
+   * those a first mate left in its work's own list too (`KeptOutsideThere`).
+   */
   "kept-client-output": {
     by: "output",
     root: "kept",

@@ -203,6 +203,47 @@ export async function deleteOutside(
   }
 }
 
+/**
+ * The same order to a computer that keeps working files of a task whose
+ * record names another computer, or none, for the words due in those files.
+ * No session here holds a conversation there, so nothing here is
+ * let go of, reopened or copied. The order also reads what that computer
+ * still has of the task itself, such as a record a move left there.
+ */
+export async function deleteOutsideKept(
+  reach: OutsideReach,
+  deviceId: string,
+  taskId: string,
+  due: OutsideDue,
+): Promise<PlacedOutsideVisit> {
+  const computer = reach.nameOf(deviceId);
+  if (!reach.computers().includes(deviceId) && reach.knowsComputers()) return "gone";
+  if (!reach.devices.inReach(deviceId)) return { computer, until: "reach" };
+  if (
+    !reach.devices.takesCurrentWork(deviceId) ||
+    !reach.listsChange(deviceId, OUTSIDE_WORDS_IN_OUTPUTS)
+  )
+    return { computer, until: "update" };
+  try {
+    const { status } = workOrders["inf:session:delete-outside"].response.parse(
+      await reach.devices.ask(deviceId, "inf:session:delete-outside", [
+        {
+          orderId: `delete-outside-kept:${taskId}:${reach.now()}`,
+          task: taskId,
+          kinds: due.kinds,
+          legacy: due.legacy,
+          // It opens nothing there by itself.
+          holdReopen: true,
+        },
+      ]),
+    );
+    return status;
+  } catch (caught) {
+    if (caught instanceof DeviceOutOfReachError) return { computer, until: "reach" };
+    throw caught;
+  }
+}
+
 /** A visit's answer, naming the due files still in the hand-over folder there when any is, and saying when the program's store went. */
 function staying(
   visit: "changed" | "unchanged" | "waiting",

@@ -20,7 +20,8 @@ export type JsonSchema = {
   pattern?: string;
   minItems?: number;
   maxItems?: number;
-  additionalProperties?: boolean;
+  /** `false` closes an object, and `true` or a schema opens it to names it does not list. */
+  additionalProperties?: boolean | JsonSchema;
   patternProperties?: Record<string, JsonSchema>;
 };
 
@@ -117,14 +118,17 @@ export function zodShapeOf(schema: JsonSchema, at = "parameters"): Record<string
   );
 }
 
+/**
+ * An object inside a call. One that lists its fields and does not say it is
+ * open refuses any other by name: the served form leaves the closed flag out
+ * (`zodParameter`), and a field dropped in silence reads as one that was kept.
+ */
 function zodObjectOf(schema: JsonSchema, at: string): z.ZodObject {
   if (!schema.properties && !schema.patternProperties && schema.additionalProperties !== false)
     return z.object({}).passthrough();
   if (!schema.properties) throw new Error(`${at}: an object without declared fields`);
   const shape = zodShapeOf(schema, at);
-  if (schema.additionalProperties === false) return z.strictObject(shape);
-  const object = z.object(shape);
-  return schema.additionalProperties === true ? object.passthrough() : object;
+  return schema.additionalProperties ? z.looseObject(shape) : z.strictObject(shape);
 }
 
 const schemaCache = new WeakMap<object, z.ZodObject>();

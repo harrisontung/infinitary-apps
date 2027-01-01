@@ -6,6 +6,7 @@ description: How each kind of installation gets a new stable version, and how to
 Infinitary checks for a new stable version every few hours.
 Checking downloads nothing, and nothing installs until you choose it.
 An update keeps your saved work.
+An update you start in Infinitary waits until the message or reply you are typing or dictating is sent or cleared.
 
 ## When a new version is out
 

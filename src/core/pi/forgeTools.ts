@@ -4,9 +4,7 @@ import {
   openChangeInputSchema,
   type PresentationRecovery,
   presentationRecoverySchema,
-  type ShortStory,
   type StoryAround,
-  shortStorySchema,
   storyAroundSchema,
 } from "@shared/changePresentation";
 import {
@@ -14,6 +12,7 @@ import {
   MERGE_GUIDANCE_IMPACTS,
   MERGE_REPAIR_IMPACTS,
 } from "@shared/checkRepair";
+import { type RetiredStory, retiredStorySchema } from "@shared/retiredStory";
 import { WORKFLOW_RUNS_A_READ } from "@shared/workflowRuns";
 import { Type } from "typebox";
 import { appTool } from "../axi/appToolWords";
@@ -150,18 +149,18 @@ export const STORY_FILES_RULE =
   "Optional files the merge card offers to save (never uploaded): {path} of an added/edited file, by its project path, read from head; or {path, madeFrom} of a generated file (absolute or working-copy-relative path, full commit id). Later pushed versions retake in-change files and mark made ones earlier.";
 
 export const PREPARE_CHANGE_STORY_DESCRIPTION = [
-  "why one sentence; whatChanged 1-5 one-clause bullets of user gain; before and after one sentence each with measured numbers; checked 1-6 observed {check, result} facts outside recorded scenarios. With live validation, give one public validationRows [{id, scenario, evidence}] per scenario (app adds results/counts). Kept files open only on the merge card, never upload.",
+  "why one or two sentences for a reader who forgot the work; whatChanged 1-5 one-clause bullets of user gain; before and after one sentence each with measured numbers; checked 1-6 observed {check, result} facts outside recorded scenarios. With live validation, give one public validationRows [{id, scenario, evidence}] per scenario (app adds results/counts). Kept files open only on the merge card, never upload.",
   "Optional sections (up to 8): {id, data} matching a runbook schema, or {title, place why|what-changed|before-after|checked|how-it-was-checked|heading, order?, body, text} (body HTML file like whatChangedPart; text 1-20 PR lines).",
   WHAT_CHANGED_PART_RULE,
   STORY_FILES_RULE,
   `risk and requiredActions take ${appTool("emit_card")}'s risk and required_actions shapes and rules, a step's completion as {kind: manual|device-version|terminal} with that kind's fields; keep crew work in afterMerge.`,
-  "base, head and captureHead are full 40-char git rev-parse commit ids; later revisions keep the first base and kept Before media.",
-  "Before media name base, After media head; another version needs applicability and is kept, not displayed. Kind new has no Before.",
+  "Leave out base, head and captureHead: the app reads them, and later revisions keep the first base and kept Before media.",
+  "A picture taken at another version names it in captureHead, a full commit id, with applicability, and is kept, not displayed. Kind new has no Before.",
   "layout adjacent needs 2 media per state.",
   "Every After picture or poster carries faults, your answer for its final take to what a person using the view would call wrong: [] when nothing. Faults your change caused are refused (fix, retake, re-answer); before-change/chosen faults stay on the record, never drawn.",
   "One map view may sit beside noPicture when nothing on screen changed.",
   "squash: {subject, body} sets separate commit text, footers included; omit it to use the title and whatChanged paragraphs.",
-  "Public-writing rules apply (write for a stranger); publishable true declares you read it whole once as that stranger and it holds nothing personal or local.",
+  "Public-writing rules apply (write for a stranger); sending it declares you read it whole once as that stranger and it holds nothing personal or local.",
   AFTER_MERGE_STORY_RULE,
 ].join(" ");
 
@@ -169,7 +168,7 @@ export const PREPARE_CHANGE_TOOL = crewmateTool({
   name: "prepare_change",
   label: "Prepare change story",
   description:
-    "Prepare a two-tier story without showing a card or uploading. Commit demonstrated code first; use one title for story, PR and merge card. Aim for 150 open words on the card, 250 on the PR; fold commands, file names, counts, unfinished work and the PR's risk table, omitting empty sections and boilerplate. Never write versions, hashes or revisions in text; use base, head and captureHead. Pair ordered Before/After views under one heading; stack recordings. Inspect publishable media; drawn figures need inspected raster exports. Publish no private threads, local paths or secrets. Put public templates and issue refs in projectText. No setting change, new approval, upload fallback or evidence commit.",
+    "Prepare a two-tier story without showing a card or uploading. Commit demonstrated code first; use one title for story, PR and merge card. Aim for 150 open words on the card, 250 on the PR; fold commands, file names, counts, unfinished work and the PR's risk table, omitting empty sections and boilerplate. Never write versions, hashes or revisions in text. Pair ordered Before/After views under one heading; stack recordings. Inspect publishable media; drawn figures need inspected raster exports. Publish no private threads, local paths or secrets. Put public templates and issue refs in projectText. No setting change, new approval, upload fallback or evidence commit.",
   parameters: Type.Object({
     story: zodParameter<ChangePresentationDraft>(changePresentationDraftSchema, {
       dropPatterns: true,
@@ -290,15 +289,6 @@ export const SHOW_MERGE_CARD_TOOL = crewmateTool({
         description: `A change story in ${appTool("prepare_change")}'s story shape and rules.`,
       }),
     ),
-    // Its own parameter, so a refusal names the fields of the form given.
-    short_story: Type.Optional(
-      zodParameter<ShortStory>(shortStorySchema, {
-        dropPatterns: true,
-        // i18n-exempt: served only to crewmate models
-        description:
-          "The six fields that end an ordinary change, in place of story; the app reads its versions and branch itself. Work that needs more takes story.",
-      }),
-    ),
     reply: Type.Optional(
       Type.String({
         description: `As ${appTool("emit_card")}'s reply, when the card answers the captain's words.`,
@@ -332,34 +322,28 @@ export const SHOW_MERGE_CARD_TOOL = crewmateTool({
       }),
     ),
   }),
+  // Work begun before the one form still ends its change with the old words (`retiredStorySchema`).
+  validationFields: {
+    short_story: zodParameter<RetiredStory>(retiredStorySchema, { dropPatterns: true }),
+  },
   bind: (delegate) => {
     const show = delegate.onShowMergeCard;
     return (
       show &&
       (async (
-        {
-          id,
-          story: whole,
-          short_story: short,
-          reply,
-          interim,
-          answers_message,
-          after,
-          asks_first,
-          since_seen,
-        },
+        { id, story, reply, interim, answers_message, after, asks_first, since_seen, ...unserved },
         signal,
       ) => {
         let staged: Awaited<ReturnType<typeof stageChangePresentation>> | undefined;
-        if (whole && short)
-          // i18n-exempt: refusal served only to the crewmate
+        const { short_story: retired } = unserved as { short_story?: RetiredStory };
+        if (story && retired)
+          // i18n-exempt: served to a crewmate
           throw new Error("Give story or short_story, not both. Nothing was saved.");
-        const story = whole ?? short;
-        if (story) {
+        if (story || retired) {
           const root = cardPictureRoot(delegate);
           if (!root) throw new Error("This task has no retained-evidence folder.");
           staged = await stageChangePresentation(
-            story,
+            story ?? { retired: retired as RetiredStory },
             root,
             delegate.cardBodiesDir,
             cardFileRoot(delegate),
@@ -713,7 +697,7 @@ export const GITHUB_WRITE_TOOL = crewmateTool({
     allowance: Type.Optional(
       Type.String({
         description:
-          "Only for a write your task would keep, on your own project or through the github.com sign-in: a yes still standing whose words cover it - a heard direction's d: id, an Already allowed card, or standing. It then goes once with no card; the app checks only that the yes stands. A yes the action gate kept lets only its own call run and passes no write. Never for an unsafe data reader, an integration, or another project outside the github.com sign-in.",
+          "Only for a write your task would keep, on your own project or through the github.com sign-in: a yes still standing whose words cover it - a heard direction's d: id, an Already allowed card, or standing. It then goes once with no card; the app checks only that the yes stands. A yes the action gate kept lets only its own call run and passes no write. Never for an unsafe data reader, a task that only answers, an integration, or another project outside the github.com sign-in.",
       }),
     ),
     reason: Type.Optional(

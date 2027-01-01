@@ -5,7 +5,8 @@ import { CLAUDE_PROVIDER_ID } from "@shared/providers";
 import { CLAUDE_FOLDER_FILE, MADE_LOGIN_FILE } from "../claude/claudeAuth";
 import { HOME_ADDRESSES_FILE, JoinedHome } from "../devices/joinedHome";
 import { DISPLAY_KEY_FILE, isDisplayKeyPart } from "../displayKey";
-import { ENVIRONMENTS_DIR, endEveryContainer } from "../environments/computerEnvironments";
+import { endEveryContainer } from "../environments/computerEnvironments";
+import { ENVIRONMENTS_DIR } from "../environments/environmentFolders";
 import { HOME_ARRIVING_DIR } from "../homeMove/arriving";
 import { removeUnlocking } from "../removePastRefusals";
 import { workSecretRunsDir, workSecretRunsLeft } from "../secrets/runFolder";
@@ -102,6 +103,8 @@ const ALWAYS = [
   "worktree-seeds",
   "worktree-trash",
   "task-channel",
+  // What tells each working copy from another folder at its place (`markCopy`).
+  "copy-notes",
   // The branches the home named for each task, which only this computer's git endpoint reads.
   "task-branches",
   HOME_ARRIVING_DIR,
@@ -194,7 +197,8 @@ export async function cleanUp(options: CleanUpOptions): Promise<CleanUpResult> {
   for (const task of listed ?? []) {
     if (begun.has(copies.dir(task))) continue;
     // One that cannot be read is kept: nobody can tell it holds nothing.
-    const status = await copies.status(task).catch(() => null);
+    // `status` would answer clean for a folder that is not the task's.
+    const status = await copies.copyStatus(task).catch(() => null);
     if (!status) unreadable.push(copies.dir(task));
     if (!status || (status.present && holdsUnmergedWork(status))) kept.push(copies.dir(task));
   }

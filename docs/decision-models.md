@@ -80,7 +80,7 @@ and a date reminder to the user message),
 no tools,
 no MCP servers,
 none of the person's Claude notes and none of their settings but their company access,
-proxy and certificate authority (`tools: []`,
+proxy, certificate authority and privacy choices (`tools: []`,
 `strictMcpConfig`,
 `settingSources: []`,
 `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`),
@@ -206,17 +206,43 @@ a section of its own beside Models (the captain's pick on INF-17677),
 introduced as "One model answers quick questions,
 such as which level a task needs."
 
-One line, by state, names what answers now: `auto · your cheapest slotted model` by default; the pinned model's name while it answers; `Jev · TypeSafe · on` or `Gemini Decision 1 · Google · on` with `last answer · Task classification: Fix · 412 tokens` when the native option is ready; the provider model and its price while a provider pick answers.
-A saved choice that does not answer yet says so, who answers in its place and until when, so a choice saved where no approval is asked, as a configuration command saves it, never reads as auto (INF-12346): `You chose Jev · your cheapest placed model answers until you turn it on`, `… until its key is added`, `… until its key is replaced` after the vendor refuses the key (a 401, and for Google a 400 naming `API_KEY_INVALID`), `… until OpenRouter is signed in`, or `… until OpenRouter lists it again`.
-The last answer is the newest call that answered, from whichever use asked: the home keeps the use and every answer of that call in memory until the app quits, and the row names the use and words each answer from the catalog in the window's language (`decisionLastAnswerLine`, `src/shared/decisionAnswerWords.ts`), on a smaller line beneath the answerer line that wraps rather than being cut, such as `last answer · Reader check on cards: sentences too long and opening says what it means · 612 tokens`, never an option id.
+One line,
+by state,
+names what answers now:
+`auto your cheapest slotted model` by default;
+the pinned model's name while it answers;
+`Jev TypeSafe on` or `Gemini Decision 1 Google on` with `last answer Task classification: Fix 412 tokens` when the native option is ready;
+the provider model and its price while a provider pick answers.
+A saved choice that does not answer yet says so,
+who answers in its place and until when,
+so a choice saved where no approval is asked,
+as a configuration command saves it,
+never reads as auto (INF-12346):
+`You chose Jev your cheapest placed model answers until you turn it on`,
+`… until its key is added`,
+`… until its key is replaced` after the vendor refuses the key (a 401,
+and for Google a 400 naming `API_KEY_INVALID`),
+`… until OpenRouter is signed in`,
+or `… until OpenRouter lists it again`.
+The last answer is the newest call that answered,
+from whichever use asked:
+the home keeps the use and every answer of that call in memory until the app quits,
+and the row names the use and words each answer from the catalog in the window's language (`decisionLastAnswerLine`,
+`src/shared/decisionAnswerWords.ts`),
+on a smaller line beneath the answerer line that wraps rather than being cut,
+such as `last answer Reader check on cards: sentences too long and opening says what it means 612 tokens`,
+never an option id.
 A failed call leaves it as it was (rule 5), and a home that does not send the use (`src/shared/contract-changes/decision-last-use.md`) gets the tokens alone.
 The line names a pinned model only while it is the model answering: the view's `pinned` state comes from the same checks the call makes before it picks an account (`AdaptedDecisionModel.pinState`).
-A pick no signed-in account serves reads `chosen model unavailable · using your cheapest slotted model`, and the walk answers in its place; a named custom connection that cannot answer reads `chosen model unavailable · decisions go unanswered`, because it never moves to another account.
+A pick no signed-in account serves reads `chosen model unavailable, using your cheapest slotted model`,
+and the walk answers in its place;
+a named custom connection that cannot answer reads `chosen model unavailable, decisions go unanswered`,
+because it never moves to another account.
 Neither names the model, since a model that is gone may have only its id left.
 On Auto,
 while the levels hold no available model and nothing stands in for them (`docs/routing.md`,
 "The fallback"),
-`pinned` is `held` and the line reads `no model in your levels is available · decisions go unanswered until one is`;
+`pinned` is `held` and the line reads `no model in your levels is available, decisions go unanswered until one is`;
 a pick that is gone reads held too then.
 With nothing signed in both still read held for a person who changed a level, and neither does for one who never did.
 No work waits on an unanswered question:
@@ -250,7 +276,7 @@ not at the foot of Intelligence;
 while the group is not drawn (the Decisions view not read,
 or no model placed) it and a failed read show in the board's always-shown body,
 or beside Live voice when no board is drawn,
-and while any write on the Models board is out the board says "Saving…" above its levels (INF-10279).
+and while a change only the first mate's computer can judge is out, such as a decision key, a provider's pick or a reset of the levels, the board says "Saving…" above its levels (INF-10279).
 Secrets' Manage on a kept key opens Decisions on the key menu of the first maker whose key is kept, Jev's before Gemini Decision 1's.
 Its view records the current approval screen in the existing settings owner; the key call alone records the first.
 
@@ -729,6 +755,7 @@ Hermetic tests use a stand-in System One server and fake account credentials, ne
 ### OpenRouter
 
 The address is `https://openrouter.ai/api/v1/systemone`, OpenRouter's System One equivalent of its alpha Decisions API.
+Its 402 and 403 are named by OpenRouter's documented fields, and a spent limit holds the account ([allowances](quota.md#a-limit-set-at-openrouter)).
 The Pi 1.10.0 catalog lists 48 decision models there from 18 makers, LiquidAI's d1 family and Respan's yes/no-only Span models among them, and Decisions offers all of them.
 `INFINITARY_OPENROUTER_DECISIONS_BASE_URL` redirects only this classifier's request address inside Pi's request callback in unpackaged dev/e2e runs; packaged builds ignore it.
 

@@ -2,6 +2,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ForgeCheckState } from "../src/shared/checkSnapshot.ts";
 import type { NamedLine } from "../src/shared/namedList.ts";
+import { FACT_GAP } from "../src/shared/factGap.ts";
 import type { TaskFactsInput } from "../src/shared/taskFacts.ts";
 import { taskPriorityMarkOf } from "../src/shared/taskPriority.ts";
 import type { TaskPlanItem } from "../src/shared/taskPlan.ts";
@@ -124,6 +125,7 @@ try {
   const { laneWords, timeWords } = await runner.import<typeof import("../src/renderer/src/cards/taskTimeWords.ts")>(
     join(REPO_ROOT, "src/renderer/src/cards/taskTimeWords.ts"));
   const { crewStateOf } = await runner.import<typeof import("../src/renderer/src/cards/crewmateState.ts")>(join(REPO_ROOT, "src/renderer/src/cards/crewmateState.ts"));
+  const { recordBuildsOn } = await runner.import<typeof import("../src/shared/recordBuildsOn.ts")>(join(REPO_ROOT, "src/shared/recordBuildsOn.ts"));
   const { recordAsksOf, recordWordsFoldName } = await runner.import<{
     recordAsksOf: (task: TaskDetail) => Array<{ id: string }>;
     recordWordsFoldName: (task: TaskDetail) => string | null;
@@ -715,8 +717,9 @@ try {
         workPosture: { state: "active", reason: "job" } }),
       keyed(16, "WEB", "p-web", "Swap the hero copy", { ...started(8), activity: "idle", blockedBy: ["INF-2"],
         workPosture: { state: "idle", reason: "dependency" } }),
+      // Issue #1174: a wait for a time, active for older views, counts as idle.
       keyed(17, "INF", "p-inf", "Retry the tide table", { ...started(7), activity: "idle",
-        workPosture: { state: "idle", reason: "timed-wait" } }),
+        workPosture: { state: "active", reason: "timed-wait" } }),
       keyed(18, "HAR", "p-har", "Answer the guidance", { ...started(6), activity: "idle",
         workPosture: { state: "active", reason: "guidance" } }),
       keyed(19, "INF", "p-inf", "Plan the next pier", { status: "open", firstmate: "handed" }),
@@ -739,8 +742,13 @@ try {
       { kind: "spawn", taskKey: "INFRA-3", text: "Started: a key that only begins with INF", at: now - 6 * min },
       { kind: "done", taskKey: "INF-77", text: "Merged: a task the board no longer lists", at: now - 5 * min },
     ];
+    // Two tasks waiting for a time on a board of their own, so the header's totals read them alone.
+    const waits = ["Publish after review", "Watch the download"].map((title, i) => keyed(20 + i, "INF", "p-inf", title, {
+      ...started(7), activity: "idle", workPosture: { state: "active", reason: "timed-wait" } }));
+    const tallied = { seq: 1, tasks: waits, projects: projects.slice(0, 1) };
     return {
       board, one, lines,
+      tallied: { board: tallied, pills: projectPillsOf(tallied) },
       pills, shown: pillShown(pills),
       lights: tasks.map((task) => ({ id: task.id, light: workingLightOf(task) })), oneShown: pillShown(projectPillsOf(one)),
       held: ["p-inf", "p-old", "p-gone", null].map((saved) => ({ saved, held: heldFocus(saved, pills),
@@ -803,7 +811,7 @@ try {
             if (line.kind === "done") return { fold: line.count, open: line.open, keys: line.keys };
             const status = taskStatusOf(line.task as never, now);
             return { key: line.task.key, mark: status.mark, priority: taskPriorityMarkOf(line.task) ?? undefined, folded: line.folded,
-              note: [taskStatusLabel(status), line.release].filter(Boolean).join(" · ") };
+              note: [taskStatusLabel(status), line.release].filter(Boolean).join(FACT_GAP) };
           }) })),
     });
     return { now, board: { seq: 1, ...board }, asks, readings: [
@@ -834,13 +842,13 @@ try {
       row(2915, "Name the computer", { ...started(5), ...running, parentId: "t-2914" }),
       row(2916, "Spell the place", { ...started(4), ...running, parentId: "t-2915" }),
       row(2905, "Chart the harbour entrance", { priority: 1, pinnedAt: now - 12 * min,
-        queueWait: { line: "Waiting for a free crewmate · since Nov 6, 8:40 AM", since: now - 20 * min } }),
+        queueWait: { line: "Waiting for a free crewmate\u2003since Nov 6, 8:40 AM", since: now - 20 * min } }),
       row(2906, "Count the buoys", { priority: 1, startAttempt: { phase: "preparing" } }),
       row(2917, "Relight the lamp", { priority: 3, projectId: "p-har", place: { where: "on Studio", name: "Studio", reach: "connecting" } }),
       row(2931, "Ring the harbour bell", { priority: 3, projectId: "p-har", place: { where: "on Studio", name: "Studio", reach: "in-reach", updating: true } }),
       row(2907, "Mend the harbour nets", { startPolicy: "on-request", foundOn: "INF-2901", filingNew: true }),
       row(2908, "Paint the jetty", { startPolicy: "on-request", startNotice: { reason: "No crewmate could start" },
-        queueWait: { line: "Could not start. No crewmate could start · since Nov 6, 8:10 AM", since: now - 50 * min } }),
+        queueWait: { line: "Could not start. No crewmate could start\u2003since Nov 6, 8:10 AM", since: now - 50 * min } }),
       row(2909, "Clear the slipway", { startPolicy: "on-request", ...flags(false, true), pinnedAt: now - 40 * min }),
       // Only its short name holds "harbour", so a search finds the words a row shows.
       row(2910, "Dredge the channel", { shortTitle: "Harbour channel", startPolicy: "on-request", priority: 0, ...flags(true, false) }),
@@ -1065,7 +1073,7 @@ try {
       ["backlog, never started", { ...unstarted, startPolicy: "on-request", dropEffects: effects([], ["INF-3002"], ["INF-3003", "INF-3004"]) }, null],
       ["backlog, its card still asking", { ...unstarted, startPolicy: "on-request", openQuestions: [{ id: "card-3000", title: "Make the charts public?" }],
         dropEffects: effects([], ["INF-3002"], []) }, null],
-      ["queued behind other work, held by a gate", { ...unstarted, queueWait: { line: "Waiting for a free crewmate · since 9:40 AM", since: now - 20 * min },
+      ["queued behind other work, held by a gate", { ...unstarted, queueWait: { line: "Waiting for a free crewmate\u2003since 9:40 AM", since: now - 20 * min },
         hold: { title: "Held until the allowance resets", text: "It starts once your plan's allowance resets." } }, null],
       ["queued, waiting on two tasks", { ...unstarted, startPolicy: "on-request", blockedBy: ["INF-3010", "INF-3011"], flags: { blocked: true, held: false, needsYou: false, ready: false },
         dropEffects: effects([], ["INF-3002", "INF-3005"], ["INF-3003"]) }, null],
@@ -1123,6 +1131,9 @@ try {
       ["held by a gate after starting", { activity: "idle", workPosture: { state: "idle", reason: "inactive" }, hold: { title: "Held for the tide", text: "It goes on at high tide." } }, null],
       ["standing waits with no times", { activity: "idle", workPosture: { state: "idle", reason: "timed-wait" },
         waits: [wait("w-1", "job", "Sounding job"), wait("w-2", "start", "Start at the tide")] }, null],
+      ["waiting for a time", { activity: "idle", workPosture: { state: "active", reason: "timed-wait" } }, null],
+      ["waiting for a time after an interruption", { activity: "interrupted", workPosture: { state: "active", reason: "timed-wait" } }, null],
+      ["put off until a date after an interruption", { activity: "interrupted", workPosture: { state: "idle", reason: "timed-wait", putOff: "date" } }, null],
       ["a lone job wait", { activity: "idle", workPosture: { state: "active", reason: "job" }, waits: [wait("w-3", "job", "Sounding job")] }, null],
       ["a decision wait beside its card", { activity: "idle", workPosture: { state: "idle", reason: "captain" }, waitingCardId: "card-3001-b",
         waits: [wait("w-4", "decision", "Your answer")] }, null],
@@ -1130,7 +1141,7 @@ try {
       // A failed start that lacked room: the bar's notice alone says why and that it starts again by itself.
       ["could not start, starts again once there is room", { ...unstarted, startPolicy: "on-request",
         startNotice: { reason: "This Mac has no subscription that can take this task now.", retries: true },
-        queueWait: { line: "Could not start. This Mac has no subscription that can take this task now. · since 4:20 PM", since: now - 40 * min },
+        queueWait: { line: "Could not start. This Mac has no subscription that can take this task now.\u2003since 4:20 PM", since: now - 40 * min },
         waits: [wait("w-7", "backlog", "Waiting for Start")] }, null],
       // Each shortage Start now can name: the bar offers it, and asks once in the shortage's own words.
       ...(["warning", "critical", "memory", "processor"] as const).map((short): [string, Record<string, unknown>, null] => [
@@ -1140,6 +1151,8 @@ try {
         queueWait: { line: "Waiting for a computer with a sign-in", since: now - 6 * min } }, null],
       ["back in the backlog, waiting on a task", { activity: "idle", workPosture: { state: "idle", reason: "dependency" }, backlogSince: now - 15 * min,
         startPolicy: "on-request", blockedBy: ["INF-3010"] }, null],
+      ["a saved plan, waiting on a task", { activity: "idle", workPosture: { state: "idle", reason: "dependency" }, backlogSince: now - 15 * min,
+        savedPlan: true, startPolicy: "on-request", blockedBy: ["INF-3010"] }, null],
       ["its browser in your hands", { activity: "idle", workPosture: { state: "idle", reason: "inactive" },
         browser: { state: "open", site: "localhost:5173", url: "http://localhost:5173/", title: "Chart", control: "captain" } }, null],
       ["merged as a pull request", { status: "done", activity: null, workPosture: undefined, closedReason: "landed", closedAt: now - 31 * min,
@@ -1162,6 +1175,14 @@ try {
       ["a filing under way, built without a plan", { filing: { why: "", originKey: "INF-2990", verdict: "Worth doing now" },
         skippedPlanBecause: "A one-line fix.", intent: null, asks: [ask("a-3", 50, "go ahead")] }, null],
       ["a first mate's own operation", { kind: "operation", intent: null }, null],
+      // Outside request #471: work built on a plan opens the plan.
+      ["backlog, built on a plan answered on its card", { ...unstarted, startPolicy: "on-request",
+        basis: { ref: "INF-2970", verified: true, task: { id: "t-2970", key: "INF-2970", title: "Plan the harbour chart", cardId: "card-2970" } } }, null],
+      ["built on a task with no answered card", {
+        basis: { ref: "INF-2971", verified: true, task: { id: "t-2971", key: "INF-2971", title: "Find where the reef moved" } } }, null],
+      ["a part whose basis is its parent", { parentId: "t-2970",
+        basis: { ref: "INF-2970", verified: true, task: { id: "t-2970", key: "INF-2970", title: "Plan the harbour chart", cardId: "card-2970" } } }, null],
+      ["its basis is no longer found", { basis: { ref: "INF-404", verified: false } }, null],
     ];
     // The Files tab's bound: every way two cards can each hold at most two items of a small pool that has each way two
     // items can be the same content or not - a file on both cards, a file and a picture of the same bytes, two copies of
@@ -1236,7 +1257,7 @@ try {
         crew: crewStateOf(row, live ? { taskId: row.id, text: "", since: live.since } : null),
         attention: withRows(recordAttentionOf(row, now)),
         closed: closed?.map((part) => ("text" in part ? part.text : "at" in part ? checksFinishedAgo(part.at, now) : part.change.words)).join("") ?? null,
-        fold: recordWordsFoldName(row), asks: recordAsksOf(row).map((entry) => entry.id),
+        buildsOn: recordBuildsOn(row), fold: recordWordsFoldName(row), asks: recordAsksOf(row).map((entry) => entry.id),
         drop: end ? { refusal, question: question?.map(withRows) ?? null } : null };
     }) };
   }
@@ -1273,6 +1294,8 @@ try {
         workPosture: { state: "idle", reason: "inactive" }, backlogSince: now - 15 * min })],
       ["backlog, started and waiting on a task", row(3109, "Repair the winch", { ...started(50), activity: "idle",
         workPosture: { state: "idle", reason: "dependency" }, backlogSince: now - 15 * min, blockedBy: ["INF-3101"] })],
+      ["backlog, a saved plan", row(3149, "Plan the new breakwater", { ...started(50), activity: "idle",
+        workPosture: { state: "idle", reason: "inactive" }, backlogSince: now - 15 * min, savedPlan: true })],
       ["queued", row(3110, "Count the buoys", { startPolicy: "when-ready" })],
       ["queued, waiting on a task", row(3111, "Light the buoys", { startPolicy: "when-ready", ...flags(true, false), blockedBy: ["INF-3110"] })],
       // Each shortage Start now can name, since the phone words the question itself.

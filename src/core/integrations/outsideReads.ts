@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { HANDOVER_FILE_NAME } from "@shared/work";
 import { z } from "zod";
 import { kindAt } from "../files/noFollow";
@@ -86,6 +87,12 @@ const fileSchema = z.object({
    */
   wholeReads: z.array(z.object({ at: z.number(), readers: z.array(z.string()) })).optional(),
   overflow: overflowReadSchema.optional(),
+  /**
+   * The Kept working files entries on each computer that runs work, by device
+   * id and key, each with the moment up to which its words were due when it
+   * was last read (`KeptOutsideThere`).
+   */
+  keptRead: z.record(z.string(), z.record(z.string(), z.number())).default({}),
 });
 
 /** One file from outside a task's hand-over folder holds (`OutsideReads.saved`). */
@@ -266,6 +273,18 @@ export class OutsideReads {
     this.write();
   }
 
+  /** Up to when each kept entry elsewhere was read, by device id and key. */
+  keptRead(): Readonly<Record<string, Readonly<Record<string, number>>>> {
+    return this.state.keptRead;
+  }
+
+  /** Replaces the whole of it, and writes only a change: a pass a minute says it. */
+  keepKeptRead(read: Readonly<Record<string, Readonly<Record<string, number>>>>): void {
+    if (isDeepStrictEqual(this.state.keptRead, read)) return;
+    this.state.keptRead = structuredClone(read);
+    this.write();
+  }
+
   /** A file from outside was saved into a task's hand-over folder at `at`. */
   saved(reader: string, file: string, label: string, at: number): void {
     const files = (this.state.files[reader] ?? []).filter((entry) => entry.file !== file);
@@ -348,6 +367,14 @@ export class OutsideReads {
   earliestDue(reader: string, cutoff: number): number | undefined {
     const hour = this.state.hours[reader]?.find((entry) => (entry + 1) * READ_HOUR_MS <= cutoff);
     return hour === undefined ? undefined : hour * READ_HOUR_MS;
+  }
+
+  /** Whether words this conversation read came due after `after`, by `cutoff`. */
+  dueBetween(reader: string, after: number, cutoff: number): boolean {
+    return (this.state.hours[reader] ?? []).some((hour) => {
+      const dueAt = (hour + 1) * READ_HOUR_MS;
+      return dueAt > after && dueAt <= cutoff;
+    });
   }
 
   /** A pass replaced everything read by `cutoff` in this conversation. */

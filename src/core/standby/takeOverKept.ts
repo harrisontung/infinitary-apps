@@ -1,7 +1,10 @@
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { type Said, said } from "@shared/i18n/said";
+import Database from "better-sqlite3";
 import { z } from "zod";
+import { staysWithComputer } from "../homeMove/record";
+import { moveLeftoverNotes } from "../storage/taskEventStore";
 import { KEPT_JOBS_FILE, keptJobsText, readKeptJobs, withComputer } from "../tasks/keptJobs";
 import {
   readStopsLeftWith,
@@ -18,8 +21,11 @@ import { readStops, STOPS_FILE_NAME } from "../tasks/taskStops";
  * them (`KeptJobs.leave`, `takeStopsLeftHere`): each job the old home ran
  * itself is named under its way back, the computer it returns as, and each
  * task's stops and keeps are set aside for it, since their commands were
- * written for it. This computer's own jobs become its own in the arrive's
- * hand-over (`handOverKeptJobs`).
+ * written for it. What its closes could not stop stays its own too: each
+ * task's `leftovers.json` stays out of the record, which the old home's
+ * own record keeps for its work when it returns, and the close reports are
+ * named under its way back. This computer's own jobs become its own in the
+ * arrive's hand-over (`handOverKeptJobs`).
  */
 
 /** The record's path of the kept jobs a takeover could name under no computer, which Activity says once. */
@@ -63,21 +69,38 @@ export async function takeOverKept(
     }
   }
   for (const path of paths) {
+    if (!staysWithComputer(path)) continue;
     const parts = path.split("/");
-    if (parts[0] !== "crewmates" || parts.length !== 3) continue;
-    if (parts[2] === `${STOPS_FILE_NAME}.next`) {
-      await rm(at(path), { force: true });
-      next.delete(path);
-      continue;
+    if (parts[2] === STOPS_FILE_NAME) {
+      await setStopsAside(dirname(at(path)), oldHome);
+      next.add(`crewmates/${parts[1]}/${STOPS_LEFT_WITH_FILE}`);
     }
-    if (parts[2] !== STOPS_FILE_NAME) continue;
-    const folder = dirname(at(path));
-    await setStopsAside(folder, oldHome);
     await rm(at(path), { force: true });
     next.delete(path);
-    next.add(`crewmates/${parts[1]}/${STOPS_LEFT_WITH_FILE}`);
   }
+  if (next.has(RECORD_DATABASE)) nameReports(at(RECORD_DATABASE), oldHome);
   return [...next];
+}
+
+const RECORD_DATABASE = "firstmate.db";
+
+/**
+ * The old home's unresolved close reports, the record's null, go under its
+ * way back, whose own record keeps their leftovers; with none they leave
+ * the notices, as its jobs leave the list.
+ */
+function nameReports(file: string, oldHome: OldHome): void {
+  const db = new Database(file, { fileMustExist: true });
+  try {
+    // A record with no events yet holds no report to name.
+    const events = db
+      // i18n-exempt: SQL, never shown to a person
+      .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'task_events'")
+      .get();
+    if (events) moveLeftoverNotes(db, null, oldHome.computer ?? "resolved");
+  } finally {
+    db.close();
+  }
 }
 
 /**

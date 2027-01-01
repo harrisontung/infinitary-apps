@@ -6,6 +6,7 @@ description: Cách từng kiểu cài đặt nhận phiên bản ổn định m�
 Infinitary kiểm tra phiên bản ổn định mới vài giờ một lần.
 Việc kiểm tra không tải gì xuống, và không có gì được cài đặt cho đến khi bạn chọn.
 Bản cập nhật giữ nguyên công việc đã lưu của bạn.
+Bản cập nhật bạn bắt đầu trong Infinitary chờ đến khi tin nhắn hoặc câu trả lời bạn đang gõ hoặc đọc chính tả được gửi hoặc xóa.
 
 ## Khi có phiên bản mới {#when-a-new-version-is-out}
 

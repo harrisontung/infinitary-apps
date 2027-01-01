@@ -61,6 +61,8 @@ export type TaskProtocolOptions = {
       extraIds: readonly string[],
       evidence?: readonly CardObservation[],
     ): Parts<TaskCardRow[]>;
+    /** A task's newest answered card, closed (`CardService.answeredCardOf`). */
+    answeredCardOf?(taskId: string): string | undefined;
     /**
      * The task's card observations, oldest first: a record's read takes them once and hands
      * them to its time, timeline and Cards row, which would each read them again (#2092).

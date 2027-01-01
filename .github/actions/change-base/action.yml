@@ -141,7 +141,9 @@ runs:
             if [ -z "$others" ]; then
               in_batch=true
               echo "batch=$base" >> "$GITHUB_OUTPUT"
-              echo "::notice title=Checked in the batch::This branch is built on $kind, so the batch's own run checks it with every change beside it once it joins, and this check runs only the release notes check, pnpm check and any job order stand-ins, from that version, and skips its other steps."
+              typecheck=
+              [ "$EVENT" != workflow_dispatch ] || typecheck="the typecheck, "
+              echo "::notice title=Checked in the batch::This branch is built on $kind, so the batch's own run checks it with every change beside it once it joins, and this check runs only the release notes check, ${typecheck}pnpm check and any job order stand-ins, from that version, and skips its other steps."
             else
               first=$(head -n1 <<< "$others")
               echo "::notice title=Checked on its own::This branch is built on $kind, and carries commit ${first%% *}, which branch ${first#* } pushed, so it is no held batch's fix or told rebuild: this check runs every step, measured from that version."

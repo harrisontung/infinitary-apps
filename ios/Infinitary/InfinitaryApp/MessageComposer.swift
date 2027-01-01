@@ -54,7 +54,7 @@ struct MessageComposer: View {
 
     /// Call stands where Send does while there is nothing to send.
     private var callInSendsPlace: Bool {
-        session.offersCall && !session.call.on && !loading && photos.isEmpty && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        session.offersCall && !session.call.onAnywhere && !loading && photos.isEmpty && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     /// At rest beside the pill with nothing to send, Send would only take the short placeholder's room.
@@ -192,6 +192,9 @@ struct MessageComposer: View {
                     }
                 }
                     if session.call.on { PhoneCallRow(call: session.call).frame(maxWidth: compact ? 260 : .infinity) }
+                    else if let other = session.call.elsewhere {
+                        PhoneOtherCallRow(other: other, session: session).frame(maxWidth: compact ? 260 : .infinity)
+                    }
                 }
                     // INF-589 item 11: out of reach, the input dims; a draft stays typeable and is kept. INF-3462: only what
                     // the box holds dims, so its glass keeps blurring the crew scene that passes behind it.
@@ -202,7 +205,7 @@ struct MessageComposer: View {
             .frame(maxWidth: besideRest ? PhoneColumn.inside : .infinity).frame(maxWidth: .infinity)
             .padding(.leading, besideRest ? messageContext.pillInset : 0)
             if let problem = session.call.problem {
-                PhoneCallNotice(problem: problem, computer: session.mac.name, again: dial) { session.call.dismissProblem() }
+                PhoneCallNotice(problem: problem, computer: session.mac.name, onDevice: session.call.elsewhere?.device, again: dial) { session.call.dismissProblem() }
             }
             if loading { ProgressView(PhoneMessages.phoneComposerAddingPhotos()) }
             // INF-4012 piece 2: reading only, the first mate still hears plain words, and the line says so.
@@ -243,6 +246,12 @@ struct MessageComposer: View {
                 messageContext.draft = nil
                 text = text.isEmpty ? draft : "\(draft) \(text)"
                 focused = true
+            }
+            .onChange(of: messageContext.returned?.id, initial: true) {
+                guard let back = messageContext.returned else { return }
+                messageContext.returned = nil
+                text = PhoneMessageContext.ahead(back.words, of: text)
+                photos = PhonePictureBudget.kept(back.photos + photos, sets: session.homeTakesPictureSets) { $0.data.count }
             }
             // Use in my reply on a past card: the viewer's quoted note goes after what is typed, unsent.
             .onChange(of: messageContext.quote, initial: true) { _, quote in

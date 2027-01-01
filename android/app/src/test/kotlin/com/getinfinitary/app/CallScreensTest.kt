@@ -1,14 +1,18 @@
 package com.getinfinitary.app
 
 import android.app.Application
+import android.view.KeyEvent
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -59,11 +63,106 @@ class CallScreensTest : PhoneScreenFixture() {
     @Test @Config(fontScale = 2.0f) fun callAtTwiceTheTextSize() = drawCall("text-200")
     @Test @Config(qualifiers = WIDE) fun callOnAWideTablet() = drawCall("wide", wide = true)
 
+    @Test fun aCallOnAnotherDevice() = drawOtherCall("light")
+    @Test @Config(qualifiers = "+night") fun aCallOnAnotherDeviceInDark() = drawOtherCall("dark", dark = true)
+    @Test @Config(qualifiers = "+ar") fun aCallOnAnotherDeviceInArabic() = drawOtherCall("arabic")
+    @Test @Config(fontScale = 2.0f) fun aCallOnAnotherDeviceAtTwiceTheTextSize() = drawOtherCall("text-200")
+
     @Test fun turns() = drawTurns("light")
     @Test @Config(qualifiers = "+night") fun turnsInDark() = drawTurns("dark", dark = true)
     @Test @Config(qualifiers = "+ar") fun turnsInArabic() = drawTurns("arabic", arabic = true)
     @Test @Config(fontScale = 2.0f) fun turnsAtTwiceTheTextSize() = drawTurns("text-200")
     @Test @Config(qualifiers = WIDE) fun turnsOnAWideTablet() = drawTurns("wide")
+
+    /**
+     * The outside report that a call left on at an unattended computer could not be seen or stopped from another device:
+     * the message box names the device on the call and ends it, in the Call button's place, and so does every other tab.
+     */
+    private fun drawOtherCall(look: String, dark: Boolean = false) {
+        val computer = StandInComputer(OFFERS + (PhoneRequest.`callNow`.raw to onNow("Studio")))
+        val session = inReach(computer, dark = dark, changes = listOf(PhoneContract.callsOffered, PhoneContract.callElsewhere))
+        until { computer.answer(); session.homeOffersCalls.value && showing("other-call-row") }
+        val words = PhoneMessages.`phoneCallOtherDevice`("Studio")
+        compose.onNodeWithTag("call-words", useUnmergedTree = true).assertTextEquals(words)
+        compose.onNodeWithTag("call-start").assertDoesNotExist()
+        compose.onNodeWithTag("call-mute").assertDoesNotExist()
+        whole("other-call-row"); whole("call-end")
+        picture("call-other-device-$look")
+
+        compose.onNodeWithTag("tab-tasks").performClick()
+        compose.onNodeWithTag("other-call-chip").assertIsDisplayed()
+        compose.onNodeWithTag("call-words", useUnmergedTree = true).assertTextEquals(words)
+        whole("call-end")
+        picture("call-other-device-tasks-$look")
+        compose.onNodeWithTag("call-end").performClick()
+        until { computer.answer(); asked(computer, PhoneRequest.`callEnd`).isNotEmpty() }
+        assertEquals(listOf("call-7"), asked(computer, PhoneRequest.`callEnd`).map { it["args"].list.single().text })
+        compose.onNodeWithTag("tab-home").performClick()
+        // It is on until the computer says it is over.
+        compose.onNodeWithTag("other-call-row").assertIsDisplayed()
+        hearsNow(computer, 1, null)
+        until { showing("call-start") }
+        compose.onNodeWithTag("other-call-row").assertDoesNotExist()
+    }
+
+    /** The same report: a call on a device the computer names none for still shows, and End waits while the computer is out of reach. */
+    @Test fun aCallOnADeviceWithNoNameShowsAndItsEndIsOffOutOfReach() {
+        val computer = StandInComputer(OFFERS + (PhoneRequest.`callNow`.raw to onNow(null)))
+        val session = inReach(computer, changes = listOf(PhoneContract.callsOffered, PhoneContract.callElsewhere))
+        until { computer.answer(); showing("other-call-row") }
+        compose.onNodeWithTag("call-words", useUnmergedTree = true).assertTextEquals(PhoneMessages.`phoneCallOtherDeviceUnnamed`())
+        compose.onNodeWithTag("call-end").assertIsEnabled()
+        computer.inbox.close()
+        until { !session.canChange }
+        compose.onNodeWithTag("other-call-row").assertIsDisplayed()
+        compose.onNodeWithTag("call-end").assertIsNotEnabled()
+        picture("call-other-device-out-of-reach-light")
+    }
+
+    /** The same report: a call that could not start says which device is on one, and the line goes once that call is over. */
+    @Test fun aBusyCallNamesTheDeviceThatIsOnOne() {
+        phoneCallSound = { _, _ -> Silence }
+        val computer = StandInComputer(OFFERS + mapOf(
+            PhoneRequest.`callNow`.raw to StandInComputer.json(mapOf("call" to null)),
+            PhoneRequest.`liveVoice`.raw to StandInComputer.json(mapOf("state" to "ready")),
+            PhoneRequest.`callStart`.raw to StandInComputer.json(mapOf("started" to false, "reason" to "busy")),
+        ))
+        val session = inReach(computer, changes = listOf(PhoneContract.callsOffered, PhoneContract.callElsewhere))
+        until { computer.answer(); session.homeOffersCalls.value }
+        compose.onNodeWithTag("call-start").performClick()
+        until { computer.answer(); showing("call-problem") }
+        compose.onNodeWithTag("call-problem").assertTextEquals(PhoneMessages.`phoneCallBusy`())
+        hearsNow(computer, 1, "Studio")
+        until { showing("other-call-row") }
+        compose.onNodeWithTag("call-problem").assertTextEquals(PhoneMessages.`phoneCallBusyOn`("Studio"))
+        picture("call-busy-on-another-device-light")
+        hearsNow(computer, 2, null)
+        until { !showing("call-problem") }
+        whole("call-start")
+    }
+
+    /** The same report: Ctrl+Alt+C, which ends this phone's own call from any tab, ends the one on another device too. */
+    @Test fun theCallKeyEndsACallOnAnotherDevice() {
+        val computer = StandInComputer(OFFERS + (PhoneRequest.`callNow`.raw to onNow("Studio")))
+        inReach(computer, changes = listOf(PhoneContract.callsOffered, PhoneContract.callElsewhere))
+        until { computer.answer(); showing("other-call-row") }
+        compose.onNodeWithTag("tab-tasks").performClick()
+        val window = (compose as AndroidComposeTestRule<*, *>).activity.window.decorView
+        press(window, KeyEvent.KEYCODE_C, KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON or KeyEvent.META_ALT_ON or KeyEvent.META_ALT_LEFT_ON)
+        until { computer.answer(); asked(computer, PhoneRequest.`callEnd`).isNotEmpty() }
+        assertEquals(listOf("call-7"), asked(computer, PhoneRequest.`callEnd`).map { it["args"].list.single().text })
+        assertTrue("The key starts no call beside it", asked(computer, PhoneRequest.`callStart`).isEmpty())
+    }
+
+    /** The home's word of a call on the device named `device`, or, without one, on a device it names none for. */
+    private fun onNow(device: String?) =
+        StandInComputer.json(mapOf("call" to mapOf("callId" to "call-7") + (device?.let { mapOf("device" to it) } ?: emptyMap())))
+
+    /** The home tells every device of the call on `device`, or that the call is over. */
+    private fun hearsNow(computer: StandInComputer, seq: Int, device: String?) = computer.frame(
+        "t" to "push", "seq" to seq, "channel" to PhoneRequest.`callNow`.raw,
+        "payload" to if (device != null) onNow(device) else mapOf("call" to null, "ended" to mapOf("callId" to "call-7", "reason" to "hung-up")),
+    )
 
     /** The phones start "the same call with the home computer's first mate", so a computer that holds none offers none. */
     @Test fun aComputerFromBeforeCallsOffersNone() {

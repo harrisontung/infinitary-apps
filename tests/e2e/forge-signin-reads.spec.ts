@@ -13,6 +13,7 @@ import {
 } from "../../src/shared/i18n/messages.generated";
 import { INTEGRATION_APPROVAL_WORDS } from "../../src/shared/integrations";
 import type { ScriptedCall } from "../helpers/scriptedCalls";
+import { pressAllow } from "./allowMenu";
 import {
   PAGED_REPOSITORY,
   READS_ANYWHERE_MARKER,
@@ -204,10 +205,7 @@ async function writeAskJourney(title: string, evidenceName: string): Promise<str
     await resizeWindow(launched.app, page, { width: 1100, height: 860 });
     await page.screenshot({ path: join(evidence, `${evidenceName}.png`) });
   }
-  await pressKey(
-    card.getByRole("button", { name: INTEGRATION_APPROVAL_WORDS.once, exact: true }),
-    "Enter",
-  );
+  await pressAllow(card, "once");
   await expect.poll(sent, { timeout: 20_000 }).toEqual([request]);
   let id = "";
   await expect

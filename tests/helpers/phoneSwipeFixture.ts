@@ -9,7 +9,6 @@ import {
 import type { EmittedAction } from "@core/session/tools";
 import { seedTask } from "@core/tasks/seedTask";
 import { textOf } from "@shared/cardHeadings";
-import { CRITIQUE_LINE } from "@shared/quietRevision";
 import { REVIEW_CAREFULLY_WORDS } from "@shared/vocabulary";
 import { parseDocument } from "htmlparser2";
 import { MOCK_MODEL_ID, MOCK_MODEL_LABEL, MOCK_PROVIDER_ID } from "../e2e/mockModels";
@@ -370,7 +369,7 @@ export async function seedSwipePlanFixture(core: Core): Promise<Record<string, s
   const cards = core.services.supervisor.cards;
   const id = cards.emitCrewmateCard(
     planner.id,
-    withPlanCritique(tasks, planner.id, declared, declared),
+    withPlanCritique(tasks, planner.id, undefined, declared, declared),
     "Plan the tide board",
     "Opus 5.5",
     "on Mac mini",
@@ -510,7 +509,7 @@ async function seedSwipeStoppedNoteFixture(core: Core): Promise<Record<string, s
 }
 
 /**
- * The words of the app's own line a seeded card's body holds now, such as its Critique line, which the phone shows in
+ * The words of the app's own line a seeded card's body holds now, such as its Critique headline, which the phone shows in
  * the body once it draws that version.
  */
 function hostLine(core: Core, cardId: string, pattern: RegExp): string | null {
@@ -528,8 +527,8 @@ function hostLine(core: Core, cardId: string, pattern: RegExp): string | null {
     : null;
 }
 
-/** The Advice block's headline, which the phone shows as one line of the body. */
-const ADVICE_HEADLINE = /<div data-inf-outcome-head>(?:(?!<\/div>)[\s\S])*<\/div>/;
+/** The headline of the Advice or the Critique block, which the phone shows as one line of the body. */
+const OUTCOME_HEADLINE = /<div data-inf-outcome-head>(?:(?!<\/div>)[\s\S])*<\/div>/;
 
 /** The finding card's advice as the computer recorded it: its state once an Advise press arrived, else none, and its headline. */
 function swipeFindingAdvice(core: Core): { advice: string | null; line: string | null } {
@@ -537,19 +536,19 @@ function swipeFindingAdvice(core: Core): { advice: string | null; line: string |
   const builder = core.services.tasks.get(reviewer.builderId);
   return {
     advice: reviewAdviceOf(builder, id)?.run?.state ?? null,
-    line: hostLine(core, reviewer.cardId, ADVICE_HEADLINE),
+    line: hostLine(core, reviewer.cardId, OUTCOME_HEADLINE),
   };
 }
 
 /**
  * The planner's critique as the computer recorded it: its state once a Critique press arrived, else none, and the
- * words of the Critique line the plan card's body holds now, which the phone shows in the body once it draws that
+ * headline of the Critique block the plan card's body holds now, which the phone shows in the body once it draws that
  * version.
  */
 function swipePlanCritique(core: Core): { critique: string | null; line: string | null } {
   return {
     critique: planCritiqueOf(core.services.tasks.get(planner.id))?.run?.state ?? null,
-    line: hostLine(core, planner.cardId, CRITIQUE_LINE),
+    line: hostLine(core, planner.cardId, OUTCOME_HEADLINE),
   };
 }
 

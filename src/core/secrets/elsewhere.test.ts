@@ -15,6 +15,7 @@ import { disposableCustody } from "../../../tests/helpers/disposableCustody";
 import { earlierAllow } from "../../../tests/helpers/earlierDecision";
 import { waitCap } from "../../../tests/helpers/loadClock";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { stalledReads } from "../../../tests/helpers/stalledReads";
 import { CONTRACT_CHANGES } from "../connection/contractChanges";
 import type { TaskEnvironments } from "../environments/taskEnvironments";
 import { SecretUsesThere } from "../helper/secretUses";
@@ -89,7 +90,7 @@ function home() {
       throw new Error("No trusted action with that label.");
     await settings.decide(effect.arg);
   };
-  return { settings, cards, ended, told, click };
+  return { settings, custody, cards, ended, told, click };
 }
 
 /**
@@ -194,6 +195,22 @@ async function insideThere(
 }
 
 describe("Secrets used from a computer that runs work", () => {
+  // Intent: issue #3433: a pre-check whose command is over leaves the line of work on a stalled keyring.
+  it("drops a pre-check asked there once a command's whole time has passed", async () => {
+    const h = home();
+    await h.settings.put(INPUT);
+    const there = workComputer(h.settings, BUILD_MAC);
+    const run = await program();
+    const k = stalledReads(h.custody);
+    const checked = there.check(run.use("check"));
+    await vi.waitFor(() => expect(k.waiting()).toBe(1));
+    expect(k.limits).toEqual([60_000]);
+    k.over();
+    expect(await checked).toEqual({ problem: "unavailable" });
+    await k.wake();
+    expect(k.served()).toBe(0);
+  });
+
   it(
     "the home's card names the computer, and the approved program there receives the value once",
     BUDGET,

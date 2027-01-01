@@ -39,14 +39,14 @@ export function CustomApiFileRow({
   file: CustomApiFileView | undefined;
   onChanged: (file: CustomApiFileView) => void;
 }) {
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"choose" | "read" | "stop" | null>(null);
   const [error, setError] = useState("");
   const [typed, setTyped] = useState<string | null>(null);
   const there = useShellStore((s) => (isView(s.thisMac) ? s.thisMac.name : null));
   const pathCut = useCutWords(file?.path ?? undefined);
 
-  const set = (path: string | null) => {
-    setBusy(true);
+  const set = (path: string | null, by: "choose" | "read" | "stop") => {
+    setBusy(by);
     setError("");
     return window.infinitary.accounts.custom
       .setFile(path)
@@ -55,22 +55,22 @@ export function CustomApiFileRow({
         onChanged(next);
       })
       .catch(() => setError(m.accountsCustomApiFileReadFailed()))
-      .finally(() => setBusy(false));
+      .finally(() => setBusy(null));
   };
   const choose = () => {
     if (there) {
       setTyped(file?.path ?? "");
       return;
     }
-    setBusy(true);
+    setBusy("choose");
     setError("");
     void window.infinitary.app
       .chooseFile(file?.path ?? undefined)
       .then(
-        (picked) => (picked ? set(picked) : undefined),
+        (picked) => (picked ? set(picked, "choose") : undefined),
         () => setError(m.accountsCustomApiFilePickerFailed()),
       )
-      .finally(() => setBusy(false));
+      .finally(() => setBusy(null));
   };
 
   // A refused entry is listed with why, but is not a connection read.
@@ -84,7 +84,7 @@ export function CustomApiFileRow({
             className="fm-custom-file-typed"
             onSubmit={(event) => {
               event.preventDefault();
-              if (typed.trim()) void set(typed.trim());
+              if (typed.trim()) void set(typed.trim(), "read");
             }}
           >
             <Input
@@ -92,10 +92,10 @@ export function CustomApiFileRow({
               mono
               value={typed}
               onChange={(event) => setTyped(event.target.value)}
-              disabled={busy}
+              disabled={busy !== null}
               autoFocus
             />
-            <Button type="submit" size="sm" disabled={!typed.trim() || busy}>
+            <Button type="submit" size="sm" disabled={!typed.trim()} pending={busy === "read"}>
               {m.accountsCustomApiFileReadThis()}
             </Button>
             <Button variant="ghost" size="sm" onClick={() => setTyped(null)}>
@@ -120,14 +120,19 @@ export function CustomApiFileRow({
                 variant="ghost"
                 size="sm"
                 disabled={!file}
-                pending={busy}
+                pending={busy === "choose"}
                 pendingLabel={m.accountsCustomApiFileChoosing()}
                 onClick={choose}
               >
                 {m.accountsCustomApiFileChoose()}
               </Button>
               {file?.path && (
-                <Button variant="ghost" size="sm" disabled={busy} onClick={() => void set(null)}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  pending={busy === "stop"}
+                  onClick={() => void set(null, "stop")}
+                >
                   {m.accountsCustomApiFileStop()}
                 </Button>
               )}

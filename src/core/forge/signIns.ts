@@ -592,7 +592,7 @@ export class ForgeSignIns {
       return "token" in asked ? asked.token : undefined;
     }
     if (!record) return undefined;
-    if (this.custody.expiring(host, record)) await this.custody.renew(host, record);
+    if (this.custody.expiring(host, record)) await this.custody.renewBehind(host, record);
     const current = this.usable(host);
     if (!current) return undefined;
     const got = await this.custody.accessOf(host, current);
@@ -635,6 +635,11 @@ export class ForgeSignIns {
     return hosts.filter((host) =>
       this.accounts(host).some((account) => this.options.store.readable(account.key)),
     );
+  }
+
+  /** The logins of the accounts signed in on a host, for the addresses git reaches it by (`GitRoute.logins`). */
+  loginsOn(host: string): string[] {
+    return this.options.store.loginsOn(host);
   }
 
   /** A refusal or failure of the git endpoint, in the health log; it never holds the sign-in. */

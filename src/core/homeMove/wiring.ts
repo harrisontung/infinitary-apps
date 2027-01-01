@@ -285,6 +285,7 @@ export function outgoingHomeMove(
     addMovedHome: (name, destinationId) => services.devices.addMovedHome(name, destinationId),
     removeMovedHome: (deviceId) => services.devices.removeMovedHome(deviceId),
     keptJobs: services.leftovers.keptJobs,
+    moveLeftoverNotes: (from, to) => services.tasks.moveLeftoverNotes(from, to),
     leaveBehind: (deviceId, leave) =>
       leaveBehind(userData, services.devices, deviceId, leave, (line) =>
         console.warn(`[home-move] ${line}`),

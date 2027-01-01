@@ -64,6 +64,9 @@ Junto a cada una indica para quién es la directriz, como el nombre de un proyec
 Una directriz de **En todas partes** no lleva ningún nombre al lado, ya que todos la leen.
 Haz clic en una directriz para leerla, o en el enlace que las cuenta, como **Todas las directrices (6)**, para ver todas.
 
+Una tarjeta que nombra una directriz muestra su identificador, como `d:release-review`, como enlace: pon el puntero o el teclado sobre él para leer la directriz, o haz clic en él para abrirla en **Conocimiento**.
+En tu iPhone, iPad o teléfono Android, toca el identificador para leer la directriz y luego **Abrir en Conocimiento** para abrirla en **Inicio**.
+
 Para cambiar o retirar una directriz, díselo a tu primer oficial, como «deja de preguntarme antes de fusionar en website».
 Conocimiento no tiene ningún botón que cambie una directriz por sí mismo.
 Cuando tu primer oficial se entera de que una directriz quizá ya no se aplica, puede ofrecerte retirarla en una tarjeta, y tú eliges.

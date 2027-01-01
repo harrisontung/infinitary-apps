@@ -104,6 +104,7 @@
   "updateUpToDate": "已是“{channel}”渠道的最新版本。",
   "updateUpdatingButton": "正在更新…",
   "updateViewRelease": "查看版本",
+  "updateWaitingButton": "等待中…",
   "updateWindowsChannelNotPutBack": "Infinitary 无法恢复之前所用的更新渠道，请在 设置 → 通用 中检查渠道。",
   "updateWindowsInstallFailed": "安装程序在完成前停止了，因此保留了当前这份副本。",
   "updateWindowsNoCopy": "Infinitary 更新后无法再次打开。请从 {page} 下载安装程序并运行；你的任务和设置都会保留。",
@@ -114,5 +115,6 @@
   },
   "updateWorkSaving": "更新前正在保存工作。正在运行的工作会先完成，因此不会丢失任何内容。",
   "updateWorkUpdating": "正在更新。Infinitary 会检查新副本并重启。",
-  "updateWorkWaitingFor": "正在等待“{task}”完成正在运行的内容。"
+  "updateWorkWaitingFor": "正在等待“{task}”完成正在运行的内容。",
+  "updateWorkWaitingWords": "你正在输入或听写的消息或回复发送或清除后，更新才会继续。"
 }

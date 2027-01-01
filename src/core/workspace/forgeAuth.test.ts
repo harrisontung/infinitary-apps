@@ -13,6 +13,25 @@ describe("forgeAuthRequired", () => {
     ).toMatchObject({ host: "github.com", name: "ForgeAuthRequiredError" });
   });
 
+  // Outside issue #3221: git asks for a password alone when the address names the user.
+  it("classifies git's password refusal for an address with a user name", () => {
+    expect(
+      forgeAuthRequired("https://octo@github.com/acme/project.git", {
+        stderr:
+          "Infinitary has no sign-in for github.com on this computer. Sign in to it in Infinitary, under Settings, Integrations.\nfatal: could not read Password for 'https://octo@github.com': terminal prompts disabled",
+      }),
+    ).toMatchObject({ host: "github.com", name: "ForgeAuthRequiredError" });
+  });
+
+  it("asks for no sign-in when git refused the address of a host already signed in to", () => {
+    expect(
+      forgeAuthRequired("https://someone@github.com/acme/project.git", {
+        stderr:
+          "Infinitary does not sign in at this address. Use https://github.com/OWNER/REPO, in lower case and with no user name, and remove any insteadOf rule in the git settings that changes it.\nfatal: could not read Password for 'https://someone@github.com': terminal prompts disabled",
+      }),
+    ).toBeUndefined();
+  });
+
   // The host refused the sign-in the app's git endpoint added: git names the endpoint's address for it.
   it("classifies the host's refusal of the sign-in through the app's git endpoint", () => {
     expect(

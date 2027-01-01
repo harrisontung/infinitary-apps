@@ -16,12 +16,16 @@ public struct PhoneCardDraft: Equatable, Sendable {
     /// On an ended card, how many picks the captain has not sent, as the computer counts them; nil on an open card, and
     /// from a computer that keeps no ended card's draft.
     public var unsentPicks: Int?
+    /// On an open card, the questions that still hold a pick brought over from an ended card that asked the same
+    /// (docs/card-authoring.md, "A question asked again").
+    public var broughtOver: [String]
 
     public init(cardID: String, lifecycle: String? = nil, revision: Int = 0, answers: [PhoneJSON] = [], words: String = "",
-                notes: [PhoneJSON] = [], reviewModel: PhoneJSON = .null, unsentPicks: Int? = nil) {
+                notes: [PhoneJSON] = [], reviewModel: PhoneJSON = .null, unsentPicks: Int? = nil,
+                broughtOver: [String] = []) {
         self.cardID = cardID; self.lifecycle = lifecycle; self.revision = revision
         self.answers = answers; self.words = words; self.notes = notes; self.reviewModel = reviewModel
-        self.unsentPicks = unsentPicks
+        self.unsentPicks = unsentPicks; self.broughtOver = broughtOver
     }
 
     /// A draft as the computer sent it; nil for anything else in its place.
@@ -33,7 +37,8 @@ public struct PhoneCardDraft: Equatable, Sendable {
         if value["lifecycle"] != .null && value["lifecycle"].text == nil { return nil }
         self.init(cardID: cardID, lifecycle: value["lifecycle"].text, revision: Int(revision), answers: answers, words: words,
                   notes: notes, reviewModel: value["reviewModel"],
-                  unsentPicks: value["unsentPicks"].numeric.map { Int($0) })
+                  unsentPicks: value["unsentPicks"].numeric.map { Int($0) },
+                  broughtOver: value["broughtOver"].list.compactMap(\.text))
     }
 }
 
@@ -86,6 +91,8 @@ public struct PhoneDraftLocal: Equatable, Sendable {
     public var apply: @MainActor (String, PhoneDraftParts) -> Void
     /// The picks not sent of the draft the phone just took; nil for an open card's.
     public var unsentPicks: @MainActor (String, Int?) -> Void
+    /// The questions of the draft the phone just took that hold a pick brought over from an ended card.
+    public var broughtOver: @MainActor (String, [String]) -> Void
     /// Sends one change (`inf:cards:draft`) and returns the computer's answer; throws when it did not go or its answer
     /// was lost.
     public var send: @MainActor (String, PhoneJSON) async throws -> PhoneJSON
@@ -96,10 +103,11 @@ public struct PhoneDraftLocal: Equatable, Sendable {
 
     public init(local: @escaping @MainActor (String) -> PhoneDraftLocal, opening: @escaping @MainActor (String) -> PhoneDraftOpening,
                 ended: @escaping @MainActor (String) -> Bool, apply: @escaping @MainActor (String, PhoneDraftParts) -> Void,
-                unsentPicks: @escaping @MainActor (String, Int?) -> Void, send: @escaping @MainActor (String, PhoneJSON) async throws -> PhoneJSON,
+                unsentPicks: @escaping @MainActor (String, Int?) -> Void, broughtOver: @escaping @MainActor (String, [String]) -> Void,
+                send: @escaping @MainActor (String, PhoneJSON) async throws -> PhoneJSON,
                 canSend: @escaping @MainActor () -> Bool, later: @escaping @MainActor (@escaping @MainActor () -> Void) -> PhoneDraftTimer) {
         self.local = local; self.opening = opening; self.ended = ended; self.apply = apply
-        self.unsentPicks = unsentPicks; self.send = send; self.canSend = canSend
+        self.unsentPicks = unsentPicks; self.broughtOver = broughtOver; self.send = send; self.canSend = canSend
         self.later = later
     }
 
@@ -363,7 +371,11 @@ public struct PhoneDraftLocal: Equatable, Sendable {
             if was == nil && local[part] == value { continue }
             take[part] = value
         }
-        if !stale { heard[cardID] = draft; deps.unsentPicks(cardID, draft.unsentPicks) }
+        if !stale {
+            heard[cardID] = draft
+            deps.unsentPicks(cardID, draft.unsentPicks)
+            deps.broughtOver(cardID, draft.broughtOver)
+        }
         guard !take.isEmpty else { return }
         deps.apply(cardID, Self.draftParts(take))
         notePlaced(cardID, take, local)

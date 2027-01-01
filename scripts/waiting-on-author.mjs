@@ -120,9 +120,10 @@ export function waitingSince(item, timeline) {
     if (event.event === "committed") return [event.committer?.date];
     const actor = event.actor ?? event.user;
     if (onDiscord)
-      return event.event === "commented" && relayedFor({ user: actor, body: event.body }, onDiscord) === onDiscord ? [event.created_at] : [];
+      return event.event === "commented" && relayedFor({ user: actor, body: event.body }) === onDiscord ? [event.created_at] : [];
     if (
       actor?.id === author &&
+      !relayedFor({ user: actor, body: event.body }) &&
       ["commented", "reopened", "head_ref_force_pushed", "convert_to_draft", "ready_for_review"].includes(event.event)
     )
       return [event.created_at];

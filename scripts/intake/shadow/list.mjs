@@ -14,14 +14,12 @@ import { isBotCrewReply } from "../outside.mjs";
 import { loginsToRead, markDiscord, owedItems } from "../owed-items.mjs";
 import { GITHUB_HANDS_OVER, onGitHubsList } from "../sending.mjs";
 import { dropAlreadyRead, sinceFrom } from "./cursor.mjs";
-import { DAY_ZONE, dayOf } from "./day.mjs";
+import { DAY_ZONE, dayOf, FULL_BATCH } from "./day.mjs";
 import { gitHubReader } from "./github.mjs";
 import { isOwnRun } from "./newest-artifact.mjs";
 
 /** At most 25 batches read at once, the plan's bound; one run starts no more than it can run at once. */
 export const BATCHES_PER_RUN = 25;
-/** Items in a full batch, which "The list" splits by. */
-export const FULL_BATCH = 20;
 /**
  * The most of the plan one day uses, in full batches: 60 of 20 is 1,200 item reads, about eight
  * times an ordinary day's 150 looks. A smaller batch counts as the share `batchShare` gives it.
@@ -34,7 +32,7 @@ export const BATCHES_PER_DAY = 60;
  * so a day of lone issues uses no more of the plan than a day of full batches.
  */
 export const START_ITEMS = 5;
-export { DAY_ZONE, dayOf };
+export { DAY_ZONE, dayOf, FULL_BATCH };
 
 /** Hand-overs that need no agent: a label each, so one run labels no more than a round can read. */
 export const HANDOVERS_PER_RUN = 50;

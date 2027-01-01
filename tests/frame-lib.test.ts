@@ -41,26 +41,28 @@ describe("the frame realm's library", () => {
 
 describe("the frame realm's library in plain ASCII", () => {
   // INF-15586: each panel frame holds the lib's scripts, and a script with one
-  // letter past ASCII is held at two bytes a letter. The word catalog's chunk
-  // alone keeps its letters (scripts/frame-lib.ts, holdsCatalog).
-  it("writes every script but the word catalog's chunk in ASCII, pinned as written", async () => {
+  // letter past ASCII is held at two bytes a letter.
+  it("writes every script in ASCII, words included, pinned as written", async () => {
     const out = scratchDir("infinitary-frame-lib-ascii-");
     const pins = await buildFrameLib(join(import.meta.dirname, ".."), out);
 
     const wide: string[] = [];
+    let words = "";
     for (const entry of readdirSync(out, { recursive: true, withFileTypes: true })) {
       if (!entry.isFile() || !/\.[cm]?js$/.test(entry.name)) continue;
       const path = join(entry.parentPath, entry.name);
-      if (/[\u{80}-\u{10ffff}]/u.test(readFileSync(path, "utf8")))
-        wide.push(path.slice(out.length + 1));
+      const text = readFileSync(path, "utf8");
+      if (/[\u{80}-\u{10ffff}]/u.test(text)) wide.push(path.slice(out.length + 1));
+      words += text.replace(/\\u([0-9a-f]{4})/g, (_, unit) =>
+        String.fromCharCode(Number.parseInt(unit, 16)),
+      );
     }
-    expect(wide).toHaveLength(1);
-    expect(wide[0]).toMatch(/^chunks\//);
-    // A shared message's Japanese words, which only the catalog carries.
+    expect(wide).toEqual([]);
+    // A put-off step's status, which the library words itself: no other message holds its Japanese words.
     const japanese = JSON.parse(
-      readFileSync(join(import.meta.dirname, "../src/shared/i18n/messages/ja/boot.json"), "utf8"),
+      readFileSync(join(import.meta.dirname, "../src/shared/i18n/messages/ja/task.json"), "utf8"),
     ) as Record<string, string>;
-    expect(readFileSync(join(out, wide[0] ?? ""), "utf8")).toContain(japanese.bootOffRunAgain);
+    expect(words).toContain(japanese.taskStatusStepPutOff);
 
     const files = Object.keys(pins);
     expect(files).toEqual(expect.arrayContaining(["boot.mjs", "ui.mjs", "viewer/view.mjs"]));

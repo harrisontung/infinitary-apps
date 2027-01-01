@@ -1,5 +1,6 @@
 import { englishOf, type SaidPart, saidPart } from "@shared/i18n/said";
 import { SaidError } from "@shared/i18n/saidError";
+import { signingWindowEnv } from "../hostEnv";
 import { git } from "./git";
 
 /**
@@ -69,7 +70,7 @@ export class MergeSigner {
   private async ask(args: string[]): Promise<string> {
     this.onSigning();
     try {
-      return await git(this.repoDir, args, { timeoutMs: this.waitMs });
+      return await git(this.repoDir, args, { timeoutMs: this.waitMs, env: signingWindowEnv() });
     } catch (caught) {
       const { killed, stderr } = caught as { killed?: unknown; stderr?: unknown };
       throw new MergeNotSigned(killed === true, String(stderr || caught));

@@ -272,6 +272,7 @@ describe("each source a turn holds keeps its own authority", () => {
         goal: "The release notes match each tag.",
         user_words: EARLIER,
         ask_id: f.tasks.capture.listAsks().find((entry) => entry.text === EARLIER)?.id,
+        kind: "fix",
       });
       f.session.emitTurnEnd("Filed it.");
       f.session.resolveNextPrompt();
@@ -303,6 +304,7 @@ describe("each source a turn holds keeps its own authority", () => {
         goal: "The stable tag is checked every day.",
         user_words: WORDS,
         ask_id: earlier,
+        kind: "fix",
       });
       f.session.emitTurnEnd("Filed it.");
       f.session.resolveNextPrompt();

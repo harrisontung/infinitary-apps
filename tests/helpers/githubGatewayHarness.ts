@@ -435,6 +435,8 @@ export async function fixture(
       request: string,
       write: ValidationForgeWrite,
     ) => Promise<void>;
+    /** Another harness's record the gateway serves in place of the tasks seeded here, such as one the app's own starts filled. */
+    over?: { tasks: TaskService; repos: RepoRegistry };
   } = {},
 ) {
   const seen: Seen[] = [];
@@ -768,9 +770,9 @@ export async function fixture(
   });
   let armOn = 1;
   const presentReaderAsk = vi.fn<(taskId: string, ask: ForgeWriteAsk) => void>();
-  const repos = new RepoRegistry(db, join(dir, "fleet"));
+  const repos = options.over?.repos ?? new RepoRegistry(db, join(dir, "fleet"));
   const service = new GithubGatewayService({
-    tasks,
+    tasks: options.over?.tasks ?? tasks,
     repos,
     forgeFor: () => forge,
     accountForge: (signIn = "github.com") => {
@@ -816,7 +818,7 @@ export async function fixture(
     seen,
     types,
     onSignInRejected,
-    tasks,
+    tasks: options.over?.tasks ?? tasks,
     dir,
     read,
     write,

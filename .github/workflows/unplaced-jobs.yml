@@ -74,6 +74,7 @@ jobs:
           sparse-checkout: |
             scripts/unplaced-jobs.mjs
             scripts/batch-pull.mjs
+            scripts/github-patience.mjs
           sparse-checkout-cone-mode: false
       - name: Wait until GitHub takes the job's token
         if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
@@ -118,6 +119,9 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         timeout-minutes: 5
         with: *rerun-checkout
+      # GitHub refuses a rerun's jobs a hundred at a time, which failed this
+      # step on batch run 52654949307's second attempt, so it reads them in
+      # shorter pages (scripts/github-patience.mjs).
       - uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
         env:
           RUN: ${{ inputs.run }}
@@ -125,5 +129,7 @@ jobs:
         with:
           script: |
             const {pathToFileURL} = require('node:url');
+            const {readJobsInShorterPages} = await import(pathToFileURL(`${process.env.GITHUB_WORKSPACE}/scripts/github-patience.mjs`).href);
+            readJobsInShorterPages(github, {log: core.info});
             const {rerunUnplaced} = await import(pathToFileURL(`${process.env.GITHUB_WORKSPACE}/scripts/unplaced-jobs.mjs`).href);
             await rerunUnplaced({github, context, core, runId: process.env.RUN, attempt: process.env.ATTEMPT});

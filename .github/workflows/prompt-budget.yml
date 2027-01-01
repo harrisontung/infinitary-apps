@@ -1,8 +1,8 @@
 name: prompt-budget
 
 # The prompt budget's second line (docs/testing.md, "The prompt budget's two
-# lines"; INF-2930). The fixed-context tests fail only past each budget's hard
-# line; this check fails past the budget itself, after
+# lines"; INF-2930). The budget tests, of the fixed prompts and the crewmate
+# tool list, fail only past each budget's hard line; this check fails past the budget itself, after
 # a change reaches main. Nothing waits on it: no pull request starts it, and
 # the batch, main's release check, the alpha and every release never read it.
 # A red run on main files one trim task through an Automation rule on
@@ -20,6 +20,7 @@ on:
       - tests/helpers/realTokens.ts
       - tests/crewmate-fixed-context.test.ts
       - tests/firstmate-fixed-context.test.ts
+      - tests/antigravity-tool-budget.test.ts
       - .github/workflows/prompt-budget.yml
   workflow_dispatch:
 

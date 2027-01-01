@@ -1,32 +1,47 @@
-import { type CardDraft, ENDED_CARD_DRAFTS } from "@shared/cardDrafts";
+import { ALLOW_MENU } from "@shared/allowMenu";
+import { BUILD_MENU } from "@shared/buildMenu";
+import {
+  BROUGHT_OVER_PICKS,
+  type CardDraft,
+  type CardDraftChanged,
+  ENDED_CARD_DRAFTS,
+} from "@shared/cardDrafts";
 import { REVIEW_MODEL_MENU } from "@shared/reviewModels";
 import { contractChange, listsChange } from "./contractChanges";
 
 /**
- * What a card's draft gained after drafts themselves: the review button's
- * model pick (`review-model-menu.md`) and an ended card's count of picks not
- * sent (`ended-card-drafts.md`). A view from before either reads a draft
- * strictly, so one field it does not know would leave every draft unreadable
- * there: it is sent without it.
+ * The parts a card's draft gained after `card-drafts`, each with the change
+ * that added it. A window from before a change reads a draft strictly, so one
+ * draft holding the part would leave every draft unreadable there: it is sent
+ * without it.
  */
-export const REVIEW_MODEL_MENU_CHANGE = contractChange(REVIEW_MODEL_MENU);
-const ENDED_CARD_DRAFTS_CHANGE = contractChange(ENDED_CARD_DRAFTS);
+const LATER_PARTS = [
+  { part: "reviewModel", change: contractChange(REVIEW_MODEL_MENU) },
+  { part: "unsentPicks", change: contractChange(ENDED_CARD_DRAFTS) },
+  { part: "broughtOver", change: contractChange(BROUGHT_OVER_PICKS) },
+  { part: "allow", change: contractChange(ALLOW_MENU) },
+  { part: "buildSettings", change: contractChange(BUILD_MENU) },
+] as const satisfies readonly { part: keyof CardDraft; change: unknown }[];
 
-/** One draft as a client reads it: without each field whose change its hello does not list. */
+type LaterPart = (typeof LATER_PARTS)[number]["part"];
+
+function unread(changes: readonly string[] | null | undefined): LaterPart[] {
+  return LATER_PARTS.filter(({ change }) => !listsChange(changes, change)).map(({ part }) => part);
+}
+
+function without<T extends { [part in LaterPart]?: unknown }>(value: T, parts: LaterPart[]): T {
+  if (!parts.some((part) => value[part] !== undefined)) return value;
+  const kept = { ...value };
+  for (const part of parts) delete kept[part];
+  return kept;
+}
+
+/** One draft as a client reads it: without each part whose change its hello does not list. */
 export function draftFor(
   draft: CardDraft,
   changes: readonly string[] | null | undefined,
 ): CardDraft {
-  const { reviewModel, unsentPicks, ...kept } = draft;
-  return {
-    ...kept,
-    ...(reviewModel !== undefined && listsChange(changes, REVIEW_MODEL_MENU_CHANGE)
-      ? { reviewModel }
-      : {}),
-    ...(unsentPicks !== undefined && listsChange(changes, ENDED_CARD_DRAFTS_CHANGE)
-      ? { unsentPicks }
-      : {}),
-  };
+  return without(draft, unread(changes));
 }
 
 /** A drafts read's or a draft change's answer, as `draftFor` sends each draft in it. */
@@ -35,8 +50,10 @@ export function draftsFor(
   value: unknown,
   changes: readonly string[] | null | undefined,
 ): unknown {
+  const parts = unread(changes);
+  if (parts.length === 0) return value;
   if (channel === "inf:cards:drafts" && Array.isArray(value))
-    return value.map((draft: CardDraft) => draftFor(draft, changes));
+    return value.map((draft: CardDraft) => without(draft, parts));
   if (
     channel === "inf:cards:draft" &&
     value &&
@@ -44,17 +61,11 @@ export function draftsFor(
     "draft" in value &&
     value.draft
   ) {
-    const { draft, ...rest } = value as { draft: CardDraft };
-    const { reviewModel, ...passedKept } =
-      (rest as { passed?: Record<string, unknown> }).passed ?? {};
-    const pick =
-      reviewModel !== undefined && listsChange(changes, REVIEW_MODEL_MENU_CHANGE)
-        ? { reviewModel }
-        : {};
+    const answer = value as Extract<CardDraftChanged, { draft: CardDraft }>;
     return {
-      ...rest,
-      draft: draftFor(draft, changes),
-      ...("passed" in rest ? { passed: { ...passedKept, ...pick } } : {}),
+      ...answer,
+      draft: without(answer.draft, parts),
+      ...(answer.passed ? { passed: without(answer.passed, parts) } : {}),
     };
   }
   return value;

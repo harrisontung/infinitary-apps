@@ -57,7 +57,7 @@ export async function guardDocument(
       {
         source: pickerGuard(
           state.pickerBinding,
-          state.answerName,
+          page.grants.answerName,
           state.holding.key,
           page.windowsReady !== undefined,
         ),

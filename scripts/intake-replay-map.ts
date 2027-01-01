@@ -157,6 +157,9 @@ export const SECTION_TO_STEPS: Readonly<Record<string, readonly IntakeStep[]>> =
   "Reproduced on GitHub": ["list"],
   // It describes GitHub's side, as "On GitHub" does.
   "Reviewed on GitHub": [],
+  // Only GitHub's closers read it, which scripts/evals/intake-closing.ts scores.
+  "Fixed or repeated": [],
+  "Closed on GitHub": [],
   // Only GitHub's drafter and judge read it.
   "Every answer that fits": [],
   "Before a method change merges": [],
@@ -288,7 +291,9 @@ async function main() {
         }),
       );
   const [onPulls = [], onIssues = []] = [true, false].map((pulls) => plan.agents.filter((name) => PULL_AGENTS.includes(name) === pulls));
-  const shadow = onIssues.length ? await githubCases() : [];
+  // No case holds what a closer reads, so its own scorer covers it.
+  const scoresCloser = onIssues.includes("closer");
+  const shadow = onIssues.some((agent) => agent !== "closer") ? await githubCases() : [];
   if (values.json) {
     console.log(JSON.stringify({ ...plan, githubCases: shadow }, null, 2));
     return;
@@ -305,8 +310,10 @@ async function main() {
   console.log(`Modules:\n${plan.modules.map((m) => `  - ${m}`).join("\n")}`);
   console.log(`Cases (${plan.cases.length}): ${plan.cases.join(", ")}`);
   if (onPulls.length) console.log(`GitHub's review: ${onPulls.join(", ")}\nIts live run: node scripts/evals/outside-review-live.ts --out DIR`);
-  if (!shadow.length) return;
+  if (!onIssues.length) return;
   console.log(`GitHub agents: ${onIssues.join(", ")}`);
+  if (scoresCloser) console.log("Closers' score: node scripts/evals/intake-closing.ts --set DIR --out DIR");
+  if (!shadow.length) return;
   console.log("GitHub replay: node scripts/evals/intake-shadow-replay.ts --out DIR");
   console.log(`GitHub cases (${shadow.length}): ${shadow.join(", ")}`);
 }

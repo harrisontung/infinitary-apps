@@ -323,6 +323,12 @@ describe("the change's base (ci.yml)", () => {
     expect(result.log).toContain(
       `::notice title=Checked in the batch::This branch is built on the practice version ${practice}, which carries the changes ahead of it in line`,
     );
+    // INF-21759: the notice names what this run does on the version, and a
+    // request for the branch check runs the typecheck a push leaves out.
+    expect(result.log).not.toContain("typecheck");
+    const requested = await changeBase(undefined, "workflow_dispatch");
+    expect(requested).toMatchObject(rebuilt);
+    expect(requested.log).toContain("runs only the release notes check, the typecheck, pnpm check");
     commit("own-again.txt");
     expect(await changeBase()).toMatchObject(rebuilt);
   });

@@ -9,10 +9,10 @@ import "../helpers/browserProvided";
 import { InstalledKeymap } from "../../src/main/keyboard";
 import { builtinManifest } from "../../src/renderer/src/plugins/builtin/manifest";
 import type { FreshHomeAnswers } from "../helpers/browserProvided";
-import { draftStandIn } from "../helpers/cardDraftStandIn";
+import { draftStandIn, untouchedDraft } from "../helpers/cardDraftStandIn";
 import { type Answers, NoAnswer } from "./bridge";
 
-export { draftStandIn };
+export { draftStandIn, untouchedDraft };
 
 /**
  * The answers a fresh home gives the window (docs/testing.md, "The browser

@@ -96,6 +96,15 @@ describe("plainProblem", () => {
         "fatal: could not read Username for 'https://github.com': terminal prompts disabled",
         signIn,
       ],
+      // Outside issue #3221: the app is signed in, and only the address is refused.
+      [
+        "Infinitary does not sign in at this address. Use https://git.corp.example/OWNER/REPO, in lower case and with no user name, and remove any insteadOf rule in the git settings that changes it.\nfatal: could not read Password for 'https://someone@git.corp.example': terminal prompts disabled",
+        "the app does not sign in at this project's address - use https://git.corp.example/OWNER/REPO, in lower case and with no user name, and check that no rule in your git settings changes it",
+      ],
+      [
+        "Infinitary has no sign-in for github.com on this computer. Sign in to it in Infinitary, under Settings, Integrations.\nfatal: could not read Password for 'https://octo@github.com': terminal prompts disabled",
+        "the app is not signed in where the project lives - sign in under Settings, Projects, or keep the project on this computer",
+      ],
       [
         "remote: Invalid username or token.\nfatal: Authentication failed for 'https://github.com/o/r.git/'",
         signIn,
@@ -313,6 +322,18 @@ describe("plainProblem for a typed failure", () => {
     expect(plainProblem("Credit balance is too low", { cutOff: { class: "refused" } })).toBe(
       PLAIN_PROBLEM_FALLBACK,
     );
+  });
+
+  // Outside issue #2408
+  it("names an address that refused and what it answered, never a sign-in to redo", () => {
+    const line = plainProblem("API Error: 401", {
+      cutOff: {
+        class: "signed_out",
+        gateway: { source: "claude-settings", said: "Only its own key." },
+      },
+    });
+    expect(line).toContain("Only its own key.");
+    expect(line).not.toContain("sign in again");
   });
 
   it("never reads a sign-in, an allowance or a slow-down out of a typed failure's words", () => {

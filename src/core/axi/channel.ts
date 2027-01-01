@@ -66,7 +66,7 @@ import {
 import type { BoundTool } from "../session/tools";
 import type { TaskStopsAnswer, TaskStopsCommand } from "../tasks/taskStops";
 import { answerAppToolOp } from "./appToolCalls";
-import type { AppToolAnswer, BridgeToolSpec } from "./appToolCommands";
+import { type AppToolAnswer, type BridgeToolSpec, retiredFields } from "./appToolCommands";
 import { appToolCommandSpec, isAppToolCommand } from "./appToolRegistry";
 import { answerTaskAxiCommand } from "./cli";
 import { CommandProcess } from "./commandProcess";
@@ -83,6 +83,7 @@ import {
   ownTaskCommand,
 } from "./names";
 import { ownPlaceCommands } from "./ownPlace";
+import { PROCESS_BOUND_MS } from "./processBound";
 import {
   AXI_KEY_HEADER,
   type AxiCallMessage,
@@ -266,8 +267,6 @@ const CAP_MARGIN_MS = 750;
  * one limit more (`answering`).
  */
 const LATE_ANSWER_MS = 250;
-/** A command that has not answered by now is given up. */
-const PROCESS_BOUND_MS = 60_000;
 /** The largest request a command sends: its arguments and working folder. */
 const REQUEST_MAX = 1024 * 1024;
 
@@ -430,11 +429,14 @@ async function refusalAnswer(
   receipt: InjectAnswer,
   message: AxiCallMessage,
   cwd: string,
+  signal: AbortSignal,
 ): Promise<SecretsAnswer> {
   const { argv, env } = message.input as Injection;
   // A check that cannot answer leaves the receipt as it is, without words,
   // rather than the bare unavailable a thrown error would answer.
-  const check = await secrets.check({ argv, env, ...(cwd ? { cwd } : {}) }).catch(() => undefined);
+  const check = await secrets
+    .check({ argv, env, ...(cwd ? { cwd } : {}) }, undefined, signal)
+    .catch(() => undefined);
   return check && "decision" in check && check.decision === "ask"
     ? { receipt, help: SECRETS_CHECK_WORDS.refused }
     : receiptAnswer(receipt);
@@ -908,17 +910,15 @@ export class AxiChannel {
     }
     this.begun += 1;
     const place = this.begun;
+    // Aborts just before this command's process is stopped.
+    const stops = () => AbortSignal.timeout(Math.max(0, stopsAt - CAP_MARGIN_MS - Date.now()));
     const work: Promise<OpAnswer> = (
       tool === LOAD_COMMAND
         ? this.load(grant, message, command.cwd, signal)
         : tool === INTEGRATIONS_COMMAND
-          ? this.integrate(
-              grant,
-              message,
-              AbortSignal.timeout(Math.max(0, stopsAt - CAP_MARGIN_MS - Date.now())),
-            )
+          ? this.integrate(grant, message, stops())
           : tool === SECRETS_COMMAND
-            ? this.secret(grant, message, command.cwd)
+            ? this.secret(grant, message, command.cwd, stops())
             : tool === INFINITARY_COMMAND || tool === INBOX_COMMAND
               ? message.op.startsWith("inbox.")
                 ? this.inbox(grant, message)
@@ -1239,23 +1239,48 @@ export class AxiChannel {
     const { share } = grant.tools;
     // i18n-exempt: the share command's answers are read by a crewmate, in English
     if (!share) return { text: "This task has no share command.", refused: "refused" };
-    const input = (message.input ?? {}) as Partial<ShareOpInput["share.draft"]> & { id?: unknown };
+    const input = (message.input ?? {}) as Partial<
+      ShareOpInput["share.draft"] & ShareOpInput["share.bring-draft"]
+    > & { id?: unknown };
     const words = (value: unknown) => (typeof value === "string" ? value : "");
     const meantPublic = Array.isArray(input.meantPublic) ? input.meantPublic.map(String) : [];
+    const item = typeof input.item === "string" ? { item: input.item } : {};
+    const settles = Array.isArray(input.settles)
+      ? input.settles.map((one) => ({ path: words(one?.path), words: words(one?.words) }))
+      : undefined;
     try {
       switch (message.op) {
         case "share.list":
           return await share.items();
         case "share.check":
           return await share.check({ folder: words(input.folder), meantPublic });
+        case "share.version":
+          return await share.version({ folder: words(input.folder), ...item });
+        case "share.bring":
+          return await share.bring({ folder: words(input.folder), ...item });
+        case "share.bring-draft":
+          return await share.bringDraft({
+            folder: words(input.folder),
+            ...item,
+            says: Array.isArray(input.says) ? input.says.map(String) : [],
+            reach: words(input.reach),
+            settles: settles ?? [],
+          });
         case "share.draft":
           return await share.draft({
             folder: words(input.folder),
-            name: words(input.name),
-            description: words(input.description),
-            license: words(input.license),
+            ...(typeof input.name === "string" ? { name: input.name } : {}),
+            ...(typeof input.description === "string" ? { description: input.description } : {}),
+            ...(typeof input.license === "string" ? { license: input.license } : {}),
+            ...(typeof input.note === "string" ? { note: input.note } : {}),
+            ...(Array.isArray(input.changed) ? { changed: input.changed.map(String) } : {}),
+            ...(settles ? { settles } : {}),
             ...(typeof input.repository === "string" ? { repository: input.repository } : {}),
             meantPublic,
+            ...item,
+            ...(Array.isArray(input.sharesKept)
+              ? { sharesKept: input.sharesKept.map(String) }
+              : {}),
           });
         case "share.withdraw":
           return await share.withdraw({ id: words(input.id) });
@@ -1389,8 +1414,16 @@ export class AxiChannel {
     }
   }
 
-  /** Operation authority is checked by Secrets, never by this same-user bearer channel. */
-  private async secret(grant: Grant, message: AxiCallMessage, cwd: string): Promise<SecretsAnswer> {
+  /**
+   * Operation authority is checked by Secrets, never by this same-user bearer
+   * channel. `signal` ends a pre-check's wait with its command.
+   */
+  private async secret(
+    grant: Grant,
+    message: AxiCallMessage,
+    cwd: string,
+    signal: AbortSignal,
+  ): Promise<SecretsAnswer> {
     const secrets = grant.tools.secrets;
     // A task on another computer lists the same catalog and has no use at all.
     const catalog = secrets ?? grant.tools.secretsCatalog;
@@ -1409,10 +1442,11 @@ export class AxiChannel {
       switch (message.op) {
         case "secrets.check": {
           // The same working folder inject binds, so the check is of the same run.
-          const check = await secrets.check({
-            ...(message.input as UseCheckInput),
-            ...(cwd ? { cwd } : {}),
-          });
+          const check = await secrets.check(
+            { ...(message.input as UseCheckInput), ...(cwd ? { cwd } : {}) },
+            undefined,
+            signal,
+          );
           return { check, help: checkWords(check) };
         }
         case "secrets.inject": {
@@ -1422,7 +1456,8 @@ export class AxiChannel {
             ...(message.input as Injection),
             ...(cwd ? { cwd } : {}),
           });
-          if (receipt.state === "denied") return refusalAnswer(secrets, receipt, message, cwd);
+          if (receipt.state === "denied")
+            return refusalAnswer(secrets, receipt, message, cwd, signal);
           if (receipt.state !== "unavailable") return receiptAnswer(receipt);
           if (receipt.reason === "confirmation")
             return { receipt, help: SECRETS_CHECK_WORDS.cannotConfirm };
@@ -1430,7 +1465,11 @@ export class AxiChannel {
           // from the same folder, names which one, so the asker is not sent to
           // guess at check's arguments (#791).
           const { argv, env } = message.input as Injection;
-          const check = await secrets.check({ argv, env, ...(cwd ? { cwd } : {}) });
+          const check = await secrets.check(
+            { argv, env, ...(cwd ? { cwd } : {}) },
+            undefined,
+            signal,
+          );
           return "problem" in check
             ? { receipt, check, help: refusedWords(check.problem) }
             : { receipt, help: SECRETS_CHECK_WORDS.passesNow };
@@ -1528,6 +1567,7 @@ export class AxiChannel {
         name: tool.name,
         description: tool.description,
         parameters: tool.parameters as unknown as Record<string, unknown>,
+        ...retiredFields(tool),
       }));
   }
 

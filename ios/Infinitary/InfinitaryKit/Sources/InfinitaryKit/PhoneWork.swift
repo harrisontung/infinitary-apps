@@ -203,6 +203,8 @@ public struct PhoneTask: Decodable, Identifiable, Sendable {
     /// the person's Start; nil on every other task and from an older Mac.
     public let crewFiling: CrewFiling?
     public let backlogSince: Double?
+    /// A plan the captain saved: its start brings the plan's card back and builds nothing; nil otherwise and from an older Mac.
+    public let savedPlan: Bool?
     /// INF-8452: "assigned" for a task assigned to the first mate, "handed" once its start handed it over
     /// (`taskViewSchema.firstmate`); nil on every other task and from an older Mac.
     public let firstmate: String?
@@ -236,6 +238,14 @@ public struct PhoneTask: Decodable, Identifiable, Sendable {
     public let filing: Filing?
     public let asks: [Ask]?
     public let skippedPlanBecause: String?
+    /// The task it builds on (`taskDetailSchema.basis`), named only while the computer finds it; the record draws it by
+    /// `PhoneRecord.buildsOn`.
+    public let basis: Basis?
+    public struct Basis: Decodable, Sendable {
+        public let task: Named?
+        /// `cardId` is that task's newest card the captain answered; absent when it has none.
+        public struct Named: Decodable, Sendable { public let id: String; public let key: String; public let title: String; public let cardId: String? }
+    }
     public let browser: Browser?
     public let deliverable: String?
     /// Its parts, each as its Tasks row reads it, in the order they were filed (`taskDetailSchema.parts`); absent on a
@@ -333,7 +343,7 @@ public struct PhoneTask: Decodable, Identifiable, Sendable {
         if startAttempt?.phase == "preparing" || startAttempt?.phase == "checking" { return PhoneMessages.phoneWorkStateStarting() }
         if !blockedBy.isEmpty { return PhoneMessages.phoneWorkStateWaitingOnTask() }
         // Working though no crewmate holds it, as the Mac's row and summary read a task handed to the first mate.
-        if status == "open" && firstmate == "handed" { return "\(PhoneMessages.phoneWorkStateWorking()) · \(PhoneMessages.taskStatusWithFirstmate())" }
+        if status == "open" && firstmate == "handed" { return "\(PhoneMessages.phoneWorkStateWorking())\(PhoneWords.factGap)\(PhoneMessages.taskStatusWithFirstmate())" }
         if status == "open" { return startPolicy == "on-request" ? PhoneMessages.phoneWorkStateBacklog() : PhoneMessages.phoneWorkStateQueued() }
         switch activity {
         case "running": return PhoneMessages.phoneWorkStateWorking()

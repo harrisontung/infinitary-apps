@@ -47,6 +47,8 @@ A reset starts in three places, each confirmed by the person at this computer:
 - **Settings → General**, the row above.
 - **The screens shown when Infinitary cannot open**: the saved-data refusal, when the folder holds data from a newer version (`docs/saved-data-compatibility.md`), Windows' three owner-only refusals (others can read the folder, Windows could not check who can, or making it owner-only did not finish), and the could-not-start screen below.
   The refusals of a folder an older name left behind and of a move in progress offer no reset, since a reset there would delete what the person is still moving.
+  Neither does a start whose temporary folder does not work or that cannot read a saved file,
+  since the saved work may be healthy (`docs/saved-data/temporary-folder.md`).
 - **The reset command**, `<app> reset`, below.
 
 The screens and the command reset with no first mate running (`resetWithoutFirstMate`, `src/main/reset/withoutFirstMate.ts`): the program clears what it reaches outside the folder, writes the mark, ends every program still holding a file in the folder and restarts, so the next start wipes the folder as after the row.
@@ -66,6 +68,7 @@ A start with no window, a move and a run beside a command count nothing, a perso
 `<app> reset` (`src/main/reset/command.ts`) resets this computer's Infinitary from a terminal, for a computer whose window never opens.
 It asks the system's own confirmation of the person at this computer and wipes the folder at once, then says Infinitary opens on the welcome screen next time.
 It refuses, changing nothing, where the system has no confirmation to ask, as on an isolated or chosen folder, so a shell an agent drives can never pass it; while Infinitary runs on the folder, whose own row resets it; and when the person does not confirm.
+Where no temporary folder works, so nothing can hold the folder's lock, it names the folder and the reason instead of saying Infinitary is open.
 
 ## Before it quits
 
@@ -130,12 +133,14 @@ Then, by the mark's stage:
    every folder renamed aside,
    this folder's Secrets runs a Mac keeps outside it ("Where a run's folder is",
    `docs/secrets.md`) and the older copies are deleted,
+   but for one something is mounted in,
    and the mark moves to `outside`.
 3. `outside`: each outside kind the mark lists is cleared.
 
 The mark goes last, so a start cut off at any step carries on at the next; each step can run twice, and a fresh folder is never wiped by an old mark.
 The outside kinds are cleared once, at the start that wipes the folder, and a kind that cannot be cleared then is left: a later start may already run the fresh install, whose own Secrets, start entries and preferences a retry would delete.
 A folder renamed aside that cannot be deleted keeps the mark at `moved` for up to three starts, which delete the renamed folders and the older copies again, never the fresh folder, then the mark goes anyway.
+One a disk or folder is mounted in, or may be, counts as one that cannot be deleted: it stays whole, and the log says why (`docs/task-retention.md`, "What is mounted in a task's folder").
 The older copies are the person's own folder's of a flavor alone: an older name's folder (Firstmate 3000's), a folder a move set aside or was still building, the hand-over's throwaway profile and the move's lock files.
 An isolated or chosen folder (`INFINITARY_USER_DATA_DIR`, `--user-data-dir`) is wiped with its own Secrets runs alone, with no older copies and nothing else outside it.
 The removal record beside the folder is neither, and stays for the fresh first mate.

@@ -6,6 +6,7 @@ description: Wie jede Art von Installation eine neue stabile Version bekommt und
 Infinitary sucht alle paar Stunden nach einer neuen stabilen Version.
 Das Suchen lädt nichts herunter, und nichts wird installiert, bevor du es willst.
 Ein Update behält deine gespeicherte Arbeit.
+Ein Update, das du in Infinitary startest, wartet, bis die Nachricht oder Antwort, die du gerade tippst oder diktierst, gesendet oder gelöscht ist.
 
 ## Wenn eine neue Version da ist {#when-a-new-version-is-out}
 

@@ -80,8 +80,30 @@ test("a paired phone shows the iPhone app's screens, and a finger on a card's bo
       hasTouch: true,
       isMobile: true,
     });
-    await pairTab(launched.page, tab);
+    // What the tab asks for, in order, and what the door says of the Tasks panel's own modules: the
+    // web page's report, that it "took a long time to load on my phone".
+    const asked: string[] = [];
+    tab.on("websocket", (socket) =>
+      socket.on("framesent", ({ payload }) => {
+        const said = /^\{"t":"invoke","id":\d+,"channel":"([^"]+)"/.exec(String(payload));
+        if (said?.[1]) asked.push(said[1]);
+      }),
+    );
+    const modules: { keeps: string | undefined; packed: string | undefined }[] = [];
+    tab.on("response", (answer) => {
+      if (/\/frame\/[^/]+\/lib\//.test(answer.url()))
+        modules.push({
+          keeps: answer.headers()["cache-control"],
+          packed: answer.headers()["content-encoding"],
+        });
+    });
+    await pairTab(launched.app, launched.page, tab);
     await expect(shownCard(tab, FIRST)).toBeVisible();
+    await expect
+      .poll(() => asked.filter((channel) => channel === "inf:tasks:board"))
+      .toHaveLength(1);
+    expect(asked.indexOf("inf:cards:list")).toBeGreaterThanOrEqual(0);
+    expect(asked.indexOf("inf:cards:list")).toBeLessThan(asked.indexOf("inf:tasks:board"));
     await expect(tab.locator("[data-rail]")).toHaveCount(0);
 
     await swipeBody(tab, FIRST, -170);
@@ -96,6 +118,10 @@ test("a paired phone shows the iPhone app's screens, and a finger on a card's bo
     await tasks.getByRole("button", { name: /^backlog/i }).tap();
     // The panel's own box can clip its frame to nothing, which only the viewport's reading sees.
     await expect(tasks.getByText(TASK, { exact: true })).toBeInViewport({ ratio: 1 });
+    expect(asked.filter((channel) => channel === "inf:tasks:board")).toHaveLength(1);
+    expect(modules.length).toBeGreaterThan(0);
+    for (const each of modules)
+      expect(each).toEqual({ keeps: "max-age=31536000, immutable", packed: "br" });
     await expect(board.locator("header").getByRole("button")).toHaveCount(1);
     await tab.getByRole("button", { name: m.phoneCommonSettings(), exact: true }).tap();
     const settings = tab.getByRole("dialog", { name: m.phoneCommonSettings(), exact: true });

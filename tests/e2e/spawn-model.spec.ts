@@ -209,7 +209,7 @@ test("new work on a model the app cannot serve waits, says so once, and Firstmat
       async () => {
         id = (await board(page)).find((task) => task.title === NAMED_SPAWN_MISSING_TITLE)?.id;
         // The list's wait line: the wait's words, then since when it waits.
-        return id ? ((await detail(page, id)).queueWait?.line.split(" · ")[0] ?? null) : null;
+        return id ? ((await detail(page, id)).queueWait?.line.split("\u2003")[0] ?? null) : null;
       },
       { timeout: 30_000 },
     )

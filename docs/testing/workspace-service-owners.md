@@ -11,4 +11,6 @@ and `projectFilesHeads.ts` reads the `DispatchBase` type from the service.
 Rule 14 of `docs/testing.md`, "Journeys on the pull request", stops one import short of them.
 A row of `FALLBACKS` in `scripts/affected-journeys.ts` requests the journeys it misses.
 Two more rows do the same for what those owners import: `forgeAuth.ts` and `projectFilesHeads.ts`, and `src/shared/contributions.ts`.
-`tests/affected-journeys.test.ts` holds all three.
+A fourth requests `standby-peers.spec.ts` for the service itself.
+That journey imports `src/core/helper/run.ts`, which loads the service only through `cleanUp.ts` or `conversations.ts` and then `workingCopies.ts`, further than rule 14 reads.
+`tests/affected-journeys.test.ts` holds all four.

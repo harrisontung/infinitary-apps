@@ -39,7 +39,7 @@ class SettingsCommunityJourney : SettingsJourney() {
         val clock = By.res("community-item-tokyo-clock")
         val addRecap = By.res("community-add-evening-recap")
         fact("A shared runbook names its author, its version and what it does, over the panels") {
-            for (words in listOf("Evening recap", "by ana-r · v1.0.0", "Gathers what each task did today into one evening note.")) {
+            for (words in listOf("Evening recap", "by ana-r\u2003v1.0.0", "Gathers what each task did today into one evening note.")) {
                 requireWordsIn(recap, words, whole = false)
             }
             settingsToTop()

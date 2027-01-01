@@ -11,7 +11,9 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { BATCH_BRANCH_PREFIX } from "@shared/batches";
+import * as m from "@shared/i18n/messages.generated";
 import { said } from "@shared/i18n/said";
+import { plainProblem } from "@shared/plainProblem";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { giveToAnother, takeBack } from "../../../tests/helpers/anothersFolders";
 import { heldProgram } from "../../../tests/helpers/heldProgram";
@@ -23,7 +25,7 @@ import { appPathsFor } from "../paths";
 import { processRoots } from "../placed/processRoots";
 import { removeAll } from "../removeWhole";
 import * as gitCommands from "./git";
-import { git } from "./git";
+import { APP_GIT_IDENTITY, git } from "./git";
 import { installSaid } from "./installText";
 import { checkLocalMergeTree, LocalMergeConflict } from "./localLand";
 import { branchNameRefusal, nameTaskBranch, taskBranchStem } from "./taskBranches";
@@ -342,6 +344,33 @@ describe("a new task's branch name (INF-4195's plan, piece 2)", () => {
     );
   });
 
+  // #2613: the branch the task itself pushed read as another's, so its folder could not be made again.
+  it("takes back the branch the task pushed, at what was pushed, and still refuses it to a task that pushed none", async () => {
+    const { paths, workspace } = await service();
+    const repo = paths.defaultWorkspaceDir;
+    const name = "inf/count-presses";
+    const tree = await git(repo, ["rev-parse", "HEAD^{tree}"]);
+    const pushed = await git(repo, [
+      ...APP_GIT_IDENTITY,
+      "commit-tree",
+      tree,
+      "-p",
+      "HEAD",
+      "-m",
+      "feat: count presses",
+    ]);
+    await git(repo, ["update-ref", `refs/remotes/origin/${name}`, pushed]);
+    await expect(
+      workspace.createTaskWorktree("another1", undefined, undefined, undefined, name),
+    ).rejects.toThrow(`The branch ${name} is taken.`);
+
+    const made = await workspace.createTaskWorktree(ID, undefined, undefined, undefined, {
+      pushed: name,
+    });
+    expect(made.branch).toBe(name);
+    expect(await git(made.cwd, ["rev-parse", "HEAD"])).toBe(pushed);
+  });
+
   it("keeps the name a start that did not finish chose, by the repository's mark", async () => {
     const { workspace } = await service();
     const made = await workspace.createTaskWorktree(
@@ -412,6 +441,27 @@ describe("a new task's branch name (INF-4195's plan, piece 2)", () => {
     expect(branchNameRefusal(`${BATCH_BRANCH_PREFIX}mine`)).toBe(
       `The branch name "${BATCH_BRANCH_PREFIX}mine" starts with ${BATCH_BRANCH_PREFIX}, which the app keeps for its batches.`,
     );
+  });
+
+  // INF-23273: a batch branch name of the project's own is kept from its tasks as the app's is.
+  it("refuses a name that would clash with the project's own batch branches", () => {
+    const project = { batchBranch: "acme/batch-" };
+    for (const name of ["acme/batch-", "acme/batch-1a2b3c4d", "acme", "infinitary-batch/mine"])
+      expect(branchNameRefusal(name, project), name).toContain("the app keeps for its batches");
+    for (const name of ["acme/batches", "acme-2", "feat/acme"])
+      expect(branchNameRefusal(name, project), name).toBeUndefined();
+    expect(branchNameRefusal("acme/batch-1a2b3c4d")).toBeUndefined();
+
+    // INF-23525: the next batch may take a name that waits, so no task's branch may stand in its way.
+    const waits = {
+      ...project,
+      batchNames: {
+        wait: { name: "train/", at: 1_790_000_000_000, listed: {}, state: "adding" as const },
+      },
+    };
+    for (const name of ["train/1a2b3c4d", "train", "acme/batch-1a2b3c4d"])
+      expect(branchNameRefusal(name, waits), name).toContain("the app keeps for its batches");
+    expect(branchNameRefusal("train/1a2b3c4d", project)).toBeUndefined();
   });
 });
 
@@ -1026,6 +1076,20 @@ describe("taskWorkStatus (P1: what a discard would destroy)", () => {
     expect(await workspace.taskWorkStatus(task)).toEqual({ dirty: false, unlandedCommits: 0 });
   });
 
+  // #2613: a takeover left the project without the branch, and the merge failed in git's own words.
+  it("says plainly that a task's branch is not in the project when a local merge finds none", async () => {
+    const { workspace } = await service();
+    const task = await workspace.createTaskWorktree("landgone1");
+    await git(task.repoDir, ["worktree", "remove", "--force", task.cwd]);
+    await git(task.repoDir, ["branch", "-D", task.branch]);
+    const refused = await workspace.landTaskWork(task).then(
+      () => "",
+      (caught: unknown) => String((caught as Error).message),
+    );
+    expect(refused).toBe(`The branch ${task.branch} is not in ${task.repoDir}.`);
+    expect(plainProblem(refused)).toBe(m.settleProblemBranchGone());
+  });
+
   it("treats task commits on the tracked remote integration branch as landed", async () => {
     const { paths, workspace } = await serviceWithRemote();
     const task = await workspace.createTaskWorktree("statremote1");
@@ -1157,7 +1221,7 @@ describe("retireTaskWorktree (always clean, work saved first)", () => {
     expect(await git(repo, ["show", `${ref}^2:first.txt`])).toBe("first");
   });
 
-  it("never reads an enclosing repository as the tree's own: a plain directory is refused, not removed", async () => {
+  it("never reads an enclosing repository as the tree's own: a plain directory is left, not removed", async () => {
     const { paths } = emptyService();
     // The worktrees area itself sits inside a repository.
     await git(paths.userData, ["init", "--initial-branch=main"]);
@@ -1174,7 +1238,7 @@ describe("retireTaskWorktree (always clean, work saved first)", () => {
       branch: "",
       repoDir: paths.userData,
     });
-    expect(retired).toMatchObject({ outcome: "kept" });
+    expect(retired).toMatchObject({ outcome: "removed", left: true });
     expect(readFileSync(join(dir, "notes.txt"), "utf8")).toBe("not a checkout\n");
   });
 

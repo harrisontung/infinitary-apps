@@ -47,6 +47,7 @@ The rule is about what the app serves: the Claude client and the Antigravity pro
 Pi serves the instruction file through its resource loader's `agentsFiles` and exposes the project skills through its skill loader; Claude stages the project skills as a local plugin and appends the project instructions to its prompt (`piResourceLoader.ts`, `claudeProjectResources.ts`, `claude/claudeSessionOptions.ts`).
 These are project resources, not the person's machine-wide instructions, skills, or agent configuration; Claude's empty `settingSources` does not prevent the app from supplying the working copy's own resources.
 The prompt's core carries the consent rule and the facts every crewmate needs; the Rigor levels runbook's sections follow by the care's name - its Default section when care is standard or reviewed, its Careful section beside that when care is reviewed, and its Quick sentence when care is quick (`resources/runbooks/care/runbook.json`, `docs/runbooks.md`).
+A builder is served the runbook's shorter sections for Default and Careful in their place (`docs/orchestrator-contract.md`, "What a builder is served").
 A task whose typed delivery and care say a section does not apply is not served that section, on either model backend and on a task that runs on another computer.
 Unknown facts are served the Default section and the delivery judgment.
 The resource readers supply the project-specific instructions and skills.
@@ -152,7 +153,8 @@ It never combines its commits itself,
 since the merge does it where a project squashes:
 a `git reset --soft` onto a default branch another working copy has moved keeps the older files,
 and merging it undoes the newer work (PR #913);
-the prompt's core says so at every care.
+the prompt says at every care never to `git reset --soft` onto the default branch,
+and the full instructions also say never to combine commits, which a builder's short text leaves out (`docs/orchestrator-contract.md`, "What a builder is served").
 A picture the repository's own instructions keep with the change - this project's release-note hero pair (`docs/release-notes.md` "Hero pictures") - is part of the change, not evidence, and is committed where they say.
 Bulk working material goes in the task's temporary folder beside the evidence folder, which the app removes when the task closes; evidence keeps its week (`docs/task-retention.md`).
 The section then has the crewmate report under the evidence contract below.
@@ -266,6 +268,14 @@ Rule 0's first case is its own fact on the record.
 The sequences document marks every plan, retrieval, research and reproduce step read-only, and the constraint’s description says a task without read-only or operation ships a change.
 Folder work is an operation; read-only beside operation or folder work is refused before starting.
 Everything else is a change; no feature-specific kind overrides the typed deliverable.
+Both filing tools refuse work that names neither a kind nor one of those constraints (`undeclaredWorkRefusal`, #3364),
+so work told only in words to post or change nothing cannot start as a change that writes to its project unasked;
+the refusal names the ways that pass.
+A review,
+an outside action,
+the first mate's own work and a panel need no kind,
+since another typed fact settles each (`filingDeclares.bounded.test.ts`).
+A saved record sorted as an answer that still delivers a change keeps that deliverable, and its outside writes ask (`onlyAnswers`; `docs/forge.md`).
 For work the first mate commissioned, the classifier's kind only routes, never decides the deliverable (INF-990 friction 7: a build whose goal asked for a preview first was classified a plan, so its brief said answer only and the captain's choice on the preview closed it).
 A plan is its own answer step since contract v4.6 (`docs/sequences.md`), so the retired `plan-first` constraint - which a stored intent may still name - changes nothing here.
 No agent judges it, the same way none judges the model tier or the care.
@@ -528,7 +538,14 @@ It is display only too, and its risk table never reaches the card's risk dots or
 ### Critiquing a plan
 
 A ready plan card carries a Critique button left of its default choice, keyed ⌘2, in every catalog language (#426).
-A ready plan card is an open answer task's decision that is a plan, by its task's shape or the parts it declares, that asks nothing more and is no design-only preview, with exactly one default and no host effect (`isReadyPlanCard` in `src/core/orchestrator/planCritiques.ts`).
+A ready plan card is an open answer task's decision that is a plan,
+by its task's shape or the parts it declares,
+and no design-only preview,
+with exactly one default and no host effect (`isReadyPlanCard` in `src/core/orchestrator/planCritiques.ts`).
+A card that declares parts is ready whether or not it also asks a question and whatever its planner declared in `asking`,
+since its default approves those parts and answers the question in one press;
+it keeps both Critique and the settings menu ("Settings picked at approval" in `docs/task-graph.md`).
+A card with no parts whose planner declared it `asking` only asks, so it carries neither.
 The host adds the button as the card goes up (`withPlanCritique` in `planCritiques.ts`) as an action with `critique: true` and no effect, after the plan's own choices; no agent declares it, a body's script cannot press it, and the card lint does not count it among the author's two or three choices.
 The button shows while no critique runs on the version shown and none finished at it, and reads Critique again once a finished critique read an earlier version.
 A plan card's version is a digest of what its planner wrote on it (`planCardVersion`), recorded on the planner as `delivery.planCritique.shown` when the card goes up, so the host's own redraws are the same version and a planner's revision is a new one.
@@ -548,8 +565,15 @@ the send-away's end and the close are one owner's,
 `src/core/orchestrator/secondReads.ts`,
 which Advise shares;
 each keeps its own record,
-line and verdict.
-Opening the card early, from its task's row or record, command search, a phone, the call's voice or the first mate's `show-card` (`docs/card-threads.md`, "A plan card away for its critique"), brings it back for good with its running line, and its choices answer it as usual.
+block and verdict.
+Opening the card early,
+from its task's row or record,
+command search,
+a phone,
+the call's voice or the first mate's `show-card` (`docs/card-threads.md`,
+"A plan card away for its critique"),
+brings it back for good with its running block,
+and its choices answer it as usual.
 The app critiques no plan on its own: a critique starts only from the press, or from `review_of` naming the planning task (below).
 The critique is a review child of the planner, `kind_source: host:plan-critique` (`IntakeReviews.commissionCritique`, `src/core/orchestrator/intakeReviews.ts`), working in a fresh copy of the default branch, never the planner's.
 Its brief carries the captain's words, the plan card handed over whole as a file on whichever computer the critique runs, the card's thread, the words sent with the press, the planner's report and the planner's task, whose record names its evidence folder, and never the planner's session.
@@ -563,21 +587,28 @@ which reads how it started and the words sent with the press,
 then the usual review route,
 which prefers another provider than the planner's (R9);
 a premium model only when the captain names one.
-The critique and its findings never wait on allowance: with no model to take it, nothing starts and the card's line says so.
+The critique and its findings never wait on allowance: with no model to take it, nothing starts and the card says so.
 
 The critique's one report carries a typed verdict, its task's result shape (`PLAN_CRITIQUE_VERDICT_SCHEMA` in `src/shared/planCritique.ts`): clear, findings or blocked, at most three findings, each serious or worth raising, each naming a part or a section of the card, its way (the planner can change the plan, or only the captain's choice settles it) and its evidence.
-The host records the counts on the planner, sends the findings to the planner once in a `plan-critique-findings` notice and closes the critique; no second critique reads the planner's answer.
+The host keeps the findings on the planner's record, sends them to the planner once in a `plan-critique-findings` notice and closes the critique; no second critique reads the planner's answer.
 The planner changes the plan where it agrees, asks the captain a real tradeoff with both views, says why where it disagrees, and revises the same card with a folded Critique findings section.
 The code-review machinery leaves the critique out, as it does a repair assessment (`isHostAssessment`).
 
-The card carries one Critique line once the captain pressed it,
-in the app's words:
-running with the model,
-done with the model and the counts by seriousness,
-done on an earlier version,
-or not run and why,
-naming the picked model when it was one that could not take the run.
-The line sits at the body's end, just above the reply field and buttons, behind a state dot (`factDot`): running, ok for a critique with no serious finding, warn for serious findings or one that did not run, and idle for one that read an earlier version; the card bundle both phones share draws its style.
+Once the captain pressed Critique,
+the card opens with one Critique block,
+above everything its planner wrote (`drawnWithCritique` in `src/core/orchestrator/planCritiqueDraw.ts`,
+drawn by `outcomeBlock.ts`).
+Its headline names the model and says how many problems it found serious and how many worth raising, that it found none, that it is still reading or that the critique did not run.
+Each finding is a row in the critic's own words, serious ones first; a sentence of more than 30 words shows its first sentence, and the fold holds the rest with what the critic would do instead.
+A last line says whether the plan is still the version the critique read,
+changed while the critic was reading it,
+or was revised after it (`toldVersion` on the run keeps the version the card was at when the verdict landed).
+The headline comes from the findings, never from the critic's word: clear beside a finding reads as findings (`planCritiqueVerdictOf`).
+The findings stay on the planner's record until the next Critique press,
+so every later version of that card shows them,
+one that asks a question or offers no Critique included (`drawnOn` beside `shown`).
+A critique kept before its findings were shows its counts alone.
+Its state dot (`factDot`) is running while the critic reads, ok when nothing was raised, and warn for any finding or a critique that did not run; the card bundle both phones share draws its style.
 The host redraws it with the button through `refreshPlanCard` on the press, the start, the verdict and the critique's close.
 The host sends the findings to an idle planner as a steer that starts its turn, and to a running one into that turn.
 The critic's words and its answer shape are scored by the evaluation kept in `tests/plan-critique-eval/`, so a later wording is scored the same way.
@@ -685,7 +716,7 @@ Critique on a ready plan card, Advise on a Review finding card and Review carefu
 one pill whose border wraps the words and a chevron segment,
 parted by a hairline (design skill Button,
 "A split button";
-`ReviewModelSplit` in `src/renderer/src/cards/ReviewModelSplit.tsx`).
+`MenuSplit`, which an approval card's Allow button and a plan's approval share, filled by `ReviewModelSplit` in `src/renderer/src/cards/ReviewModelSplit.tsx`).
 The host marks no action for it: the three host-only buttons, `critique`, `advise` and `care: reviewed`, carry the menu (`hasModelMenu` in `src/shared/reviewModels.ts`), so no agent can add one.
 The words half presses as it always has; the chevron is its own Tab stop that opens the menu, as ↓ on it and `cards.review-model` (⌥⌘2) do.
 The menu reuses the record's model menu (docs/task-record.md,
@@ -703,6 +734,7 @@ a level's Auto adds "by your standing direction" when a direction picked it,
 the planner's model is tagged Planned this, the builder's Built this and, on Advise, the reviewer's Reviewed this,
 and a model that cannot take the run is dim with the record menu's reason.
 The answer a direction gives is kept two minutes per card, so reopening the menu asks no model again.
+The window opens the menu on the rows it last had for that card while it reads them again (`docs/task-graph.md`, "Settings picked at approval").
 
 A pick starts nothing: the button reads "Critique with", "Advise with" or "Review carefully with" and the model's name in the accent color, or "at" a level for a level's Auto, and the menu checks it.
 Choosing Auto, or Delete or Backspace on the chevron, clears it.
@@ -716,7 +748,7 @@ It holds on that card only.
 The press sends it as `reviewModel` on the action's value (`review-model-menu` contract change).
 A named model runs as named, with no reviewer question; a level routes at that level, where a standing direction may still prefer a model.
 A picked model the menu no longer lists as able to take the run starts nothing:
-the Critique line or the Advice block says it did not run on that model and why,
+the Critique or the Advice block says it did not run on that model and why,
 and Review carefully undoes the press as any start it cannot carry out.
 On iPhone, iPad and Android the same three buttons carry the chevron,
 and holding the button's words opens the menu too;
@@ -736,8 +768,8 @@ A Default or Careful report, and a legacy PR body, carry five headings, in this 
 | **Risk** | low, medium or high, with one sentence |
 | **Not done** | what the words asked for that this change leaves out and why; each setup the change leaves out and each captain control it leaves only on the first mate's own computer, with the reason for each (`docs/principles.md`, "A new feature works in every setup" and "A first mate's computer may be one nobody visits") |
 
-A change ended with a short story needs no report of its own: the app writes these five headings from its six fields and records them as the report (`docs/forge.md`, "The short story").
-Careful work writes its own report and keeps the full story.
+A change ended with its story needs no report of its own: the app writes these five headings from the story and records them as the report (`docs/forge.md`, "The change story").
+A Careful change's crewmate still writes the reports that come before it, such as the one asking for the review and the one with its live validation run.
 The report and the PR body are where the contract lives.
 The merge card is not a third copy of it (captain lock 3, 2026-09-19).
 Contract v4.37 gives finished code-work merge cards and notes a loose outline: **Why**, **What changed**, **Before**, **After**, in order, with no body lead; the title alone carries the answer.
@@ -800,8 +832,28 @@ The host never infers a stop from a wait on the captain and keeps no round count
    The wait shows: the review's Activity line for the message reads as waiting to be delivered until a turn takes it, a quiet review's wakes and crew status name it as queued, and a Crewmate tab line the review closed before taking reads never delivered.
    A builder's review line names the version a findings or blocked verdict read when its newer version has no verdict, such as repairs whose review was cancelled.
    The reviewer checks every listed path, does not call an omitted path clean, and recomputes the checklist at a new head.
+   For a change built on a batch's or a practice version,
+   the checklist,
+   the reviewer's diff command and its `git range-diff` start at the commit the change's lines are counted from (`WorkspaceService.changeOnBatch`;
+   `docs/forge.md`,
+   "Line counts on merge cards"),
+   so they leave out that version's other changes,
+   which have reviews of their own.
+   Where that version holds earlier work of the change itself that cannot be taken out of it,
+   or the computer holding the change could not answer,
+   they start at the branch work goes into,
+   so the checklist is longer and misses none of the change's files.
+   The brief also says what to read in a working copy that lacks the commit they start at,
+   which no branch may name.
    A review commissioned after an earlier review of the same builder passed at another version names that passed version and reads only what changed since it, not the whole change again (INF-401, the captain's direction for an unavoidable update).
-   Its brief gives the reviewer `git range-diff` between the two versions, keeps the complete checklist to compare path by path, and says a path whose change reads the same was reviewed at the pass.
+   Its brief gives the reviewer `git range-diff` between the two versions,
+   each from what was under it,
+   a batch's version or another task's approved version (`Reviews.ownStart`),
+   or both from the branch work goes into where the checklist itself holds another task's work,
+   says that another change's work only the passed one shows is out of scope,
+   as a rebase that replayed the work under it leaves its new commits there,
+   keeps the complete checklist to compare path by path,
+   and says a path whose change reads the same was reviewed at the pass.
    The review task records that version as `passedHead`, so each later turn of that review, a re-review after findings included, keeps the same scope.
    A review commissioned at the very version an earlier review passed is the proof read (INF-2672): its brief says the code passed there and asks it to read only the live proof.
    A review asked for on a version a pass already covers by its change reading starts nothing: the ask is refused with the pass that covers it, and the version's reading is stored as carried (INF-8988).
@@ -968,7 +1020,11 @@ The host never infers a stop from a wait on the captain and keeps no round count
    It stays silent when it declares nothing for the first mate and its assignment is still the head, evidence revision and state revision its last verdict read: that is the card's turn or an answer under it.
    A declared needs_firstmate reaches the first mate as the ordinary report wake, and a turn assigned newer facts that ends with no verdict wakes it as an unstated review.
    A blocked review, a no-op finding that blocks and a failed handoff wake the first mate rather than losing the report.
+   A report that declares `needs_firstmate` beside a findings or blocked verdict changes none of these handoffs (#2386).
+   The ask reaches the first mate as a wake of its own, which names the verdict and says the host hands it on (`reviewed` on the facts).
 6. **A pass goes directly to the builder.**
+   A pass whose report declares `needs_firstmate` is the exception: the builder would deliver on it, so it waits for the ask's answer.
+   The pass is on the builder's record, the review stays open, and the ask's wake tells the first mate that the builder has not heard the pass and to steer it with the pass and the answer.
    A pass with no accepted proof yet keeps the reviewer idle for the proof read; it records the code pass so the next turn reads only proof or the repair's difference.
    Once the proof is accepted, or no scenarios were declared, the host closes the review task (done / finished) and sends the builder its delivery handoff.
    The one feed line is the builder's own event - `review passed at <sha>, risk <level>: <note> - <builder title>` - and the review's close is silent.
@@ -1166,6 +1222,7 @@ A failed batch still needs a repair.
   A click that lands on a card behind its change merges nothing, names the newer version and shows the card as it now stands; a click on a card that changed while the captain read it says so.
   The unpushed commits are a typed reading (`TaskDelivery.unpushed`, `unpushedCommits`): after each crewmate turn the check watch reads, in the task's working copy, how many commits its checked-out tip holds past the version just read where the project lives (INF-7438).
   While that reading stands at the offered version, the card's line and the refused click say the crewmate must push those commits and show the card again, since a merge would leave them out, and the author's wake says the same; the reading after a push clears it.
+  A working copy whose folder is missing answers nothing, so the last reading stands and Merge stays held (`lastUnpushed`, INF-24034).
   A working copy on another computer reads them there and answers them with its checkout (`inf:working-copy:status` with `pushed`, `working-copy-unpushed.md`, INF-8206); a computer without that change, out of reach or failing the read answers nothing, so the record keeps the reading it last had, and a task records none whose checks follow another change it selected (`checkTarget`), which its own commits never push to.
   The merge step reads the working copy again right before it sends (`ChangeMerge.unpushedPast`), for a pull request and a batch alike: a click that waited for the crewmate's turn, a kept approval and an autonomy merge reach it long after the card was read, so commits left unpushed meanwhile stop the merge, under an approval as a moved version does: a kept approval waits for the push and its repair declaration, and the wait's notes to the first mate and the crewmate name the push.
   A merge sent with no approval, on the captain's words or under autonomy, reads them against the version the pull request is at and is refused the same way.
@@ -1175,7 +1232,12 @@ A failed batch still needs a repair.
   Under a captain's reply, such a card stays away until its crewmate shows it again at that commit (`docs/card-threads.md`, "A reworked merge card").
   On a project that merges in batches of its own, the task's change is its pushed branch with no pull request, and the reading is the same: the check watch reads that branch after the crewmate's turn ends, when a run watch starts on it, and on every tick while its merge card waits under a captain's reply or is held (`CheckWatcher`, `readsBranch`), so a push from the crewmate's shell takes Merge off as a pushed pull request does (INF-6241).
   A reading at a new version with no check started, or only checks a person starts, arms no watch there, since nothing but its bound would end it.
-  Under a captain's reply, such a card stays away until the new version's checks end, and while its working copy holds commits it never pushed (`docs/card-threads.md`, "A reworked merge card").
+  Under a captain's reply,
+  such a card stays away until the new version can be decided:
+  its checks ended,
+  its commits pushed,
+  and no other task or review of it ahead (`docs/card-threads.md`,
+  "A reworked merge card").
 - **Its words (INF-23).**
   The merge card's merge says what a click does, on an offer a click would approve (`approvableOffer`, `MergeCardActions.mergeLabel`): Merge when checks pass while checks are pending or unreadable, Merge after fixing errors when checks fail (captain INF-1555 F20), and Merge the pull request once the checks pass.
   On batched pull requests that last reads Merge in the next batch, since the click puts the change in line for its project's next batch, whether or not it still has a pull request of its own (`mergeWordsFor`, INF-4196); a merge of a reviewed pull request (`check_change` pull) keeps Merge the pull request.
@@ -1374,7 +1436,18 @@ A failed batch still needs a repair.
   The task rests under Waiting on others, its word naming the reviewers, and Activity says the merge waits for their review ([the forge seam](forge.md), "A review the host requires").
   The first mate hears of the wait once per version: when the captain's sign-in may skip the rules that hold it, the note steers the crewmate to its skip merge card, as the branch-rules wait does; otherwise nothing is needed from the crew, and the crewmate pushes nothing just to bring the branch up to date unless the host reads it behind.
 - **A project whose merges need a review (INF-8759 piece 2).**
-  The crew's pull request opens as a draft, and the captain's click is the first moment it goes for review: the click marks it ready, once under that approval, then waits on `checks` and `review` as above ([the forge seam](forge.md), "A project whose merges need a review").
+  The crew's pull request opens as a draft,
+  and the captain's click is the first moment it goes for review:
+  the click marks it ready,
+  once under that approval,
+  then waits on `checks` and `review` ([the forge seam](forge.md),
+  "A project whose merges need a review").
+  It waits on `review` until the app reads an approval on that pull request,
+  whatever the host requires,
+  for the click and for the app's own merges (the `project-review` hold);
+  the card's separate **Merge without an approval**,
+  or an administrator's plain merge words,
+  keeps `withoutApproval` on the approval and passes it.
   A draft a person returns to after the click holds the approval on `draft`; only a new click marks it ready again.
 - **No card after the click (INF-2913).**
   A captain's merge click on any project, on any merge card, takes the card away and the host puts up no card of its own while the merge waits, goes through or stops; the captain's words: "only show a card if the merge went wrong and needs the user's decision".
@@ -1496,6 +1569,7 @@ The last column names exceptions, not the normal owner.
 | `checks` | soft | record | merge | outside | a merge card or merge while the checks failed or are running | Merge anyway on the merge card, or the override |
 | `proof` | soft | record | close, merge | crewmate | the first mate's own close as done while its crewmate has not reported, its own pull request is open, or its unmerged work goes nowhere the close names; and the merge card while the live proof at its version is not accepted | the override, or the captain's words on the close |
 | `story` | soft | consent | publish, merge | crewmate | a GitHub or GitLab pull request opened, or merged, without its current published story | the override |
+| `other-branch` | soft | consent | publish, merge | crewmate | a pull request of a task given a branch (`into`), opened, offered or merged onto another one (`docs/forge.md`, "A task's own branch") | the override |
 | `escalation` | soft | made-up number | escalate | captain | a stronger model past the ladder's top | the captain names the model |
 | `program-bound` | soft | consent | file | firstmate, crewmate | a program's task() call past its bound | on the captain's words the crewmate that started it raises the bound with `start_program`, or the first mate with `update_task program_bound` |
 | `start-waits` | soft | record | start, move | firstmate, crewmate, outside, captain | a start or next move waiting on a gate, a tag, other work, an assignment or a job | the first mate removes the wait on the captain's words |
@@ -1504,8 +1578,9 @@ The last column names exceptions, not the normal owner.
 | `room-wait` | soft | record | start | outside | a queued Automatic task waiting for a computer with room for it | the captain's Start now on that task, or the override |
 | `cost-limit` | soft | consent | run | captain | a task, and everything under it, past its cost limit (docs/usage.md, "The cost limit") | the captain's click on its card, or the override |
 | `model-levels` | soft | record | start, move | captain | a task's next conversation while the model it routed to left every level and no model where it runs can take it (docs/routing.md, "A model that left every level") | the captain places a model that can take it on a level, names one for the task, or adds a sign-in that serves one where it runs |
-| `kept-write` | soft | consent | write | captain | a write where a project lives that a task keeps for the captain's click: an answer or side-effect task's write on its own project, or any write through the github.com sign-in (docs/forge.md, "A write that asks") | the captain's click on its card, or a yes that still stands named as `github_write`'s allowance |
+| `kept-write` | soft | consent | write | captain | a write where a project lives that a task keeps for the captain's click: a side-effect task's write on its own project, or any write through the github.com sign-in, but none of a task that only answers, whose writes no named yes passes (docs/forge.md, "A write that asks") | the captain's click on its card, or a yes that still stands named as `github_write`'s allowance |
 | `draft-review-only` | soft | consent | merge | captain | a merge of the task’s review-only draft, before it is sent and afterward, including after a push | the captain chooses Send for review only if it is still a draft, then clicks Merge on the current version’s merge card; neither words nor an override pass it |
+| `project-review` | soft | consent | merge | outside, captain | a merge of the crew's review draft in a project whose merges need a review, until the app reads an approval on it | someone approves the pull request where the project lives, or the captain clicks Merge without an approval or turns off the project's Merges need a review; neither words nor an override pass it |
 | `host-rules` | fixed | outside fact | merge | outside | a merge the rules or readiness where the project lives hold | no one |
 | `nothing-to-merge` | fixed | physical limit | merge | nobody | a merge or merge policy for work that has no merge | no one |
 | `sign-in` | fixed | outside fact | run | captain | work where the app is not signed in | no one |
@@ -1515,7 +1590,7 @@ The last column names exceptions, not the normal owner.
 The list leaves out what is no hold of the app's on work: an unsafe data reader's fence ("An unsafe data reader" in `docs/agents-reach.md`), which keeps its writes for the captain's click whatever yes they name, a feedback report, which only the captain's click or their spoken yes on a call publishes, and the limits ledger, which counts limits and holds nothing.
 Every refusal ends with its hold's sentence.
 `softHoldWords(kind, audience)` names the override: to the first mate as the way the captain declares it, and to a crewmate as words only the captain gives, through the first mate.
-A soft hold with its own way (`escalation`, `program-bound`, `start-waits`, `card-question`, `model-levels`, `kept-write`, `draft-review-only`) names that way instead.
+A soft hold with its own way (`escalation`, `program-bound`, `start-waits`, `card-question`, `model-levels`, `kept-write`, `draft-review-only`, `project-review`) names that way instead.
 `fixedHoldWords(kind)` says no one's word passes it.
 
 **The override.**
@@ -1648,6 +1723,7 @@ so approving a plan whose Build button also carries a yes closes the plan as bef
 Every later crewmate turn reads one list headed Already allowed (`alreadyAllowedWords`): the standing override, then each recorded yes, oldest first.
 The brief carries it when the work starts.
 A conversation that replaces the task's earlier one, whatever replaced it (a move to another model or computer, a renewal, one that could not be reopened, a context limit, a refusal or crash restart, or a repair), reads on its first turn, after the brief as its first turn served it, the list and the task's policies as they stand when that turn is composed, with one sentence saying they replace any list or policies in that brief (`restartStanding.ts`, outside request #1523).
+Before that list it reads what it was told since the brief ("What a new conversation is told again", below).
 When nothing stands now but that brief carried a list, it reads that nothing is recorded as already allowed, so a yes taken back is never served again from the old brief.
 A review's restart adds nothing, since its current assignment carries the builder's list.
 A fold the host heard serves the current list after its fold line, since the summary can drop the list or keep one since changed; the line that a fold only may have happened serves none.
@@ -1677,6 +1753,27 @@ Where the captain's words cover a part, the first mate records them on it as its
 For its override, a part cites the captain's words on a card of a task it is part of, or that task's standing override (`standing`), as well as its own (`citedCaptainWords` with `partOf`).
 A click on that task's merge stays a merge click, which the override refuses, and closing a part as done reads only its own words.
 The answer to a withdrawal names the open parts that carry an override of their own, for the first mate to take back where the captain's words reach them.
+
+### What a new conversation is told again
+
+A hold on publishing given after the work began has to reach the conversation an update opens (outside request #3666),
+so the first turn of a conversation that replaces the task's earlier one also carries,
+between the brief and the Already allowed list (`restartTold.ts`):
+
+- the goal and constraints as they stand, which replace the brief's where the two differ;
+- everything the captain and the first mate told the task, from the Crewmate tab, a card or a steer, oldest first, with who said it and when;
+- the reason of each move to the backlog, a stop the crew declared included, and what each start out of it rested on.
+
+It is read from the task's timeline as the turn is composed and never saved, as the list is.
+A message still waiting on the lane is left out, since it arrives on its own, and so is one set aside unread, which the first mate is woken to send again; the app's own notices are left out too.
+A review's restart carries no goal and no handoff, since its current assignment holds them.
+Up to 40,000 characters are served whole (`TOLD_WHOLE_MAX`),
+the captain's words before the first mate's and the newest first;
+an entry past that is cut to its opening and says so,
+with where to read it whole,
+and none is left out.
+The crewmate judges which words still hold; the app reads none of them and holds no push on them.
+A fold does not serve these words again: its line sends the crewmate to its record.
 
 ## Numbers (phase 4)
 
@@ -1809,9 +1906,28 @@ Instead the panel and `emit_card`'s answer name each planned check left out: one
 Naming them informs and refuses nothing.
 A computer still on a version without `checks` asks about one check per card, and one that has them refuses the list, in words saying so, while the first mate's computer is on such a version.
 A card that already asks the captain which account, model or option to use carries the check request on its default action, so the captain's pick or written-in answer with that click approves it, with no separate approval card.
+A card with an unanswered request - a check,
+a gap or an effect - names it again on every revision that has buttons:
+the host refuses one that leaves `validation_request` out,
+naming the request,
+and the card stays as it was (`refuseDroppedRequest`).
+A revision with no actions withdraws the question.
 A check approval rests on the captain's consent, either through its own card or through a named current source.
 A yes the captain already gave on the work approves a check with no card at all: when the crewmate judges a yes on its Already allowed list covers everything the check declares it uses and the cost of one run, the check request names that yes's card as its `allowance`, or `standing` for the captain's standing override ("The holds" above), whose words are on the same list, or a current captain-origin direction of the task's project or everywhere heard from the captain by its `d:` id (`docs/knowledge.md`, "Heard from the captain").
 The host counts an approval only while the very yes it rests on stays on the task's Already allowed list, or remains current as a direction of the task's project or everywhere whose current revision was heard, so taking that yes back, replacing the standing override, or revising or retiring the direction ends it, and refuses an `allowance` that names no kept yes, `standing` when no override stands, or a yes the captain declined the same check after.
+While a question about that same check waits on a card,
+the host refuses a direction heard before the question went up as its `allowance`,
+naming the request and the card (`waitingCheckQuestion`,
+from outside request #3225):
+the captain was asked,
+so their click answers.
+A direction heard after the question went up counts, and revising the card keeps the time it first went up.
+Heard means when the captain gave the words,
+however much later the direction was saved (`docs/knowledge.md`,
+"Heard from the captain"),
+and `standing` follows the same rule where the override rests on a direction.
+A check its card's list no longer names waits there no more.
+The host compares those times and still reads none of the direction's words.
 A yes that lists checks covers those alone, the captain's pick on INF-18543: any other check asks on a new card.
 The host counts it for a check it lists under the same id, or under the same words for what the check does, since a retry or takeover may plan it under another id (`yesListsCheck`).
 Either way the resources and cost must be the same.
@@ -1876,7 +1992,18 @@ No-surface means nothing to run, not missing access, and needs the reviewer's re
 ### Kept proof and exact-version gates
 
 `TaskService` alone writes validation plans, runs, reviews and permissions into the existing delivery record.
-The existing `report` tool keeps selected UTF-8 `.txt`, `.json` or `.log` transcripts, PNG, JPEG or WebP pictures, and MP4 or GIF recordings with inspected posters through the card-media owner before recording their digests.
+The existing `report` tool keeps selected `.txt`,
+`.json` or `.log` transcripts (UTF-8,
+UTF-8 with a byte order mark,
+or UTF-16 that starts with its byte order mark;
+the bytes stay as selected and the text must decode from them;
+a home built before `transcript-byte-order-marks` is refused by the worker,
+only for a transcript that starts with a byte order mark and before any evidence or report is sent;
+plain UTF-8 still goes,
+and the original bytes of a kept transcript go home through the media call before the report that names them),
+PNG,
+JPEG or WebP pictures,
+and MP4 or GIF recordings with inspected posters through the card-media owner before recording their digests.
 It refuses any other kind of file by its extension, before any picture check, and refuses directories; selected text totals at most 1 MB, individual media at most 16 MB, and the selected proof at most 64 MB.
 The kept bytes live in the task's cards folder until the task record is purged, not in its seven-day evidence folder.
 Delivery rows contain only evidence metadata; validation events contain compact references, never the complete validation history or transcript bytes.

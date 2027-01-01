@@ -5,7 +5,6 @@
  * crew harness's card actions.
  */
 import {
-  AHEAD_CARD_WORDS,
   allowFieldOf,
   INTEGRATION_APPROVAL_WORDS,
   type IntegrationApprovalChoice,
@@ -68,8 +67,7 @@ describe("the card for rows asked ahead (INF-7339 piece 3)", () => {
       "asking",
     ]);
     const card = integrationAheadCard(asks, TASK);
-    expect(card.title).toBe(AHEAD_CARD_WORDS.title("GitHub"));
-    expect(card.title).toBe("Allow this task to use GitHub?");
+    expect(card.title).toBe("Let “Let approved outside…” use GitHub?");
     expect(rowsOn(card.body ?? "")).toEqual([
       "The same kind of request to /user/repos",
       "Any add or change in octo/scratch-batch-proof",
@@ -294,7 +292,7 @@ describe("rows asked ahead on the task's cards (INF-7339 piece 3)", () => {
     await endTurn(crewmate, taskId, "The job's calls wait on the captain's card.");
     const cardId = `integration-ask-${asks[0]?.id}`;
     const card = h.supervisor.cards.get(cardId);
-    expect(card?.title).toBe("Allow this task to use GitHub?");
+    expect(card?.title).toBe("Let “Let approved outside…” use GitHub?");
     expect(rowsOn(card?.body ?? "")).toHaveLength(3);
     // The three rows came in one request, so none joined while the card waited.
     expect(card?.body).not.toContain("inf-ask-joined");

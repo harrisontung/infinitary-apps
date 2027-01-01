@@ -1,5 +1,5 @@
 import { sep } from "node:path";
-import { pathFold } from "./workingFolders";
+import { type FolderIndex, folderIndex, tasksHoldingFiles } from "./workingFolders";
 
 /**
  * Which open task a machine counts as (docs/helper.md, "A task's machines"). A
@@ -141,66 +141,6 @@ function holdsWord(text: string, word: string, nameCharacters: RegExp): boolean 
 const NAME_CHARACTER = /[a-z0-9._-]/;
 const WORD_CHARACTER = /[a-z0-9]/;
 
-/**
- * Each task folder, folded as `under` compares it, and the tasks it is a folder
- * of, with every length those folders have, shortest first. Built once a
- * reading, so each open file is looked up only at the lengths a task folder
- * has, instead of being tested against every task's folders or cut at every
- * separator; either cost about 3 microseconds a file, 400 ms at 130,000 files.
- */
-export type FolderIndex = {
-  separator: string;
-  tasks: ReadonlyMap<string, readonly TaskTies[]>;
-  lengths: readonly number[];
-};
-
-export function folderIndex(tasks: readonly TaskTies[], separator: string = sep): FolderIndex {
-  const fold = pathFold(separator);
-  const index = new Map<string, TaskTies[]>();
-  for (const task of tasks)
-    for (const prefix of task.prefixes) {
-      const at = fold(prefix);
-      const holders = index.get(at);
-      if (!holders) index.set(at, [task]);
-      else if (!holders.includes(task)) holders.push(task);
-    }
-  const lengths = [...new Set([...index.keys()].map((folder) => folder.length))].sort(
-    (a, b) => a - b,
-  );
-  return { separator, tasks: index, lengths };
-}
-
-/**
- * The tasks one of whose folders holds one of `files`: the file itself or the
- * text before a separator in it, the cases where `under` finds a folder equal
- * to the file or the file starting with the folder and a separator.
- */
-export function tasksHoldingFiles(files: readonly string[], index: FolderIndex): Set<TaskTies> {
-  const held = new Set<TaskTies>();
-  if (index.tasks.size === 0) return held;
-  const { separator, lengths } = index;
-  const fold = pathFold(separator);
-  // The folder last looked up at each length: the next file most often lies in
-  // the same one, and comparing with it is cheaper than cutting and hashing it.
-  // The comparison is `lastIndexOf(folder, 0) === 0`, which measured five times
-  // faster than `startsWith(folder)` over lsof's paths in Node 24.
-  const last: (string | undefined)[] = lengths.map(() => undefined);
-  for (const file of files) {
-    const folded = fold(file);
-    for (let at = 0; at < lengths.length; at++) {
-      const length = lengths[at] as number;
-      if (length > folded.length) break;
-      if (length < folded.length && !folded.startsWith(separator, length)) continue;
-      const before = last[at];
-      if (before !== undefined && folded.lastIndexOf(before, 0) === 0) continue;
-      const folder = folded.slice(0, length);
-      last[at] = folder;
-      for (const task of index.tasks.get(folder) ?? []) held.add(task);
-    }
-  }
-  return held;
-}
-
 /** Whether one task ties the machine by its registered stop or its name, whose machine names are `names`. */
 function tiesByName(task: TaskTies, names: readonly string[]): boolean {
   // Its registered stop names the machine, which that stop shuts down at the close.
@@ -220,7 +160,7 @@ export function tieMachine(
   files: readonly string[],
   tasks: readonly TaskTies[],
   places: readonly MachineFolder[] = MACHINE_FOLDERS,
-  folders: FolderIndex = folderIndex(tasks),
+  folders: FolderIndex<TaskTies> = folderIndex(tasks),
 ): MachineTie {
   const names = [...heldMachineNames(files, places)];
   // Its task folder: a disk, a shared folder or any file it holds lies in one.

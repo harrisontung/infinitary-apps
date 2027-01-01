@@ -43,7 +43,7 @@ Three rules:
 1. **A closed, code-defined event set.**
    An event is a name in `DIAGNOSTIC_EVENTS` and nothing else.
 2. **Allowlisted fields of three types.**
-   An event's data is exactly the fields its entry declares, plus the app `version`.
+   An event's data is exactly the fields its entry declares, less any declared for other kinds of phone (`devices`), plus the app `version`.
    A field is an `enum` of code words, a `boolean` or a finite `number`; the version is checked as a version string.
    There is no free-form string type, so no text a person wrote or a machine names - a conversation, a prompt, code, a card, a task or repository title, a path, an account, an email, a host name - can ride any event.
    An error's message never leaves; only its kind.
@@ -110,12 +110,12 @@ Every event also carries `version` (the app version) and the install ID.
 | `ftue_first_spawn_succeeded` | - | The first crewmate reported back |
 | `ftue_first_disposal` | `outcome`: `landed` \| `merged` \| `released` \| `answered` \| `settled` \| `finished` \| `cancelled` \| `discarded` \| `failed` \| `superseded` | The first crewmate's task closed |
 | `card_link_created` | - | Create link made a link, whichever window or phone pressed it; nothing of the card or the link ("Cards shared as links" in `docs/card-links.md`, "What is counted") |
-| `ios_launch` | `device`: `iphone` \| `ipad` \| `android_phone` \| `android_tablet` | The phone app started |
-| `ios_opened` | `device` | The phone app came to the front |
-| `ios_ftue_joined` | `device` | The phone joined its computer |
-| `ios_ftue_first_message` | `device` | The phone's first message to the first mate (the computer derives it from the first `ios_message_sent`) |
-| `ios_message_sent` | `device` | The phone sent the first mate a message |
-| `ios_card_answered` | `device` | The phone chose an action on a card |
+| `ios_launch` | `device`: `iphone` \| `ipad` \| `android_phone` \| `android_tablet`; from an Android phone also `android_api` (a number) and `last_run`: `fine` \| `crash` \| `native_crash` \| `not_responding` \| `other` \| `unknown` | The phone app started |
+| `ios_opened` | as `ios_launch` | The phone app came to the front |
+| `ios_ftue_joined` | as `ios_launch` | The phone joined its computer |
+| `ios_ftue_first_message` | as `ios_launch` | The phone's first message to the first mate (the computer derives it from the first `ios_message_sent`) |
+| `ios_message_sent` | as `ios_launch` | The phone sent the first mate a message |
+| `ios_card_answered` | as `ios_launch` | The phone chose an action on a card |
 | `ios_scene_level` | `device`; `level`: `full` \| `light` \| `lean` | An Android phone's crew scene settled at a quality level |
 | `output_reported` | `device`; `reason`: `offensive` \| `sexual` \| `violent` \| `other`; `place`: `card` \| `reply`; `writer`: `firstmate` \| `crewmate`; `provider`: a catalog provider id as a code word \| `custom` \| `unknown` | A person sent a report of a model's words from a phone's Report sheet; it goes whatever the switch says ("A report of a model's words") |
 
@@ -130,10 +130,70 @@ Nothing about this shows on the phone.
 - The phone keeps a short queue of what happened (`PhoneDiagnosticsQueue`) and hands it over the connection on `inf:settings:sharing:phone` only when the computer runs major 14 or later, or its welcome names the older `phone-diagnostics` change, and its access is full (`PHONE_DIAGNOSTICS_SINCE`); an older computer, or a read-only one, gets nothing and the queue is dropped.
 - The connection names the asking phone (`view` on the captain actor), and only a paired phone may hand one; `SharingService.recordPhone` keeps it only while Diagnostics is on, the notice was answered and the build has a destination - otherwise it is dropped, never held for later.
 - Each phone gets its own random install ID on its first event, kept on the row under `phones` by device; turning Diagnostics off drops every phone's ID, and removing a phone, or a phone leaving, drops its ID and what of it waits.
-- The phone's events are members of the event set named `ios_*` in `src/shared/diagnostics.ts`: `ios_launch` (the app started), `ios_opened` (it came to the front), `ios_ftue_joined`, `ios_ftue_first_message`, `ios_message_sent` and `ios_card_answered`; each carries only the device kind (`device`) and the app version, never the message, card or task.
-- An Android phone's events are named `ios_*` as well, with the kind `android_phone` or `android_tablet` (`PHONE_DEVICES`), and go only to a computer that lists `android-system` (`src/shared/contract-changes/android-system.md`); the kind is all that tells the two phone apps apart.
-- So far the Android app hands one event, `ios_scene_level`: the quality level its crew scene settled at (`level`: `full`, `light` or `lean`, `PHONE_SCENE_LEVELS`), once the level has held for twenty seconds, and only to a computer that also lists `phone-scene-level` (`src/shared/contract-changes/phone-scene-level.md`).
-  It is the one phone event with a field besides the kind; it carries nothing about the crew, the cards or the work.
+- The phone's events are members of the event set named `ios_*` in `src/shared/diagnostics.ts`:
+  `ios_launch` (the app started),
+  `ios_opened` (it came to the front),
+  `ios_ftue_joined`,
+  `ios_ftue_first_message`,
+  `ios_message_sent` and `ios_card_answered`;
+  each carries the device kind (`device`),
+  the app version and,
+  from an Android phone,
+  the two facts below,
+  never the message,
+  card or task.
+- An Android phone's events are named `ios_*` as well,
+  with the kind `android_phone` or `android_tablet` (`PHONE_DEVICES`),
+  and go only to a computer that lists `android-system` (`src/shared/contract-changes/android-system.md`);
+  the kind says which of the two phone apps sent one.
+- An Android phone's use events,
+  the six above,
+  carry two facts more,
+  so a new build's crashes can be counted by build and by Android version on the day it goes out,
+  before Google Play's own nightly crash figures.
+  `android_api` is Android's version as its API level,
+  such as 36,
+  and `last_run` is how the app's last run on that phone ended,
+  one of six words (`PHONE_LAST_RUNS`);
+  an iPhone's or iPad's events never carry either,
+  since TestFlight and the App Store report that app's crashes.
+  `diagnosticDataViolation` in `src/shared/diagnostics.ts` is the one owner of which event carries them.
+- They go only to a computer that lists `android-run-facts` (`src/shared/contract-changes/android-run-facts.md`); one that lists only `android-system` gets the same events with the device kind alone.
+- `last_run` comes from Android's own record of how the app's processes ended, which Android keeps from version 11 (`PhoneRunRecord`); only each run's reason is read, never its description or trace.
+  `PhoneLastRun` owns the words:
+  `crash`,
+  `native_crash` and `not_responding` are Android's own three;
+  `fine` is a run the person,
+  the app or Android ended in the ordinary way,
+  for memory or an update among them;
+  `unknown` is Android 10,
+  no record or a run of another build,
+  since each event names only the build running now.
+- Android also starts the app with no window, for a push or the widget, so the newest failure not yet told wins over a later run that ended well.
+  The word goes with every use event of a run,
+  so crashes are counted from `ios_launch` alone,
+  which a run sends at most once.
+  A crash is told once a computer answered an `ios_launch` that said it (`PhoneLastRun.facts`);
+  until then every later start says it,
+  so one that came before joining,
+  or before a message sent without opening the app,
+  still reaches the count.
+  Two limits:
+  a start whose answer was lost is said again by the next,
+  so that crash can count twice,
+  and several crashes before one answered start count once,
+  as the newest.
+- A phone that never joins a computer, and one whose computer has Diagnostics off, is not counted.
+- `ios_scene_level`,
+  which Android alone sends,
+  is the quality level its crew scene settled at (`level`:
+  `full`,
+  `light` or `lean`,
+  `PHONE_SCENE_LEVELS`),
+  once the level has held for twenty seconds,
+  and only to a computer that also lists `phone-scene-level` (`src/shared/contract-changes/phone-scene-level.md`);
+  it carries nothing about the crew,
+  the cards or the work.
 - A phone event goes out with hostname `ios`, title `Infinitary`, the url `app://infinitary-ios/<event>`, the phone app's version and the phone's install ID; the `ios_ftue_*` steps go once per phone ID.
 
 ### A report of a model's words

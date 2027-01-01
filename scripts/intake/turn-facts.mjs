@@ -157,7 +157,7 @@ async function factsOf(node, { canWrite, crewmateLine, comments, editsOf }) {
   };
   for (const comment of comments) {
     const from = { ...account(comment.author), body: comment.body };
-    const relayed = relayedFor(from, onDiscord);
+    const relayed = relayedFor(from);
     if (relayed) {
       if (relayed === onDiscord) authorActs.push(time(comment.createdAt));
       continue;

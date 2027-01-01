@@ -206,7 +206,8 @@ export class ShellHome {
     } catch (error) {
       console.warn(`[shell] could not set the moved record aside: ${String(error)}`);
     }
-    // A move leaves each task's stops here for this computer's work to run
+    // A move leaves each task's stops here for this computer's work to run,
+    // and what its closes could not stop for the work to list
     // (docs/leftover-programs.md, "A first mate's move"), and so does a
     // step-down: the home that took over set them aside, since their
     // commands were written for this computer ("A takeover").

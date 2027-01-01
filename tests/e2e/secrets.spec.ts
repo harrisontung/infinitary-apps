@@ -33,6 +33,7 @@ import {
 } from "../../src/shared/secrets";
 import { disposableCustody } from "../helpers/disposableCustody";
 import { scratchDir } from "../helpers/scratchDirs";
+import { askTitle, expectYeses, pressAllow } from "./allowMenu";
 import { cardBody } from "./frames";
 import { regionShot } from "./pictures";
 import { savedText } from "./savedText";
@@ -185,7 +186,7 @@ test("secure entry and an exact command meet at the app's trusted approval", asy
       section.getByRole("button", { name: SECRETS_WORDS.waiting, exact: true }),
       "Enter",
     );
-    const title = programTitle([{ ref: ENTERED, label: LABEL }], SH);
+    const title = askTitle.secret(USING_TASK.title, LABEL);
     const card = shownCard(page, title);
     await expect(card).toBeVisible();
     // Since INF-7339's plan, piece 4, the task that asked sits in the line above the title.
@@ -201,10 +202,10 @@ test("secure entry and an exact command meet at the app's trusted approval", asy
         .locator("dl > div")
         .filter({ has: page.locator("dt").getByText(name, { exact: true }) });
     await expect(line(SECRET_CHECKED_WORDS.program)).toContainText(
-      `${shPath} · ${SECRET_CHECKED_WORDS.inPlace}`,
+      `${shPath}\u2003${SECRET_CHECKED_WORDS.inPlace}`,
     );
     await expect(line(SECRET_CHECKED_WORDS.file)).toContainText(
-      `${join(cwd, "check.sh")} · ${SECRET_CHECKED_WORDS.input}`,
+      `${join(cwd, "check.sh")}\u2003${SECRET_CHECKED_WORDS.input}`,
     );
     await expect(line(SECRET_CHECKED_WORDS.secrets)).toContainText(
       `SERVICE_TOKEN ${SECRET_CHECKED_WORDS.gets} ${LABEL}`,
@@ -224,32 +225,29 @@ test("secure entry and an exact command meet at the app's trusted approval", asy
     await expect(open(SECRET_APPROVAL_CARD_WORDS.runs)).toHaveText(`${shPath} check.sh`);
     // INF-7339's plan, piece 4: the folder left the open rows, and the reason is the crewmate's.
     await expect(body.locator('dl[aria-label="The request"] > div > dt')).toHaveText([
+      m.allowLabelTask(),
+      m.allowLabelWhy(),
       SECRET_APPROVAL_CARD_WORDS.secret,
       SECRET_APPROVAL_CARD_WORDS.runs,
       SECRET_APPROVAL_CARD_WORDS.reason(USING_TASK.title),
     ]);
     await expect(open(SECRET_APPROVAL_CARD_WORDS.reason(USING_TASK.title))).toContainText(REASON);
-    // Answer 5: Don't allow stands apart, left of the two allows.
+    // Answer 5: Don't allow stands apart, left of the Allow button, whose menu holds the yeses.
+    await expectYeses(card, ["once", "task", "always"]);
     const left = async (name: string) =>
       (await card.getByRole("button", { name, exact: true }).boundingBox())?.x ?? Number.NaN;
-    const [deny, always, once] = [
-      await left(SECRETS_WORDS.deny),
-      await left(SECRETS_WORDS.always),
-      await left(SECRETS_WORDS.once),
-    ];
-    expect(deny).toBeLessThan(always);
-    expect(always).toBeLessThan(once);
+    expect(await left(SECRETS_WORDS.deny)).toBeLessThan(await left(SECRETS_WORDS.task));
 
     await app.evaluate(() => {
       (globalThis as SecretsJourneyGlobal).secretsJourney.confirmation = false;
     });
-    await pressKey(card.getByRole("button", { name: SECRETS_WORDS.once, exact: true }), "Enter");
+    await pressAllow(card, "once");
     await expect(cardBody(page, title).getByRole("status")).toBeVisible();
     expect((await run(["status", requested.request])).state).toBe("waiting");
     await app.evaluate(() => {
       (globalThis as SecretsJourneyGlobal).secretsJourney.confirmation = true;
     });
-    await pressKey(card.getByRole("button", { name: SECRETS_WORDS.once, exact: true }), "Enter");
+    await pressAllow(card, "once");
     await expect
       .poll(async () => (await run(["status", requested.request])).state)
       .toBe("completed");
@@ -386,15 +384,17 @@ test("ending bounded access makes the next exact read ask again", async () => {
     // drawn frame, then enter chrome through its own keyboard command.
     await expect(cardBody(page, title).locator("body")).toBeVisible();
     await runFromSearch(app, page, "focus.card-actions");
-    await pressKey(card.getByRole("button", { name: SECRETS_WORDS.short, exact: true }), "Enter");
+    await pressAllow(card, "short");
     await completed(first.request);
     await completed((await request("second-calendar-read")).request);
     await runFromSearch(app, page, "settings.secrets");
     const end = section.getByRole("button", { name: SECRETS_WORDS.end, exact: true });
-    await expect(end).toBeVisible();
+    const reading = section.getByText(SECRETS_WORDS.readingUntil("").trim());
+    await expect(reading).toBeVisible();
     await regionShot(section, testInfo.outputPath("bounded-read-active.png"));
     await pressKey(end, "Enter");
-    await expect(end).toHaveCount(0);
+    // The line leaves once the read has ended. The button loses its name as soon as it is pressed.
+    await expect(reading).toHaveCount(0);
     await regionShot(section, testInfo.outputPath("bounded-read-ended.png"));
     expect((await request("after-ending-access")).state).toBe("waiting");
     expect(
@@ -494,16 +494,15 @@ test("Always allow on the approval card sets the key, and decisions saved earlie
       }),
     );
   const title = programTitle([entry], SH);
-  const answer = async (card: string, label: string) => {
+  const answer = async (card: string, choice: "always" | "deny") => {
     // The shown card's frame, never one page-wide: the card answered just
     // before, with the same title, keeps its frame drawn while it leaves, and
     // command search refuses Go to the card's buttons until a card is shown.
     await expect(cardBody(shownCard(page, card), card).locator("body")).toBeVisible();
     await runFromSearch(app, page, "focus.card-actions");
-    await pressKey(
-      shownCard(page, card).getByRole("button", { name: label, exact: true }),
-      "Enter",
-    );
+    const shown = shownCard(page, card);
+    if (choice === "always") return pressAllow(shown, choice);
+    await pressKey(shown.getByRole("button", { name: SECRETS_WORDS.deny, exact: true }), "Enter");
   };
   const decisions = () =>
     section.getByRole("region", { name: SECRETS_WORDS.decisionsRegion, exact: true });
@@ -525,7 +524,7 @@ test("Always allow on the approval card sets the key, and decisions saved earlie
     const first = await run("deploy-1");
     expect(first.state).toBe("waiting");
     await expect(shownCard(page, title)).toBeVisible();
-    await answer(title, SECRETS_WORDS.always);
+    await answer(title, "always");
     await expect.poll(() => state(first.request)).toEqual({ state: "completed", confirmations: 1 });
     await expect.poll(kept).toEqual({ always: [entry.ref], rules: 0 });
     // Any run of a key set to Always allowed needs no card: the same run and other arguments.
@@ -544,7 +543,7 @@ test("Always allow on the approval card sets the key, and decisions saved earlie
     expect(asksPreview.state).toBe("waiting");
     await expect(shownCard(page, previewTitle)).toBeVisible();
     await confirming(false);
-    await answer(previewTitle, SECRETS_WORDS.always);
+    await answer(previewTitle, "always");
     await expect
       .poll(() => state(asksPreview.request))
       .toEqual({ state: "waiting", confirmations: 2 });
@@ -553,14 +552,14 @@ test("Always allow on the approval card sets the key, and decisions saved earlie
     await expect(cardBody(page, previewTitle).getByRole("status")).toBeVisible();
     await confirming(true);
     expect(await kept()).toEqual({ always: [entry.ref], rules: 0 });
-    await answer(previewTitle, SECRETS_WORDS.deny);
+    await answer(previewTitle, "deny");
     await expect
       .poll(() => state(asksPreview.request))
       .toEqual({ state: "denied", confirmations: 2 });
     await expect(shownCard(page, previewTitle)).toHaveCount(0);
     const previewAgain = await previewRun("preview-2");
     expect(previewAgain.state).toBe("waiting");
-    await answer(previewTitle, SECRETS_WORDS.deny);
+    await answer(previewTitle, "deny");
     await expect
       .poll(() => state(previewAgain.request))
       .toEqual({ state: "denied", confirmations: 2 });
@@ -617,7 +616,7 @@ test("Always allow on the approval card sets the key, and decisions saved earlie
         { request: earlier.request, note, lifetime: SECRET_REQUEST_LIFETIME_MS },
       ),
     ).toBe("stored");
-    await answer(previewTitle, SECRETS_WORDS.deny);
+    await answer(previewTitle, "deny");
     await expect.poll(() => state(earlier.request)).toEqual({ state: "denied", confirmations: 3 });
     // It keeps matching the same run, with no card.
     const matched = await previewRun("preview-3");
@@ -679,7 +678,7 @@ test("Always allow on the approval card sets the key, and decisions saved earlie
     await expect(section).toBeHidden();
     const asks = await previewRun("preview-4");
     expect(asks.state).toBe("waiting");
-    await answer(previewTitle, SECRETS_WORDS.deny);
+    await answer(previewTitle, "deny");
     await expect.poll(() => state(asks.request)).toEqual({ state: "denied", confirmations: 4 });
     expect(await kept()).toEqual({ always: [entry.ref], rules: 0 });
 
@@ -719,13 +718,13 @@ test("Always allow on the approval card sets the key, and decisions saved earlie
     await pressKey(review, "Enter");
     await expect(cardBody(page, previewTitle).locator("body")).toBeVisible();
     await expect(shownCard(page, renamedTitle)).toHaveCount(0);
-    await answer(previewTitle, SECRETS_WORDS.deny);
+    await answer(previewTitle, "deny");
     await expect.poll(() => state(renamed.request)).toEqual({ state: "denied", confirmations: 4 });
 
     // Always allow on a run that holds sets the key once the run starts, while it still runs.
     const long = await previewRun("preview-held", ["/bin/sh", held]);
     expect(long.state).toBe("waiting");
-    await answer(renamedTitle, SECRETS_WORDS.always);
+    await answer(renamedTitle, "always");
     await expect.poll(kept).toEqual({ always: [preview.ref, entry.ref].sort(), rules: 0 });
     expect(await state(long.request)).toEqual({ state: "executing", confirmations: 5 });
     writeFileSync(release, "");

@@ -100,6 +100,11 @@ export type PanelBatchRepo = {
        * not confirmed, never refused. Absent otherwise, and from an older home.
        */
       unconfirmed?: true;
+      /**
+       * Its pull request merged at a version the app does not know, so which changes went in is not
+       * known: Try again puts them back in line. Absent otherwise, and from an older home.
+       */
+      mergedUnknown?: true;
     } | null;
     /** In the host's own merge queue. */
     queued: boolean;

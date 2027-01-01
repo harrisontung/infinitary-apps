@@ -33,7 +33,7 @@ extension PhoneJourney {
         let recap = settingsPart("community-item-evening-recap"), clock = settingsPart("community-item-tokyo-clock")
         let addRecap = app.buttons["community-add-evening-recap"], addLost = app.buttons["community-add-lost-clock"]
         XCTAssertTrue(recap.waitForPresence(timeout: 20), app.debugDescription)
-        for words in ["Evening recap", "by ana-r · v1.0.0", "Gathers what each task did today into one evening note."] { settingsShows(recap, words) }
+        for words in ["Evening recap", "by ana-r\u{2003}v1.0.0", "Gathers what each task did today into one evening note."] { settingsShows(recap, words) }
         XCTAssertEqual(addRecap.label, "Add Evening recap", "VoiceOver names what Add adds")
         XCTAssertLessThan(recap.frame.minY, clock.frame.minY, "Runbooks come before panels")
         try await appearances("settings-community", showing: recap)

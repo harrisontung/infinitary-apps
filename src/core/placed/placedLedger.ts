@@ -275,7 +275,10 @@ export class PlacedLedger {
    * marks about the conversation held there now, such as `refused`, stay.
    */
   setAside(to: string): void {
-    this.read();
+    // Its answers' file stays unread, in `unread`, and goes on as `to`'s
+    // (`follow`): the log thread reads it there (`indexed`). A place
+    // found an earlier conversation's is set aside as its roster loads the task,
+    // so reading it here would hold the main thread at a start of the app.
     this.readBegun();
     mkdirSync(to, { recursive: true });
     const { callLog, placeFile } = this;

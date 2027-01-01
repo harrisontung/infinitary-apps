@@ -16,6 +16,7 @@ import { libraryPhotoAdded, photosOpened } from "../tests/helpers/phonePhotos.ts
 import { changePhoneTextSize, hardwareKeyboardArguments, observePhoneKeyboard, type PhoneChord, type PhoneDisplayReport, type PhoneTextSize, phoneApplicationPid, phoneDisplayDeadline, phoneTouchDeadline, withPhoneHardwareKeyboard } from "../tests/helpers/phoneKeyboard.ts";
 import { removeScratchDirs, scratchDir } from "../tests/helpers/scratchDirs.ts";
 import { ciModeRefusal } from "./checks-mode.ts";
+import { completeMigrationOrder } from "./migration-list.ts";
 import { openModuleRunner, REPO_ROOT } from "./moduleRunner.ts";
 import { takeHeavyRunPlace } from "./heavy-run-place.ts";
 import { startPhoneActivity } from "./phone-activity.ts";
@@ -32,7 +33,7 @@ import { checkPhoneBundleLoads } from "./phone-bundle-loads.ts";
 import { endPhoneHang, PHONE_COMMAND_BUDGET_MS, PHONE_WRAP_UP_BUDGET_MS, PhoneDeadlinePassed, phoneCommandBudget, phoneCommandName, phonePartBudget, withinPhoneDeadline } from "./phone-deadlines.ts";
 import { startPhoneGuestObserver } from "./phone-guest-observer.ts";
 import { buildPhoneFaceId, PHONE_BOOT_BUDGET_MS, PHONE_FACE_ID_BUDGET_MS, PHONE_PREWARM_BUDGET_MS, phoneFaceIdStarted, phonePrewarmFinished, phoneSharedCacheFolder, phoneSimulator, phoneSimulatorBooted, phoneSimulatorInEnglish, phoneXcode, removeEmptyPhoneSharedCache } from "./phone-simulator.ts";
-import { devicePartNames, PHONE_APP, PHONE_STORE_TEST, devicePhotos, endPhoneGate, firstPhoneLanes, macTestFilter, packageTestFilter, packageTestsStarted, partHinge, PHONE_DEVICES, PHONE_PARTS, partOnMac, partPlanEdits, partPlanPath, type PhoneWork, phoneWork, phoneWorkPast, runSideBySide, type PhoneDevice, type PhoneJob, type PhonePassEnd, phonePassName, phoneCasesEnded, phoneSelectedCases, phoneSelectionRunsJourney, phoneTestSelection, phoneTestsStarted, phoneAnimationWaits, phoneExecutionArguments, phoneLimitUses, phoneLanePlan, phoneLanes, phonePasses, phoneStopsEarly, PHONE_PART_TIMES, partTimes, runDeviceLanes } from "./phone-test-plan.ts";
+import { devicePartNames, PHONE_APP, PHONE_STORE_TEST, devicePhotos, endPhoneGate, firstPhoneLanes, macTestFilter, packageTestFilter, packageTestsRunning, packageTestsStarted, partHinge, PHONE_DEVICES, PHONE_PARTS, partOnMac, partPlanEdits, partPlanPath, type PhoneWork, phoneWork, phoneWorkPast, runSideBySide, type PhoneDevice, type PhoneJob, type PhonePassEnd, phonePassName, phoneCasesEnded, phoneSelectedCases, phoneSelectionRunsJourney, phoneTestSelection, phoneTestsStarted, phoneAnimationWaits, phoneExecutionArguments, phoneLimitUses, phoneLanePlan, phoneLanes, phonePasses, phoneStopsEarly, PHONE_PART_TIMES, partTimes, runDeviceLanes } from "./phone-test-plan.ts";
 
 // INF-800: with CI mode on, the phone check runs only through CI (docs/testing.md).
 const refusal = ciModeRefusal("phone");
@@ -204,6 +205,7 @@ process.env.INFINITARY_MANAGED_POLICY_DIR = join(root, "no-managed-policy");
 // token, whose refusal would raise a sign-in card on the phone's deck mid-step.
 process.env.INFINITARY_GITHUB_API_URL = "http://127.0.0.1:9";
 startPhoneLoadClock();
+completeMigrationOrder(REPO_ROOT);
 const runner = await openModuleRunner();
 const core = await runner.import<typeof import("../src/core/hostEnv")>(join(REPO_ROOT, "src/core/hostEnv.ts"));
 const { env, packageFetch } = phoneGateEnvs(core, home);
@@ -228,7 +230,12 @@ const run = async (command: string, args: string[], cleanup = false, onLine?: (l
   extraEnv: Record<string, string> = {}, budget = phoneCommandBudget(command, args),
   wrapUp?: { after: Promise<unknown>; budget: number }) => {
   if (interrupted && !cleaningUp && !cleanup) throw new Error("The native gate was interrupted");
-  const child = spawn(command, args, { cwd: REPO_ROOT, env: { ...env, ...extraEnv }, stdio: ["ignore", "pipe", "pipe"] });
+  const name = phoneCommandName(command, args);
+  const testing = name === "swift test";
+  // `swift test` holds what it prints in 64 KB blocks when it prints to a pipe, so one ended at its deadline lost every
+  // line after its last full block, the names of the tests that hung among them (run 52509903587).
+  const child = spawn(command, args, { cwd: REPO_ROOT, env: { ...env, ...(testing ? { NSUnbufferedIO: "YES" } : {}), ...extraEnv },
+    stdio: ["ignore", "pipe", "pipe"] });
   children.add(child);
   const end = () => child.kill("SIGTERM");
   stop?.addEventListener("abort", end, { once: true });
@@ -243,10 +250,9 @@ const run = async (command: string, args: string[], cleanup = false, onLine?: (l
   const closed = new Promise<number | null>((resolveExit, reject) => {
     child.once("error", reject); child.once("close", resolveExit);
   }).finally(() => { children.delete(child); stop?.removeEventListener("abort", end); for (const reader of readers) reader.close(); });
-  const name = phoneCommandName(command, args);
   let late: PhoneDeadlinePassed | undefined;
   const status = await withinPhoneDeadline(name, budget, closed, () => endPhoneHang({ name, pid: child.pid, evidence, env,
-    simulator: args.find((arg) => ownedSimulators.has(arg)) ?? simulator }), wrapUp).catch((error: Error) => {
+    running: testing ? packageTestsRunning(output) : undefined, simulator: args.find((arg) => ownedSimulators.has(arg)) ?? simulator }), wrapUp).catch((error: Error) => {
     if (!(error instanceof PhoneDeadlinePassed)) throw error;
     late = error;
     return null;
@@ -799,9 +805,10 @@ const onePart = async () => {
   keyboard = await observePhoneKeyboard({ simulator: owned, env, evidence, children });
   const { startPhoneHome } = await runner.import<typeof import("../tests/helpers/phoneHome")>(join(REPO_ROOT, "tests/helpers/phoneHome.ts"));
   await demo.prepare();
-  // INF-3563: only the parts that read the phone's Settings pages start their computer with accounts, projects,
-  // recorded usage, automations and Community's list; every other part's computer stays as it was.
-  fixture = await startPhoneHome(root, recording, { settings: values.part![0]!.startsWith("settings-"), call: values.part![0] === "call",
+  // INF-3563: only the parts that read the phone's Settings pages, and the one whose card offers a new version of a
+  // shared runbook, start their computer with accounts, projects, recorded usage, automations and Community's list;
+  // every other part's computer stays as it was.
+  fixture = await startPhoneHome(root, recording, { settings: values.part![0]!.startsWith("settings-") || values.part![0] === "cards-new-version", call: ["call", "cards-capture"].includes(values.part![0]!),
     browser: values.part![0] === "browser",
     launch: values.test?.includes(PHONE_STORE_TEST) });
   writeFileSync(join(evidence, "published-client.json"), JSON.stringify(await fixture.checkPublishedClient(), null, 2));

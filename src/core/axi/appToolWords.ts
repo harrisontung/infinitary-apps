@@ -51,14 +51,19 @@ const NAMED_APP_READ =
 
 /** A whole call the app's text shows, such as `spawn_crewmate with args {"title": "<title>"}`. */
 // i18n-exempt: matches wording served to the first mate in English
-const SHOWN_CALL = /(?<![\w{:.-])(?<tool>[a-z]+(?:_[a-z]+)+) with args (?<args>\{"[^{}\n]*\})/g;
+const SHOWN_CALL =
+  /(?<![\w{:.-])(?<tool>[a-z]+(?:_[a-z]+)+) with args (?<args>\{"(?:[^{}\n]|\{[^{}\n]*\})*\})/g;
 
-/** A shown call as the command line that makes it, a flag for each of its text arguments. */
+/** A shown call as the command line that makes it: a flag for each argument, an object as its JSON. */
 function shownCommand(tool: string, args: string): string | undefined {
   const command = seatCommandWords(tool);
   if (!command) return undefined;
-  const fields = Object.entries(JSON.parse(args) as Record<string, string>);
-  return [command, ...fields.map(([name, value]) => `${fieldToFlag(name)} "${value}"`)].join(" ");
+  const fields = Object.entries(JSON.parse(args) as Record<string, string | object>);
+  const flags = fields.map(
+    ([name, value]) =>
+      `${fieldToFlag(name)} ${typeof value === "string" ? `"${value}"` : `'${JSON.stringify(value)}'`}`,
+  );
+  return [command, ...flags].join(" ");
 }
 
 /**

@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomBytes } from "node:crypto";
+import { batchBranchName } from "@shared/batchBranchName";
 import {
-  BATCH_BRANCH_PREFIX,
   type BatchAnswer,
   type BatchChange,
   type BatchChecksReading,
@@ -20,7 +20,7 @@ import {
   repairTrialOf,
   SQUASH_ONLY_WORDS,
 } from "@shared/batches";
-import { checkSnapshotSummary, checksThatRan, isRedCheckState } from "@shared/checkSnapshot";
+import { checkSnapshotSummary, checksThatRan } from "@shared/checkSnapshot";
 import { englishOf, type Said, wordSaid } from "@shared/i18n/said";
 import type { RepoView } from "@shared/repos";
 import { resolvedWorkBranch } from "@shared/workingBranch";
@@ -29,17 +29,12 @@ import {
   type ForgeChange,
   type ForgeCheck,
   type ForgeChecks,
-  ForgeError,
   type ForgePull,
   type ForgeReadiness,
-  isSignInForgeFailure,
-  isTransientForgeFailure,
   requestLinkAtRepo,
 } from "../forge";
-import { awaitingWorkflows } from "../forge/awaitedWorkflows";
 import { callsByBatchLine } from "../forge/callOwners";
 import type { MergeWait } from "../storage/taskRecordTypes";
-import { gitFailure } from "../workspace/git";
 import type { RepoRegistry } from "../workspace/repoRegistry";
 import { BatchBranch } from "./batchBranch";
 import { withBatchVersions } from "./branchVersions";
@@ -59,6 +54,8 @@ import {
 import { batchCombineInput } from "./combineInput";
 import { replacedWords } from "./commitWords";
 import { BatchControls } from "./controls";
+import { BatchFailureLog } from "./failureLog";
+import { type FixStopped, FixWaits } from "./fixWait";
 import { goesUpStands, heldBackFor, wentUp } from "./goesUp";
 import {
   answerHeldBatch,
@@ -74,7 +71,7 @@ import {
   settleRepair,
   withdrawFixAnswer,
 } from "./heldAnswers";
-import { LeftoverBranches, type removeLeftovers } from "./leftovers";
+import { LeftoverBranches, type removeLeftovers, withOwnBranch } from "./leftovers";
 import {
   awaitedJoins,
   carried,
@@ -111,7 +108,7 @@ import { BatchMerges, memberName } from "./merge";
 import { BATCH_NO_CHECKS_WAKE_MS, batchRunsNoChecks, noneStartedOn } from "./noChecks";
 import { BatchPractice, type BatchPracticeSnapshot } from "./practice";
 import { type PushOwner, pushingOf, resumePush, sendPush } from "./pushing";
-import { BatchRebuilds, type RebuildFacts, untoldStack } from "./rebuild";
+import { BatchRebuilds, type RebuildFacts } from "./rebuild";
 import { checksReading, heldChecks } from "./redChecks";
 import { type AheadOwner, SentAhead } from "./sentAhead";
 import { type StackDisposition, stackReady } from "./stackPractice";
@@ -145,7 +142,7 @@ import {
 import { type BatchUnmerged, unmergedWait } from "./unmerged";
 import { UnnamedBases } from "./unnamedBases";
 import { BATCH_WORDS } from "./words";
-import { workflowsRan } from "./workflows";
+import { batchItems, batchRan, notStartedOn, withRan } from "./workflows";
 
 export { BATCH_WORDS, type BatchPassedRefusal, batchTitle, NO_DECLARED_FIX_REFUSAL };
 
@@ -166,7 +163,10 @@ export type BatchesOptions = TaskReads & {
    * once it has waited too long (`BatchTurns`). Absent, no write is asked inside one.
    */
   request?: () => TurnRequest | undefined;
-  /** A cancellable timer for a crewmate write's wait, for deterministic checks; absent, `setTimeout`. */
+  /**
+   * A cancellable timer for a crewmate write's wait and an idle look's read of the host
+   * (`FixWaits`), for deterministic checks; absent, `setTimeout`.
+   */
   schedule?: (ms: number, run: () => void) => () => void;
   /** A task as the batch's words name it, its key; absent or unknown, its change's title. */
   name?: (taskId: string) => string | undefined;
@@ -243,6 +243,12 @@ export type BatchesOptions = TaskReads & {
    */
   unmerged?: (facts: BatchUnmerged) => void;
   /**
+   * The open batch's pull request merged at a version the app does not know, `merged` (empty when
+   * the host names none), so the batch holds (`BatchHold.mergedUnknown`): the owner tells the
+   * first mate once for that batch. Called on each such pass. Absent, nobody hears it.
+   */
+  mergedUnknown?: (facts: { repo: RepoView; open: OpenBatch; merged?: string }) => void;
+  /**
    * A held batch's early run with its declared fix failed (`repairSet.fixes[].trial`): the fix's
    * crewmate and the batch's repair hear it once. Absent, nobody hears it.
    */
@@ -290,6 +296,15 @@ export type BatchesOptions = TaskReads & {
      */
     repairOnly?: true;
   }) => void;
+  /**
+   * A held batch's approved fix stopped on its way in (`FixWaits`): a pass failed, told as it
+   * fails, or nothing moved for `FIX_WAIT_QUIET_MS`. Called again on each look while it lasts;
+   * the owner tells the first mate and the batch's repair once for each wait and cause. Absent,
+   * nobody hears it.
+   */
+  fixStopped?: (stopped: FixStopped) => void;
+  /** That wait (`FixStopped.wait`) ended, by a new version, a new hold, a withdrawal or a replacement. */
+  fixWaitOver?: (wait: string) => void;
   /** A Start now the first mate asked for started no batch: it hears why. Absent, nobody hears it. */
   startFailed?: (facts: { repo: RepoView; reason: string; at: number }) => void;
   /** A line for the Activity feed, as a fact so it follows the language. */
@@ -309,8 +324,16 @@ export type BatchesOptions = TaskReads & {
   /** The credit each landed commit lost; injectable for a test. */
   creditLost?: typeof missingCredit;
   generated?: typeof generatedOnTop;
-  /** A new batch branch's name; injectable for a test. */
-  branchName?: () => string;
+  /**
+   * The name a new batch combined onto `base` takes (docs/forge.md, "A new name waits for the
+   * checks"): read before the batch is recorded, and answered in the turn that records it.
+   * Absent, the name the project has then.
+   */
+  batchName?: (repo: RepoView, base: string) => Promise<() => string>;
+  /** A batch merged, and whether its version was declared passed rather than read so. */
+  batchMerged?: (repoId: string, open: OpenBatch, declaredPassed: boolean) => void;
+  /** The code that ends a new batch branch's name; injectable for a test. */
+  branchCode?: () => string;
   /**
    * Read new comments on the open batch's pull request and hand each to the
    * changes it is about (docs/forge.md, "Comments on a pull request").
@@ -354,12 +377,14 @@ export class Batches {
   private readonly rebuilds: BatchRebuilds;
   private readonly practice: BatchPractice;
   private readonly unnamedBases: UnnamedBases;
+  private readonly failures = new BatchFailureLog();
   private readonly batchBranch: BatchBranch;
   private readonly ahead: SentAhead;
   private readonly stories: BatchStories;
   private readonly merges: BatchMerges;
   private readonly controls: BatchControls;
   private readonly leftovers: LeftoverBranches;
+  private readonly fixWaits: FixWaits;
 
   private readonly options: BatchesOptions;
   /** Runs work in the context the app started in, outside whichever request asks for it. */
@@ -372,6 +397,7 @@ export class Batches {
       now: () => options.now(),
       name: (repoId) => options.repos.get(repoId)?.name ?? repoId,
       begins: (repoId) => settleRepair(this.heldAnswers, repoId),
+      dropped: (repoId, caught) => this.failures.dropped(repoId, caught),
       ...(options.request ? { request: options.request } : {}),
       ...(options.schedule ? { schedule: options.schedule } : {}),
     });
@@ -404,6 +430,8 @@ export class Batches {
         this.ahead.send(repo, tipHead(tip));
         this.stories.sendAhead(repo, membersOf(tip), this.options.forgeFor(repo));
       },
+      tried: ({ id }) => this.outsideAsks(() => void this.pass(id)),
+      runFailed: (repoId, caught) => this.failures.practice(repoId, caught),
       kept: (repo) => this.ahead.kept(repo),
     });
     this.stories = new BatchStories({
@@ -430,7 +458,7 @@ export class Batches {
       busy: (repoId) => this.turns.busy(repoId),
       turns: this.turns,
       pass: (repoId) => this.pass(repoId),
-      turnFailed: (repoId, caught) => this.turnFailed(repoId, caught),
+      turnFailed: (repoId, caught) => this.failures.turn(repoId, caught),
       label: (repo, open) => this.label(repo, open),
       atBatchAddress: (repo, open) => this.atBatchAddress(repo, open),
       closeAndReadBack: (repo, record, ended) => this.merges.closeAndReadBack(repo, record, ended),
@@ -438,13 +466,33 @@ export class Batches {
       recombine: (repo, record, join) => this.recombine(repo, record, join),
       clashesEnded: (repoId) => this.clashesEnded(repoId),
     });
-    this.leftovers = new LeftoverBranches(options, (repoId, caught) =>
-      this.turnFailed(repoId, caught),
+    this.leftovers = new LeftoverBranches(
+      options,
+      (repoId, caught) => this.failures.turn(repoId, caught),
+      (repo, branches) => {
+        const { ownBranches, ...record } = this.record(repo.id);
+        const left = (ownBranches ?? []).filter(
+          (own) => own.origin !== repo.origin || !branches.includes(own.branch),
+        );
+        this.save(repo.id, { ...record, ...(left.length ? { ownBranches: left } : {}) });
+      },
     );
     this.batchBranch = new BatchBranch({
       options,
       save: (repoId, record) => this.save(repoId, record),
       stillAt: (repo) => this.stillAt(repo),
+    });
+    this.fixWaits = new FixWaits({
+      options,
+      record: (repoId) => this.record(repoId),
+      doing: (repoId) => this.turns.doing(repoId),
+      pass: (repoId) => this.pass(repoId),
+      pushedHead: (forge, branch) => this.batchBranch.pushedHead(forge, branch),
+      atBatchAddress: (repo, open) => this.atBatchAddress(repo, open),
+      readAt: (repoId, head) => {
+        const reading = this.readings.get(repoId);
+        return reading?.head === head ? reading.at : undefined;
+      },
     });
   }
 
@@ -570,7 +618,7 @@ export class Batches {
     const repo = this.options.repos.get(repoId);
     if (!repo || !this.options.practice) return;
     void outsideTurn(() => this.practice.tryEarly(repo, change)).catch((caught: unknown) =>
-      this.turnFailed(repoId, caught),
+      this.failures.practice(repoId, caught),
     );
   }
 
@@ -669,7 +717,7 @@ export class Batches {
   private startRun(repoId: string, start: () => Promise<void>): void {
     void this.turns
       .job(repoId, start)
-      .catch((caught: unknown) => console.warn(`[batches] ${repoId}: ${gitFailure(caught)}`));
+      .catch((caught: unknown) => this.failures.run(repoId, caught));
   }
 
   /** What the held batch does with `taskId`'s declared fix as it stands (`declaredRun`). */
@@ -709,6 +757,8 @@ export class Batches {
       withCurrentApprovals: (repo, record) => this.withCurrentApprovals(repo, record),
       pushedHead: (forge, branch) => this.batchBranch.pushedHead(forge, branch),
       stillAt: (repo) => this.stillAt(repo),
+      mergedMeanwhile: (repo, record, forge, coming) =>
+        this.merges.mergedMeanwhile(repo, record, forge, coming),
       pushedBatch: (repo, record, result, push, forge) =>
         this.pushedBatch(repo, record, result, push, forge),
     };
@@ -732,6 +782,7 @@ export class Batches {
       label: (repo, open) => this.label(repo, open),
       approvedFixInLine: (repo, record) => approvedFixInLine(this.options, repo, record),
       follow: (repo, record) => this.follow(repo, record),
+      leaveMerged: (repo, record) => this.merges.leaveMerged(repo, record),
       replaceWaited: (repo, record) => this.merges.replaceWaited(repo, record),
       withCurrentApprovals: (repo, record) => this.withCurrentApprovals(repo, record),
       goUp: (repoId) => this.goingUp(repoId),
@@ -786,7 +837,7 @@ export class Batches {
     const refused = fileRepair(this.heldAnswers, repoId, taskId);
     if (refused === undefined)
       void this.serial(repoId, "write", async () => {}).catch((caught: unknown) =>
-        this.turnFailed(repoId, caught),
+        this.failures.turn(repoId, caught),
       );
     return refused;
   }
@@ -875,22 +926,23 @@ export class Batches {
   pass(repoId: string): Promise<void> {
     const phases = passPhases(repoId, () => this.options.now());
     return this.turns.pass(repoId, () =>
-      callsByBatchLine(() => this.step(repoId, phases)).catch((caught: unknown) =>
-        this.turnFailed(repoId, caught),
+      callsByBatchLine(() => this.step(repoId, phases)).then(
+        () => this.fixWaits.passed(repoId),
+        (caught: unknown) => {
+          this.failures.turn(repoId, caught);
+          this.fixWaits.failed(repoId, caught);
+        },
       ),
     );
   }
 
-  private asked(repoId: string): boolean {
-    return Boolean(this.options.repos.get(repoId)?.batchAsks?.waiting.length);
+  /** The minute's look at approved fixes that stopped on their way into a held batch (`FixWaits`). */
+  lookAtFixes(): void {
+    this.fixWaits.look();
   }
 
-  private turnFailed(repoId: string, caught: unknown): void {
-    // A sign-in, the network or a busy host: the next pass reads again.
-    if (!isSignInForgeFailure(caught) && !isTransientForgeFailure(caught))
-      console.warn(
-        `[batches] ${repoId}: ${caught instanceof ForgeError ? caught.message : gitFailure(caught)}`,
-      );
+  private asked(repoId: string): boolean {
+    return Boolean(this.options.repos.get(repoId)?.batchAsks?.waiting.length);
   }
 
   /**
@@ -936,6 +988,7 @@ export class Batches {
     const repo = this.options.repos.get(repoId);
     if (!repo) return;
     phases.start();
+    this.fixWaits.reached(repoId, "reading");
     try {
       await this.stepPhases(repoId, repo, (phase) => {
         phases.lap(phase);
@@ -974,21 +1027,15 @@ export class Batches {
       await this.controls.carry(repoId);
       record = this.record(repoId);
     }
-    if (record.pushing) record = await resumePush(this.pushes, repo, record);
+    if (record.pushing) {
+      this.fixWaits.reached(repoId, "pushing");
+      record = await resumePush(this.pushes, repo, record);
+    }
     lap("asks");
-    // Only a line with an ordinary change and a batch version to build on waits on git here.
-    if (
-      ((record.open?.members.length && !record.open.hold) || record.rebuilds?.length) &&
-      record.line.some(
-        (entry) =>
-          !entry.onBatch &&
-          declarationsOf(record, entry).length === 0 &&
-          !untoldStack(record, entry),
-      )
-    )
-      record = await this.rebuilds.markRebuilt(repo, record);
-    if (this.unnamedBases.asks(repo, record, "pass"))
-      record = await this.unnamedBases.mark(repo, record, "pass");
+    // Each approval has the whole line read again, so approvals that keep coming would keep a
+    // held batch's approved fix, whose combine reads none of the line, from ever starting.
+    const held = record.open?.hold !== undefined;
+    if (!held) record = await this.readLine(repo, record);
     lap("rebuilt");
     if (record.open) record = await this.follow(repo, record);
     // After the reading, so a batch merged or closed by hand, or passed on a rerun, ends what was
@@ -998,6 +1045,10 @@ export class Batches {
     await startDeclaredTrial(this.trials, repoId);
     record = this.record(repoId);
     lap("follow");
+    if (held) {
+      record = await this.readLine(repo, record);
+      lap("rebuilt");
+    }
     if (record.rebuilds?.some((told) => told.merged))
       record = await this.rebuilds.wakeStanding(repo, this.options.forgeFor(repo));
     lap("standing");
@@ -1007,20 +1058,36 @@ export class Batches {
       record = this.record(repoId);
     }
     if (forms(record, repo.batchGap, this.options.now()))
-      record = await this.recombine(repo, record, "none");
+      record = await this.recombine(repo, record, "none", { byItself: true });
+    else this.practice.notDue(repoId);
     lap("combine");
     await this.rebuilds.reconcileExcluded(repo);
     lap("excluded");
     // The tip tries each waiting change, on the open batch's version too, outside this turn.
     if (this.options.practice)
       void outsideTurn(() => this.practice.run(repo)).catch((caught: unknown) =>
-        this.turnFailed(repoId, caught),
+        this.failures.practice(repoId, caught),
       );
     else await this.rebuilds.tryLine(repo);
     this.clashesEnded(repoId);
     lap("line");
     await this.leftovers.look(repo);
     lap("leftovers");
+  }
+
+  /** Marks each waiting change that sits on a batch version or on another task's version. */
+  private async readLine(repo: RepoView, given: BatchRecord): Promise<BatchRecord> {
+    let record = given;
+    if (this.rebuilds.asks(record)) record = await this.rebuilds.markRebuilt(repo, record);
+    if (this.unnamedBases.asks(repo, record, "pass"))
+      record = await this.unnamedBases.mark(repo, record, "pass");
+    return record;
+  }
+
+  /** A new batch's branch, under `name` or the one the project has as it is formed. */
+  private newBranch(repo: RepoView, name?: string): string {
+    name ??= batchBranchName(this.options.repos.get(repo.id) ?? repo);
+    return `${name}${this.options.branchCode?.() ?? randomBytes(4).toString("hex")}`;
   }
 
   /** A kept approval covers a version only at its approved repository. */
@@ -1093,6 +1160,10 @@ export class Batches {
     if (!this.atBatchAddress(repo, open)) return record;
     // A merge that may still finish takes whatever the branch holds then (`settleUnconfirmed`).
     const sent = open.unconfirmed?.head === open.head;
+    if (open.members.length === 0 && !sent) {
+      const merged = await this.merges.mergedMeanwhile(repo, record, forge);
+      if (merged) return merged;
+    }
     // Every member left: the line takes the batch's branch and pull request, or it ends,
     // unless the batch waits for its repair's fix, which it takes the same way once approved.
     // While the captain paused new batches the line keeps waiting and the batch ends.
@@ -1183,6 +1254,7 @@ export class Batches {
         number: pull.number,
         url: open.url ?? null,
         branch: open.branch,
+        batch: true,
         headSha: pull.headSha,
         title: pull.title ?? this.stories.title(open.members),
       });
@@ -1211,9 +1283,7 @@ export class Batches {
       // The host may have merged or closed it between the two reads.
       const after = await forge.pull(open.number as number);
       if (after.merged)
-        return after.number === open.number &&
-          after.headSha === open.head &&
-          (!after.branch || after.branch === open.branch)
+        return after.number === open.number && (!after.branch || after.branch === open.branch)
           ? this.merges.finish(repo, record, forge, after.mergedSha, after.headSha)
           : record;
       if (after.state !== "open") return record;
@@ -1243,6 +1313,7 @@ export class Batches {
       number: pull.number,
       url: open.url ?? null,
       branch: open.branch,
+      batch: true,
       headSha: open.head,
       title: pull.title ?? this.stories.title(open.members),
     };
@@ -1252,30 +1323,27 @@ export class Batches {
     const [ran] = repo.noChecks ? checksThatRan(checks.items) : [];
     if (ran)
       this.options.repos.endNoChecks(repo.id, { check: ran.name, change: forge.label(change) });
-    // Every check passed or skipped is green. A reading where no check ran - none at
+    // Every check passed or skipped is green, but for what the first batch under another
+    // branch name lacks or skips (`batchItems`). A reading where no check ran - none at
     // all, or only skipped ones - is green only on a host with no checks, or in a
     // project recorded as running none a minute after this version's push; a member's
     // declaration covers its own branch, never the batch pull request's checks
     // (`batchRunsNoChecks`). The failed checks the repair judged passed on a rerun are
     // answered at this version; any other check, one that fails later included, still
     // counts.
-    const answered =
-      record.repairSet?.passed?.head === open.head ? record.repairSet.passed.checks : [];
-    // A workflow the project's last finished batch ran, missing from this version's reading,
-    // holds it pending for a while after its push (docs/forge.md, "A batch's own workflows").
-    const items = awaitingWorkflows(
-      checks.items.map((item) =>
-        isRedCheckState(item.state) && answered.includes(item.name)
-          ? { ...item, state: "success" as const }
-          : item,
-      ),
-      record.workflows,
-      open.pushed ?? open.since,
-      this.options.now(),
-    );
-    const workflows = workflowsRan(checks, items);
-    if (workflows && JSON.stringify(workflows) !== JSON.stringify(record.workflows))
-      record = this.save(repo.id, { ...record, workflows });
+    const conflicts = pull.readiness === "conflict";
+    const items = batchItems(checks, record, {
+      branch: open.branch,
+      head: open.head,
+      pushed: open.pushed ?? open.since,
+      now: this.options.now(),
+      conflicts,
+    });
+    // GitHub starts no workflow while the pull request conflicts, so one missing from such a
+    // reading is still expected of the version combined next.
+    const finished = conflicts ? undefined : batchRan(checks, items);
+    const known = finished && withRan(record, open.branch, finished);
+    if (known && known !== record) record = this.save(repo.id, known);
     const summary = checkSnapshotSummary({
       headSha: open.head,
       items,
@@ -1297,6 +1365,7 @@ export class Batches {
         head: open.head,
         reason: "checks",
         ...heldChecks(items, checks),
+        ...notStartedOn(items, record, open.branch),
       });
       // Failed again with its approved fix waiting: the fix joins now, and no repair is woken.
       if (fixWaits(held.record))
@@ -1403,11 +1472,14 @@ export class Batches {
     {
       pushed,
       holdBack = [],
+      byItself = false,
     }: {
       /** The batch branch's version as the host holds it now, where that is not the recorded one. */
       pushed?: string | undefined;
       /** Changes this combine leaves waiting in line, where the saved record names them throughout. */
       holdBack?: readonly BatchChange[];
+      /** A new batch nobody started, which waits for the tries of its line (`BatchPractice.form`). */
+      byItself?: boolean;
     } = {},
   ): Promise<BatchRecord> {
     const forge = this.options.forgeFor(repo);
@@ -1443,8 +1515,11 @@ export class Batches {
       join === "retry" ? "fixes" : join,
       (taskId) => !this.options.live(taskId),
     );
-    if (changes.length === 0)
-      return record.open ? this.merges.abandon(repo, record, forge) : record;
+    if (changes.length === 0) {
+      if (record.open) return this.merges.abandon(repo, record, forge);
+      this.practice.notDue(repo.id);
+      return record;
+    }
     const held = heldVersions(record);
     const fixTasks = new Set(
       changes
@@ -1456,6 +1531,7 @@ export class Batches {
       ? ((await this.batchBranch.moved(forge, retry)) ?? retry.head)
       : undefined;
     const input = await batchCombineInput(this.options, repo, record);
+    this.fixWaits.reached(repo.id, "combining");
     // A new batch takes the waiting line as the tip already combined it.
     const fromTip =
       this.options.practice &&
@@ -1464,7 +1540,7 @@ export class Batches {
       !fixTasks.size &&
       !holdBack.length;
     const result = fromTip
-      ? await this.practice.form(repo, input, changes, at)
+      ? await this.practice.form(repo, input, changes, at, byItself)
       : await (this.options.combine ?? combineChanges)({
           ...input,
           changes,
@@ -1488,11 +1564,11 @@ export class Batches {
       );
       if (stopped) return stopped;
     }
-    const branch =
-      record.open?.branch ??
-      (
-        this.options.branchName ?? (() => `${BATCH_BRANCH_PREFIX}${randomBytes(4).toString("hex")}`)
-      )();
+    const { batchName } = this.options;
+    const nameOf =
+      record.open || !result.members.length || !batchName
+        ? undefined
+        : await turnRead(() => batchName(repo, result.base));
     // A push whose record was lost moved the branch: every combine, the automatic ones
     // and Try again or a send-back alike, goes over what the host holds.
     const expected = !result.members.length
@@ -1505,6 +1581,13 @@ export class Batches {
     // The project may have moved during any read above: nothing goes to a former address.
     if (!(await stackReady(this.options, repo, result.members)) || !this.stillAt(repo))
       return this.record(repo.id);
+    // The host can have merged the pull request while this combined: what is pushed to it now
+    // would never land.
+    const merged = await this.merges.mergedMeanwhile(repo, this.record(repo.id), forge);
+    if (merged) return merged;
+    // An open batch keeps the branch it opened with; only a new one takes a name, decided in the
+    // turn that records it, after the last wait above, so a name kept or changed meanwhile stands.
+    const branch = record.open?.branch ?? this.newBranch(repo, nameOf?.());
     // The base this combine verified for a declared fix is kept before the push, which may
     // never come back: it joins the saved record alone, whose hold and version stay as they were.
     const { pushing: _earlier, ...based } = withBases(this.record(repo.id), result);
@@ -1517,15 +1600,25 @@ export class Batches {
           ...(record.open ? { again: true } : {}),
         })
       : undefined;
-    const basedRecord = this.save(repo.id, { ...based, ...(pushing ? { pushing } : {}) });
-    if (pushing) await sendPush(this.pushes, repo, forge, pushing, 2);
+    const basedRecord = this.save(
+      repo.id,
+      pushing ? withOwnBranch({ ...based, pushing }, pushing) : based,
+    );
+    if (pushing) {
+      this.fixWaits.reached(repo.id, "pushing");
+      await sendPush(this.pushes, repo, forge, pushing, 2);
+    }
     // Moved while the push ran: its result belongs to the former address, not the project now.
     if (!this.stillAt(repo)) return record;
     // A declared fix stays declared once it joins, until a batch merges with it or its task
     // closes. Its base is the one kept above, where the batch still said which fix it awaited.
-    const withVerified = basedRecord.repairSet
-      ? { ...record, repairSet: basedRecord.repairSet }
-      : record;
+    // The branch's name was first kept there too, for the leftover look.
+    const { repairSet, ownBranches } = basedRecord;
+    const withVerified = {
+      ...record,
+      ...(repairSet ? { repairSet } : {}),
+      ...(ownBranches ? { ownBranches } : {}),
+    };
     return this.pushedBatch(repo, withVerified, result, { branch, at }, forge, heldBack);
   }
 
@@ -1579,6 +1672,10 @@ export class Batches {
     /** Whether the combine left a change waiting on purpose (`recombine`'s `holdBack`). */
     heldBack: (change: BatchChange) => boolean = () => false,
   ): Promise<BatchRecord> {
+    // Merged as the push went out, at the version before it: the batch ends there, and nobody is
+    // told of a version that never merges.
+    const merged = await this.merges.mergedMeanwhile(repo, record, forge, result.head);
+    if (merged) return merged;
     let next = this.save(
       repo.id,
       combined(release(record), result, {
@@ -1678,12 +1775,14 @@ export class Batches {
   private save(repoId: string, record: BatchRecord): BatchRecord {
     // Every write passes here, so whichever step moves the open batch's branch or ends the
     // batch, the version it moved from stays named.
-    const kept = withBatchVersions(this.record(repoId), record, this.options.now());
+    const before = this.record(repoId);
+    const kept = withBatchVersions(before, record, this.options.now());
     // A batch that ended takes its checks reading with it.
     if (!kept.open && this.readings.delete(repoId)) this.options.checksRead?.(repoId);
     this.options.repos.recordBatch(repoId, kept);
     this.turns.changed(repoId);
     if (kept.open) this.controls.opened(repoId, kept);
+    this.fixWaits.saved(repoId, before);
     return kept;
   }
 }
