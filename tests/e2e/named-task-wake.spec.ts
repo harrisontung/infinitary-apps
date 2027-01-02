@@ -10,8 +10,8 @@ import { launchApp } from "./launch";
 import { promptInput } from "./prompt";
 import {
   expandDock,
+  expectDroppedRecordGone,
   expectRecordBody,
-  hideRecord,
   pressRow,
   recordBar,
   recordBarButton,
@@ -99,7 +99,7 @@ test("a task an open card names is dropped, and the card's crewmate hears it onc
     await expect(recordBar(page)).toHaveAttribute("data-record-footer", "confirm");
     await recordBarButton(page, "next").click();
     await expect.poll(() => tasks.get(named.id)?.status, { timeout: 30_000 }).toBe("dropped");
-    if ((await recordCard(page).count()) > 0) await hideRecord(page).click();
+    await expectDroppedRecordGone(page, named.id);
 
     await expect
       .poll(() => tasks.get(authorId)?.outcome ?? "", { timeout: 30_000 })

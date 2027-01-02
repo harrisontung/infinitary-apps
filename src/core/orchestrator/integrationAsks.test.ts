@@ -4,6 +4,7 @@
  * Each case drives a real CrewSupervisor through the crew harness
  * (tests/helpers/crewHarness.ts) and reads what it answers, the cards and the record.
  */
+import { ALLOW_LINE } from "@shared/allowMenu";
 import {
   cardReaderAsksTitle,
   cardReaderCallsLead,
@@ -20,7 +21,7 @@ import {
   integrationsConfirmTitle,
   integrationsConfirmWhyCrewmate,
 } from "@shared/i18n/messages.generated";
-import { INTEGRATION_APPROVAL_WORDS, integrationApprovalsTitle } from "@shared/integrations";
+import { INTEGRATION_APPROVAL_WORDS } from "@shared/integrations";
 import {
   APPROVAL_ROW_LIMIT,
   type ForgeWriteAsk,
@@ -173,7 +174,8 @@ describe("the first mate's integration approval card (INF-1108)", () => {
     await tick();
     expect(sent).toEqual([{ rowId: row?.id, askId: ask.id, choice: "deny" }]);
     expect(wakes()).toHaveLength(1);
-    press(cardId, "once");
+    // Outside issue #2901: a yes pressed late on the card the no closed is refused, never dropped unsaid.
+    expect(() => press(cardId, "once")).toThrow(CardChoiceUnavailableError);
     expect(sent).toHaveLength(1);
   });
 });
@@ -228,7 +230,7 @@ describe("the approval card's Allow for this task (INF-2993, INF-7339)", () => {
       INTEGRATION_APPROVAL_WORDS.always,
       INTEGRATION_APPROVAL_WORDS.task,
     ]);
-    expect(card.title).toBe("Allow a change on GitHub?");
+    expect(card.title).toBe("Let “Write the total” change octo/queue-proof-4ca5 on GitHub?");
     const body = card.body ?? "";
     expect(body).toContain(
       '<dt>Project</dt><dd><span class="inf-mono">octo/queue-proof-4ca5</span></dd>',
@@ -241,7 +243,7 @@ describe("the approval card's Allow for this task (INF-2993, INF-7339)", () => {
       '<dl class="inf-asks-buttons" data-inf-ask-reach><dt>Only this time</dt><dd>This one request</dd><dt>Allow for this task</dt><dd>Any add or change in this project</dd><dt>Always allow</dt><dd>Every use of this action, from any task, until removed in Settings</dd></dl>',
     );
     expect(body).toContain(
-      '<p class="inf-grants-note" data-inf-ask-still>Deleting anything in it still asks. ',
+      `<p class="inf-grants-note" data-inf-ask-still><span ${ALLOW_LINE}>Deleting anything in it still asks. </span>`,
     );
     // The method and the exact call show only once the fold opens.
     expect(body).toMatch(
@@ -267,7 +269,9 @@ describe("the approval card's Allow for this task (INF-2993, INF-7339)", () => {
       },
       task,
     );
-    expect(card.title).toBe("Allow a removal on GitHub?");
+    expect(card.title).toBe(
+      "Let “Write the total” remove something from octo/queue-proof-4ca5 on GitHub?",
+    );
     expect(card.body).toContain('Remove <span class="inf-mono">contents/total.txt</span>');
     expect(card.body).toContain("<dt>Allow for this task</dt><dd>Any removal in this project</dd>");
     expect(card.body).toContain("Adding or changing anything in it still asks.");
@@ -511,7 +515,7 @@ describe("a crewmate's asks folded into one waiting card (INF-2993 piece 2)", ()
     const task = { id: "task-1", title: "Prove the queue" };
     // Its first sentence; the next, on what a decision model may run, is owned below.
     const still = (listed: IntegrationAsk[]) =>
-      /<p class="inf-grants-note" data-inf-ask-still>([^.<]*\.)/.exec(
+      /<p class="inf-grants-note" data-inf-ask-still>(?:<[^>]*>)?([^.<]*\.)/.exec(
         integrationApprovalCard(listed, task).body ?? "",
       )?.[1];
     expect(still([ask(1), ask(2)])).toBe("Deleting anything in it still asks.");
@@ -542,7 +546,9 @@ describe("a crewmate's asks folded into one waiting card (INF-2993 piece 2)", ()
   it("qualifies what still asks on every forge card, naming the switch it depends on", () => {
     const task = { id: "task-1", title: "Prove the queue" };
     const still = (card: { body?: string }) =>
-      /<p class="inf-grants-note" data-inf-ask-still>([^<]*)<\/p>/.exec(card.body ?? "")?.[1];
+      /<p class="inf-grants-note" data-inf-ask-still>(.*?)<\/p>/
+        .exec(card.body ?? "")?.[1]
+        ?.replace(/<[^>]*>/g, "");
     const screened =
       "With Screen approval requests on, a decision model may also run an add or change in another project when it plainly belongs to a job you allowed this task.";
     expect(still(integrationApprovalCard(ask(1), task))).toBe(
@@ -624,7 +630,9 @@ describe("a crewmate's asks folded into one waiting card (INF-2993 piece 2)", ()
     expect(arrive(APPROVAL_ROW_LIMIT + 1)).toBe(true);
     await tick();
 
-    expect(card()?.title).toBe(integrationApprovalsTitle(APPROVAL_ROW_LIMIT, "GitHub"));
+    expect(card()?.title).toBe(
+      `Let “Ship the queue's…” take ${APPROVAL_ROW_LIMIT} actions on GitHub?`,
+    );
     expect(rows("integration-ask-pr-1")).toEqual(firstPage);
     expect(card()?.body).toContain('data-inf-asks-more="1"');
     // The one over names its own card, so no click on the first card covers it.
@@ -1496,5 +1504,115 @@ describe("a place's own question on its confirmation card", () => {
         }),
       ),
     );
+  });
+});
+
+// INF-18091: a connection replaced while its ask waited left the card up, and
+// the captain's press sent nothing. The ask is withdrawn as the connection
+// goes, never moved to the one that replaced it (INF-947).
+describe("an ask kept for a connection removed or replaced since", () => {
+  const notesAsk = (id: string, connection: string, by?: "firstmate"): IntegrationAsk => ({
+    id,
+    kind: "integration",
+    ...(by ? { by } : {}),
+    integration: "mcp-notes",
+    connection,
+    place: "Notes",
+    action: "add_note",
+    label: "Add a note",
+    description: "Adds a note to the end of the list.",
+    effect: "changes",
+    reason: "Remember the nightly counts.",
+    signature: "add_note:changes",
+    input: JSON.stringify({ text: "Count the night's sign-ups" }),
+    at: 1,
+  });
+
+  function replacedSetup() {
+    const crewmate = fakeCrewmate();
+    const standing = new Set(["c-old", "c-other"]);
+    const send = vi.fn();
+    const h = setup(crewmate, {
+      sendTakenIntegrationAsk: send,
+      integrations: {
+        forTask: () => ({}) as never,
+        standing: { refs: () => standing },
+      },
+    });
+    h.supervisor.setFirstmateHooks({
+      notifyOp: (wake, origin, ref) => {
+        h.inbox.enqueueWake(FIRSTMATE_RECIPIENT, wake, origin, ref);
+      },
+      retryConverse: vi.fn(),
+    });
+    const heard = (from: number) =>
+      [
+        ...crewmate.promptCalls.slice(from),
+        ...crewmate.steer.mock.calls.map(([text]) => String(text)),
+      ].join("\n");
+    return { h, crewmate, standing, send, heard };
+  }
+
+  it("takes its card down before a press, keeps the other connection's ask, and tells the crewmate once", async () => {
+    const { h, crewmate, standing, send, heard } = replacedSetup();
+    const { taskId } = await h.supervisor.intake.commission({
+      title: "Count the nightly sign-ups",
+      intent: intentOf("count the nightly sign-ups"),
+    });
+    await tick();
+    const old = notesAsk("ia-old", "c-old");
+    const other = { ...notesAsk("ia-other", "c-other"), integration: "mcp-other" };
+    for (const kept of [old, other]) {
+      h.tasks.delivery.keepWriteAsk(taskId, kept);
+      h.supervisor.integrationAsks.askIntegration(taskId, kept);
+    }
+    await endTurn(crewmate, taskId, "The notes wait on the captain.");
+    const prompts = crewmate.promptCalls.length;
+    expect(h.supervisor.cards.get("integration-ask-ia-old")).toBeDefined();
+
+    // The key pasted for Notes replaced its connection under the same id.
+    standing.delete("c-old");
+    standing.add("c-new");
+    h.supervisor.integrationAsks.withdrawReplaced();
+    h.supervisor.integrationAsks.withdrawReplaced();
+    await tick();
+
+    expect(h.supervisor.cards.get("integration-ask-ia-old")).toBeUndefined();
+    expect(h.supervisor.cards.get("integration-ask-ia-other")).toBeDefined();
+    const asks = h.tasks.get(taskId)?.delivery?.writeAsks ?? [];
+    expect(asks.find((kept) => kept.id === "ia-old")?.outcome).toEqual({
+      kind: "refused",
+      why: "Notes was removed or replaced since it was asked; ask again",
+    });
+    expect(asks.find((kept) => kept.id === "ia-other")?.sentAt).toBeUndefined();
+    const told = heard(prompts);
+    expect(told).toContain(
+      "the app took ask ia-old (add_note) off the captain's card before anyone chose",
+    );
+    expect(told.split("ask ia-old").length - 1).toBe(1);
+    expect(told).not.toContain("ia-other");
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("takes the first mate's card down and wakes the first mate once", async () => {
+    const { h, standing } = replacedSetup();
+    const cardId = h.supervisor.integrationAsks.askIntegrationForFirstmate(
+      notesAsk("ia-fm", "c-old", "firstmate"),
+    );
+    expect(h.supervisor.cards.get(cardId)).toBeDefined();
+
+    standing.delete("c-old");
+    h.supervisor.integrationAsks.withdrawReplaced();
+    h.supervisor.integrationAsks.withdrawReplaced();
+    await tick();
+
+    expect(h.supervisor.cards.get(cardId)).toBeUndefined();
+    const wakes = h.inbox
+      .allFor(FIRSTMATE_RECIPIENT)
+      .map((row) => renderWake(row))
+      .filter((text) => text.includes("ia-fm"));
+    expect(wakes).toHaveLength(1);
+    expect(wakes[0]).toContain("off the captain's card before anyone chose, and sent nothing");
+    expect(wakes[0]).toContain("To ask again, call the integration again with a reason.");
   });
 });

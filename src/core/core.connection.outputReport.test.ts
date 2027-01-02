@@ -5,13 +5,14 @@ import {
   AT_FIRST_LAUNCH,
   fakeHost,
   serveConnection,
+  startCore,
   waitFor,
 } from "../../tests/helpers/bootedCore";
 import { connectClient } from "../../tests/helpers/connectionClient";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
 import type { startConnection } from "./connection/connection";
 import { claimLink } from "./devices/dial";
-import { type Core, startCore } from "./index";
+import type { Core } from "./index";
 import { seedTask } from "./tasks/seedTask";
 
 // This file chains real git and is not about the utility-QoS clamp, so what

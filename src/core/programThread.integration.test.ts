@@ -4,7 +4,7 @@ import { once } from "node:events";
 import { closeSync, openSync, writeSync } from "node:fs";
 import { join } from "node:path";
 import type { Worker } from "node:worker_threads";
-import { afterAll, describe, expect, it, onTestFinished } from "vitest";
+import { afterAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
 import { hostEnv } from "./hostEnv";
 import { execFailure } from "./placed/execFailure";
@@ -49,6 +49,10 @@ describe("a git or lsof the app runs", () => {
     // Its time limit makes git lead a group of its own.
     expect(await startedHere(() => git(repo, ["status"], { timeoutMs: 60_000 }))).toBe(0);
     expect(await startedHere(() => readLsof(["-p", "1"], { timeoutMs: 60_000 }))).toBe(0);
+    // A listing's unwanted sets are dropped there too.
+    expect(await startedHere(() => readLsof(["-p", "1"], { timeoutMs: 60_000, keep: /^p/ }))).toBe(
+      0,
+    );
   });
 
   it("is started by the caller's thread when its number is asked for, which comes before anything else", async () => {
@@ -133,6 +137,32 @@ describe("a program's own time limit", () => {
     expect(await run.ended).toMatchObject({ code: 0, stopped: false });
   });
 
+  // The review of #2875's fix: an install whose script left a program running waited for that program.
+  it.each(["its limit", "a stop"])(
+    "keeps the answer of a program that ended, at %s, though one it started still holds its output",
+    async (by) => {
+      const run = startProgramInline({
+        file: "/bin/sh",
+        args: ["-c", "sleep 30 & echo $!"],
+        env: hostEnv(),
+        maxBuffer: 1024,
+        ...(by === "its limit" ? { limitMs } : {}),
+      });
+      if (by === "a stop") {
+        await vi.waitFor(() => expect(() => process.kill(run.pid ?? 0, 0)).toThrow());
+        run.stop();
+      }
+      const end = await run.ended;
+      expect(end).toMatchObject({
+        code: 0,
+        stopped: false,
+        stdout: expect.stringMatching(/^\d+\n$/),
+      });
+      // Throws when the program that held the output has ended by itself.
+      process.kill(Number(end.stdout));
+    },
+  );
+
   it("stops a git that does not answer within it, and says so", async () => {
     await expect(
       runGitProcess("/bin/sh", ["-c", "sleep 600"], { ...version(), limitMs: 50 }),
@@ -140,6 +170,37 @@ describe("a program's own time limit", () => {
       name: "GitTookTooLong",
       message: "Git took too long to answer, so Infinitary stopped it.",
     });
+  });
+});
+
+// Every set of a busy Mac's lsof listing counted toward the bound, so the reading gave nothing.
+describe("a program whose output is kept by line", () => {
+  const lines = (script: string, maxBuffer: number) =>
+    startProgram({
+      file: "/bin/sh",
+      args: ["-c", script],
+      env: hostEnv(),
+      maxBuffer,
+      keepLines: /^1\d* €+$/,
+    }).ended;
+
+  it("counts only the lines it keeps toward its bound, whatever pieces they arrive in", async () => {
+    // Many times what a pipe holds and mostly three-byte signs, so pieces end inside lines and signs.
+    const signs = "€".repeat(20);
+    const script = `seq 1 20000 | sed 's/$/ ${signs}/'`;
+    const kept = Array.from({ length: 20_000 }, (_, at) => `${at + 1} ${signs}\n`)
+      .filter((line) => line.startsWith("1"))
+      .join("");
+    const bytes = Buffer.byteLength(kept);
+    const whole = await lines(script, bytes);
+    expect([whole.code, whole.over, whole.stdout === kept]).toEqual([0, undefined, true]);
+    expect((await lines(script, bytes - 1)).over).toBe("stdout");
+  });
+
+  it("judges a last line without a newline, and bounds one still arriving", async () => {
+    expect((await lines("printf '2 €\\n1 €'", 1024)).stdout).toBe("1 €");
+    expect((await lines("printf '1 €\\n2 €'", 1024)).stdout).toBe("1 €\n");
+    expect((await lines("head -c 4096 /dev/zero", 1024)).over).toBe("stdout");
   });
 });
 

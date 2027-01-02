@@ -1,3 +1,5 @@
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { CardDrafts } from "../../src/core/orchestrator/cardDrafts";
 import { CardStore } from "../../src/core/storage/cardStore";
@@ -9,11 +11,14 @@ import {
   POINT_AT,
   queuedNotesWords,
 } from "../../src/shared/cardNotes";
+import { waitingElsewhereLines } from "../../src/shared/filesWaiting";
+import { pngImage } from "../helpers/images";
 import { scratchDir } from "../helpers/scratchDirs";
 import { cardBody, cardBodyElement } from "./frames";
 import { joinAsView } from "./joinView";
 import { type LaunchedApp, launchApp } from "./launch";
 import { startMockProvider } from "./mockProvider";
+import { dropFiles } from "./prompt";
 import { readSavedData } from "./savedData";
 import { cardReply, clickInBody, showCard, shownCard } from "./stack";
 import { focusOn, pressKey } from "./windowKeys";
@@ -26,7 +31,10 @@ import { focusOn, pressKey } from "./windowKeys";
  * second controls the first mate on the first (docs/view.md). A pick, the
  * words in the card's field or a queued note on either shows on the other,
  * and a note removed on one leaves the other; picks and words come back
- * after either restarts; a press on the joined Mac sends every pick both
+ * after either restarts; a picture or file waiting in one field shows on the
+ * other as one line that says how many and where, never as the file itself,
+ * and as waiting then, not now, while its Mac is out of reach (outside report
+ * #3686; "Files that wait elsewhere"); a press on the joined Mac sends every pick both
  * made; then the card and its draft are gone, and stay gone after a restart.
  *
  * Promised result: the other window shows each pick, the field's words and
@@ -71,6 +79,24 @@ function seedHome(dir: string) {
 
 const harbour = (page: Page, name: string) =>
   cardBody(page, TITLE).getByRole("radio", { name, exact: true });
+/** The lines above the shown card's field about what waits on other screens. */
+const elsewhere = (page: Page) => cardReply(page).row.locator("[data-files-elsewhere]");
+/** The one line for a picture that waits on another computer, in reach or last heard at `heardAt`. */
+const waitsOn = (name: string, heardAt?: number) =>
+  waitingElsewhereLines(
+    [
+      {
+        page: "there",
+        device: name,
+        name,
+        pictures: 1,
+        files: 0,
+        ...(heardAt === undefined ? {} : { heardAt }),
+      },
+    ],
+    { page: "here", device: null },
+    Date.now(),
+  )[0]?.words ?? "";
 const tide = (page: Page) =>
   cardBody(page, TITLE).getByRole("checkbox", { name: "Keep the tide table", exact: true });
 
@@ -120,9 +146,37 @@ test("a card's unsent picks and words follow the captain between windows and acr
       await expect(queued(view)).toHaveCount(0);
     });
 
+    const files = scratchDir("infinitary-card-drafts-files-");
+    const receipt = join(files, "receipt.png");
+    writeFileSync(receipt, Buffer.from(pngImage.data, "base64"));
+
+    await test.step("a picture waiting on the first mate's computer is one line on the other, gone once removed", async () => {
+      await dropFiles(pro.page, cardReply(pro.page).row, [receipt]);
+      await expect(cardReply(pro.page).pictures).toHaveCount(1);
+      await expect(elsewhere(view)).toHaveText(waitsOn("MacBook Pro"));
+      await expect(cardReply(view).pictures).toHaveCount(0);
+      await expect(elsewhere(pro.page)).toHaveCount(0);
+      await cardReply(pro.page)
+        .pictures.getByRole("button", { name: /^Remove/ })
+        .click();
+      await expect(elsewhere(view)).toHaveCount(0);
+      // Left on the joined Mac, for its restart below.
+      await dropFiles(view, cardReply(view).row, [receipt]);
+      await expect(elsewhere(pro.page)).toHaveText(waitsOn("MacBook Air"));
+    });
+
     await test.step("the joined Mac's window shows them again after its restart", async () => {
       const joined = air as LaunchedApp;
+      const closing = Date.now();
       await joined.close();
+      // The line's time is a whole minute, which can turn as the app closes.
+      await expect
+        .poll(async () =>
+          [closing, Date.now()]
+            .map((at) => waitsOn("MacBook Air", at))
+            .includes(await elsewhere(pro.page).innerText()),
+        )
+        .toBe(true);
       air = await launchApp({
         userDataDir: joined.userDataDir,
         homeDir: joined.homeDir,
@@ -135,6 +189,8 @@ test("a card's unsent picks and words follow the captain between windows and acr
       await showCard(air.page, TITLE);
       await expect(harbour(air.page, "South Basin")).toBeChecked();
       await expect(tide(air.page)).toBeChecked();
+      // Its app started again without the picture.
+      await expect(elsewhere(pro.page)).toHaveCount(0);
       // The words were never kept on the joined Mac: they come back from the first mate's computer.
       await expect(cardReply(air.page).field).toHaveValue(WORDS);
     });
@@ -156,6 +212,8 @@ test("a card's unsent picks and words follow the captain between windows and acr
       const view = (air as LaunchedApp).page;
       await expect(view.locator("[data-remote-control]")).toHaveAttribute("data-freshness", "live");
       await showCard(view, TITLE);
+      await dropFiles(pro.page, cardReply(pro.page).row, [receipt]);
+      await expect(elsewhere(view)).toHaveText(waitsOn("MacBook Pro"));
       await shownCard(view, TITLE).getByRole("button", { name: START, exact: true }).click();
       await expect.poll(() => shownIds(pro.page)).not.toContain(CARD_ID);
       await expect.poll(() => shownIds(view)).not.toContain(CARD_ID);
@@ -186,4 +244,54 @@ test("a card's unsent picks and words follow the captain between windows and acr
   expect(kept.answers.find((answer) => answer.name === "harbour")?.values).toEqual(["south"]);
   expect(kept.answers.find((answer) => answer.name === "tide")?.values).toEqual(["yes"]);
   expect(kept.drafts).toEqual([]);
+});
+
+const LAMP_ID = "harbour-lamp";
+const LAMP_TITLE = "Set the harbour lamp";
+const BRIGHTER = "Brighter";
+
+/**
+ * A press through `clickInBody` counts as the captain's own act, as a real
+ * one does: the draft keeps a preview setting only once they moved it, never
+ * one the page staged by itself (INF-21585), so a journey that presses a
+ * preview's control finds the setting in the draft (INF-23231).
+ *
+ * Promised result: the draft saved at the first mate's computer holds the
+ * setting the press staged. Data: one first mate card whose page stages a
+ * lamp level as it opens and again on each press. Completion signal: that
+ * draft's answers. Platform prerequisites: none beyond a desktop. Shared
+ * resources: none; the app has its own data folder.
+ */
+test("a setting pressed in a card's preview reaches its saved draft", async () => {
+  const userDataDir = scratchDir("infinitary-card-draft-setting-");
+  const db = openDatabase(userDataDir);
+  try {
+    new CardStore(db).upsert({
+      id: LAMP_ID,
+      author: "firstmate",
+      meta: "firstmate",
+      title: LAMP_TITLE,
+      priority: 20,
+      status: "ready",
+      createdAt: Date.now(),
+      body: `<button type="button">${BRIGHTER}</button> <output>1</output><script>const lamp = document.querySelector("output"); const show = (level) => { lamp.value = String(level); inf.stage("lamp", { level }, (saved) => show(saved.level)); }; document.querySelector("button").onclick = () => show(Number(lamp.value) + 1); show(1);</script>`,
+      actions: [{ id: "use", label: "Use this lamp", default: true }],
+    });
+  } finally {
+    db.close();
+  }
+  const { page, close } = await launchApp({ userDataDir });
+  try {
+    await showCard(page, LAMP_TITLE);
+    const body = cardBody(page, LAMP_TITLE);
+    await clickInBody(body.getByRole("button", { name: BRIGHTER, exact: true }));
+    await expect(body.locator("output")).toHaveText("2");
+    await expect
+      .poll(() =>
+        readSavedData(userDataDir, (saved) => new CardDrafts(saved, () => {}).of(LAMP_ID).answers),
+      )
+      .toMatchObject([{ name: "lamp", values: ['{"level":2}'] }]);
+  } finally {
+    await close();
+  }
 });

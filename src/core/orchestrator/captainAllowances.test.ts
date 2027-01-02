@@ -214,7 +214,7 @@ async function plannedChecks(
 describe("a yes the captain gave on a crewmate's card", () => {
   it("is kept from the captain's own click, quoted on the timeline and served on the task's lane", async () => {
     const h = await askedConsent();
-    expect(h.card.body).toContain("is kept as your yes to");
+    expect(h.card.body).toContain('data-inf-call="allows"');
     expect(h.card.body).toContain(COVERS);
 
     h.supervisor.cardActions.act(h.card.id, "yes", "chrome", {
@@ -902,7 +902,7 @@ describe("a yes for a call the action gate stopped", () => {
     const card = h.supervisor.cards.snapshot().find((entry) => entry.taskId === h.taskId);
     expect(card?.body).toContain('data-inf-call="gate"');
     expect(card?.body).toContain("npm publish --access public");
-    expect(card?.body).not.toContain("is kept as your yes to");
+    expect(card?.body).not.toContain('data-inf-call="allows"');
     if (!card) throw new Error("the consent card did not go up");
     h.supervisor.cardActions.act(card.id, "yes", "chrome");
     await tick();
@@ -970,6 +970,20 @@ describe("a yes for a call the action gate stopped", () => {
 });
 
 describe("the work a yes carries to", () => {
+  /** The card the yes below was given on, as the record keeps it. */
+  const consentCard = (taskId: string): Card => ({
+    id: "card-1",
+    author: "crewmate",
+    taskId,
+    priority: 30,
+    title: TITLE,
+    meta: "crewmate 1",
+    body: "<p>The check needs your own account.</p>",
+    actions: [],
+    status: "ready",
+    createdAt: 1,
+  });
+
   it("reaches a takeover and a stronger-model retry through earlier tasks, never a follow-up a merge filed", () => {
     const h = setup(fakeCrewmate());
     const given = seedTask(h.tasks, {
@@ -977,6 +991,7 @@ describe("the work a yes carries to", () => {
       title: "Fix the sign-in check",
       status: "running",
     });
+    h.cardStore.upsert(consentCard(given.id));
     h.tasks.delivery.recordAllowance(given.id, {
       words: "Use my account",
       covers: COVERS,
@@ -1025,6 +1040,7 @@ describe("the work a yes carries to", () => {
       title: "Fix the sign-in check",
       status: "running",
     });
+    h.cardStore.upsert(consentCard(given.id));
     h.tasks.delivery.recordAllowance(given.id, {
       words: "Use my account",
       covers: COVERS,

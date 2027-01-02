@@ -1,11 +1,7 @@
+import { ALLOW_LINES_HIDDEN, allowMenu } from "@shared/allowMenu";
 import type { CardNote } from "@shared/cardNotes";
-import {
-  type Card,
-  type CardMessage,
-  cardTakesReplies,
-  splitSettleFacts,
-  takesTaskFacts,
-} from "@shared/cards";
+import { takesTaskFacts } from "@shared/cardStanding";
+import { type Card, type CardMessage, cardTakesReplies, splitSettleFacts } from "@shared/cards";
 import type { DefaultCardSize } from "@shared/preferences";
 import { secretKeepFields } from "@shared/secrets";
 import { dockedCardOf } from "../../cards/browserRequest";
@@ -95,7 +91,7 @@ export type ViewFacts = {
 
 /**
  * An entry's place on the stage, the same arithmetic for the shown entry
- * and the successor the stage prepares: the thread ladder when its thread
+ * and the entry the stage prepares: the thread ladder when its thread
  * is open, else the card's own width (the captain's Q5 A: the host's size
  * from the body's facts and the author's hint, the saved minimum, then his drag).
  */
@@ -275,22 +271,42 @@ export function unpreparable(
 }
 
 /**
+ * The one entry the stage would prepare now: the put-aside card of the task
+ * the pointer or the keyboard rests on (`pointed`), since a press there comes
+ * sooner than a close, else the entry a close would bring up. The card on the
+ * stage already is no card to prepare. `waits` holds the successor back while
+ * this selection's own moves play; a card pointed at does not wait, as the
+ * press may come any moment.
+ */
+export function entryToPrepare(
+  pointed: StackEntry | undefined,
+  successor: StackEntry | undefined,
+  shownId: string | undefined,
+): { entry: StackEntry | undefined; waits: boolean } {
+  return pointed && pointed.id !== shownId
+    ? { entry: pointed, waits: false }
+    : { entry: successor, waits: true };
+}
+
+/**
  * A card's body cut from the host's fact strip, and the strip, when the card
  * takes its task's facts (`takesTaskFacts`): the stage draws the strip in a
- * frame of its own above the buttons, in view however long the body is, and
- * the body frame draws the rest (`splitSettleFacts`).
+ * frame of its own with the buttons in the card's foot, and the body frame
+ * draws the rest (`splitSettleFacts`).
  */
 export function factStripOf(card: Pick<Card, "body" | "actions" | "reviewTaskId" | "risk">) {
   return takesTaskFacts(card) ? splitSettleFacts(card.body) : undefined;
 }
 
 /**
- * The document a card's body frame draws: its body less the fact strip. The
+ * The document a card's body frame draws: its body less the fact strip, and
+ * less the lines about each yes where the footer's menu says them. The
  * host rewrites the strip as its facts come in - the lines a change adds, a
  * check's age - while that frame has nothing new to draw, so the stage's draw
  * key names this, never the whole body; else the card would wait for a
  * drawing that never comes and its update would never count as seen (INF-3429).
  */
 export function drawnBody(card: Pick<Card, "body" | "actions" | "reviewTaskId" | "risk">): string {
-  return factStripOf(card)?.body ?? card.body;
+  const body = factStripOf(card)?.body ?? card.body;
+  return allowMenu(card.actions) ? `${body}<style>${ALLOW_LINES_HIDDEN}</style>` : body;
 }

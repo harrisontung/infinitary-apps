@@ -23,6 +23,14 @@
     "ipad": 180114,
     "iphone": 207058
   },
+  "settings-community": {
+    "ipad": 205726,
+    "iphone": 200505
+  },
+  "settings-items": {
+    "ipad": 241907,
+    "iphone": 227125
+  },
   "panels": {
     "ipad": 172611,
     "iphone": 168230
@@ -59,7 +67,10 @@
     "iphone": 54295
   },
   "cards-merge": {
-    "iphone": 181119
+    "iphone": 263088
+  },
+  "cards-stack": {
+    "iphone": 224987
   },
   "cards-form": {
     "iphone": 219196
@@ -95,25 +106,39 @@
     "iphone": 99900
   },
   "cards-drafts": {
-    "iphone": 84495
+    "ipad": 119444,
+    "iphone": 129193
   },
   "cards-run": {
     "iphone": 80941
   },
+  "cards-end": {
+    "iphone": 240000
+  },
+  "cards-new-version": {
+    "iphone": 72000
+  },
   "cards-copy": {
     "iphone": 60000
+  },
+  "cards-capture": {
+    "iphone": 180000
   },
   "sent-rows": {
     "iphone": 240000
   },
   "cards-carried": {
-    "iphone": 150000
+    "iphone": 174000
   },
   "cards-diagram": {
     "iphone": 63890
   },
   "cards-reads": {
     "iphone": 120000
+  },
+  "cards-directions": {
+    "iphone": 120000,
+    "ipad": 120000
   },
   "keyboard-ways-out": {
     "iphone": 73775
@@ -125,7 +150,10 @@
     "iphone": 47348
   },
   "google": {
-    "iphone": 58014
+    "iphone": 90000
+  },
+  "google-rows": {
+    "iphone": 90000
   },
   "languages": {
     "iphone": 154766
@@ -141,6 +169,18 @@
   },
   "take-over": {
     "iphone": 135745
+  },
+  "browser": {
+    "iphone": 224856,
+    "ipad": 123846
+  },
+  "subscriptions": {
+    "iphone": 224585,
+    "ipad": 225107
+  },
+  "subscriptions-manage": {
+    "iphone": 227536,
+    "ipad": 356713
   },
   "move-reach": {
     "ipad": 96543
@@ -213,20 +253,31 @@
   "tailscale": {
     "iphone": 152970
   },
+  "cards-undo": {
+    "ipad": 174000,
+    "iphone": 252000
+  },
   "cards-swipe": {
     "ipad": 334316,
     "iphone": 305681
+  },
+  "cards-build": {
+    "ipad": 163525,
+    "iphone": 194355
   },
   "call": {
     "ipad": 123102,
     "iphone": 122935
   },
   "big-home": {
-    "ipad": 195081,
-    "iphone": 195252
+    "ipad": 482000,
+    "iphone": 482000
   },
   "panels-folded": {
     "ipad": 158269,
     "iphone": 235231
+  },
+  "cards-keyring": {
+    "iphone": 112896
   }
 }

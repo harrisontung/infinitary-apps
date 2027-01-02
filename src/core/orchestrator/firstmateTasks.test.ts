@@ -15,6 +15,7 @@ import { describe, expect, it } from "vitest";
 import { setup as crewSetup, fakeCrewmate, tick } from "../../../tests/helpers/crewHarness";
 import { freshDatabase } from "../../../tests/helpers/database";
 import {
+  carriedOut,
   decodeContext,
   fakeClockEachTest,
   setup as firstmateSetup,
@@ -28,6 +29,7 @@ import {
 } from "../../../tests/helpers/firstmateStepStory";
 import { pickFrom, seededRandom } from "../../../tests/helpers/seededRandom";
 import { settleWorld, standingApproval, TASK } from "../../../tests/helpers/settleHarness";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import type { TaskRecord } from "../storage/taskRecords";
 import { liveFirstmateTasks } from "../tasks/firstmateTasks";
@@ -440,7 +442,12 @@ describe("the first mate's context", () => {
         evidence: "Deleted the rule Repair held batches from Automation.",
         closing_sentence: "The old batch repair rule is gone from Automation.",
       });
-      expect(closed?.content[0]?.text).toContain("as finished");
+      expect(closed?.content[0]?.text).toContain("Saved, and carried out behind this answer");
+      expect(await carriedOut(h)).toBeUndefined();
+      expect(h.tasks.get(row?.id ?? "")).toMatchObject({
+        status: "done",
+        closedReason: "finished",
+      });
       const held = heldContext([first, h.agent.buildContextBlock()]);
       expect((held.firstmate_tasks as unknown[] | undefined) ?? []).toEqual([]);
     } finally {
@@ -523,7 +530,7 @@ describe("the rule, across close paths, restarts and the first mate's closes", (
   const RUNS = 200;
   const STEPS = [RULE_STEP, DIRECTION_STEP];
 
-  it("keeps exactly one live task per first-mate step of a merged story until the first mate closes it", () => {
+  it("keeps exactly one live task per first-mate step of a merged story until the first mate closes it", async () => {
     const next = seededRandom(SEED);
     for (let run = 0; run < RUNS; run += 1) {
       let db = freshDatabase();
@@ -601,6 +608,7 @@ describe("the rule, across close paths, restarts and the first mate's closes", (
         }
       }
       db.close();
+      await freeSpentMemory();
     }
-  });
+  }, 35_000);
 });

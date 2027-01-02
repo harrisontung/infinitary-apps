@@ -61,6 +61,7 @@ object PhoneCrewPainter {
             }
         }
         for (glyph in frame.glyphs) {
+            if (glyph.crossing) continue
             if (glyph.web > 0) {
                 val open = inspected != null && inspected.first == glyph.taskId && inspected.second == glyph.group
                 PhoneCrewWebPainter.crewmate(pen, glyph, now, still, palette, open) { solid, spark ->
@@ -72,6 +73,7 @@ object PhoneCrewPainter {
             streak(glyph, pen, palette)
             draw(glyph, now, still, pen, palette)
         }
+        for (move in frame.moves) draw(move, now, still, pen, palette)
         for (web in frame.webs) PhoneCrewWebPainter.pulses(pen, web, byId, palette)
         for (packet in frame.packets) {
             pen.fill(circle(packet.point, 5.0), fade(palette.acc, 0.6 * packet.strength, packet.point, 5.0))
@@ -200,16 +202,13 @@ object PhoneCrewPainter {
 
     /** `spark` draws the spark of a crewmate still arriving; the crew web draws its own under a folding solid. */
     private fun draw(glyph: SceneGlyph, now: Double, still: Boolean, pen: ScenePen, palette: Palette, spark: Boolean = true) {
-        val solids = CharacterCatalog.shared.solids
-        val shape = solids[glyph.task.tier ?: "low"] ?: solids["low"]!!
+        val shape = solidOf(glyph.task)
         val work = if (glyph.unknown) 0.0 else glyph.work
         // A background wait banks to idle strength; its wires stay ember only for local work, ice cyan for checks.
-        val waits = CharacterCatalog.shared.wait; val wait = if (glyph.unknown) 0.0 else glyph.wait
+        val wait = if (glyph.unknown) 0.0 else glyph.wait
         // A supernova's flash and kick or a passing meteor light it toward white, as the desktop's flash does.
         val color = palette.acc.mix(palette.hot, max(work, wait * glyph.job)).mix(WARM_WHITE, min(1.0, glyph.flash * 0.5))
-        val beacon = CharacterCatalog.shared.captain
-        val working = 0.55 + 0.45 * work; val banked = working + (waits["strength"]!! - working) * wait
-        val strength = (banked + (beacon["wire"]!! - banked) * glyph.captain) * glyph.alpha * (if (glyph.unknown) 0.45 else 1.0) * palette.boost
+        val strength = strength(glyph) * glyph.alpha * (if (glyph.unknown) 0.45 else 1.0) * palette.boost
         val jitter = glyph.nudge * 3
         val at = Pt(glyph.point.x + CharacterSky.twinkle(now * 14) * jitter, glyph.point.y + CharacterSky.twinkle(now * 13) * jitter)
         val radius = glyph.size * 0.4; val angle = glyph.spin
@@ -220,7 +219,61 @@ object PhoneCrewPainter {
             Pt(at.x + x * depth * radius * glyph.unfold, at.y + y * depth * radius * glyph.unfold) to depth
         }
         glint(glyph, at, pen, palette)
-        // The beacon: the Waiting on you ring under a soft halo, breathing; a still frame holds mid light.
+        beacon(glyph, at, now, still, pen, palette)
+        val spill = glyph.flicker * CharacterCatalog.shared.flicker["glowSpill"]!!
+        if (work > 0 || spill > 0) {
+            val halo = glyph.size * (0.95 + 0.2 * spill); val alpha = (0.14 * work + 0.5 * spill) * glyph.alpha * glyph.unfold
+            pen.fill(circle(at, halo), fade(color, alpha, at, halo))
+        }
+        if (spark && glyph.unfold < 1) pen.fill(circle(at, 2.8 * (1 - glyph.unfold)), solid(palette.acc.color(glyph.alpha)))
+        waitRing(glyph, wait * glyph.alpha * glyph.unfold, at, now, still, pen, palette)
+        val width = max(1.0, min(1.6, 1.4 * glyph.size / 30)) * shape.ink[1]
+        for ((index, edge) in shape.e.withIndex()) {
+            val a = points[edge[0]]; val b = points[edge[1]]; val flicker = glyph.flicker * CharacterFlicker.wire(index, now * 1000)
+            val alpha = max(0.35, min(0.9, 0.4 + ((a.second + b.second) / 2 - 0.85) * 0.9)) * strength * shape.ink[0]
+            val out = glyph.hop?.let { PhoneCrewMoves.hopAt(it, index, shape.e.size) } ?: 0.0
+            val wire = hopped(a.first, b.first, glyph, out); val cooled = if (out > 0.002) color.mix(palette.acc, PhoneCrewMoves.hopCool(out)) else color
+            pen.stroke(
+                PenPath.line(wire.first, wire.second), solid(cooled.mix(WARM_WHITE, min(1.0, flicker * 0.7)).color(min(1.0, alpha * (1 + 0.9 * flicker)))),
+                StrokeStyle(lineWidth = width, lineCap = LineCap.ROUND),
+            )
+        }
+        if (work > 0.05 && glyph.unfold > 0.9 && !still) {
+            val cycle = now / 0.9; val fraction = cycle - floor(cycle)
+            if (fraction < 0.3) {
+                val lit = cycle.toInt() % shape.e.size; val edge = shape.e[lit]
+                val wire = hopped(points[edge[0]].first, points[edge[1]].first, glyph, glyph.hop?.let { PhoneCrewMoves.hopAt(it, lit, shape.e.size) } ?: 0.0)
+                pen.stroke(
+                    PenPath.line(wire.first, wire.second),
+                    solid(color.mix(WARM_WHITE, 0.75).color(sin(fraction / 0.3 * PI) * work * glyph.alpha)), width * 0.6,
+                )
+            }
+        }
+        for (index in 0 until (shape.nodes ?: points.size)) {
+            val point = points[index]; val pulse = 1 + 0.5 * work * max(0.0, sin(now / 0.3 + index * 1.3))
+            val r = 1.2 * glyph.size / 28 * pulse * (0.4 + 0.6 * glyph.unfold) * shape.ink[2]
+            pen.fill(circle(point.first, r), solid(color.color(max(0.5, min(1.0, 0.5 + (point.second - 0.85) * 0.8)) * strength * shape.ink[0])))
+        }
+    }
+
+    /** A wire as it hops off a crewmate that waits to move, or where it was. */
+    private fun hopped(a: Pt, b: Pt, glyph: SceneGlyph, out: Double): Pair<Pt, Pt> {
+        val hop = glyph.hop
+        return if (hop == null || out <= 0.002) a to b else PhoneCrewMoves.hopped(a, b, hop, out, glyph.size)
+    }
+
+    fun solidOf(task: SceneTask): CharacterCatalog.Solid = CharacterCatalog.shared.solids.let { it[task.tier ?: "low"] ?: it["low"]!! }
+
+    /** How brightly a crewmate's wires draw: banked in a background wait, and at the beacon's own light waiting on you. */
+    private fun strength(glyph: SceneGlyph): Double {
+        val work = if (glyph.unknown) 0.0 else glyph.work; val wait = if (glyph.unknown) 0.0 else glyph.wait; val working = 0.55 + 0.45 * work
+        val banked = working + (CharacterCatalog.shared.wait["strength"]!! - working) * wait
+        return banked + (CharacterCatalog.shared.captain["wire"]!! - banked) * glyph.captain
+    }
+
+    /** The beacon: the Waiting on you ring under a soft halo, breathing; a still frame holds mid light. */
+    private fun beacon(glyph: SceneGlyph, at: Pt, now: Double, still: Boolean, pen: ScenePen, palette: Palette) {
+        val beacon = CharacterCatalog.shared.captain
         val waiting = glyph.captain * glyph.alpha * glyph.unfold
         if (waiting > 0.01) {
             val breath = if (still) 0.5 else 0.5 - 0.5 * cos(2 * PI * (now - glyph.captainSince) / (beacon["breathMs"]!! / 1000))
@@ -230,14 +283,11 @@ object PhoneCrewPainter {
             val light = (beacon["lo"]!! + (beacon["hi"]!! - beacon["lo"]!!) * breath) * waiting * palette.boost
             pen.stroke(circle(at, ringR), solid(palette.acc.color(min(1.0, light))), beacon["line"]!!)
         }
-        val spill = glyph.flicker * CharacterCatalog.shared.flicker["glowSpill"]!!
-        if (work > 0 || spill > 0) {
-            val halo = glyph.size * (0.95 + 0.2 * spill); val alpha = (0.14 * work + 0.5 * spill) * glyph.alpha * glyph.unfold
-            pen.fill(circle(at, halo), fade(color, alpha, at, halo))
-        }
-        if (spark && glyph.unfold < 1) pen.fill(circle(at, 2.8 * (1 - glyph.unfold)), solid(palette.acc.color(glyph.alpha)))
-        // The wait ring: dashed, never the beacon's full ring, with a brighter arc travelling round it; a still frame holds it whole.
-        val ringK = wait * glyph.alpha * glyph.unfold
+    }
+
+    /** The wait ring: dashed, never the beacon's full ring, with a brighter arc travelling round it; a still frame holds it whole. */
+    private fun waitRing(glyph: SceneGlyph, ringK: Double, at: Pt, now: Double, still: Boolean, pen: ScenePen, palette: Palette) {
+        val waits = CharacterCatalog.shared.wait
         if (ringK > 0.01 && glyph.batch) {
             val gate = CharacterCatalog.shared.batch
             val half = gate["arcDeg"]!! * PI / 360
@@ -260,29 +310,35 @@ object PhoneCrewPainter {
                 pen.stroke(arc, solid(palette.acc.mix(STAR_WHITE, 0.2).color(min(1.0, 0.9 * ringK))), StrokeStyle(lineWidth = 1.4, lineCap = LineCap.ROUND))
             }
         }
-        val width = max(1.0, min(1.6, 1.4 * glyph.size / 30)) * shape.ink[1]
-        for ((index, edge) in shape.e.withIndex()) {
-            val a = points[edge[0]]; val b = points[edge[1]]; val flicker = glyph.flicker * CharacterFlicker.wire(index, now * 1000)
-            val alpha = max(0.35, min(0.9, 0.4 + ((a.second + b.second) / 2 - 0.85) * 0.9)) * strength * shape.ink[0]
+    }
+
+    /**
+     * A crewmate whose work crosses to another group, as the desktop's drawCrewMove: half of it at each seat and the wires on
+     * their way, with what its seats say of it, each as far as its own look shows.
+     */
+    private fun draw(move: PhoneSceneMotion.Move, now: Double, still: Boolean, pen: ScenePen, palette: Palette) {
+        val (ownSrc, ownDst) = PhoneCrewMoves.ownLook(move.drawing); val home = move.home
+        for ((glyph, look) in listOf(move.src to ownSrc, move.dst to ownDst)) {
+            val wait = if (glyph.unknown) 0.0 else glyph.wait; val work = if (glyph.unknown) 0.0 else glyph.work
+            glint(glyph, glyph.point, pen, palette)
+            beacon(glyph, glyph.point, now, still, pen, palette)
+            waitRing(glyph, wait * look * glyph.alpha * glyph.unfold, glyph.point, now, still, pen, palette)
+            val alpha = 0.14 * work * look * glyph.alpha * glyph.unfold; val halo = glyph.size * 0.95
+            if (alpha > 0.005) pen.fill(circle(glyph.point, halo), fade(palette.acc.mix(palette.hot, max(work, wait * glyph.job)), alpha, glyph.point, halo))
+        }
+        fun side(glyph: SceneGlyph) = PhoneCrewMoves.Side(
+            glyph.point - home, glyph.size, glyph.alpha * glyph.unfold * (if (glyph.unknown) 0.45 else 1.0), if (glyph.unknown) 0.0 else glyph.work, strength(glyph),
+        )
+        // On a light stage white is no light, so the lifted wires keep the accent's own ink.
+        val lifted = if (palette.bg.r > 128) palette.acc else palette.acc.mix(WARM_WHITE, 0.5)
+        fun ink(heat: Double, glow: Double) = if (glow > 0) palette.acc.mix(lifted, glow) else palette.acc.mix(palette.hot, heat)
+        val (strokes, dots) = PhoneCrewMoves.wires(solidOf(move.src.task), move.drawing, side(move.src), side(move.dst))
+        for (stroke in strokes) if (stroke.alpha > 0.005) {
             pen.stroke(
-                PenPath.line(a.first, b.first), solid(color.mix(WARM_WHITE, min(1.0, flicker * 0.7)).color(min(1.0, alpha * (1 + 0.9 * flicker)))),
-                StrokeStyle(lineWidth = width, lineCap = LineCap.ROUND),
+                PenPath.line(stroke.a + home, stroke.b + home), solid(ink(stroke.heat, stroke.glow).color(min(1.0, stroke.alpha * palette.boost))),
+                StrokeStyle(lineWidth = stroke.width, lineCap = LineCap.ROUND),
             )
         }
-        if (work > 0.05 && glyph.unfold > 0.9 && !still) {
-            val cycle = now / 0.9; val fraction = cycle - floor(cycle)
-            if (fraction < 0.3) {
-                val edge = shape.e[cycle.toInt() % shape.e.size]
-                pen.stroke(
-                    PenPath.line(points[edge[0]].first, points[edge[1]].first),
-                    solid(color.mix(WARM_WHITE, 0.75).color(sin(fraction / 0.3 * PI) * work * glyph.alpha)), width * 0.6,
-                )
-            }
-        }
-        for (index in 0 until (shape.nodes ?: points.size)) {
-            val point = points[index]; val pulse = 1 + 0.5 * work * max(0.0, sin(now / 0.3 + index * 1.3))
-            val r = 1.2 * glyph.size / 28 * pulse * (0.4 + 0.6 * glyph.unfold) * shape.ink[2]
-            pen.fill(circle(point.first, r), solid(color.color(max(0.5, min(1.0, 0.5 + (point.second - 0.85) * 0.8)) * strength * shape.ink[0])))
-        }
+        for (dot in dots) pen.fill(circle(dot.at + home, dot.r), solid(ink(dot.heat, 0.0).color(min(1.0, dot.alpha * palette.boost))))
     }
 }

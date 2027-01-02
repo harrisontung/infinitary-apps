@@ -2,9 +2,10 @@ import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } 
 import { basename, dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { giveToAnother, takeBack } from "../../tests/helpers/anothersFolders";
-import { fakeHost } from "../../tests/helpers/bootedCore";
+import { fakeHost, startCore } from "../../tests/helpers/bootedCore";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
-import { type Core, startCore } from "./index";
+import type { Core } from "./index";
+import type { SavedAsk } from "./orchestrator/savedAskRecord";
 import { appendOverflow, capWithOverflow, overflowFilePath, withPastedFiles } from "./overflow";
 import { type AppPaths, appPathsFor } from "./paths";
 import { catalogRefreshesSettled } from "./pi/modelRuntime";
@@ -144,6 +145,21 @@ const keep = (paths: AppPaths, folder: string, name: string) =>
     { key: "HUL-1", title: "Rivet the hull", closedAt: 1, until: null, at: 1 },
   );
 
+/** An ask the app answered and was still to carry out, which a purge drops with the words it holds. */
+const SAVED_ASK = {
+  id: "saved-1",
+  key: "infinitary-task-axi settle done --task HUL-1",
+  command: "infinitary-task-axi settle done",
+  given: "--task HUL-1",
+  tool: "settle_task",
+  params: { task_id: "t-footer", mode: "done", why: "finished" },
+  on: { task: "t-footer" },
+  kind: "close",
+  asks: [],
+  askedAt: 1,
+  turn: { asks: [] },
+} as unknown as SavedAsk;
+
 describe("a purge past every set of folders that refuse removal", () => {
   let userData: string;
   let paths: AppPaths;
@@ -177,6 +193,7 @@ describe("a purge past every set of folders that refuse removal", () => {
     // No model is signed in here, so the message waits on its way to the first mate.
     await core.dispatch("inf:converse", ["Count the rivets by row"]);
     core.services.settings.setFirstmateLeftCommands([LEFT_COMMAND]);
+    core.services.settings.setFirstmateSavedAsks([SAVED_ASK]);
     core.services.activity.record({ kind: "info", text: "Counted 48 rivets" });
     await core.dispatch("inf:knowledge:direction:set", [
       { op: "add", text: DIRECTION, scope: "everywhere", reason: "The captain asked" },
@@ -204,6 +221,7 @@ describe("a purge past every set of folders that refuse removal", () => {
         .prepare("SELECT 1 FROM inbox WHERE payload LIKE '%Count the rivets by row%'")
         .get() !== undefined,
     "the saved command": () => core.services.settings.getFirstmateLeftCommands().length > 0,
+    "the saved ask": () => core.services.settings.getFirstmateSavedAsks().length > 0,
     "the activity line": () =>
       core.services.activity.recent(100).some((line) => line.text === "Counted 48 rivets"),
   };
@@ -228,7 +246,7 @@ describe("a purge past every set of folders that refuse removal", () => {
     "refusing: $name",
     async ({ refusing }) => {
       await fill();
-      expect(left()).toEqual([...NAMES, ...Object.keys(REST), ...WITH_BESIDE.map(beside)]);
+      const filled = left();
       const folders = refusing.map((place) => dirname(fileOf(place)));
       const linksEnded = vi.spyOn(core.services.cardLinks, "endWhereCardGone");
       const purge = () =>
@@ -245,6 +263,7 @@ describe("a purge past every set of folders that refuse removal", () => {
       // Before any check, so a set that fails leaves nothing for the next one.
       const again = await purge();
 
+      expect(filled).toEqual([...NAMES, ...Object.keys(REST), ...WITH_BESIDE.map(beside)]);
       expect(stayed).toEqual(refusing);
       expect(ended).toBe(1);
       // Settings shows these words, which name a folder that stayed.

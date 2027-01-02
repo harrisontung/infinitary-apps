@@ -60,6 +60,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.getinfinitary.kit.FACT_GAP
 import com.getinfinitary.kit.PhoneCardLinks
 import com.getinfinitary.kit.PhoneContract
 import com.getinfinitary.kit.PhoneJson
@@ -414,7 +415,7 @@ internal fun ShareSheetBody(
                     Modifier.fillMaxWidth().testTag("share-hidden-word"),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2),
                 ) {
-                    Text(hidden, style = PhoneFonts.mono.ownDirectionFromLeading(), color = palette.text, modifier = Modifier.weight(1f))
+                    Text(hidden, style = PhoneFonts.caption.ownDirectionFromLeading(), color = palette.text, modifier = Modifier.weight(1f))
                     PhoneButton(PhoneMessages.`cardShareUnhide`()) { actions.change(choices.copy(hide = choices.hide - hidden)) }
                 }
             }
@@ -447,7 +448,7 @@ internal fun ShareSheetBody(
             }
             state.post?.let { PostSection(it, state.postOn, state.owed, actions.switchPosts) }
             Section("share-stays", PhoneMessages.`cardShareStaysHeading`(), PhoneMessages.`cardShareStays`()) {
-                if (preview.files.isNotEmpty()) Quiet(PhoneMessages.`cardShareStaysFiles`(`names` = preview.files.joinToString(", ")))
+                if (preview.files.isNotEmpty()) NamesFold(PhoneMessages.`cardShareStaysFiles`(), preview.files, "share-files")
                 if (preview.recordings) Quiet(PhoneMessages.`cardShareStaysRecordings`())
             }
             if (link == null) ShareDays(allowance ?: preview.allowance, choices.days) { actions.change(choices.copy(days = it)) }
@@ -532,7 +533,7 @@ private fun Quiet(words: String) {
 private fun DetailRow(detail: PhoneCardLinks.Detail, onShow: (Boolean) -> Unit) {
     val palette = LocalPalette.current
     val text = detail.text
-    val words = "${PhoneCardLinks.kindWords(detail)} · ${PhoneMessages.`cardShareDetailCount`(`count` = detail.count)}"
+    val words = "${PhoneCardLinks.kindWords(detail)}${FACT_GAP}${PhoneMessages.`cardShareDetailCount`(`count` = detail.count)}"
     val label = PhoneMessages.`cardShareDetailShow`(`text` = text.orEmpty())
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp)
@@ -551,12 +552,12 @@ private fun DetailRow(detail: PhoneCardLinks.Detail, onShow: (Boolean) -> Unit) 
 
 /** A row the whole of which turns its switch, as Settings' Swipe to decide, so a tap or Enter on its words does too. */
 @Composable
-private fun SwitchRow(words: String, label: String, on: Boolean, tag: String, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(words: String, label: String, on: Boolean, tag: String, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp)
             .toggleable(value = on, enabled = enabled, role = Role.Switch, onValueChange = onChange).semantics { contentDescription = label }
             .testTag(tag),
-        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space3), verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(words, style = PhoneFonts.body, color = LocalPalette.current.text, modifier = Modifier.weight(1f))
         ShareSwitch(on)

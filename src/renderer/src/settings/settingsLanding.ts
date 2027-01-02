@@ -38,11 +38,14 @@ export const LANDING_SETTLE_MS = 1000;
 const CONTROL =
   'button:not([disabled]), [role="switch"]:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
 
+/** The control a question in the row names as its own, which may not be its first: an SSH key's is Cancel. */
+const OWN_CONTROL = "[data-takes-focus]:not([disabled])";
+
 /**
- * Lands on a drawn row: in view, its first enabled control focused with the
- * ring, and the row marked until focus or a press leaves it. A row drawn
- * before its read answers holds its control disabled, so the row is watched
- * until a control enables, and that control takes focus then unless focus
+ * Lands on a drawn row: in view, its own control, else its first enabled
+ * one, focused with the ring, and the row marked until focus or a press
+ * leaves it. A row drawn before its read answers holds its control disabled,
+ * so the row is watched until a control enables, and that control takes focus then unless focus
  * left the row meanwhile (as `AccountGroup`'s own landing waits).
  * Focus already inside the row, as a section's own arrival may put it, stays.
  * `controls` narrows which control takes it, for a row whose control is still
@@ -55,7 +58,8 @@ export function landOn(row: HTMLElement, controls: string = CONTROL): void {
   // Focus moving out of the row is the person moving on: `leave` stops the watch.
   const ring = (): boolean => {
     if (row.contains(doc.activeElement)) return true;
-    const control = row.querySelector<HTMLElement>(controls);
+    const control =
+      row.querySelector<HTMLElement>(OWN_CONTROL) ?? row.querySelector<HTMLElement>(controls);
     if (!control) return false;
     focusWithRing(control);
     return true;

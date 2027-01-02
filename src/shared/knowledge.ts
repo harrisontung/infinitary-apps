@@ -1,5 +1,13 @@
 import { z } from "zod";
 import { directionChangeTextSchema } from "./directionText";
+import {
+  KNOWLEDGE_ID_IN_TEXT,
+  KNOWLEDGE_REFS_MAX,
+  knowledgeDirectionAskSchema,
+  scopeSchema,
+} from "./knowledgeReadArgs.ts";
+
+export { directionAsksIn, directionRefKey } from "./knowledgeReadArgs.ts";
 
 /**
  * The knowledge browser's reads (docs/knowledge.md, "The browser"): what
@@ -14,11 +22,6 @@ export const KNOWLEDGE_GRAPH_LIMITS = { concepts: 75, connections: 200 } as cons
 
 /** Rows a page of the Concepts or Findings list holds. */
 export const KNOWLEDGE_LIST_PAGE = 20;
-
-const QUERY_MAX = 200;
-
-const scopeSchema = z.string().min(1).max(64);
-const entryIdSchema = z.string().regex(/^[cf]-[a-z0-9]{6}$/);
 
 /** Why a collection cannot be read just now, in the app's words; never a zero. */
 const unavailableSchema = z.object({ state: z.literal("unavailable"), reason: z.string() });
@@ -76,16 +79,6 @@ export const knowledgeCollectionsSchema = z.discriminatedUnion("state", [
   unavailableSchema,
 ]);
 export type KnowledgeCollections = z.infer<typeof knowledgeCollectionsSchema>;
-
-export const knowledgeGraphArgsSchema = z.strictObject({
-  scope: scopeSchema,
-  /** A concept whose neighborhood alone is drawn. */
-  focus: entryIdSchema.optional(),
-  hops: z.union([z.literal(1), z.literal(2)]).optional(),
-  /** Words that narrow the graph to the concepts they find. */
-  query: z.string().max(QUERY_MAX).optional(),
-});
-export type KnowledgeGraphArgs = z.infer<typeof knowledgeGraphArgsSchema>;
 
 export const knowledgeGraphConceptSchema = z.object({
   id: z.string(),
@@ -153,13 +146,6 @@ export const knowledgeGraphSchema = z.discriminatedUnion("state", [
 ]);
 export type KnowledgeGraph = z.infer<typeof knowledgeGraphSchema>;
 
-export const knowledgeConceptsArgsSchema = z.strictObject({
-  scope: scopeSchema,
-  query: z.string().max(QUERY_MAX).optional(),
-  page: z.number().int().min(0).max(10_000).optional(),
-});
-export type KnowledgeConceptsArgs = z.infer<typeof knowledgeConceptsArgsSchema>;
-
 export const knowledgeConceptRowSchema = z.object({
   id: z.string(),
   title: z.string(),
@@ -181,18 +167,6 @@ export const knowledgeConceptsSchema = z.discriminatedUnion("state", [
   unavailableSchema,
 ]);
 export type KnowledgeConcepts = z.infer<typeof knowledgeConceptsSchema>;
-
-/** Which findings the list shows: all, those whose sources changed, or those with differing evidence. */
-export const knowledgeFindingFilterSchema = z.enum(["all", "recheck", "differing"]);
-export type KnowledgeFindingFilter = z.infer<typeof knowledgeFindingFilterSchema>;
-
-export const knowledgeFindingsArgsSchema = z.strictObject({
-  scope: scopeSchema,
-  query: z.string().max(QUERY_MAX).optional(),
-  filter: knowledgeFindingFilterSchema.optional(),
-  page: z.number().int().min(0).max(10_000).optional(),
-});
-export type KnowledgeFindingsArgs = z.infer<typeof knowledgeFindingsArgsSchema>;
 
 export const knowledgeRelationshipSchema = z.object({
   from: knowledgeNamedSchema,
@@ -232,7 +206,7 @@ export type KnowledgeFindings = z.infer<typeof knowledgeFindingsSchema>;
 
 /**
  * Where the captain's own words for one revision of a direction were heard
- * (docs/knowledge.md, "Heard from the captain"): this turn's words to the
+ * (docs/knowledge.md, "Where a direction was heard"): this turn's words to the
  * first mate, their reply or click on a card, a line they typed in a task's
  * Crewmate tab, their standing reply on a task, or their own change in the
  * window. A revision without one was saved on the first mate's judgment, or
@@ -265,6 +239,35 @@ export function servedUntil(until: KnowledgeDirectionUntil | undefined): { until
   return until ? { until: `${until.key} is done` } : {};
 }
 
+/**
+ * The person's own click on a direction's exact words and reach, for one
+ * revision: on a card that showed them, or their own change in the window
+ * (docs/knowledge.md, "Confirmed by a click").
+ */
+export const knowledgeDirectionConfirmedSchema = z.object({
+  from: z.enum(["card", "window"]),
+  card: z.string().optional(),
+  title: z.string().optional(),
+  at: z.number(),
+});
+export type KnowledgeDirectionConfirmed = z.infer<typeof knowledgeDirectionConfirmedSchema>;
+
+/** What a direction waits on the person's click for, on the app's own card. */
+export const knowledgeDirectionWaitingSchema = z.object({
+  /** `confirm` asks a yes to the current words; the others change a confirmed direction. */
+  kind: z.enum(["confirm", "change", "retire", "resume"]),
+  /** The words, reach and end a `change` would save. */
+  text: z.string().optional(),
+  scope: scopeSchema.optional(),
+  scopeName: z.string().optional(),
+  until: knowledgeDirectionUntilSchema.optional(),
+  reason: z.string(),
+  /** The card that asks. */
+  card: z.string(),
+  at: z.number(),
+});
+export type KnowledgeDirectionWaiting = z.infer<typeof knowledgeDirectionWaitingSchema>;
+
 /** Directions are instructions or advice, never ordinary findings or permissions. */
 export const knowledgeDirectionRowSchema = z.object({
   id: z.string(),
@@ -280,11 +283,31 @@ export const knowledgeDirectionRowSchema = z.object({
   heard: knowledgeDirectionHeardSchema.optional(),
   /** The task whose finish retires the direction; absent when nothing but a change retires it. */
   until: knowledgeDirectionUntilSchema.optional(),
+  /** The person's click on the current revision; absent while they gave none. */
+  confirmed: knowledgeDirectionConfirmedSchema.optional(),
+  /** When the first mate paused the confirmed revision; only the person's click resumes it. */
+  paused: z.number().optional(),
+  /** The change, or first yes, the app's card asks the person for. */
+  waiting: knowledgeDirectionWaitingSchema.optional(),
 });
 export type KnowledgeDirectionRow = z.infer<typeof knowledgeDirectionRowSchema>;
 
-export const knowledgeDirectionsArgsSchema = knowledgeConceptsArgsSchema;
-export type KnowledgeDirectionsArgs = z.infer<typeof knowledgeDirectionsArgsSchema>;
+/**
+ * Whether a direction is the person's yes: every reader that lets a
+ * direction approve, start, merge or pass anything asks this and nothing
+ * else. Where its words were heard (`heard`) never makes it one.
+ */
+export function standsAsYes(
+  row: Pick<KnowledgeDirectionRow, "origin" | "confirmed" | "paused"> & { retired?: boolean },
+): boolean {
+  return (
+    row.origin === "captain-turn" &&
+    row.confirmed !== undefined &&
+    row.paused === undefined &&
+    row.retired !== true
+  );
+}
+
 export const knowledgeDirectionsSchema = z.discriminatedUnion("state", [
   z.object({
     state: z.literal("ready"),
@@ -297,11 +320,6 @@ export const knowledgeDirectionsSchema = z.discriminatedUnion("state", [
 ]);
 export type KnowledgeDirections = z.infer<typeof knowledgeDirectionsSchema>;
 
-export const knowledgeDirectionArgsSchema = z.strictObject({
-  id: z.string().min(1).max(64),
-  page: z.number().int().min(0).max(10_000).optional(),
-});
-export type KnowledgeDirectionArgs = z.infer<typeof knowledgeDirectionArgsSchema>;
 export const knowledgeDirectionSchema = knowledgeDirectionRowSchema.extend({
   retired: z.boolean(),
   createdAt: z.number(),
@@ -316,6 +334,9 @@ export const knowledgeDirectionSchema = knowledgeDirectionRowSchema.extend({
       at: z.number(),
       heard: knowledgeDirectionHeardSchema.optional(),
       until: knowledgeDirectionUntilSchema.optional(),
+      confirmed: knowledgeDirectionConfirmedSchema.optional(),
+      /** The words this revision replaced; absent when it kept them. */
+      was: z.string().optional(),
     }),
   ),
   page: z.number().int().nonnegative(),
@@ -350,6 +371,7 @@ const directionChangeUntilSchema = z
   .strictObject({ task: z.string().trim().min(1).max(64), key: z.string().min(1).optional() })
   .nullable()
   .optional();
+const directionChangePauseSchema = z.literal(true).optional();
 export const knowledgeDirectionChangeSchema = z.discriminatedUnion("op", [
   z.strictObject({
     op: z.literal("add"),
@@ -376,6 +398,8 @@ export const knowledgeDirectionChangeSchema = z.discriminatedUnion("op", [
     expectedRevision: directionChangeRevisionSchema,
     reason: directionChangeReasonSchema,
     heard: knowledgeDirectionHeardSchema.optional(),
+    /** Ends a confirmed direction's yes at once, while the change waits for the person's click. */
+    pause: directionChangePauseSchema,
   }),
   z.strictObject({
     op: z.literal("retire"),
@@ -383,23 +407,65 @@ export const knowledgeDirectionChangeSchema = z.discriminatedUnion("op", [
     expectedRevision: directionChangeRevisionSchema,
     reason: directionChangeReasonSchema,
     heard: knowledgeDirectionHeardSchema.optional(),
+    pause: directionChangePauseSchema,
+  }),
+  /** Ends a confirmed direction's yes at once; what it forbids or asks still holds. */
+  z.strictObject({
+    op: z.literal("pause"),
+    id: directionChangeIdSchema,
+    expectedRevision: directionChangeRevisionSchema,
+    reason: directionChangeReasonSchema,
+    heard: knowledgeDirectionHeardSchema.optional(),
+  }),
+  /** Gives a paused direction its yes back, on the person's click alone. */
+  z.strictObject({
+    op: z.literal("resume"),
+    id: directionChangeIdSchema,
+    expectedRevision: directionChangeRevisionSchema,
+    reason: directionChangeReasonSchema,
+    heard: knowledgeDirectionHeardSchema.optional(),
+  }),
+  /**
+   * The person's press on the app's card that showed these revisions: each
+   * becomes their yes as it stands, with no new revision.
+   */
+  z.strictObject({
+    op: z.literal("confirm"),
+    directions: z
+      .array(z.strictObject({ id: directionChangeIdSchema, revision: z.number().int().positive() }))
+      .min(1)
+      .max(200),
   }),
 ]);
 export type KnowledgeDirectionChange = z.infer<typeof knowledgeDirectionChangeSchema>;
 export const knowledgeDirectionChangedSchema = z.object({
-  op: z.enum(["add", "revise", "retire"]),
+  op: z.enum(["add", "revise", "retire", "pause", "resume", "confirm"]),
+  /** The direction as it stands now: unchanged while a change waits for the person's click. */
   direction: knowledgeDirectionRowSchema,
-  /** Whether the direction's previous revision was heard from the captain; absent on add. */
+  /**
+   * Whether the direction's previous revision was heard from the captain; absent on add. Nothing
+   * reads it since `was`; it stays because taking a published field away is a new major version.
+   */
   wasHeard: z.boolean().optional(),
+  /** The direction before a change that was saved; absent on add. */
+  was: z
+    .object({
+      text: z.string(),
+      scope: scopeSchema,
+      scopeName: z.string(),
+      until: knowledgeDirectionUntilSchema.optional(),
+      confirmed: z.boolean(),
+      paused: z.boolean(),
+    })
+    .optional(),
+  /** Nothing was saved: the change waits on the app's card for the person's click. */
+  waits: z.boolean().optional(),
+  /** Nothing was saved: the direction already reads this way. */
+  unchanged: z.boolean().optional(),
+  /** Every direction a `confirm` made the person's yes, the first one included. */
+  confirmed: z.array(knowledgeDirectionRowSchema).optional(),
 });
 export type KnowledgeDirectionChanged = z.infer<typeof knowledgeDirectionChangedSchema>;
-
-export const knowledgeEntryArgsSchema = z.strictObject({
-  id: entryIdSchema,
-  /** An earlier revision to read instead of the current one. */
-  revision: z.number().int().positive().optional(),
-});
-export type KnowledgeEntryArgs = z.infer<typeof knowledgeEntryArgsSchema>;
 
 export const knowledgeOriginSchema = z.discriminatedUnion("kind", [
   z.object({
@@ -577,21 +643,6 @@ export const KNOWLEDGE_STANDING_WORDS: Record<KnowledgeStanding, string> = {
   retired: "Retired",
 };
 
-/**
- * An entry's id as text writes it (docs/knowledge.md, "References in an
- * answer"): `c-` or `f-` and six lowercase letters or digits, a word of its
- * own - `xf-abc123` and `f-abc1234` name nothing. Shape is only a candidate:
- * a card body links an id only once the window has read an entry with
- * exactly that id.
- */
-export const KNOWLEDGE_ID_IN_TEXT = "(?<![A-Za-z0-9_-])[cf]-[a-z0-9]{6}(?![A-Za-z0-9_-])";
-
-/** One id alone, as a bridge message carries it. */
-export const KNOWLEDGE_ID_EXACT = /^[cf]-[a-z0-9]{6}$/;
-
-/** The ids one body may link; past this, later ids stay text. */
-export const KNOWLEDGE_REFS_MAX = 32;
-
 export function knowledgeIdsIn(text: string): string[] {
   const ids: string[] = [];
   for (const match of text.matchAll(new RegExp(KNOWLEDGE_ID_IN_TEXT, "g"))) {
@@ -601,11 +652,6 @@ export function knowledgeIdsIn(text: string): string[] {
   }
   return ids;
 }
-
-export const knowledgeRefsArgsSchema = z.strictObject({
-  ids: z.array(entryIdSchema).min(1).max(KNOWLEDGE_REFS_MAX),
-});
-export type KnowledgeRefsArgs = z.infer<typeof knowledgeRefsArgsSchema>;
 
 /** An entry a card body names, as its reference shows it: what it is and where it stands now. */
 export const knowledgeRefSchema = z.object({
@@ -621,22 +667,42 @@ export const knowledgeRefSchema = z.object({
 });
 export type KnowledgeRef = z.infer<typeof knowledgeRefSchema>;
 
+/** A standing direction a card body names, as its summary shows it. */
+export const knowledgeDirectionRefSchema = z.object({
+  /** What the body wrote, and the revision its host line read. */
+  asked: knowledgeDirectionAskSchema,
+  /** The direction's whole id, without its `d:`. */
+  id: z.string(),
+  scope: scopeSchema,
+  scopeName: z.string(),
+  authority: z.enum(["instruction", "advice"]),
+  /** The revision `text` is from: the asked one while the history holds it, else the current one. */
+  revision: z.number().int().positive(),
+  text: z.string(),
+  /** Whether the direction got new words, or a new scope, after `revision`. */
+  revised: z.boolean(),
+  retired: z.boolean(),
+});
+export type KnowledgeDirectionRef = z.infer<typeof knowledgeDirectionRefSchema>;
+
 /**
  * `knowledge.refs`: the entries among `ids` that a collection the window
  * reads holds, in the order asked; an id no such collection holds is left
  * out, exactly as one that does not exist.
  */
 export const knowledgeRefsSchema = z.discriminatedUnion("state", [
-  z.object({ state: z.literal("ready"), refs: z.array(knowledgeRefSchema) }),
+  z.object({
+    state: z.literal("ready"),
+    refs: z.array(knowledgeRefSchema),
+    /** The asked directions the reader may see, in the order asked; absent when none was asked. */
+    directions: z.array(knowledgeDirectionRefSchema).optional(),
+  }),
   unavailableSchema,
 ]);
 export type KnowledgeRefs = z.infer<typeof knowledgeRefsSchema>;
 
 /** The most declared uses a task record lists; `total` counts them all. */
 export const KNOWLEDGE_TASK_USES = 20;
-
-export const knowledgeUsesArgsSchema = z.strictObject({ task: z.string().min(1).max(64) });
-export type KnowledgeUsesArgs = z.infer<typeof knowledgeUsesArgsSchema>;
 
 /**
  * One entry a task's work declared it relied on: the revision it used, as

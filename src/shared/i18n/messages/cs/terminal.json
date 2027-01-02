@@ -7,6 +7,7 @@
   "terminalStepFolderMissing": "Tato složka tu není, takže se nic nespustilo.",
   "terminalStepFolderVersion": "Tato složka je na jiné verzi, takže se nic nespustilo. Je na verzi:",
   "terminalStepFrom": "Z vašeho kroku: {title}",
+  "terminalStepLate": "Toto okno se otevřelo příliš pozdě, takže se nic nespustilo. Znovu ho otevřete volbou „Spustit v Terminálu“ na kartě kroku. Toto okno zavřete stisknutím klávesy Return.",
   "terminalStepNotRun": "Před klávesou Return bylo napsáno něco jiného, takže se nic nespustilo.",
   "terminalStepPress": "Stisknutím klávesy Return ho spustíte, zavřením tohoto okna ho zrušíte.",
   "terminalStepVersion": "Na verzi {version}, bez necommitnutých změn."

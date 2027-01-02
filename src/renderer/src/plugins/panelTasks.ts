@@ -1,6 +1,6 @@
-import { dropTaskReviewSchema, taskLifecycleOpSchema } from "@shared/cards";
 import * as m from "@shared/i18n/messages.generated";
 import type { PanelMoveResult, PanelTasks } from "@shared/personal/contracts";
+import { dropTaskReviewSchema, taskLifecycleOpSchema } from "@shared/taskLifecycleOps";
 import { z } from "zod";
 
 /**
@@ -43,7 +43,7 @@ export type TaskPinner = (
   from: { panel: string } | undefined,
 ) => Promise<PanelMoveResult>;
 
-const pinForReal: TaskPinner = (taskId, pinned, from) =>
+export const pinForReal: TaskPinner = (taskId, pinned, from) =>
   window.infinitary.task.pin(taskId, pinned, from);
 
 const runSchema = z.strictObject({
@@ -60,7 +60,7 @@ export type TaskRunner = (
   from: { panel: string } | undefined,
 ) => Promise<PanelMoveResult>;
 
-const runForReal: TaskRunner = (taskId, op, review, from) =>
+export const runForReal: TaskRunner = (taskId, op, review, from) =>
   window.infinitary.task.run(taskId, op, review, from);
 
 /**

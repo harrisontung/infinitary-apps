@@ -2,6 +2,7 @@ import * as m from "@shared/i18n/messages.generated";
 import { type RefObject, useLayoutEffect } from "react";
 import { useShellStore } from "../app/store";
 import { changesOff, changesOffWords, isView } from "../devices/viewWords";
+import { showBars } from "./reading";
 
 /** The most of the screen's height the message box grows to while a long message is typed. */
 export const PHONE_PROMPT_SHARE = 0.3;
@@ -19,7 +20,13 @@ export function usePhoneFoot(
     const foot = ref.current;
     if (!phone || !foot) return;
     const root = document.documentElement;
-    const publish = () => root.style.setProperty("--phone-foot", `${foot.offsetHeight + lane}px`);
+    const publish = () => {
+      const height = `${foot.offsetHeight + lane}px`;
+      if (root.style.getPropertyValue("--phone-foot") === height) return;
+      root.style.setProperty("--phone-foot", height);
+      // A notice under the box, or more of the box, is there to be seen.
+      showBars();
+    };
     publish();
     const observer = new ResizeObserver(publish);
     observer.observe(foot);

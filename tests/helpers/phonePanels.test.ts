@@ -1,10 +1,10 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { BatchTurns } from "@core/batches/turns";
-import { type Core, startCore } from "@core/index";
+import type { Core } from "@core/index";
 import type { BatchControl } from "@shared/batches";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import { fakeHost } from "./bootedCore";
+import { fakeHost, startCore } from "./bootedCore";
 import { PHONE_BATCHED_REPO, phonePanelControls } from "./phonePanels";
 import { scratchDir } from "./scratchDirs";
 

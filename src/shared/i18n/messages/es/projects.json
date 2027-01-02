@@ -1,12 +1,30 @@
 {
   "projectsAddressDiffers": "La app encontró en la carpeta de este proyecto una dirección distinta de la que guardó.",
   "projectsAddressKept": "Hasta que apliques el cambio, el proyecto conserva su dirección guardada.",
+  "projectsAddressKeyCopies": "Antes de la versión {version}, Infinitary guardaba una dirección así con su clave, y tus modelos podían leerla. Infinitary ya no guarda la clave, pero pueden quedar copias antiguas en conversaciones anteriores y copias de seguridad.",
+  "projectsAddressKeyFolder": "Git inicia sesión en la carpeta con la misma clave, así que actualiza también la dirección allí.",
+  "projectsAddressKeyFolderMany": "Si una carpeta aún contiene su clave, Git inicia sesión con ella, así que actualiza también la dirección allí.",
+  "projectsAddressKeyInFolder": "La dirección en tu carpeta de {project} contiene una contraseña o un token de acceso.",
+  "projectsAddressKeyMany": "Las direcciones de estos proyectos contenían una contraseña o un token de acceso.",
+  "projectsAddressKeyReplace": "Reemplaza la clave en {place} y esas copias serán inofensivas.",
+  "projectsAddressKeyReplaceEach": "Reemplaza cada clave en el sitio donde está alojado su proyecto y esas copias serán inofensivas.",
+  "projectsAddressKeyTitle": "Reemplaza la clave en la dirección de {project}",
+  "projectsAddressKeyTitleMany": {
+    "plural": "count",
+    "one": "Reemplaza la clave en la dirección de {count} proyecto",
+    "many": "Reemplaza las claves en las direcciones de {count} proyectos",
+    "other": "Reemplaza las claves en las direcciones de {count} proyectos"
+  },
+  "projectsAddressKeyWasSaved": "La dirección guardada de {project} contenía una contraseña o un token de acceso.",
   "projectsContributionBuildLocally": {
     "plural": "count",
     "one": "{count} tarea de {project} ahora se hace en local, sin solicitud de incorporación de cambios.",
     "many": "{count} tareas de {project} ahora se hacen en local, sin solicitud de incorporación de cambios.",
     "other": "{count} tareas de {project} ahora se hacen en local, sin solicitud de incorporación de cambios."
   },
+  "projectsEmptyHostAway": "Este proyecto sigue vacío en esta computadora y no se pudo obtener de donde está alojado, así que todavía no hay desde dónde empezar. Inténtalo de nuevo cuando ese lugar responda: {detail}",
+  "projectsFirstCommitNotSigned": "Se añadió {name}, pero tu git firma las confirmaciones y no pudo firmar la primera confirmación del proyecto, así que la app la escribió sin firmar con el nombre Infinitary. Desbloquea o corrige tu clave de firma antes de la próxima confirmación.",
+  "projectsFirstCommitSigningUnanswered": "Se añadió {name}, pero tu git firma las confirmaciones y tu programa de firma no respondió en {seconds} segundos, así que la app escribió la primera confirmación del proyecto sin firmar con el nombre Infinitary. Desbloquéalo antes de la próxima confirmación.",
   "projectsFolderCopyStranded": "La copia de trabajo en {copy} pertenece a una carpeta de proyecto que ya no está en {folder}, así que se dejó como está. Si la carpeta se movió, escribe su nueva ubicación en Configuración → Proyectos.",
   "projectsFolderFollowed": {
     "plural": "count",
@@ -21,6 +39,7 @@
   "projectsFolderNotBundled": "No se pudo empaquetar {path}: {reason}.",
   "projectsForgeAccountUpdate": "{name} debe actualizarse antes de poder trabajar en un proyecto que usa una de varias cuentas en el sitio que aloja su código.",
   "projectsHost": "el sitio que aloja el proyecto",
+  "projectsLeftCopyStays": "La copia de trabajo que esta tarea dejó en {copy} pertenece a otro repositorio y no se pudo guardar y quitar antes, así que la tarea no empezó: {error}",
   "projectsMoveAfterNew": "Un proyecto propio ({key})",
   "projectsMoveAfterRevive": "De nuevo su propio proyecto ({key})",
   "projectsMoveApply": "Aplicar traslado",
@@ -138,7 +157,7 @@
   "projectsSetupWorkLead": "«Empezar» añade {name} a tus proyectos y un tripulante comienza el trabajo. Nada cambia hasta que hagas clic en «Empezar».",
   "projectsSetupWorkLeadInto": "«Empezar» añade el repositorio {name} a {project} (clave {key}) y un tripulante comienza el trabajo. Nada cambia hasta que hagas clic en «Empezar».",
   "projectsSetupWorkStart": "Empezar",
-  "projectsSetupWorkSuggested": "Ajustes sugeridos · {delivery} · {autonomy} · {care}",
+  "projectsSetupWorkSuggested": "Ajustes sugeridos\u2003{delivery}\u2003{autonomy}\u2003{care}",
   "projectsSetupWorkTitleClone": "¿{work} en un clon de {name}?",
   "projectsSetupWorkTitleFolder": "¿{work} en {name}?",
   "projectsSetupWorkTitleNew": "¿{work} en un proyecto nuevo?",

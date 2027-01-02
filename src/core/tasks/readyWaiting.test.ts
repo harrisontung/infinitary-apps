@@ -1,14 +1,10 @@
-import { type Card, isReadyDecision } from "@shared/cards";
+import { applyTaskBoardDelta } from "@shared/boardDelta";
+import { isReadyDecision } from "@shared/cardStanding";
+import type { Card } from "@shared/cards";
 import type { FmEvent } from "@shared/events";
 import { nowGroupOf, nowGroupsOf, taskStatusWord } from "@shared/nowPanel";
-import { recordBarOf } from "@shared/recordBar";
-import {
-  applyTaskBoardDelta,
-  type ProjectView,
-  type TaskBoard,
-  type TaskBoardDelta,
-  type TaskDetail,
-} from "@shared/tasks";
+import { recordBarOf } from "@shared/recordBarRule";
+import type { ProjectView, TaskBoard, TaskBoardDelta, TaskDetail } from "@shared/tasks";
 import { presentBoard, presentProjects, presentTask } from "@shared/taskWaiting";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { freshDatabase as openInMemoryDatabase } from "../../../tests/helpers/database";
@@ -203,7 +199,7 @@ describe("ready decisions and saved answers are the waiting facts", () => {
   afterEach(() => vi.useRealTimers());
 
   // INF-2794: putting the answer aside keeps it open; only its Done ends it.
-  it("INF-1879: a saved answer stays in waiting rows and project counts after it is put aside and restart", async () => {
+  it("INF-1879: a saved answer stays in waiting rows and project counts after it is put aside and restart, until its crewmate withdraws it", async () => {
     const h = setup();
     try {
       h.tasks.create({
@@ -249,6 +245,15 @@ describe("ready decisions and saved answers are the waiting facts", () => {
       expect(h.boards.at(-1)?.projects[0]?.counts.waitingOnYou).toBe(1);
       expect(h.details.at(-1)?.answerNoteId).toBe(id);
       expect(h.cards.snapshot().map((card) => [card.id, card.minimized])).toEqual([[id, true]]);
+      // Its crewmate takes the answer back: nothing is left to read or mark Done.
+      h.cards.close(id, { kind: "crewmate", taskId: "answer" }, "Another task has the answer.");
+      await h.flush();
+      const after = h.protocol.detail("answer");
+      expect(after.answerNoteId).toBeUndefined();
+      expect(nowGroupOf(after)).not.toBe("waiting");
+      expect(taskStatusWord(after)).not.toBe("Waiting on you");
+      expect(recordBarOf(after)?.next).not.toBe("answer-done");
+      expect(h.boards.at(-1)?.projects[0]?.counts.waitingOnYou).toBe(0);
     } finally {
       h.dispose();
     }

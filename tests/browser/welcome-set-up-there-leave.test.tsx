@@ -1,12 +1,12 @@
 import type { HomeAtAnswer } from "@shared/homeAt";
 import * as m from "@shared/i18n/messages.generated";
-import type { JoinAtAnswer } from "@shared/joinByAddress";
 import { NEARBY_OFF } from "@shared/nearbyMacs";
 import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 import { fakeBridge } from "./bridge";
 import { button, gone, shown, unansweredOf } from "./devicesTab";
 import { freshHome } from "./freshHome";
+import { setUpRunStandIn } from "./setUpRunStandIn";
 import { openSize, openWindow } from "./window";
 
 /**
@@ -36,9 +36,8 @@ test("leaving or cancelling the setup stops it there, and a stop after a change 
     "wait",
     { ...STARTED, private: false },
   ];
-  const bridge = fakeBridge({
-    ...freshHome(),
-    "inf:devices:home-at": () => {
+  const setUp = setUpRunStandIn({
+    homeAt: () => {
       const next = answers.shift();
       if (next === undefined) throw new Error("No answer left");
       if (next !== "wait") return Promise.resolve(next);
@@ -46,15 +45,15 @@ test("leaving or cancelling the setup stops it there, and a stop after a change 
         pending.push(resolve);
       });
     },
-    "inf:devices:home-at-cancel": { ok: true },
-    "inf:devices:join-at": (): JoinAtAnswer => ({
-      asks: "join",
-      runsWork: false,
-      alsoPrivate: false,
-    }),
-    "inf:devices:join-held": { ok: false, refused: "unreachable" },
+    ask: async () => ({ asks: "join", runsWork: false, alsoPrivate: false }),
+    join: async () => ({ ok: false, refused: "unreachable" }),
+  });
+  const bridge = fakeBridge({
+    ...freshHome(),
+    ...setUp.answers,
     "inf:devices:nearby": NEARBY_OFF,
   });
+  setUp.drawsIn(bridge);
   await openSize();
   await openWindow(bridge);
 
@@ -64,7 +63,7 @@ test("leaving or cancelling the setup stops it there, and a stop after a change 
   await shown("[data-home-steps]");
   await userEvent.click(await shown('[data-gate-back="another"]'));
   await gone("[data-home-at]");
-  await expect.poll(() => bridge.requests("inf:devices:home-at-cancel")).toEqual([["sam@studio"]]);
+  await expect.poll(() => setUp.asked.cancelled).toEqual(["sam@studio"]);
   pending.shift()?.({ refused: "cancelled", step: "key" });
 
   // Section: a stop after the Ubuntu package went in has no footer saying nothing changed.
@@ -83,12 +82,10 @@ test("leaving or cancelling the setup stops it there, and a stop after a change 
   pending.shift()?.(STARTED);
   const kept = await shown('[data-home-steps="connect"] [data-home-stopped]');
   expect(kept.textContent).toContain(m.devicesHomeKeepsRunning({ computer: "studio" }));
-  expect(bridge.requests("inf:devices:join-at")).toEqual([]);
+  expect(setUp.asked.joinAt).toEqual([]);
   // Ask again still connects to it.
   await userEvent.click(button(kept, m.devicesHomeAskAgain()));
-  await expect
-    .poll(() => bridge.requests("inf:devices:join-at").map(([at]) => at))
-    .toEqual(["sam@studio"]);
+  await expect.poll(() => setUp.asked.joinAt).toEqual(["sam@studio"]);
   await shown('[data-home-steps="connect"] [data-home-stopped]');
 
   // Section: with no private address it still tries to join, and Ask again tries again.
@@ -98,8 +95,8 @@ test("leaving or cancelling the setup stops it there, and a stop after a change 
   await expect
     .poll(() => noPrivate.textContent)
     .toContain(m.devicesHomeNoPrivate({ computer: "studio" }));
-  expect(bridge.requests("inf:devices:join-at")).toHaveLength(2);
+  expect(setUp.asked.joinAt).toHaveLength(2);
   await userEvent.click(button(noPrivate, m.devicesHomeAskAgain()));
-  await expect.poll(() => bridge.requests("inf:devices:join-at")).toHaveLength(3);
+  await expect.poll(() => setUp.asked.joinAt).toHaveLength(3);
   expect(unansweredOf(bridge)).toEqual([]);
 });

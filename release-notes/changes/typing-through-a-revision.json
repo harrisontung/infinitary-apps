@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "typing-through-a-revision",
+      "kind": "fix",
+      "area": "cards",
+      "title": "Keep typing while a card is revised on your phone",
+      "body": "When a card is revised while you type on it, the keyboard stays up and every letter lands. The card says updated and shows its new version once you stop typing. A choice you press before then is not sent, so you never answer a question that changed before you saw it.",
+      "noPicture": "What changed is that typing goes on; the one new thing on screen is the word updated in the bar of the card for as long as you type.",
+      "noDocsSite": "No docs site page says what happens when a card is revised while you type on a phone, and what the pages say about revised cards still holds.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

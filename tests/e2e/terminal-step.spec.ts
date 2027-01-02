@@ -1,20 +1,25 @@
-import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { expect, test } from "@playwright/test";
+import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { userInfo } from "node:os";
+import { dirname, join } from "node:path";
+import { expect, type Page, test } from "@playwright/test";
+import { CARD_OVERLAY_ATTRIBUTE } from "@shared/cardOverlay";
+import * as m from "@shared/i18n/messages.generated";
+import { CONTRACT_CHANGES } from "../../src/core/connection/contractChanges";
 import { shellWord } from "../../src/core/devices/joinCommand";
-import { openDatabase } from "../../src/core/storage/db";
-import { seedTask } from "../../src/core/tasks/seedTask";
-import { TaskService } from "../../src/core/tasks/taskService";
-import type { RequiredAction } from "../../src/shared/requiredActions";
+import { joinHome } from "../../src/core/helper/join";
+import { hostEnv } from "../../src/core/hostEnv";
+import { connectClient } from "../helpers/connectionClient";
 import { scratchDir } from "../helpers/scratchDirs";
 import { startSshServer } from "../helpers/sshServer";
 import { cardBody } from "./frames";
+import { FIRST_CONTACT_TIMEOUT_MS } from "./helperContact";
+import { startHelper } from "./helperRun";
 import { launchApp } from "./launch";
-import { resizeWindow } from "./layout";
 import { readInMain } from "./mainProcess";
-import { expandDock, nowRow, openGroup, pressRow } from "./rails";
 import { joinByLink } from "./replacedPage";
-import { shownCard } from "./stack";
+import { showCard, shownCard, shownEntry } from "./stack";
+import { openStep, seed, showStep, stepCard, TITLE, thread } from "./terminalStepCard";
 import { pressKey, untilFocused } from "./windowKeys";
 
 /**
@@ -24,12 +29,11 @@ import { pressKey, untilFocused } from "./windowKeys";
  * the system's opener - here a stand-in that plays the person's terminal,
  * running the shipped wrapper under /bin/sh and pressing Return - and how it
  * ended comes back to the step's thread. Exit 0 completes the step; exit 3
- * offers it again. A window in front of none of its computers gets no button,
+ * offers it again, and its card says how that run went. A step that goes on
+ * after its command asks for the rest once it exited 0. A window in front of none of its computers gets no button,
  * and the card names where to press it. Every window offers I ran it myself,
  * which finishes the step on the captain's word (INF-14990).
  */
-
-const TITLE = "Rebuild this Mac's system";
 
 function standInOpener(root: string): string {
   const program = join(root, "open-terminal");
@@ -43,75 +47,43 @@ function standInOpener(root: string): string {
   return program;
 }
 
-function seed(userDataDir: string, command: string, on: string[]): { key: string; id: string } {
-  const db = openDatabase(userDataDir);
-  try {
-    const tasks = new TaskService({ db, strict: true });
-    const source = seedTask(tasks, {
-      id: "nix-source",
-      title: "Add a flake input",
-      status: "completed",
-    });
-    const action: RequiredAction = {
-      id: "rebuild",
-      target: "this Mac",
-      title: TITLE,
-      consequence: "Until then this Mac keeps its old system.",
-      whyOnlyYou: "It needs your administrator password",
-      instructions: ["Read the command in your terminal, then press Return."],
-      criterion: "darwin-rebuild exits with status 0.",
-      prerequisites: [],
-      completion: { kind: "terminal" },
-      terminal: { command, on },
-    };
-    tasks.delivery.declareRequiredActions(
-      source.id,
-      { cardId: "card-nix-1", offerId: "offer-1", actions: [action] },
-      true,
-    );
-    const row = tasks.listOpen().find((record) => record.delivery?.captainAction);
-    if (!row) throw new Error("The step filed no row");
-    tasks.delivery.presentCaptainAction(row.id);
-    tasks.delivery.deferCaptainAction(row.id);
-    return { key: row.key, id: row.id };
-  } finally {
-    db.close();
-  }
-}
-
-async function showStep(
-  launched: Awaited<ReturnType<typeof launchApp>>,
-  row: ReturnType<typeof seed>,
+async function open(
+  command: string,
+  on: string[],
+  { byHand, opener }: { byHand?: string; opener?: string } = {},
 ) {
-  const { app, page } = launched;
-  await resizeWindow(app, page, { width: 1280, height: 900 });
-  await expandDock(page, "now");
-  await openGroup(page, "waiting");
-  await expect(nowRow(page, row.key)).toBeVisible();
-  await pressRow(page, row.key);
-  const card = shownCard(page, TITLE);
-  await expect(card).toBeVisible();
-  return { launched, page, card, row };
-}
-
-async function open(command: string, on: string[]) {
   const userDataDir = scratchDir("infinitary-terminal-step-");
-  const row = seed(userDataDir, command, on);
-  const launched = await launchApp({
-    userDataDir,
-    env: { INFINITARY_TERMINAL_OPENER: standInOpener(scratchDir("infinitary-terminal-opener-")) },
-  });
-  return showStep(launched, row);
+  const row = seed(userDataDir, command, on, undefined, byHand);
+  const env = {
+    INFINITARY_TERMINAL_OPENER: opener ?? standInOpener(scratchDir("infinitary-terminal-opener-")),
+  };
+  const launched = await launchApp({ userDataDir, env });
+  const again = () => launchApp({ userDataDir, env });
+  return { ...(await showStep(launched, row)), again };
 }
 
-/** The step's own card, which the host draws for the task the step filed. */
-const stepCard = (taskId: string) => `card-fm-required-action-${taskId}`;
+/** Removes the private folder a run that was given up leaves for a late window, by the script's recorded path. */
+function removeFolder(given: string): void {
+  if (existsSync(given)) rmSync(dirname(readFileSync(given, "utf8")), { recursive: true });
+}
 
-const thread = (page: import("@playwright/test").Page, taskId: string) =>
-  page.evaluate(
-    async (id) => (await window.infinitary.cards.thread(id)).messages.map((line) => line.text),
-    stepCard(taskId),
-  );
+/** The step's own words for finishing it by hand. */
+const BY_HAND = "I turned it on";
+/** What the card says up to the computer's name. */
+const upToName = (words: (named: { computer: string; when: string }) => string) =>
+  words({ computer: "\n", when: "" }).split("\n")[0] ?? "";
+const ranInTerminal = upToName(m.cardRequiredActionLastTerminal);
+const noneOpened = upToName(m.cardRequiredActionTerminalNoTerminal);
+
+/** The step's open card as this window reads it: each button, and the one that leads. */
+const buttons = (page: Page, taskId: string) =>
+  page.evaluate(async (id) => {
+    const actions = (await window.infinitary.cards.list()).find((card) => card.id === id)?.actions;
+    return {
+      labels: actions?.map((action) => action.label),
+      lead: actions?.find((action) => action.default)?.label,
+    };
+  }, stepCard(taskId));
 
 test("Run in Terminal runs the step's command after Return and completes it on exit 0", async () => {
   const { launched, page, card, row } = await open("printf 'switched\\n'", ["this-mac"]);
@@ -156,17 +128,22 @@ test("Run in Terminal runs the step's command after Return and completes it on e
   }
 });
 
-test("a step whose command exits 3 comes back with its output", async () => {
-  const { launched, page, card, row } = await open("printf 'error: no flake\\n'; exit 3", [
-    "this-mac",
-  ]);
+test("a step whose command exits 3 comes back with its output, still on its card after a restart", async () => {
+  test.setTimeout(120_000);
+  const opened = await open(
+    `i=0; while [ $i -lt 30 ]; do i=$((i+1)); echo "line $i"; done; echo 'error: no flake'; exit 3`,
+    ["this-mac"],
+  );
+  const { page, card, row } = opened;
+  let { launched } = opened;
   try {
+    expect((await buttons(page, row.id)).lead).toBe("Run here");
     await card.getByRole("button", { name: /^Run in Terminal/ }).click();
     await expect
       .poll(() => thread(page, row.id))
       .toEqual(
         expect.arrayContaining([
-          expect.stringMatching(/exited with status 3\.\n\nerror: no flake$/),
+          expect.stringMatching(/exited with status 3\.\n\n(line \d+\n){30}error: no flake$/),
         ]),
       );
     // Offered again: the step's open card carries Run in Terminal once more.
@@ -179,8 +156,213 @@ test("a step whose command exits 3 comes back with its output", async () => {
       .toContain("run-in-terminal");
     const board = await page.evaluate(() => window.infinitary.tasks.board());
     expect(board.tasks.find((task) => task.key === row.key)?.status).toBe("open");
+    const said = async (at: Page) => {
+      const last = cardBody(at, TITLE).locator("[data-inf-last-run]");
+      await expect(last).toContainText(m.cardRequiredActionLastExit({ exit: "3" }));
+      await expect(last).toContainText(ranInTerminal);
+      const lines = Array.from({ length: 19 }, (_, index) => `line ${index + 12}`);
+      await expect(last.locator("pre")).toHaveText([...lines, "error: no flake"].join("\n"));
+      await expect(last.getByRole("button", { name: "Copy" })).toBeVisible();
+    };
+    await said(page);
+    await launched.close();
+    launched = await opened.again();
+    await showCard(launched.page, TITLE);
+    await said(launched.page);
   } finally {
     await launched.close();
+  }
+});
+
+// docs/required-actions.md, "The last run": the run comes first, then the step's own words.
+test("a step that goes on after its command asks for the rest once it exited 0", async () => {
+  const done = join(scratchDir("infinitary-terminal-step-"), "once");
+  const { launched, page, card, row } = await open(
+    `[ -f '${done}' ] && echo switched && exit 0; : > '${done}'; exit 3`,
+    ["this-mac"],
+    { byHand: BY_HAND },
+  );
+  // Another card may have taken its place while it was away for the run.
+  const press = async (name: string) => {
+    await showCard(page, TITLE);
+    await shownEntry(page)
+      .getByRole("button", { name: new RegExp(`^${name}`) })
+      .click();
+  };
+  try {
+    const first = await buttons(page, row.id);
+    expect(first.lead).toBe("Run here");
+    expect(first.labels).toContain("I ran it myself");
+    await card.getByRole("button", { name: /^Run in Terminal/ }).click();
+    const last = cardBody(page, TITLE).locator("[data-inf-last-run]");
+    await expect(last).toContainText(m.cardRequiredActionLastExit({ exit: "3" }));
+    expect(await buttons(page, row.id)).toEqual(first);
+    await press("Run in Terminal");
+    await expect(last).toContainText(m.cardRequiredActionLastExit({ exit: "0" }));
+    await expect(last).toContainText(BY_HAND);
+    expect((await buttons(page, row.id)).lead).toBe(BY_HAND);
+    // The card overlay needs the other one, which this window leaves out.
+    await showCard(page, TITLE);
+    await expect(shownEntry(page).getByRole("button", { name: /^Run again/ })).toHaveCount(1);
+    await expect(shownEntry(page).getByRole("button", { name: /^(Run|I ran)/ })).toHaveCount(1);
+    const status = async () =>
+      (await page.evaluate(() => window.infinitary.tasks.board())).tasks.find(
+        (task) => task.key === row.key,
+      )?.status;
+    expect(await status()).toBe("open");
+    await press(BY_HAND);
+    await expect.poll(status).toBe("done");
+  } finally {
+    await launched.close();
+  }
+});
+
+// docs/terminals.md: the card overlay draws no terminal, so Run in Terminal leads there. Its page is
+// the window's own, marked by its preload (docs/card-overlay.md), as this reload marks it.
+test("the card overlay leads with Run in Terminal, and its Run again opens it once more", async () => {
+  const { launched, page, row } = await open("echo switched", ["this-mac"], { byHand: BY_HAND });
+  try {
+    await page.addInitScript((mark) => {
+      const put = () => document.documentElement?.setAttribute(mark, "");
+      put();
+      new MutationObserver(put).observe(document, { childList: true });
+    }, CARD_OVERLAY_ATTRIBUTE);
+    await page.reload();
+    const named = (name: RegExp) => shownEntry(page).getByRole("button", { name });
+    const runs = async () =>
+      (await thread(page, row.id)).filter((line) => line.includes("exited with status 0")).length;
+    await showCard(page, TITLE);
+    await expect(named(/^Run in Terminal/)).toHaveAttribute("data-card-action-default", "");
+    await expect(named(/^Run here/)).toHaveCount(0);
+    await named(/^Run in Terminal/).click();
+    await expect.poll(runs).toBe(1);
+    await showCard(page, TITLE);
+    await expect(named(/^Run again/)).toHaveCount(1);
+    await named(/^Run again/).click();
+    await expect.poll(runs).toBe(2);
+  } finally {
+    await launched.close();
+  }
+});
+
+// docs/required-actions.md, "Opening it": an opener's success is not an open terminal.
+test("a terminal that never opens says so within 30 seconds, and a late window runs nothing", async () => {
+  test.setTimeout(120_000);
+  const root = scratchDir("infinitary-terminal-opener-");
+  const [opener, given, ran] = [join(root, "open"), join(root, "given"), join(root, "ran")];
+  writeFileSync(opener, `#!/bin/sh\nprintf '%s' "$1" > '${given}'\n`, { mode: 0o700 });
+  const { launched, page, card, row } = await open(`: > '${ran}'`, ["this-mac"], { opener });
+  try {
+    const pressed = Date.now();
+    await card.getByRole("button", { name: /^Run in Terminal/ }).click();
+    const last = cardBody(page, TITLE).locator("[data-inf-last-run]");
+    await expect(last).toContainText(noneOpened, { timeout: 40_000 });
+    // The 30 seconds are the host's; the rest is this window drawing the card again.
+    expect(Date.now() - pressed).toBeLessThan(35_000);
+    expect(await thread(page, row.id)).toEqual([
+      expect.stringMatching(
+        /^No terminal opened on .+\. Copy the command and run it there yourself\.$/,
+      ),
+    ]);
+    const lateWindow = spawnSync("/bin/sh", [readFileSync(given, "utf8")], {
+      input: "\n\n",
+      env: hostEnv({ SHELL: "/bin/sh" }),
+      encoding: "utf8",
+    });
+    expect(lateWindow.stdout.trim()).toBe(m.terminalStepLate());
+    expect(existsSync(ran)).toBe(false);
+  } finally {
+    await launched.close();
+    removeFolder(given);
+  }
+});
+
+// The press comes from the window of the computer the step names, over the real link to a real service there.
+test("another computer's terminal is said to have opened only once the step's script started there", async () => {
+  test.setTimeout(180_000);
+  const userDataDir = scratchDir("infinitary-terminal-step-");
+  const dataDir = realpathSync(scratchDir("infinitary-terminal-computer-"));
+  const root = scratchDir("infinitary-terminal-opener-");
+  const [opener, opens, started] = [join(root, "open"), join(root, "opens"), join(root, "started")];
+  const given = join(root, "given");
+  // It fails until `opens` is there; then its window takes two seconds to start the script.
+  writeFileSync(
+    opener,
+    `#!/bin/sh\n[ -f '${opens}' ] || { printf '%s' "$1" > '${given}'; exit 1; }\n` +
+      `( sleep 2; : > '${started}'; printf '\\n' | SHELL=/bin/sh /bin/sh "$1" > /dev/null 2>&1 ) &\n`,
+    { mode: 0o700 },
+  );
+  const env = { INFINITARY_JOINS_FROM_ANOTHER_MAC: "1" };
+  let home = await launchApp({ userDataDir, env });
+  let stop = async () => {};
+  const was = process.env.INFINITARY_TERMINAL_OPENER;
+  try {
+    const invite = await home.page.evaluate(() =>
+      window.infinitary.devices.invite({ kind: "mac" }),
+    );
+    const joined = await joinHome({
+      text: invite.link,
+      dataDir,
+      io: { say: () => {}, ask: async () => "yes" },
+      // Another account of this computer, as a second computer would be.
+      device: {
+        name: "Build box",
+        user: { name: "builder", uid: (process.getuid?.() ?? userInfo().uid) + 1000 },
+      },
+      timeoutMs: 5_000,
+    });
+    if (!joined.ok) throw new Error(joined.reason);
+    await home.close();
+    const row = seed(userDataDir, "echo switched", [joined.grant.deviceId]);
+    home = await launchApp({ userDataDir, env });
+    process.env.INFINITARY_TERMINAL_OPENER = opener;
+    const service = startHelper({ dataDir, say: () => {}, retryMs: [50], log: () => {} });
+    if (!service.ok) throw new Error(service.reason);
+    stop = () => service.run.stop();
+    await expect
+      .poll(() => service.run.state().contact, { timeout: FIRST_CONTACT_TIMEOUT_MS })
+      .toBe("in-reach");
+    const { page } = await showStep(home, row);
+    const there = await connectClient(joined.grant, {
+      as: "view",
+      changes: CONTRACT_CHANGES.names,
+    });
+    const press = () =>
+      there.invoke("inf:cards:act", [stepCard(row.id), "run-in-terminal", "chrome"]);
+    const name = await page.evaluate(
+      async (id) => (await window.infinitary.devices.list()).find((one) => one.id === id)?.name,
+      joined.grant.deviceId,
+    );
+    await press();
+    await expect
+      .poll(() => thread(page, row.id))
+      .toEqual([m.cardRequiredActionTerminalNoTerminal({ computer: name ?? "" })]);
+    await openStep(page, row);
+    writeFileSync(opens, "");
+    await press();
+    const opened = m.cardRequiredActionTerminalOpened({ computer: name ?? "" });
+    let early = false;
+    await expect
+      .poll(async () => {
+        const said = (await thread(page, row.id)).includes(opened);
+        if (said && !existsSync(started)) early = true;
+        return said;
+      })
+      .toBe(true);
+    expect(early).toBe(false);
+    await expect
+      .poll(async () => (await thread(page, row.id)).slice(1))
+      .toEqual([
+        opened,
+        `${m.cardRequiredActionTerminalRan({ computer: name ?? "", exit: "0" })}\n\nswitched`,
+      ]);
+    await there.close();
+  } finally {
+    if (was === undefined) delete process.env.INFINITARY_TERMINAL_OPENER;
+    else process.env.INFINITARY_TERMINAL_OPENER = was;
+    await stop();
+    await home.close();
+    removeFolder(given);
   }
 });
 
@@ -192,7 +374,7 @@ test("a window in front of none of the step's computers names where to press Run
     await expect(body.locator("pre")).toHaveText("printf 'switched\\n'");
     await expect(
       body.getByText(
-        "Press Run in Terminal in Infinitary's window on build-box. Your terminal shows this command again and runs it only when you press Return.",
+        "Press Run here in Infinitary on a computer to run it in this card, or Run in Terminal on build-box. Either shows this command again and runs it only when you press Return.",
       ),
     ).toBeVisible();
     // A press this window cannot see is refused before the card closes, naming where to press.
@@ -204,8 +386,8 @@ test("a window in front of none of the step's computers names where to press Run
         return (error as Error).message;
       }
     }, stepCard(row.id));
-    expect(refused).toContain("Press Run in Terminal in Infinitary's window on build-box.");
-    await expect(shownCard(page, "Rebuild this Mac's system")).toBeVisible();
+    expect(refused).toContain("or Run in Terminal on build-box.");
+    await expect(shownCard(page, TITLE)).toBeVisible();
   } finally {
     await launched.close();
   }

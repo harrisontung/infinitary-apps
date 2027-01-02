@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "split-change-request-publication",
+      "reason": "Moves pull-request publication methods into their own module without changing what Infinitary does or shows."
+    }
+  ]
+}

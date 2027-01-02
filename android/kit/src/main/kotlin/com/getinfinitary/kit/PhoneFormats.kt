@@ -2,6 +2,7 @@ package com.getinfinitary.kit
 
 import java.text.NumberFormat
 import java.time.Instant
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.chrono.IsoChronology
 import java.time.format.DateTimeFormatter
@@ -74,7 +75,7 @@ object PhoneFormats {
         return if (hours < 24) PhoneMessages.phoneFormatHours(hours = whole(hours)) else PhoneMessages.phoneFormatDays(days = whole(hours / 24))
     }
 
-    /** Whole minutes as 2d 3h, 1h 35m or 4m (`formatDurationShort`, src/shared/quotaSignals.ts). */
+    /** Whole minutes as 2d 3h, 1h 35m or 4m (`formatDurationShort`, src/shared/durationWords.ts). */
     fun durationShort(ms: Double): String {
         // Half a minute rounds away from zero, as Swift's `.toNearestOrAwayFromZero` and JavaScript's Math.round agree on.
         val total = max(0L, (ms / 60_000).let { if (it >= 0) floor(it + 0.5) else -floor(-it + 0.5) }.toLong())
@@ -101,9 +102,32 @@ object PhoneFormats {
      */
     fun list(items: List<String>, or: Boolean = false): String = PhoneWords.list(items, or)
 
+    /**
+     * The names as a sentence says them (`fewNames`, src/shared/namedList.ts; docs/named-lists.md): `a, b and c`, or
+     * `a, b, c and 32 more` past `PhoneContract.namesInSentence`.
+     */
+    fun fewNames(names: List<String>): String {
+        val more = names.size - PhoneContract.namesInSentence
+        return if (more <= 0) list(names) else list(names.take(PhoneContract.namesInSentence) + PhoneMessages.uiNamesMore(count = more))
+    }
+
     /** The time of day: `3:12 PM`. */
     fun time(at: Double, zone: ZoneId = ZoneId.systemDefault()): String =
         DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).format(instant(at).atZone(zone))
+
+    /**
+     * A 24-hour clock reading (`03:00`) in the person's own form, `3:00 AM`, whatever zone it was picked in; null for
+     * anything else in its place.
+     */
+    fun clockReading(reading: String): String? =
+        clockTime(reading)?.let { DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).format(it) }
+
+    /** A time of day as a 24-hour clock reading, in the plain digits the computer reads whatever the phone's language. */
+    fun clockReading(hour: Int, minute: Int): String = listOf(hour, minute).joinToString(":") { it.toString().padStart(2, '0') }
+
+    /** A 24-hour clock reading as a time of day; null for anything else in its place. */
+    fun clockTime(reading: String): LocalTime? =
+        reading.takeIf { Regex("[0-9]{2}:[0-9]{2}").matches(it) }?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
 
     /** The date and the time of day: `Oct 5, 2026, 3:12 PM`. */
     fun dateTime(at: Double, zone: ZoneId = ZoneId.systemDefault()): String =

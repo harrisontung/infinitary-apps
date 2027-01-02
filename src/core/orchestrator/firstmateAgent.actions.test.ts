@@ -6,6 +6,7 @@ import { heldTools } from "../../../tests/helpers/fakeSession";
 import {
   admissionClock,
   bindDirections,
+  carriedOut,
   crewCard,
   decodeContext,
   directionsIn,
@@ -412,8 +413,8 @@ describe("FirstmateAgent", () => {
         title: "The fix is ready to settle",
         body: "<p>Keep the work for now.</p><ul><li>PR open, CI green.</li></ul>",
         actions: [
-          { id: "keep", label: "Keep", default: true },
-          { id: "discard", label: "Discard" },
+          { id: "keep", label: "Keep", follows: "Its author takes it from here.", default: true },
+          { id: "discard", label: "Discard", follows: "Its author takes it from here." },
         ],
         task_id: "t58",
       }),
@@ -471,8 +472,13 @@ describe("FirstmateAgent", () => {
       title: "The thread settings were prototyped, but never built",
       body: "<p>The prototype task closed after the prototype.</p><p>Nothing was built.</p>",
       actions: [
-        { id: "build-now", label: "Build it now", default: true },
-        { id: "leave-it", label: "Leave it" },
+        {
+          id: "build-now",
+          label: "Build it now",
+          follows: "Its author takes it from here.",
+          default: true,
+        },
+        { id: "leave-it", label: "Leave it", follows: "Its author takes it from here." },
       ],
     };
     // Emit and click agree: the decision is refused with its ways out...
@@ -1276,7 +1282,7 @@ describe("FirstmateAgent", () => {
   });
 
   it("a premium click authorizes the fresh attempt with the original goal and failed report", async () => {
-    const { session, supervisor, specs, tasks } = setup({
+    const { session, supervisor, specs, tasks, settings, db } = setup({
       seedTasks: [
         {
           id: "attempt",
@@ -1317,10 +1323,10 @@ describe("FirstmateAgent", () => {
         title: "Fix the meter",
         goal: "The meter must work",
         user_words: "Try an on demand model",
-        shape: { escalate_from: "attempt", premium_ask: true },
+        shape: { escalate_from: "attempt", premium_ask: true, kind: "fix" },
       });
-    // Recorded at once, started behind the answer (INF-3060).
-    expect(result?.content[0]?.text).toContain("it is starting now");
+    expect(result?.content[0]?.text).toContain("SCR-1 is starting another attempt since");
+    expect(await carriedOut({ settings, db })).toBeUndefined();
     const fresh = tasks.list().find((task) => task.id !== "attempt");
     expect(fresh?.shape).toMatchObject({
       premium_ask: true,
@@ -1336,7 +1342,7 @@ describe("FirstmateAgent", () => {
   });
 
   it("a stronger-model fallback click authorizes the next rung without a premium ask", async () => {
-    const { session, supervisor, specs, tasks } = setup({
+    const { session, supervisor, specs, tasks, settings, db } = setup({
       seedTasks: [
         {
           id: "attempt",
@@ -1372,10 +1378,10 @@ describe("FirstmateAgent", () => {
         title: "Fix the meter",
         goal: "The meter must work",
         user_words: "Try a stronger model",
-        shape: { escalate_from: "attempt" },
+        shape: { escalate_from: "attempt", kind: "fix" },
       });
-    // Recorded at once, started behind the answer (INF-3060).
-    expect(result?.content[0]?.text).toContain("it is starting now");
+    expect(result?.content[0]?.text).toContain("SCR-1 is starting another attempt since");
+    expect(await carriedOut({ settings, db })).toBeUndefined();
     const fresh = tasks.list().find((task) => task.id !== "attempt");
     expect(fresh?.shape?.premium_ask).toBeUndefined();
     expect(fresh?.shape?.escalation).toMatchObject({ attempt: 1, floor: "high" });
@@ -1424,7 +1430,7 @@ describe("FirstmateAgent", () => {
         title: "Fix the meter",
         goal: "The meter works",
         user_words: "Try an on demand model",
-        shape: { escalate_from: "attempt", premium_ask: true },
+        shape: { escalate_from: "attempt", premium_ask: true, kind: "fix" },
       });
     expect(result?.content[0]?.text).toContain("Nothing was spawned");
     expect(tasks.list()).toHaveLength(1);

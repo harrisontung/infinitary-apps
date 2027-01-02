@@ -3,7 +3,6 @@ import { CARD_FILE_PIECE_BYTES, type CardFilePiece } from "@shared/cardFiles";
 import {
   FILE_VIEW_FILE_PATH,
   FILE_VIEWER_ENTRY,
-  FILE_VIEWER_LIB_DIR,
   type FileView,
   type FileViewAnswer,
   fileViewFileUrl,
@@ -11,7 +10,7 @@ import {
 } from "@shared/fileViewer";
 import { fileViewerCsp } from "@shared/plugins/containment";
 import { scriptSafeJson } from "@shared/plugins/frameDocument";
-import { type FrameLibPins, frameLibUrl } from "@shared/plugins/frameLib";
+import { FILE_VIEWER_LIB_DIR, type FrameLibPins, frameLibUrl } from "@shared/plugins/frameLib";
 import {
   VIEWABLE_HEAD_BYTES,
   type ViewableKind,
@@ -19,7 +18,7 @@ import {
   withinViewLimit,
 } from "@shared/viewableFiles";
 import { type ServedFrameDocument, scriptHash, servedDocument } from "./frameMounts";
-import { mediaResponse } from "./mediaResponse";
+import { inPieces, mediaResponse } from "./mediaResponse";
 
 /**
  * The window's side of the app's own file viewer (docs/live-prototype-security.md,
@@ -229,39 +228,15 @@ export class FileViews {
     if (path !== FILE_VIEW_FILE_PATH || view.kind === "pdf")
       return new Response(null, { status: 404 });
     if (method !== "GET") return new Response(null, { status: 405 });
-    // Every range is answered whole, to its own end: Chromium's player reads
-    // no Content-Range outside http and https, so on this scheme it takes an
-    // answer's length as the rest of the file. An open-ended first ask
-    // (bytes=0-) answered with one piece made the player end there, a few
-    // seconds in. The stream below still reads a piece only as the player
-    // takes the bytes, so a paused or seeking player reads no further.
     try {
-      return await mediaResponse(range, view.bytes, view.type, async ({ start, end }) => {
-        // One piece per pull, so a picture asked whole (an img sends no
-        // range) is never held whole here. The answer's first piece is read
-        // before answering, so one that fails the copy's check is refused
-        // with a 404; a later piece that fails ends the stream, so no byte of
-        // another copy goes out.
-        let at = start;
-        const next = async (): Promise<Uint8Array> => {
+      // A piece that fails the copy's check is refused with a 404, or ends the
+      // stream, so no byte of another copy goes out.
+      return await mediaResponse(range, view.bytes, view.type, (asked) =>
+        inPieces(asked, async (at) => {
           const base = at - (at % CARD_FILE_PIECE_BYTES);
-          const piece = await this.piece(view, base);
-          const from = at - base;
-          const to = Math.min(piece.byteLength, end - base + 1);
-          if (to <= from) throw new Error("a short piece of a card file");
-          at = base + to;
-          return piece.subarray(from, to);
-        };
-        const first = await next();
-        if (at > end) return first as BodyInit;
-        return new ReadableStream<Uint8Array>({
-          start: (controller) => controller.enqueue(first),
-          pull: async (controller) => {
-            controller.enqueue(await next());
-            if (at > end) controller.close();
-          },
-        });
-      });
+          return (await this.piece(view, base)).subarray(at - base, asked.end - base + 1);
+        }),
+      );
     } catch {
       return new Response(null, { status: 404 });
     }

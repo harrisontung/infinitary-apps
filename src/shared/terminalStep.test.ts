@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { requiredActionSchema } from "./requiredActions";
-import { outputTail, requiredActionTerminalSchema, unknownComputersRefusal } from "./terminalStep";
+import {
+  lastLines,
+  outputTail,
+  requiredActionTerminalSchema,
+  unknownComputersRefusal,
+} from "./terminalStep";
 
 // The #399 plan's declaration rules (docs/required-actions.md, "A step that
 // runs in your terminal"): a step's command, folder and version are refused
@@ -130,5 +135,16 @@ describe("the end of a run's output", () => {
     expect(tail).toHaveLength(200);
     expect(tail[0]).toBe("line 51");
     expect(tail.at(-1)).toBe("line 250");
+  });
+
+  // docs/required-actions.md, "The last run": the card shows plain text.
+  it("reads for the card as the terminal left it, with nothing that hides or reorders", () => {
+    expect(lastLines("\u001b]0;title\u0007\u001b[1;31merror\u001b[0m: no flake\r\n\r\n")).toBe(
+      "error: no flake",
+    );
+    expect(lastLines("10%\r55%\r100%\ndone\n")).toBe("100%\ndone");
+    expect(lastLines("safe\u202etxt\u200b")).toBe("safe\ufffdtxt\ufffd");
+    expect(lastLines("x".repeat(9_000))).toHaveLength(4_000);
+    expect(lastLines("\n\n")).toBe("");
   });
 });

@@ -226,7 +226,9 @@ it("cannot let a first-copy watcher claim a later trial, and removes an outstand
   execFileSync("/bin/sh", ["-c", oldWatcher], { env: hostEnv() });
   expect(existsSync(trialPathOf(at.dataDir))).toBe(true);
   expect(readFileSync(previous, "utf8")).toBe(build);
-  expect(await cleanUp({ dataDir: at.dataDir, background: null })).toEqual({ kept: [] });
+  expect(await cleanUp({ dataDir: at.dataDir, resourcesDir: ".", background: null })).toEqual({
+    kept: [],
+  });
   expect(existsSync(trialPathOf(at.dataDir))).toBe(false);
   expect(existsSync(previous)).toBe(false);
   expect(existsSync(kept)).toBe(false);

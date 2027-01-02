@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { commandNoticeSchema } from "./commandNotice";
+import { recordUnreadSchema } from "./recordUnread";
+import { RETURN_REFUSALS } from "./signInAddress";
 import { deviceWorkSetupSchema } from "./workSetup";
 
 /**
@@ -38,6 +40,8 @@ export type ViewContact = z.infer<typeof viewContactSchema>;
  */
 export const takeOverOfferSchema = z.strictObject({
   copyAt: z.number().int().nonnegative(),
+  /** The files this copy lacks, since the first mate's computer could not read them. */
+  unread: recordUnreadSchema.optional(),
   goodbye: z.enum(["sleep", "quit"]).nullable(),
   copies: z
     .array(
@@ -124,6 +128,13 @@ export const thisMacSchema = z.discriminatedUnion("role", [
      * quitting closes only the window, and Settings → General offers Stop.
      */
     byCommand: z.literal(true).optional(),
+    /**
+     * Beside that command, whose first mate runs from the copy the work keeps
+     * in its data folder and cannot update itself, this window's copy in
+     * Applications offers Restart from this copy (docs/run.md, "A first mate
+     * on the work's kept copy").
+     */
+    keptCopy: z.literal(true).optional(),
   }),
   z.strictObject({
     role: z.literal("view"),
@@ -145,6 +156,12 @@ export const thisMacSchema = z.discriminatedUnion("role", [
      * (docs/view.md, "A computer that cannot control").
      */
     takesWork: z.literal(true).optional(),
+    /**
+     * An answer from the first mate there went ahead of updates still on
+     * their way here, so what a press changed may be among them
+     * (docs/connection.md, "Pacing and liveness"). Only while one is.
+     */
+    behind: z.literal(true).optional(),
     /**
      * While `readOnly`, the first mate there still hears this Mac's
      * plain-text messages (the `messages-while-reading` contract change), so
@@ -175,6 +192,12 @@ export const thisMacSchema = z.discriminatedUnion("role", [
     homeSettings: z.literal(true).optional(),
     /** The first mate there starts sharing a panel or runbook (`inf:settings:share`, docs/listing-share.md). */
     sharesListings: z.literal(true).optional(),
+    /** The first mate there says how an item and its shared copy stand (`inf:settings:listings:copies`). */
+    linksCopies: z.literal(true).optional(),
+    /** A new version made there starts from GitHub's copy, so it may be asked for while both copies changed. */
+    versionsKeepGitHub: z.literal(true).optional(),
+    /** The first mate there brings what changed on GitHub into the person's own (`inf:settings:share`, ask `bring`). */
+    bringsShared: z.literal(true).optional(),
     /** The home checks the steps this computer can run over its own SSH. */
     adminSteps: z.literal(true).optional(),
     /**
@@ -224,7 +247,16 @@ export const thisMacSchema = z.discriminatedUnion("role", [
      * (docs/integrations.md, "X").
      */
     xIntegration: z.literal(true).optional(),
+    /**
+     * The first mate's computer forgets a client file kept before its sign-in
+     * (the `integration-forget-client` contract change), so Settings →
+     * Integrations offers to remove one (docs/integrations.md, "Google").
+     */
+    forgetClient: z.literal(true).optional(),
     homeUsageTaskSort: z.literal(true).optional(),
+    cloudRunsOn: z.literal(true).optional(),
+    /** The first mate there says how many heavy runs wait where a plan's builds may run (`build-waits`). */
+    buildWaits: z.literal(true).optional(),
     /**
      * What this Mac's cards ask of the first mate there, read from its latest
      * welcome so showing, seeing or answering a card asks nothing more
@@ -242,6 +274,7 @@ export const thisMacSchema = z.discriminatedUnion("role", [
     seenUpdates: z.literal(true).optional(),
     cardDrafts: z.literal(true).optional(),
     reviewModelMenu: z.literal(true).optional(),
+    buildMenu: z.literal(true).optional(),
     heardAt: z.number().int().nonnegative().nullable(),
     caughtUp: z.number().int().nonnegative(),
     /**
@@ -291,9 +324,16 @@ export const thisMacSchema = z.discriminatedUnion("role", [
     /**
      * A sign-in there waits for its page's return from this computer, by the
      * return's id: `caught` while this computer listens for the browser, and
-     * false when it could not, so Settings asks for the address instead.
+     * false when it could not, so Settings asks for the address instead;
+     * `refused` says why what the browser brought back was not taken there.
      */
-    signInReturn: z.strictObject({ id: z.string().min(1).max(64), caught: z.boolean() }).optional(),
+    signInReturn: z
+      .strictObject({
+        id: z.string().min(1).max(64),
+        caught: z.boolean(),
+        refused: z.enum(RETURN_REFUSALS).optional(),
+      })
+      .optional(),
     /**
      * The first mate there does not answer a view its computers, phones
      * and Knowledge (the `devices-from-a-view` contract change), so Devices
@@ -332,6 +372,12 @@ export const thisMacSchema = z.discriminatedUnion("role", [
      */
     workSetup: deviceWorkSetupSchema.optional(),
     /**
+     * The record of a first mate that moved off this computer is still in
+     * place, since `path` could not move (docs/devices.md, "The computer it
+     * leaves"): the window says so with Try again. Absent otherwise.
+     */
+    recordLeft: z.strictObject({ path: z.string().min(1).max(4_096) }).optional(),
+    /**
      * A second first mate answered with the same home number but another
      * takeover (docs/devices.md, "Two homes with one number"): this Mac
      * refused it and stays with the one it knew; its name when it said one.
@@ -358,6 +404,18 @@ export function screenSharingHost(window: ThisMac | null, mac: boolean): string 
   return mac && window?.role === "view" ? window.address : null;
 }
 
+/** Why a link did not join this computer. */
+export const joinRefusalSchema = z.enum([
+  "not-a-link",
+  "kind",
+  "used",
+  "expired",
+  "unknown",
+  "unreachable",
+  "not-that-mac",
+  "other",
+]);
+
 /**
  * How joining another Mac with a pasted link went (docs/view.md). A refusal
  * names what happened, never the link: `not-a-link` text that is not one,
@@ -371,16 +429,7 @@ export const joinOutcomeSchema = z.discriminatedUnion("ok", [
   z.strictObject({ ok: z.literal(true) }),
   z.strictObject({
     ok: z.literal(false),
-    refused: z.enum([
-      "not-a-link",
-      "kind",
-      "used",
-      "expired",
-      "unknown",
-      "unreachable",
-      "not-that-mac",
-      "other",
-    ]),
+    refused: joinRefusalSchema,
   }),
 ]);
 export type JoinOutcome = z.infer<typeof joinOutcomeSchema>;

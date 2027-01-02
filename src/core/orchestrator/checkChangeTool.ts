@@ -17,8 +17,9 @@ import {
 import type { CombineStop } from "../batches/repairSet";
 import type { DeclaredRun } from "../batches/trial";
 import { type Forge, type ForgeChange, isSignInForgeFailure } from "../forge";
+import { noteStep } from "../session/requestLimit";
 import type { TaskRecord } from "../storage/taskRecords";
-import { readChangeReading } from "../workspace/changeReading";
+import { readChangeReading, resolveCommit, unreadable } from "../workspace/changeReading";
 import { git } from "../workspace/git";
 import { landingBranch } from "../workspace/localLand";
 import { fileManages } from "../workspace/repoFileSettings";
@@ -130,7 +131,7 @@ export const BATCH_DECLARATION_WORDS = {
     "not-checks":
       "Batch declaration refused: the batch is held for something other than its checks, so passed answers nothing.",
     "sent-back":
-      "Batch declaration refused: the batch waits for a fix after changes were sent back, and its held version still carries them, so it cannot merge as it is.",
+      "Batch declaration refused: changes were sent back from the batch, and its held version still carries them, so it cannot merge as it is. It goes up again without them, or waits for the fix declared with them.",
     "no-failed-checks":
       "Batch declaration refused: no failed checks are recorded at that version yet, so passed answers nothing. Wait for the check reading before declaring passed.",
     "no-fix": `Batch declaration refused: ${NO_DECLARED_FIX_REFUSAL}`,
@@ -525,6 +526,7 @@ export class CheckChangeTool {
         ]
           .filter(Boolean)
           .join("\n");
+      noteStep("reading the repair's commits"); // i18n-exempt: a step served to the crew
       const whole = await wholeRepairHeads(located.dir, declaredRepair);
       if ("refused" in whole) return [declared, whole.refused].filter(Boolean).join("\n");
       const conflictRepair = whole.repair;
@@ -574,6 +576,7 @@ export class CheckChangeTool {
                 why: caught instanceof Error ? caught.message : String(caught),
               }),
             );
+      noteStep("reading the repair's base where the project lives"); // i18n-exempt: a step served to the crew
       const baseRefusal = approvedHead
         ? await repairBaseRefusal(
             this.context,
@@ -1149,12 +1152,7 @@ async function commitsNamed(dir: string, prefix: string): Promise<string[]> {
  */
 export async function lineageFacts(dir: string, question: LineageQuestion): Promise<LineageFacts> {
   const { approvedHead, fromHead, toHead, newBase } = question;
-  const commit = async (sha: string) =>
-    git(dir, ["cat-file", "-e", `${sha}^{commit}`]).then(
-      () => true,
-      () => false,
-    );
-  if (!(await commit(toHead))) {
+  if (!(await resolveCommit(dir, toHead))) {
     return {
       known: true,
       toHeadHere: false,
@@ -1164,7 +1162,8 @@ export async function lineageFacts(dir: string, question: LineageQuestion): Prom
     };
   }
   for (const sha of [approvedHead, fromHead, newBase]) {
-    if (!(await commit(sha))) return { known: false, why: `${sha} is not a commit here` };
+    if (!(await resolveCommit(dir, sha)))
+      return { known: false, why: `${sha} is not a commit here` };
   }
   const ancestor = async (older: string, newer: string): Promise<boolean> => {
     try {
@@ -1193,8 +1192,8 @@ export async function lineageFacts(dir: string, question: LineageQuestion): Prom
   // repair so a kept merge compares stored facts and does not read again.
   const read = question.read ?? readChangeReading;
   const [approvedReading, repairedReading] = await Promise.all([
-    read(dir, approvedHead).catch(() => null),
-    read(dir, toHead).catch(() => null),
+    read(dir, approvedHead).catch(unreadable),
+    read(dir, toHead).catch(unreadable),
   ]);
   return {
     known: true,

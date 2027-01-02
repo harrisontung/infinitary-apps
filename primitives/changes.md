@@ -8,7 +8,11 @@ Record every change a task carries as one record with a stable id, so the pull r
 A task carries one change on its own branch and one for every other pull request it names, whoever opened it (INF-2490): one change per pull request.
 A fork may use the same branch name as the task; its source and request number keep the review, checks and story separate.
 On a project that merges a person's approved changes in batches of their own, the task's own change is its pushed branch, with no pull request of its own: its checks are read on the branch's commit, its story is confirmed there, and it merges as one commit of its batch's pull request ([the forge seam](../docs/forge.md), "Batches of your own").
-Task-wide surfaces show the current pull request; each merge card's fact strip reads the change its own completion offer or merge review names (reading link, checks and review from that pull request's own `ChangeRecord` with no line counts when it is not current), and the task record's Info tab and its `pullRequests` list name every one with its own checks and which merge closes the task.
+Task-wide surfaces show the current pull request;
+each merge card's fact strip reads the change its own completion offer or merge review names (reading link,
+checks and review from that pull request's own `ChangeRecord` with no local line counts when it is not current),
+and the task record's Info tab and its `pullRequests` list name every one with its own checks and which merge closes the task.
+A non-current GitHub contribution note shows only that request's own matching saved upstream totals, or no count when they are unavailable or mismatched.
 Each change keeps its own saved story, so a story on one pull request never blocks another's.
 Give each version pushed its own row in the order the host saw it, holding the checks read, the review verdict declared with its findings and its reading, the story prepared and published, and the consent given there.
 Let the tools, the merge card and a review name the change by its id, and let every surface read what the host knows about it from the record ([the task record](../docs/task-record.md), "A task's change").
@@ -48,6 +52,10 @@ A fact the task no longer names is kept, never erased, so the record accumulates
 The receipt closes it with the task's closed reason once the change is merged, discarded or closed, and the task's close reaches only the current change.
 Every change takes a merged receipt from its own merge on the record, never from the task's close.
 A merge that keeps the task open stays when the branch names its next pull request: the merged one keeps its handle and receipt as a change of its own, the own change follows the next one with every version the branch pushed, and leads the changes on its branch (INF-15132).
+A handle's number,
+name and link are one pull request's,
+written together,
+and a saved one whose number disagrees with its link is read by the link everywhere and saved so by the task's next write (outside request #3599).
 A batched change's merge is its batch's: the receipt names the change's own commit on the default branch where it could be read, and stays without one where it could not.
 A task's hard delete takes its change; a project removed keeps what its changes recorded.
 In this piece the record is still a projection: the delivery fields stay their writers' and readers' slot, and the change record keeps no second source (INF-1868 piece 5); dropping those fields waits for readers that read the change first.
@@ -102,6 +110,8 @@ A remote version the host has not seen pushed carries nothing until it is; a rev
 - [`../src/core/orchestrator/changePublication.test.ts`](../src/core/orchestrator/changePublication.test.ts) and [`../src/core/orchestrator/changePublication.stories.test.ts`](../src/core/orchestrator/changePublication.stories.test.ts): opening a change and the story at a version.
 - [`../src/core/orchestrator/changePublication.mergedStory.test.ts`](../src/core/orchestrator/changePublication.mergedStory.test.ts): the merge card of a story pull request merged outside the app, and its refusal where the story never reached the version that merged.
 - [`../src/core/orchestrator/changePublication.record.test.ts`](../src/core/orchestrator/changePublication.record.test.ts): the review record at the end of a published story, written only where the project's checks read it or a crewmate asked for it.
+- [`../src/core/orchestrator/changePublication.reviewed.test.ts`](../src/core/orchestrator/changePublication.reviewed.test.ts):
+  what a passed review and an approved prerequisite let a publication do as the change's version moves.
 - [`../src/core/orchestrator/mergeReviews.test.ts`](../src/core/orchestrator/mergeReviews.test.ts):
   a review of a pull request named by its number and the captain's click on it;
   [`mergeReviews.contributor.test.ts`](../src/core/orchestrator/mergeReviews.contributor.test.ts) holds a reviewed contributor's pull request,

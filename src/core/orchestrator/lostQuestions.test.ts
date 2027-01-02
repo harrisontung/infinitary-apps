@@ -345,6 +345,7 @@ describe("the first mate's own close, told which question it took down", () => {
         why: "finished",
         evidence: "The captain called the charts work finished as it stands.",
         captain_words: "turn",
+        quote: "stop the charts work, I no longer want it",
         closing_sentence: "You called it finished, so I closed it.",
       },
     ],
@@ -357,7 +358,9 @@ describe("the first mate's own close, told which question it took down", () => {
   ] as const)("%s", async (_how, status, tool, args) => {
     const { f, call, asks } = await seat();
     const task = asks("charts", status);
-    const answer = await call(tool, task.id, args);
+    const said = await call(tool, task.id, args);
+    // A settle saves first, and what else it came to arrives behind its answer.
+    const answer = tool === "settle_task" ? await firstmate.carriedOut(f) : said;
     await firstmate.tick();
 
     expect(answer).toContain(told("card-charts"));

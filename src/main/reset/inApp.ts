@@ -1,5 +1,6 @@
 import { homedir, userInfo } from "node:os";
 import { basename, join } from "node:path";
+import { shippedIn } from "@core/environments/environmentFolders";
 import { readInstalled, type ServiceManager, stopInBackground } from "@core/helper/background";
 import { hostPlatform } from "@core/platform";
 import { createManagedPolicy } from "@core/policy/managedPolicy";
@@ -282,6 +283,11 @@ async function clearStartEntries(
       if (
         !(await leaveWorkHome({
           dataDir: input.work.dataDir,
+          resourcesDir: shippedIn({
+            packaged: app.isPackaged,
+            appDir: app.getAppPath(),
+            resourcesDir: process.resourcesPath,
+          }),
           background,
           signal: policy.remoteAccessSignal(["work-computers", "this-computer-users"]),
         }))

@@ -29,8 +29,8 @@ import {
   personalManifestSchema,
   type personalPresenceSchema,
   presenceSatisfied,
-  type storeValueSchema,
 } from "./manifest";
+import type { storeValueSchema } from "./storeRequest";
 
 /**
  * The runtime schemas and the public types are two spellings of one

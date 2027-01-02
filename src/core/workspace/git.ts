@@ -1,39 +1,52 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createWriteStream } from "node:fs";
 import { appendFile, lstat, open, readFile, realpath, rename, rm, stat } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { pipeline } from "node:stream/promises";
+import { withoutSignIn } from "@shared/forge";
+import { refusalLine } from "@shared/gitRefusals";
 import { cutText } from "@shared/textCut";
 import { RENAMED_FROM_LIMIT, UNPUSHED_LIMIT, type Unpushed } from "@shared/workCopies";
+import { BackgroundWork, background } from "../background";
 import { operationRefs } from "../forge/gitEndpoint/appOperation";
-import { bundledGit, gitOperationKey, gitRouteParameters, hostEnv, hostPath } from "../hostEnv";
-import { processRoots } from "../placed/processRoots";
-import { atUtilityQos } from "../utilityQos";
-import { asCloneCommand, stageAll, withInnerStatus } from "./cloneCommands";
 import {
-  cloneAround,
-  cloneEnvironment,
-  ownGitDir,
-  refuseLinksWithin,
-  withoutSignIn,
-} from "./cloneSettings";
+  bundledGit,
+  GIT_SETTINGS_ENV,
+  gitOperationKey,
+  gitRouteParameters,
+  hostEnv,
+  hostPath,
+} from "../hostEnv";
+import { processRoots } from "../placed/processRoots";
+import type { TaskShell } from "../session/session";
+import { waitingOn } from "../waitedOn";
+import { atWorkPriority } from "../workPriority";
+import { dropHolds, holdingAwayCopies } from "./awayCopies";
+import { asCloneCommand, stageAll, withInnerStatus } from "./cloneCommands";
+import { cloneAround, cloneEnvironment, ownGitDir, refuseLinksWithin } from "./cloneSettings";
 import { fetchFailureKind } from "./fetchFailure";
 import {
-  GitCleanups,
-  ONLY_WORKTREE_PRUNING,
-  packLeftLooseObjects,
-  WITHOUT_WORKTREE_PRUNING,
-} from "./gitCleanup";
-import { HOOKS_OFF, searchPathHooksOff } from "./gitHooksOff";
+  foldersAmong,
+  pushAddresses,
+  pushedTo,
+  RECEIVE_PACK,
+  withFolderRemotes,
+} from "./folderRemotes";
+import { asAsked } from "./gitAnswers";
+import { cleanUp, GitCleanups } from "./gitCleanup";
+import { fileHooksOff, HOOKS_OFF, searchPathHooksOff } from "./gitHooksOff";
 import { removeLeftOverLocks } from "./gitLeftOverLocks";
 import { runGitProcess } from "./gitProcess";
 import { gitStarts } from "./gitStarts";
+import { receiverSettings } from "./receiverSettings";
 
 /**
- * The one identity the app commits under for itself (a fresh fleet init, the
- * personal workspace's managed files) and for the batch's scratch commits:
- * never a user's, never a global config write. The address is plain, with no
+ * The one identity the app commits under for itself (a new project's first
+ * commit that the person's git does not sign, the personal workspace's
+ * managed files) and for the batch's scratch commits: never a user's, never
+ * a global config write. The address is plain, with no
  * account on any forge behind it, so where a project lives links these
  * commits to nobody.
  */
@@ -54,33 +67,31 @@ export const APP_GIT_IDENTITY = [
  */
 export const REMOTE_TIMEOUT_MS = 30 * 1000;
 
-/** Nearest recorded version the head builds on, excluding the head itself. */
-export async function nearestAncestor(
-  repoDir: string,
-  head: string,
-  versions: readonly string[],
-): Promise<string | undefined> {
-  const contains = (ancestor: string, descendant: string) =>
-    git(repoDir, ["merge-base", "--is-ancestor", ancestor, descendant]).then(
-      () => true,
-      () => false,
-    );
-  let nearest: string | undefined;
-  for (const version of versions)
-    if (
-      version !== head &&
-      (await contains(version, head)) &&
-      (nearest === undefined || (await contains(nearest, version)))
-    )
-      nearest = version;
-  return nearest;
+/** Reads what a repository holds itself: a partial clone asks its remote for nothing. */
+export const NO_LAZY_FETCH = { GIT_NO_LAZY_FETCH: "1" };
+
+const usualPriority = new AsyncLocalStorage<boolean>();
+
+/**
+ * Runs `work` with every git it starts at a program's usual priority on a Mac, as `belowUi: false`
+ * does one: for reads a person waits on that take many gits, such as a new approval's first try
+ * (`BatchPractice`, src/core/batches/practice.ts). A cleanup one of them asks for stays below.
+ */
+export function gitAtUsualPriority<T>(work: () => Promise<T>): Promise<T> {
+  return usualPriority.run(true, work);
 }
 
 /**
  * Thin git runner for the work substrate. Always explicit about the repo via
  * -C; never touches the user's global config beyond what git reads itself.
+ * Reads may share its answers (`gitAnswers.ts`).
  */
-export async function git(
+export function git(...asked: Parameters<typeof askGit>): Promise<string> {
+  const [repoDir, args, options = {}] = asked;
+  return asAsked(repoDir, args, options, () => askGit(repoDir, args, options));
+}
+
+async function askGit(
   repoDir: string,
   args: string[],
   options: {
@@ -103,11 +114,22 @@ export async function git(
     signal?: AbortSignal;
     /** Hears git's process number as it starts (`gitProcess.ts`). */
     onStart?: (pid: number) => void;
+    /**
+     * False runs git at a program's usual priority on a Mac, for a call under a time limit that
+     * the person's own work waits on: below the UI, a busy Mac can hold git back past any limit
+     * (`utilityQos.ts`). Never with `onStart`, whose git starts on the app's main thread and
+     * would take the drawing's priority there.
+     */
+    belowUi?: false;
     /** Leaves the project's own `commit.gpgsign` standing, for the one read of it (`signedMerge.ts`). */
     ownSigning?: boolean;
+    /** Leaves the project's own `maintenance.auto` standing, for the one read of it (`cleanUp`). */
+    ownMaintenance?: boolean;
     /**
      * Reads a task's clone by its own settings and not the app's
-     * (`cloneSettings.ts`). Only for one no container has had yet.
+     * (`cloneSettings.ts`). Only for one no container has had yet, or once
+     * the task's commands run on this computer, for a read that starts no
+     * program those settings name (`copyHooks.ts`).
      */
     cloneOwnSettings?: true;
   } = {},
@@ -138,9 +160,22 @@ export async function git(
     args = asked.args;
   }
   if (args[0] === "worktree" || deletesBranch(args))
-    return withWorktreeFiles(repoDir, () => runGit(repoDir, args, options), options);
+    return withWorktreeFiles(
+      repoDir,
+      args[0] === "worktree" ? `worktree-${args[1]}` : "branch-delete",
+      async (common) => {
+        const run = () => runGit(repoDir, args, options);
+        if (args[0] !== "worktree") return run();
+        if (args[1] === "prune") return holdingAwayCopies(common, run);
+        // Git moves and removes no locked copy, and the pool deletes one it cannot move.
+        if (args[1] === "move" || args[1] === "remove") await dropHolds(common);
+        return run();
+      },
+      options,
+    );
+  if (commandOf(args) === "push") return push(repoDir, args, options);
   if (commandOf(args) !== "fetch") return runGit(repoDir, args, options);
-  const fetch = () => runGit(repoDir, args, { ...options, noCleanup: true });
+  const fetch = () => runGit(repoDir, args, options);
   const said = await fetch().catch(async (caught: unknown) => {
     // An empty lock a stopped git left beside a ref fails every fetch that
     // writes or prunes it (`gitLeftOverLocks.ts`), and no lock makes git
@@ -155,12 +190,90 @@ export async function git(
     );
     return fetch();
   });
-  if (!args.includes("--no-auto-maintenance")) {
-    const cleanup = cleanAfterFetch(repoDir);
-    cleaning.add(cleanup);
-    const settle = () => cleaning.delete(cleanup);
-    cleanup.then(settle, settle);
-  }
+  if (!args.includes("--no-auto-maintenance")) askCleanup(repoDir);
+  return said;
+}
+
+/** Where each remote of the repository at `repoDir` pushes; none where git cannot read one there. */
+export async function remotesOf(
+  repoDir: string,
+  options: NonNullable<Parameters<typeof git>[2]> = {},
+): Promise<ReadonlyMap<string, readonly string[]>> {
+  return pushAddresses(
+    await runGit(repoDir, ["remote", "-v"], { ...options, trim: true }).catch(() => ""),
+  );
+}
+
+/**
+ * A task's shell whose git starts no cleanup of git's own in a folder it
+ * pushes into: one that a remote of the working copy at `cwd` names now
+ * (`withFolderRemotes`), and any other, by its address or a later remote
+ * (`receiverSettings.ts`). A git that never answers must not hold a session's open.
+ */
+export async function shellForFolderRemotes(
+  shell: TaskShell | undefined,
+  cwd: string,
+): Promise<TaskShell | undefined> {
+  const limit = { limitMs: 10_000 };
+  const [remotes, settings] = await Promise.all([
+    remotesOf(cwd, limit),
+    receiverSettings((from) => systemSettings(from, limit)),
+  ]);
+  const named = withFolderRemotes(shell, remotes, cwd);
+  if (!settings) return named;
+  const env = {
+    ...named?.env,
+    [GIT_SETTINGS_ENV]: settings,
+    // The launcher of the app's own git reads the name above, and another git on a Mac keeps its own system's.
+    ...(bundledGit() ? {} : { GIT_CONFIG_SYSTEM: settings }),
+  };
+  return { ...named, env, path: named?.path ?? [] };
+}
+
+/**
+ * The system's settings file of the git that runs here; undefined where it has
+ * none. Asked in `from`, which is there and no repository, and in none above
+ * it: git ends the same way for a repository or a folder it cannot read.
+ */
+async function systemSettings(
+  from: string,
+  options: NonNullable<Parameters<typeof git>[2]>,
+): Promise<string | undefined> {
+  const own = bundledGit()?.env.GIT_CONFIG_SYSTEM;
+  if (own) return own;
+  const list = ["config", "--system", "--list", "--show-origin", "-z"];
+  const env = { ...options.env, GIT_CEILING_DIRECTORIES: dirname(from) };
+  const said = await runGit(from, list, { ...options, env }).catch((error: unknown) => {
+    // Git's own way to end where there is no such file.
+    if ((error as { code?: unknown }).code === 128) return "";
+    throw error;
+  });
+  const [origin = ""] = said.split("\0");
+  return origin.startsWith("file:") ? origin.slice("file:".length) : undefined;
+}
+
+/** A push, which starts no cleanup of git's own where it goes into a folder: the app's own follows there. */
+async function push(
+  repoDir: string,
+  args: string[],
+  options: NonNullable<Parameters<typeof git>[2]>,
+): Promise<string> {
+  const at = args.indexOf("push") + 1;
+  const to = pushedTo(args.slice(at));
+  // Another transport's address (`ext::`) is no folder's, and says so itself.
+  if (!to || to.includes("::")) return runGit(repoDir, args, options);
+  const { input: _, onStart: __, ...reading } = options;
+  const addresses = (await remotesOf(repoDir, reading)).get(to) ?? [to];
+  const folders = foldersAmong(addresses, repoDir);
+  if (folders.length === 0) return runGit(repoDir, args, options);
+  const said =
+    folders.length === addresses.length
+      ? await runGit(repoDir, args.toSpliced(at, 0, RECEIVE_PACK), options)
+      : await runGit(repoDir, args, {
+          ...options,
+          systemSettings: await receiverSettings((from) => systemSettings(from, reading)),
+        });
+  for (const folder of folders) inBackground(() => cleanReceiver(folder));
   return said;
 }
 
@@ -169,6 +282,20 @@ function commandOf(args: readonly string[]): string | undefined {
   let at = 0;
   while (args[at] === "-c") at += 2;
   return args[at];
+}
+
+/**
+ * The commands that print a remote's address and reach no host. With the
+ * app's route among their settings (`gitRouteParameters`) they would name this
+ * computer's own endpoint for the code host, an address no other computer
+ * reaches and that changes at the next start.
+ */
+function printsAddress(args: readonly string[]): boolean {
+  const command = commandOf(args);
+  return (
+    (command === "ls-remote" && args.includes("--get-url")) ||
+    (command === "remote" && (args.includes("get-url") || args.at(-1) === "-v"))
+  );
 }
 
 /** Git takes a deleted branch's settings out of `.git/config`, so this writes that file too. */
@@ -194,70 +321,81 @@ const READS = new Set([
 ]);
 
 const cleanups = new GitCleanups({
-  clean: async (gitFolder) => {
-    const wanted = await runGit(
-      gitFolder,
-      ["config", "--type=bool", "--default=true", "--get", "maintenance.auto"],
-      {},
-    );
-    // Git reads this setting only where a command of its own starts the cleanup.
-    if (wanted === "false") return;
-    // Before git 2.47 the cleanup puts itself in the background unless told not to, and says nothing of how it ended.
-    const maintain = async (only: readonly string[]) => {
-      const run = () =>
-        runGit(
-          gitFolder,
-          [...only, "-c", "gc.autoDetach=false", "maintenance", "run", "--auto", "--quiet"],
-          { ownGroup: true },
-        );
-      try {
-        await run();
-      } catch (caught) {
-        // Read only once a cleanup failed: a project with many branches has a file for each.
-        const removed = await removeLeftOverLocks(gitFolder);
-        if (removed.length === 0) throw caught;
-        console.warn(
-          `[workspace] cleaning up ${gitFolder}: removed ${removed.join(", ")}, left by a stopped git; trying again`,
-        );
-        await run();
-      }
-    };
-    await maintain(WITHOUT_WORKTREE_PRUNING);
-    await withWorktreeFiles(gitFolder, () => maintain(ONLY_WORKTREE_PRUNING));
-    await packLeftLooseObjects(gitFolder, (args) => runGit(gitFolder, args, { ownGroup: true }));
-  },
+  clean: (gitFolder) =>
+    cleanUp(gitFolder, {
+      run: (args, options) => runGit(gitFolder, args, { ...options, ownGroup: true }),
+      queued: (prune) =>
+        withWorktreeFiles(gitFolder, "cleanup-worktree-prune", (common) =>
+          holdingAwayCopies(common, prune),
+        ),
+    }),
   onFailure: (gitFolder, caught, waitMs) =>
     console.warn(
       `[workspace] cleaning up ${gitFolder}: ${gitFailure(caught)}; not again for ${waitMs / 3_600_000} h`,
     ),
 });
 
-/**
- * Keeps every git the app starts from cleaning a project up, the app's own
- * cleanup after a fetch and git's after a commit or a merge alike, until the
- * release it answers is called.
- */
+/** Starts none of the app's own cleanups until the release it answers is called. */
 export const holdCleanups = (): (() => void) => cleanups.hold();
 
-/** The cleanups fetches asked for that have not ended, for `cleanupsSettled`. */
-const cleaning = new Set<Promise<void>>();
+/** The cleanups asked for that have not ended, for `cleanupsSettled`. */
+const cleaning = new BackgroundWork(background);
 
 /**
- * Resolves once every cleanup a fetch asked for has ended. Whoever removes a
+ * Resolves once every cleanup asked for has ended. Whoever removes a
  * project's folder, such as a test's scratch folder, waits here first: a
  * cleanup still running there fails and warns after the folder is gone, and
  * under vitest a warning after the test file ended fails the whole run.
  */
-export async function cleanupsSettled(): Promise<void> {
-  while (cleaning.size > 0) await Promise.allSettled([...cleaning]);
+export const cleanupsSettled = (): Promise<void> => cleaning.settled();
+
+/**
+ * Asks for the app's own cleanup of the project `repoDir` is in, which runs on
+ * after this returns and never fails its caller. Each fetch asks. So does what
+ * commits or merges in a project the app may never fetch, the save of a
+ * crewmate's unlanded commits included, since no git the app or a crewmate runs
+ * starts git's own cleanup there (`startGit`, `gitRouteEnv`) and nothing else
+ * would keep its loose files few. A push into a folder asks for that one.
+ */
+export function askCleanup(repoDir: string): void {
+  inBackground(() => cleanProjectOf(repoDir));
 }
 
-/** Asks for the cleanup a fetch in `repoDir` would have started, and never fails the fetch. */
-async function cleanAfterFetch(repoDir: string): Promise<void> {
+/**
+ * Asks for the cleanup of each folder the project's remotes push into, which a
+ * crewmate's own push leaves to the app (`shellForFolderRemotes`).
+ */
+export function askRemotesCleanup(repoDir: string): void {
+  inBackground(async () => {
+    for (const addresses of (await remotesOf(repoDir)).values())
+      for (const folder of foldersAmong(addresses, repoDir)) await cleanReceiver(folder);
+  });
+}
+
+/** Runs a cleanup on after its asker, below the UI even where the asker's own gits are not. */
+function inBackground(work: () => Promise<void>): void {
+  cleaning.start("clean-up-project", usualPriority.run(false, work));
+}
+
+async function cleanProjectOf(repoDir: string): Promise<void> {
   // A cleanup of the folder a clone's settings are in would not see what its checkout holds.
   if (cloneAround(repoDir)) return;
   const gitFolder = await gitFolderOf(repoDir).catch(() => undefined);
   if (gitFolder) await cleanups.ask(gitFolder);
+}
+
+/** Cleans up the repository a push went into, found at `folder` as git finds it there, unless it asks for no cleanup after one. */
+async function cleanReceiver(folder: string): Promise<void> {
+  // Git looks for a repository at the folder itself, never in one above it.
+  const env = { GIT_CEILING_DIRECTORIES: dirname(folder) };
+  for (const at of [folder, `${folder}.git`]) {
+    const gitFolder = await gitFolderOf(at, { env }).catch(() => undefined);
+    if (!gitFolder) continue;
+    const asked = ["config", "--type=bool", "--default=true", "--get", "receive.autogc"];
+    if ((await runGit(gitFolder, asked, {}).catch(() => "false")) === "true")
+      await cleanProjectOf(gitFolder);
+    return;
+  }
 }
 
 /** The git folder every working copy of one repository shares, by its one real path. */
@@ -273,21 +411,41 @@ export async function gitFolderOf(
   );
 }
 
+const LONG_HOLD_MS = 5_000;
+
 /**
  * Canonical-common-directory queue for worktree operations, task remote
  * writes, task branch marks and branch deletions: git locks `.git/config` for
  * each write and fails a second writer, at once before git 2.56 and after a
  * second's wait since. Never call it, or `git` for a command it queues, from
  * inside a queued `run`, which would wait on itself.
+ *
+ * The queue has no time limit and every start and close of the project's
+ * tasks waits in it, so a `run` that holds it for `LONG_HOLD_MS` or more is
+ * logged by `what`, the only record of what the others waited for.
  */
 export async function withWorktreeFiles<T>(
   repoDir: string,
-  run: () => Promise<T>,
+  what: string,
+  run: (common: string) => Promise<T>,
   options: NonNullable<Parameters<typeof git>[2]> = {},
 ): Promise<T> {
   const common = await gitFolderOf(repoDir, options);
   const previous = worktreeCommands.get(common) ?? Promise.resolve();
-  const command = previous.catch(() => {}).then(run);
+  const command = previous
+    .catch(() => {})
+    .then(async () => {
+      const startedAt = performance.now();
+      try {
+        return await run(common);
+      } finally {
+        const heldMs = performance.now() - startedAt;
+        if (heldMs >= LONG_HOLD_MS)
+          console.warn(
+            `[workspace] ${what} held the worktree queue of ${common} for ${Math.round(heldMs / 1000)} s`,
+          );
+      }
+    });
   worktreeCommands.set(common, command);
   try {
     return await command;
@@ -332,7 +490,7 @@ export function inheritWorktreeRemotes(
   remote?: { origin: string; pushOrigin?: string },
   assignedBranch?: string,
 ): Promise<void> {
-  return withWorktreeFiles(repo, async () => {
+  return withWorktreeFiles(repo, "bind-task-remote", async () => {
     const branch = assignedBranch ?? (await git(dir, ["branch", "--show-current"]));
     if (!branch) throw new Error("The task working copy has no branch to bind.");
     const name = taskRemoteName(branch);
@@ -376,7 +534,7 @@ export function inheritWorktreeRemotes(
 
 /** Release only this app task's remote and tracking refs when its tree is retired. */
 export function releaseTaskRemote(repo: string, branch: string): Promise<void> {
-  return withWorktreeFiles(repo, async () => {
+  return withWorktreeFiles(repo, "release-task-remote", async () => {
     const name = taskRemoteName(branch);
     if (!(await configValues(repo, [], `remote.${name}.url`)).length) return;
     if (
@@ -389,7 +547,7 @@ export function releaseTaskRemote(repo: string, branch: string): Promise<void> {
 
 /** Save a temporary folder push override and its original values in native private Git config. */
 export function setManagedOriginPush(repo: string, push: string): Promise<void> {
-  return withWorktreeFiles(repo, async () => {
+  return withWorktreeFiles(repo, "set-origin-push", async () => {
     const file = await git(repo, ["rev-parse", "--path-format=absolute", "--git-path", "config"]);
     await editGitConfig(
       file,
@@ -414,7 +572,7 @@ export function setManagedOriginPush(repo: string, push: string): Promise<void> 
 }
 
 export function clearManagedOriginPush(repo: string): Promise<void> {
-  return withWorktreeFiles(repo, async () => {
+  return withWorktreeFiles(repo, "clear-origin-push", async () => {
     const file = await git(repo, ["rev-parse", "--path-format=absolute", "--git-path", "config"]);
     await editGitConfig(file, async (lock) => {
       const scope = ["--file", lock];
@@ -475,7 +633,7 @@ export function placeMovedPushes(
       `\tcontributionPushPrevious = ${gitConfigValue(JSON.stringify(managed.previous))}`,
     );
   if (!lines.length) return Promise.resolve();
-  return withWorktreeFiles(repo, async () => {
+  return withWorktreeFiles(repo, "place-moved-pushes", async () => {
     const file = await git(repo, ["rev-parse", "--path-format=absolute", "--git-path", "config"]);
     await editGitConfig(file, (lock) => appendFile(lock, `\n${lines.join("\n")}\n`), true);
   });
@@ -492,9 +650,31 @@ async function unsetConfig(repo: string, args: string[]): Promise<void> {
   });
 }
 
-export async function configValues(repo: string, scope: string[], key: string): Promise<string[]> {
-  const data = await readConfig(repo, [...scope, "--null", "--get-all", key]);
+export async function configValues(
+  repo: string,
+  scope: string[],
+  key: string,
+  options: { cloneOwnSettings?: true } = {},
+): Promise<string[]> {
+  const data = await readConfig(repo, [...scope, "--null", "--get-all", key], options);
   return data ? data.split("\0").slice(0, -1) : [];
+}
+
+/**
+ * A remote's address as saved, never as a `url.<base>.insteadOf` rule rewrites
+ * it, which `git remote get-url` applies: for an address another computer
+ * keeps, or that is compared with a saved one. A remote kept outside the
+ * config (.git/remotes) has only get-url's reading.
+ */
+export async function savedRemoteAddress(
+  repo: string,
+  name: string,
+  options: { timeoutMs?: number } = {},
+): Promise<string> {
+  const saved = await git(repo, ["config", "--get-all", `remote.${name}.url`], options).catch(
+    () => "",
+  );
+  return saved.split("\n")[0]?.trim() || git(repo, ["remote", "get-url", name], options);
 }
 
 /**
@@ -508,7 +688,9 @@ export async function configMatching(
   limitMs?: number,
 ): Promise<ReadonlyMap<string, readonly string[]>> {
   const found = new Map<string, string[]>();
-  const data = await readConfig(repo, ["--null", "--get-regexp", pattern], limitMs);
+  const data = await readConfig(repo, ["--null", "--get-regexp", pattern], {
+    ...(limitMs ? { limitMs } : {}),
+  });
   for (const entry of data.split("\0").slice(0, -1)) {
     // A setting written with no value has no line of its own for one.
     const end = entry.indexOf("\n");
@@ -521,11 +703,12 @@ export async function configMatching(
 }
 
 /** What `git config` prints, or nothing where it ends 1: no such setting. */
-async function readConfig(repo: string, args: string[], limitMs?: number): Promise<string> {
-  return git(repo, ["config", ...args], {
-    trim: false,
-    ...(limitMs ? { limitMs } : {}),
-  }).catch((error: unknown) => {
+async function readConfig(
+  repo: string,
+  args: string[],
+  options: { limitMs?: number; cloneOwnSettings?: true },
+): Promise<string> {
+  return git(repo, ["config", ...args], { trim: false, ...options }).catch((error: unknown) => {
     if ((error as { code?: unknown }).code === 1) return "";
     throw error;
   });
@@ -588,11 +771,18 @@ const worktreeCommands = new Map<string, Promise<unknown>>();
 function runGit(
   repoDir: string,
   args: string[],
-  options: Parameters<typeof startGit>[2],
+  asked: Parameters<typeof startGit>[2],
 ): Promise<string> {
+  // Read here, since a start that waits its turn below may run in another call's context.
+  const options =
+    usualPriority.getStore() && !asked.onStart ? { belowUi: false as const, ...asked } : asked;
   // The whole start waits its turn, the environment it builds included: that is half its cost.
   const start = (hooksOff: readonly string[]) =>
-    gitStarts.start(() => startGit(repoDir, args, options, hooksOff));
+    waitingOn(
+      // i18n-exempt: a log line names the command it waits on
+      `git ${args.find((arg, at) => !arg.startsWith("-") && !/^-[cC]$/.test(args[at - 1] ?? ""))}`,
+      () => gitStarts.start(() => startGit(repoDir, args, options, hooksOff)),
+    );
   // The app's own git is newer than the one version that needs its hooks named
   // (tests/release-contract.test.ts), so only the search path's git is asked.
   if (bundledGit()) return start([]);
@@ -623,12 +813,14 @@ async function startGit(
     trim?: boolean;
     input?: string;
     signal?: AbortSignal;
-    /** Keeps this command from starting git's automatic cleanup (`gitCleanup.ts`). */
-    noCleanup?: boolean;
     ownGroup?: boolean;
     onStart?: (pid: number) => void;
+    belowUi?: false;
     ownSigning?: boolean;
+    ownMaintenance?: boolean;
     cloneOwnSettings?: true;
+    /** A settings file that stands in the system's place and includes it (`receiverSettings.ts`). */
+    systemSettings?: string;
   },
   hooksOff: readonly string[],
 ): Promise<string> {
@@ -637,21 +829,25 @@ async function startGit(
   const clone = options.cloneOwnSettings ? null : cloneAround(repoDir);
   if (clone && !READS.has(commandOf(args) ?? "")) await refuseLinksWithin(clone);
   const cloneEnv = clone ? await cloneGitEnvironment(repoDir) : undefined;
-  // Checkouts and removals can touch tens of thousands of files: below the UI.
-  const command = atUtilityQos(app?.binary ?? "git", ["-C", repoDir, ...args]);
+  // Checkouts and removals can touch tens of thousands of files: below the UI wherever one is drawn.
+  const command = atWorkPriority(app?.binary ?? "git", ["-C", repoDir, ...args], options.belowUi);
   // A push carries a key for itself alone; any other command fetches with the key every child carries.
   const key = gitOperationKey(operationRefs(args), args.join(" ").slice(0, 120));
   // Worktree/commit plumbing must not stall on user hooks or signing (a local
-  // merge signs by asking for it, under its own time limit: `signedMerge.ts`),
+  // merge and a new project's first commit sign by asking for it, under their
+  // own time limit: `signedMerge.ts`, `firstCommit.ts`),
   // and a host the app signs in to answers only through its git endpoint (`hostEnv.ts`).
   const parameters = [
     ...(options.ownSigning ? [] : ["'commit.gpgsign=false'"]),
+    fileHooksOff(),
     ...HOOKS_OFF,
     ...hooksOff,
     // A person's own settings can ask for these, and each would act on a clone by its own.
     ...(clone ? ["'core.fsmonitor=false'", "'submodule.recurse=false'"] : []),
-    ...(clone || options.noCleanup || cleanups.held ? ["'maintenance.auto=false'"] : []),
-    ...gitRouteParameters(),
+    // Git's own cleanup after a fetch, a commit or a merge can delete the only
+    // copy of an object (`gitPacking.ts`), so the app asks for its own (`askCleanup`).
+    ...(options.ownMaintenance ? [] : ["'maintenance.auto=false'"]),
+    ...(printsAddress(args) ? [] : gitRouteParameters()),
   ].join(" ");
   const stdout = await runGitProcess(command.file, command.args, {
     maxBuffer: 16 * 1024 * 1024,
@@ -668,6 +864,7 @@ async function startGit(
       ...options.env,
       // Where that git's own parts are: never the caller's to change.
       ...app?.env,
+      ...(options.systemSettings ? { GIT_CONFIG_SYSTEM: options.systemSettings } : {}),
       // Left alone, `git status` takes index.lock to save the refreshed
       // index, and a commit the person or a crewmate makes in that folder
       // meanwhile fails. What has to write the index still locks it.
@@ -696,7 +893,7 @@ export async function cloneGitEnvironment(dir: string): Promise<NodeJS.ProcessEn
  */
 export async function writeGitBlob(repoDir: string, object: string, to: string): Promise<void> {
   const app = bundledGit();
-  const command = atUtilityQos(app?.binary ?? "git", ["-C", repoDir, "cat-file", "blob", object]);
+  const command = atWorkPriority(app?.binary ?? "git", ["-C", repoDir, "cat-file", "blob", object]);
   const child = spawn(command.file, command.args, {
     env: { ...hostEnv(), ...(await cloneGitEnvironment(repoDir)), ...app?.env },
     stdio: ["ignore", "pipe", "pipe"],
@@ -722,13 +919,18 @@ export async function writeGitBlob(repoDir: string, object: string, to: string):
     });
 }
 
-/** A git failure's first meaningful line, for a timeline-sized reason. */
+/**
+ * The app's refusal line (`refusalLine`), or else a git failure's first
+ * meaningful line, for a timeline-sized reason.
+ */
 export function gitFailure(caught: unknown): string {
   const failure = caught as { stderr?: string; message?: string };
   const lines = `${failure.stderr ?? ""}\n${failure.message ?? String(caught)}`
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean);
+  const refusal = refusalLine(lines);
+  if (refusal) return refusal;
   const reason = lines.find((line) => /^(fatal|error):/.test(line)) ?? lines[0] ?? "unknown error";
   return reason.length > 200 ? `${cutText(reason, 200)}...` : reason;
 }
@@ -772,11 +974,11 @@ export async function unpushedPast(
   head: string,
 ): Promise<Unpushed | undefined> {
   if (head === pushed) return undefined;
-  const listed = await git(cwd, [
-    "rev-list",
-    `--max-count=${UNPUSHED_LIMIT}`,
-    `${pushed}..${head}`,
-  ]).catch(() => "");
+  const listed = await git(
+    cwd,
+    ["rev-list", `--max-count=${UNPUSHED_LIMIT}`, `${pushed}..${head}`],
+    { env: NO_LAZY_FETCH },
+  ).catch(() => "");
   const commits = listed.split("\n").filter(Boolean);
   return commits.length > 0 ? { head, commits } : undefined;
 }
@@ -814,16 +1016,6 @@ export async function isGitRepo(dir: string): Promise<boolean> {
 }
 
 /**
- * The git tree id of a commit (INF-7520): the same id for two commits means
- * the same files, whatever their messages or history. Null when the commit
- * is not here. Spawned through `git()`, which uses hostEnv.
- */
-export async function readFilesTree(repoDir: string, headSha: string): Promise<string | null> {
-  const tree = await git(repoDir, ["rev-parse", "--verify", `${headSha}^{tree}`]).catch(() => "");
-  return tree || null;
-}
-
-/**
  * The attribute a project marks its generated files with in `.gitattributes`,
  * as GitHub reads it to fold their differences away (docs/forge.md, "A
  * generated commit").
@@ -834,29 +1026,32 @@ export const GENERATED_ATTRIBUTE = "linguist-generated";
  * Which of `files` the project marks generated by the `.gitattributes` the
  * commit `at` holds. Read through an index of that commit alone, kept in the
  * folder's git directory under a name of its own, so no file of the folder,
- * not its own index and not another reader's moves.
+ * not its own index and not another reader's moves. A partial clone may ask
+ * its remote for the attributes' contents, so `stop` ends these reads too.
  */
 export async function generatedPaths(
   repoDir: string,
   at: string,
   files: readonly string[],
+  stop: { signal?: AbortSignal } = {},
 ): Promise<Set<string>> {
   if (files.length === 0) return new Set();
   const index = resolve(
     repoDir,
-    await git(repoDir, [
-      "rev-parse",
-      "--git-path",
-      `infinitary-generated-${randomUUID().slice(0, 8)}.index`,
-    ]),
+    await git(
+      repoDir,
+      ["rev-parse", "--git-path", `infinitary-generated-${randomUUID().slice(0, 8)}.index`],
+      stop,
+    ),
   );
   const env = { GIT_INDEX_FILE: index };
   try {
-    await git(repoDir, ["read-tree", at], { env });
+    await git(repoDir, ["read-tree", at], { env, ...stop });
     const answer = (
       await git(repoDir, ["check-attr", "-z", "--cached", GENERATED_ATTRIBUTE, "--", ...files], {
         env,
         trim: false,
+        ...stop,
       })
     ).split("\0");
     const generated = new Set<string>();

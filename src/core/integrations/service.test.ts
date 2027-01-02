@@ -788,6 +788,33 @@ describe("per-action approval (INF-950)", () => {
     expect(seen).toEqual(["allow", "never", "ask"]);
   });
 
+  // INF-18091: a connection replaced under its id withdraws the asks kept for
+  // it, so the service tells the crew each time the references kept change,
+  // and only then.
+  it("tells the crew when a connection is replaced or removed, and not on a push that changes no reference", async () => {
+    const f = fixture();
+    const told: string[][] = [];
+    const service: IntegrationsService = new IntegrationsService({
+      ...f.options,
+      connectionsChanged: () => told.push([...service.standing.refs()]),
+    });
+    service.changed();
+    const first = f.store.connections()["mcp-notes"]?.ref;
+    service.changed();
+    service.configure("mcp-notes", { name: "Home notes" });
+    expect(told).toEqual([[first]]);
+
+    f.account("another-account");
+    service.changed();
+    const second = f.store.connections()["mcp-notes"]?.ref;
+    expect(second).not.toBe(first);
+    expect(told.at(-1)).toEqual([second]);
+
+    await service.remove("mcp-notes");
+    expect(told.at(-1)).not.toContain(second);
+    expect(told).toHaveLength(3);
+  });
+
   // The captain's answer on INF-9048's review: "Keep Allow once when Infinitary did not ask
   // about that send". The place's question says whether the app's own card came before it.
   it("marks a place's question about a call that ran with no card of the app's own, and no other", async () => {

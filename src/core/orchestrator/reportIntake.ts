@@ -8,6 +8,7 @@ import {
   type ResponseCard,
 } from "@shared/crewResponses";
 import type { CrewStopOwner } from "@shared/crewStopOwners";
+import { reportSummary } from "@shared/feed";
 import { STANDING_WORDS_FROM } from "@shared/holds";
 import {
   checkApproval,
@@ -22,8 +23,10 @@ import {
   validationRevision,
 } from "@shared/liveValidation";
 import { fencedListReminder } from "@shared/outsideData";
+import { SANDBOX_LACKS_MAX } from "@shared/placement";
 import { keptRecoveryWaySchema, workWaitSchema } from "@shared/recovery";
 import { deliveryFor } from "@shared/repos";
+import { CLOUD } from "@shared/runsIn";
 import { type PlanItem, planCounts, planOf, readPlanItems } from "@shared/taskPlan";
 import type { CrewStop } from "@shared/tasks";
 import { savedShortTitle, shortTitleRefusal, taskTitleRefusal } from "@shared/taskTitle";
@@ -62,9 +65,10 @@ import { repeatedFixes } from "./repeatedFixes";
 import { implausibleReport } from "./reportPlausibility";
 import type { ReportSortResult } from "./reportSort";
 import { carryPassedReview, taskChangeReader } from "./reviewCarry";
-import { isCaptainWord } from "./reviewHistory";
+import { besidesPermissions, isCaptainWord } from "./reviewHistory";
 import { planOpen, savedPlanText } from "./savedPlan";
 import { carryTakenOverReview } from "./takeoverCarry";
+import { stackAsks } from "./validationQuestion";
 import { retireCheckQuestions } from "./validationQuestionRetire";
 
 /** Why a page a reader waited to open retired when its report declared its work finished. */
@@ -505,8 +509,8 @@ export class ReportIntake {
       );
     }
     // #2120: an auto-fix finding the builder already got at this version,
-    // with no answer or reply of the captain's since, is not sent again; the
-    // reviewer asks the captain or drops it.
+    // with no answer or reply of the captain's since (the reviewer's own
+    // permissions aside), is not sent again; the reviewer asks the captain or drops it.
     if (input.kind === "review" && builder && assigned) {
       const repeated = repeatedFixes({
         validation: builder.delivery?.liveValidation,
@@ -515,7 +519,8 @@ export class ReportIntake {
         revision: assigned.revision,
         stateRevision: assigned.stateRevision ?? 0,
         review: input,
-        answeredAt: this.options.tasks.timeline(task.id).findLast(isCaptainWord)?.at,
+        answeredAt: besidesPermissions(this.options.tasks.timeline(task.id)).findLast(isCaptainWord)
+          ?.at,
         sent: (once) => this.options.inbox.woken(builder.id, once),
       });
       if (repeated.length)
@@ -532,7 +537,11 @@ export class ReportIntake {
       head,
       ...(builder
         ? { reviewer: task.id, assignment: record.delivery?.validationAssignment }
-        : { allowances: kept, publication: await this.publishedFrom(current) }),
+        : {
+            allowances: kept,
+            asks: stackAsks(this.host.cards),
+            publication: await this.publishedFrom(current),
+          }),
     });
     if (currentHead !== undefined)
       this.options.tasks.delivery.recordChangeEvidence(owner.id, { validationHead: currentHead });
@@ -608,14 +617,21 @@ export class ReportIntake {
       }),
       () => {},
     );
-    task.explicitReport = report;
-    task.explicitSummary = summary?.replace(/\s+/g, " ").trim() || undefined;
+    // A later report in one turn joins the earlier ones, in the order sent: a
+    // correction sent after a full report must not leave the outcome and the
+    // reports field with the correction alone (INF-20745). Only the words
+    // join; the summary, declarations and result are the newest call's.
+    const earlier = task.explicitReport;
+    const joined = earlier !== undefined && earlier !== report;
+    task.explicitReport = joined ? `${earlier}\n\n${report}` : report;
+    task.explicitSummary = heldSummary || (joined ? reportSummary(report) : undefined);
     task.explicitDeclared = declaration;
     task.explicitHeard = this.host.verdictHeard(task.id);
     task.explicitCall = this.options.tasks.turns.reportCallsMade(task.id);
     this.host.noteTaskActivity(task);
     if (responseReceipts.length) this.host.pokeInbox();
     const receipt = ["Reported."];
+    if (joined) receipt.push(JOINED_REPORT_RECEIPT);
     const cut = wholeAsksReceipt(
       declaration?.whole,
       this.options.tasks.get(task.id)?.key || task.id,
@@ -829,6 +845,7 @@ export class ReportIntake {
     }
     const ask = declared?.needsFirstmate?.replace(/\s+/g, " ").trim();
     const record = this.options.tasks.get(task.id);
+    const sandboxLacks = sandboxLacksOf(declared, record);
     const taskKey = record?.key || task.id;
     const whole: WholeAsks = {};
     // A reader's ask and reason arrive cut and marked (`readerReport`): a
@@ -883,6 +900,7 @@ export class ReportIntake {
     const stop = this.checkStop(declared, waitsOn);
     const needs = {
       ...(stop ? { stop } : {}),
+      ...(sandboxLacks ? { sandboxLacks } : {}),
       ...(responses?.length ? { responses } : {}),
       ...(waitsOn ? { waitsOn } : {}),
       ...(workWait ? { workWait } : {}),
@@ -1230,6 +1248,35 @@ export function wholeAsksReceipt(
 function declaresBesideValidation(declaration: Omit<ReportDeclaration, "validation">): boolean {
   return Object.values(declaration).some((value) => value !== undefined);
 }
+
+/** What a report says its task's cloud sandbox lacks, or a refusal with the fix. */
+function sandboxLacksOf(
+  declared: ReportDeclaration | undefined,
+  record: TaskRecord | undefined,
+): string | undefined {
+  if (declared?.sandboxLacks === undefined) return undefined;
+  const missing = declared.sandboxLacks.replace(/\s+/g, " ").trim();
+  if (record?.runsIn !== CLOUD)
+    throw new Error(
+      "Report refused: sandbox_lacks is only for a task whose shell runs in a cloud sandbox, and yours does not.",
+    );
+  if (!missing)
+    throw new Error("Report refused: sandbox_lacks names what the cloud sandbox is missing.");
+  if (missing.length > SANDBOX_LACKS_MAX)
+    throw new Error(
+      `Report refused: sandbox_lacks takes up to ${SANDBOX_LACKS_MAX} characters and yours has ${missing.length}; name what is missing there and put the rest in the report.`,
+    );
+  if (declared.finished || declared.wait || declared.checkBack || declared.stop)
+    throw new Error(
+      "Report refused: sandbox_lacks says how your work goes on; pass it without finished, waiting_on_captain, check_back or stop.",
+    );
+  return missing;
+}
+
+/** What a second report call in one turn is told it adds to (`recordExplicitReport`). */
+// i18n-exempt: a receipt served to the crewmate's model, never shown to a person
+export const JOINED_REPORT_RECEIPT =
+  "Your earlier report in this turn stays before this one in your task's outcome and its reports field; the summary, declarations and result are this report's, and a further report in this turn adds to both.";
 
 /** A report's words, trimmed, or a refusal with the fix. */
 function reportWords(text: string): string {

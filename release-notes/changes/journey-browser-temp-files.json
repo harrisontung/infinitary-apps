@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "journey-browser-temp-files",
+      "reason": "Internal: three browser journeys keep their own Chromium's temporary files in the test run's folder for them, and a lint rule refuses a journey that starts one without it. Nothing a person sees in the app changes."
+    }
+  ]
+}

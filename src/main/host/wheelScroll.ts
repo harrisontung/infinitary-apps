@@ -1,3 +1,7 @@
+import { namedScript } from "./namedScripts";
+
+export { canStillScrollExpression } from "./pageScripts";
+
 /**
  * A wheel scroll of a task page (docs/task-browser.md, "Input actions").
  * The wheel is real input. It lands on a later frame than the protocol
@@ -20,68 +24,6 @@ export type ProtocolSend = <T = Record<string, unknown>>(
 ) => Promise<T>;
 
 /**
- * Finds the scroller a wheel at this point can still move, and arms a wait
- * for that scroller's next scroll end. Returns false when nothing there can
- * move. A document scroll ends on the document, so that target accepts the
- * document as well. Any other scroller's end is ignored.
- */
-export function canStillScrollExpression(
-  direction: "up" | "down",
-  x: number,
-  y: number,
-  boundMs: number,
-): string {
-  return `(() => {
-    const direction = ${JSON.stringify(direction)};
-    const epsilon = 1;
-    const canMove = (node) => {
-      if (!node) return false;
-      const max = node.scrollHeight - node.clientHeight;
-      if (max <= epsilon) return false;
-      const top = node.scrollTop;
-      const reversed = top < -epsilon || getComputedStyle(node).flexDirection === "column-reverse";
-      if (reversed) return direction === "down" ? top < -epsilon : top > -max + epsilon;
-      return direction === "down" ? top < max - epsilon : top > epsilon;
-    };
-    const scrolls = (node) => {
-      if (node === document.scrollingElement || node === document.documentElement) return true;
-      const overflow = getComputedStyle(node).overflowY;
-      return overflow === "auto" || overflow === "scroll" || overflow === "overlay";
-    };
-    let target = null;
-    let node = document.elementFromPoint(${x}, ${y});
-    while (node) {
-      if (scrolls(node) && canMove(node)) { target = node; break; }
-      node = node.parentElement;
-    }
-    if (!target) return false;
-    const documentScroller =
-      target === document.documentElement ||
-      target === document.scrollingElement ||
-      target === document.body;
-    return (async () => new Promise((done) => {
-      const onEnd = (event) => {
-        const scrolled = event.target;
-        const ours =
-          scrolled === target ||
-          (documentScroller &&
-            (scrolled === document ||
-              scrolled === document.documentElement ||
-              scrolled === document.scrollingElement));
-        if (!ours) return;
-        removeEventListener("scrollend", onEnd, { capture: true });
-        done(true);
-      };
-      addEventListener("scrollend", onEnd, { capture: true });
-      setTimeout(() => {
-        removeEventListener("scrollend", onEnd, { capture: true });
-        done(false);
-      }, ${boundMs});
-    }))();
-  })()`;
-}
-
-/**
  * Send one wheel and return only after that scroller's scroll has ended, or
  * after the bound when the page never says so. Already at that edge: send
  * the wheel and return, so a scroll that cannot move does not wait the bound.
@@ -99,7 +41,7 @@ export async function wheelScroll(
     const armed = await send<{ result?: { objectId?: string; value?: unknown } }>(
       "Runtime.evaluate",
       {
-        expression: canStillScrollExpression(direction, x, y, boundMs),
+        expression: namedScript("canStillScroll", direction, x, y, boundMs),
         awaitPromise: false,
       },
     );

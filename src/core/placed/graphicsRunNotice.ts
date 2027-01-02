@@ -1,6 +1,7 @@
 import type { LoadFillsGraphics } from "@shared/load";
 import type { ComputerResourcesView } from "@shared/resources";
 import type { TypedWake } from "../orchestrator/wakes";
+import type { LinkFacts } from "./linkNotice";
 import type { OverAskFacts } from "./overAskNotice";
 
 const ONCE_PREFIX = "heavy-run-graphics:";
@@ -15,7 +16,7 @@ export type GraphicsRunFacts = LoadFillsGraphics & {
 };
 
 /** The wakes that reach a crewmate waiting on its own run, while the run still goes. */
-export type LiveRunFacts = OverAskFacts | GraphicsRunFacts;
+export type LiveRunFacts = OverAskFacts | GraphicsRunFacts | LinkFacts;
 
 /**
  * Tells a task's crewmate, once per run, that its running heavy run has filled

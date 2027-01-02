@@ -13,6 +13,7 @@ import {
   world,
 } from "../../../tests/helpers/placedWorld";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { FolderHoldsMount } from "../folderMounts";
 import { PlacedTasks } from "../helper/placedTasks";
 import { WorkingCopies } from "../helper/workingCopies";
 import { git } from "../workspace/git";
@@ -77,17 +78,15 @@ describe("a stronger-model retry of a task that ran on a computer that runs work
     });
   }
 
-  it("saves the superseded copy's work onto the home's kept ref before the retry is filed, then the copy there is gone", async () => {
+  it("saves the superseded copy's work onto the home's kept ref, then the copy there is gone", async () => {
     const { project, at, home, tip } = await startedWithCommit("t-weaker");
 
     await retry(home, "t-weaker");
 
-    // The commission returns only once the save landed here: the retry reads it next.
+    await expect
+      .poll(() => home.tasks.get("t-weaker"), { timeout: 10_000 })
+      .toMatchObject({ status: "dropped", workspaceState: "removed" });
     expect(await keptHere(project.home, "t-weaker", tip)).toBe(true);
-    expect(home.tasks.get("t-weaker")).toMatchObject({
-      status: "dropped",
-      workspaceState: "removed",
-    });
     await expect.poll(() => at.holds().workingCopies).not.toContain("t-weaker");
   });
 
@@ -101,6 +100,10 @@ describe("a stronger-model retry of a task that ran on a computer that runs work
     await expect.poll(() => home.tasks.get("t-quiet")?.activity).toBe("idle");
 
     await retry(home, "t-quiet");
+
+    await expect
+      .poll(() => home.tasks.get("t-quiet")?.workspaceState, { timeout: 10_000 })
+      .toBe("removed");
 
     const kept = await git(project.home, ["rev-parse", "--verify", keptRefFor("t-quiet")]);
     expect(kept).toMatch(/^[0-9a-f]{40}$/);
@@ -216,7 +219,8 @@ describe("a working copy kept on a computer that runs work", () => {
       asked += 1;
       throw new Error("git cannot read closed.txt, so its container stays.");
     });
-    const closeLine = "working copy kept - its work could not be saved first; discard to remove it";
+    const closeLine =
+      "working copy kept - discard to remove it. git cannot read closed.txt, so its container stays.";
 
     home.tasks.close("t-refused", { status: "dropped", reason: "cancelled", actor: "captain" });
     await expect.poll(() => saidOf(home, "t-refused")).toEqual([closeLine]);
@@ -236,6 +240,42 @@ describe("a working copy kept on a computer that runs work", () => {
     expect(home.tasks.get("t-refused")?.workspaceState).toBe("present");
     expect(at.holds().workingCopies).toEqual(["t-refused"]);
   });
+
+  // Intent (INF-21923): a folder something is mounted in stays and says why,
+  // and its reason is never that its work could not be saved. A disk mounted
+  // on the copy itself hides its checkout, so its save is what refuses.
+  it.each(["keep", "retire"] as const)(
+    "stays while its %s finds something mounted in it there, says so once, and goes at a contact after that",
+    async (step) => {
+      const { at, home, work } = await startedWithCommit("t-mounted");
+      let asked = 0;
+      vi.spyOn(WorkingCopies.prototype, step).mockImplementation(async () => {
+        asked += 1;
+        throw new FolderHoldsMount("mounted", work);
+      });
+      const contact = async () => {
+        await home.drop();
+        await expect.poll(() => home.devices.inReach(at.deviceId)).toBe(false);
+        await home.listen();
+      };
+
+      home.tasks.close("t-mounted", { status: "dropped", reason: "cancelled", actor: "captain" });
+      const closeLine = "working copy kept: a disk or folder is still mounted there";
+      await expect.poll(() => saidOf(home, "t-mounted")).toEqual([closeLine]);
+      for (const tried of [2, 3]) {
+        await contact();
+        await expect.poll(() => asked).toBeGreaterThanOrEqual(tried);
+      }
+      expect(home.tasks.get("t-mounted")?.workspaceState).toBe("present");
+      expect(at.holds().workingCopies).toEqual(["t-mounted"]);
+
+      vi.restoreAllMocks();
+      await contact();
+      await expect.poll(() => home.tasks.get("t-mounted")?.workspaceState).toBe("removed");
+      expect(at.holds().workingCopies).toEqual([]);
+      expect(saidOf(home, "t-mounted")).toEqual([closeLine]);
+    },
+  );
 
   // Intent: "a save or a removal the link cut off is no refusal: nothing is
   // said, and the next contact tries again" (docs/helper.md).

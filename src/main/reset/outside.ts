@@ -35,6 +35,7 @@ import {
   loadLibsecretApi,
 } from "../host/linuxSecretCustody";
 import {
+  OWN_CHROME_KEY_NAMES,
   SECRET_APPROVER_NAMES,
   SECRET_STANDBY_NAMES,
   SECRETS_CUSTODY_NAMES,
@@ -52,6 +53,8 @@ const SLOTS: readonly CustodySlot[] = [
   "root",
   "authority-head",
   "task-uses-head",
+  "project-uses-head",
+  "standby-locks-head",
   "post-quantum",
   "forge-sign-ins",
 ];
@@ -67,7 +70,8 @@ const MAC_FOLDERS = {
 
 /**
  * The names a flavor's items carry in the system's password store: its
- * Secrets, its standby lock and, on a Mac, its approval key. Each is the
+ * Secrets, its standby lock, its key to the person's own Chrome and, on a
+ * Mac, its approval key. Each is the
  * same name the app writes them under, so a reset never reaches another
  * flavor's items or anything else in the store.
  */
@@ -75,6 +79,7 @@ export function passwordStoreNames(platform: NodeJS.Platform, flavor: BuildFlavo
   return [
     SECRETS_CUSTODY_NAMES[flavor],
     SECRET_STANDBY_NAMES[flavor],
+    OWN_CHROME_KEY_NAMES[flavor],
     ...(platform === "darwin" ? [SECRET_APPROVER_NAMES[flavor]] : []),
   ];
 }
@@ -99,7 +104,7 @@ export function passwordStoreCustodies(input: {
     return names.map((name) =>
       linuxSealedCustody({
         name,
-        standby: name === SECRET_STANDBY_NAMES[input.flavor],
+        standby: name !== SECRETS_CUSTODY_NAMES[input.flavor],
         keyring: createLinuxSecretCustody(api, { store: name }),
         screen: async () => true,
       }),
@@ -187,7 +192,7 @@ export function clearPhoneKeys(input: {
 /**
  * This copy's own command, where Settings' link leads: inside the packaged
  * app, or the source's resources in a run from source, as the first mate
- * names it (`axiBinDir`, `src/core/services.ts`).
+ * names it (`axiBinDir`, `src/core/homeCrewReach.ts`).
  */
 export function ownCommand(app: {
   packaged: boolean;

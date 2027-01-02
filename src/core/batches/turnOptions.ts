@@ -10,6 +10,7 @@ import {
   missingCredit,
   pushBatch,
 } from "./combine";
+import { resumed } from "./combineResume";
 import { removeLeftovers } from "./leftovers";
 import { outsideTurn, turnEffect, turnGitRead, turnRead } from "./turns";
 
@@ -47,6 +48,7 @@ const FORGE_CALLS: Record<ForgeCall, "read" | "effect"> = {
   runsRunning: "read",
   watchedRuns: "read",
   watchedChecks: "read",
+  waitingPulls: "read",
   pull: "read",
   pullComments: "read",
   commitFiles: "read",
@@ -101,8 +103,9 @@ function calledOutside<T extends object>(owner: T): T {
 
 /**
  * Everything a combine's answer comes from: what it is given, and what its questions of the
- * record and the tasks answer for these changes. The commits' date is left out, and each
- * change's own time with it, since the same changes combined a minute later are the same batch.
+ * record and the tasks answer for these changes. The commits' date is left out, and each change's
+ * own times and the note of when it was read (`BatchChange.baseRead`) with it: the same changes
+ * combined a minute later, or after an approval that changed none of them, are the same batch.
  */
 export function combineKey({ at: _at, changes, fixTasks, ...input }: CombineInput): string {
   const carriers = [
@@ -114,7 +117,7 @@ export function combineKey({ at: _at, changes, fixTasks, ...input }: CombineInpu
   );
   return JSON.stringify([
     input,
-    changes.map(({ at: _when, ...change }) => change),
+    changes.map(({ at: _when, admitted: _joined, baseRead: _read, ...change }) => change),
     [...(fixTasks ?? [])],
     changes.map((change) => [
       change.after && input.merged?.(change.after),
@@ -136,22 +139,14 @@ export function combineKey({ at: _at, changes, fixTasks, ...input }: CombineInpu
  * batch's tip, every one of them is called as it is.
  */
 export function turnOptions(options: BatchesOptions): BatchesOptions {
-  const { unnamedBase, comments } = options;
-  const combineNow = options.combine ?? combine;
+  const { comments } = options;
+  const combineNow = resumed(options.combine ?? combine, combineKey);
   const builtOnVersion = options.builtOnVersion ?? batchVersionIn;
   const landed = options.landed ?? landedCommits;
   const creditLost = options.creditLost ?? missingCredit;
   const generated = options.generated ?? generatedOnTop;
   const push = options.push ?? pushBatch;
   const leftovers = options.leftovers ?? removeLeftovers;
-  /** The versions the project's line and open batch hold, any of which a change can sit on. */
-  const versions = (repoId: string) => {
-    const batch = options.repos.get(repoId)?.batch;
-    return [...(batch?.open?.members ?? []), ...(batch?.line ?? [])].map(({ taskId, head }) => [
-      taskId,
-      head,
-    ]);
-  };
   return {
     ...calledOutside(options),
     repos: calledOutside(options.repos),
@@ -181,16 +176,6 @@ export function turnOptions(options: BatchesOptions): BatchesOptions {
         () => generated(input),
         () => `generated:${JSON.stringify({ ...input, at: undefined })}`,
       ),
-    ...(unnamedBase
-      ? {
-          unnamedBase: (change, repo) =>
-            turnGitRead(
-              () => unnamedBase(change, repo),
-              () =>
-                `unnamed-base:${JSON.stringify([repo.origin, change.taskId, change.head, versions(repo.id)])}`,
-            ),
-        }
-      : {}),
     ...(comments
       ? {
           comments: (input) =>

@@ -7,12 +7,18 @@ import { RECORDING_UNPLAYABLE } from "../../src/renderer/src/design/cards/pictur
 import { scratchDir } from "../helpers/scratchDirs";
 import { DEMO_CARD_TITLE } from "./crewCards";
 import { DEMO_TARGET, startDemo } from "./demo";
-import { DEMO_CAPTION, DEMO_POSTER, DEMO_RECORDING } from "./demoFixtures";
+import { DEMO_CAPTION, DEMO_POSTER } from "./demoFixtures";
 import { bodyIn, cardBody } from "./frames";
 import { type LaunchedApp, launchApp } from "./launch";
 import { SPAWN_PROMPT_MARKER, startMockProvider } from "./mockProvider";
 import { promptInput } from "./prompt";
-import { DEMO_PROMPT_MARKER, DEMO_WITHDRAW_MARKER, demoCard } from "./scenarios/demoCard";
+import { joinByLink } from "./replacedPage";
+import {
+  DEMO_PROMPT_MARKER,
+  DEMO_WITHDRAW_MARKER,
+  demoCard,
+  LONG_DEMO_RECORDING,
+} from "./scenarios/demoCard";
 import {
   cardReply,
   clickInBody,
@@ -54,7 +60,7 @@ function clock(ms: number): string {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
 }
 
-const LENGTH = clock(DEMO_RECORDING.durationMs);
+const LENGTH = clock(LONG_DEMO_RECORDING.durationMs);
 
 function body(page: Page): FrameLocator {
   return cardBody(page, DEMO_CARD_TITLE);
@@ -76,6 +82,7 @@ async function playerState(page: Page) {
     duration: video.duration,
     loop: video.loop,
     error: video.error?.code ?? null,
+    pictures: video.getVideoPlaybackQuality().totalVideoFrames,
   }));
 }
 
@@ -105,16 +112,16 @@ test("the host keeps only a recording it could play, and the card shows its post
   expect(poster?.alt).toBe(DEMO_POSTER.alt);
   expect(poster?.demo).toMatchObject({
     kind: "mp4",
-    width: DEMO_RECORDING.width,
-    height: DEMO_RECORDING.height,
-    durationMs: DEMO_RECORDING.durationMs,
-    bytes: DEMO_RECORDING.bytes.length,
+    width: LONG_DEMO_RECORDING.width,
+    height: LONG_DEMO_RECORDING.height,
+    durationMs: LONG_DEMO_RECORDING.durationMs,
+    bytes: LONG_DEMO_RECORDING.bytes.length,
   });
   // The task keeps the very bytes the crewmate wrote, under its own folder.
   const dir = join(userDataDir, "crewmates", card.taskId, "cards");
   const kept = (await readdir(dir)).filter((name) => name.endsWith(".mp4"));
   expect(kept).toEqual([`${poster?.demo?.id}.mp4`]);
-  expect(await readFile(join(dir, kept[0] ?? ""))).toEqual(DEMO_RECORDING.bytes);
+  expect(await readFile(join(dir, kept[0] ?? ""))).toEqual(LONG_DEMO_RECORDING.bytes);
 
   const frame = body(page);
   const figure = frame.locator("figure[data-inf-demo]");
@@ -140,7 +147,7 @@ test("the Play button plays the demo once in the viewer, Replay plays it again, 
   await expect.poll(async () => (await playerState(page)).ended, { timeout: 15_000 }).toBe(true);
   const ended = await playerState(page);
   expect(ended).toMatchObject({ loop: false, error: null });
-  expect(ended.duration).toBeCloseTo(DEMO_RECORDING.durationMs / 1000, 0);
+  expect(ended.duration).toBeCloseTo(LONG_DEMO_RECORDING.durationMs / 1000, 0);
   const control = viewer(page).getByRole("button", { name: /^(Play|Pause|Replay)$/ });
   await expect(control).toHaveAccessibleName("Replay");
 
@@ -184,6 +191,28 @@ test("the poster opens the viewer paused on it, and the slider seeks by keys", a
   expect((await playerState(page)).paused).toBe(true);
   await page.keyboard.press("Escape");
   await expect(viewer(page)).toHaveCount(0);
+});
+
+// Reported bug: in a window on another computer, a card's recordings over 1 MB
+// stopped early, where the first piece that window was sent ended.
+test("a window on another computer plays the demo to its end, every picture shown", async () => {
+  const invite = await launched.page.evaluate(() =>
+    window.infinitary.devices.invite({ kind: "mac" }),
+  );
+  const other = await launchApp({ env: { INFINITARY_DEVICE_NAME: "MacBook Air" } });
+  try {
+    const { page } = other;
+    await joinByLink(page, invite.link);
+    await expect(shownCard(page, DEMO_CARD_TITLE)).toBeVisible({ timeout: 30_000 });
+    await showCard(page, DEMO_CARD_TITLE);
+    await pressKey(body(page).getByRole("button", { name: "Play the demo, 3 seconds" }), "Enter");
+    await expect.poll(async () => (await playerState(page)).ended, { timeout: 15_000 }).toBe(true);
+    const ended = await playerState(page);
+    expect(ended).toMatchObject({ error: null, pictures: LONG_DEMO_RECORDING.frames });
+    expect(ended.time).toBeCloseTo(LONG_DEMO_RECORDING.durationMs / 1000, 0);
+  } finally {
+    await other.close();
+  }
 });
 
 // biome-ignore lint/correctness/noEmptyPattern: Playwright requires a destructured fixture signature.

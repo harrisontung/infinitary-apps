@@ -87,6 +87,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.hintText
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -98,9 +99,7 @@ import androidx.compose.ui.unit.dp
 import com.getinfinitary.kit.PhoneCall
 import com.getinfinitary.kit.PhoneCallTurns
 import com.getinfinitary.kit.PhoneCardLinks
-import com.getinfinitary.kit.PhoneError
 import com.getinfinitary.kit.PhoneIntent
-import com.getinfinitary.kit.PhoneLastRound
 import com.getinfinitary.kit.PhoneConversation
 import com.getinfinitary.kit.PhoneConversationRound
 import com.getinfinitary.kit.PhoneLimits
@@ -114,7 +113,7 @@ import com.getinfinitary.kit.PhoneTakeBack
 import com.getinfinitary.kit.PhoneTurnLine
 import com.getinfinitary.kit.PhoneTurnReadOut
 import com.getinfinitary.kit.PhoneTurnWords
-import com.getinfinitary.kit.TurnMark
+import com.getinfinitary.kit.waitsAsk
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
@@ -129,8 +128,8 @@ import java.lang.ref.Reference
  * The message box, the iPhone's `MessageComposer`: the last two rounds above it, the newer in full and the older at half
  * strength, the newest alone while [cardUp] says Home's stage shows a card, then the box with Photos and Send. Each
  * round's press opens the Conversation. The box clears at the tap and the message stands as the newest round marked
- * sending; a refusal puts the words and photos back. Ctrl or Meta with Enter sends from a keyboard; dictation is the
- * keyboard's own. A copied picture pastes in as one more photo. For a minute after the computer names the newest
+ * sending, drawn by the session's last turn; a refusal puts the words and photos back. Ctrl or Meta with Enter sends
+ * from a keyboard; dictation is the keyboard's own. A copied picture pastes in as one more photo. For a minute after the computer names the newest
  * message, a revert icon beside it takes it back, and a long press on it (or the context-menu key) offers Revert and
  * Edit, whose send replaces it (docs/android.md, "The message box and the Conversation").
  * Call takes Send's place while there is nothing to send, and during a call the box grows by the call's row
@@ -169,8 +168,8 @@ fun MessageBox(
     val palette = LocalPalette.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val lastTurn by session.lastTurn.collectAsState()
     val busy by session.firstmateBusy.collectAsState()
+    val mateTurn by session.firstmateTurn.collectAsState()
     val sets by session.homeTakesPictureSets.collectAsState()
     val changesOff by session.changesOff.collectAsState()
     val canMessage by session.canMessage.collectAsState()
@@ -185,7 +184,8 @@ fun MessageBox(
     // Photos still being read, from the picker and pastes alike: Send waits for every one of them.
     var adding by remember { mutableIntStateOf(0) }
     val loading = adding > 0
-    var sending by remember { mutableStateOf<String?>(null) }
+    // The message stands as the newest round, drawn by the session's last turn, until the computer's own turn holds it.
+    val sending = intents.any { it.kind is PhoneIntent.Kind.Send }
     var focused by remember { mutableStateOf(false) }
     // Once the field has opened the box beside a card, focus anywhere in its column, as on the last turn a keyboard moved
     // to, keeps it open; the field alone would hide the last turn the moment focus reached it. Focus that lands in the
@@ -203,17 +203,12 @@ fun MessageBox(
     var reportingReply by rememberSaveable { mutableStateOf(false) }
     val hides = focused && WindowInsets.isImeVisible
     val onCall by session.call.shown.collectAsState()
+    // With no subscription to answer with, the box takes nothing and says what comes first, as the computer's does.
+    val connectFirst = connectHome(session)?.box
     // Call stands where Send does while there is nothing to send.
-    val callInSendsPlace = offersCall(session) && !onCall.on && text.isBlank() && photos.isEmpty() && !loading
+    val callInSendsPlace = connectFirst == null && offersCall(session) && !onCall.onAnywhere && text.isBlank() && photos.isEmpty() && !loading
 
     val rounds by session.stripRounds.collectAsState()
-    // The sent words stand as the newest round until the computer's own last turn moves past the mark taken at the tap.
-    // A message whose answer was lost stands, marked sending, until the snapshot after reconnecting settles it: the
-    // session's ledger lets it go, and a message taken back is back in the box (INF-2553).
-    var sentFrom by remember { mutableStateOf<TurnMark?>(null) }
-    var lost by remember { mutableStateOf(false) }
-    LaunchedEffect(lastTurn) { if (sending != null && TurnMark.of(lastTurn) != sentFrom) sending = null }
-    LaunchedEffect(intents, lost) { if (lost && intents.none { it.kind is PhoneIntent.Kind.Send }) { lost = false; sending = null } }
 
     /**
      * Reads the photos into the box. A picture a keyboard hands over can be read only until the InputContentInfo inside
@@ -241,18 +236,19 @@ fun MessageBox(
 
 
     val canChange = changesOff == null
+    // The turn the box offers to interrupt; a phone that may change nothing offers none, and neither does the small box
+    // beside the pill, where a finger meant for the words would press it.
+    val interruptible = mateTurn?.takeIf { it.offered && canChange && !besideRest }
     // The revert icon and Edit stand beside the newest message the computer named, not one still sending, for the minute
     // it may be taken back. The clock is read on every draw, as on the iPhone, since the strip can be hidden while the
     // minute ends; the tick only draws again when it does.
     val canTakeBack = takesBack && canChange
     val turns by session.call.turns.collectAsState()
     val turnsLeaving by session.call.turnsLeaving.collectAsState()
-    // The message still on its way is the newest round until the computer names it.
-    val strip = remember(rounds, turns, sending, besideRest, onCall.on) {
-        val held = listOfNotNull(sending?.let { PhoneConversationRound.held(PhoneLastRound(it, null), "sending") }) + rounds
-        if (besideRest) PhoneConversation.besideCard(held, turns, onCall = onCall.on) else PhoneConversation.strip(held, turns)
+    val strip = remember(rounds, turns, besideRest, onCall.on) {
+        if (besideRest) PhoneConversation.besideCard(rounds, turns, onCall = onCall.on) else PhoneConversation.strip(rounds, turns)
     }
-    val newest = if (sending == null) rounds.firstOrNull() else null
+    val newest = if (sending) null else rounds.firstOrNull()
     var tick by remember { mutableIntStateOf(0) }
     val revertible = if (canTakeBack && newest != null) tick.let { PhoneTakeBack.revertible(newest, System.currentTimeMillis()) } else null
     LaunchedEffect(newest?.askId, newest?.sentAt, newest?.takenBack, canTakeBack) {
@@ -309,7 +305,7 @@ fun MessageBox(
 
     // A read-only computer that hears messages takes plain words alone, so photos held from before hold Send until they
     // are removed rather than being dropped unsent; one that does not hear messages takes nothing from this box.
-    val canSend = canMessage && (canChange || photos.isEmpty()) && (text.isNotBlank() || photos.isNotEmpty()) && !loading && sending == null
+    val canSend = canMessage && connectFirst == null && (canChange || photos.isEmpty()) && (text.isNotBlank() || photos.isNotEmpty()) && !loading
 
     fun send() {
         if (!canSend) return
@@ -331,15 +327,11 @@ fun MessageBox(
                 pastCard?.let { put("pastCardId", JsonPrimitive(it)) }
             }),
         )
-        val mark = TurnMark.of(lastTurn)
         field.clearText(); photos.clear(); problem = null; replacing = null
         session.call.dismissProblem()
-        sending = words.trim().ifEmpty { PhoneMessages.`phoneComposerPictureOnly`() }
-        sentFrom = mark
-        lost = false
+        val intent = PhoneIntent.Kind.Send(words.trim().ifEmpty { PhoneMessages.`phoneComposerPictureOnly`() }, session.turnMark)
         scope.launch {
             try {
-                val intent = PhoneIntent.Kind.Send(words.trim(), mark)
                 val restore: () -> Unit = {
                     field.setTextAndPlaceCursorAtEnd(if (field.text.isEmpty()) words else words + "\n" + field.text)
                     val kept = PhonePictureBudget.kept(pictures + photos, sets) { it.data.size }
@@ -347,10 +339,9 @@ fun MessageBox(
                 }
                 if (replaced != null) session.replace(replaced, intent, args, restore)
                 else session.change(intent, PhoneRequest.`converse`, args, restore = restore)
-            } catch (error: kotlinx.coroutines.CancellationException) { throw error } catch (error: Exception) {
+            } catch (error: kotlinx.coroutines.CancellationException) { throw error } catch (_: Exception) {
                 // A lost answer leaves the message standing until the session settles it. Any other failure is a
                 // refusal: the session already said why in the change notice and the restore above put the message back.
-                if (error is PhoneError.Unconfirmed) lost = true else sending = null
             }
         }
     }
@@ -367,7 +358,8 @@ fun MessageBox(
         // Beside a card's pager the last turn waits for focus, but a live call's newest exchange stays, as the call holds the row.
         if (!onItsSide) {
             LastRounds(
-                strip, session.call, turnsLeaving, sending != null, busy, cardUp || onTop, openConversation, revertible,
+                strip, session.call, turnsLeaving, sending, busy, cardUp || onTop, openConversation, revertible,
+                stopping = mateTurn?.stopping == true, tryAgain = { ask -> TryAgain(session, ask, PhoneFonts.subheadline, Modifier.heightIn(min = 24.dp).wrapContentHeight()) },
                 revert = { ask -> session.launch { takeBack(ask) } }, edit = ::edit, report = { reportingReply = true },
             )
         }
@@ -412,7 +404,7 @@ fun MessageBox(
                 if (canChange && !besideRest) {
                     IconButton(
                         onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                        enabled = !loading && PhonePictureBudget.hasRoom(photos.map { it.data.size }, sets),
+                        enabled = !loading && connectFirst == null && PhonePictureBudget.hasRoom(photos.map { it.data.size }, sets),
                         modifier = middle.size(44.dp).testTag("photos-button")
                             .semantics { contentDescription = PhoneMessages.`phoneComposerPhotos`() },
                     ) { Icon(PhoneIcons.image, contentDescription = null, tint = palette.secondary, modifier = Modifier.size(20.dp)) }
@@ -422,33 +414,39 @@ fun MessageBox(
                         .padding(start = PhoneTheme.space2, end = if (restsEmpty) 0.dp else PhoneTheme.space2),
                     contentAlignment = if (onTop) Alignment.TopStart else Alignment.CenterStart,
                 ) {
-                    if (text.isEmpty()) Text(
-                        when {
+                    if (text.isEmpty()) {
+                        val hint = when {
+                            connectFirst != null -> connectFirst
                             onCall.on -> PhoneMessages.`phoneCallPlaceholder`()
                             besideRest -> PhoneMessages.`phoneComposerAskPlaceholder`()
                             else -> PhoneMessages.`phoneComposerPlaceholder`()
-                        },
-                        style = PhoneFonts.body, color = palette.muted, maxLines = 1,
-                        overflow = TextOverflow.Ellipsis)
+                        }
+                        // Interrupt takes the field's end, so beside it shorter words stand where those would not fit whole.
+                        FittingHint(if (interruptible == null || connectFirst != null) listOf(hint) else listOf(hint, PhoneMessages.`shellPromptMessageShortest`()))
+                    }
                     BasicTextField(
-                        state = field,
+                        state = field, enabled = connectFirst == null,
                         textStyle = PhoneFonts.body.copy(color = palette.text).ownDirectionFromLeading(), cursorBrush = SolidColor(palette.accent),
                         lineLimits = if (besideRest) TextFieldLineLimits.SingleLine
                             else TextFieldLineLimits.MultiLine(minHeightInLines = if (onTop) 4 else 1, maxHeightInLines = if (short) 2 else 6),
                         decorator = LinesCentered,
                         // A computer that lets the phone only read takes words alone, so there a copied picture offers no Paste.
                         modifier = (if (canChange) Modifier.contentReceiver { takePictures(it, ::addPhotos) } else Modifier)
-                            .fillMaxWidth().focusRequester(input).testTag("message-input").tabLeavesField().stylusField(LocalStylus.current)
+                            .fillMaxWidth().focusRequester(input).testTag("message-input")
+                            // The field covers the words behind it, and a field that takes nothing says why.
+                            .then(if (connectFirst == null) Modifier else Modifier.semantics { hintText = connectFirst })
+                            .tabLeavesField().stylusField(LocalStylus.current)
                             .onFocusChanged { focused = it.isFocused }
                             .onPreviewKeyEvent { event ->
-                                if (event.type == KeyEventType.KeyDown && PhoneKeyCommand.Send.matches(event)) {
-                                    send(); true
-                                } else false
+                                if (event.type != KeyEventType.KeyDown) false
+                                else if (PhoneKeyCommand.Send.matches(event)) { send(); true }
+                                else interruptFromField(event, session, field)
                             },
                     )
                 }
                 // Send's circle is drawn 48 dp wide, Material's minimum touch size, 4 dp past each side of its 40 dp box, so 12 dp
                 // of room beside this circle leaves 8 dp between the two circles.
+                interruptible?.let { InterruptButton(session, it.stopping, after = if (hides) 4.dp else PhoneTheme.space3, modifier = middle) }
                 if (hides) Box(middle) { HideKeyboardButton(circle = 40.dp, width = 40.dp + PhoneTheme.space3 * 2, height = 40.dp) }
                 if (callInSendsPlace) Box(middle) { PhoneCallButton(call) } else if (!restsEmpty) IconButton(
                     onClick = ::send, enabled = canSend,
@@ -456,11 +454,11 @@ fun MessageBox(
                         .testTag("send-button").semantics { contentDescription = PhoneMessages.`phoneCommonSend`() },
                 ) { Icon(PhoneIcons.send, contentDescription = null, tint = if (canSend) palette.onAccent else palette.muted, modifier = Modifier.size(18.dp)) }
                 // A phone on its side has no height to spare, so there the call's row stands beside the words.
-                if (onCall.on && onItsSide) PhoneCallRow(session.call, Modifier.width(260.dp))
+                if (onItsSide) CallRow(session, onCall, Modifier.width(260.dp))
             }
-            if (onCall.on && !onItsSide) PhoneCallRow(session.call)
+            if (!onItsSide) CallRow(session, onCall)
         }
-        onCall.problem?.let { PhoneCallNotice(it, session.mac.collectAsState().value.name, call, session.call::dismissProblem) }
+        onCall.problem?.let { PhoneCallNotice(it, session.mac.collectAsState().value.name, onCall.elsewhere?.device, call, session.call::dismissProblem) }
         val line = when {
             loading -> PhoneMessages.`phoneComposerAddingPhotos`()
             problem != null -> problem
@@ -470,8 +468,18 @@ fun MessageBox(
         line?.let { Text(it, style = PhoneFonts.caption, color = if (problem != null) palette.warning else palette.secondary, modifier = Modifier.testTag("message-line")) }
         // The computer's own update, while the versions differ or it moves on (docs/android.md, "Updating the computer").
         if (!session.isSample && !short) HomeUpdateControls(session)
+        // While the computer waits locked since its start, what waits and Unlock.
+        if (!session.isSample && !short) KeyringNotice(session)
+        // Last, so a notice already standing here keeps its place above it.
+        if (!short) QuietNotice(session, canChange)
     }
     if (reportingReply) ReportSheet(session, PhoneOutputReport.Target.Reply) { reportingReply = false }
+}
+
+/** The row a call gives the message box: this phone's own, or the one of a call on another device. */
+@Composable
+private fun CallRow(session: PhoneSession, call: PhoneCall.Shown, modifier: Modifier = Modifier) {
+    if (call.on) PhoneCallRow(session.call, modifier) else call.elsewhere?.let { PhoneOtherCallRow(it, session, modifier) }
 }
 
 /**
@@ -505,6 +513,8 @@ private fun LastRounds(
     cardUp: Boolean,
     open: () -> Unit,
     revertible: String?,
+    stopping: Boolean,
+    tryAgain: @Composable (String) -> Unit,
     revert: (String) -> Unit,
     edit: (PhoneConversationRound, String) -> Unit,
     report: () -> Unit,
@@ -542,7 +552,8 @@ private fun LastRounds(
                     leaving = turnsLeaving && shown.isTurn && round == null,
                     open = if (hidden) null else open, moves = moves,
                     report = report.takeIf { !hidden && !(isNewest && sending) && PhoneOutputReport.reportable(round?.reply) },
-                    newest = isNewest,
+                    newest = isNewest, stopping = stopping,
+                    tryAgain = shown.waitsAsk?.takeIf { line is MateLine.Reply && !hidden }?.let { id -> { tryAgain(id) } },
                 )
                 if (isNewest && shown.live?.captions == false) {
                     readOut.ReadsOut("${shown.id} you", shown.words?.takeIf { !it.arriving }?.text)
@@ -602,6 +613,9 @@ private fun Round(
     moves: TakeBackMoves? = null,
     report: (() -> Unit)? = null,
     newest: Boolean = false,
+    stopping: Boolean = false,
+    /** Try again, beside a reply that says Interrupted. */
+    tryAgain: (@Composable () -> Unit)? = null,
 ) {
     val palette = LocalPalette.current
     var menu by remember { mutableStateOf(false) }
@@ -668,7 +682,7 @@ private fun Round(
                         is MateLine.Reply -> line.reply.shown
                         is MateLine.Words -> line.text
                         MateLine.Sending -> PhoneMessages.`phoneCommonSendingEllipsis`()
-                        MateLine.Working -> PhoneMessages.`phoneComposerWorking`()
+                        MateLine.Working -> if (stopping) PhoneMessages.`shellInterrupting`() else PhoneMessages.`phoneComposerWorking`()
                     }
                     val ink = when {
                         reply?.problem == true -> palette.danger
@@ -682,6 +696,10 @@ private fun Round(
                         modifier = Modifier.then(reports).testTag(if (line == MateLine.Sending) "last-turn-sending" else "$tag-reply"),
                     )
                     report?.let { ReplyMenu(replyMenu, { replyMenu = false }, it, tag) }
+                }
+                if (tryAgain != null) {
+                    Spacer(Modifier.size(PhoneTheme.space2))
+                    tryAgain()
                 }
             }
         } else if (card == null) {
@@ -846,6 +864,17 @@ class MessageDraft(val text: TextFieldState, val replacing: MutableState<String?
     fun put(words: String) {
         text.setTextAndPlaceCursorAtEnd(if (text.text.isEmpty()) words else "$words ${text.text}")
         puts.intValue++
+    }
+
+    /**
+     * What a refused press carried goes in front of what is typed here once its question is gone, unsent and without the
+     * keyboard's focus, which nobody asked for.
+     */
+    fun takeBack(words: String, pictures: List<PhonePhoto>, sets: Boolean) {
+        if (words.isEmpty() && pictures.isEmpty()) return
+        text.setTextAndPlaceCursorAtEnd(listOf(words, text.text.toString()).filter { it.isNotEmpty() }.joinToString("\n\n"))
+        val kept = PhonePictureBudget.kept(pictures + photos, sets) { it.data.size }
+        photos.clear(); photos.addAll(kept)
     }
 
     /** A quote goes after what is typed, a blank line between them, as the Mac's message box takes Use in my reply. */

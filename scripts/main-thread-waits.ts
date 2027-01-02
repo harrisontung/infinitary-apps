@@ -163,23 +163,41 @@ export function fileProblems(files: Wait[], base: readonly Wait[]): string[] {
   ];
 }
 
-/**
- * The file references `commit`'s code holds: each main-process file the
- * working tree changes against it, read at `commit`, and the rest as `files`
- * found them now.
- */
+/** The file references `commit`'s code holds (`foundAtBase`). */
 export function baseReferences(root: string, commit: string, files: readonly Wait[]): Wait[] {
+  return foundAtBase(root, commit, files, {
+    roots: MAIN_PROCESS_ROOTS,
+    reads: readsFile,
+    scan: (path, text) => scan(path, text).files,
+  });
+}
+
+/**
+ * What `scan` finds in `commit`'s code: each file `reads` takes that the
+ * working tree changes against it, read at `commit`, and the rest as `found`
+ * holds them now.
+ */
+export function foundAtBase<Found extends { path: string }>(
+  root: string,
+  commit: string,
+  found: readonly Found[],
+  check: {
+    roots: readonly string[];
+    reads: (path: string) => boolean;
+    scan: (path: string, text: string) => Found[];
+  },
+): Found[] {
   const git = (args: string[], input?: string) =>
     execFileSync("git", args, { cwd: root, input, maxBuffer: 256 * 1024 * 1024 });
-  const named = (args: string[]) => git(args).toString("utf8").split("\0").filter(readsFile);
+  const named = (args: string[]) => git(args).toString("utf8").split("\0").filter(check.reads);
   // `git diff <commit>` compares the working tree, so uncommitted edits count
   // as `pnpm check:changed` measures them; a new file git does not track yet
   // only `ls-files --others` names.
   const touched = new Set([
-    ...named(["diff", "--name-only", "-z", "--no-renames", commit, "--", ...MAIN_PROCESS_ROOTS]),
-    ...named(["ls-files", "-z", "--others", "--exclude-standard", "--", ...MAIN_PROCESS_ROOTS]),
+    ...named(["diff", "--name-only", "-z", "--no-renames", commit, "--", ...check.roots]),
+    ...named(["ls-files", "-z", "--others", "--exclude-standard", "--", ...check.roots]),
   ]);
-  const references = files.filter((file) => !touched.has(file.path));
+  const references = found.filter((each) => !touched.has(each.path));
   if (!touched.size) return references;
   const out = git(["cat-file", "--batch"], [...touched].map((path) => `${commit}:${path}\n`).join(""));
   let at = 0;
@@ -190,7 +208,7 @@ export function baseReferences(root: string, commit: string, files: readonly Wai
     at = end + 1;
     if (header[1] !== "blob") continue;
     const bytes = Number(header[2]);
-    references.push(...scan(path, out.toString("utf8", at, at + bytes)).files);
+    references.push(...check.scan(path, out.toString("utf8", at, at + bytes)));
     at += bytes + 1;
   }
   return references;

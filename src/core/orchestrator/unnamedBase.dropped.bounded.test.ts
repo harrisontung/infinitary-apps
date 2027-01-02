@@ -43,8 +43,9 @@ vi.setConfig({ testTimeout: 60_000 });
  *
  * As one rule: whichever calls to the place the project lives drop, no batch ever carries a waiting
  * change together with the work of the other task it is built on, and once the calls answer, the
- * change waits behind that task, or is left out as moved when its branch is gone, holding up no
- * other change.
+ * change waits behind that task, or is left out as moved when its branch is gone. It holds up no
+ * other change: a batch forms from the rest while it is still to be read (docs/forge.md, "What a
+ * waiting change is built on").
  *
  * Bounded check: every set of drops among the first four calls, enough for a pass and the combine it
  * starts to both give up on that branch, for a branch at its approved version and one that is gone,
@@ -75,8 +76,11 @@ beforeAll(() => {
   project = { at, parser, panel, csv };
 });
 
-/** The line with the moved change ahead of one of its own, after each pass until a batch forms. */
-async function passes(state: State, drops: readonly number[]) {
+/**
+ * The line with the moved change ahead of one of its own, after each pass until it reads `settled`.
+ * A batch that formed while that change was still to be read merges, so the next one takes it up.
+ */
+async function passes(state: State, drops: readonly number[], settled: readonly string[]) {
   const { parser, panel, csv } = project;
   // Each run starts from a folder that fetched nothing yet.
   const folder = join(scratchDir("infinitary-dropped-base-"), "home");
@@ -91,7 +95,7 @@ async function passes(state: State, drops: readonly number[]) {
     const at = home(
       (forge) => {
         // The app's own reading of what a branch sits on, in place of the stand-in's.
-        const { unnamedBase: _none, ...standIn } = standInGit(forge);
+        const { unnamedBase: _none, workUnder: _holds, ...standIn } = standInGit(forge);
         return { ...standIn, combine };
       },
       { path: folder, startsAt: AT },
@@ -121,7 +125,9 @@ async function passes(state: State, drops: readonly number[]) {
       [csv.id]: "export",
     };
     const seen: string[] = [];
-    while (!at.members() && seen.length < CALLS) {
+    while (!settled.includes(seen.at(-1) ?? "") && seen.length < CALLS) {
+      if (state === "gone" && at.members())
+        at.forge.report([{ name: "build", state: "success" }], "clean");
       await at.pass();
       await at.batches().fitted(REPO);
       const { open, line, leftOut } = at.record();
@@ -146,19 +152,20 @@ async function passes(state: State, drops: readonly number[]) {
 
 describe("what a waiting change sits on, read over a connection that drops", () => {
   it.each(STATES)("puts no other task's work in a batch, its branch %s", async (state) => {
+    const left = `panel left out: ${LEFT_OUT_WORDS.moved}`;
     const settled = {
-      approved: "carries export: src/export.ts, panel waits on parser",
-      gone: `carries export: src/export.ts, panel left out: ${LEFT_OUT_WORDS.moved}`,
+      approved: ["carries export: src/export.ts, panel waits on parser"],
+      gone: [`carries export: src/export.ts, ${left}`, left],
     }[state];
     const wrong: { drops: string; seen: string[] }[] = [];
-    let ended = 0;
+    let unread = 0;
     for (const drops of everyDrop(CALLS)) {
-      const seen = await passes(state, drops);
-      if (seen.at(-1) !== settled) wrong.push({ drops: drops.join(" "), seen });
-      if (seen[0] === "panel waits, export waits") ended += 1;
+      const seen = await passes(state, drops, settled);
+      if (!settled.includes(seen.at(-1) ?? "")) wrong.push({ drops: drops.join(" "), seen });
+      if (seen[0] === "carries export: src/export.ts, panel waits") unread += 1;
     }
     expect(wrong).toEqual([]);
-    // Some drops ended the combine, so no run passed for want of a drop that bit.
-    expect(ended).toBeGreaterThan(0);
+    // Some drops left it unread as the batch formed, so no run passed for want of a drop that bit.
+    expect(unread).toBeGreaterThan(0);
   });
 });

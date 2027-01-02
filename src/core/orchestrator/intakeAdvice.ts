@@ -30,11 +30,11 @@ import { endNotRun, nameOpenedModel, redrawSecondRead, servedLabel } from "./sec
 import { switchedShape } from "./switchLines";
 import { withBasisVerdict } from "./workShape";
 
-/** The name the finding card goes by in the advisor's hand-over folder. */
+/** The name the finding card goes by in the adviser's hand-over folder. */
 const FINDING_CARD_FILE = "review-finding-card.html";
 
 /**
- * The advice on a reviewer's findings: the commission of the advisor
+ * The advice on a reviewer's findings: the commission of the adviser
  * crewmate an Advise press starts (docs/delivery-rigor.md, "Advising on
  * review findings"). `TaskIntake` builds it and delegates its ask here.
  */
@@ -45,7 +45,7 @@ export class IntakeAdvice {
   ) {}
 
   /**
-   * What the advisor reads: the captain's words, the builder's goal and
+   * What the adviser reads: the captain's words, the builder's goal and
    * report, the finding card, its thread and the findings the review
    * recorded, at the version they read. Never a session. The approved plan
    * rides the brief's basis section, whose basis is the builder.
@@ -67,6 +67,8 @@ export class IntakeAdvice {
     if (!headSha) throw new Error("The review records no version its findings read.");
     const read = await this.host.reviews.reviewFacts(builder).catch(() => undefined);
     const base = read?.builtOn?.head ?? read?.base;
+    // Where the change starts on a batch version is that head's own fact, never a later one's.
+    const onBatch = read?.headSha === headSha ? read.onBatch : undefined;
     const { served, files } = handedCard(this.options, card, FINDING_CARD_FILE);
     return {
       facts: {
@@ -83,6 +85,7 @@ export class IntakeAdvice {
           .map(renderFinding),
         headSha,
         ...(base ? { base } : {}),
+        ...(onBatch ? { onBatch } : {}),
         builderReport: builder.outcome ?? "",
       },
       files,
@@ -90,10 +93,10 @@ export class IntakeAdvice {
   }
 
   /**
-   * Starts the advice on a finding card as shown. The advisor is a read-only
+   * Starts the advice on a finding card as shown. The adviser is a read-only
    * review child of the reviewer, in a fresh copy of the builder's change at
    * the version the findings read, on the builder's computer. With no model
-   * to take it, nothing starts and the card's line says so.
+   * to take it, nothing starts and the card's block says so.
    */
   async commissionAdvice(
     cardId: string,
@@ -112,7 +115,7 @@ export class IntakeAdvice {
     const taskId = randomUUID().slice(0, 8);
     const { facts, files } = await this.facts(builder, reviewer, card, input.words);
     const brief = renderReviewAdviceBrief(facts);
-    // i18n-exempt: a task title the advisor and the record read, like a review's
+    // i18n-exempt: a task title the adviser and the record read, like a review's
     const title = shortTaskTitle(`Advice: ${builder.title}`);
     const asked = withBasisVerdict(tasks, {
       kind: "review",
@@ -157,7 +160,7 @@ export class IntakeAdvice {
           title,
           prompt: brief,
           intent: {
-            // i18n-exempt: served to the advisor crewmate as its goal
+            // i18n-exempt: served to the adviser crewmate as its goal
             goal: `Advise on the review findings about "${builder.title}" and report one typed verdict.`,
             userWords: builder.intent?.userWords ?? "",
             constraints: [{ kind: "read-only" }],
@@ -175,7 +178,7 @@ export class IntakeAdvice {
     if (!stillAsked()) return;
     if (!tasks.get(taskId)) {
       const host = { tasks, cards: this.host.cards, now: () => this.host.now() };
-      // i18n-exempt: an English why the record keeps; the card's line words it from notRun
+      // i18n-exempt: an English why the record keeps; the card's block words it from notRun
       const why = "no model can take it now";
       endNotRun(host, REVIEW_ADVICE, at, run, { notRun: "no-model", why });
       return;

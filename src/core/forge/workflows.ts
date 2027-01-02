@@ -9,7 +9,14 @@ export type WorkflowRun = {
   id: number;
   name: string;
   headSha: string;
+  /**
+   * The branch it ran on; for a pull request's run its source branch, except
+   * GitLab's merge request pipelines, which name the request's own ref
+   * (`refs/merge-requests/<N>/head`, `/merge` or `/train`) and its `request`.
+   */
   branch: string | null;
+  /** The number of the change request whose own ref it ran on, where the host names a run by it. */
+  request?: number;
   attempt: number;
   status: string;
   conclusion: string | null;
@@ -142,7 +149,26 @@ export interface ForgeWorkflows {
   newerRun(id: number): Promise<WorkflowRun | undefined>;
   /** Latest-attempt jobs: GitHub `?filter=latest`, GitLab's list with retried jobs left out. */
   jobs(runId: number): Promise<WorkflowJobList>;
-  jobLog(runId: number, jobId: number): Promise<{ job: WorkflowJob; text: string }>;
+  /** `known` is the job as `knownJob` gave it, which leaves only the log to read. */
+  jobLog(
+    runId: number,
+    jobId: number,
+    known?: WorkflowJob,
+  ): Promise<{ job: WorkflowJob; text: string }>;
+  /**
+   * Finished runs read together, each as `run` and `jobs` read it; one still
+   * going, or not answered whole, is not in the answer and takes those reads.
+   * Absent on a host that answers one run at a time.
+   */
+  runs?(ids: readonly number[]): Promise<Map<number, { run: WorkflowRun; list: WorkflowJobList }>>;
+  /**
+   * A finished job this sign-in read lately in run `runId`'s own list, with
+   * its run; none where the job was not in that list, or the run is not known.
+   */
+  knownJob?(
+    runId: number,
+    jobId: number,
+  ): Promise<{ run: WorkflowRun; job: WorkflowJob } | undefined>;
   download(
     runId: number,
     artifactId: number,
@@ -166,13 +192,24 @@ export type ArchiveRanges = {
 };
 
 export type ReadWorkflowInput = {
-  runId: number;
+  /** Several only for a short read. */
+  runId: number | number[];
+  /** Every run of a read of several, `runId` the first, as a computer that runs work sends them (`read-many-runs.md`). */
+  runIds?: number[];
   /** Omit for the short read of the run and its jobs. */
   jobId?: number;
   offset?: number;
   limit?: number;
   /** Save the job's whole log into task evidence instead of answering a page of it. */
   save?: boolean;
+  /** With runId alone: watch a running run that is not the task's own (docs/forge.md, "The run watch"). */
+  watch?: boolean;
+  /**
+   * The branches the task created through the git endpoint of the computer
+   * it runs on, which that computer sends in place of anything the crewmate
+   * wrote.
+   */
+  created?: readonly string[];
 };
 
 export type DownloadArtifactInput = {

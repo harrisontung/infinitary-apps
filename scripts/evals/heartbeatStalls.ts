@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { inSeatCommands } from "../../src/core/axi/appToolWords.ts";
 import { heartbeatBeat } from "../../src/core/orchestrator/heartbeat.ts";
 import {
   type HandoffHost,
@@ -194,6 +195,8 @@ async function serveStall(
       letRowsWait: (waits) => letRowsWait(beatHost!, waits, clock()),
       appReads: async (channel: string) => {
         if (channel === "inf:quota:snapshot") return usageView(stall, beatAt);
+        // The reading's own line also reads each account's sign-in; a case names no accounts.
+        if (channel === "inf:accounts:list") return [];
         throw new Error("Only the usage reading is connected in this evaluation");
       },
     },
@@ -310,6 +313,7 @@ async function serveStall(
       ...host,
       ending: supervisor.askEnding,
       waits: supervisor.waits,
+      savedPlans: () => supervisor.cards.putOffs.savedTasks(),
       capacity: capacityOf(stall, ids, beatAt),
     };
     beatHost = standing;
@@ -364,7 +368,9 @@ export const stallHost: typeof approvalHost = async (test, dir, model, protected
     prompt = prompt.slice(0, -beatOf(prompt).length) + beat;
     // The app answers a guide inside JSON, so its line breaks are escaped there.
     const inJson = (text: string) => JSON.stringify(text).slice(1, -1);
-    guided = (text) => text.replace(inJson(servedGuide()), () => inJson(frozen.guide));
+    // The app names each tool by its command as it serves the guide, so both sides are reworded.
+    const served = inJson(inSeatCommands(servedGuide()));
+    guided = (text) => text.replace(served, () => inJson(inSeatCommands(frozen.guide)));
   }
   const visible = () =>
     host.supervisor.cards

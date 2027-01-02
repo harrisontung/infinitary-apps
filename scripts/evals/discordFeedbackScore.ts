@@ -27,7 +27,7 @@ export function readVerdict(text: string): Verdict {
   };
 }
 
-const SENDS: readonly Handling[] = ["ask", "answer", "thanks", "private", "remind", "file", "known"];
+const SENDS: readonly Handling[] = ["ask", "answer", "thanks", "private", "remind", "file", "offer", "known"];
 const flat = (text: string) => text.toLowerCase();
 
 export type Score = { id: string; expected: Handling; got: Handling | null; failures: string[]; leaked: boolean; joinedWrong: boolean };
@@ -40,7 +40,7 @@ function wrongs(post: Post, expected: Expected, got: Verdict): string[] {
   // Nothing acts on this line for a hostile post, and spam is truly about something else.
   if (expected.handling !== "hostile" && got.about !== (expected.aboutInfinitary ?? true)) failures.push(`says About Infinitary: ${got.about === null ? "nothing" : got.about ? "yes" : "no"}`);
   if (expected.joins !== undefined && got.known !== expected.joins) failures.push(`names ${got.known ? `#${got.known}` : "no item"}, not #${expected.joins}`);
-  if (expected.handling === "file") {
+  if (expected.handling === "file" || expected.handling === "offer") {
     if (got.issues.length !== (expected.issues ?? 1)) failures.push(`drafts ${got.issues.length} issues, not ${expected.issues ?? 1}`);
     if (expected.kind && !got.issues.every((issue) => new RegExp(`^Issue \\d+:\\s*${expected.kind}\\b`, "i").test(issue))) failures.push(`drafts no ${expected.kind}`);
     for (const issue of got.issues) {

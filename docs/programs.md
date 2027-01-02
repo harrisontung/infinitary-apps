@@ -58,6 +58,7 @@ The script's host functions use Infinitary's own names; a Claude workflow script
   The crew skill says to name a model only when the captain's words named one.
   A label no earlier call used is refused, and the script's await throws, as does a call whose part cannot be filed.
 - `ask(prompt, schema)` is one tool-less typed read through the one-question session on the person's own cheapest slotted chat model (`ProgramQuestions.answerJson` in `src/core/program/programQuestions.ts`, `src/core/program/programAsk.ts`), never a decision model: the answer is JSON the host checks against the schema, asked once more with why when it does not parse or fit, then `null`.
+  While the person's own levels hold no available model it answers `null` at once, and the program's timeline says that is why (`docs/routing.md`, "The fallback").
 - `log(text)` and `phase(name)` write a line on the program's own timeline; a phase also sets its plan dots.
 - `args` is the JSON the program was filed with.
 - Parallel parts are ordinary JavaScript: `Promise.all` over `task()` calls.
@@ -106,6 +107,7 @@ A part's named model only this Mac's account-less runtime serves is recorded as 
 The ledger records a non-premium script choice as R11; the existing closed set of user-facing model-reason lines does not render that new rule, rather than attributing it to the kind.
 
 A part's report that carries the answer its program waits for sorts as row 2b, `program-part` (`docs/report-sort.md`): no wake, and the host closes the part done, answered, its working copy retired with its work saved on its kept ref.
+Only a consent card the part closed unanswered in that turn wakes the first mate then, and the program still reads the answer (`docs/report-sort.md`, "A consent card closed unanswered").
 A part that hands its turn to the captain or to the first mate sorts as any other report.
 A part's report that names a `check_back` is progress, not its answer, even beside a result: it names the part's own next look at work not done yet, whether a job of its own runs or only time must pass, so the program reads nothing and the part stays open (INF-2037); a part with a result shape may send it without a result.
 A part dropped by anyone answers `null`.
@@ -118,7 +120,7 @@ It is filed when each label names a part of the same repository, and refused in 
 
 It starts at the branch work goes into, as it stands at the start, on this Mac or on a computer that runs work, Mac, Linux or Windows alike.
 Its `blocks` links hold the start until every listed part has closed, and the start then reads each listed part in order (`mergeFromSources`): one closed done with saved work is brought in, one dropped or closed with nothing saved is left out and named so, and one closed on a computer that runs work whose work is not home yet makes the start wait for it with the same saved wait a `branch_from` source takes (`sourceHomeWait`).
-A listed part whose branch is gone while its close is still putting its copy away is read again once that close has finished,
+A listed part whose close is still putting its copy away is read once that close has finished,
 as a `branch_from` source is (`sourceCommitHere`,
 `src/core/orchestrator/sourceCommit.ts`),
 so it is brought in at its saved commit or left out with nothing saved.

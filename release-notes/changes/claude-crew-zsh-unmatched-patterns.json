@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "claude-crew-zsh-unmatched-patterns",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Claude crewmates' searches no longer stop before they start",
+      "body": "On a Mac, and on other computers set up the same way, a Claude crewmate's command was stopped whole when it named files by a pattern, such as every text file, and no file fit. Many searches never ran that way. Now the command runs. A delete that names two patterns now deletes the files that fit one even when none fit the other. Your own terminal and its settings stay as they are.",
+      "noPicture": "No view changes: commands that were stopped now run.",
+      "noDocsSite": "No page covers how a crewmate's shell reads file patterns.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

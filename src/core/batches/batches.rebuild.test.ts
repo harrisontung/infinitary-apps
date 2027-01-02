@@ -149,6 +149,7 @@ describe("a change that clashes with the open batch", () => {
       {
         ...rebuilt,
         admitted: expect.any(Number),
+        baseRead: "",
         rebuilt: true,
         onBatch: {
           head: open.head,

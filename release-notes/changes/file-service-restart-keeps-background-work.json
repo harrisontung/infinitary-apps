@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "file-service-restart-keeps-background-work",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A file change service restart no longer stops a crewmate’s background work",
+      "body": "On a Mac, after the macOS file change service restarts, a Claude crewmate’s builds, tests and watches in the background now run to their end, including those waiting for their turn. Before, the next message to that crewmate stopped them all. Its Claude connection now starts again once that work is done.",
+      "noPicture": "Nothing on screen changes; background work that used to stop now keeps running.",
+      "noDocsSite": "No page describes what a file change service restart does to a crewmate’s background work.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

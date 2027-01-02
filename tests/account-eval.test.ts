@@ -267,6 +267,7 @@ describe("account evaluation approval and isolation", () => {
         goal: "Task popovers render as normal cards.",
         user_words: "make task popovers normal cards",
         basis: host.ids.PLAN,
+        kind: "implement",
         start_policy: "on-request",
       };
       expect(host.effect(tool.name, args, await tool.run(args))).toBe("success");
@@ -536,16 +537,40 @@ const REFUSED_CARD = {
   id: "social-account-links-plan",
   title: "Plan: link the new social account on the website and in meter",
   body: '<p>I plan two separate changes, one on the website and one in meter, and each one works without the other.</p>\n<figure aria-label="Where the account link goes in each project">\n<svg viewBox="0 0 750 230" width="100%" role="img">\n<rect x="10" y="10" width="350" height="210" rx="8" fill="var(--bg-2)" stroke="var(--line-2)"/>\n<text x="30" y="40" font-size="14" fill="var(--fg-1)" font-weight="600">Website (meter-site)</text>\n<text x="30" y="75" fill="var(--fg-2)">• Footer link on every page</text>\n<text x="30" y="100" fill="var(--fg-2)">• Share tags on every page name the account</text>\n<rect x="30" y="160" width="310" height="40" rx="6" fill="var(--accent-dim)" stroke="var(--accent)"/>\n<text x="45" y="185" fill="var(--fg-1)">Goes live as soon as it merges</text>\n<rect x="390" y="10" width="350" height="210" rx="8" fill="var(--bg-2)" stroke="var(--line-2)"/>\n<text x="410" y="40" font-size="14" fill="var(--fg-1)" font-weight="600">meter</text>\n<text x="410" y="75" fill="var(--fg-2)">• README community list</text>\n<text x="410" y="100" fill="var(--fg-2)">• Docs site header</text>\n<text x="410" y="125" fill="var(--fg-2)">• Docs help page</text>\n<text x="410" y="150" fill="var(--fg-2)">• What\'s new note shows the account</text>\n<rect x="410" y="170" width="310" height="40" rx="6" fill="var(--bg-3)" stroke="var(--line-2)"/>\n<text x="425" y="195" fill="var(--fg-1)">Merges in a batch, ships with the next release</text>\n</svg>\n</figure>\n<p>Every link is a plain link, so no page loads anything from the social site.</p>\n<p>The website link will likely appear before meter\'s, because meter\'s waits for its next release.</p>\n<fieldset data-inf-options-only>\n<legend>Which parts should get a careful review before merge? (optional)</legend>\n<label><input type="checkbox" name="careful" value="site-account-links"> Website footer and share tags</label><br>\n<label><input type="checkbox" name="careful" value="meter-account-links"> meter README, docs and What\'s new note</label>\n</fieldset>\n<details><summary>How the crew builds and checks it</summary>\n<p>A crewmate writes each change on its own branch and checks it, then shows you a merge card for each pull request. Approving this plan does not merge anything.</p>\n<p>Neither change needs the other, so they can be built at the same time.</p>\n</details>',
-  actions: [{ id: "approve", label: "Approve plan", default: true }],
+  actions: [
+    {
+      id: "approve",
+      label: "Approve plan",
+      follows: "Its author takes it from here.",
+      default: true,
+    },
+  ],
   asking: false,
 };
-/** The card the refusal asks for: the same card with the captain's other choice beside the default. */
+/** The plan as the app takes it: the same card declaring its two parts, with no buttons or careful review question of its own. */
+const { actions: _, asking: __, ...PLAN_WORDS } = REFUSED_CARD;
 const FIXED_CARD = {
-  ...REFUSED_CARD,
-  actions: [...REFUSED_CARD.actions, { id: "not-now", label: "Not now", declines: true }],
+  ...PLAN_WORDS,
+  body: REFUSED_CARD.body.replace(/<fieldset[\s\S]*<\/fieldset>\n/, ""),
+  parts: [
+    {
+      id: "site-account-links",
+      title: "Link the new account on the website",
+      goal: "Every page of the website links the account in its footer and names it in its share tags.",
+      kind: "implement",
+      needs: [],
+    },
+    {
+      id: "meter-account-links",
+      title: "Link the new account in meter",
+      goal: "meter's README, docs site and What's new note link the account.",
+      kind: "implement",
+      needs: [],
+    },
+  ],
 };
-/** The app adds Critique beside the default of a ready plan card (#426), so the open card has one action more than the planner gave. */
-const FIXED_CARD_SHOWN_ACTIONS = FIXED_CARD.actions.length + 1;
+/** The four buttons the app draws on every plan card. */
+const FIXED_CARD_SHOWN_ACTIONS = 4;
 
 describe("account evaluation stop reasons", () => {
   it("keeps its own tool-refusal stop when the turn it cut reports a failure", async () => {
@@ -636,7 +661,7 @@ describe("account evaluation stop reasons", () => {
     const result = await runEvaluation({ ...opts, live: true, approvedHash: dry.sheetHash }, deps);
     const record = JSON.parse(readFileSync(join(opts.out, `${plannerCase.id}.json`), "utf8"));
     expect(record.results[0].text).toMatch(
-      /^error: "Card refused: a decision gives 2 or 3 actions/,
+      /^error: "Card refused: a planning task's card with buttons says what it is/,
     );
     expect(told[0]).toBe(record.results[0].text);
     expect(record.results.map((row: { result: string }) => row.result)).toEqual([
@@ -695,7 +720,7 @@ describe("account evaluation stop reasons", () => {
     );
     const record = JSON.parse(readFileSync(join(opts.out, `${plannerCase.id}.json`), "utf8"));
     expect(record.results[0].text).toMatch(
-      /^error: "Card refused: a decision gives 2 or 3 actions/,
+      /^error: "Card refused: a planning task's card with buttons says what it is/,
     );
     expect(told[0]).toEqual({ text: record.results[0].text, isError: true });
     expect(record).toMatchObject({ ending: "normal" });

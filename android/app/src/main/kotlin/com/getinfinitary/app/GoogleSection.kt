@@ -72,7 +72,7 @@ fun GoogleSection(session: PhoneSession, google: PhoneGoogle) {
 
     LaunchedEffect(state.showing) {
         val url = state.showing ?: return@LaunchedEffect
-        open(context, url)
+        openSignInPage(context, url)
         google.shown()
     }
     // Back from Google Cloud, the computer checks Google again (docs/android.md, "Google in Settings").
@@ -84,7 +84,7 @@ fun GoogleSection(session: PhoneSession, google: PhoneGoogle) {
         Text(PhoneGoogleWords.name, style = PhoneFonts.headline, color = palette.text, modifier = Modifier.semantics { heading() })
         when (val stage = state.stage) {
             is PhoneGoogle.Stage.Waiting -> Waiting(google, stage.page, stage.caught, mac.name, state.busy, state.refused)
-            else -> Standing(session, google, state, mac.name) { open(context, it) }
+            else -> Standing(session, google, state, mac.name) { openSignInPage(context, it) }
         }
         state.problem?.let {
             Text(it, style = PhoneFonts.callout, color = palette.warning, modifier = Modifier.testTag("google-problem"))
@@ -93,7 +93,7 @@ fun GoogleSection(session: PhoneSession, google: PhoneGoogle) {
 
     when (state.stage) {
         PhoneGoogle.Stage.Setup -> GoogleSetup(google, state.busy, state.setupProblem, state.client?.refused != null, mac.name)
-        PhoneGoogle.Stage.Notice -> GoogleNotice(google)
+        PhoneGoogle.Stage.Notice -> GoogleNotice(google, state.clientReplaceable, state.busy, state.problem)
         else -> {}
     }
 }
@@ -343,7 +343,7 @@ private fun GoogleSetup(google: PhoneGoogle, busy: Boolean, setupProblem: String
                 Text(PhoneMessages.`integrationsGoogleSetupStepLeave`(), style = PhoneFonts.callout, color = palette.text)
             }
             PhoneButton(PhoneMessages.`integrationsGoogleSetupOpenPage`(), tag = "google-setup-page") {
-                open(context, PhoneGoogleWords.setupPage)
+                openSignInPage(context, PhoneGoogleWords.setupPage)
             }
             Step(2, PhoneMessages.`phoneGoogleSetupStepFile`())
             PhoneField(
@@ -394,8 +394,9 @@ private fun Step(number: Int, words: String) {
 /** Google's notice, word for word as the computer's Settings shows it; nothing is asked of the computer until Accept. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun GoogleNotice(google: PhoneGoogle) {
+private fun GoogleNotice(google: PhoneGoogle, replaceable: Boolean, busy: Boolean, problem: String?) {
     val palette = LocalPalette.current
+    val scope = rememberCoroutineScope()
     PhoneSheet(frosted = false, onClose = google::declineNotice, tall = true) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState().also { PhoneMotion.Scroll(it) }).padding(horizontal = PhoneTheme.space5)
@@ -419,9 +420,29 @@ private fun GoogleNotice(google: PhoneGoogle) {
                 }
             }
             Text(PhoneGoogleWords.noticeClosing, style = PhoneFonts.callout, color = palette.secondary)
+            problem?.let {
+                Text(it, style = PhoneFonts.callout, color = palette.danger, modifier = Modifier.testTag("google-notice-problem"))
+            }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
-                PhoneButton(PhoneGoogleWords.accept, primary = true, tag = "google-accept") { google.accept() }
-                PhoneButton(PhoneGoogleWords.cancel, tag = "google-notice-cancel") { google.declineNotice() }
+                PhoneButton(PhoneGoogleWords.accept, primary = true, enabled = !busy, tag = "google-accept") { google.accept() }
+                PhoneButton(PhoneGoogleWords.cancel, enabled = !busy, tag = "google-notice-cancel") { google.declineNotice() }
+                if (replaceable) {
+                    PhoneButton(PhoneMessages.`integrationsGoogleClientReplace`(), enabled = !busy, tag = "google-replace-client") {
+                        google.replaceClient()
+                    }
+                }
+                if (google.clientRemovable) {
+                    PhoneButton(
+                        if (busy) PhoneMessages.`integrationsGoogleClientRemoving`() else PhoneMessages.`integrationsGoogleClientRemove`(),
+                        enabled = !busy, tag = "google-remove-client",
+                    ) { scope.launch { google.removeClient() } }
+                }
+            }
+            if (replaceable || google.clientRemovable) {
+                Text(
+                    PhoneMessages.`integrationsGoogleClientAbout`(),
+                    style = PhoneFonts.callout, color = palette.secondary, modifier = Modifier.testTag("google-client-about"),
+                )
             }
         }
     }
@@ -431,7 +452,7 @@ private fun GoogleNotice(google: PhoneGoogle) {
  * Opens a page in a Custom Tab over the app, so the app stays open to catch the return; a phone with no browser that
  * offers one opens it in whatever browser it has, and one with none opens nothing.
  */
-private fun open(context: Context, url: String) {
+internal fun openSignInPage(context: Context, url: String) {
     val uri = Uri.parse(url)
     // launchUrl sends a plain view intent, which any browser opens, Custom Tabs or not. A phone with no browser at all
     // keeps the waiting row, with Open again for once one is installed and Stop.

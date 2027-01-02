@@ -1,9 +1,9 @@
 import { BOARD_RECENT_MS } from "@shared/tasks";
 import { expect, it, vi } from "vitest";
-import { fakeHost, quotaFixture } from "../../tests/helpers/bootedCore";
+import { overlapsBackgroundWork } from "../../tests/helpers/backgroundEnds";
+import { fakeHost, quotaFixture, startCore } from "../../tests/helpers/bootedCore";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
 import { watchStatements } from "../../tests/helpers/statementRuns";
-import { startCore } from "./index";
 import { CrewWatch } from "./orchestrator/crewWatch";
 import { catalogRefreshesSettled } from "./pi/modelRuntime";
 import { openDatabase } from "./storage/db";
@@ -71,6 +71,9 @@ const TASK_ROWS =
 // what they link to - so each of those must be read on the database thread
 // before the main thread first reads it.
 it("a start has read the closed tasks its idle sweep and its first board read ahead of them", async () => {
+  overlapsBackgroundWork(
+    "its board read is the first one, before the start's own pass builds a board",
+  );
   const home = scratchDir("infinitary-start-reads-");
   const saved = openDatabase(home);
   let at = Date.now() - 2 * BOARD_RECENT_MS;

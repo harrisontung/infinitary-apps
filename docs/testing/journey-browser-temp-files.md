@@ -5,6 +5,7 @@ Repo rule: this is how this repository's journeys run, and no app behavior reads
 A browser a journey opens beside the app,
 as the browser door's journeys do (`tests/e2e/browser-door*.spec.ts`),
 starts with `chromiumLaunchOptions` or `chromiumTempEnv` (`tests/helpers/browserChromiumTemp.ts`).
+`tests/lint/e2e-own-browser-temp.grit` refuses a `chromium.launch` in `tests/e2e` that names neither, on `pnpm check`.
 On Linux Chromium keeps its shared memory as files in TMPDIR that it unlinks right after making them,
 so a process that ends in between leaves one no test made,
 and the run's leftover scan would fail a run whose every test passed.

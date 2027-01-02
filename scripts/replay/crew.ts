@@ -24,7 +24,7 @@ import {
   normalizeWording,
 } from "./recording.ts";
 import type { RecordedSteer } from "./timeline.ts";
-import { recordedActions, recordedQuestions, syncCardId } from "./translation.ts";
+import { recordedActions, recordedAsking, recordedQuestions, syncCardId } from "./translation.ts";
 
 /** The answer a recorded revision without one is replayed with. */
 const RECORDED_REVISION_ANSWER = "(recorded before a revision carried its answer)";
@@ -341,6 +341,7 @@ export class CrewPlayback {
               // its finish sorts as an answer still up (INF-8358).
               ...(args.answering === true ? { answering: true } : {}),
               ...(parts ? { planParts: parts } : {}),
+              ...(recordedAsking(args) ? { asking: true } : {}),
               // A revision recorded before revisions carried an answer stands
               // in with one, or today's host refuses it while the captain waits.
               reply: text("reply") || RECORDED_REVISION_ANSWER,

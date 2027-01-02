@@ -1,25 +1,17 @@
-import { checksLead } from "@shared/checkListWords";
+import { checksLeadWords } from "@shared/checkListWords";
 import {
   type CheckKind,
   checkKinds,
-  type NamedCheck,
   namedCheck,
   type RedChecks,
   shortCheckNames,
 } from "@shared/checkNames";
 import { formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
-import { englishOf, wordSaid } from "@shared/i18n/said";
 import { useState } from "react";
 import { useRestLabel } from "../core/restLabel";
 import { StatusDot } from "../core/StatusDot";
 import { FoldCaret } from "./Fold";
-
-/** `checksLead` in the page's language. */
-function leadWords(named: NamedCheck, running: boolean): string {
-  const lead = checksLead(named, running);
-  return wordSaid(lead) ?? englishOf(lead);
-}
 
 /**
  * What the checks that did not pass say in one line. A check it names short is a Tab stop, whose
@@ -35,8 +27,10 @@ export function ChecksLead({ red, running }: { red: RedChecks; running: boolean 
       style={{ position: "relative", borderRadius: "var(--radius-s)" }}
       {...(cut ? { tabIndex: 0 } : {})}
     >
-      <span aria-hidden={cut ? "true" : undefined}>{leadWords(named, running)}</span>
-      {cut && <span style={onlyRead}>{leadWords({ ...cut, check: cut.whole }, running)}</span>}
+      <span aria-hidden={cut ? "true" : undefined}>{checksLeadWords(named, running)}</span>
+      {cut && (
+        <span style={onlyRead}>{checksLeadWords({ ...cut, check: cut.whole }, running)}</span>
+      )}
     </span>
   );
 }
@@ -150,7 +144,7 @@ function Section({
           style={{
             margin: "0 0 4px",
             color: "var(--fg-3)",
-            fontSize: "var(--text-xs)",
+            fontSize: "var(--text-sm)",
             fontWeight: 500,
           }}
         >

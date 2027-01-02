@@ -1,20 +1,32 @@
 import { formatUsd } from "@shared/costLimit";
 import { DONE_WHYS, type DoneWhy } from "@shared/deliveryFacts";
 import { softHoldWords } from "@shared/holds";
+import type { Said } from "@shared/i18n/said";
 import { type ReasoningPick, reasoningPickSchema, savedPick } from "@shared/modelSlots";
 import { type PlacementRequirements, placementRequirementsSchema } from "@shared/placement";
 import type { RepoDelivery } from "@shared/repos";
 import type { Rigor } from "@shared/rigor";
 import { CLASSIFIABLE_KINDS, type WorkKind, type WorkShapeAsk } from "@shared/routingPolicy";
-import { Type } from "typebox";
+import { type Static, Type } from "typebox";
 import { appTool, inSeatCommands, seatTool } from "../axi/appToolWords";
 import type { CiReadingFact } from "../orchestrator/ciFact";
 import type { LaneHold, SteerDelivery } from "../orchestrator/crewRuntime";
 import { crewHoldWays, type HoldRefusal, renderHold } from "../orchestrator/holds";
-import { answerKindRefusal, parseSpawnIntent, type SpawnIntent } from "../orchestrator/intentBrief";
+import {
+  parseSpawnIntent,
+  type SpawnIntent,
+  undeclaredWorkRefusal,
+} from "../orchestrator/intentBrief";
+import { withReaderDataReminder } from "../orchestrator/readerData";
 import { formatServedLocalTime } from "../prompts/timeZone";
 import { openedField } from "../session/toolArgs";
-import { boundTool, stringEnum } from "../session/tools";
+import {
+  boundTool,
+  type FirstStep,
+  type SavedStep,
+  stringEnum,
+  type ToolOutput,
+} from "../session/tools";
 import type { CardRefusalReason } from "../storage/taskRecords";
 import type { SettleRefusal } from "../tasks/taskGraph";
 import { crewStatusLines } from "./crewStatusLines";
@@ -46,6 +58,8 @@ export type CrewStatusEntry = {
   taskId: string;
   /** The record's conversational handle (`FM3K-12`), when it has one. */
   key?: string;
+  /** What was asked of it and is still being carried out (`../orchestrator/savedAsks.ts`). */
+  saved?: string;
   title: string;
   status: string;
   crewmate?: string;
@@ -220,34 +234,85 @@ export function reviewAssignedWords(review: ReviewAssigned): string {
   }`;
 }
 
+/** What a spawn commissions. */
+export type CommissionInput = {
+  title: string;
+  shortTitle?: string;
+  /** The structured intent (spawn v2); the host renders the brief. */
+  intent: SpawnIntent;
+  direction?: string;
+  /** With `direction`: the numbered item of it that names this work's kind. */
+  directionItem?: string;
+  /** With `autonomy_ask` true and no direction: the captain's exact words that ask it. */
+  quote?: string;
+  /** The spawn left its merging to the project on purpose (`leave_merging_to_project`). */
+  leaveMergingToProject?: true;
+  repoId?: string;
+  /**
+   * The facts the Firstmate alone can see (contract v3.3): the task whose
+   * report is the spec, the captain's premium ask, the model he named,
+   * the task the captain just rejected, the captain's words on care, and
+   * the task whose PR an independent reviewer should read. The host
+   * classifies the kind and computes the tier and the rigor from them.
+   */
+  shape?: WorkShapeAsk;
+  startAfter?: { afterTask?: string; whenQuotaResets?: string; at?: number; reason?: string };
+  /** The graph (task-system P2): a parent, blockers (queues it), a priority. */
+  parent?: string;
+  blockedBy?: string[];
+  priority?: number;
+  /** Writes about the new task, given its id: they commit with its row or not at all. */
+  alongside?: (taskId: string) => void;
+  /** The change whose story left open what this task is filed for (`TaskGraph.linkFound`). */
+  foundOn?: string;
+};
+
+/** A move_task ask, as the first mate's own words on it read. */
+export type MoveAskedOn = { fromCard?: string; why?: string };
+
+/** What settle_task done passes on. */
+export type DoneInput = {
+  why?: DoneWhy;
+  carriedBy?: string;
+  deliveredIn?: string;
+  evidence?: string;
+  captainWordsFrom?: string;
+  /** The captain's exact words there, kept with the close. */
+  quote?: string;
+  closingSentence?: string;
+  dropWaiting?: number[];
+};
+
+/**
+ * The first step of each command that can wait on Git, a project's host,
+ * another computer, a lock or a running turn: what the app's own record
+ * says, before anything else is read. None returns a promise, so none can
+ * wait (`../orchestrator/savedAsks.ts`).
+ */
+export type CrewFirstSteps = {
+  /** A review, or an attempt that replaces another; nothing for a spawn that is neither. Throws its refusal. */
+  spawn(input: CommissionInput): SavedStep | undefined;
+  settle(
+    taskId: string,
+    mode: "merge-pr" | "land" | "discard",
+    confirm?: boolean,
+    proceedWithOpen?: boolean,
+    closingSentence?: string,
+  ): FirstStep;
+  closeDone(taskId: string, input: DoneInput): FirstStep;
+  move(
+    taskId: string,
+    computer: string | null,
+    keep?: string[],
+    leaveBehind?: boolean,
+    asked?: MoveAskedOn,
+  ): FirstStep;
+};
+
 export type CrewDelegate = NamedWords & {
-  commission(input: {
-    title: string;
-    shortTitle?: string;
-    /** The structured intent (spawn v2); the host renders the brief. */
-    intent: SpawnIntent;
-    direction?: string;
-    /** With `direction`: the numbered item of it that names this work's kind. */
-    directionItem?: string;
-    /** The spawn left its merging to the project on purpose (`leave_merging_to_project`). */
-    leaveMergingToProject?: true;
-    repoId?: string;
-    /**
-     * The facts the Firstmate alone can see (contract v3.3): the task whose
-     * report is the spec, the captain's premium ask, the model he named,
-     * the task the captain just rejected, the captain's words on care, and
-     * the task whose PR an independent reviewer should read. The host
-     * classifies the kind and computes the tier and the rigor from them.
-     */
-    shape?: WorkShapeAsk;
-    startAfter?: { afterTask?: string; whenQuotaResets?: string; at?: number; reason?: string };
-    /** The graph (task-system P2): a parent, blockers (queues it), a priority. */
-    parent?: string;
-    blockedBy?: string[];
-    priority?: number;
-    /** Writes about the new task, given its id: they commit with its row or not at all. */
-    alongside?: (taskId: string) => void;
-  }): Promise<{
+  /** Absent where nothing is saved: every command then answers once it is done. */
+  first?: CrewFirstSteps;
+  commission(input: CommissionInput): Promise<{
     taskId: string;
     /** `queued` for work that waits, otherwise starting behind the answer (INF-3060). */
     crewmate: string;
@@ -263,9 +328,10 @@ export type CrewDelegate = NamedWords & {
   checkInto?: IntoChecker;
   /**
    * The work started from the captain's reply under a card (`from_card`):
-   * the app's line in that card's thread naming the task, answered in words.
+   * the app's line in that card's thread naming the task, answered in words,
+   * or why none was written (`missed`).
    */
-  startedFrom?(cardId: string, taskId: string, queued: boolean): string;
+  startedFrom?(cardId: string, taskId: string, queued: boolean): { text: string; missed?: true };
   steerCrewmate(
     taskId: string,
     message: string,
@@ -311,8 +377,8 @@ export type CrewDelegate = NamedWords & {
     computer: string | null,
     keep?: string[],
     leaveBehind?: boolean,
-    asked?: { fromCard?: string; why?: string },
-  ): Promise<{ ok: boolean; text: string }>;
+    asked?: MoveAskedOn,
+  ): Promise<{ ok: boolean; text: string; said?: Said; unconfirmed?: true }>;
   /** move_task's `stay_from`: the captain's keep of a task in its computer's heavy-run line. */
   keepInLine?(taskId: string, from: string): { ok: boolean; text: string };
   /**
@@ -342,7 +408,7 @@ export type CrewDelegate = NamedWords & {
     confirm?: boolean,
     proceedWithOpen?: boolean,
     closingSentence?: string,
-  ): Promise<{ text: string; refusal?: SettleRefusal }>;
+  ): Promise<{ text: string; refusal?: SettleRefusal; plain?: true }>;
   /**
    * settle_task done (INF-3169's plan, piece 2): the one close as done,
    * naming why, with the captain's words, when they ask it, passing every
@@ -350,16 +416,8 @@ export type CrewDelegate = NamedWords & {
    */
   closeDone(
     taskId: string,
-    input: {
-      why?: DoneWhy;
-      carriedBy?: string;
-      deliveredIn?: string;
-      evidence?: string;
-      captainWordsFrom?: string;
-      closingSentence?: string;
-      dropWaiting?: number[];
-    },
-  ): Promise<{ text: string; refusal?: SettleRefusal }>;
+    input: DoneInput,
+  ): Promise<{ text: string; refusal?: SettleRefusal; plain?: true }>;
 };
 
 /**
@@ -449,7 +507,7 @@ const SHAPE_FIELD_RULES = {
     "True for work continuing across turns until explicitly finished; its routine turns commit without waking you.",
   intelligence:
     "Low, medium or high; premium needs the captain's premium ask. To the captain a level is its difficulty: high Hard, medium Normal, low Simple, premium On demand.",
-  kind: "Declare kind: read-only answers use plan/retrieval/research/reproduce; changes use implement/fix/chore. The classifier sorts what you omit; review is host-owned.",
+  kind: "Declare kind: read-only answers use plan/retrieval/research/reproduce; changes use implement/fix/chore. Omit it only beside the read-only or operation constraint; review is host-owned.",
   delivery_ask:
     "Only when the user asked in words for this task to ship as a pull request or stay local. The repository default is unchanged.",
   basis: BASIS_DESCRIPTION,
@@ -597,6 +655,8 @@ export type IntoChecker = (input: {
   task?: string;
   /** The branch name written on the same call. */
   branch?: string;
+  /** The delivery written on the same call; null returns an edited task to its project's. */
+  delivery?: RepoDelivery | null;
 }) => Promise<IntoAnswer>;
 
 /**
@@ -666,6 +726,12 @@ export function heldSteerText(taskId: string, hold?: LaneHold): string {
       if (hold.model)
         // i18n-exempt: served to the first mate, never shown to a person
         return `Task ${taskId}'s model ${hold.model} needs usage credits that are used up, ${kept} once a reading shows credits again or it resets; you will hear when it does. ${tail}`;
+      if (hold.paused)
+        // i18n-exempt: served to the first mate, never shown to a person
+        return `The captain paused the account task ${taskId} runs on, ${kept} once they end the pause in Settings; you will hear when it does. ${tail}`;
+      if (hold.budget)
+        // i18n-exempt: served to the first mate, never shown to a person
+        return `The captain's spending budget on the account task ${taskId} runs on is spent, ${kept} once they raise or remove it or it resets; you will hear when it does. ${tail}`;
       return `Task ${taskId}'s account is not answering right now, ${kept} when it answers again; you will hear when it does. ${tail}`;
     case "update":
       return `The computer task ${taskId} runs on is being updated, ${kept} once the update is over and it is back. ${tail}`;
@@ -681,7 +747,199 @@ export function heldSteerText(taskId: string, hold?: LaneHold): string {
   }
 }
 
+const SPAWN_PARAMETERS = Type.Object({
+  title: Type.String({ description: "As create_task's title." }),
+  short_title: Type.Optional(Type.String({ description: "As create_task's short_title." })),
+  direction: Type.Optional(
+    Type.String({
+      description:
+        "The standing direction served to this work that its rigor_ask, delivery_ask, runs_on_ask or autonomy_ask come from instead of the user's words, as update_task's direction says for each; autonomy_ask with direction_item.",
+    }),
+  ),
+  direction_item: Type.Optional(
+    Type.String({ maxLength: 20, description: "As update_task's direction_item." }),
+  ),
+  quote: Type.Optional(
+    Type.String({ description: "With autonomy_ask true: the user's exact words asking it." }),
+  ),
+  leave_merging_to_project: Type.Optional(
+    Type.Boolean({
+      description:
+        "See the delivery guide before setting merging from a direction or leaving it to the project.",
+    }),
+  ),
+  goal: Type.String({
+    description:
+      "One plain sentence: only the asked-for change. Preserve via constraints: “leave ... as it is”, not how it works now.",
+  }),
+  user_words: Type.Optional(
+    Type.String({
+      description:
+        "The captain's verbatim words for this task or the ask it is a step of; outrank every elaboration downstream; else omit. Omitted where ask_id names this turn's message, the app copies it whole; pass its part of one that asks for more. Without that ask_id, always pass them.",
+    }),
+  ),
+  repo_id: Type.Optional(
+    Type.String({
+      description: "Registered repo id from context; omit for the default workspace",
+    }),
+  ),
+  personal_ui: Type.Optional(
+    Type.Boolean({ description: "As above; never for a new game or app" }),
+  ),
+  constraints: CONSTRAINTS_PARAM,
+  delivery_note: DELIVERY_NOTE_PARAM,
+  parent: Type.Optional(
+    Type.String({
+      description: "Parent task id or key; this work inherits its project",
+    }),
+  ),
+  blocked_by: Type.Optional(
+    Type.Array(Type.String(), {
+      description:
+        "Task ids or keys that must close before this work starts; queues it instead of starting now",
+    }),
+  ),
+  priority: Type.Optional(
+    Type.Integer({ minimum: 0, maximum: 3, description: "As create_task's priority." }),
+  ),
+  found_on: Type.Optional(Type.String({ description: "As create_task's found_on." })),
+  shape: Type.Optional(
+    Type.Object(
+      {
+        ongoing: Type.Optional(Type.Boolean()),
+        intelligence: Type.Optional(stringEnum(["low", "medium", "high", "premium"])),
+        kind: Type.Optional(stringEnum([...CLASSIFIABLE_KINDS, "unclear"])),
+        delivery_ask: Type.Optional(stringEnum(["direct-pr", "local-only"])),
+        basis: Type.Optional(Type.String()),
+        premium_ask: Type.Optional(Type.Boolean()),
+        override_model_id: Type.Optional(Type.String()),
+        override_speed: Type.Optional(stringEnum(["standard", "fast", "ultrafast"])),
+        override_reasoning: Type.Optional(stringEnum(reasoningPickSchema.options)),
+        escalate_from: Type.Optional(Type.String()),
+        rigor_ask: Type.Optional(stringEnum(["quick", "standard", "reviewed"])),
+        autonomy_ask: Type.Optional(Type.Boolean()),
+        runs_on_ask: Type.Optional(Type.String()),
+        internal_step: Type.Optional(Type.Boolean()),
+        unsafe_data_reader: Type.Optional(Type.Boolean()),
+        in_folder: Type.Optional(Type.Boolean()),
+        skipped_plan_because: Type.Optional(Type.String()),
+        review_of: Type.Optional(Type.String()),
+        repairs_batch: Type.Optional(Type.Boolean()),
+      },
+      { description: SHAPE_GROUP_DESCRIPTION },
+    ),
+  ),
+  placement_requirements: Type.Optional(
+    Type.Object(
+      {},
+      {
+        additionalProperties: true,
+        description: "As create_task's placement_requirements.",
+      },
+    ),
+  ),
+  result_schema: Type.Optional(RESULT_SCHEMA_PARAM),
+  branch_from: Type.Optional(
+    Type.String({
+      description:
+        "Start from this task’s last commit, held here; for work on another computer, name its pushed version in the brief.",
+    }),
+  ),
+  // Its rule is said once, in the served sequences guide, as branch_from's (INF-799).
+  merge_from: Type.Optional(Type.Array(Type.String())),
+  branch: Type.Optional(BRANCH_PARAM),
+  into: Type.Optional(INTO_PARAM),
+  start_after: Type.Optional(
+    Type.Object(
+      {
+        after_task: Type.Optional(Type.String()),
+        when_quota_resets: Type.Optional(Type.String()),
+        at_time: Type.Optional(Type.String()),
+        reason: Type.Optional(Type.String()),
+      },
+      { description: START_AFTER_GROUP_DESCRIPTION },
+    ),
+  ),
+  from_card: Type.Optional(Type.String({ description: FROM_CARD_DESCRIPTION })),
+});
+type SpawnParams = Static<typeof SPAWN_PARAMETERS>;
+
 export function createCrewTools(delegate: CrewDelegate) {
+  // The escalation gate is the captain's turn itself (Q2, report
+  // section 4 step 2): nothing climbs a tier without a human saying so,
+  // and a refusal here stops the whole spawn rather than quietly
+  // starting a duplicate at the tier that already failed.
+  const escalationHeld = (escalateFrom: string | undefined): ToolOutput | undefined => {
+    if (!escalateFrom || delegate.isCaptainTurn()) return undefined;
+    // The ways out are the HOST's to name (contract v3.6, captain lock 3;
+    // audit 4.4b row 7): this refusal used to spell out the card to
+    // write, which is the same prose the two cap wakes carried and the
+    // persona repeated a third time. It carries the facts and the
+    // structured options instead, the way a close refusal has since
+    // WI-12, and the card rule in the prompt does the rest.
+    const hold: HoldRefusal = {
+      held: "escalation-needs-captain",
+      task: { id: escalateFrom },
+      ways: crewHoldWays(
+        escalateFrom,
+        undefined,
+        delegate.escalationEligible?.(escalateFrom),
+        delegate.premiumCanServe?.(),
+      ),
+      text: `${NOTHING_SPAWNED} escalate_from needs the captain's own words rejecting ${escalateFrom}, and this turn is not a captain turn: a crewmate's own account of itself never climbs a tier. These are the ways out of the hold on that task, and the captain's answer is what takes one.`,
+    };
+    return { text: renderHold(hold) };
+  };
+
+  /** What a spawn commissions, from its own parameters and the branch `into` was checked to be. */
+  const spawnAsk = (params: SpawnParams, into?: string) => {
+    const shapeParams = params.shape ?? {};
+    const startAfter = startAfterFrom(params.start_after ?? {});
+    const { repairs_batch: repairsBatch, ...shapeRest } = shapeParams;
+    const shape = shapeAskFrom({
+      ...shapeRest,
+      ...(params.placement_requirements
+        ? { placement_requirements: placementAsk(params.placement_requirements) }
+        : {}),
+      ...(params.result_schema
+        ? { result_schema: params.result_schema as Record<string, unknown> }
+        : {}),
+      ...(params.branch_from ? { branch_from: params.branch_from } : {}),
+      ...(params.merge_from?.length ? { merge_from: params.merge_from } : {}),
+      ...(params.branch ? { branch: params.branch } : {}),
+      ...(into ? { into } : {}),
+    });
+    const { words, note: wordsNote } = carriedWords({ ...params, ...shapeParams }, delegate);
+    const intent = parseSpawnIntent({
+      goal: params.goal,
+      ...(words !== undefined ? { user_words: words } : {}),
+      ...(params.constraints ? { constraints: params.constraints } : {}),
+      ...(params.delivery_note !== undefined ? { delivery_note: params.delivery_note } : {}),
+      ...(params.personal_ui ? { kind: "personal-ui" } : {}),
+    });
+    const undeclared = undeclaredWorkRefusal(intent, shapeParams);
+    if (undeclared) return { refused: `${NOTHING_SPAWNED} ${undeclared}` };
+    const input: CommissionInput = {
+      title: handOverTitle(params.title),
+      ...(params.short_title !== undefined ? { shortTitle: params.short_title } : {}),
+      intent,
+      ...(params.direction?.trim() ? { direction: params.direction.trim() } : {}),
+      ...(params.direction_item?.trim() ? { directionItem: params.direction_item.trim() } : {}),
+      ...(params.quote ? { quote: params.quote } : {}),
+      ...(params.leave_merging_to_project ? { leaveMergingToProject: true as const } : {}),
+      ...(params.repo_id ? { repoId: params.repo_id } : {}),
+      ...(shape ? { shape } : {}),
+      ...(startAfter ? { startAfter } : {}),
+      ...(params.parent ? { parent: params.parent } : {}),
+      ...(params.blocked_by && params.blocked_by.length > 0
+        ? { blockedBy: params.blocked_by }
+        : {}),
+      ...(params.priority !== undefined ? { priority: params.priority } : {}),
+      ...(params.found_on?.trim() ? { foundOn: params.found_on.trim() } : {}),
+    };
+    return { input, startAfter, shape, repairsBatch: repairsBatch === true, wordsNote };
+  };
+
   const spawn = boundTool({
     name: "spawn_crewmate",
     label: "Spawn crewmate",
@@ -696,214 +954,64 @@ export function createCrewTools(delegate: CrewDelegate) {
       "Returns the task id immediately;",
       "the crewmate's results arrive later as [fm-op] messages, so end your turn.",
     ].join(" "),
-    parameters: Type.Object({
-      title: Type.String({ description: "As create_task's title." }),
-      short_title: Type.Optional(Type.String({ description: "As create_task's short_title." })),
-      direction: Type.Optional(
-        Type.String({
-          description:
-            "The standing direction served to this work that its rigor_ask, delivery_ask, runs_on_ask or autonomy_ask come from instead of the user's words, as update_task's direction says for each; autonomy_ask with direction_item.",
-        }),
-      ),
-      direction_item: Type.Optional(
-        Type.String({ maxLength: 20, description: "As update_task's direction_item." }),
-      ),
-      leave_merging_to_project: Type.Optional(
-        Type.Boolean({
-          description:
-            "See the delivery guide before setting merging from a direction or leaving it to the project.",
-        }),
-      ),
-      goal: Type.String({
-        description:
-          "One plain sentence: only the asked-for change. Preserve via constraints: “leave ... as it is”, not how it works now.",
-      }),
-      user_words: Type.Optional(
-        Type.String({
-          description:
-            "The captain's verbatim words for this task or the ask it is a step of; outrank every elaboration downstream; else omit. Omitted where ask_id names this turn's message, the app copies it whole; pass its part of one that asks for more. Without that ask_id, always pass them.",
-        }),
-      ),
-      repo_id: Type.Optional(
-        Type.String({
-          description: "Registered repo id from context; omit for the default workspace",
-        }),
-      ),
-      personal_ui: Type.Optional(
-        Type.Boolean({ description: "As above; never for a new game or app" }),
-      ),
-      constraints: CONSTRAINTS_PARAM,
-      delivery_note: DELIVERY_NOTE_PARAM,
-      parent: Type.Optional(
-        Type.String({
-          description: "Parent task id or key; this work inherits its project",
-        }),
-      ),
-      blocked_by: Type.Optional(
-        Type.Array(Type.String(), {
-          description:
-            "Task ids or keys that must close before this work starts; queues it instead of starting now",
-        }),
-      ),
-      priority: Type.Optional(
-        Type.Integer({ minimum: 0, maximum: 3, description: "As create_task's priority." }),
-      ),
-      shape: Type.Optional(
-        Type.Object(
-          {
-            ongoing: Type.Optional(Type.Boolean()),
-            intelligence: Type.Optional(stringEnum(["low", "medium", "high", "premium"])),
-            kind: Type.Optional(stringEnum([...CLASSIFIABLE_KINDS, "unclear"])),
-            delivery_ask: Type.Optional(stringEnum(["direct-pr", "local-only"])),
-            basis: Type.Optional(Type.String()),
-            premium_ask: Type.Optional(Type.Boolean()),
-            override_model_id: Type.Optional(Type.String()),
-            override_speed: Type.Optional(stringEnum(["standard", "fast", "ultrafast"])),
-            override_reasoning: Type.Optional(stringEnum(reasoningPickSchema.options)),
-            escalate_from: Type.Optional(Type.String()),
-            rigor_ask: Type.Optional(stringEnum(["quick", "standard", "reviewed"])),
-            autonomy_ask: Type.Optional(Type.Boolean()),
-            runs_on_ask: Type.Optional(Type.String()),
-            internal_step: Type.Optional(Type.Boolean()),
-            unsafe_data_reader: Type.Optional(Type.Boolean()),
-            in_folder: Type.Optional(Type.Boolean()),
-            skipped_plan_because: Type.Optional(Type.String()),
-            review_of: Type.Optional(Type.String()),
-            repairs_batch: Type.Optional(Type.Boolean()),
-          },
-          { description: SHAPE_GROUP_DESCRIPTION },
-        ),
-      ),
-      placement_requirements: Type.Optional(
-        Type.Object(
-          {},
-          {
-            additionalProperties: true,
-            description: "As create_task's placement_requirements.",
-          },
-        ),
-      ),
-      result_schema: Type.Optional(RESULT_SCHEMA_PARAM),
-      branch_from: Type.Optional(
-        Type.String({
-          description:
-            "Start from this task’s last commit, held here; for work on another computer, name its pushed version in the brief.",
-        }),
-      ),
-      // Its rule is said once, in the served sequences guide, as branch_from's (INF-799).
-      merge_from: Type.Optional(Type.Array(Type.String())),
-      branch: Type.Optional(BRANCH_PARAM),
-      into: Type.Optional(INTO_PARAM),
-      start_after: Type.Optional(
-        Type.Object(
-          {
-            after_task: Type.Optional(Type.String()),
-            when_quota_resets: Type.Optional(Type.String()),
-            at_time: Type.Optional(Type.String()),
-            reason: Type.Optional(Type.String()),
-          },
-          { description: START_AFTER_GROUP_DESCRIPTION },
-        ),
-      ),
-      from_card: Type.Optional(Type.String({ description: FROM_CARD_DESCRIPTION })),
-    }),
+    parameters: SPAWN_PARAMETERS,
+    // A review and another attempt read Git, a computer or a running turn
+    // before their task exists; every other spawn answers once it is recorded.
+    first: (raw) => {
+      const params = groupSpawnArgs(raw as Record<string, unknown>) as typeof raw;
+      const { review_of: reviewOf, escalate_from: replaced } = params.shape ?? {};
+      if (!delegate.first || !(reviewOf?.trim() || replaced?.trim())) return undefined;
+      const held = escalationHeld(replaced?.trim());
+      if (held) return { answer: held };
+      const ask = spawnAsk(params);
+      if (ask.refused !== undefined) return { answer: { text: ask.refused } };
+      const save = delegate.first.spawn(ask.input);
+      return (
+        save && { save: { ...save, ...(ask.wordsNote ? { note: ask.wordsNote.trim() } : {}) } }
+      );
+    },
     run: async (raw) => {
       // Grouped since v4.12; a flat call from before it reads the same.
       const params = groupSpawnArgs(raw as Record<string, unknown>) as typeof raw;
       const shapeParams = params.shape ?? {};
-      // The escalation gate is the captain's turn itself (Q2, report
-      // section 4 step 2): nothing climbs a tier without a human saying so,
-      // and a refusal here stops the whole spawn rather than quietly
-      // starting a duplicate at the tier that already failed.
-      const escalateFrom = shapeParams.escalate_from?.trim();
-      if (escalateFrom && !delegate.isCaptainTurn()) {
-        // The ways out are the HOST's to name (contract v3.6, captain lock 3;
-        // audit 4.4b row 7): this refusal used to spell out the card to
-        // write, which is the same prose the two cap wakes carried and the
-        // persona repeated a third time. It carries the facts and the
-        // structured options instead, the way a close refusal has since
-        // WI-12, and the card rule in the prompt does the rest.
-        const hold: HoldRefusal = {
-          held: "escalation-needs-captain",
-          task: { id: escalateFrom },
-          ways: crewHoldWays(
-            escalateFrom,
-            undefined,
-            delegate.escalationEligible?.(escalateFrom),
-            delegate.premiumCanServe?.(),
-          ),
-          text: `${NOTHING_SPAWNED} escalate_from needs the captain's own words rejecting ${escalateFrom}, and this turn is not a captain turn: a crewmate's own account of itself never climbs a tier. These are the ways out of the hold on that task, and the captain's answer is what takes one.`,
-        };
-        return { text: renderHold(hold) };
-      }
+      const held = escalationHeld(shapeParams.escalate_from?.trim());
+      if (held) return held;
       const into = await checkInto(delegate.checkInto, {
         into: params.into ?? "",
         ...(params.repo_id ? { repoId: params.repo_id } : {}),
         ...(params.parent ? { parent: params.parent } : {}),
         ...(params.branch ? { branch: params.branch } : {}),
+        ...(shapeParams.delivery_ask ? { delivery: shapeParams.delivery_ask } : {}),
       });
       if (into && "refused" in into) return { text: `${NOTHING_SPAWNED} ${into.refused}` };
-      const startAfter = startAfterFrom(params.start_after ?? {});
-      const { repairs_batch: repairsBatch, ...shapeRest } = shapeParams;
-      const shape = shapeAskFrom({
-        ...shapeRest,
-        ...(params.placement_requirements
-          ? { placement_requirements: placementAsk(params.placement_requirements) }
-          : {}),
-        ...(params.result_schema
-          ? { result_schema: params.result_schema as Record<string, unknown> }
-          : {}),
-        ...(params.branch_from ? { branch_from: params.branch_from } : {}),
-        ...(params.merge_from?.length ? { merge_from: params.merge_from } : {}),
-        ...(params.branch ? { branch: params.branch } : {}),
-        ...(into && "into" in into && into.into ? { into: into.into } : {}),
-      });
-      const { words, note: wordsNote } = carriedWords({ ...params, ...shapeParams }, delegate);
-      const intent = parseSpawnIntent({
-        goal: params.goal,
-        ...(words !== undefined ? { user_words: words } : {}),
-        ...(params.constraints ? { constraints: params.constraints } : {}),
-        ...(params.delivery_note !== undefined ? { delivery_note: params.delivery_note } : {}),
-        ...(params.personal_ui ? { kind: "personal-ui" } : {}),
-      });
-      const contradicts = answerKindRefusal(
-        intent,
-        shapeParams.kind,
-        shapeParams.in_folder === true,
-      );
-      if (contradicts) return { text: `${NOTHING_SPAWNED} ${contradicts}` };
-      let repairLine: string | undefined;
+      const ask = spawnAsk(params, into && "into" in into ? into.into : undefined);
+      if (ask.refused !== undefined) return { text: ask.refused };
+      const { startAfter, shape, repairsBatch, wordsNote } = ask;
+      let repair: RepairMark | undefined;
       const { taskId, crewmate, review, key, title } = await delegate.commission({
-        title: handOverTitle(params.title),
-        ...(params.short_title !== undefined ? { shortTitle: params.short_title } : {}),
-        intent,
-        ...(params.direction?.trim() ? { direction: params.direction.trim() } : {}),
-        ...(params.direction_item?.trim() ? { directionItem: params.direction_item.trim() } : {}),
-        ...(params.leave_merging_to_project ? { leaveMergingToProject: true as const } : {}),
-        ...(params.repo_id ? { repoId: params.repo_id } : {}),
-        ...(shape ? { shape } : {}),
-        ...(startAfter ? { startAfter } : {}),
-        ...(params.parent ? { parent: params.parent } : {}),
-        ...(params.blocked_by && params.blocked_by.length > 0
-          ? { blockedBy: params.blocked_by }
-          : {}),
-        ...(params.priority !== undefined ? { priority: params.priority } : {}),
+        ...ask.input,
         ...(repairsBatch
           ? {
               alongside: (filed: string) => {
-                repairLine = batchRepairLine(delegate, filed);
+                repair = markRepair(delegate, filed);
               },
             }
           : {}),
       });
       // A review is filed apart, with nothing alongside its row.
-      if (repairsBatch) repairLine ??= batchRepairLine(delegate, taskId);
+      if (repairsBatch) repair ??= markRepair(delegate, taskId);
       const queued = crewmate === "queued";
       const named = `${key ? `, key ${key}` : ""}${title ? `, titled "${title}"` : ""}`;
       const fromCard = params.from_card?.trim();
-      const started = fromCard ? (delegate.startedFrom?.(fromCard, taskId, queued) ?? "") : "";
+      const started = fromCard ? delegate.startedFrom?.(fromCard, taskId, queued) : undefined;
       const intoNote = into && "note" in into && into.note ? ` ${into.note}` : "";
-      const line = `${wordsNote}${started}${repairLine ?? ""}${intoNote}`;
+      const line = `${wordsNote}${started?.text ?? ""}${repair?.text ?? ""}${intoNote}`;
+      // Only what was asked beside the start and did not happen is more than a plain success.
+      const missed = started?.missed || repair?.missed || intoNote !== "";
+      const done = {
+        ...(missed || (review && review.uncommitted !== false) ? {} : { plain: true as const }),
+        ...(review ? { details: { reviewHead: review.head } } : {}),
+      };
       // A named model routes only when it can serve, so which model took
       // the task is told once it runs, never the named one on its own
       // (FI3-444).
@@ -915,11 +1023,13 @@ export function createCrewTools(delegate: CrewDelegate) {
             ? ""
             : ` (its start time: ${formatServedLocalTime(startAfter.at)})`;
         return {
+          ...done,
           text: `Queued task ${taskId}${named}; it starts when its wait ends${startTime} and you will hear about it as [fm-op] messages.${shape?.override_model_id ? " Which model takes it is known only once it starts." : ""}${line}`,
         };
       }
       // Recorded, and starting behind this answer (INF-3060).
       return {
+        ...done,
         text: `Recorded task ${taskId}${named}; it is starting now, and its tile shows any wait, such as for room on its computer. You hear an [fm-op] if it cannot start or waits for something its tile does not name${shape?.override_model_id ? ", and which model took it once it runs" : ""}.${review ? reviewAssignedWords(review) : ""}${line}`,
       };
     },
@@ -944,7 +1054,7 @@ export function createCrewTools(delegate: CrewDelegate) {
           },
           {
             description:
-              "Card and captain message this request concerns; omit otherwise. Routing context, never edit permission.",
+              "{card_id, captain_message_id}: the card and captain message this request concerns; omit otherwise. Routing context, never edit permission.",
           },
         ),
       ),
@@ -956,6 +1066,7 @@ export function createCrewTools(delegate: CrewDelegate) {
       // Its meaning rides the context block's computers rule (INF-992).
       files_from: Type.Optional(Type.String()),
     }),
+    servedOpen: ["response_context"],
     run: async (params) => {
       const response: import("@shared/crewResponses").AskedResponsePolicy = {
         mode: params.response_mode ?? "expected",
@@ -1074,6 +1185,11 @@ export function createCrewTools(delegate: CrewDelegate) {
             "For done on the captain's own words asking the close or saying the work is over, never thanks or an acknowledgement alone: turn, or the card id or crewmate-tab they came in",
         }),
       ),
+      quote: Type.Optional(
+        Type.String({
+          description: "With captain_words: their exact words there; never a question",
+        }),
+      ),
       drop_waiting: Type.Optional(
         Type.Array(Type.Integer(), {
           description:
@@ -1093,31 +1209,36 @@ export function createCrewTools(delegate: CrewDelegate) {
       ),
       closing_sentence: Type.Optional(Type.String({ description: CLOSING_SENTENCE_DESCRIPTION })),
     }),
+    first: (params) => {
+      if (!delegate.first) return undefined;
+      const missing = sentenceMissing(params);
+      if (missing) return { answer: { text: missing } };
+      const { mode } = params;
+      return mode === "done"
+        ? delegate.first.closeDone(params.task_id, doneInput(params))
+        : delegate.first.settle(
+            params.task_id,
+            mode,
+            params.confirm,
+            params.proceed_with_open,
+            params.closing_sentence?.trim(),
+          );
+    },
     run: async (params) => {
-      const sentence = params.closing_sentence?.trim();
-      if (params.mode === "done") {
-        if (params.why !== "answered" && params.why !== "carried_on" && !sentence)
-          return { text: closingSentenceMissing("done") };
-        const { text, refusal } = await delegate.closeDone(params.task_id, {
-          ...(params.why ? { why: params.why } : {}),
-          ...(params.carried_by?.trim() ? { carriedBy: params.carried_by.trim() } : {}),
-          ...(params.delivered_in?.trim() ? { deliveredIn: params.delivered_in.trim() } : {}),
-          ...(params.evidence ? { evidence: params.evidence } : {}),
-          ...(params.captain_words ? { captainWordsFrom: params.captain_words } : {}),
-          ...(sentence ? { closingSentence: sentence } : {}),
-          ...(params.drop_waiting?.length ? { dropWaiting: params.drop_waiting } : {}),
-        });
-        return { text, ...(refusal ? { details: { refusal } } : {}) };
-      }
-      if (!sentence) return { text: closingSentenceMissing(params.mode) };
-      const { text, refusal } = await delegate.settleTask(
-        params.task_id,
-        params.mode,
-        params.confirm,
-        params.proceed_with_open,
-        sentence,
-      );
-      return { text, ...(refusal ? { details: { refusal } } : {}) };
+      const missing = sentenceMissing(params);
+      if (missing) return { text: missing };
+      const { mode } = params;
+      const { refusal, ...output } =
+        mode === "done"
+          ? await delegate.closeDone(params.task_id, doneInput(params))
+          : await delegate.settleTask(
+              params.task_id,
+              mode,
+              params.confirm,
+              params.proceed_with_open,
+              params.closing_sentence?.trim(),
+            );
+      return { ...output, ...(refusal ? { details: { refusal } } : {}) };
     },
   });
 
@@ -1152,6 +1273,13 @@ export function createCrewTools(delegate: CrewDelegate) {
         }),
       ),
     }),
+    first: (params) => {
+      // Keeping a task where it is writes only the app's own record.
+      if (!delegate.first || !delegate.moveTask || params.stay_from?.trim()) return undefined;
+      if (!params.cancel && !params.computer?.trim())
+        return { answer: { text: NAME_THE_COMPUTER } };
+      return delegate.first.move(...moveAsk(params));
+    },
     run: async (params) => {
       const stayFrom = params.stay_from?.trim();
       if (stayFrom) {
@@ -1163,28 +1291,75 @@ export function createCrewTools(delegate: CrewDelegate) {
       }
       if (!delegate.moveTask)
         return { text: "Moving a task to another computer is not available." };
-      if (!params.cancel && !params.computer?.trim())
-        return { text: "Name the computer to move it to, or pass cancel." };
-      const done = await delegate.moveTask(
-        params.task_id,
-        params.cancel ? null : (params.computer ?? "").trim(),
-        params.keep,
-        // Only the captain's yes to what stays behind moves off a computer out of reach.
-        params.leave_behind === true ? true : undefined,
-        params.from_card?.trim() || params.why?.trim()
-          ? {
-              ...(params.from_card?.trim() ? { fromCard: params.from_card.trim() } : {}),
-              ...(params.why?.trim() ? { why: params.why.trim() } : {}),
-            }
-          : undefined,
-      );
-      return { text: done.text };
+      if (!params.cancel && !params.computer?.trim()) return { text: NAME_THE_COMPUTER };
+      const done = await delegate.moveTask(...moveAsk(params));
+      return {
+        text: done.text,
+        ...(done.said ? { said: done.said } : {}),
+        ...(done.ok && !done.unconfirmed ? { plain: true } : {}),
+      };
     },
   });
 
   const status = createCrewStatusTool((taskId) => delegate.crewStatus(taskId));
 
   return [spawn, steer, interrupt, settle, move, status];
+}
+
+type DoneParams = {
+  mode: string;
+  why?: DoneWhy;
+  carried_by?: string;
+  delivered_in?: string;
+  evidence?: string;
+  captain_words?: string;
+  quote?: string;
+  drop_waiting?: number[];
+  closing_sentence?: string;
+};
+
+/** Why a close without the first mate's own sentence is refused, when it needs one. */
+function sentenceMissing({ mode, why, closing_sentence }: DoneParams): string | undefined {
+  const spoken = mode === "done" && (why === "answered" || why === "carried_on");
+  return spoken || closing_sentence?.trim() ? undefined : closingSentenceMissing(mode);
+}
+
+function doneInput(params: DoneParams): DoneInput {
+  const sentence = params.closing_sentence?.trim();
+  return {
+    ...(params.why ? { why: params.why } : {}),
+    ...(params.carried_by?.trim() ? { carriedBy: params.carried_by.trim() } : {}),
+    ...(params.delivered_in?.trim() ? { deliveredIn: params.delivered_in.trim() } : {}),
+    ...(params.evidence ? { evidence: params.evidence } : {}),
+    ...(params.captain_words ? { captainWordsFrom: params.captain_words } : {}),
+    ...(params.quote ? { quote: params.quote } : {}),
+    ...(sentence ? { closingSentence: sentence } : {}),
+    ...(params.drop_waiting?.length ? { dropWaiting: params.drop_waiting } : {}),
+  };
+}
+
+// i18n-exempt: a tool answer served to the first mate
+const NAME_THE_COMPUTER = "Name the computer to move it to, or pass cancel.";
+
+function moveAsk(params: {
+  task_id: string;
+  computer?: string;
+  cancel?: boolean;
+  from_card?: string;
+  why?: string;
+  keep?: string[];
+  leave_behind?: boolean;
+}): Parameters<CrewFirstSteps["move"]> {
+  const fromCard = params.from_card?.trim();
+  const why = params.why?.trim();
+  return [
+    params.task_id,
+    params.cancel ? null : (params.computer ?? "").trim(),
+    params.keep,
+    // Only the captain's yes to what stays behind moves off a computer out of reach.
+    params.leave_behind === true ? true : undefined,
+    fromCard || why ? { ...(fromCard ? { fromCard } : {}), ...(why ? { why } : {}) } : undefined,
+  ];
 }
 
 /** The crew_status query tool, shared with the supervision session. */
@@ -1202,7 +1377,12 @@ export function createCrewStatusTool(crewStatus: (taskId?: string) => CrewStatus
       const entries = crewStatus(params.task_id);
       if (!params.task_id && entries.length > 0) return { text: crewStatusLines(entries) };
       const shown = entries.map(({ times: _times, ...entry }) => entry);
-      return { text: shown.length > 0 ? JSON.stringify(shown, null, 2) : "No crew right now." };
+      return {
+        text:
+          shown.length > 0
+            ? withReaderDataReminder(JSON.stringify(shown, null, 2))
+            : "No crew right now.",
+      };
     },
   });
 }
@@ -1289,14 +1469,16 @@ function shapeAskFrom(params: {
   return Object.keys(ask).length > 0 ? ask : undefined;
 }
 
+type RepairMark = { text: string; missed?: true };
+
 /** What a spawn marked `repairs_batch` answers of its mark: recorded, or why not. */
-function batchRepairLine(delegate: CrewDelegate, taskId: string): string {
+function markRepair(delegate: CrewDelegate, taskId: string): RepairMark {
   const refused = delegate.markBatchRepair
     ? delegate.markBatchRepair(taskId)
     : "this app records no batch repair here.";
   return refused
-    ? ` Not recorded as a batch repair: ${refused}`
-    : " It is recorded as the repair of its project's held batch.";
+    ? { text: ` Not recorded as a batch repair: ${refused}`, missed: true }
+    : { text: " It is recorded as the repair of its project's held batch." };
 }
 
 function startAfterFrom(params: {

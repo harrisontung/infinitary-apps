@@ -29,6 +29,7 @@ extension PhoneSceneRoster {
         /// One read of the board: departures leave first, then each arrival takes its seat in creation order, then new program rings.
         mutating func update(crew ids: [String], marks roots: [String]) {
             let present = Set(ids), rooted = Set(roots)
+            land(ids) { present.contains($0) }
             for (id, _) in roster() where !present.contains(id) {
                 crew[id] = nil
                 fillVacancies(); respace()
@@ -57,6 +58,7 @@ extension PhoneSceneRoster {
         /// Drawing seats remember visible order independently of the logical book's allocation and growth.
         mutating func synchronize(_ logical: Self) {
             var changed = false
+            land(Array(logical.crew.keys)) { logical.crew[$0] != nil }
             for id in Array(crew.keys) where logical.crew[id] == nil { crew[id] = nil; hidden.remove(id); changed = true }
             for item in logical.roster() {
                 if crew[item.id]?.plane != item.seat.plane {
@@ -67,6 +69,13 @@ extension PhoneSceneRoster {
             for id in Array(marks.keys) where logical.marks[id] == nil { marks[id] = nil; changed = true }
             for id in logical.marks.keys.sorted() where marks[id] == nil { marks[id] = openSlot(0); changed = true }
             if changed { respace() }
+        }
+        /// A crewmate whose move lands takes the seat held open for it (`secondSeat`), once its move holds that no more.
+        private mutating func land(_ ids: [String], held: (String) -> Bool) {
+            for id in ids where crew[id] == nil {
+                let open = PhoneSceneRoster.secondSeat(id)
+                if let seat = crew[open], !held(open) { crew[id] = seat; crew[open] = nil }
+            }
         }
         /// Only occupants actually drawn here take angular space. Returning crew enter the widest visible gap.
         mutating func show(excluding next: Set<String>) {

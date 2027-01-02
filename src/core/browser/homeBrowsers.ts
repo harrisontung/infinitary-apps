@@ -80,6 +80,7 @@ export function startHomeBrowsers({
   browserData?.privateSites.onChange((sites) =>
     emit("inf:browser:private-sites", { available: true, sites }),
   );
+  void browserData?.ownChrome?.open();
   const readBrowsers = () =>
     browserData && startTaskBrowsers({ ...browserOptions, stores: browserData });
   const refreshBrowserPolicy = (deviceId?: string) => {
@@ -97,8 +98,8 @@ export function startHomeBrowsers({
 
 /**
  * Calls `refresh` each time the home's own browser policy changes: its
- * `disableBrowser`, or any of the five keys a computer that runs work joins
- * with its own (`browserRuleValues`). The refresh sends each computer the
+ * `disableBrowser`, `disableOwnChrome`, or any of the five keys a computer that
+ * runs work joins with its own (`browserRuleValues`). The refresh sends each computer the
  * policy order, on which it asks the home's keys again, and redraws the
  * home's own open browsers; a change to any other key sends nothing.
  */
@@ -108,7 +109,11 @@ export function watchHomeBrowserPolicy(
 ): void {
   const said = () => {
     const effective = policy.current().effective;
-    return JSON.stringify([effective.disableBrowser, browserRuleValues(effective)]);
+    return JSON.stringify([
+      effective.disableBrowser,
+      effective.disableOwnChrome,
+      browserRuleValues(effective),
+    ]);
   };
   let last = said();
   policy.subscribe(() => {

@@ -99,11 +99,16 @@ export class PageEvents {
         entry.chooser = undefined;
         entry.lastUrl = url;
         if (!entry.loading && browser.control !== "captain") entry.moved = url;
+        if (browser.own && this.core.ownChrome.arrived(taskId, browser, url))
+          entry.hidden = "leaving";
+        else if (browser.own && live()) this.core.ownChrome.used(taskId, browser, url);
+        // A page its site's own service worker answers starts no request for `allow` to hear.
+        if (browser.kept) this.core.grants.shownKept({ url, topLevel: true });
         // A sign-in page the captain passes through in the kept profile is the task's to open too.
         if (browser.kept && browser.control === "captain") {
           this.core.grants.passedThrough(browser, url);
           void this.core.grants.readKeepAs(taskId, browser);
-        } else if (browser.kept) this.core.grants.openedKept(browser, url);
+        }
         if (live()) this.core.options.onChange?.(taskId);
       },
       onLoadFailed: () => {
@@ -186,6 +191,8 @@ export class PageEvents {
         }
         return undefined;
       }
+      if (browser.own && !this.core.ownChrome.mayLoad(taskId, browser, { url, topLevel: false }))
+        return undefined;
       if (browser.kept && !this.core.grants.allows(browser, url)) {
         browser.notices.keep("popups", shown(browser, url));
         return undefined;

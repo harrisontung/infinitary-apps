@@ -1,5 +1,5 @@
 import { SPELLINGS, type Spelling } from "@shared/codeNames";
-import { TERMINAL_STEP_OP } from "@shared/terminalStep";
+import { TERMINAL_HERE_OP, TERMINAL_STEP_OP } from "@shared/terminalStep";
 import { describe, expect, it, vi } from "vitest";
 import { EventJournal, type JournalEntry, pushFrameIn } from "./journal";
 import {
@@ -49,6 +49,90 @@ describe("a terminal step as each window reads it", () => {
     const [card] = terminalStepFor(cards, { reads: true, here: ["this-mac"] }) as typeof cards;
     expect(card?.actions.map((action) => action.id)).toEqual(["defer"]);
     expect(card?.requiredActions).toEqual(cards[0]?.requiredActions);
+  });
+
+  it("gives Run here only to a window that draws a terminal, and the usual choice's place without Run in Terminal", () => {
+    const usual = { ...run, variant: "primary", default: true };
+    const here = {
+      id: "run-here",
+      label: "Run here",
+      variant: "secondary",
+      effect: { kind: "host", op: TERMINAL_HERE_OP, arg: "{}" },
+    };
+    const actions = [usual, here];
+    const read = (reads: TerminalStepReads) => terminalStepFor(actions, reads);
+    expect(read({ reads: true, here: ["dev-1"], inCard: true })).toBe(actions);
+    expect(read({ reads: true, here: [], inCard: true })).toEqual([
+      { ...here, variant: "primary", default: true },
+    ]);
+    expect(read({ reads: true, here: ["dev-1"] })).toEqual([usual]);
+    expect(read({ reads: false, here: ["dev-1"], inCard: true })).toEqual([]);
+  });
+
+  // docs/required-actions.md, "The card": Run here leads, and where it cannot
+  // show, its place goes to Run in Terminal, or to the button that finishes a
+  // step that goes on after its command.
+  it("hands Run here's place on where no terminal can be drawn, and keeps one Run again", () => {
+    const terminal = { ...run, variant: "secondary" };
+    const lead = { variant: "primary", default: true };
+    const here = (byHand: boolean) => ({
+      id: "run-here",
+      label: "Run here",
+      ...lead,
+      effect: {
+        kind: "host",
+        op: TERMINAL_HERE_OP,
+        arg: JSON.stringify({
+          task: "task-1",
+          generation: 2,
+          command: COMMAND,
+          computers: [{ id: "dev-1", name: "Build box" }],
+          ...(byHand ? { byHand } : {}),
+        }),
+      },
+    });
+    const confirm = {
+      id: "confirm",
+      label: "I ran it myself",
+      variant: "secondary",
+      effect: { kind: "host", op: "confirm-required-action", arg: "task-1:2" },
+    };
+    const at = (byHand: boolean, reads: TerminalStepReads) =>
+      terminalStepFor([confirm, terminal, here(byHand)], reads);
+    expect(at(true, { reads: true, here: ["dev-1"] })).toEqual([confirm, { ...terminal, ...lead }]);
+    expect(at(true, { reads: true, here: [] })).toEqual([{ ...confirm, ...lead }]);
+    expect(at(true, { reads: false, here: [] })).toEqual([{ ...confirm, ...lead }]);
+    expect(at(false, { reads: true, here: [] })).toEqual([confirm]);
+
+    const again = {
+      ...terminal,
+      effect: {
+        ...terminal.effect,
+        arg: JSON.stringify({ task: "task-1", generation: 2, on: ["dev-1"], again: true }),
+      },
+    };
+    const both = [again, { ...here(true), variant: "secondary", default: undefined }];
+    expect(terminalStepFor(both, { reads: true, here: ["dev-1"], inCard: true })).toEqual([
+      both[1],
+    ]);
+    expect(terminalStepFor(both, { reads: true, here: ["dev-1"] })).toEqual([again]);
+    // Its card overlay needs the one a window leaves out (`drawnRuns`).
+    expect(terminalStepFor(both, { reads: true, here: ["dev-1"], inCard: true, picks: true })).toBe(
+      both,
+    );
+  });
+
+  it("drops a step's last run from a captain action for a window from before the change", () => {
+    const captainAction = {
+      requirements: [],
+      state: "ready",
+      lastRun: { runId: "r", computer: "dev-1", at: 1, exit: 3 },
+    };
+    const frame = JSON.stringify({ captainAction });
+    expect(carriesTerminalStep(frame)).toBe(true);
+    expect(terminalStepFor(JSON.parse(frame), { reads: false, here: [] })).toEqual({
+      captainAction: { requirements: [], state: "ready" },
+    });
   });
 
   it("gives a window from before the change a step it confirms by hand, with the command last", () => {

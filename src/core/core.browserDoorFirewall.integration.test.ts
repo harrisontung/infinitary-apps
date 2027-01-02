@@ -3,7 +3,7 @@ import { delimiter, dirname, join } from "node:path";
 import { BROWSER_DOOR_PORT } from "@shared/browsers";
 import type { DeviceAddresses } from "@shared/devices";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fakeHost, quotaFixture, waitFor } from "../../tests/helpers/bootedCore";
+import { fakeHost, quotaFixture, startCore, waitFor } from "../../tests/helpers/bootedCore";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
 import {
   disposableCertificate,
@@ -11,7 +11,7 @@ import {
   TAILSCALE_NAME,
   tailscaleStatus,
 } from "../../tests/helpers/tailscaleAppStandIn";
-import { type Core, startCore } from "./index";
+import type { Core } from "./index";
 
 vi.mock("./devices/dnsSd", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./devices/dnsSd")>()),
@@ -88,6 +88,8 @@ describe.skipIf(process.platform !== "linux")(
         reconcile: async () => {},
         serves: () => true,
         servesName: () => false,
+        servesAnyDevice: () => false,
+        followAnyDevice: async () => {},
       });
       const pushed: DeviceAddresses[] = [];
       core.events.subscribe((channel, payload) => {

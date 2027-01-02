@@ -385,7 +385,9 @@ describe("renderWake", () => {
       providerCutOffWake(account, { class: "signed_out", since: 5 }, tasks),
     );
     expect(signedOut).toContain(paused);
-    expect(signedOut).toContain("until the captain signs in again;");
+    expect(signedOut).toContain(
+      "until the captain signs in again on the app's own card, so ask on none of yours;",
+    );
     const spent = providerCutOffWake(
       account,
       { class: "no_headroom", since: 5, resetsAt: Date.parse("2026-09-27T18:00:00Z") },
@@ -398,6 +400,28 @@ describe("renderWake", () => {
     expect(
       providerCutOffWake(account, { class: "refused", since: 5, resetsAt: 9 }, tasks).facts,
     ).not.toHaveProperty("resetsAt");
+  });
+
+  // Outside issue #3155: the first mate told the person their plan ran out when their own budget had.
+  it("names a spent budget, its amount and both ways back, never the plan's allowance", () => {
+    const spent = renderWake(
+      providerCutOffWake(
+        { id: "acct_openrouter", provider: "OpenRouter" },
+        {
+          class: "no_headroom",
+          since: 5,
+          resetsAt: Date.parse("2026-09-28T07:00:00Z"),
+          budget: { usd: 4, period: "day" },
+        },
+        [{ id: "t1", title: "Fix the pin" }],
+      ),
+      { timeZone: "America/Los_Angeles" },
+    );
+    expect(spent).toContain("The captain's spending budget on OpenRouter, $4 a day, is spent");
+    expect(spent).toContain(
+      "until the captain raises or removes that budget, or it resets at Mon, Sep 28, 12:00 AM PDT;",
+    );
+    expect(spent).not.toContain("this plan's allowance");
   });
 
   it("words an account's return, with or without crewmates left waiting, once per cut-off", () => {

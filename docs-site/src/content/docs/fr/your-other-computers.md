@@ -114,18 +114,29 @@ Un ordinateur qui ne fait que piloter votre second a besoin d’un nouveau lien 
 Un navigateur que vous associez affiche la même fenêtre qu’Infinitary, avec vos cartes, vos tâches et votre conversation.
 Il pilote votre second comme le fait un autre ordinateur.
 
-1. Sur l’ordinateur où vit votre second, ouvrez Réglages → **Appareils**.
+1. Dans Infinitary, ouvrez Réglages → **Appareils**.
 2. Sous **Navigateurs**, appuyez sur **Contrôler depuis un navigateur web**.
-3. Sur cet ordinateur, appuyez sur **Ouvrir**, ou copiez le lien dans une version récente de Chrome, Edge, Firefox ou Safari qui s’y trouve.
-   Sur un autre appareil de votre réseau Tailscale, scannez le code ou ouvrez le deuxième lien.
+3. Si on vous le demande, appuyez sur **Se connecter à Tailscale**, puis connectez-vous ou créez un compte sur la page qui s’ouvre.
+   Tailscale donne à l’ordinateur où vit votre second une adresse web que seuls vos propres appareils peuvent ouvrir.
+4. Si on vous le demande, appuyez sur **Ouvrir Tailscale** et autorisez-y les adresses web sécurisées.
+   Vous ne le faites qu’une fois.
+5. Quand votre adresse apparaît, scannez son code avec votre téléphone, ou ouvrez-la dans une version récente de Chrome, Edge, Firefox ou Safari sur l’un de vos appareils.
 
-Chaque lien fonctionne une fois, pendant dix minutes.
-Le navigateur garde une clé qui ne le quitte jamais, il n’a donc plus besoin de lien.
+Si l’app Tailscale est déjà ouverte sur cet ordinateur, appuyez sur **Obtenir mon adresse** au lieu de vous connecter.
+Un téléphone ou un ordinateur qui ne peut pas ouvrir l’adresse a lui aussi besoin de l’app Tailscale, connectée au même compte.
 
-Pour l’ouvrir depuis un autre appareil, activez **Tailscale intégré** dans Réglages → **Appareils** sur l’ordinateur où vit votre second, ou lancez-y l’app Tailscale, et activez MagicDNS et HTTPS dans les réglages DNS de Tailscale.
-Appuyez ensuite sur **Obtenir le certificat**.
-Le certificat de Tailscale inscrit le nom de cet ordinateur dans des journaux publics de certificats, que tout le monde peut lire.
-Tant que Tailscale intégré est activé, le second lien utilise son propre nom, qui commence par `infinitary-`.
+Pour ouvrir l’adresse sur un appareil sans Tailscale, activez **Autoriser tout appareil à ouvrir votre adresse web** à côté d’elle.
+Tant que c’est activé, des inconnus peuvent aussi atteindre la page de votre second, mais seul un navigateur que vous connectez avec un code à usage unique peut entrer.
+La première fois, cela peut prendre jusqu’à dix minutes.
+Désactivez-le au même endroit, ou sous **Navigateurs** une fois le panneau fermé.
+Si l’adresse vient de l’app Tailscale, un navigateur connecté pendant que c’était activé a besoin d’un nouveau lien une fois que vous l’avez désactivé.
+
+Pour utiliser un navigateur sur l’ordinateur où vit votre second, appuyez là-bas sur **Ouvrir**, en bas du même panneau.
+Tailscale n’est pas nécessaire pour cela.
+
+Chaque adresse fonctionne une fois, pendant dix minutes.
+Le navigateur garde une clé qui ne le quitte jamais, il n’a donc pas besoin d’une nouvelle adresse.
+Tout le monde peut trouver le nom de votre adresse dans des listes publiques, mais il n’ouvre rien sans un lien de votre part.
 
 Sur un téléphone, ou dans toute fenêtre de navigateur de moins de 960 pixels de large, vous retrouvez les écrans d’Infinitary sur iPhone : **Accueil**, **Tâches**, **Activité** et **Panneaux**, avec Réglages en haut.
 Balayez une carte pour voir la suivante.
@@ -149,8 +160,15 @@ Vos autres seconds restent, et un second gardé sur l’ordinateur que vous util
 Au premier lancement, quand rien n'a encore été configuré, rejoindre remplace plutôt le second de l’ordinateur que vous utilisez, et la question avant de rejoindre dit ce qui se passe.
 Un ordinateur qui a son propre second, ou qui exécute le travail d'un second, ne fait que piloter les seconds qu'il ajoute, et leur travail n'y tourne pas.
 
-Avec plus d'un, le coin supérieur gauche de la fenêtre nomme le second montré.
-Cliquez dessus, ou appuyez sur ⌘I (Ctrl+I sous Linux et Windows), pour changer : le menu liste chaque second et s'il répond d'ici, puis **Ajouter un autre second** et **Gérer les seconds**.
+Pour donner à un autre Mac ou ordinateur Linux son propre second, choisissez **Sur un autre ordinateur** à côté de **Installer un nouveau second** au même endroit, et saisissez l’adresse de cet ordinateur telle que vous vous y connectez en SSH.
+L’ordinateur que vous utilisez l’installe, et continue quand vous fermez les Réglages ou montrez un autre second ; quitter Infinitary l’arrête.
+Le menu en haut à gauche montre où il en est et quand il attend votre réponse.
+Quand il est prêt, cliquez sur **L’afficher et se connecter** pour lui connecter un abonnement ; d’ici là, la fenêtre garde le second qu’elle montre.
+Un compte qui exécute déjà le travail d’un second ne peut pas avoir le sien : utilisez un autre compte là-bas.
+
+Le coin supérieur gauche de la fenêtre nomme le second montré.
+Cliquez dessus, ou appuyez sur ⌘I (Ctrl+I sous Linux et Windows), pour ouvrir un menu : il liste chaque second et s'il répond d'ici, pour que vous puissiez changer, puis **Installer un nouveau second**, **Se connecter à un second existant**, qui ouvre **Rejoindre par son adresse**, et **Gérer les seconds**.
+Là où rejoindre remplacerait le second de l’ordinateur que vous utilisez, ce coin reste vide.
 Chaque second que vous gardez et qui n'est pas montré envoie ses cartes ici en notifications, chacune à son nom ; cliquez sur l'une d'elles pour montrer ce second et sa carte.
 
 La ligne de chaque second dans Réglages → **Appareils** propose **Quitter**, qu’il soit montré ou non.
@@ -216,6 +234,7 @@ Connectez-le à un abonnement dans Réglages → **Intelligence**, où les conne
 Confiez-lui ensuite un projet.
 
 Dans Réglages → **Projets**, ouvrez un projet et réglez **S’exécute sur** : **Automatiquement**, **Cet ordinateur**, c’est-à-dire l’ordinateur où vit votre second, ou l’un de **Vos ordinateurs**.
+Ce peut aussi être une **Sandbox cloud** chez un fournisseur que vous avez connecté (voir [Sandbox cloud](/fr/projects/#cloud-sandboxes)).
 Tant que cet ordinateur est hors de portée, les tâches du projet attendent, et ne s’exécutent jamais sur l’ordinateur où vit votre second à la place.
 
 Un projet qui n’existe que sur l’ordinateur où vit votre second peut aussi s’exécuter sur vos autres ordinateurs.
@@ -223,7 +242,6 @@ Infinitary envoie à cet ordinateur l’historique du projet, et le travail de c
 
 Quand l’app choisit l’ordinateur d’une tâche, vos consignes permanentes peuvent dire lequel prend le travail, comme « fais le travail de facturation sur l’iMac » ou « pas pendant que je l’utilise ».
 Elle les lit au démarrage de la tâche, et la tâche attend tant qu’une consigne écarte pour l’instant le nouveau travail d’un ordinateur.
-Elle ne suit une consigne sur l’utilisation d’un ordinateur que lorsqu’un de vos propres modèles fait le choix, pas **Jev** ni un autre modèle de décision.
 Un ordinateur Linux ne peut pas savoir si quelqu’un l’utilise.
 Une tâche que vous lancez avec **Démarrer maintenant** démarre quand même.
 Réglages → **Appareils** cite la consigne sur la ligne de chaque ordinateur, et l’**Activité** de la tâche indique quelle consigne elle a suivie.
@@ -271,15 +289,19 @@ La fiche de la tâche montre alors une exécution qui attend son tour, et elle d
 Le désactiver pendant que des exécutions attendent demande d’abord confirmation et indique combien démarrent aussitôt.
 Les exécutions déjà en cours continuent dans les deux cas.
 Après la mise à jour qui l’a ajouté, un ordinateur dont l’équipage avait des exécutions en attente ou en cours l’a gardé activé ; les autres commencent avec lui désactivé.
+Quand il est activé, votre équipage lance aussi un téléchargement de quelques gigaoctets de façon qu’il cède le passage : pendant que vous utilisez cet ordinateur, ou, sur celui de votre second, pendant que vous êtes devant n’importe quelle fenêtre ou téléphone, tout le reste sur sa connexion reste rapide, et quand personne n’est là, le téléchargement va à pleine vitesse. Les envois et certains outils, comme la récupération d’images Docker, ne cèdent pas le passage.
+Si le téléchargement d’une tâche sature quand même la connexion de cet ordinateur pendant une minute entière alors que vous l’utilisez, la ligne **Consommation** de la fiche de la tâche le dit, avec sa vitesse, et son équipier l’apprend une fois, pour relancer le téléchargement de façon qu’il cède le passage ou attendre que personne ne soit là. Cela vaut aussi quand le planificateur est désactivé ; sur un ordinateur Windows, seul un téléchargement lancé pour céder le passage peut être nommé.
 
 Quand un autre ordinateur peut prendre ce travail maintenant, il n’attend pas des heures.
-Quand une exécution attend depuis 30 minutes, l’app déplace sa tâche vers un ordinateur qui prend du travail, est dans ses horaires, n’a aucune exécution lourde et a de la place pour elle, sauf si vous avez choisi ou gardé l’ordinateur de la tâche ou si vos consignes disent autre chose.
+Quand une exécution attend depuis 30 minutes, l’app déplace sa tâche vers un ordinateur qui prend du travail, a encore plus de 30 minutes dans ses horaires, n’a aucune exécution lourde en attente et a de la place pour elle, sauf si vous avez choisi ou gardé l’ordinateur de la tâche ou si vos consignes disent autre chose.
+Cet ordinateur peut déjà exécuter quelque chose, tant que son propre **Planificateur de ressources système** est activé ; s’il est désactivé, seul un ordinateur sans aucune exécution lourde prend la tâche.
 Elle se déplace à la fin de son tour, son exécution garde sa place dans la file, et l’**Activité** de la tâche dit combien de temps elle a attendu et où elle est allée.
 
 ## Espace disque sur un ordinateur qui exécute des tâches {#disk-space-on-a-computer-that-runs-work}
 
 L’activité vous avertit une fois si un disque risque d’être plein dans les deux heures ou s’il reste moins de 20 Gio, même lorsque l’équipage ne travaille pas.
 Votre second contacte le membre d’équipage dont la tâche écrit le fichier, ou s’adresse à vous si l’équipage ne peut pas intervenir.
+Avant de vous proposer un nettoyage, il demande aussi aux membres d’équipage dont les tâches ouvertes occupent le plus ce disque de supprimer leurs propres fichiers qu’ils peuvent recréer ; Infinitary ne supprime rien de lui-même.
 Un avertissement n’empêche pas le démarrage de nouvelles tâches.
 Tant que le disque qui contient le travail d’une tâche a moins de 10 Gio libres, son ordinateur, si son Planificateur de ressources système est activé, lance une seule exécution lourde à la fois sur ce disque, comme une installation, une compilation ou une vérification, pour qu’un petit disque fasse quand même son travail ; celles déjà en cours continuent.
 La fiche de la tâche montre une exécution qui attend son tour comme en attente d’espace disque, avec l’espace libre, et elle démarre d’elle-même dès que l’exécution précédente se termine ou que le disque en a plus.
@@ -293,6 +315,8 @@ Une tâche démarrée peut passer sur un autre ordinateur qui exécute le travai
 Ouvrez sa fiche et appuyez sur **Déplacer vers un ordinateur**, puis choisissez sa destination.
 Elle garde sa clé, sa branche, ses fichiers et sa fiche.
 La tâche se déplace une fois que son équipier a fini ce qu’il fait ; d’ici là, vous pouvez appuyer sur **Annuler le déplacement**.
+Dans l’animation de l’équipage, groupée par ordinateur, son équipier continue de travailler à sa place tant que le déplacement attend, et quelques-unes de ses lignes se tendent vers l’autre ordinateur.
+Quand son travail passe de l’un à l’autre, l’équipier est dessiné à moitié sur chaque ordinateur jusqu’à son arrivée, et son résumé dit où il va.
 
 Quand l’ordinateur sur lequel une tâche s’exécute est éteint ou hors de portée, **Déplacer vers un ordinateur** fonctionne quand même.
 La tâche reprend alors à partir du commit le plus récent que l’ordinateur où vit votre second en a rapporté.
@@ -305,6 +329,7 @@ Quand l’autre ordinateur revient, il cesse de travailler sur la tâche et enre
 
 Un équipier peut copier un fichier d’un autre de vos ordinateurs dans sa tâche, pour le lire.
 Il ne fait que lire : rien n’est écrit sur un autre ordinateur.
+Un équipier qui travaille sous un autre utilisateur de l’ordinateur où vit votre second ne copie que les fichiers de cet ordinateur, et demande à votre second ceux des autres.
 Chaque copie ajoute une ligne à l’Activité de la tâche, qui nomme le fichier et l’ordinateur d’où il vient.
 
 ## Déplacer votre second {#move-your-first-mate}
@@ -330,6 +355,15 @@ Ce que cet ordinateur exécutait déjà pour vous revient à votre second : ses 
 Si votre second s’y est installé avec une version antérieure, il fait de même au premier démarrage après une mise à jour, et Activité le dit une fois ; s’il n’y arrive pas, la ligne de cet ordinateur dans Réglages → **Appareils** le dit, son travail continue comme avant, et votre second réessaie après sa prochaine mise à jour.
 Quand un ordinateur manque de l’espace disque dont le déplacement a besoin, **Chercher de l’espace à libérer** sous cette ligne demande à votre second d’y regarder ; sa carte liste ce qui peut partir, et rien n’est supprimé sans votre choix.
 
+Quand le nouvel ordinateur cesse de répondre pendant le déplacement de vos tâches démarrées, le déplacement le dit et l’interroge à nouveau pendant une minute avant d’abandonner.
+Pendant que le déplacement se termine là-bas, Infinitary n’ouvre sur le nouvel ordinateur qu’une fenêtre disant que votre second s’y déplace ; rouvrez-le dans quelques minutes.
+Si le déplacement ne peut pas se terminer, le nouvel ordinateur annule ce que le déplacement a changé, et votre second redémarre là où il était.
+Quand un programme y a ouvert un fichier dont cela a besoin, les deux ordinateurs nomment le fichier : fermez ce programme, et le nouvel ordinateur continue tout seul.
+Tout ce que votre second y a écrit avant cela est conservé, jamais supprimé, et l’ordinateur qu’il a quitté nomme le dossier.
+
+Après le déplacement, l’ordinateur que votre second a quitté met ses anciens fichiers de côté, sans rien supprimer.
+Quand un autre programme y a ouvert l’un d’eux, Infinitary nomme le fichier : fermez ce programme et choisissez **Réessayer**, ou redémarrez cet ordinateur.
+
 ## Garder une copie sur un autre ordinateur {#keep-a-copy-on-another-computer}
 
 Un ordinateur qui exécute le travail peut garder une copie à jour de la fiche de votre second.
@@ -339,7 +373,8 @@ Si l’ordinateur où vit votre second est alors perdu, ou longtemps hors de por
 2. Activez **Peut faire tourner votre second** sur sa ligne.
 
 Il prend une copie complète, puis chaque changement qu’enregistre votre second.
-Sous cet interrupteur, sa ligne indique où en est la copie, comme **Copie à jour** ou **Copie en rattrapage · 3 modifications**, et, tant qu’il est hors de portée, **Copie de** suivi d’une heure.
+Sous cet interrupteur, sa ligne indique où en est la copie, comme **Copie à jour** ou **Copie en rattrapage 3 modifications**, et, tant qu’il est hors de portée, **Copie de** suivi d’une heure.
+Quand un fichier de votre second n’a pas pu être lu, elle indique **Copie incomplète** et nomme le fichier : la copie garde la dernière version qu’elle avait, s’il y en avait une, et votre second continue d’essayer.
 Vous pouvez garder une copie sur plusieurs ordinateurs.
 
 La copie contient les tâches, les cartes, la conversation, les connaissances et les automatisations de votre second.
@@ -348,6 +383,7 @@ Cet ordinateur ne l’ouvre jamais tant qu’il ne prend pas le relais.
 
 - Quand il prend le relais, chaque projet est de nouveau cloné depuis l’endroit où il est hébergé.
   Un projet gardé uniquement sur l’ordinateur perdu y démarre vide.
+  Un projet qui n’a pas pu être cloné y démarre vide lui aussi, et il est récupéré quand vous y lancez une tâche, dès que l’endroit où il est hébergé répond.
 - **Prêt à prendre le relais**, sous l’interrupteur, liste ce dont cet ordinateur aurait encore besoin, comme sa propre connexion à chaque abonnement qu’utilise votre second, et à l’endroit où vos projets sont hébergés.
   Un bouton pour chacun, comme **Se connecter à GitHub là-bas**, lance cette connexion depuis cette fenêtre.
 - **Y garder les Secrets**, dans la même liste, garde vos Secrets avec la copie une fois que vous confirmez sur cet ordinateur lui-même.
@@ -372,11 +408,12 @@ Si une copie plus récente est à portée, l’ordinateur que vous utilisez la r
 
 1. Appuyez sur **Prendre le relais**.
 2. Appuyez de nouveau sur **Prendre le relais** pour confirmer, ou sur **Rester** pour laisser les choses en l’état.
-3. Sur un Mac, confirmez avec Touch ID ou votre mot de passe ; sur un PC Windows, avec Windows Hello ou votre mot de passe Windows.
+3. Sur un Mac, confirmez avec Touch ID ou votre mot de passe ; sur un PC Windows, avec Windows Hello ou votre mot de passe Windows ; sous Linux, avec votre mot de passe.
 
 Votre second démarre alors sur l’ordinateur que vous utilisez, qui fait désormais tourner votre second.
 Vos autres ordinateurs et votre téléphone l’y trouvent d’eux-mêmes, sans nouveau lien.
 Une carte y demande chaque connexion qui lui manque, et vous ajoutez de nouveau vos Secrets, sauf s’il les a gardés.
+Si un fichier ou un projet n’est pas arrivé, l’app le nomme une fois le relais terminé.
 
 Votre téléphone peut aussi demander à un ordinateur de prendre le relais.
 Pendant que l’ordinateur où vit votre second est hors de portée, touchez la ligne sous la barre du haut du téléphone qui l’indique, ou ouvrez Réglages sur le téléphone et touchez le nom de cet ordinateur.
@@ -396,7 +433,8 @@ Les fusions, les envois et les utilisations de secret attendent votre choix, et 
 ## Comment les ordinateurs se trouvent {#how-computers-find-each-other}
 
 Sur l’ordinateur où vit votre second, Réglages → **Appareils** affiche **Comment les autres appareils trouvent cet ordinateur** : **Sur ce réseau** et **Sur votre réseau privé**.
-**Par Internet** indique « Jamais. Infinitary n’ouvre pas cet ordinateur à Internet. »
+**Par Internet** indique qu’Infinitary n’ouvre cet ordinateur à Internet que lorsque **Autoriser tout appareil à ouvrir votre adresse web** est activé.
+C’est désactivé tant que vous ne l’activez pas ; une fois activé, des inconnus peuvent atteindre cette page, mais seul un navigateur que vous connectez avec un code à usage unique peut entrer.
 Pour piloter votre second depuis ailleurs, placez les deux ordinateurs sur le même réseau privé.
 
 ### Joindre votre second à une autre adresse {#reach-your-first-mate-at-another-address}

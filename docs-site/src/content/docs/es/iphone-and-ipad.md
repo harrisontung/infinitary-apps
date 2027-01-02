@@ -62,7 +62,9 @@ Con dos proyectos o más, **Filtro** a la derecha de la barra superior centra el
 
 - **Inicio** muestra tus tarjetas, una a la vez; desliza para pasar a la siguiente.
   Responde una tarjeta en el teléfono como lo harías en tu computadora.
+  Después de un toque que cierra una tarjeta, **Deshacer** también espera 4 segundos aquí, y salir de la app envía tu elección enseguida; consulta [Deshacer una elección](/es/cards-and-decisions/#taking-back-a-choice).
   **Criticar**, **Aconsejar** y **Revisar con cuidado** también tienen allí su pequeña flecha: tócala, o mantén presionado el botón, para elegir el modelo.
+  Cuando una tarjeta te pide iniciar sesión en el navegador de una tarea, también puedes hacerlo en el teléfono; consulta [Desde tu teléfono o tableta](/es/the-crews-browser/#from-your-phone-or-tablet).
 - **Tareas** enumera tus tareas en los mismos grupos que tu computadora, como **Esperándote**, **Trabajando** y **En cola**.
   Toca una tarea para abrir su tarjeta o su registro, donde puedes iniciarla o continuarla.
   Arriba, **Tus peticiones** enumera cada mensaje tuyo que inició trabajo, el más reciente primero, con sus tareas debajo; toca una tarea para abrir su registro, o la línea de terminadas para verlas.
@@ -94,7 +96,7 @@ Está desactivado de forma predeterminada y se guarda solo en ese iPhone o iPad.
 - Desliza hacia el otro lado para apartar una nota, pulsar el único otro botón de la tarjeta o abrir un menú sobre las flechas cuando la tarjeta tiene más de otro botón o una opción roja.
 - Un deslizamiento por sí solo nunca pulsa una opción roja, una opción que se responde en tu computadora, una acción de Secretos ni una opción predeterminada con una pregunta obligatoria sin responder.
 - Un marcador sale de detrás de la tarjeta y muestra el nombre de la opción antes de soltar; cuando un deslizamiento no puede decidir, el motivo aparece arriba en la pantalla en lugar de las pestañas.
-- **Deshacer** retiene una respuesta deslizada en tu teléfono durante 4 segundos antes de enviarla.
+- **Deshacer** retiene una respuesta deslizada en tu teléfono durante 4 segundos antes de enviarla, igual que una tocada.
 
 Con **Deslizar para decidir** activado, usa las flechas bajo la tarjeta o el menú del contador para moverte entre tarjetas sin responderlas.
 
@@ -132,6 +134,7 @@ Con varias computadoras, **Tuyos** muestra los temas de cada una, y el que elegi
 
 Configuración → Apariencia → **Agrupar la animación de la tripulación** en tu iPhone o iPad es solo suyo.
 Elige **Por computadora**, **Por proyecto** o **Sin agrupar**, que sienta a todos los tripulantes alrededor de tu primer oficial.
+**Por computadora** también da a la tripulación en sandboxes en la nube un grupo por cada proveedor, como **E2B**.
 Tu computadora y tus otros dispositivos conservan su propia elección, y un tripulante en una computadora fuera de alcance se queda con esa computadora.
 Empieza con la elección de tu computadora.
 
@@ -199,8 +202,15 @@ Ninguna acción responde una tarjeta ni cambia tu trabajo.
 La Configuración del teléfono tiene dos lados, que se eligen en su parte superior.
 **Primer oficial** reúne los ajustes de tu computadora: su fila, luego **Proyectos**, **Inteligencia**, **Manuales**, **Uso**, **Automatización**, **Integraciones** y **Comunidad**, con las propias palabras de tu computadora.
 La página de tu computadora también dice lo que este teléfono puede hacer allí, muestra Infinitary en esa computadora y contiene **Tailscale en esta app**.
-**Comunidad** muestra los manuales y paneles que comparte la gente, y allí **Agregar** abre la misma tarjeta que en tu computadora.
-Para actualizar o quitar un manual que agregaste, abre **Manuales** aquí; para un panel, usa Configuración en tu computadora o pídeselo a tu primer oficial.
+En **Inteligencia**, toca una cuenta para volver a iniciar sesión en ella, cambiarle el nombre, pausarla o desconectarla, o toca **Conectar otra suscripción**.
+Tu computadora termina cada inicio de sesión y lo guarda; tu teléfono no guarda nada.
+Tu teléfono pide Face ID, tu huella o tu código antes de conectar, renovar o desconectar una suscripción, así que primero configura un código en él.
+Cuando tu primer oficial todavía no tiene ninguna suscripción, el inicio del teléfono empieza con **Conecta una suscripción para empezar**.
+**Comunidad** tiene tres lados: **Buscar** encuentra los manuales y paneles que comparte la gente, **Agregados** actualiza o quita los que agregaste y **Míos** comparte lo que hiciste o lo retira.
+En **Míos**, un elemento compartido dice qué copia cambió desde la última vez que lo compartiste: la tuya, la de GitHub o ambas.
+**Qué cambió** lo cuenta en palabras, e **Incorporar** o **Unir ambas** pone a trabajar a un tripulante que te pregunta en una tarjeta antes de que cambie tu copia.
+En **Buscar**, toca un elemento para abrir su página, con lo que contiene, la imagen si es un panel, sus versiones y **Denunciar**.
+Agregar, compartir y retirar te preguntan primero en una tarjeta, la misma que en tu computadora.
 **Este teléfono** (**Este iPad** en un iPad) reúne los del propio dispositivo: **Notificaciones**, **Apariencia**, **Aprobaciones de Secretos** y **Acerca de**, con la versión de la app y nuestra política de privacidad.
 Cuando tu teléfono se ha unido a una computadora, las palabras del propio teléfono la nombran, como en «Studio Mac mini está fuera de alcance», en lugar de decir «tu computadora».
 Cuando tu computadora tiene una actualización lista, el teléfono puede iniciarla, después de preguntarte primero.

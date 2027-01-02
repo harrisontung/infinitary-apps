@@ -1,4 +1,5 @@
-import { BROWSER_SCHEMES } from "@core/browser/destinations";
+import { BROWSER_SCHEMES } from "@core/browser/schemes";
+import { leaveGuard } from "./pageLeaving";
 
 /**
  * The stop in `openWindow`, and the guard the host runs in the new window
@@ -38,6 +39,129 @@ const NO_PICTURE_IN_PICTURE = `
     delete globalThis[name];`;
 
 /**
+ * A page sealed from windows and downloads of its own (docs/task-browser.md,
+ * "The person's own Chrome") gets neither, and Chrome says little of it: a
+ * file offered by a `download` link is told here, since Chrome names only the
+ * first one a document tries, and a form sent to a new window is told before
+ * the window is asked for, since Chrome names the address and not the form.
+ */
+// i18n-exempt: code the page runs, never shown
+const TELLS_SEALED = `
+  // What the browser says of an event, a node or an address, read with the
+  // getter it had before the page's script ran: undefined for a value of
+  // another kind, which a getter refuses.
+  const read = (own, of) => { try { return apply(own, of, []); } catch { return undefined; } };
+  const typeOf = getter(Event.prototype, "type"), cancelable = getter(Event.prototype, "cancelable");
+  const cancel = Event.prototype.preventDefault, pathOf = Event.prototype.composedPath;
+  const buttonOf = getter(MouseEvent.prototype, "button"), keysHeld = ["ctrlKey", "metaKey", "shiftKey", "altKey"];
+  each(keysHeld, (name) => { keysHeld[name] = getter(MouseEvent.prototype, name); });
+  const connected = getter(Node.prototype, "isConnected"), baseOf = getter(Node.prototype, "baseURI");
+  const nameOf = getter(Element.prototype, "localName");
+  const has = Element.prototype.hasAttribute, attributeOf = Element.prototype.getAttribute;
+  const Address = URL, addressOf = getter(URL.prototype, "href");
+  const schemeOf = getter(URL.prototype, "protocol"), originOf = getter(URL.prototype, "origin");
+  const part = String.prototype.slice;
+  // A link's or a form's own name for each, whichever of two kinds it is.
+  const either = (one, other, name) => {
+    const first = getter(one.prototype, name), second = getter(other.prototype, name);
+    return (of) => read(first, of) ?? read(second, of);
+  };
+  const linkTo = either(HTMLAnchorElement, HTMLAreaElement, "href");
+  const first = (path, is) => { for (let i = 0; i < path.length; i++) if (is(path[i])) return path[i]; };
+  const followed = (at) => read(nameOf, at) !== undefined && (apply(has, at, ["href"]) || apply(has, at, ["xlink:href"]));
+  // Chrome opens what a click with a key held asks for in a tab of its own,
+  // past the seal and before anything could hold its first request, whether
+  // a person's click or one the page made up. So such a click does nothing
+  // of the browser's own here, and the host opens the tab. That is so for
+  // every such click: a link in a closed shadow tree shows in no path, and a
+  // box to tick can be a button by the time the page's own handlers ran.
+  const opensBeside = (event) => {
+    const type = read(typeOf, event);
+    if (type !== "click" && type !== "auxclick") return false;
+    for (let i = 0; i < keysHeld.length; i++) if (read(keysHeld[keysHeld[i]], event)) return true;
+    return read(buttonOf, event) === 1;
+  };
+  const keepHere = (event, path) => {
+    if (!opensBeside(event)) return;
+    apply(cancel, event, []);
+    const at = first(path, followed);
+    if (!at || !event.isTrusted) return;
+    try {
+      const to = new Address(apply(attributeOf, at, ["href"]) ?? apply(attributeOf, at, ["xlink:href"]), apply(baseOf, at, []));
+      say("tab " + apply(part, apply(addressOf, to, []), [0, 2000]));
+    } catch {}
+  };
+  each(["click", "auxclick"], (type) => addEventListener(type, (event) => keepHere(event, apply(pathOf, event, [])), true));
+  // Enter with a key held sends a one-line field's form to a window of its
+  // own the same way, with no click. So it sends no form here, and still adds
+  // a line in a text area or editable text; on a link Chrome makes it a click,
+  // which is taken above. A field in a closed shadow tree shows as the
+  // tree's host, which may be editable itself: the selection is then not in it.
+  // Chrome goes by the character, which Control and M make on a Mac too.
+  const keyOf = getter(KeyboardEvent.prototype, "key"), characterOf = getter(KeyboardEvent.prototype, "charCode");
+  each(keysHeld, (name) => { keysHeld["key " + name] = getter(KeyboardEvent.prototype, name); });
+  const areaKind = getter(HTMLTextAreaElement.prototype, "type"), fieldKind = getter(HTMLInputElement.prototype, "type");
+  const edits = getter(HTMLElement.prototype, "isContentEditable");
+  const anchor = getter(Selection.prototype, "anchorNode"), contains = Node.prototype.contains;
+  const addsLine = (at) => read(areaKind, at) !== undefined ||
+    (read(fieldKind, at) === undefined && read(edits, at) === true && apply(contains, at, [read(anchor, apply(selectionOf, globalThis, []))]));
+  addEventListener("keypress", (event) => {
+    if ((read(keyOf, event) !== "Enter" && read(characterOf, event) !== 13) || addsLine(apply(pathOf, event, [])[0])) return;
+    for (let i = 0; i < keysHeld.length; i++) if (read(keysHeld["key " + keysHeld[i]], event)) apply(cancel, event, []);
+  }, true);
+  // Another site's file is an ordinary move, which the word \`download\` does not change.
+  const givesFile = (link) => {
+    const href = linkTo(link);
+    if (!href || !apply(has, link, ["download"])) return false;
+    try {
+      const to = new Address(href);
+      return apply(schemeOf, to, []) === "data:" || apply(originOf, to, []) === origin;
+    } catch { return false; }
+  };
+  const tellFile = (link) => { say("file " + apply(part, linkTo(link), [0, 2000])); };
+  addEventListener("click", (event) => {
+    const link = first(apply(pathOf, event, []), followed);
+    // Asked once the page's own handlers ran, which may make the file only now.
+    if (link) later(() => { if (!read(prevented, event) && givesFile(link)) tellFile(link); });
+  }, true);
+  // A link the page never put in its document clicks where no listener hears it.
+  replace(HTMLElement.prototype, "click", (own) => function click() {
+    const loose = givesFile(this) && !read(connected, this);
+    apply(own, this, arguments);
+    if (loose) tellFile(this);
+  });
+  replace(EventTarget.prototype, "dispatchEvent", (own) => function dispatchEvent(event) {
+    if (opensBeside(event)) {
+      // One the page made so that nothing can cancel it goes nowhere.
+      if (!read(cancelable, event)) return true;
+      keepHere(event, [this]);
+    }
+    const went = apply(own, this, arguments);
+    if (went && read(typeOf, event) === "click" && givesFile(this) && !read(connected, this)) tellFile(this);
+    return went;
+  });
+  const aimOf = getter(HTMLFormElement.prototype, "target");
+  const baseAim = getter(HTMLBaseElement.prototype, "target"), query = Document.prototype.querySelector;
+  const byMethod = either(HTMLButtonElement, HTMLInputElement, "formMethod");
+  const byAim = either(HTMLButtonElement, HTMLInputElement, "formTarget");
+  const byAction = either(HTMLButtonElement, HTMLInputElement, "formAction");
+  const sends = (form, by) => {
+    const pick = (attribute, own, formOwn) =>
+      (read(nameOf, by) !== undefined && apply(has, by, [attribute]) ? own(by) : read(formOwn, form)) ?? "";
+    if (apply(lower, pick("formmethod", byMethod, formReads.method), []) !== "post") return;
+    const base = apply(query, document, ["base[target]"]);
+    const to = apply(lower, pick("formtarget", byAim, aimOf) || read(baseAim, base) || "", []);
+    if (to === "" || to === "_self" || to === "_parent" || to === "_top") return;
+    say("post " + apply(part, pick("formaction", byAction, formReads.action), [0, 2000]));
+  };
+  const eventTarget = getter(Event.prototype, "target"), submitterOf = getter(SubmitEvent.prototype, "submitter");
+  addEventListener("submit", (event) => sends(read(eventTarget, event), read(submitterOf, event)), true);
+  replace(HTMLFormElement.prototype, "submit", (own) => function submit() {
+    sends(this);
+    return apply(own, this, arguments);
+  });`;
+
+/**
  * What a page may not open on the Mac (docs/task-browser.md, "A page that
  * asks for a file"): printing and the color picker each put a window of
  * the Mac's on the desktop, and printing holds the whole app until it is
@@ -61,20 +185,24 @@ const NO_PICTURE_IN_PICTURE = `
  * (docs/task-browser.md, "Copy"): until the host says so (`holdScript` in
  * pageHold.ts), a page's copy and cut commands and its clipboard writes are
  * refused.
+ * A page's question before it is left is never drawn either (`leaveGuard`).
  * This runs in every document, a frame's too, before the page's own script,
  * tells the host through a binding whose name it removes at once, and hears
- * the host through a function a page can find but not use without `hostKey`.
+ * the host through a function a page can find too, where only the host's own
+ * words need `hostKey`.
  * With `waitsForWindows` the page also stops, before it has a window it
  * opened, until the host answers that the window is ready and resumes it
  * (`Debugger.paused` in pageProtocol.ts), and finds no picture-in-picture
  * window: for an engine that does not hold a new window itself, and never for
- * Chrome, where the stop hangs the page.
+ * Chrome, where the stop hangs the page. With `sealed` it also tells what
+ * the seal keeps the page from (`TELLS_SEALED`).
  */
 export function pickerGuard(
   binding: string,
   answerName: string,
   hostKey: string,
   waitsForWindows = false,
+  sealed = false,
 ): string {
   return `(() => {
   const tell = globalThis[${JSON.stringify(binding)}];
@@ -99,6 +227,8 @@ export function pickerGuard(
   let held = false;
   define(globalThis, ${JSON.stringify(answerName)}, {
     value: (n, allow, key) => {
+      // Another window's guard asks this with no key: what it gets does only what the page's own calls do.
+      if (n === "leaving") return leave;
       if (key !== hostKey) return;
       if (n === "hold") {
         held = allow === true;
@@ -160,9 +290,10 @@ export function pickerGuard(
   // ends them at Return control. One rule makes that whole: the document
   // whose guard keeps a track is the one that opened its device, and the
   // browser ends the track when that document goes. So a call borrowed from
-  // another document opens no device here and copies no track live. Only a
-  // window this page opened, whose page may still hold the functions this
-  // guard gave it, has its tracks kept here beside its own guard.
+  // another document goes to that document's own guard or is refused, never
+  // to the browser from here, and copies no track live. Only a window
+  // this page opened, whose page may still hold the functions this guard gave
+  // it, has its tracks kept here beside its own guard.
   const tracks = { __proto__: null }, elementStreams = { __proto__: null };
   let trackCount = 0, elementStreamCount = 0;
   const media = globalThis.MediaStream && MediaStream.prototype;
@@ -271,6 +402,7 @@ export function pickerGuard(
         if (devicesOf && this !== apply(devicesOf, ownNavigator, [])) {
           const theirs = here && isObject(this) ? this.getUserMedia : undefined;
           if (typeof theirs === "function" && theirs !== getUserMedia) return apply(theirs, this, arguments);
+          if (here) return apply(reject, Pending, [refused()]);
           return opening(own, this, constraints, unasked);
         }
         const { kind, given } = mediaAsked(constraints);
@@ -288,6 +420,10 @@ export function pickerGuard(
           if (this !== ownNavigator) {
             const theirs = here && isObject(this) ? this[name] : undefined;
             if (typeof theirs === "function" && theirs !== older) return apply(theirs, this, arguments);
+            if (here) {
+              if (typeof failure === "function") apply(failure, undefined, [refused()]);
+              return;
+            }
             return openingOlder(own, this, constraints, success, failure, unasked);
           }
           const { kind, given } = mediaAsked(constraints);
@@ -459,6 +595,7 @@ export function pickerGuard(
       });
   };
   guardOpen(globalThis);${waitsForWindows ? NO_PICTURE_IN_PICTURE : ""}
+  ${leaveGuard(answerName)}
   // A copy or cut is told as it starts and, once the page's handlers and the
   // browser's own copy ran, whether it put words, so the host reads its
   // clipboard only after a copy that did, never before a press: on Linux
@@ -621,6 +758,6 @@ export function pickerGuard(
         if (href) { refuseApp("frame", href); return; }
       }
       return own.apply(this, arguments);
-    });
+    });${sealed ? TELLS_SEALED : ""}
 })();`;
 }

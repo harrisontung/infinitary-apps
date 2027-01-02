@@ -131,7 +131,10 @@ describe("AutomaticPlacement's room set aside for starting tasks", () => {
 
       await vi.advanceTimersByTimeAsync(150_000);
       const header = w.task("header", "Fix the ledger header");
-      expect(await w.start(header)).toEqual({ wait: HELD_ROOM_WAIT });
+      // Set-aside room is memory, so the captain may start it here anyway (INF-18586).
+      expect(await w.start(header)).toEqual({
+        wait: { ...HELD_ROOM_WAIT, start_now: { computer: "This computer", short: "memory" } },
+      });
       expect(w.tasks.get(footer.id)?.placement?.reservation).toBe("pending");
       expect(w.tasks.get(totals.id)?.placement?.reservation).toBe("pending");
       expect(w.tasks.get(header.id)?.placement).toBeNull();
@@ -217,7 +220,7 @@ describe("AutomaticPlacement's words for a computer out of reach", () => {
       const waited = await w.start(footer);
       expect(waited).toMatchObject({ wait: { kind: "other" } });
       expect(waited && "wait" in waited ? waited.wait.words : "").toContain(
-        `${HERE.This}: project unavailable. Mac mini: ${words}; `,
+        `${HERE.This}: project unavailable, Mac mini: ${words}, `,
       );
     } finally {
       w.dispose();
@@ -237,7 +240,7 @@ describe("AutomaticPlacement's words for a computer out of reach", () => {
       const footer = w.task("footer", "Fix the ledger footer");
       const waited = await w.start(footer);
       expect(waited && "wait" in waited ? waited.wait.words : "").toContain(
-        `${HERE.This}: project unavailable. Mac mini: restarting; `,
+        `${HERE.This}: project unavailable, Mac mini: restarting, `,
       );
     } finally {
       w.dispose();
@@ -514,8 +517,8 @@ describe("Automatic on a Windows home with a Windows PC that runs work", () => {
       expect(await w.start(task, { kind: "fix" }, notes)).toEqual({
         wait: {
           kind: "other",
-          words:
-            "Waiting for a computer that can take this task. This computer: a required program was missing. Existing work stays where it started.",
+          words: "This computer: a required program was missing",
+          said: { m: "[list]", a: { "0": "placeReasonToolUnavailableHere" } },
         },
       });
       expect(w.tasks.get(task.id)?.placement).toBeNull();
@@ -1320,8 +1323,8 @@ describe("Automatic asks the decision model which computer starts a new task", (
       pick: async () => {
         asks += 1;
         return {
-          computerId: macMini.id,
-          mode: "wait",
+          pick: { computerId: macMini.id, mode: "wait" },
+          depends: { notNow: false, someone: false },
           reread: (computers) => {
             reread.push([...computers]);
             return freed
@@ -1518,6 +1521,7 @@ describe("Automatic asks the decision model which computer starts a new task", (
         preview: (_prompt: string, _shape: WorkShape, prepared: { pool?: unknown }) =>
           prepared.pool ? there : here,
         commit: (_taskId: string, preview: RoutePreview) => preview.result,
+        propose: (_taskId: string, preview: RoutePreview) => preview.result,
       }) as unknown as Router;
 
     it("starts where it is served, never on the Mac mini the decision model would pick", async () => {

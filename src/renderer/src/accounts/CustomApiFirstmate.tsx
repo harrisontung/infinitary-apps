@@ -1,5 +1,6 @@
 import type { CustomApiView } from "@shared/customApi";
 import { useEffect, useState } from "react";
+import { sendForAnswer } from "../app/predictedCards";
 import { useShellStore } from "../app/store";
 import { Button, useRestLabel } from "../design";
 import "./customApi.css";
@@ -9,7 +10,7 @@ import * as m from "@shared/i18n/messages.generated";
 export function FirstmateChoice({ view, onDone }: { view: CustomApiView; onDone: () => void }) {
   const [provider, setProvider] = useState("");
   const [error, setError] = useState("");
-  const [choosing, setChoosing] = useState(false);
+  const [choosing, setChoosing] = useState<string | null>(null);
   useEffect(() => {
     void window.infinitary.accounts
       .list()
@@ -30,17 +31,19 @@ export function FirstmateChoice({ view, onDone }: { view: CustomApiView; onDone:
               key={model.id}
               variant="secondary"
               size="sm"
-              disabled={!provider || choosing}
+              disabled={!provider || (choosing !== null && choosing !== model.id)}
+              pending={choosing === model.id}
               onClick={() => {
-                setChoosing(true);
-                void window.infinitary.settings
-                  .setFirstmateModel({ provider, id: model.id })
+                setChoosing(model.id);
+                void sendForAnswer(() =>
+                  window.infinitary.settings.setFirstmateModel({ provider, id: model.id }),
+                )
                   .then(() => {
                     void useShellStore.getState().loadFirstRun();
                     onDone();
                   })
                   .catch((caught: unknown) => {
-                    setChoosing(false);
+                    setChoosing(null);
                     setError(
                       caught instanceof Error ? caught.message : m.accountsCustomApiChooseFailed(),
                     );

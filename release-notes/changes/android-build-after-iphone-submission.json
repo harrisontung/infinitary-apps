@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-build-after-iphone-submission",
+      "reason": "Repository release tooling: Android builds owed by App Store submissions survive a busy release or a missed hourly look; nothing in the apps changes."
+    }
+  ]
+}

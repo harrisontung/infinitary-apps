@@ -26,12 +26,39 @@ export const WORKFLOW_BOT = "github-actions[bot]";
 export const opensAsCrew = (body, crewmateLine) =>
   String(body ?? "").replace(/\r\n/g, "\n").trim().split("\n", 1)[0].trim() === crewmateLine;
 
+/** The kinds of missing basics a script asks an author for (./basics-post.mjs), in the order its comment names them. */
+export const BASICS = Object.freeze(["conflict", "size", "releaseNote", "languages", "commits", "maintainerEdits"]);
+
+/** The first line of the script's one comment on a version, naming the version and what it asks for. */
+export const basicsMark = (sha, asks) => `<!-- infinitary-basics v1 sha=${sha} asks=${asks.join(",")} -->`;
 /**
- * Whether a comment is a reply GitHub's side of intake posted, marked or a first reply, which counts
- * as the crew's; every other comment of the same bot, such as a check's note, does not.
+ * Gives a reviewed version back to the maintainers: the first line of the timer's comment
+ * (scripts/waiting-on-author.mjs), and the line above the last of the crew's own beside its
+ * run card (docs/outside-intake.md, "The review").
+ */
+export const handBackMark = (sha) => `<!-- infinitary-hand-back v1 sha=${sha} -->`;
+
+/** The version either of those comments speaks of, and what it asks for, or null for any other comment. */
+export function readScriptMark(body) {
+  const first = String(body ?? "").split("\n", 1)[0].trim();
+  const [, name, sha, asks = ""] =
+    /^<!-- infinitary-(basics|hand-back) v1 sha=([0-9a-f]{40})(?: asks=([A-Za-z,]+))? -->$/.exec(first) ?? [];
+  return name ? { sha, asks: asks.split(",").filter((ask) => BASICS.includes(ask)) } : null;
+}
+
+/** The version a crew comment gives back, or null. The mark counts only alone on the line above the last, so a comment quoting one gives nothing back. */
+export function readHandBack(body) {
+  const line = String(body ?? "").trimEnd().split("\n").at(-2)?.trimEnd() ?? "";
+  return /^<!-- infinitary-hand-back v1 sha=([0-9a-f]{40}) -->$/.exec(line)?.[1] ?? null;
+}
+
+/**
+ * Whether a comment is a reply GitHub's side of intake posted, marked or a first reply, or one of the
+ * two scripts' above, which counts as the crew's; every other comment of the same bot, such as a
+ * check's note, does not.
  */
 export const isBotCrewReply = (comment, crewmateLine) =>
-  loginOf(comment) === WORKFLOW_BOT && opensAsCrew(comment.body, crewmateLine);
+  loginOf(comment) === WORKFLOW_BOT && (opensAsCrew(comment.body, crewmateLine) || readScriptMark(comment.body) !== null);
 
 /**
  * GitHub's author associations that may hold write access; any other cannot write. A workflow's own
@@ -48,13 +75,13 @@ const FEEDBACK_LABEL = "from-app";
 
 /**
  * Why intake leaves an item alone, or null when it answers it. `labels` are the item's label names,
- * `canWrite` whether its author can write, and `base` a pull request's base branch, which names a
- * listing before its label does.
+ * `canWrite` whether its author can write, `base` a pull request's base branch, which names a
+ * listing before its label does, and `fromDiscord` whether it has a `discordAuthor` (discord-mark.mjs).
  */
-export function leftAlone(item, { labels, canWrite, base }) {
+export function leftAlone(item, { labels, canWrite, base, fromDiscord = false }) {
   if (isRegistryItem(labels) || base === REGISTRY_BRANCH) return "registry";
   if (isAutomation(item)) return "automation";
-  return canWrite && !labels.includes(FEEDBACK_LABEL) ? "canWrite" : null;
+  return canWrite && !fromDiscord && !labels.includes(FEEDBACK_LABEL) ? "canWrite" : null;
 }
 
 /** Whether an item's author is an outside person, from GitHub's collaborator permission for that login. */

@@ -125,6 +125,8 @@ describe("a page's saved start", () => {
     const starts = new PageStarts({
       folderOf: (taskId) => join(folders, taskId),
       enterOf: (taskId) => (taskId === "t1" ? enter : undefined),
+      // On Windows a folder has another name inside (INF-25100).
+      commandInside: (_taskId, command) => `echo worded for inside; ${command}`,
       // This computer's own port answers, which must not count for the container's page.
       probe: async () => "answered",
       inside: async (taskId) =>
@@ -146,10 +148,12 @@ describe("a page's saved start", () => {
     const start = startFor(5173, "sleep 10", 9_000, folders);
     expect((await starts.run("t1", start, target)).kind).toBe("answered");
     expect(probed).toEqual([5173, 5173, 5173]);
-    expect(readFileSync(join(folders, "t1", PAGE_START_LOG), "utf8")).toContain("entered");
+    expect(readFileSync(join(folders, "t1", PAGE_START_LOG), "utf8")).toContain(
+      "entered\nworded for inside\n",
+    );
     expect((await starts.run("t2", start, target)).kind).toBe("answered");
     expect(probed).toHaveLength(3);
-    expect(readFileSync(join(folders, "t2", PAGE_START_LOG), "utf8")).not.toContain("entered");
+    expect(readFileSync(join(folders, "t2", PAGE_START_LOG), "utf8")).not.toMatch(/entered|worded/);
   });
 
   // The review of INF-18976: a page start of a task whose container is gone must not run here.

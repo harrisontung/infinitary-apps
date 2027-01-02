@@ -63,7 +63,7 @@ describe("the record's walks", () => {
   };
   const PLACES = [`crewmates/t1/${AGY}`, "firstmate/antigravity/antigravity-cli"];
 
-  it("leave out the sign-in and nothing beside it, in all 48 cases", () => {
+  it("leave out the sign-in and nothing beside it, in all 60 cases", () => {
     let cases = 0;
     for (const place of PLACES)
       for (const name of NAMES)
@@ -88,7 +88,7 @@ describe("the record's walks", () => {
             );
             cases++;
           }
-    expect(cases).toBe(48);
+    expect(cases).toBe(60);
   });
 
   it("carry a file of that name anywhere else, such as a task's evidence", () => {

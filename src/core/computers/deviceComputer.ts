@@ -1,6 +1,7 @@
 import { standingCutOff } from "@shared/accounts";
 import type { ComputerReach } from "@shared/devices";
 import type { ModelCheckList } from "@shared/modelCheck";
+import { signInStates } from "@shared/signInState";
 import type { ComputerSignIns } from "@shared/signIns";
 import { listsChange } from "../connection/contractChanges";
 import type { DeviceSignIns } from "../devices/deviceSignIns";
@@ -8,6 +9,7 @@ import { withNewModels } from "../models/accountStore";
 import type { PlacedCopies } from "../placed/placedCopies";
 import type { WorkDevices } from "../placed/workDevices";
 import type { SaidPolicies } from "../policy/computerPolicies";
+import { crewAccountStop } from "../quota/accountStops";
 import { readerlessOf } from "../quota/readerless";
 import type { AccountChange, Computer, SignInsNow } from "./computers";
 import { deviceFolders } from "./folders";
@@ -48,12 +50,15 @@ export function signInsNowOf(said: Omit<ComputerSignIns, "served">, now: number)
       kind: row.kind,
       onTerminalLogin: row.claudeLogin === "terminal" || row.antigravityLogin === "terminal",
       onAccess: row.access !== undefined,
-      spent: standingCutOff(row, now)?.class === "no_headroom",
+      spent:
+        standingCutOff(row, now)?.class === "no_headroom" ||
+        crewAccountStop(row, said.quota, now)?.class === "no_headroom",
       ...(row.organization ? { organization: row.organization } : {}),
     })),
     allowance: said.quota,
     limitRefused: said.limitRefused ?? [],
     readerless: readerlessOf(said.accounts, said.custom ?? []),
+    signInStates: signInStates(said.accounts, said.quota?.providers, now),
     ...(said.antigravityMoved ? { antigravityMoved: said.antigravityMoved } : {}),
   };
 }
@@ -107,9 +112,11 @@ export function deviceComputer(options: DeviceComputerOptions, deviceId: string)
           undefined,
           addOptions.enterpriseHost,
           addOptions.connectedAtHome,
+          undefined,
+          addOptions.signInId,
         ),
       signIn: (accountId, signInOptions) =>
-        signIns.signInAccount(deviceId, accountId, signInOptions.another),
+        signIns.signInAccount(deviceId, accountId, signInOptions.another, signInOptions.signInId),
       answer: (promptId, value, _bridge, signInId) => {
         if (!signInId) throw new Error("That sign-in is no longer running.");
         return signIns.answer(signInId, promptId, value);

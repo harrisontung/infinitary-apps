@@ -102,19 +102,22 @@ export function askTitle(text: string, images: AskImage[] = []): string {
  */
 export type TurnOrigin = { origin: SavedOrigin; refs: readonly string[] };
 
+/** The source one action's call named, or left to its turn. */
+export type AskSource = {
+  askId: string | undefined;
+  origin?: TurnOrigin | undefined;
+  /** Whether the action named its message with `ask_id`, rather than leaving it to the turn. */
+  named?: boolean;
+  /** The other messages its `ask_id` named, when one answer answers several. */
+  also?: readonly string[];
+  /** The action named neither a message nor a source: its source is the turn's to say. */
+  omitted?: boolean;
+};
+
 export class AskCapture {
   /** The latest read ask, used only when an action omits its own selection. */
   private currentAskId: string | undefined;
-  private readonly actionAsk = new AsyncLocalStorage<{
-    askId: string | undefined;
-    origin?: TurnOrigin | undefined;
-    /** Whether the action named its message with `ask_id`, rather than leaving it to the turn. */
-    named?: boolean;
-    /** The other messages its `ask_id` named, when one answer answers several. */
-    also?: readonly string[];
-    /** The action named neither a message nor a source: its source is the turn's to say. */
-    omitted?: boolean;
-  }>();
+  private readonly actionAsk = new AsyncLocalStorage<AskSource>();
 
   /**
    * `onAttach` hears every tool attribution, with or without an ask - a
@@ -191,7 +194,7 @@ export class AskCapture {
     also: readonly string[] = [],
     omitted = false,
   ): T {
-    return this.actionAsk.run(
+    return this.withSource(
       {
         askId,
         ...(origin ? { origin } : {}),
@@ -201,6 +204,11 @@ export class AskCapture {
       },
       action,
     );
+  }
+
+  /** Runs an action on a source taken from its call before (`savedAsks.ts`), or on none. */
+  withSource<T>(source: AskSource | undefined, action: () => T): T {
+    return source ? this.actionAsk.run(source, action) : this.actionAsk.exit(action);
   }
 
   /**

@@ -5,8 +5,10 @@ import type { AuthNotice, AuthPromptView } from "@shared/providers";
 import { runAntigravityMultiAccount } from "@shared/providers";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { AgyCommandScenario } from "../../../tests/helpers/agyCommandStandIn";
+import { codingSpec } from "../../../tests/helpers/codingSession";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import type { AuthInteractionBridge } from "../pi/piAuth";
+import type { SessionEvent } from "../session/session";
 import { AntigravityAuthBackend } from "./antigravityAuth";
 import {
   ANTIGRAVITY_FOLDER_FILE,
@@ -15,6 +17,8 @@ import {
   antigravityTokenFile,
   writeAntigravityFolder,
 } from "./antigravityFolder";
+import { readUsageReport } from "./antigravityUsage";
+import { createAntigravitySessionFactory } from "./session";
 
 /**
  * Intent: the captain's words "our antigravity integration should just use
@@ -32,6 +36,12 @@ const STAND_IN = join(import.meta.dirname, "../../../tests/helpers/agyCommandSta
 const LINK = "https://accounts.google.com/o/oauth2/auth?access_type=offline&client_id=agy";
 const LOGIN_WORDS = `Open this link in a browser to log in with Google:\n\n  ${LINK}\n\nThen paste the authorization code, or the full URL of the page you land on, and press Enter:\n`;
 
+/** What agy keeps of a unified sign-in as files, by their path in `.gemini`: the token and its marker. */
+const UNIFIED_FILES = [
+  "antigravity-oauth-token-unified",
+  "antigravity-oauth-token-unified-session",
+].map((name) => join("antigravity-cli", name));
+
 beforeEach(() => runAntigravityMultiAccount(false));
 afterEach(() => runAntigravityMultiAccount(true));
 
@@ -42,16 +52,17 @@ function program(scenario: AgyCommandScenario) {
   writeFileSync(scenarioPath, JSON.stringify(scenario));
   writeFileSync(logPath, "");
   const home = scratchDir("infinitary-agy-home-");
+  const launch = () => ({ command: process.execPath, args: [STAND_IN, scenarioPath, logPath] });
   const backend = new AntigravityAuthBackend({
-    program: () => ({ command: process.execPath, args: [STAND_IN, scenarioPath, logPath] }),
-    env: () => ({ ...process.env, HOME: home }),
+    program: launch,
+    env: () => ({ ...process.env, HOME: home, USERPROFILE: home }),
   });
   const log = () =>
     readFileSync(logPath, "utf8")
       .split("\n")
       .filter(Boolean)
       .map((line) => JSON.parse(line) as Record<string, unknown>);
-  return { backend, log, home };
+  return { backend, log, home, launch };
 }
 
 function bridge(answer = "") {
@@ -134,6 +145,75 @@ describe("Antigravity on agy's own sign-in", () => {
     expect(agy.log()).toContainEqual({ code: "4/0Abc-code" });
     expect(existsSync(join(ref.dir, ANTIGRAVITY_FOLDER_FILE))).toBe(false);
     expect(existsSync(antigravityAccountHome(ref.dir))).toBe(false);
+  });
+
+  // #2565: on WSL agy keeps its unified sign-in as files, a token and an empty
+  // marker, and looks for both in the folder it is given. The app's folders
+  // lacked the marker, so agy answered signed out and refused a second sign-in.
+  it("finds a unified sign-in agy keeps as files in every folder the app gives it", async () => {
+    const model = { id: "gemini-3-pro", name: "Gemini 3 Pro" };
+    const agy = program({
+      needsInFolder: UNIFIED_FILES,
+      acp: { models: [model], currentModel: model.id, turns: [[{ say: "Done." }]] },
+      login: {
+        stderr: "unified Google session is active; run 'agy login' to sign in again\n",
+        exit: 1,
+      },
+      print: { stdout: readFileSync("tests/fixtures/antigravity/usage-report.json", "utf8") },
+    });
+    for (const file of UNIFIED_FILES) {
+      mkdirSync(join(agy.home, ".gemini", file, ".."), { recursive: true });
+      writeFileSync(join(agy.home, ".gemini", file), "");
+    }
+    const ref = account();
+
+    const login = bridge();
+    await agy.backend.login({ ...ref, type: "oauth", bridge: login.value });
+    expect(login.opened).toEqual([]);
+
+    expect(await agy.backend.checkOffers(ref)).toMatchObject({ outcome: "opened" });
+
+    const allowance = await readUsageReport({
+      launch: agy.launch,
+      env: { ...process.env, HOME: agy.home, USERPROFILE: agy.home },
+      readHome: join(ref.dir, "usage-home"),
+    });
+    expect(allowance.status).toBe("ok");
+
+    const recordDir = scratchDir("infinitary-agy-record-");
+    const homeWas = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE };
+    Object.assign(process.env, { HOME: agy.home, USERPROFILE: agy.home });
+    try {
+      const session = await createAntigravitySessionFactory({
+        clientVersion: "9.9.9-test",
+        home: agy.home,
+        launch: () => ({ command: process.execPath, args: [...agy.launch().args, "acp"] }),
+      }).open(
+        codingSpec({
+          binding: { backend: "antigravity", accountId: ref.accountId },
+          cwd: scratchDir("infinitary-agy-project-"),
+          recordDir,
+        }),
+      );
+      const events: SessionEvent[] = [];
+      session.subscribe((event) => events.push(event));
+      try {
+        await session.prompt("Begin.");
+        expect(events.filter((event) => event.type === "turn_failed")).toEqual([]);
+      } finally {
+        session.dispose();
+        await session.closed();
+      }
+    } finally {
+      for (const [name, value] of Object.entries(homeWas))
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+    }
+    for (const file of UNIFIED_FILES) {
+      await expect.poll(() => existsSync(join(recordDir, "antigravity", file))).toBe(false);
+      expect(readFileSync(join(agy.home, ".gemini", file), "utf8")).toBe("");
+    }
+    expect(launches(agy.log()).every((run) => !run.args.includes("--login"))).toBe(true);
   });
 
   it("removes an account with a folder sign-in by emptying its token, sending agy nothing", async () => {

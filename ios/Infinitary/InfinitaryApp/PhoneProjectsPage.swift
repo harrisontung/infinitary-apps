@@ -74,8 +74,7 @@ struct PhoneProjectView: View {
     @State private var explainsMergeNotes = false
     @FocusState private var amountFocused: Bool
 
-    private var waiting: Bool { settings.changing.contains(project.id) }
-    private var canChange: Bool { settings.canChange && !waiting }
+    private var canChange: Bool { settings.canChange }
 
     private var stops: [PhoneStop] {
         var stops: [PhoneStop] = []
@@ -282,40 +281,40 @@ struct PhoneProjectView: View {
 
     private func choose(delivery: String) {
         guard canChange, delivery != project.delivery.value else { return }
-        Task { await settings.configure(project.id, ["delivery": delivery]) }
+        Task { await settings.configure(project.id, .object(["delivery": .string(delivery)])) }
     }
 
     private func setAsks(_ asksFirst: Bool) {
         guard canChange, !project.asks.fixed, asksFirst != project.asks.asksFirst else { return }
-        Task { await settings.configure(project.id, ["autonomy": !asksFirst]) }
+        Task { await settings.configure(project.id, .object(["autonomy": .bool(!asksFirst)])) }
     }
 
     private func setMergeNotes(_ on: Bool) {
         guard canChange, let notes = project.mergeNotes, on != notes.on else { return }
-        Task { await settings.configure(project.id, ["mergeNotes": on]) }
+        Task { await settings.configure(project.id, .object(["mergeNotes": .bool(on)])) }
     }
 
     private func choose(decisionCards value: String, _ cards: PhoneProjectsPage.DecisionCards) {
         guard canChange, value != cards.value else { return }
-        Task { await settings.configure(project.id, ["decisionCards": value]) }
+        Task { await settings.configure(project.id, .object(["decisionCards": .string(value)])) }
     }
 
     private func choose(rigor: String) {
         guard canChange, rigor != project.rigor.value else { return }
-        Task { await settings.configure(project.id, ["rigor": rigor]) }
+        Task { await settings.configure(project.id, .object(["rigor": .string(rigor)])) }
     }
 
     private func choose(cost value: String, _ cost: PhoneProjectsPage.Cost) {
         guard canChange, value != cost.value else { return }
         choseAmount = value == "amount"
-        let limit: Any = value == "follow" ? NSNull() : value == "none" ? ["none": true] : ["usd": cost.usd]
-        Task { await settings.configure(project.id, ["costLimit": limit]) }
+        let limit: PhoneJSON = value == "follow" ? .null : .object(value == "none" ? ["none": .bool(true)] : ["usd": .number(cost.usd)])
+        Task { await settings.configure(project.id, .object(["costLimit": limit])) }
     }
 
     private func save(_ cost: PhoneProjectsPage.Cost) {
         amountFocused = false
         guard canChange, let usd = entered, usd != cost.usd else { amount = Self.words(cost.usd); return }
-        Task { await settings.configure(project.id, ["costLimit": ["usd": usd]]) }
+        Task { await settings.configure(project.id, .object(["costLimit": .object(["usd": .number(usd)])])) }
     }
 }
 

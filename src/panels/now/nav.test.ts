@@ -35,6 +35,15 @@ describe("the Tasks list's stops", () => {
     expect(rovingKey([], null)).toBeNull();
   });
 
+  // Issue 2211: Working and Queued close too; entering the
+  // list still lands on a task while the first of them is open.
+  it("start on the first row under an open group that starts open, and on its header once closed", () => {
+    const working = (open: boolean) =>
+      nowNavItems([{ group: "working", open, collapsible: true, taskIds: ["w1"] }]);
+    expect(rovingKey(working(true), null)).toBe(rowNavKey("w1"));
+    expect(rovingKey(working(false), null)).toBe(groupNavKey("working"));
+  });
+
   // INF-902: the task a row stands for moves to another group as its
   // crewmate begins, finishes or puts up a card, under the keyboard's rest.
   it("stay with a task that moves to another group: its row there, or the header of the closed group it moved into", () => {

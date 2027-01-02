@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { inflateRawSync } from "node:zlib";
 import { PLACED_COPY_CHUNK_BYTES, workRequests } from "@shared/work";
@@ -167,9 +167,10 @@ describe("toolCallbacks", () => {
     expect(asked).toEqual([{ channel: "inf:work:prepare-change", input: story }]);
   });
 
-  // short-story.md (INF-15990's plan, "One story, one report"): an older home's strict story
-  // schema refuses the short form's mark, so it gets the same story without it.
-  it("sends the short story's mark only to a home that reads it", async () => {
+  // short-story.md and story-base-measured.md (INF-21966's plan, "older homes keep working"): an
+  // older home's strict story schema refuses a mark it does not know, so it gets the same story
+  // without it.
+  it("sends each of a story's marks only to a home that reads it", async () => {
     const tasks = new PlacedTasks(scratchDir("infinitary-tool-callbacks-"));
     const folders = tasks.ensure(TASK);
     const sent: unknown[] = [];
@@ -183,10 +184,14 @@ describe("toolCallbacks", () => {
       log: () => {},
     };
     const plain = { title: "fix: link the turn to its cards", views: [], pictures: [], assets: [] };
-    const story = { ...plain, brief: true } as unknown as Parameters<
+    const story = { ...plain, brief: true, baseMeasured: true } as unknown as Parameters<
       NonNullable<ReturnType<typeof toolCallbacks>["onPrepareChange"]>
     >[0];
-    for (const homeChanges of [["story-map-packing"], ["story-map-packing", "short-story"]])
+    for (const homeChanges of [
+      ["story-map-packing"],
+      ["story-map-packing", "short-story"],
+      ["story-map-packing", "short-story", "story-base-measured"],
+    ])
       await toolCallbacks(asks, folders, {
         tasks,
         homeChanges: () => homeChanges,
@@ -194,7 +199,7 @@ describe("toolCallbacks", () => {
         story,
         card: { id: "merge-turn-links" },
       });
-    expect(sent).toEqual([plain, { ...plain, brief: true }]);
+    expect(sent).toEqual([plain, { ...plain, brief: true }, story]);
   });
 
   // INF-17658's plan, section 3: a card carries its own code library and binary files, and a merge
@@ -268,6 +273,99 @@ describe("toolCallbacks", () => {
     asked.length = 0;
     await current.onShowMergeCard?.(shown);
     expect(asked).toEqual([...files, { channel: "inf:work:show-merge-card" }]);
+  });
+
+  // Issue #3340: a merge card draws a story's markup, so that markup's sound
+  // clips reach the home before the story does, and an older home that keeps no
+  // clip is refused in words, as it is for an ordinary card (docs/card-authoring.md,
+  // "Sound clips"). The staged copies go once sent, or once the send fails, as
+  // the pictures' do.
+  it("sends a story's sound clips before the story, only to a home that keeps them, and keeps no copy", async () => {
+    const tasks = new PlacedTasks(scratchDir("infinitary-tool-callbacks-"));
+    const folders = tasks.ensure(TASK);
+    const tone = readFileSync("tests/fixtures/sound/tone.m4a");
+    const speech = readFileSync("tests/fixtures/sound/speech-16k.wav");
+    const inPart = `${TASK}-${createHash("sha256").update(tone).digest("hex").slice(0, 32)}.m4a`;
+    const inSection = `${TASK}-${createHash("sha256").update(speech).digest("hex").slice(0, 32)}.wav`;
+    // Each call stages its own copies, so each one below starts from them.
+    const stage = () => {
+      writeFileSync(join(folders.cards, inPart), tone);
+      writeFileSync(join(folders.cards, inSection), speech);
+    };
+    const clip = (name: string) =>
+      `<figure data-inf-sound="app-frame://media/${name}" data-inf-sound-duration="2000"><figcaption>Narration</figcaption></figure>`;
+    const { taskId: _task, revision: _revision, destination: _place, ...saved } = storyFixture();
+    const story = {
+      ...saved,
+      whatChangedPart: clip(inPart),
+      sections: [
+        {
+          title: "The voice",
+          heading: "after" as const,
+          text: "It speaks.",
+          card: clip(inSection),
+        },
+      ],
+    } as unknown as Parameters<NonNullable<ReturnType<typeof toolCallbacks>["onPrepareChange"]>>[0];
+    const asked: { channel: string; file?: string; bytes?: string }[] = [];
+    const asks: TaskAsks = {
+      task: TASK,
+      call: async (channel, fields) => {
+        const { id, extension, data } = fields as Record<string, string>;
+        asked.push(
+          channel === "inf:work:media"
+            ? { channel, file: `${id}.${extension}`, bytes: data ?? "" }
+            : { channel },
+        );
+        return { text: "kept" };
+      },
+      withDeadline: (_channel, run, toolSignal) => run(toolSignal ?? new AbortController().signal),
+      log: () => {},
+    };
+    const known = ["story-sections", "story-map-packing", "story-squash-text"];
+    const shown = { story, card: { id: "merge-voice" } } as Parameters<
+      NonNullable<ReturnType<typeof toolCallbacks>["onShowMergeCard"]>
+    >[0];
+    const current = toolCallbacks(asks, folders, {
+      tasks,
+      homeChanges: () => [...known, "card-sound-clips"],
+    });
+    const clips = [
+      { channel: "inf:work:media", file: inPart, bytes: tone.toString("base64") },
+      { channel: "inf:work:media", file: inSection, bytes: speech.toString("base64") },
+    ];
+    stage();
+    await current.onPrepareChange?.(story);
+    expect(asked).toEqual([...clips, { channel: "inf:work:prepare-change" }]);
+    expect(readdirSync(folders.cards)).toEqual([]);
+    asked.length = 0;
+    stage();
+    await current.onShowMergeCard?.(shown);
+    expect(asked).toEqual([...clips, { channel: "inf:work:show-merge-card" }]);
+    expect(readdirSync(folders.cards)).toEqual([]);
+
+    const dropped = toolCallbacks(
+      {
+        ...asks,
+        call: async () => {
+          throw new Error("The connection dropped.");
+        },
+      },
+      folders,
+      { tasks, homeChanges: () => [...known, "card-sound-clips"] },
+    );
+    stage();
+    await expect(dropped.onShowMergeCard?.(shown)).rejects.toThrow("The connection dropped.");
+    expect(readdirSync(folders.cards)).toEqual([]);
+
+    asked.length = 0;
+    stage();
+    const older = toolCallbacks(asks, folders, { tasks, homeChanges: () => known });
+    const refusal =
+      "Refused: the computer where your first mate lives runs an older Infinitary that cannot play a story's sound clips. Nothing was sent; say what each clip says in words until it is updated.";
+    expect(await older.onPrepareChange?.(story)).toBe(refusal);
+    expect(await older.onShowMergeCard?.(shown)).toBe(refusal);
+    expect(asked).toEqual([]);
   });
 
   // Issue #755: an older home must not silently publish a story or accept a reconciliation without its commit words.

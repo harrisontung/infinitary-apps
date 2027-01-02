@@ -19,6 +19,7 @@ import { JoinedHome } from "../devices/joinedHome";
 import { createLocalYes } from "../policy/localYes";
 import { LocalYesDoorServer } from "../policy/localYesDoor";
 import * as policyRuntime from "../policy/managedPolicy";
+import { git } from "../workspace/git";
 import {
   type BackgroundContext,
   launchctlAt,
@@ -640,6 +641,7 @@ describe("the work mode started by its home over Remote Login", () => {
       mkdirSync(join(at.dataDir, folder, "inside"), { recursive: true });
     const outcome = await removeFromHome({
       dataDir: at.dataDir,
+      resourcesDir: ".",
       background: at.background,
       backgroundEnv: {},
       expected: EXPECTED,
@@ -654,6 +656,30 @@ describe("the work mode started by its home over Remote Login", () => {
     expect(helperStatus(at.dataDir)).toEqual(helperWords.notJoined);
   });
 
+  // The plan after outside report #3591, point a: a home from before refuses an outcome with a key
+  // it does not know, and would read the removal as failed.
+  it("answers its home as ever when it leaves a person's folder", async () => {
+    const at = await joined();
+    const notes = join(at.dataDir, "worktrees", "my.notes");
+    mkdirSync(notes, { recursive: true });
+    writeFileSync(join(notes, "plan.txt"), "typed by hand\n");
+    const clone = join(at.dataDir, "repos", "website");
+    await git(at.dataDir, ["init", "--quiet", clone]);
+    const me = ["-c", "user.name=Pat", "-c", "user.email=pat@example.test"];
+    await git(clone, [...me, "commit", "--quiet", "--allow-empty", "-m", "chore: start"]);
+    const theirs = join(at.dataDir, "worktrees", "my.worktree");
+    await git(clone, ["worktree", "add", "--quiet", "--detach", theirs]);
+    const outcome = await removeFromHome({
+      dataDir: at.dataDir,
+      resourcesDir: ".",
+      background: at.background,
+      backgroundEnv: {},
+      expected: EXPECTED,
+    });
+    expect(readWorkOutcome(workOutcomeLine(outcome))).toEqual({ firstmate: "removed", kept: [] });
+    expect(readFileSync(join(notes, "plan.txt"), "utf8")).toBe("typed by hand\n");
+  });
+
   it("leaves the Claude login Firstmate made here to the work's own run, which it starts again to sign it out", async () => {
     const at = await joined();
     const claude = claudeOnComputer(at.dataDir, "made");
@@ -662,6 +688,7 @@ describe("the work mode started by its home over Remote Login", () => {
 
     const outcome = await removeFromHome({
       dataDir: at.dataDir,
+      resourcesDir: ".",
       background: at.background,
       backgroundEnv: {},
       expected: EXPECTED,
@@ -691,6 +718,7 @@ describe("the work mode started by its home over Remote Login", () => {
         cleanUp: () =>
           cleanUp({
             dataDir: at.dataDir,
+            resourcesDir: ".",
             background: at.background,
             signOutClaude: claude.signOutClaude,
           }),
@@ -716,6 +744,7 @@ describe("the work mode started by its home over Remote Login", () => {
     readOnly.push(agents);
     const context = {
       dataDir: at.dataDir,
+      resourcesDir: ".",
       background: at.background,
       backgroundEnv: {},
       expected: EXPECTED,
@@ -762,6 +791,7 @@ describe("the work mode started by its home over Remote Login", () => {
     ]) {
       const context = {
         dataDir: at.dataDir,
+        resourcesDir: ".",
         background: at.background,
         backgroundEnv: {},
         expected,
@@ -785,7 +815,13 @@ describe("the work mode started by its home over Remote Login", () => {
 
   it("refuses a folder that joined nothing, and one someone runs work from by hand, starting its run again", async () => {
     const empty = scratchDir("infinitary-from-home-");
-    const context = { dataDir: empty, background: null, backgroundEnv: {}, expected: EXPECTED };
+    const context = {
+      dataDir: empty,
+      resourcesDir: ".",
+      background: null,
+      backgroundEnv: {},
+      expected: EXPECTED,
+    };
     expect(await removeFromHome(context)).toEqual({ firstmate: "refused", reason: "not-joined" });
     expect(await updateFromHome(context, bundleAt(empty, "sent"))).toEqual({
       firstmate: "refused",

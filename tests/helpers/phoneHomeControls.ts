@@ -23,6 +23,8 @@ export interface PhoneHomeControls {
   stop(): Promise<void>;
   damageRecord?(): Promise<void>;
   cardFileCopies?(): Promise<{ copies: string[]; sha256: Record<string, string> }>;
+  /** The files in the app's own folder that hold any of these words. */
+  filesHolding?(words: readonly string[]): Promise<string[]>;
   appearance?(theme: "dark" | "light"): Promise<PhoneDisplayReport>;
   display?(appearance: "light" | "dark", large: boolean): Promise<PhoneDisplayReport>;
   keyboardBeforeLaunch?(): Promise<{ generation: number }>;
@@ -35,7 +37,8 @@ export interface PhoneHomeControls {
   push?(payload: Record<string, unknown>): Promise<void>;
   // INF-5265: the phone's own network going (false) or coming back (true), through the app's stand-in path monitor.
   phonePath?(usable: boolean): Promise<void>;
-  biometry?(step: "enroll" | "face-in-view" | "face-away"): Promise<void>;
+  // One look by a face the simulator does not know, or a known face that stays until it looks away.
+  biometry?(step: "enroll" | "face-in-view" | "face-unknown" | "face-away"): Promise<void>;
   // INF-4241 piece 8: the Duo's hinge, read or moved once (scripts/phone-hinge.ts); absent on a device with none.
   hinge?(to?: "open" | "closed"): Promise<{ hinge: "open" | "closed" | null }>;
   // INF-4539: the open Duo turned once, like a book or on its side (scripts/phone-hinge.ts); absent with no hinge.
@@ -45,4 +48,30 @@ export interface PhoneHomeControls {
   // INF-5183: one key pressed as an attached keyboard presses it, and where the simulator sent it
   // (scripts/phone-hinge.ts): on the open Duo, and on any device for a part marked `keys`; absent otherwise.
   key?(key: PhoneHomeKey): Promise<PhoneKeyOutcome & { key: PhoneHomeKey }>;
+}
+
+const FACES = {
+  "POST biometry-enroll": "enroll",
+  "POST face-in-view": "face-in-view",
+  "POST face-unknown": "face-unknown",
+  "POST face-away": "face-away",
+} as const;
+
+/** What the subscriptions journeys type into a sign-in's field, which the phone saves nowhere. */
+const TYPED_ON_PHONE = ["phone-claude-code#state", "invented-phone-key"];
+
+/** The simulator's Face ID and the app's saved files, or undefined for a command about neither. */
+export async function phoneFaceCommand(
+  controls: PhoneHomeControls | undefined,
+  command: string,
+): Promise<{ ok: true } | { files: string[] } | undefined> {
+  if (command === "POST phone-files-typed") {
+    if (!controls?.filesHolding) throw new Error("Only the owned simulator can read its files");
+    return { files: await controls.filesHolding(TYPED_ON_PHONE) };
+  }
+  const step = FACES[command as keyof typeof FACES];
+  if (!step) return undefined;
+  if (!controls?.biometry) throw new Error("Only the owned simulator can change Face ID");
+  await controls.biometry(step);
+  return { ok: true };
 }

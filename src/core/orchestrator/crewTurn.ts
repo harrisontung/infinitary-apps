@@ -2,7 +2,8 @@ export type TurnPause = {
   computer?: string;
   row?: number;
   unstarted?: true;
-  cost?: true;
+  /** What stopped it and holds its lane: that hold's own card, wake and feed line speak for it. */
+  held?: "cost-limit" | "account";
   /** The computer must be updated before it takes the turn (`waitForUpdateThere`). */
   behind?: true;
   /** The computer's update is a restart (`Computers.restartingOf`): its words say restarted. */
@@ -269,6 +270,26 @@ export class CrewTurn {
       unmatched -= 1;
     }
     return steers.filter((steer) => found.has(steer)).flatMap((steer) => steer.ids);
+  }
+
+  /** The phase and its batch as they stand, to put back when the commit that ends the turn is refused. */
+  keep(): () => void {
+    const { phase } = this;
+    if (isRest(phase))
+      return () => {
+        this.phase = phase;
+      };
+    const kept = { ...phase };
+    const { batch } = phase;
+    // Copies: what ends the turn adds to the rows it took (`takeRows`).
+    const ids = batch.ids.slice();
+    const steers = batch.steers.slice();
+    const prompt = batch.prompt.slice();
+    return () => {
+      // The same batch object: a steer whose rejection comes late still leaves it (`carrySteer`).
+      Object.assign(batch, { ids, steers, prompt });
+      this.phase = { ...kept, batch };
+    };
   }
 
   /** Every exit takes the carried batch once, before releasing or acknowledging it. */

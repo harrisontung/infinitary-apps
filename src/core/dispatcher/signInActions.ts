@@ -17,6 +17,7 @@ type SignInActionChannel = Extract<
   | "inf:accounts:sign-in"
   | "inf:accounts:use-saved-reset"
   | "inf:accounts:use-saved-resets"
+  | "inf:auth:flow"
   | "inf:forges:sign-in"
   | "inf:forges:sign-in-browser"
   | "inf:forges:sign-in-key"
@@ -72,18 +73,26 @@ export function signInActionHandlers(
         type,
         {
           enterpriseHost: options?.enterpriseHost,
+          signInId: options?.signInId,
+          // Only a window asks where to use the new account; a named sign-in starts before anything is
+          // read, so a stop or a look by its name always finds it.
           ...(options?.deviceId
             ? {
-                connectedAtHome: (await services.vault.views()).some(
-                  (account) => account.connected,
-                ),
+                connectedAtHome:
+                  !options.signInId &&
+                  (await services.vault.views()).some((account) => account.connected),
               }
             : {}),
         },
         bridge,
       ),
     "inf:accounts:sign-in": (accountId, options) =>
-      at(options?.deviceId).signIn(accountId, { another: options?.another }, bridge),
+      at(options?.deviceId).signIn(
+        accountId,
+        { another: options?.another, signInId: options?.signInId },
+        bridge,
+      ),
+    "inf:auth:flow": (signInId) => services.deviceSignIns.flows.view(signInId),
 
     "inf:accounts:use-saved-reset": (accountId, options) => {
       const where = { deviceId: options?.deviceId };

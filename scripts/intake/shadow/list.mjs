@@ -11,17 +11,15 @@ import { parseArgs } from "node:util";
 import { HANDOFF_LABELS, PR_WELCOME } from "../../intake-labels.mjs";
 import { readMethodTemplates } from "../draft-check.mjs";
 import { isBotCrewReply } from "../outside.mjs";
-import { loginsToRead, owedItems } from "../owed-items.mjs";
-import { GITHUB_HANDS_OVER, onGitHubsList } from "../sending.mjs";
-import { dropAlreadyRead, sinceFrom } from "./cursor.mjs";
-import { DAY_ZONE, dayOf } from "./day.mjs";
+import { loginsToRead, markDiscord, owedItems } from "../owed-items.mjs";
+import { GITHUB_HANDS_OVER, localFrom, onGitHubsList } from "../sending.mjs";
+import { dropAlreadyRead, readToday, sinceFrom } from "./cursor.mjs";
+import { DAY_ZONE, dayOf, FULL_BATCH } from "./day.mjs";
 import { gitHubReader } from "./github.mjs";
 import { isOwnRun } from "./newest-artifact.mjs";
 
 /** At most 25 batches read at once, the plan's bound; one run starts no more than it can run at once. */
 export const BATCHES_PER_RUN = 25;
-/** Items in a full batch, which "The list" splits by. */
-export const FULL_BATCH = 20;
 /**
  * The most of the plan one day uses, in full batches: 60 of 20 is 1,200 item reads, about eight
  * times an ordinary day's 150 looks. A smaller batch counts as the share `batchShare` gives it.
@@ -34,7 +32,7 @@ export const BATCHES_PER_DAY = 60;
  * so a day of lone issues uses no more of the plan than a day of full batches.
  */
 export const START_ITEMS = 5;
-export { DAY_ZONE, dayOf };
+export { DAY_ZONE, dayOf, FULL_BATCH };
 
 /** Hand-overs that need no agent: a label each, so one run labels no more than a round can read. */
 export const HANDOVERS_PER_RUN = 50;
@@ -72,15 +70,17 @@ export function capBatches(batches, { ledger, now }) {
  * all jobs deletes a run's artifacts, its ledger among them, but GitHub keeps every attempt's jobs.
  * An outside pull request's run of an edited copy of this workflow is listed too, with any job names
  * it likes, so only this workflow's own runs on main count.
+ * Another workflow with a day's cap names itself, its list job and the jobs that each spend one
+ * (scripts/intake/review/list.ts).
  * Throws when GitHub does not show attempt `attempt` of run `run` among the runs read, as for one
  * made before yesterday: no later list could find what it starts.
  */
-export async function rerunBatches(gh, { now, run, attempt }) {
+export async function rerunBatches(gh, { now, run, attempt, workflow = "intake-shadow.yml", list: listJob = "List owed items", unit = /Read batch \d+$/ }) {
   // From yesterday's date, for a first attempt that waited past midnight; the same all day, so a run
   // that may start batches today stays in every later list's sight.
   const since = new Date(Date.parse(dayOf(now)) - 86_400_000).toISOString().slice(0, 10);
   const runs = await gh.readAll(
-    `/{repo}/actions/workflows/intake-shadow.yml/runs?created=${encodeURIComponent(`>=${since}`)}&per_page=100`,
+    `/{repo}/actions/workflows/${workflow}/runs?created=${encodeURIComponent(`>=${since}`)}&per_page=100`,
     { key: "workflow_runs" },
   );
   if (attempt > 1 && !runs.some((r) => r.id === run && r.run_attempt === attempt))
@@ -88,14 +88,14 @@ export async function rerunBatches(gh, { now, run, attempt }) {
       `Not started: GitHub's runs since ${since} do not show attempt ${attempt} of this one, so its batches could go uncounted. Start a new run instead, with Run workflow on this workflow's page: it lists and counts again.`,
     );
   const started = {};
-  for (const { id } of runs.filter((r) => r.run_attempt > 1 && isOwnRun(r, "intake-shadow.yml"))) {
+  for (const { id } of runs.filter((r) => r.run_attempt > 1 && isOwnRun(r, workflow))) {
     const jobs = await gh.readAll(`/{repo}/actions/runs/${id}/jobs?filter=all&per_page=100`, { key: "jobs" });
-    const lists = jobs.filter((job) => job.name.endsWith("List owed items"));
+    const lists = jobs.filter((job) => job.name.endsWith(listJob));
     for (const list of lists) {
       // Re-run failed jobs copies the list it reuses into the new attempt, with the start it had;
       // agent.mjs starts no agent there.
       const copied = lists.some((l) => l.run_attempt < list.run_attempt && l.started_at === list.started_at);
-      const reads = jobs.filter((job) => job.run_attempt === list.run_attempt && /Read batch \d+$/.test(job.name));
+      const reads = jobs.filter((job) => job.run_attempt === list.run_attempt && unit.test(job.name));
       if (!copied && reads.length && dayOf(Date.parse(reads[0].created_at)) === dayOf(now))
         started[`${id}/${list.run_attempt}`] = reads.length;
     }
@@ -123,10 +123,11 @@ export function recount(ledger, started, { now, as }) {
 
 /**
  * What GitHub's side takes of a listing while it hands over: an open issue with no crew reply and no
- * hand-off label, until the local rounds may list it (`onGitHubsList`). `handOver` names each open
- * issue owed a later reply, which only the local round gives, so it is labeled with no agent run.
- * Pull requests, closed items and older issues are the local round's with no word from GitHub. So is an issue labeled `pr-welcome`:
- * a later reply there may carry no mark, which would leave a hand-off label on for good.
+ * hand-off label, however old. `handOver` names each open issue owed a later reply, until the local
+ * rounds may list it (`onGitHubsList`): only a local round gives that reply, so it is labeled with
+ * no agent run. Pull requests and closed items are the local round's with no word from GitHub. So is
+ * an issue labeled `pr-welcome`: a later reply there may carry no mark, which would leave a hand-off
+ * label on for good.
  */
 export function githubTakes(listing, { open, now, batchSize = FULL_BATCH }) {
   const byNumber = new Map(open.map((item) => [item.number, item]));
@@ -137,13 +138,36 @@ export function githubTakes(listing, { open, now, batchSize = FULL_BATCH }) {
     const item = byNumber.get(number);
     if (!item || item.pull_request) continue;
     if ((item.labels ?? []).some((label) => [...HANDOFF_LABELS, PR_WELCOME].includes(typeof label === "string" ? label : label.name))) continue;
-    if (!onGitHubsList(listing.owedSince[number], now)) continue;
+    if (!onGitHubsList(listing.owedSince[number], now, { answered: !fresh.has(number) })) continue;
     if (fresh.has(number)) take.push(number);
     else handOver.push({ number, actAt: listing.acts[number] });
   }
   const batches = [];
   for (let i = 0; i < take.length; i += batchSize) batches.push(take.slice(i, i + batchSize));
   return { ...listing, batches, handOver: handOver.slice(0, HANDOVERS_PER_RUN) };
+}
+
+/**
+ * One run's list while GitHub's side hands over: what it takes (`githubTakes`) less what the day's
+ * runs already read (`dropAlreadyRead`). An issue read at the same act that GitHub had for too long
+ * joins `handOver`: one the agents decided has a label or a reply by then and is in no list, so they
+ * could not read this one, and no round lists it while it has no label.
+ *
+ * The day's first run reads an older issue and moves the window past its comments, which alone would
+ * then read as answered. An issue in the cursor's `read` had no crew reply when it was read, each
+ * window overlaps the one before, and `nextCursor` drops it once a list sees a reply, so it counts
+ * as unanswered for as long as it is there.
+ */
+export function githubList(saved, { since, cursor, now }) {
+  const read = readToday(cursor, now);
+  const owed = owedItems({ ...saved, since, unreplied: Object.keys(read).map(Number) });
+  const taken = githubTakes(owed, { open: saved.open, now });
+  const kept = dropAlreadyRead(taken, cursor, { now });
+  const reads = new Set(kept.batches.flat());
+  const unread = taken.batches.flat().filter((number) => !reads.has(number) && now >= localFrom(owed.owedSince[number]));
+  // The act the agents saw, which the window may hide: the posting job labels only at the newest one.
+  const handOver = [...unread.map((number) => ({ number, actAt: read[number] })), ...taken.handOver];
+  return { ...kept, handOver: handOver.slice(0, HANDOVERS_PER_RUN) };
 }
 
 /** Reads "The list"'s metadata through `gh`, a `gitHubReader`, into what `owedItems` takes. */
@@ -164,7 +188,7 @@ export async function readListMetadata(gh, { since, now }) {
   );
   const { crewmateLine } = readMethodTemplates();
   const marked = comments.map((comment) => (isBotCrewReply(comment, crewmateLine) ? { ...comment, crewReply: true } : comment));
-  const saved = { open, closed, comments: marked, pulls, pushes, permissions: {} };
+  const saved = { ...markDiscord({ open, closed, comments: marked }, { item: (item) => item.body, comment: (comment) => comment.body }), pulls, pushes, permissions: {} };
   for (const login of loginsToRead(saved)) {
     const answer = await gh.read(`/{repo}/collaborators/${encodeURIComponent(login)}/permission`);
     saved.permissions[login] = answer.permission ?? "none";
@@ -209,8 +233,7 @@ async function main() {
   } else {
     const since = sinceFrom(cursor, now);
     const saved = await readListMetadata(gh, { since, now });
-    const owed = owedItems({ ...saved, since });
-    listing = dropAlreadyRead(GITHUB_HANDS_OVER ? githubTakes(owed, { open: saved.open, now }) : owed, cursor, { now });
+    listing = GITHUB_HANDS_OVER ? githubList(saved, { since, cursor, now }) : dropAlreadyRead(owedItems({ ...saved, since }), cursor, { now });
   }
   const ledger = recount(readJson(values.ledger), started, { now, as: `${run}/${attempt}` });
   const capped = capBatches(listing.batches, { ledger, now });
@@ -218,7 +241,7 @@ async function main() {
   const result = { ...listing, batches: capped.start, waiting: capped.waiting, usedToday: capped.usedToday, reads: gh.calls };
   writeFileSync(join(values.out, "list.json"), `${JSON.stringify(result, null, 2)}\n`);
   writeFileSync(join(values.out, "ledger.json"), `${JSON.stringify(capped.ledger)}\n`);
-  const inputs = { cursor, now, listedMetadata: !manual, waiting: capped.waiting, started: capped.start.flat(), acts: listing.acts };
+  const inputs = { cursor, now, listedMetadata: !manual, waiting: capped.waiting, started: capped.start.flat(), acts: listing.acts, ...(GITHUB_HANDS_OVER ? { fresh: listing.fresh } : {}) };
   writeFileSync(join(values.out, "cursor-inputs.json"), `${JSON.stringify(inputs)}\n`);
   const matrix = capped.start.map((batch, i) => ({ index: i + 1, items: batch.join(",") }));
   const posts = GITHUB_HANDS_OVER && (matrix.length > 0 || (listing.handOver ?? []).length > 0);

@@ -28,8 +28,9 @@ it("reuses unchanged presentation inputs and rereads each affected lane, card an
   const read = (since: number) => ({
     waiting: cards.awaitingAuthor(card.id),
     delayed: cards.listPutOff().length,
-    failures: inbox.outage("work").failures,
-    stuck: inbox.stuck("work"),
+    delayedHere: cards.listPutOffOn("work").length,
+    failures: inbox.holds.outage("work").failures,
+    stuck: inbox.holds.stuck("work"),
     pending: inbox.deliverable("work", INBOX_ATTEMPT_MAX, since).map((row) => row.id),
     blockers: tasks.graph.linksTo("work").map((link) => link.fromId),
     children: tasks.graph.openChildren("work").map((child) => child.id),
@@ -53,7 +54,7 @@ it("reuses unchanged presentation inputs and rereads each affected lane, card an
     expect(check(100_000).fresh.pending).toEqual([]);
     expect(check().fresh.pending).toEqual([id]);
     inbox.markDelivered([id]);
-    inbox.releaseAfterProviderFailure([id]);
+    inbox.holds.releaseAfterProviderFailure([id]);
     cards.upsert({ ...card, awaiting: "answer" });
     seedTask(tasks, { id: "child", parentId: "work", title: "Part", status: "queued" });
     seedTask(tasks, { id: "other", title: "Other", status: "queued" });
@@ -82,15 +83,16 @@ it("reuses unchanged presentation inputs and rereads each affected lane, card an
       task: "work",
       until: { kind: "word" },
     });
-    expect(check().fresh.delayed).toBe(1);
+    expect(check().fresh).toMatchObject({ delayed: 1, delayedHere: 1 });
     cards.keepPutOff(card.id, undefined);
-    inbox.endOutage("work");
+    inbox.holds.endOutage("work");
     tasks.graph.unlink("other", "work", "blocks", "host");
     tasks.close("child", { status: "dropped", reason: "cancelled", actor: "captain" });
     const cleared = check();
     expect(cleared.fresh).toMatchObject({
       waiting: false,
       delayed: 0,
+      delayedHere: 0,
       failures: 0,
       blockers: [],
       children: [],

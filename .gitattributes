@@ -2,7 +2,7 @@
 # its own commit and the app takes only when every file it changes is marked
 # here (docs/forge.md, "A generated commit"). GitHub folds them in a diff.
 # Git holds none of the phone's files listed below, but for the Tailscale notice:
-# `pnpm install` and every phone build write them (scripts/phone-files.ts).
+# every phone build and check that needs them writes them (scripts/phone-files.ts).
 ios/**/*.generated.* linguist-generated
 # `pnpm generate:messages` also writes the phone's strings from the translation
 # catalogs, which stay hand-written and unmarked.
@@ -36,6 +36,9 @@ resources/runbooks/architecture/skills/advanced-architecture/parts/map-page.html
 scripts/wsl-computer.sh text eol=lf
 resources/axi-bin/infinitary-win-launch text eol=lf
 resources/axi-bin/*.cmd text eol=crlf
+
+# The standard's drivers and kit copy scripts from a Windows checkout into Linux as they are.
+worker-environments/** text eol=lf
 
 # pnpm and the postinstall's scripts/apply-skipped-patches.ts read each
 # dependency patch as committed. A Windows checkout would write it with CRLF

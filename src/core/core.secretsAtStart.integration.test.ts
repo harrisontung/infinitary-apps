@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fakeHost, quotaFixture, waitFor } from "../../tests/helpers/bootedCore";
+import { fakeHost, quotaFixture, startCore, waitFor } from "../../tests/helpers/bootedCore";
 import { type DisposableCustody, disposableCustody } from "../../tests/helpers/disposableCustody";
 import { allowIntegrationReads } from "../../tests/helpers/integrationApprovals";
 import { STAND_IN } from "../../tests/helpers/mcpIntegrationHome";
@@ -12,7 +12,7 @@ import { NOTES_KEY_VARIABLE, publishNotes, SAMPLE_NOTES } from "../../tests/help
 import { scratchDir } from "../../tests/helpers/scratchDirs";
 import { keptOf } from "./forge/signInStore";
 import { ForgeSignInStore } from "./forge/signIns";
-import { type Core, startCore } from "./index";
+import type { Core } from "./index";
 import { PersonalStore } from "./personal/personalStore";
 import { catalogRefreshesSettled } from "./pi/modelRuntime";
 import { forkChildProcess } from "./sql/forkChildProcess";

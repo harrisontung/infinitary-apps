@@ -1,10 +1,9 @@
 import { expect, it, vi } from "vitest";
-import { fakeHost } from "../../tests/helpers/bootedCore";
+import { fakeHost, startCore } from "../../tests/helpers/bootedCore";
 import { readFreezes } from "../../tests/helpers/freezeRecord";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
 import { FREEZE_THRESHOLD_MS } from "./freeze/freezeRecorder";
 import { armWatchdog } from "./freeze/watchdog";
-import { startCore } from "./index";
 import { appPathsFor } from "./paths";
 import { catalogRefreshesSettled } from "./pi/modelRuntime";
 

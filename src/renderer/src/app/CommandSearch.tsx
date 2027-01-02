@@ -192,12 +192,17 @@ function SearchPanel({
         grouping: groupingShown,
         presence: presenceWatched,
         severalProjects,
+        appWindow: !thisDesktop().inBrowser,
         dictation: !thisDesktop().inBrowser,
         sectionLabel: (id) => {
           const section = pluginHost.settingsSections.get(id);
-          // A section behind a gate (Secrets, Devices) is known only once read; none holds a listed row.
+          // A section behind a gate is known only once read: the shell reads Devices', and no other
+          // gated one (Secrets, Observe) holds a listed row.
+          const known =
+            !section?.enabled ||
+            (id === "devices" && (shell.devicesShown || shell.thisMac?.role === "view"));
           return section &&
-            !section.enabled &&
+            known &&
             showsSection(shell.thisMac, section) &&
             !sectionWaitsForUpdate(shell.thisMac, section)
             ? section.label
@@ -285,7 +290,7 @@ function SearchPanel({
       if (row.refusal !== null) return;
       const now = useShellStore.getState();
       const card = now.cards.find((candidate) => candidate.id === row.brings);
-      if (!card || card.ended) return;
+      if (!card || (card.ended && !card.minimized)) return;
       if (row.release) {
         closeCommandSearch();
         if (now.view !== "home") now.setView("home");
@@ -450,10 +455,8 @@ function SearchPanel({
                   data-command-settings={setting ? "" : undefined}
                   style={{
                     padding: "var(--space-2) var(--space-3) 0",
-                    fontSize: "var(--text-xs)",
+                    fontSize: "var(--text-sm)",
                     fontWeight: 500,
-                    letterSpacing: "var(--tracking-label)",
-                    textTransform: "uppercase",
                     color: "var(--fg-3)",
                   }}
                 >

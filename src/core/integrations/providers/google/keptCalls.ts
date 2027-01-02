@@ -9,7 +9,7 @@ import { GOOGLE_DATA_KEPT } from "@shared/integrations";
  * earlier change never happens twice.
  */
 export type KeptCall = {
-  /** The service the call went to: gmail, calendar, drive, docs or sheets. */
+  /** The service the call went to: gmail, calendar, drive, docs, sheets or chat. */
   service: string;
   /** The service's name in words served to the crew, such as Google Drive. */
   label: string;
@@ -19,6 +19,8 @@ export type KeptCall = {
   result: Record<string, unknown>;
   /** The call changed or sent something. */
   change: boolean;
+  /** Google asked the captain before it ran this call, and they allowed it. */
+  asked?: true;
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;

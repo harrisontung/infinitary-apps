@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { atDoor, STAY_ACTORS, type StayActor, type StayDoorAnswer } from "@shared/stayDoors";
 import type { StayHold, StayTaker } from "@shared/workStay";
 import { KeyedTurns } from "../keyedTurns";
+import { waitingOn } from "../waitedOn";
 import type { TaskPlacement } from "./taskPlacement";
 
 /** One run of what holds a task's stay: `live` until it ends, which `over` waits for. */
@@ -64,13 +65,15 @@ export class StayHolder {
       const answer = this.door(taskId, actor);
       if (answer.kind !== "wait") return answer;
       if (this.hold(taskId).state === "open") {
-        await this.runs.get(taskId)?.over;
+        // i18n-exempt: a log line's words
+        await waitingOn("its step under way", async () => this.runs.get(taskId)?.over);
         continue;
       }
       // A stay saved ending, as a restart finds one, has no slot yet: its
       // release is whichever step gives it back or ends it.
       if (!this.gates.has(taskId)) this.gate(taskId);
-      await this.turns.run(taskId, async () => {});
+      // i18n-exempt: a log line's words
+      await waitingOn("its step under way", () => this.turns.run(taskId, async () => {}));
     }
   }
 

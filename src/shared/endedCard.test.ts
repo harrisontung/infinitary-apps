@@ -6,6 +6,7 @@ import {
   endedLineWords,
   settledLineOf,
   type TaskEnding,
+  taskClosedLineOf,
   taskEndedLineOf,
 } from "./endedCard.ts";
 import { inLanguage } from "./i18n/current.ts";
@@ -65,6 +66,17 @@ describe("the line on a question its task's close took down", () => {
     expect(taskEndedLineOf("INF-12", ending).line).toBe(line);
   });
 
+  // A card that asked nothing stays only for what the captain never sent on it, so its line claims nothing undone.
+  test("says a card that asked nothing ended with its task, in the window's language", () => {
+    expect(taskClosedLineOf("INF-12").line).toBe(
+      "This card ended when INF-12 closed. Nothing on it waits on you.",
+    );
+    const ended = taskClosedLineOf("INF-12", "You no longer want it.");
+    expect(inLanguage("fr", () => endedLineWords(ended))).toBe(
+      "Cette carte a pris fin quand INF-12 a été fermée. Rien n’y attend plus de vous. Votre second : « You no longer want it. »",
+    );
+  });
+
   test("reads in the window's language, with the first mate's sentence as it wrote it", () => {
     const ended = taskEndedLineOf("INF-12", { kind: "dropped" }, "You no longer want it.");
     expect(inLanguage("fr", () => endedLineWords(ended))).toBe(
@@ -77,7 +89,7 @@ describe("an ended card's Close", () => {
   test("reads Close in English, as it always did", () => {
     expect(endedCloseOf()).toMatchObject({
       label: "Close",
-      restWords: "Close · nothing on it waits on you",
+      restWords: "Close\u2003nothing on it waits on you",
       closesTask: false,
     });
   });
@@ -86,7 +98,7 @@ describe("an ended card's Close", () => {
     const fromEnglishHome = endedCloseOf();
     expect(inLanguage("fr", () => wordedNoteDone(fromEnglishHome))).toEqual({
       label: "Fermer",
-      restWords: "Fermer · rien n’y attend plus de vous",
+      restWords: "Fermer\u2003rien n’y attend plus de vous",
     });
   });
 });

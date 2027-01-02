@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "start-now-opens-batch-at-once",
+      "kind": "improvement",
+      "area": "projects",
+      "title": "Start now opens a batch in seconds",
+      "body": "Start now opens the batch from the changes already put together, however many are waiting. A change still being added joins the next batch.",
+      "noPicture": "The Batches panel looks the same; the batch opens sooner.",
+      "noDocsSite": "The projects page says what Start now does, which stays true: it starts the waiting batch before the wait ends, only sooner.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

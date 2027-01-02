@@ -219,15 +219,18 @@ Any other setting is unreadable: settings that name projects, computers, account
 Naming one does not throw: the host refuses the read, the panel's console logs the refusal, and the listener is never called.
 Only an undeclared read throws at the call.
 
-`computers.resources` is the shared live CPU, graphics, RAM and disk space read: declare it in `reads`, then call `reads.subscribe("computers.resources", listener)`.
+`computers.resources` is the shared live CPU, graphics, network, RAM and disk space read: declare it in `reads`, then call `reads.subscribe("computers.resources", listener)`.
 Its `computers` array names the home with `computerId: null` and each paired work computer by id and label.
-A fresh `reading` carries `ageMs`, `memoryUsedBytes` when the reading has a figure, and an `observation` with CPU idle fraction, logical CPU count, installed memory and Mac pressure.
+A fresh `reading` carries `ageMs`, `memoryUsedBytes` when the reading has a figure, and an `observation` with CPU idle fraction, logical CPU count, installed memory and memory pressure.
 A fresh `reading.disks` can list the startup disk (`Startup disk` in English, localized by the app) and disks holding open tasks’ working copies, each with `name`, `freeBytes` and `totalBytes`.
 A missing list or disk means unknown (an older computer or an unavailable reading), never zero.
 `observation.graphics.busyFraction` is the share of the graphics chip in use, 0 to 1, which only a Mac with an Apple chip reads: a missing one is unknown, so show it as unavailable, never as zero.
+`observation.network` is how fast the computer receives and sends, `receivedBytesPerSecond` and `sentBytesPerSecond`: a missing one is unknown too, never zero.
+Its `link` holds the speed a share is measured against, `bytesPerSecond`, and `receivedShare`, 0 to 1. With no `link` nothing has shown the link's speed, so show the speeds alone and no share.
+Its `filledBy` is the one task that has filled the link of a computer someone uses for a minute: `taskId`, `receivedBytesPerSecond`, its `part` of what arrives and `lateMs`, how late answers come.
 Show `memoryUsedBytes` divided by installed memory as RAM used, and installed memory minus the figure as free.
 A missing figure is unknown: show RAM as unavailable, never as zero and never by adding the raw counts.
-`memoryPressure` is an optional Mac fact (`normal`, `warning` or `critical`); absent is not zero and not a capacity number.
+`memoryPressure` (`normal`, `warning` or `critical`) comes from a Mac or a Linux computer, never from Windows; absent is unknown, not zero, and the level is not a capacity number.
 These are computer readings, not task limits or guaranteed capacity.
 All screens and panels share one sampling source; do not add a server poller or write live refreshes to the store.
 Unsubscribe when the view goes away.
@@ -317,7 +320,7 @@ Reach every control with Tab, or the arrows inside a list, and draw the focus ri
 
 ## Presence and what the host owns
 
-A panel keeps running while its dock is collapsed, until it is let go after a minute out of
+A panel keeps running while its dock is collapsed, until it is let go after 15 seconds out of
 sight in a window at rest: `rail.collapsed` says so, and
 `rail.summarize([{ text: "2 waiting", strong: true }, { text: "1 working" }])` (at most three
 parts of at most 32 characters, `null` to clear) is drawn in its collapsed header. One part may
@@ -327,10 +330,12 @@ title's place while it shows, rises in when its words change, and opens the pane
 A part may be an age, `{ since: line.at }` (milliseconds since 1970): the app draws it as now,
 3m, 2h or 1d and keeps it current, so never tick an age yourself.
 
-Out of sight for a minute while nobody touches the window, the panel's page may be let go and
+Out of sight for 15 seconds while nobody touches the window, the panel's page may be let go and
 born again when it shows, when the window is touched, when a read it held changes, or when its
 store changes. While it is let go its own timers stop, so draw a clock with an age part and let
-a background task or a read change what the header says. Keep
+a background task or a read change what the header says. A page that has read nothing yet
+knows nothing: call `rail.summarize`, `null` included, and `rail.show(false)` only once its
+first reads have answered, so the header keeps the last page's words until then. Keep
 what a person would expect to find again with `rail.keep(value)` (JSON of at most 4,096 bytes,
 such as an open group, a search's words or the focused row) and start from `rail.kept`, read
 once as the page is born: `useState(() => rail?.kept ?? null)`.
@@ -373,7 +378,7 @@ its own waits behind what he is reading, so keep those for news he would want.
 The look is the design skill's `components/cards/PanelCard.prompt.md`.
 
 **Collapsed, it still speaks.** What the header says while the panel is
-folded is a count or two, never a sentence: "2 waiting · 1 working", with the
+folded is a count or two, never a sentence: "2 waiting" and "1 working", with the
 one that needs the captain marked strong and nothing strong when nothing
 does. Say nothing rather than "0 items"; hide the panel rather than show an
 empty one.
@@ -388,7 +393,7 @@ by a pixel. Build from these before you write your own markup:
 |---|---|
 | `Row` | One list row: a status dot, a title, one trailing datum in mono. The row every list is built from; `rest` shows a fact it only hints at while the pointer or the keyboard rests on it, and `mark` puts a task's `TaskStatusMark` in the dot's place for a row that is one task. |
 | `FeedLine` | One line of an event log: the text, and the kind over its age at the right. |
-| `MicroLabel` | The uppercase tracked label that names a region, with an optional mono count. |
+| `MicroLabel` | The small heading that names a region, in sentence case, with an optional mono count. |
 | `Empty` | One quiet line where a list would be. |
 | `Disclosure` | A region that shows only its count until it is clicked. |
 | `StatusDot` | State as one 6px dot: `ok` / `ring` / `warn` / `danger` / `idle` / `busy`. |
@@ -396,7 +401,7 @@ by a pixel. Build from these before you write your own markup:
 | `Input`, `TextArea` | The fields. Pass what the panel sends as `onSend`: `Input` sends on Enter, `TextArea` on ⌘Enter or Ctrl+Enter while Enter adds a line. |
 | `QuotaMicroMeter`, `QuotaMeter`, `SlotBadge` | Quota, in the app's own instrument. |
 | `TaskStatusMark` with `taskStatusOf`, `taskStatusLabel` | A task's status mark and its words, exactly as the Tasks panel draws them. |
-| `nowGroupOf`, `NOW_GROUP_LABELS` | The lane a task belongs in and the lane's name, as the Tasks panel and the board say them. |
+| `nowGroupOf`, `NOW_GROUP_TITLES` | The lane a task belongs in and the lane's name, as the Tasks panel and the board say them. |
 | `focusWithRing`, `useInPlaceReveal` | The keyboard's ring when your code moves focus, and the drift a group opens with. |
 
 **Send from the field, never a form.** A panel's frame never fires a form's
@@ -511,7 +516,7 @@ Two places, and the skill for the data source you need (`github-prs`, `quota`,
   not mountable - fix it. A **warning** names the nearest token - take it. A
   **note** is a shape worth a second thought. When the extension does not
   compile, the compiler's verdict follows the findings.
-- `{{tool:capture_panel}}` screenshots the panel at rail width, dark and light. While
+- `{{tool:capture_panel}}` with the panel's `id` screenshots the panel at rail width, dark and light. While
   you work it photographs your draft, drawn out of sight; the captain's rail
   keeps the version he had. Look at both. A panel that reads well in dark and
   turns to mud in light is not done; that is almost always a raw color.

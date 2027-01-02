@@ -9,10 +9,10 @@
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { fakeHost, quotaFixture } from "../../../tests/helpers/bootedCore";
+import { fakeHost, quotaFixture, startCore } from "../../../tests/helpers/bootedCore";
 import { addedNote, SAMPLE_NOTES } from "../../../tests/helpers/mcpStandIn";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { type Core, startCore } from "../index";
+import type { Core } from "../index";
 import { catalogRefreshesSettled } from "../pi/modelRuntime";
 import { seedTask } from "../tasks/seedTask";
 

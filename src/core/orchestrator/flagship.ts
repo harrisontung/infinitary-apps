@@ -1,8 +1,14 @@
 import type { CutOffClass } from "@shared/authFailure";
-import { CLAUDE_ACCESS_PAUSED_SENTENCE, type ClaudeAccessSource } from "@shared/claudeAccess";
+import { type AccountBudget, budgetPeriod } from "@shared/budget";
+import {
+  CLAUDE_ACCESS_PAUSED_SENTENCE,
+  type ClaudeAccessSource,
+  type GatewayRefusal,
+} from "@shared/claudeAccess";
 import { isClientIssueReason } from "@shared/claudeClient";
 import { isCustomApiProvider } from "@shared/customApi";
 import { HERE } from "@shared/deviceNames";
+import { gatewayRefusalText } from "@shared/gatewayRefusal";
 import * as m from "@shared/i18n/messages.generated";
 import {
   type BackendId,
@@ -19,16 +25,18 @@ import {
   type QuotaSnapshotView,
   savedResetsNow,
 } from "@shared/quota";
-import { allowanceSpent, boundsNothing } from "@shared/quotaSignals";
+import { boundsNothing } from "@shared/quotaSignals";
 import { usedOn } from "../../shared/accountUseOn";
 import { CUT_OFF_REFUSED, CUT_OFF_SIGNED_OUT } from "../accounts/credentialHealth";
 import { claudeModelName } from "../claude/claudeModels";
 import type { ModelRuntime } from "../pi/types";
+import { accountStop } from "../quota/accountStops";
 import { effectiveFromProvider, heldReadingNote, limitingResetOf } from "../quota/catalog";
 import { SessionBinder } from "../session/binding";
 import type { AccountDecisionInput } from "../storage/decisionStore";
 import {
   allowanceSpentWords,
+  budgetSpentSentence,
   modelCreditsSpentWords,
   type SeatBinding,
   type SeatPause,
@@ -88,7 +96,15 @@ export type FlagshipVaultView = {
   /** The projects the account may serve; undefined is All projects (`AccountVault.limitedToSync`). */
   limitedToSync?(accountId: string): readonly string[] | undefined;
   /** The typed cut-off standing on the account (`AccountVault.noteCutOff`). */
-  cutOff(accountId: string): { class: CutOffClass; resetsAt?: number } | undefined;
+  cutOff(accountId: string):
+    | {
+        class: CutOffClass;
+        resetsAt?: number;
+        gateway?: GatewayRefusal;
+        budget?: AccountBudget;
+        spendingLimit?: true;
+      }
+    | undefined;
   /** A spent allowance held on one model of the account (`AccountVault.modelHolds`). */
   modelHolds?: { held(accountId: string, model: string): { resetsAt: number } | undefined };
   /** The captain's "Try again" on a refusal; answers whether one stood. */
@@ -137,6 +153,8 @@ export type FlagshipOptions = {
   /** The one decision ledger the seat's binding decisions are recorded in. */
   decisions?: { recordAccount(input: AccountDecisionInput): number };
 };
+
+type OtherProvider = { providerId: string; providerName: string };
 
 /** The ledger reason for the captain's Try again, on a refused account or past a spent reading. */
 const CAPTAIN_TRIED_AGAIN = "the captain chose to try again";
@@ -366,7 +384,19 @@ export class Flagship {
   pause(accountId: string): SeatPause | undefined {
     const vault = this.options.vault;
     const account = vault.get(accountId);
-    if (!account?.enabled) return { class: "unavailable" };
+    // An account that keeps going on credits answers past a spent
+    // allowance (its row says so), and so does one the captain tried past
+    // its reading; only the provider's own refusal (the cut-off below)
+    // stops either.
+    const stop = accountStop(
+      {
+        enabled: account?.enabled === true,
+        goesByAnswers: vault.goesByAnswers?.(accountId) === true,
+        row: this.snapshotRow(accountId),
+      },
+      Date.now(),
+    );
+    if (!account || stop?.class === "paused") return { class: "unavailable" };
     if (
       isOneActiveProvider(account.providerId) &&
       vault.pinnedAccount?.(account.providerId) !== accountId
@@ -387,6 +417,8 @@ export class Flagship {
       return {
         class: "no_headroom",
         ...(cutOff.resetsAt !== undefined ? { resetsAt: cutOff.resetsAt } : {}),
+        ...(cutOff.budget ? { budget: cutOff.budget } : {}),
+        ...(cutOff.spendingLimit ? { spendingLimit: true as const } : {}),
       };
     }
     // A credits-only model refused on its own: the account serves its
@@ -397,12 +429,14 @@ export class Flagship {
         ? vault.modelHolds?.held(accountId, model.id)
         : undefined;
     if (model && held) return { class: "no_headroom", resetsAt: held.resetsAt, model: model.id };
-    // An account that keeps going on credits answers past a spent
-    // allowance, and so does one the captain tried past its reading; only
-    // the provider's own refusal (the cut-off above) stops either.
-    if (vault.goesByAnswers?.(accountId)) return undefined;
-    const effective = effectiveFromProvider(this.snapshotRow(accountId), Date.now());
-    return allowanceSpent(effective) ? { class: "no_headroom" } : undefined;
+    if (!stop) return undefined;
+    return stop.budget
+      ? {
+          class: "no_headroom",
+          budget: stop.budget,
+          ...(stop.resetsAt !== undefined ? { resetsAt: stop.resetsAt } : {}),
+        }
+      : { class: "no_headroom" };
   }
 
   /** Whether a credits-only model's spent allowance holds `model` on the account. */
@@ -445,18 +479,28 @@ export class Flagship {
     const provider = account ? this.providerNameOf(account.providerId) : "Its provider";
     switch (pause.class) {
       case "signed_out": {
+        const gateway = this.gatewayRefusal(accountId);
+        if (gateway) return gatewayRefusalText(gateway);
         // Claude access set up for Claude Code is renewed where the person
         // renews it for Claude Code, never by a sign-in here.
         const access = this.accessOf(accountId);
         return access ? CLAUDE_ACCESS_PAUSED_SENTENCE[access] : signedOutSentence(label);
       }
       case "no_headroom": {
+        const held =
+          pause.resetsAt !== undefined ? formatResetDate(pause.resetsAt, Date.now()) : undefined;
+        if (pause.spendingLimit)
+          return `${m.cardSpendingLimitSpent({ account: label, provider })}${held ? ` (${held})` : ""}.`;
         if (pause.model) {
-          const reset =
-            pause.resetsAt !== undefined ? formatResetDate(pause.resetsAt, Date.now()) : undefined;
           const name = claudeModelName(pause.model) ?? pause.model;
-          return `${modelCreditsSpentWords(name, label)}${reset ? ` (${reset})` : ""}.`;
+          return `${modelCreditsSpentWords(name, label)}${held ? ` (${held})` : ""}.`;
         }
+        if (pause.budget)
+          return budgetSpentSentence(
+            label === provider ? label : `${provider} · ${label}`,
+            pause.budget,
+            pause.resetsAt ?? budgetPeriod(pause.budget.period, Date.now()).end,
+          );
         const reset = this.resetText(accountId);
         return `${allowanceSpentWords(label)}${reset ? ` (${reset})` : ""}.`;
       }
@@ -472,8 +516,9 @@ export class Flagship {
   }
 
   /**
-   * The captain's "Try again" on a refused account: the refusal clears on
-   * their word (S7's `tryAgain`), and the next turn is the attempt.
+   * The captain's "Try again" on a refused account, or on an address that
+   * refused its sign-in: the refusal clears on their word (S7's
+   * `tryAgain`), and the next turn is the attempt.
    */
   tryAgain(accountId: string): boolean {
     const cleared = this.options.vault.tryAgain(accountId);
@@ -527,6 +572,11 @@ export class Flagship {
   /** Where a Claude account's access comes from when it is not a subscription. */
   accessOf(accountId: string): ClaudeAccessSource | undefined {
     return this.options.vault.accessSync?.(accountId);
+  }
+
+  /** The address Claude Code's settings name whose refusal stands on the account. */
+  gatewayRefusal(accountId: string): GatewayRefusal | undefined {
+    return this.options.vault.cutOff(accountId)?.gateway;
   }
 
   providerOf(accountId: string): string | undefined {
@@ -643,19 +693,36 @@ export class Flagship {
    * move is also a model change - captain territory - so this only feeds a
    * decision card, never an automatic move.
    */
-  otherProviderOption(
+  otherProviderOption(excludeProviderId: string): OtherProvider | undefined {
+    return this.firstOther(excludeProviderId, (id) => (this.headroom(id) ?? 0) > 0);
+  }
+
+  /**
+   * The other provider a stopped seat's card offers. A lapsed sign-in spent
+   * nothing, so after every measured one a provider with no reading is a way on too.
+   */
+  otherWayOn(
+    providerId: string | undefined,
+    stopped: SeatPause["class"],
+  ): OtherProvider | undefined {
+    if (!providerId) return undefined;
+    const measured = this.otherProviderOption(providerId);
+    if (measured || stopped !== "signed_out") return measured;
+    return this.firstOther(providerId, (id) => this.headroom(id) === undefined && !this.pause(id));
+  }
+
+  private firstOther(
     excludeProviderId: string,
-  ): { providerId: string; providerName: string } | undefined {
+    answers: (accountId: string) => boolean,
+  ): OtherProvider | undefined {
     for (const entry of PROVIDER_CATALOG) {
       if (entry.id === excludeProviderId) continue;
       // A rung the Firstmate cannot actually stand on is not a rung.
       if (!providerServesRole(entry.id, "firstmate")) continue;
-      const hasHeadroom = this.options.vault.list(entry.id).some((account) => {
-        if (!this.isEligible(account.id) || !this.onAllProjects(account.id)) return false;
-        const headroom = this.headroom(account.id);
-        return typeof headroom === "number" && headroom > 0;
-      });
-      if (hasHeadroom) return { providerId: entry.id, providerName: entry.name };
+      const serves = this.options.vault
+        .list(entry.id)
+        .some(({ id }) => this.isEligible(id) && this.onAllProjects(id) && answers(id));
+      if (serves) return { providerId: entry.id, providerName: entry.name };
     }
     return undefined;
   }

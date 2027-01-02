@@ -5,9 +5,9 @@ import type {
   RaisedRequiredAction,
 } from "@shared/afterMerge";
 import { currentCheckStatus } from "@shared/checkSnapshot";
-import { withoutHoldWords } from "@shared/holds";
 import { englishOf, type Said, type SaidPart, said } from "@shared/i18n/said";
 import { mergeHoldSaid, settleProblemSaid } from "@shared/plainProblem";
+import { refusalRead } from "../axi/appToolWords";
 import { QUIET_MERGE_WORDS } from "../prompts/quietMergeWords";
 import type { MergeWait } from "../storage/taskRecords";
 import { CLOSE_EVENT_KIND } from "../tasks/taskCloses";
@@ -54,7 +54,7 @@ export function settleFeedSaid(
   const plain = result.problem
     ? settleProblemSaid(result.problem)
     : (result.plainSaid ?? result.plain);
-  if (!plain) return withoutHoldWords(result.text);
+  if (!plain) return refusalRead(result.text);
   if (mode === "discard") {
     if (!result.ok) return said("settleCouldNotDiscard", { problem: plain });
     return result.followup
@@ -107,7 +107,7 @@ export class SettleReports {
     }
     if (result.localConflict)
       this.settleLine(taskId, said("mergeLocalConflict", localConflictFills(result.localConflict)));
-    this.host.tasks.note(taskId, result.text, {
+    this.host.tasks.note(taskId, refusalRead(result.text), {
       news: true,
       data: { refused: mode, ...(result.problem ? { problem: result.problem } : {}) },
       about: result.refusal?.tasks.map((task) => task.id) ?? [],

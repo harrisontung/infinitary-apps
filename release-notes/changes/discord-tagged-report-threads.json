@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "discord-tagged-report-threads",
+      "reason": "Repo rule: only the Discord feedback automation for this repository changes; no app change."
+    }
+  ]
+}

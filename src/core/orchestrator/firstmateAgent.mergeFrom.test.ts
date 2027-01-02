@@ -80,6 +80,7 @@ describe("the first mate's merge_from", () => {
       goal: "Combine the meter and gauge caps.",
       user_words: "combine the meter and gauge caps",
       merge_from: [meter.key, gauge.id],
+      kind: "fix",
     });
     expect(answer).toContain('Planned SCR-4 "Combine the caps"');
     const combining = tasks.byKey("SCR-4")!;
@@ -104,6 +105,7 @@ describe("the first mate's merge_from", () => {
       goal: "Combine the meter and dial caps.",
       user_words: "combine the meter and dial caps",
       merge_from: [meter.key, dial.key],
+      shape: { kind: "fix" },
     });
     const combining = tasks.list().find((task) => task.title === "Combine meter and dial")!;
     expect(combining.status).toBe("open");
@@ -123,7 +125,13 @@ describe("the first mate's merge_from", () => {
     const gauge = tasks.get("t-gauge")!;
     const count = tasks.list().length;
     const file = (tool: string, extra: Record<string, unknown>) =>
-      text(tool, { title: "Combine", goal: "Combine.", user_words: "combine", ...extra });
+      text(tool, {
+        title: "Combine",
+        goal: "Combine.",
+        user_words: "combine",
+        ...(tool === "create_task" ? { kind: "fix" } : { shape: { kind: "fix" } }),
+        ...extra,
+      });
     for (const tool of ["create_task", "spawn_crewmate"]) {
       expect(await file(tool, { merge_from: [meter.key] }), tool).toContain(
         "merge_from names two or more tasks.",
@@ -146,7 +154,12 @@ describe("the first mate's merge_from", () => {
     const { tasks, text } = await served();
     const meter = tasks.get("t-meter")!;
     const gauge = tasks.get("t-gauge")!;
-    await text("create_task", { title: "Combine", goal: "Combine.", user_words: "combine" });
+    await text("create_task", {
+      title: "Combine",
+      goal: "Combine.",
+      user_words: "combine",
+      kind: "fix",
+    });
     const combining = tasks.byKey("SCR-4")!;
     expect(
       await text("update_task", { task: combining.key, merge_from: [gauge.key, meter.key] }),
@@ -185,6 +198,7 @@ describe("the first mate's merge_from", () => {
         user_words: "combine",
         merge_from: [meter.key, gauge.key],
         start_at_approval: meter.key,
+        kind: "fix",
       }),
     ).toContain(`Nothing was filed. ${MERGE_FROM_START_AT_APPROVAL}`);
     expect(tasks.list()).toHaveLength(count);
@@ -194,6 +208,7 @@ describe("the first mate's merge_from", () => {
       goal: "Combine.",
       user_words: "combine",
       merge_from: [meter.key, gauge.key],
+      kind: "fix",
     });
     const combining = tasks.byKey("SCR-4")!;
     expect(
@@ -207,6 +222,7 @@ describe("the first mate's merge_from", () => {
       user_words: "follow",
       blocked_by: [meter.key],
       start_at_approval: meter.key,
+      kind: "fix",
     });
     const following = tasks.byKey("SCR-5")!;
     expect(following.shape?.start_at_approval).toBe(meter.key);

@@ -5,7 +5,7 @@ import { fetchFailureKind } from "../workspace/fetchFailure";
 import type { BatchesOptions } from "./batches";
 import { type Combined, pushBatch } from "./combine";
 import { retitled, sameCommitWords } from "./commitWords";
-import type { SentAhead } from "./sentAhead";
+import { whileAt } from "./failedRead";
 import { stackReady } from "./stackPractice";
 
 /**
@@ -79,13 +79,18 @@ export function pushingOf(
 /** What a kept push reaches of `Batches`, the record's owner. */
 export type PushOwner = {
   options: BatchesOptions;
-  /** What the host holds of the waiting changes already. */
-  ahead: Pick<SentAhead, "heldFor" | "beside" | "arrived">;
   record: (repoId: string) => BatchRecord;
   save: (repoId: string, record: BatchRecord) => BatchRecord;
   withCurrentApprovals: (repo: RepoView, record: BatchRecord) => BatchRecord;
   pushedHead: (forge: Forge, branch: string) => Promise<string | undefined>;
   stillAt: (repo: RepoView) => boolean;
+  /** The open batch's record once its pull request merged at a version other than `coming` (`BatchMerges.mergedMeanwhile`). */
+  mergedMeanwhile: (
+    repo: RepoView,
+    record: BatchRecord,
+    forge: Forge,
+    coming: string,
+  ) => Promise<BatchRecord | undefined>;
   /** What follows a push that arrived, as after any combine. */
   pushedBatch: (
     repo: RepoView,
@@ -97,12 +102,37 @@ export type PushOwner = {
 };
 
 /**
+ * Git's words for a host that answered and refused: each ref it names, any 4xx, a sign-in or
+ * key that is missing or not let in, and the `ERROR:` line hosts write over SSH. Git ends these
+ * and a dropped connection with the same exit codes.
+ */
+const REFUSED =
+  // i18n-exempt: git's, SSH's and the host's own words, matched and never shown
+  /^ ! \[(remote )?rejected\]|The requested URL returned error: 4\d\d\b|repository '[^']+' not found|^(remote: )?ERROR:|Permission denied \(|Authentication failed for|could not read (Username|Password) for/m;
+
+/**
+ * Whether the host never said what it did with a push: the time limit or a signal cut it, git
+ * could not start, the connection dropped or the host itself failed.
+ */
+export function unanswered(caught: unknown): boolean {
+  const { code, stderr } = caught as { code?: unknown; stderr?: unknown };
+  if (fetchFailureKind(caught) === "timeout") return true;
+  const words = typeof stderr === "string" ? stderr : "";
+  if (REFUSED.test(words)) return false;
+  // i18n-exempt: git's own words, matched and never shown
+  return (
+    (code !== undefined && code !== 1) || words.includes("the remote end hung up unexpectedly")
+  );
+}
+
+/**
  * Push a combined batch the record already keeps (`BatchRecord.pushing`). A push whose answer
  * never came can still have landed, so a failed one is read back first: at this version, it
- * counts as sent. Cut at its time limit and not there, it goes again up to `tries` times, and
- * past them it stays kept for the next pass. Refused by the host, it is forgotten, and the
- * next pass combines again over what the host holds. Only the first try takes the commit kept
- * beside the branch along (`SentAhead.beside`): cut or refused, the branch goes again alone.
+ * counts as sent. Unanswered and not there, it goes again up to `tries` times, and past them it
+ * stays kept for the next pass, as it does while the branch cannot be read. Refused by the host,
+ * it is forgotten, and the next pass combines again over what the host holds. The branch goes
+ * alone every time: the kept commit that saves sending its files twice follows on its own
+ * (`SentAhead`), so nothing but the branch can hold a start up.
  */
 export async function sendPush(
   owner: PushOwner,
@@ -111,8 +141,6 @@ export async function sendPush(
   pushing: BatchPushing,
   tries: number,
 ): Promise<void> {
-  const held = owner.ahead.heldFor(repo);
-  let beside = held && (await owner.ahead.beside(repo, held, pushing.head).catch(() => undefined));
   for (let left = tries; ; left--)
     try {
       await (owner.options.push ?? pushBatch)({
@@ -121,24 +149,24 @@ export async function sendPush(
         ...(repo.origin ? { remote: repo.origin } : {}),
         head: pushing.head,
         expected: pushing.expected,
-        ...(beside ? { beside } : {}),
       });
-      if (beside) await owner.ahead.arrived(repo, beside).catch(() => {});
       return;
     } catch (caught) {
-      if ((await owner.pushedHead(forge, pushing.branch)) === pushing.head) return;
-      const accompanied = beside !== undefined;
-      beside = undefined;
-      if (fetchFailureKind(caught) !== "timeout") {
-        // A host may refuse a whole push over the ref beside the branch, so the branch goes alone.
-        if (accompanied) {
-          left += 1;
-          continue;
-        }
+      const kept = () =>
+        whileAt(
+          caught,
+          // i18n-exempt: for the app's log, never shown to a person
+          `the push of ${pushing.branch} at ${pushing.head} was not answered yet, so the next pass reads that branch and sends the same version again if it is not there`,
+        );
+      const there = await owner.pushedHead(forge, pushing.branch).catch(() => {
+        throw kept();
+      });
+      if (there === pushing.head) return;
+      if (!unanswered(caught)) {
         owner.save(repo.id, withoutPushing(owner.record(repo.id)));
         throw caught;
       }
-      if (left <= 1) throw caught;
+      if (left <= 1) throw kept();
     }
 }
 
@@ -146,7 +174,7 @@ export async function sendPush(
  * Carry on a push the record keeps, cut at its limit or by the app closing: a branch at its
  * version opens its pull request, and any other is sent that version again, so nothing is
  * combined twice. One that no longer stands for the line and batch is forgotten. While new
- * batches are paused a new batch's push waits, as the line does.
+ * batches are paused a new batch's push waits, as the line does, unless an answer asked for it.
  */
 export async function resumePush(
   owner: PushOwner,
@@ -161,8 +189,12 @@ export async function resumePush(
   const result = standingPush(record, repo.origin);
   if (!pushing || !result || !(await stackReady(owner.options, repo, result.members)))
     return owner.save(repo.id, withoutPushing(record));
-  if (record.paused && !record.open) return record;
+  // Paused, only an answer's own combine goes up (`BatchRecord.goesUp`): its push carries on.
+  if (record.paused && !record.open && !record.goesUp) return record;
   const forge = owner.options.forgeFor(repo);
+  // Merged since the push was cut, at the version before it: this one would never land.
+  const merged = await owner.mergedMeanwhile(repo, withoutPushing(record), forge, pushing.head);
+  if (merged) return merged;
   if ((await owner.pushedHead(forge, pushing.branch)) !== pushing.head)
     await sendPush(owner, repo, forge, pushing, 1);
   if (!owner.stillAt(repo)) return owner.record(repo.id);

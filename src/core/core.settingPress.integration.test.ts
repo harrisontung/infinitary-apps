@@ -1,9 +1,9 @@
 import { chmodSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import { fakeHost } from "../../tests/helpers/bootedCore";
+import { fakeHost, startCore } from "../../tests/helpers/bootedCore";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
-import { type Core, startCore } from "./index";
+import type { Core } from "./index";
 import { keptRoot } from "./tasks/taskStops";
 
 /**

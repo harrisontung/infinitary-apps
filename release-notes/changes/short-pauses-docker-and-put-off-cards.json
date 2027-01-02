@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "short-pauses-docker-and-put-off-cards",
+      "kind": "fix",
+      "area": "other",
+      "title": "Fewer short pauses when cards are put off",
+      "body": "With many tasks open and some cards put off for later, updating the task list could briefly stop Infinitary from answering clicks and keys. Checking each active task used to read every put-off card across all tasks in full. It now reads only the put-off cards on that task in full, so those short pauses happen less often. What the app shows is unchanged.",
+      "noPicture": "Nothing on screen changes, because this only reduces the work done to read put-off cards when updating the task list.",
+      "noDocsSite": "No docs site page describes how put-off cards are read internally, and what the app shows is unchanged.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -9,6 +9,7 @@ import {
 } from "node:fs";
 import { appendFile, mkdir, open, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { background } from "../background";
 import { afterLine, type LineScan, lineScanStart, type ScannedLine, takeBytes } from "./lineScan";
 import {
   type SessionCopier,
@@ -194,9 +195,12 @@ export class SessionRecordStore {
     );
     queue.done = done;
     this.copies.set(target, queue);
-    void done.then(() => {
-      if (this.copies.get(target)?.done === done) this.copies.delete(target);
-    });
+    background.start(
+      "save-session-copy",
+      done.then(() => {
+        if (this.copies.get(target)?.done === done) this.copies.delete(target);
+      }),
+    );
     return outcome;
   }
 

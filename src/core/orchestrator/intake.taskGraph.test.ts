@@ -150,6 +150,30 @@ describe("the task graph (task-system P2)", () => {
     expect(tasks.get(second.id)?.status).toBe("open");
   });
 
+  // Intent: docs/task-graph.md, "The quit". Share in Settings starts its task
+  // behind the press's answer, and that start still wrote in the computer's
+  // folder after the quit had returned.
+  it("ends the quit after a start running behind its answer, which opens no crewmate", async () => {
+    const classified = deferred<{ kind: "implement"; source: string; version: string }>();
+    const { supervisor, tasks, sessions } = setup(fakeCrewmate(), {
+      classifier: { classify: () => classified.promise },
+    });
+    const { taskId, started } = await supervisor.intake.commission({
+      title: "Share the weekly budget",
+      intent: intentOf("share the weekly budget"),
+    });
+    const ended: string[] = [];
+    const starting = started?.then(() => ended.push("start"));
+    const quitting = supervisor.disposeAll().then(() => ended.push("quit"));
+    await tick();
+    expect(ended).toEqual([]);
+    classified.resolve({ kind: "implement", source: "classifier:test", version: "kc1" });
+    await Promise.all([starting, quitting]);
+    expect(ended).toEqual(["start", "quit"]);
+    expect(sessions.open).not.toHaveBeenCalled();
+    expect(tasks.get(taskId)?.status).toBe("open");
+  });
+
   // Intent: INF-4461, main's failing check - docs/task-graph.md, "A start
   // the quit stops part way, whoever began it ... did not fail". The queue's
   // own start, as the ready sweep or a computer's new sign-in begins it, can
@@ -574,6 +598,7 @@ describe("the task graph (task-system P2)", () => {
           { text: "Not now", said: { m: "mergeButtonNotNow" } },
           { text: "Review carefully", said: { m: "mergeButtonReviewCarefully" } },
           { text: "Merge anyway", said: { m: "mergeButtonAnyway" } },
+          { text: "Merge without an approval", said: { m: "mergeButtonWithoutApproval" } },
         ])}"></template>` +
         // The status line (INF-3709's plan): a task with no checks has no
         // state, so the line holds only the reference - the project, and
@@ -1171,6 +1196,7 @@ describe("parent tasks with planned children", () => {
       id: card.id,
       title: "Task cards",
       body: "<p>Make task popovers normal cards.</p><p>Proposal default: one record.</p>",
+      asking: true,
       actions: [
         { id: "abandon", label: "Abandon" },
         { id: "defer", label: "Save and defer" },

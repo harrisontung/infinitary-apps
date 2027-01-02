@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { fakeHost } from "../../tests/helpers/bootedCore";
+import { fakeHost, startCore } from "../../tests/helpers/bootedCore";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
-import { type Core, startCore } from "./index";
+import type { Core } from "./index";
 import { catalogRefreshesSettled } from "./pi/modelRuntime";
 
 // Boots the whole core once, on the same budget as the other whole-core boots.

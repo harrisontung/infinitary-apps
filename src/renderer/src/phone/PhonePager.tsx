@@ -3,27 +3,55 @@ import * as m from "@shared/i18n/messages.generated";
 import { useSyncExternalStore } from "react";
 import { cardStage, cardStageUnreadSnapshot, subscribeCardStage } from "../app/cardStage";
 import { newCardIndex, newCardOrigin, stackOf, unreadAround } from "../app/stack";
+import { UndoPress } from "../app/stage/UndoPress";
 import { useShellStore } from "../app/store";
 import { RowMenu } from "../design/core/RowMenu";
 import { CHECK, CHEVRON } from "./icons";
+
+/** Which card of how many shows, as the pager and the card's top line say it. */
+function useCardPlace(): { shown: ReturnType<typeof stackOf>; index: number } {
+  const cards = useShellStore((s) => s.cards);
+  const heldBackCardIds = useShellStore((s) => s.heldBackCardIds);
+  const records = useShellStore((s) => s.records);
+  const cardIndex = useShellStore((s) => s.cardIndex);
+  const shown = stackOf({ cards, heldBackCardIds, records });
+  return { shown, index: Math.min(cardIndex, shown.length - 1) };
+}
+
+/**
+ * The count in the card's top line while the bars stand aside (./reading.ts).
+ * The pager, away with its bar, still says it to a screen reader.
+ */
+export function CardCount() {
+  const { shown, index } = useCardPlace();
+  if (shown.length < 2) return null;
+  return (
+    <span aria-hidden="true" data-card-count="">
+      {`${index + 1}/${shown.length}`}
+    </span>
+  );
+}
 
 /**
  * The pager beside the message box (design skill PhoneView): two chevrons
  * around the count, which opens the current titles, and "N new". It drives
  * the card layer's own paging (`app/cardStage.ts`), as the window's keys do.
+ * While a press can be taken back, Undo stands in the count's place, and alone
+ * once fewer than two cards are left.
  */
 export function PhonePager() {
-  const cards = useShellStore((s) => s.cards);
-  const heldBackCardIds = useShellStore((s) => s.heldBackCardIds);
-  const records = useShellStore((s) => s.records);
-  const cardIndex = useShellStore((s) => s.cardIndex);
+  const { shown, index } = useCardPlace();
   const unreadCardIds = useShellStore((s) => s.unreadCardIds);
   const newPass = useShellStore((s) => s.newPass);
   const lightListRow = useShellStore((s) => s.lightListRow);
   useSyncExternalStore(subscribeCardStage, cardStageUnreadSnapshot);
-  const shown = stackOf({ cards, heldBackCardIds, records });
-  if (shown.length < 2) return null;
-  const index = Math.min(cardIndex, shown.length - 1);
+  const undoes = useShellStore((s) => s.waitingPress !== null);
+  if (shown.length < 2)
+    return undoes ? (
+      <div className="phone-pager" data-phone-undo="">
+        <UndoPress short />
+      </div>
+    ) : null;
   const visibleId = cardStage()?.visibleId;
   const visible = shown.findIndex((entry) => entry.id === visibleId);
   const origin = newCardOrigin(false, visible < 0 ? index : visible);
@@ -31,7 +59,7 @@ export function PhonePager() {
   const count = unread.before + unread.after;
   const fresh = count > 0 && newCardIndex(shown, origin, unreadCardIds, newPass) >= 0;
   return (
-    <div className="phone-pager" data-phone-pager="">
+    <div className="phone-pager" data-phone-pager="" data-phone-undo={undoes ? "" : undefined}>
       <button
         type="button"
         className="phone-icon"
@@ -41,19 +69,23 @@ export function PhonePager() {
       >
         <span className="phone-back-mark">{CHEVRON}</span>
       </button>
-      <RowMenu
-        label={m.phoneCardsPagerPosition({
-          position: formatNumber(index + 1),
-          total: formatNumber(shown.length),
-        })}
-        word={`${index + 1}/${shown.length}`}
-        items={shown.map((entry, at) => ({
-          id: entry.id,
-          label: entry.title,
-          ...(at === index ? { trailing: CHECK } : {}),
-          onSelect: () => lightListRow(at),
-        }))}
-      />
+      {undoes ? (
+        <UndoPress short />
+      ) : (
+        <RowMenu
+          label={m.phoneCardsPagerPosition({
+            position: formatNumber(index + 1),
+            total: formatNumber(shown.length),
+          })}
+          word={`${index + 1}/${shown.length}`}
+          items={shown.map((entry, at) => ({
+            id: entry.id,
+            label: entry.title,
+            ...(at === index ? { trailing: CHECK } : {}),
+            onSelect: () => lightListRow(at),
+          }))}
+        />
+      )}
       <button
         type="button"
         className="phone-icon"
@@ -62,9 +94,10 @@ export function PhonePager() {
         onClick={() => cardStage()?.page(1)}
       >
         <span className="phone-next-mark">{CHEVRON}</span>
-        {unread.after > 0 && !fresh && <span className="phone-unread" />}
+        {unread.after > 0 && (undoes || !fresh) && <span className="phone-unread" />}
       </button>
-      {fresh && (
+      {/* Undo takes the badge's room; the arrow's dot marks the new cards meanwhile. */}
+      {fresh && !undoes && (
         <button
           type="button"
           className="phone-new"

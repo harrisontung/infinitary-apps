@@ -1,0 +1,5 @@
+# Windows' own count of what each network port received and sent
+# (docs/helper/network-use.md), beside what Get-NetAdapterStatistics prints.
+# It sends 2 MB to an address set aside for documentation and writes nothing.
+name: Read the network's use on Windows
+test: src/core/placed/networkReader.integration.test.ts

@@ -30,19 +30,16 @@ Auf deinem Telefon kannst du:
 
 Deine Arbeit bleibt deine. Deine Nachrichten und Antworten gehen nur an deinen eigenen Computer, über eine verschlüsselte Verbindung, die nur dem Schlüssel deines Computers vertraut. Damit dich die Karten deines Computers auch bei geschlossener App erreichen, meldet sich das Telefon außerdem beim Benachrichtigungs-Relay von Infinitary an, das versiegelte Karten weiterleitet, die es nicht lesen kann. Es sendet nichts an KI-Anbieter, braucht kein Konto und zeigt keine Werbung.
 
+Manche Karten können deine Kamera oder dein Mikrofon verwenden, solange sie geöffnet sind, etwa ein kleines Spiel, das deinen Bewegungen folgt. Du erlaubst es jedes Mal auf der Karte, die App zeigt es an, solange es an ist, und nichts, was die Karte sieht oder hört, wird gesendet, bis du etwas in ihr drückst.
+
 So startest du: Installiere Infinitary auf deinem Mac-, Windows- oder Linux-Computer von getinfinitary.com, öffne dann Einstellungen, Geräte, Ein Telefon und scanne den Code mit dieser App.
 
 Noch kein Computer? Tippe auf Ein Beispiel ansehen, um die App mit erfundener Arbeit auszuprobieren.
 
 ## What's New
 
-- Die App friert im Leerlauf nicht mehr etwa einmal pro Minute ein.
-- Finde geteilte Runbooks und Panels im Bereich „Community“ in den Einstellungen und füge sie hinzu.
-- Finde frühere Aufgaben anhand von Wörtern in ihren Nachrichten, Karten und Berichten.
-- Wenn du per Wischgeste auf eine Merge-Karte antwortest, bleibt deine Auswahl erhalten, solange sich nur der Status der Prüfungen ändert.
-- Wenn du eine Notiz abbrichst, wird die Textauswahl auf der Karte aufgehoben.
-
-Einige dieser Änderungen erfordern die neueste Version von Infinitary auf deinem Computer.
+- Beim schnellen Scrollen gelangen Sie jetzt bis ganz ans Ende einer Karte.
+- Wenn Sie eine Karte per Wischgeste beantworten, öffnet sich die nächste Karte ganz oben.
 
 ## URLs
 

@@ -44,7 +44,7 @@
   border-radius: var(--radius-s);
   outline: none;
 }
-.fm-task-timeline .lane:hover {
+.fm-task-timeline .lane[data-shown] {
   background: var(--bg-3);
 }
 .fm-task-timeline .lane:focus-visible {
@@ -105,12 +105,30 @@
   text-align: end;
 }
 .fm-task-timeline .stretches {
+  display: grid;
   min-height: 1.5em;
   margin-inline-start: 148px;
-  padding-inline: var(--space-2);
   color: var(--fg-3);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
+}
+/* The half line shows that a longer list goes on where the system hides its scroll bars. */
+.fm-task-timeline .stretches > p {
+  grid-area: 1 / 1;
+  max-height: 7.5lh;
+  padding-inline: var(--space-2);
+  overflow: hidden;
+}
+.fm-task-timeline .stretches > [data-time-stretches] {
+  border-radius: var(--radius-s);
+  outline: none;
+  overflow-y: auto;
+}
+.fm-task-timeline .stretches > [data-time-stretches]:focus-visible {
+  box-shadow: var(--focus-ring-inset);
+}
+.fm-task-timeline .held {
+  visibility: hidden;
 }
 .fm-task-timeline .overlap {
   color: var(--fg-3);

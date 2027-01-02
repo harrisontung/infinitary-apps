@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { hostEnv } from "./hostEnv";
+import { HIGH_SHARE } from "./placed/resourceCapacity";
 import { hostPlatform } from "./platform";
 
 /**
@@ -15,7 +16,8 @@ import { hostPlatform } from "./platform";
  *   infinitary.slice                 CPUWeight
  *   └ infinitary-crew.slice          CPUWeight, MemoryHigh, MemoryMax, MemorySwapMax
  *     └ infinitary-crew-<task>.slice  one per task, its programs' memory counted together
- *       └ infinitary-task-<task>-<n>.scope   one per program the app started
+ *       └ infinitary-crew-<task>-relief.slice  where the app limits that task (`reliefSlice`)
+ *         └ infinitary-task-<task>-<n>.scope   one per program the app started
  *
  * Where systemd-oomd watches the person's session for memory pressure (Ubuntu's
  * default), it watches the crew slice too, at a lower limit (`watchCrewPressure`):
@@ -27,14 +29,19 @@ import { hostPlatform } from "./platform";
  * one memory ceiling: the computer's memory less a reserve for the app and the
  * desktop (`crewCeiling`). At 90% of it the kernel slows the crew's programs
  * rather than stopping one; only once that fails does it stop one, inside the
- * crew. A scope carries `OOMPolicy=continue` where systemd takes it (253 and
- * later; an older one already behaves so), so a stopped program leaves its
- * task's other programs running.
+ * crew. The kernel never sees that slowing failed: past `MemoryHigh` it holds
+ * a crew it can free nothing more from for as long as that lasts, so the memory
+ * watch sees it, and holds the one task with the most memory to a limit of its
+ * own while the others run again (`liftCrew`). A scope carries
+ * `OOMPolicy=continue` where systemd takes it (253 and later; an older one
+ * already behaves so), so a stopped program leaves its task's other programs
+ * running, and `--expand-environment=no` where systemd takes it (254 and later),
+ * so the program receives the words it was given (#4009).
  *
  * Without a user systemd that delegates memory (a container, WSL without
  * systemd, an older system), or when systemd refuses the slice or a scope at
- * startup, nothing here applies and part 1's higher out-of-memory score alone
- * keeps the app running (`asTaskProgram`).
+ * startup or changes a program's words there, nothing here applies and part 1's
+ * higher out-of-memory score alone keeps the app running (`asTaskProgram`).
  */
 
 export const CREW_SLICE = "infinitary-crew.slice";
@@ -48,8 +55,6 @@ export const RESERVE_FLOOR_BYTES = 1.5 * GIB;
 export const RESERVE_SHARE = 0.2;
 /** What the desktop and the person's other programs need beside the app's own peak. */
 export const DESKTOP_RESERVE_BYTES = 1 * GIB;
-/** The share of the ceiling where the kernel starts slowing the crew's programs. */
-export const HIGH_SHARE = 0.9;
 /**
  * Swap the crew may use, as a share of its ceiling: enough to page out idle task
  * memory, never enough that a runaway fills swap and stalls the computer for
@@ -105,7 +110,14 @@ export function crewCeiling(totalBytes: number, appPeakBytes = 0): CrewCeiling {
   const reserveBytes = Math.ceil(
     Math.max(RESERVE_FLOOR_BYTES, totalBytes * RESERVE_SHARE, appShare),
   );
-  const ceilingBytes = Math.max(0, Math.floor(totalBytes - reserveBytes));
+  return atCeiling(totalBytes, Math.max(0, Math.floor(totalBytes - reserveBytes)), reserveBytes);
+}
+
+function atCeiling(
+  totalBytes: number,
+  ceilingBytes: number,
+  reserveBytes = totalBytes - ceilingBytes,
+): CrewCeiling {
   return {
     totalBytes,
     reserveBytes,
@@ -116,10 +128,10 @@ export function crewCeiling(totalBytes: number, appPeakBytes = 0): CrewCeiling {
 }
 
 /** The properties the crew slice carries, as `systemctl set-property` takes them. */
-export function crewSliceProperties(ceiling: CrewCeiling): string[] {
+export function crewSliceProperties(ceiling: CrewCeiling, lifted = false): string[] {
   return [
     `CPUWeight=${CREW_CPU_WEIGHT}`,
-    `MemoryHigh=${ceiling.highBytes}`,
+    `MemoryHigh=${lifted ? ceiling.ceilingBytes : ceiling.highBytes}`,
     `MemoryMax=${ceiling.ceilingBytes}`,
     `MemorySwapMax=${ceiling.swapMaxBytes}`,
   ];
@@ -141,13 +153,37 @@ export function taskSlice(owner: string): string {
   return `infinitary-crew-${ownerWord(owner)}.slice`;
 }
 
+/**
+ * The level inside a task's slice that holds its programs, which only the app
+ * limits (`liftCrew`). A person can limit the task's slice itself, and systemd
+ * does not say who set a limit. The kernel keeps programs to the lower of the
+ * two, so the app never has to tell whose one is, and taking its own off
+ * leaves the person's (#3173).
+ */
+export function reliefSlice(slice: string): string {
+  return `${slice.slice(0, -".slice".length)}-relief.slice`;
+}
+
 export type CrewGroupsOff =
   | "not-linux"
   | "no-user-systemd"
   | "memory-not-delegated"
   | "no-systemd-run"
   | "slice-refused"
-  | "scope-refused";
+  | "scope-refused"
+  | "words-changed";
+
+/** The options of a scope that not every systemd takes. */
+type ScopeOptions = {
+  /** Whether systemd takes OOMPolicy on a scope; before version 253 it refuses. */
+  oomPolicy: boolean;
+  /**
+   * Whether `systemd-run` takes `--expand-environment=no`; before version 254 it
+   * refuses, and leaves a scope's words alone. From 258 it replaces `${name}`,
+   * `$$` and a leading `$name` in them unless told not to.
+   */
+  expandOption: boolean;
+};
 
 export type CrewGroups =
   | ({
@@ -158,9 +194,8 @@ export type CrewGroups =
       appFolder?: string;
       systemdRun: string;
       runtimeDir: string;
-      /** Whether systemd takes OOMPolicy on a scope; before version 253 it refuses. */
-      oomPolicy: boolean;
-    } & CrewCeiling)
+    } & ScopeOptions &
+      CrewCeiling)
   | { kind: "off"; why: CrewGroupsOff };
 
 /** What the detection reads and runs; tests and the lab give their own. */
@@ -201,15 +236,33 @@ const localHost = (): CrewHost => ({
 
 let current: CrewGroups = { kind: "off", why: "not-linux" };
 let starting: Promise<CrewGroups> | undefined;
+let readLimit: CrewHost["read"] | undefined;
 
-/** The groups as the last start found them; off until one has finished. */
+/** A timed-out refresh can still lower the hard ceiling after systemctl returns.
+ * Reconcile it for both admission and the watch, never raising a known limit. */
 export function crewGroups(): CrewGroups {
+  if (current.kind === "on" && readLimit) {
+    const max = numberIn(readLimit(join(current.crewFolder, "memory.max")));
+    if (max !== undefined && max < current.ceilingBytes)
+      current = { ...current, ...atCeiling(current.totalBytes, max) };
+  }
   return current;
 }
 
-/** The crew's memory ceiling where the groups are on, which the heavy-run line keeps to. */
+/** The crew's memory ceiling where the groups are on. */
 export function crewCeilingBytes(): number | undefined {
-  return current.kind === "on" ? current.ceilingBytes : undefined;
+  const groups = crewGroups();
+  return groups.kind === "on" ? groups.ceilingBytes : undefined;
+}
+
+/**
+ * The most memory the heavy-run line gives out where the groups are on: up to
+ * where the kernel starts slowing the crew, since a run admitted past it slows
+ * every task's programs. A lift leaves it as it is.
+ */
+export function crewLineBytes(): number | undefined {
+  const groups = crewGroups();
+  return groups.kind === "on" ? groups.highBytes : undefined;
 }
 
 /**
@@ -220,6 +273,7 @@ export function crewCeilingBytes(): number | undefined {
 export function startCrewGroups(host: CrewHost = localHost()): Promise<CrewGroups> {
   starting ??= detect(host).then((found) => {
     current = found;
+    readLimit = host.read;
     console.info(
       found.kind === "on"
         ? `[crew-groups] on: ceiling ${Math.round(found.ceilingBytes / MIB)} MiB of ${Math.round(found.totalBytes / MIB)} MiB`
@@ -233,7 +287,9 @@ export function startCrewGroups(host: CrewHost = localHost()): Promise<CrewGroup
 /** Tests only: forget what a start found. */
 export function resetCrewGroups(groups: CrewGroups = { kind: "off", why: "not-linux" }): void {
   current = groups;
+  readLimit = undefined;
   starting = undefined;
+  setting = Promise.resolve();
   appMost = 0;
 }
 
@@ -308,24 +364,8 @@ async function detect(host: CrewHost): Promise<CrewGroups> {
     env,
   );
   if (!set.ok || !parent.ok) return { kind: "off", why: "slice-refused" };
-  // One scope started and ended proves every later start can make one. A
-  // systemd before 253 refuses OOMPolicy on a scope, and never stops a
-  // scope's other programs after one is stopped, so its scopes start without it.
-  let oomPolicy = true;
-  let probe = await host.run(
-    systemdRun,
-    [...scopeArgs(CREW_SLICE, "infinitary-probe", true), "true"],
-    env,
-  );
-  if (!probe.ok) {
-    oomPolicy = false;
-    probe = await host.run(
-      systemdRun,
-      [...scopeArgs(CREW_SLICE, "infinitary-probe", false), "true"],
-      env,
-    );
-  }
-  if (!probe.ok) return { kind: "off", why: "scope-refused" };
+  const options = await probeScope(host, env, systemdRun);
+  if (typeof options === "string") return { kind: "off", why: options };
   await watchCrewPressure(host, env, managerGroup);
   return {
     kind: "on",
@@ -333,9 +373,46 @@ async function detect(host: CrewHost): Promise<CrewGroups> {
     ...(appFolder ? { appFolder } : {}),
     systemdRun,
     runtimeDir,
-    oomPolicy,
+    ...options,
     ...ceiling,
   };
+}
+
+/** What each systemd takes on a scope, newest first: from 254, 253, and before. */
+const SCOPE_OPTIONS: ScopeOptions[] = [
+  { oomPolicy: true, expandOption: true },
+  { oomPolicy: true, expandOption: false },
+  { oomPolicy: false, expandOption: false },
+];
+
+/** One word of each form systemd replaces: whole, inside a word, and both. */
+// biome-ignore lint/suspicious/noTemplateCurlyInString: systemd's own forms, written literally
+const PROBE_WORDS = ["$$", "${HOME}", "$HOME", "a${HOME}b$$c"];
+
+/**
+ * The options this systemd takes, or why no scope serves. One scope that prints
+ * its words back unchanged proves every later start can make one and receives
+ * what it was given. Each try has a unit name of its own, since two copies of
+ * the app can start at once for one person.
+ */
+async function probeScope(
+  host: CrewHost,
+  env: NodeJS.ProcessEnv,
+  systemdRun: string,
+): Promise<ScopeOptions | "scope-refused" | "words-changed"> {
+  let why: "scope-refused" | "words-changed" = "scope-refused";
+  for (const options of SCOPE_OPTIONS) {
+    const unit = `infinitary-probe-${randomBytes(4).toString("hex")}`;
+    const probe = await host.run(
+      systemdRun,
+      [...scopeArgs(CREW_SLICE, unit, options), "printf", "%s\\n", ...PROBE_WORDS],
+      env,
+    );
+    if (!probe.ok) continue;
+    if (probe.out === PROBE_WORDS.map((word) => `${word}\n`).join("")) return options;
+    why = "words-changed";
+  }
+  return why;
 }
 
 /** What systemd-oomd holds a group to that is watched with no limit of its own, in percent. */
@@ -357,10 +434,11 @@ export function oomdPressureLimit(shown: string): number | undefined {
 
 /**
  * Has systemd-oomd watch the crew slice itself wherever it watches the session
- * around it. Where it watches nothing there the slice stays unwatched, so the
- * app never brings a stop to a computer that had none. A call of its own,
- * whose refusal leaves the ceiling and the groups on; before systemd 250 a
- * person's systemd takes the setting and never tells systemd-oomd.
+ * around it. Where it watches nothing there the slice stays unwatched, so
+ * systemd-oomd stops nothing it did not stop before; `liftCrew` can still
+ * relieve a stall there. A call of its own, whose refusal leaves the ceiling
+ * and the groups on; before systemd 250 a person's systemd takes the setting
+ * and never tells systemd-oomd.
  *
  * The units are asked rather than `oomctl`: a systemd-oomd that started before
  * its bus policy loaded, as on a fresh install, never answers it, and each call
@@ -410,6 +488,54 @@ function appMemory(host: CrewHost, appFolder: string | undefined): number {
   return appMost;
 }
 
+type CrewGroupsOn = Extract<CrewGroups, { kind: "on" }>;
+type SetSlice = (slice: string, properties: string[]) => Promise<boolean>;
+
+/**
+ * Whether slowing the crew has failed and starts at its ceiling for now
+ * (`liftCrew`). The kernel's own figure answers, never what a set answered:
+ * systemd can still apply one that ran past its time limit.
+ */
+export function crewLifted(groups: CrewGroupsOn, read: CrewHost["read"]): boolean {
+  const high = read(join(groups.crewFolder, "memory.high"))?.trim();
+  const max = numberIn(read(join(groups.crewFolder, "memory.max"))) ?? groups.ceilingBytes;
+  return high === "max" || Number(high) >= max;
+}
+
+/**
+ * A slice's memory limit: infinity where it has none, undefined where the kernel does
+ * not say, as for a slice no program started in. Unlike an unlimited slice, a sub-page
+ * limit that reads back as zero still needs taking off.
+ */
+export function sliceCapBytes(folder: string, read: CrewHost["read"]): number | undefined {
+  const cap = read(join(folder, "memory.max"))?.trim();
+  if (cap === "max") return Number.POSITIVE_INFINITY;
+  return cap && /^\d+$/.test(cap) ? Number(cap) : undefined;
+}
+
+let setting: Promise<void> = Promise.resolve();
+
+/**
+ * A refresh, a lift and its end all set MemoryHigh. Serialize them so one
+ * cannot restore an earlier slowing point while another is still writing.
+ */
+function setSlices(
+  host: CrewHost,
+  change: (groups: CrewGroupsOn, set: SetSlice) => Promise<void>,
+): Promise<void> {
+  const turn = setting.then(async () => {
+    const groups = crewGroups();
+    if (groups.kind !== "on") return;
+    const env = { ...host.env, XDG_RUNTIME_DIR: groups.runtimeDir };
+    await change(groups, async (slice, properties) => {
+      const args = ["--user", "set-property", "--runtime", slice, ...properties];
+      return (await host.run("systemctl", args, env)).ok;
+    });
+  });
+  setting = turn.catch(() => undefined);
+  return turn;
+}
+
 /**
  * Sizes the reserve again from the app's most memory so far: when the app has grown
  * past what the reserve allowed for, the crew's ceiling comes down. Never
@@ -418,20 +544,63 @@ function appMemory(host: CrewHost, appFolder: string | undefined): number {
 export async function refreshCrewCeiling(
   host: CrewHost = localHost(),
 ): Promise<number | undefined> {
-  const groups = current;
-  if (groups.kind !== "on") return undefined;
-  const next = crewCeiling(groups.totalBytes, appMemory(host, groups.appFolder));
-  if (next.reserveBytes < groups.reserveBytes + RESERVE_STEP_BYTES) return groups.ceilingBytes;
-  const set = await host.run(
-    "systemctl",
-    ["--user", "set-property", "--runtime", CREW_SLICE, ...crewSliceProperties(next)],
-    { ...host.env, XDG_RUNTIME_DIR: groups.runtimeDir },
-  );
-  if (set.ok && current === groups) current = { ...groups, ...next };
+  await setSlices(host, async (groups, set) => {
+    const next = crewCeiling(groups.totalBytes, appMemory(host, groups.appFolder));
+    if (next.reserveBytes < groups.reserveBytes + RESERVE_STEP_BYTES) return;
+    const properties = crewSliceProperties(next, crewLifted(groups, host.read));
+    if ((await set(CREW_SLICE, properties)) && current === groups) current = { ...groups, ...next };
+  });
   return crewCeilingBytes();
 }
 
-function scopeArgs(slice: string, unit: string, oomPolicy: boolean): string[] {
+/**
+ * Ends a slowing that has failed (`CrewMemory`): the one task that holds the
+ * most memory may hold no more than `taskMaxBytes`, set on its `reliefSlice`,
+ * and the crew's slowing starts at its ceiling. At the task limit the kernel
+ * can stop only that task's programs; at the crew ceiling it can still choose
+ * across tasks.
+ * Lifting the crew alone would let the kernel choose across every task, by
+ * the memory a process maps: a small program filling an in-memory folder
+ * maps none of it, so every task's model client would go before it.
+ */
+export async function liftCrew(
+  slice: string,
+  taskMaxBytes: number,
+  host: CrewHost = localHost(),
+): Promise<void> {
+  await setSlices(host, async (groups, set) => {
+    // A timed-out task write can land before the watch asks again. Never
+    // loosen a cap or wait for the same write when the kernel confirms it.
+    const relief = reliefSlice(slice);
+    const cap = sliceCapBytes(join(groups.crewFolder, slice, relief), host.read);
+    if (cap === undefined) return;
+    if (cap > taskMaxBytes && !(await set(relief, [`MemoryMax=${taskMaxBytes}`]))) return;
+    // Only a refresh owns the hard and swap limits. One may have landed while
+    // systemd was applying the task cap.
+    const ceiling = crewCeilingBytes();
+    if (ceiling === undefined || !(await set(CREW_SLICE, [`MemoryHigh=${ceiling}`]))) return;
+    console.info(
+      `[crew-groups] slowing failed: ${slice} held to ${Math.round(taskMaxBytes / MIB)} MiB, the crew slowed from ${Math.round(ceiling / MIB)} MiB`,
+    );
+  });
+}
+
+/**
+ * Slows the crew from 90% of its ceiling again, then takes the app's limits off
+ * `slices`: the ones a lift set, or an app that quit during one left, since
+ * systemd keeps them past the app. The crew first, always: systemd applies
+ * sets in the order they came, so this undoes a lift it has yet to apply.
+ */
+export async function endLift(slices: string[], host: CrewHost = localHost()): Promise<void> {
+  await setSlices(host, async (groups, set) => {
+    if (!(await set(CREW_SLICE, [`MemoryHigh=${groups.highBytes}`]))) return;
+    if (crewLifted(groups, host.read)) return;
+    for (const slice of slices) await set(reliefSlice(slice), ["MemoryMax=infinity"]);
+    console.info(`[crew-groups] slowing again from ${Math.round(groups.highBytes / MIB)} MiB`);
+  });
+}
+
+function scopeArgs(slice: string, unit: string, options: ScopeOptions): string[] {
   return [
     "--user",
     "--scope",
@@ -440,7 +609,8 @@ function scopeArgs(slice: string, unit: string, oomPolicy: boolean): string[] {
     `--slice=${slice}`,
     `--unit=${unit}`,
     // A program the kernel stops leaves the rest of its scope running.
-    ...(oomPolicy ? ["--property=OOMPolicy=continue"] : []),
+    ...(options.oomPolicy ? ["--property=OOMPolicy=continue"] : []),
+    ...(options.expandOption ? ["--expand-environment=no"] : []),
     "--",
   ];
 }
@@ -484,7 +654,7 @@ export function inTaskGroup(
   return {
     args: [
       groups.systemdRun,
-      ...scopeArgs(taskSlice(owner), unit, groups.oomPolicy),
+      ...scopeArgs(reliefSlice(taskSlice(owner)), unit, groups),
       file,
       ...args,
     ],
@@ -498,5 +668,6 @@ export function taskFolder(crewFolder: string, owner: string): string {
 }
 
 export function scopeFolder(crewFolder: string, program: CrewProgram): string {
-  return join(taskFolder(crewFolder, program.owner), `${program.unit}.scope`);
+  const relief = reliefSlice(taskSlice(program.owner));
+  return join(taskFolder(crewFolder, program.owner), relief, `${program.unit}.scope`);
 }

@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "removal-keeps-container-work",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Removing a computer no longer deletes work still in a container",
+      "body": "When you removed a computer, or moved it to another first mate, work that only a task's virtual machine or container still held could be deleted with it. Now that work comes out first and stays in the task's folder there when it was never merged. A machine or container holding something that cannot come out, such as a Git repository of its own, stays on that computer, stopped. Terminal there names it and the folder, and so does the `work status` command afterwards.",
+      "noPicture": "No screen changes: the lines are in Terminal on the computer that was removed.",
+      "noDocsSite": "The docs site does not describe what a removal leaves on the computer.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

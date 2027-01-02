@@ -566,7 +566,7 @@ export function computerContract(
       const on = w.computer.place ? ` ${w.computer.place.where}` : "";
       const line = allowanceLine(allowanceOfComputers([w.computer]), {});
       expect(line).toContain(
-        `claude/Claude Code access${on} not measured (account ${accounts.claude}: Claude Code access with no allowance reader, refused for its limit at 2026-12-04T17:40:00.000Z, reader offer none;`,
+        `claude/Claude Code access${on} not measured (account ${accounts.claude}: Claude Code access with no allowance reader, signed in, refused for its limit at 2026-12-04T17:40:00.000Z, reader offer none;`,
       );
     });
 

@@ -1,6 +1,7 @@
 import type { AfterMergeShown } from "@shared/afterMerge";
+import { mergeEffectOf } from "@shared/cardActionEffects";
 import type { CardPlace } from "@shared/cardPlace";
-import { type Card, type CardThread, mergeEffectOf } from "@shared/cards";
+import { type Card, type CardThread, passesHold } from "@shared/cards";
 import type { FmEvent } from "@shared/events";
 import type { FolderNoticed, FolderRefreshRefusal } from "@shared/folderRefresh";
 import { mergeActionsOf } from "@shared/mergeHeld";
@@ -22,7 +23,7 @@ import type { AskEnding } from "./askEnding";
 import type { CardService } from "./cardService";
 import type { MergeBoundary, MergeGuard, PrOutcome } from "./changeMerge";
 import type { EndedCards } from "./endedCards";
-import type { CardStillAsking } from "./keepsOpen";
+import type { StillAsking } from "./keepsOpen";
 import type { AskingCards } from "./lostQuestions";
 import type { MergedStory } from "./mergedStory";
 import type { MergeActor } from "./settleRefusals";
@@ -55,6 +56,8 @@ export type SettleOutcome = Omit<PrOutcome, "signIn"> & {
    * which its crewmate judges what to do about.
    */
   stillOpen?: string;
+  /** Its text says more than that it took effect, which the first mate hears (`savedAsks.ts`). */
+  besides?: true;
 };
 
 /**
@@ -66,6 +69,8 @@ export type SettleCards = {
   /** Where a card stands for the captain (`CardService.place`); absent reads every card as theirs. */
   place?(id: string): CardPlace | undefined;
   values(): IterableIterator<Card>;
+  /** What an answer task stays open for past this answer (`CardService.holdingAnswer`). */
+  holdingAnswer: CardService["holdingAnswer"];
   /** Where a task's unanswered questions wait (`openQuestionsOf`). */
   asking: AskingCards;
   snapshot(): Card[];
@@ -129,7 +134,7 @@ export function openMergeActionIn(
     if (card.taskId !== taskId || card.author !== "crewmate") continue;
     // A held Merge still names the open merge card (INF-4031, `mergeActionsOf`).
     for (const action of mergeActionsOf(card)) {
-      const effect = action.passes ? undefined : mergeEffectOf(action);
+      const effect = passesHold(action) ? undefined : mergeEffectOf(action);
       if (!effect || (scope && effect.review !== scope.review)) continue;
       return {
         cardId: card.id,
@@ -175,6 +180,10 @@ export type SettleServiceHost = {
   stopRuntime(taskId: string): Promise<void> | undefined;
   /** Something reached the task's crewmate: the center's spark flies to it (INF-759). */
   announceReach?: (taskId: string) => void;
+  /** Runs one step that writes; one the disk refuses is tried again later (`UnsavedWrites.attempt`). */
+  attempt?: (taskId: string, what: string, write: () => void) => boolean;
+  /** Saves a finished turn that waits, before its crewmate is let go; throws while the disk refuses it (`UnsavedWrites`). */
+  saveTurnEnd?: (taskId: string) => void;
   killJobs?: (taskId: string) => void;
   hasRunningJobs?: (taskId: string) => boolean;
   /**
@@ -185,6 +194,8 @@ export type SettleServiceHost = {
   leftovers?: {
     begin(taskId: string, after?: Promise<unknown>): Promise<void>;
     settled(taskId: string): Promise<void>;
+    /** Ends the container a closed task's discarded copy stayed in (`LeftoverPrograms.discarded`). */
+    discarded?(taskId: string): Promise<void>;
   };
   /**
    * A task whose working copy is on a computer that runs work
@@ -253,16 +264,28 @@ export type SettleServiceHost = {
     change?: string,
   ) => void;
   /**
-   * Done on a saved answer whose task another card keeps open (outside
-   * #1940): its crewmate hears it with the card that still asks.
+   * Done on a saved answer whose task something keeps open (outside #1940,
+   * #3305): its crewmate hears it with the card or message that still asks.
    */
-  answerDoneHeld?: (card: Card, stillAsks: CardStillAsking) => void;
+  answerDoneHeld?: (card: Card, stillAsks: StillAsking) => void;
   /**
    * A kept merge stopped on something only a new version clears (a conflict,
    * a moved version, a removal from the host's merge queue): the task's own
    * lane gets one typed repair row (INF-10951 part 2).
    */
   keptStopped?: (taskId: string, wake: import("./wakes").TypedWake) => void;
+  /**
+   * An approval the app gave itself ended before its merge, and the merge is
+   * the captain's again: the card it was taken from gets its buttons back,
+   * saying why (`CrewmateCardMerges.giveBack`).
+   */
+  appApprovalEnded?: (
+    taskId: string,
+    ended: import("../storage/taskRecords").MergeAuthorization,
+    why: string | import("@shared/i18n/said").SaidPart,
+    /** The revision read of the one direction `why` names. */
+    directionRevision?: number,
+  ) => void;
   removeQueuedApproval?: (taskId: string, removal: QueueApprovalRemoval) => Promise<void>;
   closePullRequest?: (taskId: string) => Promise<PrOutcome>;
   /**
@@ -278,6 +301,13 @@ export type SettleServiceHost = {
     place?: { host: string; owner: string; name: string },
   ) => Promise<ForgePull | undefined>;
   /**
+   * The pull requests the host holds open from the task's own branches
+   * (#3599), whether or not its record names them: its branch, each it had
+   * before a rebuild, each its open_change opened one from, and the one its
+   * working copy has checked out. `unread` holds each the host could not say of.
+   */
+  openPulls?: (taskId: string) => Promise<import("./openPulls").OpenPulls>;
+  /**
    * The merge card a pull request `readPull` read merged can show, or why it
    * has none (INF-3799), which the merge's wake words as check_change does.
    */
@@ -288,6 +318,8 @@ export type SettleServiceHost = {
    * when it stopped or ran past its bound without answering.
    */
   assessRepair?: (taskId: string) => void;
+  /** Whether an ask of the first mate's on this task is saved and still to be carried out (`savedAsks.ts`). */
+  askSaved?: (taskId: string) => boolean;
   /**
    * A merge's project folder could not be brought up to date: the in-place
    * work (`InPlaceWork`) files the task that does it, or updates the one

@@ -1,5 +1,7 @@
 package com.getinfinitary.app
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
 import android.os.SystemClock
@@ -21,19 +23,22 @@ import com.getinfinitary.kit.PhoneKeptMacs
 import com.getinfinitary.kit.PhoneMessages
 import com.getinfinitary.kit.PhoneOnScreen
 import com.getinfinitary.kit.PhonePushes
+import com.getinfinitary.kit.PhoneDiagnosticEvent
 import com.getinfinitary.kit.PhoneReach
 import com.getinfinitary.kit.PhoneSecrets
 import com.getinfinitary.kit.PhoneSession
 import com.getinfinitary.kit.PhoneShortcut
 import com.getinfinitary.kit.PhoneIntent
-import com.getinfinitary.kit.TurnMark
 import com.getinfinitary.kit.PinnedStandbyDialer
 import com.getinfinitary.kit.StandbyLink
 import com.getinfinitary.kit.secretsHome
+import com.getinfinitary.kit.PhoneDialer
 import com.getinfinitary.kit.PinnedDialer
 import com.getinfinitary.kit.PhoneRequest
+import com.getinfinitary.kit.PhoneRunFacts
 import com.getinfinitary.kit.PhonePrivateNetwork
 import com.getinfinitary.kit.PhoneSettings
+import com.getinfinitary.kit.PhoneSubscriptions
 import com.getinfinitary.kit.PhoneCommunity
 import com.getinfinitary.kit.communityHome
 import com.getinfinitary.kit.PhoneTailscaleBackend
@@ -51,6 +56,7 @@ import com.getinfinitary.kit.SshAddress
 import com.getinfinitary.kit.SshHostKey
 import com.getinfinitary.kit.SshJoin
 import com.getinfinitary.kit.settingsHome
+import com.getinfinitary.kit.subscriptionsHome
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -100,6 +106,10 @@ class PhoneHome(
     private val glance: PhoneGlanceWriter? = null,
     /** The app's colors in each base under the look on screen, which the widget's record carries. */
     private val glanceColors: StateFlow<PhoneGlance.Colors?> = MutableStateFlow(null),
+    /** What this run says with each use event (`PhoneRunRecord`); a screen test's home has none and notes no use. */
+    private val run: PhoneRunFacts? = null,
+    /** How each kept computer is dialed: pinned to its own key, except in a screen test. */
+    private val dialer: ((JoinedMac) -> PhoneDialer)? = null,
 ) {
     sealed interface Screen {
         /** The first screen; while a computer is kept it is the way to add another, and Cancel returns to that computer. */
@@ -161,10 +171,13 @@ class PhoneHome(
     val standbyLink = StandbyLink(PinnedStandbyDialer(keys))
     /** The session a Leave is under way on, whose closing is the Leave's answer rather than a removal. */
     private var leaving: PhoneSession? = null
+    /** The app's start is noted once a run, the first time it comes to the front, as on the iPhone. */
+    private var launched = false
     private val onScreen = PhoneOnScreen { (_screen.value as? Screen.Joined)?.session }
     private var google: Pair<PhoneSession, PhoneGoogle>? = null
     private val settings = mutableMapOf<PhoneSession, PhoneSettings>()
     private val community = mutableMapOf<PhoneSession, PhoneCommunity>()
+    private val subscriptions = mutableMapOf<PhoneSession, PhoneSubscriptions>()
 
     /**
      * Google's row under Settings, Integrations, kept with the session rather than a window, so a waiting sign-in, its
@@ -190,6 +203,17 @@ class PhoneHome(
     fun community(session: PhoneSession): PhoneCommunity =
         community.getOrPut(session) { PhoneCommunity(session.communityHome, SettingsScript.shared(context)) }
 
+    /**
+     * Connecting and managing the computer's subscriptions, kept with the session rather than a window, so a sign-in under
+     * way outlives a rotation; the sample has none (docs/android/subscriptions.md).
+     */
+    fun subscriptions(session: PhoneSession): PhoneSubscriptions? =
+        if (session.isSample) null else subscriptions.getOrPut(session) {
+            PhoneSubscriptions(session.subscriptionsHome, SettingsScript.shared(context), scope, { reason -> askTheOwner(context, reason) }, { text ->
+                context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(null, text))
+            })
+        }
+
     private fun closeGoogle() {
         google?.second?.close()
         google = null
@@ -201,6 +225,8 @@ class PhoneHome(
     private var clearing: Job? = null
     /** Writes the widget's record of the computer shown (`watchGlance`); declared before `init`, which opens one. */
     private var glancing: Job? = null
+    /** The sessions turned from whose held choice is still on its way; declared before `init`, which opens one. */
+    private val going = mutableMapOf<PhoneSession, Job>()
 
     /**
      * Tailscale in this app (docs/android.md, "Tailscale in this app"): off until the person turns it on, it runs while
@@ -261,12 +287,26 @@ class PhoneHome(
     val adding: Boolean get() = _screen.value == Screen.Join && _kept.value.shown != null
 
     /**
+     * Stops the session of a computer the phone turns from, once the choice Undo still held there went, as the desktop's
+     * windows do (primitives/predicted-changes.md, "The wait before a send"): the computer has 2 seconds to answer.
+     */
+    private fun letGo(session: PhoneSession) {
+        val sending = session.sendsHeld?.invoke() ?: run { session.stop(); return }
+        going[session] = scope.launch {
+            withTimeoutOrNull(2_000) { sending.join() }
+            going.remove(session)
+            session.stop()
+        }
+    }
+
+    /**
      * Shows the kept computer's session, made the first time it shows, and lets go of the one shown before: its
      * connection closes, and its drafts and cards wait in its session for the next time it shows.
      */
     private fun open(mac: JoinedMac) {
-        (_screen.value as? Screen.Joined)?.session?.takeIf { it.mac.value.pin != mac.pin }?.let { it.stop(); alerts?.pushes?.left() }
+        (_screen.value as? Screen.Joined)?.session?.takeIf { it.mac.value.pin != mac.pin }?.let { letGo(it); alerts?.pushes?.left() }
         val session = sessions.getOrPut(mac.pin) { session(mac) }
+        going.remove(session)?.cancel()
         // A sign-in waiting on another computer ends with that computer's connection.
         if (google?.first !== session) closeGoogle()
         _screen.value = Screen.Joined(session)
@@ -310,7 +350,7 @@ class PhoneHome(
     }
 
     private fun session(mac: JoinedMac): PhoneSession {
-        val session = PhoneSession(mac, PinnedDialer({ mac.pin }, keys), scope, appVersion, tailscale = tailscaleRoute, awake = SystemClock::elapsedRealtime)
+        val session = PhoneSession(mac, dialer?.invoke(mac) ?: PinnedDialer({ mac.pin }, keys), scope, appVersion, tailscale = tailscaleRoute, awake = SystemClock::elapsedRealtime, run = run)
         session.onMacChanged = { changed ->
             val next = _kept.value.update(changed)
             if (next != _kept.value) runCatching { store.write(next) }.onSuccess { _kept.value = next }
@@ -351,7 +391,7 @@ class PhoneHome(
     private fun removed(session: PhoneSession) {
         val mac = session.mac.value
         session.stop()
-        sessions.remove(mac.pin)?.let { secrets.remove(it); settings.remove(it); community.remove(it) }
+        sessions.remove(mac.pin)?.let { secrets.remove(it); settings.remove(it); community.remove(it); subscriptions.remove(it)?.stop() }
         if (google?.first === session) closeGoogle()
         val next = _kept.value.forget(mac.pin)
         runCatching { store.write(next) }
@@ -371,10 +411,19 @@ class PhoneHome(
         tailscaleAway?.cancel(); tailscaleAway = null
         tailscale.activate()
         nearby.start()
+        val cameForward = !onScreen.shown
         onScreen.started()
+        if (cameForward) noteOpened()
         lookAtOthers()
         if (signingIn) returnedFromSignIn()
         alerts?.let { scope.launch { it.pushes.opened() } }
+    }
+
+    /** The app's start and each time it comes to the front, handed to the computer shown (docs/sharing.md, "A phone's events"). */
+    private fun noteOpened() {
+        val session = (_screen.value as? Screen.Joined)?.session
+        if (!launched) { launched = true; session?.noteUsage(PhoneDiagnosticEvent.`launch`) }
+        session?.noteUsage(PhoneDiagnosticEvent.`opened`)
     }
 
     /**
@@ -461,7 +510,7 @@ class PhoneHome(
     /** Leaving returns to the first screen; the sample's answers and messages go with it. */
     fun leaveSample() {
         val session = (_screen.value as? Screen.Joined)?.session?.takeIf { it.isSample } ?: return
-        session.stop()
+        letGo(session)
         _screen.value = Screen.Join
     }
 
@@ -474,7 +523,7 @@ class PhoneHome(
 
     /** The first screen over the shown computer: its connection closes until Cancel or a switch shows it again. */
     private fun toFirstScreen() {
-        (_screen.value as? Screen.Joined)?.session?.stop()
+        (_screen.value as? Screen.Joined)?.session?.let(::letGo)
         _screen.value = Screen.Join
     }
 
@@ -556,10 +605,11 @@ class PhoneHome(
                 withContext(Dispatchers.IO) { store.write(next) }
                 _kept.value = next
                 // A computer joined again starts a new session on its new record.
-                sessions.remove(mac.pin)?.let { it.stop(); secrets.remove(it); settings.remove(it); community.remove(it) }
+                sessions.remove(mac.pin)?.let { it.stop(); secrets.remove(it); settings.remove(it); community.remove(it); subscriptions.remove(it)?.stop() }
                 // The first character a person sees after joining greets them, as on the iPhone.
                 CharacterReactions.greetOnNextSight()
                 open(mac)
+                (_screen.value as? Screen.Joined)?.session?.noteUsage(PhoneDiagnosticEvent.`ftueJoined`)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -579,6 +629,8 @@ class PhoneHome(
         leaving = session
         scope.launch {
             try {
+                // A choice still held for Undo goes while this phone is still paired.
+                session.sendsHeld?.invoke()?.join()
                 session.leave()
                 forget(session.mac.value.pin)
             } catch (error: CancellationException) {
@@ -806,7 +858,7 @@ class PhoneHome(
         override fun send(words: String): Deferred<Unit> = scope.async {
             val args: List<JsonElement> = if (!session.canChange) listOf(JsonPrimitive(words))
                 else listOf(JsonObject(mapOf("text" to JsonPrimitive(words), "images" to JsonArray(emptyList()))))
-            session.change(PhoneIntent.Kind.Send(words.trim(), TurnMark.of(session.lastTurn.value)), PhoneRequest.`converse`, args)
+            session.change(PhoneIntent.Kind.Send(words.trim(), session.turnMark), PhoneRequest.`converse`, args)
             Unit
         }
     }

@@ -23,6 +23,7 @@ import { AntigravityAuthBackend } from "./antigravityAuth";
 import {
   ANTIGRAVITY_TOKEN_FILE_NAME,
   ANTIGRAVITY_UNIFIED_TOKEN_FILE_NAME,
+  ANTIGRAVITY_UNIFIED_TOKEN_SESSION_FILE_NAME,
   agyOwnTokenFile,
   antigravityGeminiDir,
   antigravityTokenFile,
@@ -89,16 +90,25 @@ describe("rule (a): no agy run carries Infinitary's own sign-in", () => {
   });
 
   // agy 1.6.0 names a unified sign-in's token file `antigravity-oauth-token-unified`
-  // (#1965, #855): each name agy keeps as a file is linked, and only those.
-  it("points a run's folder only at agy's own token files, for every platform, agy sign-in and leftover (3 x 4 x 5 = 60 cases)", () => {
+  // (#1965, #855), and 1.6.7 finds it only beside its marker (#2565): each
+  // name agy keeps as a file is linked, and only those.
+  it("points a run's folder only at agy's own token files, for every platform, agy sign-in and leftover (3 x 5 x 5 = 75 cases)", () => {
     const LEFTOVERS = ["empty", "token-file", "token-link", "dir-link", "fresh"] as const;
     const KEPT = {
       "legacy-file": [ANTIGRAVITY_TOKEN_FILE_NAME],
       "unified-file": [ANTIGRAVITY_UNIFIED_TOKEN_FILE_NAME],
+      "unified-file-and-marker": [
+        ANTIGRAVITY_UNIFIED_TOKEN_FILE_NAME,
+        ANTIGRAVITY_UNIFIED_TOKEN_SESSION_FILE_NAME,
+      ],
       "both-files": [ANTIGRAVITY_TOKEN_FILE_NAME, ANTIGRAVITY_UNIFIED_TOKEN_FILE_NAME],
       "in-keyring": [],
     } as const;
-    const NAMES = [ANTIGRAVITY_TOKEN_FILE_NAME, ANTIGRAVITY_UNIFIED_TOKEN_FILE_NAME] as const;
+    const NAMES = [
+      ANTIGRAVITY_TOKEN_FILE_NAME,
+      ANTIGRAVITY_UNIFIED_TOKEN_FILE_NAME,
+      ANTIGRAVITY_UNIFIED_TOKEN_SESSION_FILE_NAME,
+    ] as const;
     let cases = 0;
     for (const [platform, agyFile, leftover] of crossed<string>([
       PLATFORMS,
@@ -154,7 +164,7 @@ describe("rule (a): no agy run carries Infinitary's own sign-in", () => {
           expect(readFileSync(own(name), "utf8"), `${label}/${name}`).toBe(`agy's own ${name}`);
       }
     }
-    expect(cases).toBe(60);
+    expect(cases).toBe(75);
   });
 });
 

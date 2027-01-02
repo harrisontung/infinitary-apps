@@ -405,10 +405,28 @@
       "additionalProperties": false,
       "properties": {}
     },
+    "environment/stop.params": {
+      "$ref": "#/$defs/owned"
+    },
+    "environment/stop.result": {
+      "$ref": "#/$defs/environment"
+    },
     "environment/start.params": {
       "$ref": "#/$defs/owned"
     },
     "environment/start.result": {
+      "$ref": "#/$defs/environment"
+    },
+    "environment/pause.params": {
+      "$ref": "#/$defs/owned"
+    },
+    "environment/pause.result": {
+      "$ref": "#/$defs/environment"
+    },
+    "environment/resume.params": {
+      "$ref": "#/$defs/owned"
+    },
+    "environment/resume.result": {
       "$ref": "#/$defs/environment"
     },
     "lease/renew.params": {

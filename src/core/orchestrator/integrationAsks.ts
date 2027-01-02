@@ -1,7 +1,7 @@
 import type { Card } from "@shared/cards";
 import { englishOf, type Said, said } from "@shared/i18n/said";
 import type { IntegrationApprovalChoice, IntegrationRule } from "@shared/integrations";
-import { SHARE_COMMAND } from "@shared/listingShare";
+import { SHARE_COMMAND, type ShareAskFacts } from "@shared/listingShare";
 import { spansLeftOut } from "@shared/outsideData";
 import {
   APPROVAL_ROW_LIMIT,
@@ -15,7 +15,7 @@ import {
   type WriteAsk,
   withWriteAsk,
 } from "@shared/writeAsk";
-import { type IntegrationAskTaken, withRan } from "../integrations";
+import { type IntegrationAskTaken, replacedWhy, withRan } from "../integrations";
 import type { TaskRecord } from "../storage/taskRecords";
 import { liveGates } from "../tasks/taskHolds";
 import { TaskService } from "../tasks/taskService";
@@ -27,7 +27,8 @@ import { offeredAsks, readerApprovalCard, readerAskCall } from "./forgeApprovalC
 import type { WriteAskSent } from "./githubGateway";
 import { integrationAheadCard } from "./integrationAheadCard";
 import { askKey, integrationApprovalCard } from "./integrationApprovalCard";
-import { type AnswerAsker, sharedAnswers } from "./sharedAnswers";
+import { shareIn } from "./shareAsks";
+import { type AnswerAsker, askerOf, sharedAnswers } from "./sharedAnswers";
 import type { TypedWake } from "./wakes";
 
 /** What the integration asks reach of the supervisor beyond its options. */
@@ -206,7 +207,13 @@ export class IntegrationAsks {
     const revise = this.up(cardId);
     // Every ask on a host card's own row is that card's, and only they have an asker of their own.
     const host = listed.some((ask) => ask.kind === "integration" && ask.by !== undefined);
-    const owner = { id: taskId, title: task.title };
+    const owner = {
+      id: taskId,
+      title: task.title,
+      shortTitle: task.shortTitle,
+      key: task.key,
+      shape: task.shape,
+    };
     const reader = task.shape?.unsafe_data_reader === true;
     const first = listed[0];
     const chain = this.live(chainOf(task, first));
@@ -416,6 +423,93 @@ export class IntegrationAsks {
         this.host.cards.put(open.minimized ? { ...next, minimized: true } : next, { revise: true });
       }
     }
+  }
+
+  /**
+   * Withdraw each waiting integration ask kept for a connection no longer
+   * kept (`IntegrationsService.standing`), as when the connection was
+   * removed, its command edited or it answers for another account: its click
+   * would be refused, so it is refused now, before anyone presses it. Its
+   * card is drawn without it or comes down, the next card of its chain comes
+   * up, and its asker hears once to ask again. A withdrawn ask never moves to
+   * the connection now under its id (INF-947).
+   */
+  withdrawReplaced(): void {
+    const standing = this.options.integrations?.standing?.refs();
+    if (!this.withdrawing || !standing) return;
+    for (const task of this.options.tasks.listLive()) {
+      const stale = (task.delivery?.writeAsks ?? []).filter(
+        (ask) =>
+          ask.kind === "integration" &&
+          ask.sentAt === undefined &&
+          ask.connection !== undefined &&
+          !standing.has(ask.connection),
+      );
+      if (stale.length === 0) continue;
+      const refused = this.options.tasks.delivery.refuseWriteAsks(
+        task.id,
+        stale.map((ask) => {
+          const why = replacedWhy(ask.place);
+          const outcome = withRan(ask, { kind: "refused", why });
+          return { askId: ask.id, why: outcome.kind === "refused" ? outcome.why : why };
+        }),
+      );
+      if (refused.length === 0) continue;
+      for (const card of new Set(refused.map(({ ask }) => cardOf(ask))))
+        if (this.up(card)) this.showAsks(task.id, card);
+      this.showWaiting(task.id);
+      this.tellWithdrawn(task, refused);
+    }
+  }
+
+  /**
+   * Set once the first mate can hear of its own withdrawn asks: until then
+   * a connection's change withdraws nothing, and this start's pass takes
+   * what changed meanwhile or while the app was closed.
+   */
+  private withdrawing = false;
+
+  withdrawFromNowOn(): void {
+    this.withdrawing = true;
+    this.withdrawReplaced();
+  }
+
+  /** The one wake, or a panel's line, for asks `withdrawReplaced` refused on one row. */
+  private tellWithdrawn(
+    task: TaskRecord,
+    refused: readonly { ask: WriteAsk; why: string }[],
+  ): void {
+    const answered = refused.map(({ ask, why }) => ({
+      id: ask.id,
+      sent: {
+        ok: false,
+        ask,
+        call: askCall(ask),
+        place: ask.place,
+        outcome: { kind: "refused" as const, why },
+        withdrawn: true as const,
+      },
+    }));
+    const [first, ...rest] = answered;
+    if (!first) return;
+    if (isPanelAsk(first.sent.ask)) {
+      for (const { id } of answered) this.options.panelAskAnswered?.(id, false);
+      return;
+    }
+    const once = writeAnsweredOnce(first.id);
+    if (first.sent.ask.kind === "integration" && first.sent.ask.by === "firstmate") {
+      this.host.notifyOp(
+        { facts: { ...writeAnsweredOf(first, rest, "firstmate"), to: "firstmate" }, once },
+        "agent",
+        task.id,
+      );
+      return;
+    }
+    void this.host
+      .steer(task.id, { facts: writeAnsweredOf(first, rest, askerOf(task)), once })
+      .catch((caught: unknown) => {
+        console.warn("[crew] withdrawn asks not told:", caught);
+      });
   }
 
   /** Set while start reconciles a task's cards (`showWaiting` with `redraw`). */
@@ -628,6 +722,8 @@ export function writeSentSaid(sent: WriteAskSent): Said {
   if (sent.ask?.kind === "build" && sent.outcome.kind !== "unknown")
     return said("feedBuildRowNotFiled", { title });
   const { place } = sent;
+  const share = shareIn(sent.ask);
+  if (share?.change === "bring") return bringSaid(share, sent.outcome);
   const call = title;
   switch (sent.outcome.kind) {
     case "answered":
@@ -652,6 +748,18 @@ export function writeSentSaid(sent: WriteAskSent): Said {
     default:
       return said("recordNoteMergeWriteRefused", { call, why: spansLeftOut(sent.outcome.why) });
   }
+}
+
+/** The line of a click that only brings changes in: nothing leaves this computer, so none says it was sent. */
+function bringSaid(share: ShareAskFacts, outcome: WriteAskSent["outcome"]): Said {
+  const item = share.bring?.item.id ?? share.listing.id;
+  if (outcome.kind === "unknown" || outcome.kind === "refused") {
+    const why = spansLeftOut(outcome.why);
+    return outcome.kind === "unknown"
+      ? said("recordNoteBringStopped", { item, why })
+      : said("recordNoteBringRefused", { item, why });
+  }
+  return said("recordNoteBroughtIn", { item });
 }
 
 /** A crewmate's integration asks of a task the captain has not answered, oldest first. */
@@ -820,7 +928,9 @@ function pagesOf(chain: readonly WriteAsk[]): Map<string, WriteAsk[]> {
 /** Whether a redrawn card reads and acts as the one up: its words and its buttons. */
 function sameDrawing(open: Card, next: Card): boolean {
   const buttons = (card: Card) =>
-    JSON.stringify(card.actions.map((action) => [action.label, action.variant, action.default]));
+    JSON.stringify(
+      card.actions.map((action) => [action.label, action.variant, action.default, action.yes]),
+    );
   return open.body === next.body && buttons(open) === buttons(next);
 }
 
@@ -875,10 +985,14 @@ export function writeAnsweredFacts(askId: string, sent: WriteAskSent): WriteAnsw
     ...(sent.answer !== undefined ? { answer: sent.answer } : {}),
     ...(sent.ask && "share" in sent.ask && sent.ask.share
       ? // i18n-exempt: a command line for the crewmate
-        { finish: `${SHARE_COMMAND} finish` }
+        {
+          finish: `${SHARE_COMMAND} finish`,
+          ...(sent.ask.share.change === "bring" ? { again: `${SHARE_COMMAND} bring` } : {}),
+        }
       : {}),
     ...(sent.allowance ? { allowed: sent.allowance.words } : {}),
     ...(sent.ask?.kind === "web" ? { web: true as const } : {}),
+    ...(sent.withdrawn ? { withdrawn: true as const } : {}),
   };
 }
 

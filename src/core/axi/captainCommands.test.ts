@@ -15,17 +15,18 @@ import { CORE_INVOKE_CHANNELS, invokeContract, PROGRAM_ONLY_CHANNELS } from "@sh
 import { decode } from "@toon-format/toon";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { bundleAxiProcess } from "../../../tests/helpers/axiProcessBundle";
-import { fakeHost, quotaFixture, waitFor } from "../../../tests/helpers/bootedCore";
+import { fakeHost, quotaFixture, startCore, waitFor } from "../../../tests/helpers/bootedCore";
 import { requestDeadlinesOnLoadClock, unitLoadClock } from "../../../tests/helpers/budgets";
 import { claimedPort } from "../../../tests/helpers/claimedPort";
 import { mulberry32, pick } from "../../../tests/helpers/generatedCalls";
+import { runInLimit } from "../../../tests/helpers/runInLimit";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { withCrewShell } from "../claude/claudeCrewShell";
 import { startConnection } from "../connection/connection";
 import { readLocalDoor } from "../connection/localDoor";
 import { type CoreDispatch, VIEWER_CHANNELS } from "../dispatcher";
 import { withTaskShell } from "../hostEnv";
-import { type Core, startCore } from "../index";
+import type { Core } from "../index";
 import { INBOX_COMMAND, INFINITARY_COMMAND } from "../integrations/commandWords";
 import { INBOX_ID } from "../integrations/providers/inbox";
 import { catalogRefreshesSettled } from "../pi/modelRuntime";
@@ -298,7 +299,7 @@ async function leftRunning(
   if (by === "claude") expect(await asClaudeRuns(command, dir, shell)).toBe(0);
   else
     expect(
-      await core.services.jobs.run({ ownerId: owner, command, cwd: dir, shell }),
+      await runInLimit(core.services.jobs, { ownerId: owner, command, cwd: dir, shell }),
     ).toMatchObject({ kind: "done", exitCode: 0 });
   return {
     go: async () => {
@@ -830,8 +831,14 @@ describe("infinitary-axi", () => {
   });
 
   it("refuses a request whose caller it cannot read in time, sending nothing on", async () => {
+    // Each limit ends while the reading it bounds is under way, as a real one does: in the
+    // turn that started the reading, so no answer from another thread or program comes first.
     const onLoadClock = AbortSignal.timeout;
-    AbortSignal.timeout = () => AbortSignal.abort(new DOMException("timed out", "TimeoutError"));
+    AbortSignal.timeout = () => {
+      const limit = new AbortController();
+      queueMicrotask(() => limit.abort(new DOMException("timed out", "TimeoutError")));
+      return limit.signal;
+    };
     sent.length = 0;
     let asked: { stdout: string; exitCode: number };
     try {

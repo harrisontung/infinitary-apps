@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { git } from "../workspace/git";
-import { lacking, NO_LAZY_FETCH } from "../workspace/localFetch";
+import { git, NO_LAZY_FETCH } from "../workspace/git";
+import { lacking } from "../workspace/localFetch";
 
 /**
  * The objects a handed-over working copy names beside its commit and its

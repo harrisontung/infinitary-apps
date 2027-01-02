@@ -9,6 +9,7 @@ import {
 } from "../allowanceReader";
 import { accountBudgetSchema } from "../budget";
 import { missingClientsSchema, setupClient } from "../clientSetup";
+import { integrationCloudRequestSchema } from "../cloudSandboxes";
 import {
   customApiAddressSchema,
   customApiConnectInputSchema,
@@ -55,7 +56,8 @@ import {
 import { slotSchema } from "../modelSlots";
 import { providerViewSchema } from "../providers";
 import { savedResetResultSchema, useSavedResetOptionsSchema } from "../savedResets";
-import { signInIdSchema } from "../signIns";
+import { SIGN_IN_ADDRESS_MAX } from "../signInAddress";
+import { namedSignInFlowSchema, signInIdSchema } from "../signIns";
 import { spentStartChoiceSchema, spentStartsViewSchema } from "../spentStartAnswer";
 import { type ChannelDeclaration, okSchema } from "./common";
 
@@ -106,6 +108,15 @@ export const signInChannels = {
     reach: "views",
     request: z.tuple([signInIdSchema.optional()]),
     response: okSchema,
+  },
+  // One sign-in the asking view named (`named-sign-ins`), whole as it stands,
+  // or null once this run of the home has none by that id.
+  "inf:auth:flow": {
+    effect: "read",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([signInIdSchema]),
+    response: namedSignInFlowSchema.nullable(),
   },
   // The account broker: N accounts per provider, each an isolated store.
   // Built-in sign-in runs the provider's own flow. Custom preparation sends
@@ -222,7 +233,9 @@ export const signInChannels = {
   },
   // The third part carries the GitHub Enterprise host a Copilot sign-in goes
   // to (absent is github.com, INF-838) and/or `deviceId` for a computer that
-  // runs work (`computer-sign-in-channels`).
+  // runs work (`computer-sign-in-channels`). With `signInId` the asking view
+  // named the sign-in (`named-sign-ins`): it answers once started, and its
+  // steps come whole as `inf:auth:flow`.
   "inf:accounts:add": {
     effect: "change",
     surface: "core",
@@ -234,6 +247,7 @@ export const signInChannels = {
         .strictObject({
           enterpriseHost: z.string().min(1).max(253).optional(),
           deviceId: DEVICE,
+          signInId: signInIdSchema.optional(),
         })
         .optional(),
     ]),
@@ -252,10 +266,20 @@ export const signInChannels = {
         .strictObject({
           another: z.literal(true).optional(),
           deviceId: DEVICE,
+          signInId: signInIdSchema.optional(),
         })
         .optional(),
     ]),
     response: z.union([accountViewSchema, signInStartedSchema]),
+  },
+  // Try again on a refusal the row names (`gateway-refusal`): it ends on the
+  // captain's word, on the computer the second element names, with no sign-in.
+  "inf:accounts:try-again": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([z.string(), DEVICE]),
+    response: okSchema,
   },
   // A last element names the computer that runs work whose own account it
   // is (`computer-account-settings`): the change is made and saved there.
@@ -608,6 +632,14 @@ export const signInChannels = {
     ]),
     response: integrationsViewSchema,
   },
+  // Forget the client kept for the kind's next account, before it signs in.
+  "inf:integrations:forget-client": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([integrationKindSchema]),
+    response: integrationsViewSchema,
+  },
   // The person's answer to a sign-in that came back as another account than
   // its row (`IntegrationsView.otherAccount`): add it as a row of its own,
   // answering its id, or let it go.
@@ -628,6 +660,18 @@ export const signInChannels = {
     surface: "core",
     reach: "views",
     request: z.tuple([integrationDiscordRequestSchema]),
+    response: z
+      .object({ id: integrationIdSchema.optional(), view: integrationsViewSchema })
+      .strict(),
+  },
+  // An account at a cloud sandbox provider, its limits and order, and the
+  // person's yes to a project's code going there (docs/integrations.md,
+  // "Cloud sandboxes"). The key goes into Secrets, and no answer carries it.
+  "inf:integrations:cloud": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([integrationCloudRequestSchema]),
     response: z
       .object({ id: integrationIdSchema.optional(), view: integrationsViewSchema })
       .strict(),
@@ -680,7 +724,12 @@ export const signInChannels = {
     surface: "core",
     reach: "views",
     request: z.tuple([
-      z.object({ id: z.string().min(1).max(64), address: z.string().min(1).max(4096) }).strict(),
+      z
+        .object({
+          id: z.string().min(1).max(64),
+          address: z.string().min(1).max(SIGN_IN_ADDRESS_MAX),
+        })
+        .strict(),
     ]),
     response: z
       .object({ status: z.number().int().min(100).max(599), page: z.string().max(16_384) })

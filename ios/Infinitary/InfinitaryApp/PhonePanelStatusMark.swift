@@ -132,7 +132,7 @@ private struct PhonePanelStatusDetails: View {
             }
         case .paused(let asked):
             words(PhoneMessages.panelBackgroundPaused())
-            Button(PhoneMessages.panelBackgroundUpdate()) { press(.update) }
+            Button { press(.update) } label: { Text(PhoneMessages.panelBackgroundUpdate()).phoneWorking(pressing(.update)) }
                 .buttonStyle(PhoneChoiceStyle(.secondary)).disabled(asked || pressing(.update))
         case .more(let project):
             words(PhoneMessages.panelAsksMore(project: project))
@@ -145,7 +145,7 @@ private struct PhonePanelStatusDetails: View {
     }
 
     private func button(_ label: String, _ what: PhonePanelStatusPress) -> some View {
-        Button(label) { press(what) }.buttonStyle(PhoneChoiceStyle(.secondary)).disabled(pressing(what))
+        Button { press(what) } label: { Text(label).phoneWorking(pressing(what)) }.buttonStyle(PhoneChoiceStyle(.secondary)).disabled(pressing(what))
             .accessibilityIdentifier(what.key("panel-status-\(panel.id)"))
     }
 

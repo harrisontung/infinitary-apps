@@ -29,6 +29,7 @@ export {
   INFINITARY_COMMAND,
   INTEGRATIONS_COMMAND,
 } from "./commandWords";
+export { replacedWhy } from "./connectionRows";
 export { withRan } from "./keptAsks";
 export {
   ClaudeFiles,
@@ -100,7 +101,6 @@ export {
   type PlacedOutsideVisit,
   SavedOutsideData,
   type SavedOutsideDataOptions,
-  type SetAsideOutside,
 } from "./savedOutsideData";
 export { type IntegrationKeys, REDACTED } from "./secrets";
 export {

@@ -697,7 +697,7 @@ describe("a held batch", () => {
       home.record().repairSet?.fixes.find((f) => f.taskId === FIX.taskId)?.base,
     ).toBeUndefined();
     expect(home.record().line).toEqual([
-      { ...delivered, heldBase: held.head, admitted: expect.any(Number) },
+      { ...delivered, heldBase: held.head, admitted: expect.any(Number), baseRead: "" },
     ]);
 
     // The checked batch merges, and the next one takes the delivery from that version.
@@ -723,7 +723,7 @@ describe("a held batch", () => {
     home.approve(moved);
     await home.pass();
     expect(home.members()).toEqual(["t-parser", "t-export"]);
-    expect(home.record().line).toEqual([{ ...moved, admitted: expect.any(Number) }]);
+    expect(home.record().line).toEqual([{ ...moved, admitted: expect.any(Number), baseRead: "" }]);
     expect(repairFixesOf(home.record())).toEqual([FIX.taskId]);
   });
 

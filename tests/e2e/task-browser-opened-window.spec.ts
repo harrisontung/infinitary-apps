@@ -1,16 +1,6 @@
-import { execFile } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { join } from "node:path";
-import { promisify } from "node:util";
 import { expect, test } from "@playwright/test";
-import electronPath from "electron";
-import type { OpenedWindowRun, OpenedWindowStep } from "../fixtures/opened-window/entry";
-import { claimedPort } from "../helpers/claimedPort";
-import { CHROMIUM_HOST_RULES } from "../helpers/closedRun";
-import { scratchDir } from "../helpers/scratchDirs";
-import { hermeticEnv } from "./launch";
-import { stopWithWorker } from "./workerApps";
+import type { OpenedWindowStep } from "../fixtures/opened-window/entry";
+import { answersTo as answersIn } from "../helpers/browserEntry";
 
 /**
  * A window a page opens in the built-in engine (docs/task-browser.md, "A
@@ -20,52 +10,7 @@ import { stopWithWorker } from "./workerApps";
  * a page that did not wait gets no window.
  */
 
-/** Runs the steps on the real core and host (`tests/fixtures/opened-window/entry.ts`), and gives each one's answer by name. */
-async function answersTo(steps: OpenedWindowStep[]): Promise<Record<string, unknown>> {
-  const dir = scratchDir("infinitary-opened-window-");
-  const userDataDir = scratchDir("infinitary-opened-window-data-");
-  const require = createRequire(import.meta.url);
-  const { build } = createRequire(require.resolve("vite"))("esbuild") as {
-    build: (options: unknown) => Promise<unknown>;
-  };
-  const entry = join(dir, "entry.cjs");
-  await build({
-    entryPoints: ["tests/fixtures/opened-window/entry.ts"],
-    bundle: true,
-    platform: "node",
-    format: "cjs",
-    external: ["electron"],
-    tsconfig: "tsconfig.node.json",
-    outfile: entry,
-    // Nothing here loads the Windows path helper that reads `import.meta`.
-    logLevel: "error",
-  });
-  const run: OpenedWindowRun = { steps, evidence: dir, answers: join(dir, "answers.json") };
-  const runFile = join(dir, "run.json");
-  writeFileSync(runFile, JSON.stringify(run));
-  stopWithWorker(userDataDir);
-  await promisify(execFile)(
-    electronPath as unknown as string,
-    [
-      `--user-data-dir=${userDataDir}`,
-      "--use-mock-keychain",
-      `--host-resolver-rules=${CHROMIUM_HOST_RULES}`,
-      ...(process.platform === "linux" ? ["--disable-gpu"] : []),
-      entry,
-      runFile,
-    ],
-    {
-      timeout: 100_000,
-      env: hermeticEnv({
-        userDataDir,
-        homeDir: scratchDir("infinitary-opened-window-home-"),
-        loopbackPort: String(await claimedPort()),
-      }),
-    },
-  );
-  await test.info().attach("answers", { path: run.answers, contentType: "application/json" });
-  return JSON.parse(readFileSync(run.answers, "utf8"));
-}
+const answersTo = (steps: OpenedWindowStep[]) => answersIn("opened-window", steps);
 
 const GUARDED_CALLS = {
   "passkey sign-in": "guard",
@@ -96,11 +41,60 @@ test("a page goes on once the window it opened has its page guard", async () => 
     opened("window.open on a page", `open("/opened")`),
     opened("a link to another site", `link(OTHER + "/opened", "noopener")`),
     opened("window.open on another site", `open(OTHER + "/opened")`),
+    opened("window.open without an opener", `open("/opened", "", "noopener")`),
+    opened("a named window", `link("/opened", "", "payment")`),
+    opened("a named window on another site", `link(OTHER + "/opened", "", "payment"); stayBusy()`),
+    opened(
+      "a link to another site that keeps its opener",
+      `link(OTHER + "/opened", "opener"); stayBusy()`,
+    ),
+    opened("a sent form to another site", `send(OTHER + "/opened"); stayBusy()`),
+    opened(
+      "a link to a page the site's service worker answers",
+      `workerAnswers("/answered").then(() => link("/answered", "noopener"))`,
+    ),
+    opened(
+      "window.open on a page the site's service worker answers",
+      `workerAnswers("/answered").then(() => void open("/answered"))`,
+    ),
+    opened(
+      "a link to a page the service worker of its opener's own site parts from it",
+      `workerAnswers("/apart").then(() => { link("/apart", "opener"); stayBusy(); })`,
+    ),
+    opened(
+      "a link to a page the site's service worker sends to another site",
+      `workerAnswers("/moved").then(() => link("/moved", "noopener"))`,
+    ),
     opened("a page with a frame from another site", `link("/framing", "noopener")`),
   ];
   expect(await answersTo(steps)).toEqual(
     Object.fromEntries(steps.map((step) => [step.name, GUARDED])),
   );
+});
+
+test("the address policy is asked about each page a new window goes to, once", async () => {
+  const asked = (name: string, script: string): OpenedWindowStep => ({
+    name,
+    script,
+    reads: "policy",
+  });
+  expect(
+    await answersTo([
+      asked("a link", `link("/opened", "noopener")`),
+      asked(
+        "a page the site's service worker answers",
+        `workerAnswers("/answered").then(() => link("/answered", "noopener"))`,
+      ),
+      asked(
+        "a page the site's service worker sends to another site",
+        `workerAnswers("/moved").then(() => link("/moved", "noopener"))`,
+      ),
+    ]),
+  ).toEqual({
+    "a link": ["site/opened"],
+    "a page the site's service worker answers": ["site/answered"],
+    "a page the site's service worker sends to another site": ["site/moved", "other site/opened"],
+  });
 });
 
 test("a page gets no window it did not wait for", async () => {

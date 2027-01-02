@@ -153,7 +153,7 @@ describe("command search's list", () => {
       { id: "cards.choice-4", label: "Press the fourth choice", keys: "⌘4", refusal: null },
       {
         id: "cards.review-model",
-        label: "Choose a model for this card's review",
+        label: "Open the menu on this card's button",
         keys: "⌥⌘2",
         refusal: null,
       },
@@ -183,6 +183,13 @@ describe("command search's list", () => {
       {
         id: "cards.done",
         label: "Press the note's Done or Got it",
+        keys: undefined,
+        refusal: null,
+      },
+      // The approved plan: a finished change's Share new version is a command too.
+      {
+        id: "cards.share-version",
+        label: "Share a new version of what this card changed",
         keys: undefined,
         refusal: null,
       },
@@ -262,6 +269,13 @@ describe("command search's list", () => {
       { id: "browser.card", label: "Back to the card", keys: undefined, refusal: null },
       // INF-6337: the conversation is where a person finds their recent cards.
       { id: "firstmate.reply", label: "Open the conversation", keys: undefined, refusal: null },
+      // INF-19811's approved plan: Undo has a named command in command search too.
+      {
+        id: "cards.undo",
+        label: "Undo your last choice on a card",
+        keys: undefined,
+        refusal: null,
+      },
       { id: "cards.go-to", label: "Go to a card", keys: undefined, refusal: null },
       // The approved section plan: Go to a section is found by the card's name too.
       {
@@ -294,6 +308,7 @@ describe("command search's list", () => {
       ["cards.minimize", "⇧⌘M"],
       ["cards.minimize-all", "⌥⇧⌘M"],
       ["cards.done", undefined],
+      ["cards.share-version", undefined],
       ["cards.decline", undefined],
       ["cards.maximize", undefined],
       ["cards.share", "⇧⌘S"],
@@ -310,6 +325,7 @@ describe("command search's list", () => {
       ["cards.show-cards", undefined],
       ["browser.card", undefined],
       ["firstmate.reply", undefined],
+      ["cards.undo", undefined],
       ["cards.go-to", undefined],
       ["cards.show-section", undefined],
     ]);

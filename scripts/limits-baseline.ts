@@ -117,7 +117,7 @@ export const BASELINE: Record<string, Record<string, string>> = {
   "src/shared/personal/contracts.ts": {
     PANEL_DRAFT_MAX: "point.draft throws naming the bound; nothing is drafted",
   },
-  "src/shared/personal/manifest.ts": {
+  "src/shared/personal/storeRequest.ts": {
     PERSONAL_ID_MAX_LENGTH: "add refused in words naming 48; nothing renames the panel",
   },
   "src/shared/placement.ts": {

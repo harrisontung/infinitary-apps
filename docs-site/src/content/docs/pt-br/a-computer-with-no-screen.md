@@ -20,6 +20,7 @@ O Infinitary também pode fazer essa configuração por você.
 Na primeira abertura dele no seu outro computador, escolha **Outro computador** e digite o endereço que você usa com SSH para o computador sem tela, como `you@vps`.
 Veja [Configurar em outro computador](/pt-br/first-launch/#set-it-up-on-another-computer).
 Esta página faz a mesma configuração à mão, com comandos.
+Para fazer isso com um iPhone, iPad ou celular Android e sem outro computador, veja [Configurar só com um celular](#set-it-up-with-only-a-phone).
 
 ## Do que você precisa {#what-you-need}
 
@@ -28,7 +29,7 @@ Esta página faz a mesma configuração à mão, com comandos.
 - **Uma conta comum lá, não o root.**
   Faça login nessa conta por SSH para cada passo abaixo.
 - **Uma rede em que os dois computadores estejam.**
-  O Infinitary nunca abre um computador para a internet, então coloque os dois computadores na mesma rede privada, como o Tailscale, a menos que eles compartilhem uma rede local.
+  Seus outros computadores não chegam a ele pela internet, então coloque os dois computadores na mesma rede privada, como o Tailscale, a menos que eles compartilhem uma rede local.
 - **O Infinitary no seu outro computador, ainda não configurado.**
   Você entra no seu imediato a partir da primeira abertura dele.
   Se você já configurou um imediato lá, veja [Se seu outro computador já tem um imediato](#if-your-other-computer-already-has-a-first-mate).
@@ -38,7 +39,7 @@ Esta página faz a mesma configuração à mão, com comandos.
 
 ## 1. Instalar o Infinitary {#1-install-infinitary}
 
-Na [página de downloads](https://getinfinitary.com/downloads/#linux), copie o link do pacote para o sistema daquele computador.
+Na [página de downloads](https://getinfinitary.com/pt-br/downloads/#linux), copie o link do pacote para o sistema daquele computador.
 Depois, no computador sem tela, baixe-o e instale-o.
 No Ubuntu:
 
@@ -49,6 +50,22 @@ sudo apt install ./infinitary-*.deb
 
 No Fedora, instale o .rpm do mesmo jeito, com `sudo dnf install ./infinitary-*.rpm`.
 O pacote também instala o git e o Xvfb, de que o Infinitary precisa para rodar lá.
+
+No NixOS, instale-o pela configuração do seu sistema.
+Copie o link da receita do Nix nessa página e salve a receita ao lado da sua configuração:
+
+```sh
+sudo curl -L -o /etc/nixos/infinitary.nix <the link you copied>
+```
+
+Adicione o pacote a essa configuração e execute `sudo nixos-rebuild switch`:
+
+```nix
+environment.systemPackages = [ (pkgs.callPackage ./infinitary.nix { }) ];
+```
+
+A receita também traz o git e o Xvfb.
+Se a sua configuração for um flake em um repositório git, execute antes `git add` na receita, pois o Nix só lê os arquivos que o git conhece.
 
 Em outro sistema Linux x64 ou ARM64, baixe o AppImage e permita que ele seja executado com `chmod +x`.
 Ele precisa do git, do Xvfb e do FUSE 2 instalados, e de bibliotecas que um desktop tem e que muitas vezes faltam em um servidor, como o GTK 3.
@@ -71,8 +88,10 @@ Para que ele continue rodando depois que você sair, e para iniciá-lo sempre qu
 sudo loginctl enable-linger <your account>
 ```
 
+Até essa linha ser executada, o Infinitary para cerca de dez segundos depois que você sai da sessão.
+
 Depois de se conectar, você também encontra esse comando em **Ajustes → Dispositivos** se o computador ainda precisar de permissão para iniciar antes do login.
-Escolha **Executar via SSH** para executá-lo da sua janela com sua própria chave SSH.
+Escolha **Executar via SSH** para executá-lo da sua janela, com uma chave SSH ou a senha daquela conta.
 
 Para conferir se o Infinitary está rodando, use `infinitary status`.
 
@@ -126,7 +145,49 @@ A partir de um PC com Windows, aquele computador precisa aceitar sua chave SSH, 
 A janela então diz “Conecte uma para o seu imediato em” e o nome daquele computador, e “O login é feito daqui.”
 Escolha seu provedor e faça login do jeito que ele pedir, no computador em que você está.
 Quando uma assinatura consegue responder, a caixa de mensagem se abre e seu imediato está pronto.
+Você também pode conectá-la de um iPhone, iPad ou celular Android que controle este imediato; veja [Ajustes no celular](/pt-br/iphone-and-ipad/#settings-on-the-phone).
 Veja [Primeira abertura](/pt-br/first-launch/#connect-a-subscription).
+
+## Configurar só com um celular {#set-it-up-with-only-a-phone}
+
+Você pode executar os comandos por SSH e controlar seu imediato pelo app Infinitary em um iPhone, iPad ou celular Android.
+Por enquanto, um passo ainda precisa uma vez da janela de outro computador: conectar uma assinatura.
+
+1. Instale o Infinitary e inicie-o, como nos passos 1 e 2 acima, com a linha do administrador se o comando mostrar uma.
+2. Coloque o computador na sua rede Tailscale, para que o celular o alcance de qualquer lugar:
+
+   ```sh
+   infinitary tailscale on
+   ```
+
+   Ele mostra a página de login do Tailscale como link e como código para escanear.
+   Entre lá com uma conta gratuita do Tailscale, e o comando avisa quando o computador está na rede.
+   Pule este passo se o computador já usa o app Tailscale ou se o celular sempre compartilha a rede local dele.
+3. Crie um código para o celular:
+
+   ```sh
+   infinitary link --phone
+   ```
+
+   Acima do código, ele avisa quando um celular em outra rede não consegue alcançar o computador.
+   Abaixo, diz o que mais falta: um firewall para liberar ou um início automático para configurar.
+4. Instale o Infinitary no celular, escolha **Ler o código** e escaneie-o.
+   Se o celular não conseguir alcançar o computador, toque em **Ativar Tailscale neste app** e entre com a mesma conta do Tailscale, ou use o app Tailscale.
+5. Conecte uma assinatura, uma vez, pela janela de outro computador: siga lá os passos 4 a 6 acima.
+   Depois você pode remover esse computador.
+6. De volta ao celular, envie ao seu imediato o que você quer fazer e o endereço do repositório do seu projeto.
+   Ele adiciona o projeto e inicia sua primeira tarefa.
+
+Com uma assinatura conectada, o celular envia mensagens, responde cartões, aprova merges, acompanha tarefas e conecta o Google.
+Isto ainda precisa da janela de um computador: adicionar ou renovar uma assinatura, entrar no GitHub ou em outro serviço de código, conectar as outras integrações e confirmar o primeiro dispositivo que pode aprovar segredos.
+
+Em um Mac ou PC com Windows em que ninguém se senta, os mesmos comandos funcionam com o caminho completo do app no lugar de `infinitary`:
+
+- **Em um Mac**, digite `/Applications/Infinitary.app/Contents/MacOS/Infinitary`.
+  Ele inicia quando sua conta faz login, então ative o login automático dessa conta em Ajustes do Sistema → Usuários e Grupos.
+  O macOS só oferece o login automático com o FileVault desativado; com o FileVault ativado, a senha digitada ao iniciar o Mac é o que faz o login da conta.
+- **Em um PC com Windows**, no PowerShell, digite `& "$env:LOCALAPPDATA\Programs\Infinitary\Infinitary.exe"`.
+  Ele só roda enquanto sua conta está conectada, então faça login depois de cada reinício e bloqueie a tela em vez de sair da sessão.
 
 ## Se seu outro computador já tem um imediato {#if-your-other-computer-already-has-a-first-mate}
 
@@ -146,6 +207,9 @@ Você faz login de novo nas suas assinaturas lá, e os [Segredos](/pt-br/secrets
 
 Instale o pacote novo do mesmo jeito que no passo 1.
 O Infinitary de lá percebe a nova versão, para e inicia de novo nela sozinho.
+
+No NixOS, salve a receita nova por cima da antiga como no passo 1 e execute `sudo nixos-rebuild switch`.
+Depois execute `infinitary start-at-boot` de novo: até lá, a versão antiga continua rodando naquele computador.
 
 Para permitir atualizações sem senha de um pacote do Ubuntu ou do Fedora, escolha **Executar via SSH** ao lado do comando na linha de atualização do computador do seu imediato.
 Confira a conta, o endereço e o comando, digite a senha de administrador e escolha **Executar comando**.
@@ -172,6 +236,7 @@ O trabalho salvo do seu imediato fica naquele computador.
 Se Segredos continuar bloqueado quando seu imediato iniciar no Linux, um cartão aparecerá em cada janela.
 Até você desbloquear, a tripulação não pode usar os segredos salvos, os acessos de Integrações nem as chaves do Google e do MCP.
 Com o GNOME Keyring, digite a senha do chaveiro no cartão, mesmo em outro computador.
+Em um celular ou tablet, pressione **Desbloquear** no aviso abaixo da caixa de mensagem e digite a senha ali.
 Com o KWallet ou o KeePassXC, desbloqueie o armazenamento no próprio computador Linux.
 O cartão desaparece de todas as janelas assim que Segredos abre.
 

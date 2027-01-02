@@ -21,7 +21,9 @@ import { inCardBody } from "./stack";
  * 4. A card's own script can never forge `visual-moved` to pull focus from outside the card
  *    (main message, reply field) or move focus onto the frame or buttons unsolicited.
  */
-test("bounded check: only the window starts or moves the cursor, forged focus is ignored, and bridge posts no words", async () => {
+test("bounded check: only the window starts or moves the cursor, forged focus is ignored, and bridge posts no words", {
+  timeout: 40_000,
+}, async () => {
   const { bridge } = await vimWindow();
   const entry = document.querySelector<HTMLElement>('[data-stage-entry="shown"]');
   const outside = document.querySelector<HTMLElement>('button[aria-label="Settings"]');

@@ -6,29 +6,16 @@ import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /**
  * The changes shown at the tap read the computer's snapshots as the iPhone does: both phones replay the iPhone kit's own
  * table (`PhoneIntents.json`), so a card leaves, returns or is put aside alike on either phone.
  */
 class PhoneIntentsTest {
-    private val fixture = PhoneJson.parse(File(System.getProperty("infinitary.iosFixtures"), "PhoneIntents.json").readText())
+    private val fixture = PhoneIntentFixture.json
     private val home = PhoneCard.list(fixture["home"]!!)
 
-    private fun kind(json: JsonElement): PhoneIntent.Kind {
-        val card = json["card"].text!!
-        val lifecycle = json["lifecycle"].text
-        val offer = json["offer"].text
-        return when (json["kind"].text) {
-            "close" -> PhoneIntent.Kind.Close(card, lifecycle, offer)
-            "choose" -> PhoneIntent.Kind.Choose(card, lifecycle, offer)
-            "putAside" -> PhoneIntent.Kind.PutAside(card, lifecycle, offer)
-            "seen" -> PhoneIntent.Kind.Seen(card, lifecycle, json["update"].text!!)
-            "bringBack" -> PhoneIntent.Kind.BringBack(card)
-            else -> error("The table names a kind this test does not read: ${json["kind"]}")
-        }
-    }
+    private fun kind(json: JsonElement): PhoneIntent.Kind = PhoneIntentFixture.kinds(json).first()
 
     private fun snapshot(entries: List<JsonElement>): List<PhoneCard> = entries.map { entry ->
         val card = home.first { it.id == entry["of"].text }
@@ -127,7 +114,7 @@ class PhoneIntentsTest {
         EnglishWords.use()
         val queued = PhoneTask.read(row("open", null, mapOf("start-task" to true),
             mapOf("queueWait" to mapOf("line" to "Waiting for a free crewmate", "since" to 1_793_000_060_000))))
-        assertEquals("Waiting for a free crewmate", queued.queueWait?.line?.substringBefore(" · "))
+        assertEquals("Waiting for a free crewmate", queued.queueWait?.line?.substringBefore("\u2003"))
         val shown = PhoneIntentFold.task(queued, ledger(listOf(PhoneIntent.Kind.Start("t-buoys", "start-task"))).intents)
         assertEquals("preparing", shown.startAttempt?.phase)
         assertEquals(null, shown.queueWait)

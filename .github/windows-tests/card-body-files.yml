@@ -1,0 +1,5 @@
+# The reader of card body files (docs/card-authoring.md, "Editable card
+# body files"), with Windows' own paths and links. It writes only
+# throwaway folders under the runner account's temporary folder.
+name: Read card body files by Windows paths
+test: src/core/pi/cardBodyFile.test.ts

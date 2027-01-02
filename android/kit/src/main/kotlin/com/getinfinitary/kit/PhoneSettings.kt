@@ -1,6 +1,8 @@
 package com.getinfinitary.kit
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -9,6 +11,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -41,18 +46,30 @@ interface SettingsHome {
     suspend fun ask(channel: PhoneRequest, args: List<JsonElement>): JsonElement
     /** Whether a change may go now: in reach, and the computer lets this phone change things. */
     val canChange: Boolean
-    /** The computer's name, which the pages name where signing in and making things stay. */
+    /** Why no change goes now, in the words the message box's line says, or null while one may. */
+    val changeRefusal: String?
+    /** Which connection this is, counted: a change that waited across a drop is refused, never sent later. */
+    val connection: Int
+    /** The computer's name, which the pages name where making things stays. */
     val name: String
     /** The computer previews a rule's dates from its own next run when its id comes beside the schedule. */
     val previewsRule: Boolean
+    /** Whether this phone may connect and manage subscriptions there (`PhoneSubscriptions.manages`). */
+    val manages: Boolean
+    /** Whether it could, once the computer runs a version that takes it. */
+    val older: Boolean get() = false
 }
 
 val PhoneSession.settingsHome: SettingsHome
     get() = object : SettingsHome {
         override suspend fun ask(channel: PhoneRequest, args: List<JsonElement>) = this@settingsHome.ask(channel, args)
         override val canChange get() = this@settingsHome.canChange
+        override val changeRefusal get() = this@settingsHome.changeRefusal
+        override val connection get() = this@settingsHome.welcomes
         override val name get() = mac.value.name
         override val previewsRule get() = homePreviewsRule
+        override val manages get() = signIns.named && this@settingsHome.canChange
+        override val older get() = !signIns.named && this@settingsHome.canChange
     }
 
 /**
@@ -60,8 +77,8 @@ val PhoneSession.settingsHome: SettingsHome
  * words"), the iPhone kit's `PhoneSettings`: Intelligence, Automation, Usage, Projects and Runbooks. Each page reads what
  * the computer's page reads, hands it to the computer's own script and keeps the page it answers. A page the computer
  * does not answer stays null and its row stays off Settings; out of reach, the last reading stays. What a page changes
- * goes through the computer's existing actions, only while the computer lets this phone change things; signing in and
- * making things stay on the computer. Every member is used on one thread, as the session's are.
+ * goes through the computer's existing actions, only while the computer lets this phone change things; signing in
+ * is `PhoneSubscriptions`, and making things stays on the computer. Every member is used on one thread, as the session's are.
  */
 class PhoneSettings(
     private val home: SettingsHome,
@@ -90,7 +107,10 @@ class PhoneSettings(
     /** Whether every page has been asked for once, so Settings shows its rows together. */
     val read: StateFlow<Boolean> = _read.asStateFlow()
     private val _changing = MutableStateFlow<Set<String>>(emptySet())
-    /** What is changing now, by its row's id: that row's control waits for the computer's answer. */
+    /**
+     * What only the computer can judge and is changing now, by its row's id: that row's control shows it working. A press
+     * the page can draw is not here (`draws`).
+     */
     val changing: StateFlow<Set<String>> = _changing.asStateFlow()
     private val _problem = MutableStateFlow<String?>(null)
     /** Why the last change did not go through, in the computer's words. */
@@ -112,6 +132,12 @@ class PhoneSettings(
 
     /** The computer's answers as they came, by what was asked: the script reads them, never this phone. */
     private val answers = mutableMapOf<Reading, JsonElement>()
+    /** The presses drawn over those answers until a later one holds them. */
+    private val draws = PhoneSettingDraws<Reading>()
+    /** One place in line per reading, taken in the order pressed, so the computer takes its presses in that order. */
+    private val sending = Reading.entries.associateWith { Mutex() }
+    /** The script answers one page at a time, so a page built from older answers never lands on a newer one. */
+    private val building = Mutex()
     private var usagePeriod = period
     private var usageUnit = unit
     private var ruleId: String? = null
@@ -161,7 +187,7 @@ class PhoneSettings(
         _intelligence.value = page("intelligence", PhoneJson.obj(
             "accounts" to accounts, "snapshot" to quota, "providers" to providers,
             "devices" to JsonArray(answers[Reading.Devices].list), "firstmateAccount" to (answers[Reading.Flagship] ?: JsonNull),
-            "home" to JsonPrimitive(home.name), "now" to JsonPrimitive(now()),
+            "home" to JsonPrimitive(home.name), "now" to JsonPrimitive(now()), "manages" to JsonPrimitive(home.manages), "older" to JsonPrimitive(home.older),
         ), PhoneIntelligencePage.serializer(), _intelligence.value)
     }
 
@@ -175,12 +201,13 @@ class PhoneSettings(
 
     private suspend fun readAutomation() {
         // The projects a rule names come with the list, so a rule's page names its project as it opens.
+        val begun = draws.tick()
         val (list, names) = coroutineScope {
             val list = async { ask(PhoneRequest.`automations`) }
             val names = async { ask(PhoneRequest.`automationProjects`) }
             list.await() to names.await()
         }
-        if (!keep(listOf(Reading.Automations to list))) {
+        if (!keep(listOf(Reading.Automations to list), begun)) {
             if (!away) { _automation.value = null; _rule.value = null }
             return
         }
@@ -190,9 +217,11 @@ class PhoneSettings(
     }
 
     private suspend fun buildAutomation() {
-        val list = answers[Reading.Automations] ?: return
-        _automation.value = page("automation", PhoneJson.obj("list" to list, "home" to JsonPrimitive(home.name)),
-            PhoneAutomationPage.serializer(), _automation.value)
+        building.withLock {
+            val list = shown(Reading.Automations) ?: return
+            _automation.value = page("automation", PhoneJson.obj("list" to list, "home" to JsonPrimitive(home.name)),
+                PhoneAutomationPage.serializer(), _automation.value)
+        }
         buildRule()
     }
 
@@ -234,24 +263,25 @@ class PhoneSettings(
         buildRule()
     }
 
-    private fun savedRule(id: String): JsonElement? = answers[Reading.Automations]["rules"].list.firstOrNull { it["id"].text == id }
+    private fun savedRule(id: String): JsonElement? = shown(Reading.Automations)["rules"].list.firstOrNull { it["id"].text == id }
 
     private suspend fun buildRule() {
-        val id = ruleId ?: return
-        // A rule deleted on the computer leaves its page.
-        val saved = savedRule(id) ?: run { _rule.value = null; return }
-        val held = ruleAnswers?.takeIf { it.first == id }
-        _rule.value = page("automationRule", PhoneJson.obj(
-            "rule" to saved, "dates" to (held?.second ?: JsonNull), "runs" to (held?.third ?: JsonNull),
-            "projects" to (answers[Reading.Names] ?: JsonArray(emptyList())), "integrations" to (answers[Reading.Integrations] ?: JsonNull),
-            "home" to JsonPrimitive(home.name), "now" to JsonPrimitive(now()),
-        ), PhoneRulePage.serializer(), _rule.value?.takeIf { it.id == id })
+        building.withLock {
+            val id = ruleId ?: return
+            // A rule deleted on the computer leaves its page.
+            val saved = savedRule(id) ?: run { _rule.value = null; return }
+            val held = ruleAnswers?.takeIf { it.first == id }
+            _rule.value = page("automationRule", PhoneJson.obj(
+                "rule" to saved, "dates" to (held?.second ?: JsonNull), "runs" to (held?.third ?: JsonNull),
+                "projects" to (answers[Reading.Names] ?: JsonArray(emptyList())), "integrations" to (answers[Reading.Integrations] ?: JsonNull),
+                "home" to JsonPrimitive(home.name), "now" to JsonPrimitive(now()),
+            ), PhoneRulePage.serializer(), _rule.value?.takeIf { it.id == id })
+        }
     }
 
-    /** Pause or Resume, as the computer's own button does. */
-    suspend fun setRule(id: String, action: String): Boolean = change(id) {
+    /** Pause or Resume, as the computer's own button does, drawn at the tap. */
+    suspend fun setRule(id: String, action: String): Boolean = press(Reading.Automations, PhoneSettingPresses.rule(id, action)) {
         home.ask(PhoneRequest.`automationState`, listOf(JsonPrimitive(id), JsonPrimitive(action)))
-        readAutomation()
     }
 
     /** Applies a project file's change to its rule at the commit the page showed (docs/project-files.md, "Apply"). */
@@ -260,9 +290,8 @@ class PhoneSettings(
         readAutomation()
     }
 
-    suspend fun pauseAll(): Boolean = change(PAUSE_ALL) {
+    suspend fun pauseAll(): Boolean = press(Reading.Automations, PhoneSettingPresses.pauseAll) {
         home.ask(PhoneRequest.`automationPauseAll`, emptyList())
-        readAutomation()
     }
 
     /** Turns the open draft on with the save its review showed. */
@@ -311,6 +340,7 @@ class PhoneSettings(
 
     private suspend fun readProjects() {
         // The projects the repositories belong to come with them, so a project of several reads as one group.
+        val begun = draws.tick()
         val read = coroutineScope {
             val repos = async { ask(PhoneRequest.`projects`) }
             val folder = async { ask(PhoneRequest.`projectsFolder`) }
@@ -319,7 +349,7 @@ class PhoneSettings(
             val devices = readDevices()
             listOf(repos.await(), folder.await(), names.await(), accounts.await(), devices)
         }
-        if (!keep(listOf(Reading.Repos to read[0]))) {
+        if (!keep(listOf(Reading.Repos to read[0]), begun)) {
             if (!away) _projects.value = null
             return
         }
@@ -331,19 +361,20 @@ class PhoneSettings(
     }
 
     private suspend fun buildProjects() {
-        val repos = answers[Reading.Repos] ?: return
-        _projects.value = page("projects", PhoneJson.obj(
-            "repos" to repos, "projects" to (answers[Reading.Names] ?: JsonArray(emptyList())),
-            "folder" to (answers[Reading.Folder]["path"] ?: JsonNull),
-            "devices" to (answers[Reading.Devices] ?: JsonNull), "accounts" to (answers[Reading.ProjectAccounts] ?: JsonArray(emptyList())),
-            "home" to JsonPrimitive(home.name),
-        ), PhoneProjectsPage.serializer(), _projects.value)
+        building.withLock {
+            val repos = shown(Reading.Repos) ?: return
+            _projects.value = page("projects", PhoneJson.obj(
+                "repos" to repos, "projects" to (answers[Reading.Names] ?: JsonArray(emptyList())),
+                "folder" to (answers[Reading.Folder]["path"] ?: JsonNull),
+                "devices" to (answers[Reading.Devices] ?: JsonNull), "accounts" to (answers[Reading.ProjectAccounts] ?: JsonArray(emptyList())),
+                "home" to JsonPrimitive(home.name),
+            ), PhoneProjectsPage.serializer(), _projects.value)
+        }
     }
 
-    /** One standing choice of a project, saved through the computer's own project settings. */
-    suspend fun configure(id: String, patch: JsonObject): Boolean = change(id) {
+    /** One standing choice of a project, drawn at the tap and saved through the computer's own project settings. */
+    suspend fun configure(id: String, patch: JsonObject): Boolean = press(Reading.Repos, PhoneSettingPresses.project(id, patch)) {
         home.ask(PhoneRequest.`projectConfigure`, listOf(JsonPrimitive(id), patch))
-        readProjects()
     }
 
     // Runbooks
@@ -405,7 +436,7 @@ class PhoneSettings(
      * Keeps a page's own answers when every one came. One refused leaves the page unread; one out of reach leaves the
      * last reading as it was.
      */
-    private fun keep(read: List<Pair<Reading, Answer>>): Boolean {
+    private fun keep(read: List<Pair<Reading, Answer>>, begun: Int = draws.tick()): Boolean {
         away = false
         val values = mutableListOf<Pair<Reading, JsonElement>>()
         for ((reading, answer) in read) {
@@ -419,7 +450,11 @@ class PhoneSettings(
             }
         }
         if (away) return false
-        values.forEach { (reading, value) -> answers[reading] = value }
+        for ((reading, value) in values) {
+            val taken = draws.read(reading, begun, value)
+            if (taken.keep) answers[reading] = value
+            if (taken.unmade) _problem.value = PhoneError.Unconfirmed.message
+        }
         return true
     }
 
@@ -443,6 +478,53 @@ class PhoneSettings(
         }
     }
 
+    /** The computer's answer with the presses it does not hold yet drawn over it. */
+    private fun shown(reading: Reading): JsonElement? = answers[reading]?.let { draws.over(it, reading) }
+
+    /**
+     * One press the page draws at the tap. A refusal takes it back with the computer's words; a lost answer leaves it
+     * until a reading after it says whether the computer made it. One still waiting for the press before it when the
+     * connection drops is refused: nothing is sent later. A page left meanwhile does not stop it, since its answer
+     * still settles what is drawn.
+     */
+    private suspend fun press(reading: Reading, draw: (JsonElement) -> JsonElement, send: suspend () -> Unit): Boolean {
+        _problem.value = if (home.canChange) null else home.changeRefusal
+        if (!home.canChange) return false
+        val id = draws.press(reading, draw)
+        val connection = home.connection
+        return withContext(NonCancellable) {
+            coroutineScope {
+                // The line is joined before the page is drawn, which waits on the script, so presses keep their order.
+                val sent = async(start = CoroutineStart.UNDISPATCHED) {
+                    sending.getValue(reading).withLock { attempt(connection, send) }
+                }
+                build(reading)
+                val error = sent.await()
+                when (error) {
+                    null -> draws.answered(id)
+                    is PhoneError.Unconfirmed, is CancellationException -> draws.lost(id)
+                    else -> {
+                        draws.refused(id)
+                        _problem.value = (if (error is PhoneError.Unavailable) home.changeRefusal else null) ?: error.message
+                        build(reading)
+                        return@coroutineScope false
+                    }
+                }
+                if (reading == Reading.Repos) readProjects() else readAutomation()
+                error == null
+            }
+        }
+    }
+
+    /** Why the computer did not take it, or null once it did. */
+    private suspend fun attempt(connection: Int, send: suspend () -> Unit): Exception? = try {
+        if (!home.canChange || home.connection != connection) throw PhoneError.Refused(home.changeRefusal ?: PhoneMessages.`phoneSessionOutOfReach`(`computer` = home.name))
+        send()
+        null
+    } catch (error: Exception) { error }
+
+    private suspend fun build(reading: Reading) = if (reading == Reading.Repos) buildProjects() else buildAutomation()
+
     /**
      * One change, only while the computer lets this phone change things and the same row is not already changing. A
      * refusal leaves the computer's words in `problem`.
@@ -462,10 +544,5 @@ class PhoneSettings(
         } finally {
             _changing.update { it - id }
         }
-    }
-
-    companion object {
-        /** The id Pause all changes under, apart from any rule's. */
-        const val PAUSE_ALL = "pause-all"
     }
 }

@@ -70,6 +70,7 @@ describe.runIf(process.platform === "darwin")("a full copy on a Mac's own disk",
       packs: true,
       dir: staging,
       crossed: () => {},
+      left: () => {},
       stopped: () => false,
     });
     await sender.send({

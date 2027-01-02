@@ -13,6 +13,7 @@ import { englishOf, type Said, type SaidPart, said, saidLine, saidPart } from "@
 import {
   type KeptValidationInput,
   type LiveValidation,
+  validationConsentCard,
   validationConsentWords,
   yesesAfterChecks,
 } from "@shared/liveValidation";
@@ -27,9 +28,10 @@ import {
   type RequiredActionOffer,
   type RequiredActionText,
   requiredActionSchema,
+  type StepLastRun,
   type StepReceipt,
-  stepWayBackSaid,
 } from "@shared/requiredActions";
+import { stepWayBackSaid } from "@shared/stepWaits";
 import { shortTaskTitle } from "@shared/taskTitle";
 import { cutText } from "@shared/textCut";
 import {
@@ -44,6 +46,7 @@ import {
   withWriteAskOutcome,
 } from "@shared/writeAsk";
 import { zodRefusal } from "@shared/zodRefusal";
+import { CardStore } from "../storage/cardStore";
 import {
   branchStories,
   currentChange,
@@ -53,6 +56,7 @@ import {
   storyLedgers,
   storyNeverSent,
 } from "../storage/changeProjection";
+import { wordsCardFact } from "../storage/choiceLine";
 import type { RowScrub } from "../storage/outsideDataScrub";
 import {
   HISTORY_FIELDS,
@@ -71,6 +75,8 @@ import { AfterMergeSteps } from "./afterMergeSteps";
 import { decideValidation, recordValidation } from "./liveValidation";
 import { captainMergeCard, clickedShownRevision } from "./mergeClick";
 import { moveOwnBranch, type OwnBranchMove } from "./ownBranchMove";
+import { ownRunsWith } from "./ownRuns";
+import { quotedCard } from "./readerChoiceLines";
 import { isWorkWait } from "./sideEffectMoment";
 import { keptStepTag, stepWaits, stepWayBack } from "./stepWaits";
 import { deliveryRetiredAtOrigin } from "./taskDeliveryRetire";
@@ -150,6 +156,25 @@ function sameReceipt(left: PresentationReceipt, right: PresentationReceipt): boo
 }
 
 /**
+ * What a re-filed step keeps of its command's runs: one still out stays, and
+ * the last run stays while the command, its computers, folder and version
+ * read as they did, since a run of another command says nothing of this one.
+ */
+function keptRuns(
+  prior: CaptainAction | undefined,
+  filed: RequiredAction,
+): Pick<CaptainAction, "opened" | "lastRun"> {
+  const was = prior?.requirements.find((entry) => entry.action.terminal)?.action.terminal;
+  const same = isDeepStrictEqual(was, filed.terminal);
+  return {
+    ...(prior?.opened
+      ? { opened: same ? prior.opened : { ...prior.opened, changed: true as const } }
+      : {}),
+    ...(prior?.lastRun && same ? { lastRun: prior.lastRun } : {}),
+  };
+}
+
+/**
  * The delivery records of a task's change: its evidence and presentation,
  * live validation, write asks, a pending settle, and the required
  * actions the captain completes. Reached as `tasks.delivery`.
@@ -199,6 +224,11 @@ export class TaskDeliveries {
         ...new Set(permissions.flatMap((permission) => (permission.yes ? [permission.yes] : []))),
       ];
       const words = [...new Set(permissions.map(validationConsentWords).filter(Boolean))];
+      const wordsCard = quotedCard(
+        permissions.map(validationConsentCard),
+        this.tasks,
+        new CardStore(this.writer.db),
+      );
       const kind = VALIDATION_KIND[input.kind];
       const line = saidLine(
         words.length
@@ -214,6 +244,7 @@ export class TaskDeliveries {
           feed: false,
           data: {
             said: line.said,
+            ...(words.length ? wordsCardFact(wordsCard) : {}),
             validation: {
               kind: input.kind,
               scenarioRevision: liveValidation.scenarioRevision,
@@ -320,7 +351,21 @@ export class TaskDeliveries {
     ];
     if (elsewhere.some((field) => Object.hasOwn(facts, field)))
       throw new Error("Change evidence cannot write permissions, turn declarations or history.");
-    this.writer.writeDeliveryRecords(id, facts, event);
+    this.writer.writeDeliveryRecords(id, { ...this.ownRunsOf(id, facts), ...facts }, event);
+  }
+
+  /** The runs a write of watches makes the task's own: a watch goes as its run ends, the list stays. */
+  private ownRunsOf(id: string, { runWatches }: ChangeEvidenceUpdate): { ownRuns?: number[] } {
+    if (!runWatches) return {};
+    const { delivery } = this.writer.mustGet(id);
+    // Those before the write too: an older version saved its watches without this list.
+    const watched = [...(delivery?.runWatches ?? []), ...runWatches];
+    return {
+      ownRuns: ownRunsWith(
+        delivery,
+        watched.map((watch) => watch.runId),
+      ),
+    };
   }
 
   /**
@@ -495,6 +540,19 @@ export class TaskDeliveries {
     const record = this.writer.mustGet(id);
     const { target, forkNumber } = storyPlace(record, branch);
     return branchStories(record.delivery, record.branch, target, forkNumber);
+  }
+
+  /** Tasks of `repoId` that may hold a saved story for pull request `number` on `branch`. */
+  storyCandidatesForPull(
+    repoId: string | null | undefined,
+    branch: string,
+    number: number,
+  ): TaskRecord[] {
+    const project = repoId ?? null;
+    const store = this.writer.store;
+    const ids = new Set<string>(project ? store.changes.taskIdsForHandle(project, number) : []);
+    for (const id of store.delivery.storyCandidateTaskIds(project, branch)) ids.add(id);
+    return ids.size > 0 ? store.getMany([...ids]) : [];
   }
 
   /** Retire active ledgers only; the change record keeps its historical versions. */
@@ -802,7 +860,7 @@ export class TaskDeliveries {
           actor: "captain",
           feed: true,
           text: line.text,
-          data: { news: true, said: line.said },
+          data: { news: true, said: line.said, ...wordsCardFact(entry.card) },
         },
       );
     })();
@@ -826,7 +884,12 @@ export class TaskDeliveries {
           actor: "firstmate",
           feed: true,
           text: line.text,
-          data: { news: true, allowanceWithdrawn: taken, said: line.said },
+          data: {
+            news: true,
+            allowanceWithdrawn: taken,
+            said: line.said,
+            ...wordsCardFact(taken.card),
+          },
         },
       );
     })();
@@ -882,13 +945,13 @@ export class TaskDeliveries {
   }
 
   /** What came of a taken write: the host's answer, unknown or nothing sent, and a turn-down (`withWriteAskOutcome`). */
-  recordWriteAskOutcome(id: string, askId: string, outcome: WriteAskOutcome): void {
+  recordWriteAskOutcome(id: string, askId: string, outcome: WriteAskOutcome, given?: "once"): void {
     const at = this.writer.now();
     const run = this.writer.write(() => {
       const record = this.writer.store.get(id);
       const asks = record?.delivery?.writeAsks;
       if (!record || !asks?.some((kept) => kept.id === askId)) return;
-      const kept = withWriteAskOutcome(record.delivery, asks, askId, outcome, at);
+      const kept = withWriteAskOutcome(record.delivery, asks, askId, outcome, at, given);
       this.writer.patch(id, { delivery: this.writer.mergeDelivery(record, kept), updatedAt: at });
     });
     run();
@@ -1141,7 +1204,7 @@ export class TaskDeliveries {
         presentedGeneration: prior?.presentedGeneration ?? 0,
         activatedAt: prior?.activatedAt ?? this.writer.now(),
         // A re-filing leaves an outstanding local or SSH run on the step (`dropTerminalRun`).
-        ...(prior?.opened ? { opened: prior.opened } : {}),
+        ...keptRuns(prior, action),
       };
       this.writer.writeDeliveryRecords(id, { captainAction: state });
       const first = state.requirements[0]?.action;
@@ -1492,9 +1555,10 @@ export class TaskDeliveries {
     this.writer.writeDeliveryRecords(id, {
       captainAction: { ...action, state: "deferred", ...to },
     });
-    // The captain's Not now: the timeline says what brings the card back, or
-    // that nothing is set to (docs/required-actions.md, "A step's way back").
-    // Every path a Not now takes reaches here, so only the first one notes it.
+    // The captain's Not now, the only caller that gives no state: the timeline
+    // says what brings the card back, or that nothing is set to
+    // (docs/required-actions.md, "A step's way back"). Every path a Not now
+    // takes reaches here, so only the first one notes it.
     if (!to && action.state !== "deferred") {
       const back = stepWayBackSaid(stepWayBack(this.tasks.graph, this.tasks.get(id)));
       this.tasks.note(
@@ -1514,12 +1578,19 @@ export class TaskDeliveries {
    * deferred; an open step a wait holds now waits as blocked instead, so the sweep shows it
    * once its waits clear, whichever wait came during the run: work linked meanwhile marks
    * nothing blocked while the card is away (`holdRequiredAction`), unlike a tag or event wait.
+   * `last`, how it ended, stays on the step in the same write, so the card that comes back
+   * tells it, unless the step's command changed while the run was out.
    */
-  dropTerminalRun(id: string): void {
+  dropTerminalRun(id: string, last?: StepLastRun): void {
     const record = this.tasks.get(id);
     const action = record?.delivery?.captainAction;
     if (!action?.opened) return;
-    const { opened: _heard, ...kept } = action;
+    const { opened: heard, ...kept } = action;
+    if (last && !heard.changed)
+      kept.lastRun = {
+        ...last,
+        ...(last.exit === 0 || kept.lastRun?.succeeded ? { succeeded: true } : {}),
+      };
     if (record?.status === "open" && !this.captainActionReady(id)) kept.state = "blocked";
     this.writer.writeDeliveryRecords(id, { captainAction: kept });
   }

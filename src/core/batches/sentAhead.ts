@@ -3,8 +3,9 @@ import type { BatchRecord } from "@shared/batches";
 import type { RepoView } from "@shared/repos";
 import { resolveCommitName } from "../workspace/commitName";
 import { fetchFailureKind } from "../workspace/fetchFailure";
-import { git, gitFailure } from "../workspace/git";
+import { git } from "../workspace/git";
 import { contains, pushAhead } from "./combine";
+import { failedRead } from "./failedRead";
 
 /**
  * The waiting batch's commits, sent to where the project lives while its changes wait
@@ -35,13 +36,10 @@ const AHEAD_TIMEOUT_MS = 5 * 60_000;
 const REPLACED_NAMED = 400;
 
 /**
- * After this many refusals in a row a host is sent nothing ahead until the app starts again. One
- * alone may be a start's own push writing the same ref; each one sends the commits for nothing.
+ * After this many refusals in a row a host is sent nothing ahead until the app starts again: each
+ * one sends the commits for nothing.
  */
 const REFUSALS = 2;
-
-/** A kept commit and the ref where the project lives that it goes to. */
-export type Beside = { ref: string; commit: string };
 
 export type AheadOwner = {
   record: (repoId: string) => BatchRecord;
@@ -75,7 +73,10 @@ export class SentAhead {
 
   constructor(private readonly host: AheadOwner) {}
 
-  /** Send `head`, the waiting batch's newest version. Asked again meanwhile, only the last goes. */
+  /**
+   * Send `head`, the waiting batch's newest version or the one a batch just opened at. Asked again
+   * meanwhile, only the last goes.
+   */
   send(repo: RepoView, head: string): void {
     const under = this.sends.get(repo.id);
     if (under) {
@@ -88,7 +89,7 @@ export class SentAhead {
       for (let { next } = sending; next; { next } = sending) {
         sending.next = undefined;
         await this.sendOne(next.repo, next.head).catch((caught: unknown) =>
-          console.warn("[batches] sending the waiting batch ahead:", gitFailure(caught)),
+          console.warn("[batches] sending the waiting batch ahead:", failedRead(caught)),
         );
       }
       this.sends.delete(repo.id);
@@ -104,29 +105,6 @@ export class SentAhead {
   kept(repo: RepoView): string | undefined {
     const record = this.host.record(repo.id);
     return record.line.length || this.sends.has(repo.id) ? refOf(record, repo) : undefined;
-  }
-
-  /** The project's ref where commits may have been sent ahead; undefined before the first send. */
-  heldFor(repo: RepoView): string | undefined {
-    return refOf(this.host.record(repo.id), repo);
-  }
-
-  /**
-   * What goes to `ref` beside a batch branch at `head`, in the same push, where the commits were
-   * written again since the last send, as when a batch merges and the next forms at once.
-   * Undefined where the branch alone sends no more than what is new.
-   */
-  async beside(repo: RepoView, ref: string, head: string): Promise<Beside | undefined> {
-    const held = await heldAt(repo.path, ref);
-    if (!held || (await contains(repo.path, held, head))) return undefined;
-    const replaced = await replacedBy(repo.path, held, head);
-    if (!replaced.length) return undefined;
-    return { ref, commit: await this.keep(repo, head, replaced) };
-  }
-
-  /** The host took `sent`. */
-  async arrived(repo: RepoView, sent: Beside): Promise<void> {
-    await git(repo.path, ["update-ref", sent.ref, sent.commit]);
   }
 
   private async sendOne(repo: RepoView, head: string): Promise<void> {
@@ -166,7 +144,7 @@ export class SentAhead {
       throw caught;
     }
     this.refusals.delete(prefix);
-    await this.arrived(repo, sent);
+    await git(repo.path, ["update-ref", sent.ref, sent.commit]);
   }
 
   /** `head`'s own files on `head`, with each of `replaced` named behind it. */

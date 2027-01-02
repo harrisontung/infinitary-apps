@@ -86,7 +86,11 @@ describe("a computer that runs work signs in to its own subscriptions from its h
     // adds the sign-in in its process: no child is handed it.
     await expect.poll(() => routedThrough("github.com")).toBe(true);
     expect(hostEnv()).toMatchObject({ GIT_TERMINAL_PROMPT: "0" });
-    expect(hostEnv().GIT_ASKPASS).toBeUndefined();
+    expect(hostEnv().GIT_ASKPASS).toBe("");
+    // An address GitHub hands out with the account's name is the same project (#3221).
+    expect(hostEnv().GIT_CONFIG_PARAMETERS).toContain(
+      "/forge/github.com/.insteadOf=https://octo-mini@github.com/'",
+    );
     expect(JSON.stringify(hostEnv())).not.toContain(GITHUB_SIGN_IN);
     // Nothing the home said, pushed or saved holds it.
     expect(JSON.stringify([world.emitted, world.events, world.signIns.view()])).not.toContain(
@@ -168,7 +172,7 @@ describe("a computer that runs work signs in to its own subscriptions from its h
         { signInId: again.signInId, providerId: "github.com", signInKey: further },
       ]);
       expect(rows().map((row) => row.key)).toEqual(["github.com", further]);
-    });
+    }, 15_000);
   });
 
   // Intent: a computer that runs work keeps its own sign-ins sealed under

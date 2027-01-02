@@ -1,4 +1,12 @@
 import type { Core } from "@core/index";
+import {
+  keepPlanShown,
+  planButtonsFor,
+  planCritiqueOf,
+  recordCritiqueRun,
+  withPlanCritique,
+} from "@core/orchestrator/planCritiques";
+import { keepPlanSteps } from "@core/tasks/planSteps";
 import { seedTask } from "@core/tasks/seedTask";
 import { taskGroupPutOffByYou, taskGroupWaitingOnOthers } from "@shared/i18n/messages.generated";
 import { taskPriorityLevelWords } from "@shared/taskPriority";
@@ -99,7 +107,59 @@ export async function seedRestingTasks(core: Core) {
   };
 }
 
+/**
+ * INF-20467's plan: a plan card away for its critique, which its task's row and record bring forward early (`show-card`,
+ * `inf:cards:show`), raised and sent away through the records the captain's own Critique press writes.
+ */
+function seedAwayPlan(core: Core) {
+  const { tasks, supervisor } = core.services;
+  const task = seedTask(tasks, {
+    id: "tasks-rest-plan",
+    title: "Plan the buoy survey",
+    status: "idle",
+    shape: { kind: "plan", kind_source: "classifier:test", deliverable: "answer" },
+  });
+  const declared = {
+    id: "tasks-rest-plan-card",
+    title: "Survey the buoys in two passes",
+    body: "<p>The outer channel first, then the harbour mouth.</p>",
+    planParts: [
+      {
+        id: "buoy-survey",
+        title: "Survey the outer channel's buoys",
+        goal: "Every buoy in the outer channel has its light and position on record.",
+        kind: "implement" as const,
+        needs: [],
+      },
+    ],
+  };
+  const actions = planButtonsFor(tasks, task.id, declared);
+  if (!actions) throw new Error("The seeded plan card is no plan");
+  const card = supervisor.cards.emitCrewmateCard(
+    task.id,
+    withPlanCritique(tasks, task.id, undefined, declared, { ...declared, actions }),
+    task.title,
+  );
+  keepPlanShown(tasks, task.id, card, declared);
+  keepPlanSteps(tasks, task.id, supervisor.cards.get(card), declared);
+  supervisor.cards.closeOut({ kind: "crewmate", taskId: task.id }, "idle");
+  const version = planCritiqueOf(tasks.get(task.id))?.shown?.version;
+  if (!version) throw new Error("The plan card must be ready before it goes for its critique");
+  const now = Date.now();
+  recordCritiqueRun(tasks, task.id, {
+    cardId: card,
+    version,
+    state: "running",
+    awayAt: now,
+    at: now,
+  });
+  supervisor.cards.sendAwayForCritique(card);
+  supervisor.cards.flushBroadcast();
+  return { id: task.id, card, title: declared.title };
+}
+
 /** One control request of this part, or undefined for one it does not own. */
 export async function tasksRestCommand(core: Core, command: string): Promise<unknown> {
-  return command === "tasks-rest-fixture" ? await seedRestingTasks(core) : undefined;
+  if (command === "tasks-rest-fixture") return await seedRestingTasks(core);
+  return command === "tasks-rest-away-plan" ? seedAwayPlan(core) : undefined;
 }

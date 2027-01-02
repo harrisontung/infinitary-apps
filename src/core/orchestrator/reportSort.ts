@@ -23,7 +23,7 @@ import type { CarefulReviewOwed, UnstartedReview } from "./carefulReview";
  *     the captain's reply is answered first; before every row that would
  *     otherwise hold the report quiet.
  *  0b. Started work waits on this task through a recorded wait, whoever
- *     recorded it (INF-735, INF-3167; `IdleLadder.heldOn`): wake, on any
+ *     recorded it (INF-735, INF-3167; `TaskWaits.heldOn`): wake, on any
  *     backend and whatever card is up or still moves. The report may carry
  *     what that work waits for - a finding, an answer - and only the
  *     Firstmate can judge it and pass it on, while the task's close, which
@@ -85,6 +85,10 @@ import type { CarefulReviewOwed, UnstartedReview } from "./carefulReview";
  *     them puts the card up. Only guidance a turn would serve and a captured
  *     settle keep it at step 3: either starts the crewmate's next turn,
  *     which ends the wait it declared.
+ *  2d. The turn closed a consent card of its own that nobody had answered:
+ *     wake past every quiet row, whatever still runs. The work goes on with
+ *     no yes, or stops for want of one (the captain on outside #2906: "Tell
+ *     the first mate at once, whatever still runs").
  *  3. The crewmate is provably still moving - a job running inside its
  *     bound, guidance a turn would serve inside its bound, a captured settle, a
  *     timed wait on its gate, or a wait on work underway (FI3-250) whose
@@ -147,6 +151,7 @@ export type ReportSortRule =
   | "in-backlog"
   | "waits-unstarted"
   | "program-part"
+  | "consent-closed"
   | "still-moving"
   | "captain-gate"
   | "step-answered"
@@ -248,7 +253,7 @@ export type Witnesses = {
    * Its crewmate's last report asked the Firstmate to act (`needs_firstmate`,
    * FI3-710), or declared its work finished with no card of its own up
    * (INF-1428), and the Firstmate has not acted on the task since
-   * (`IdleLadder.firstmateActedSince`; FI3-714). The idle ladder alone reads
+   * (`IdleRungs.firstmateActedSince`; FI3-714). The idle ladder alone reads
    * it: the report's sort reads the report's own declaration.
    */
   askedFirstmate?: boolean;
@@ -296,9 +301,10 @@ export type Witnesses = {
    */
   mergeInLine?: boolean;
   /**
-   * A typed cut-off stands on the task's account (the cut-off contract):
-   * its lane waits on the account, which speaks for it, and goes on when
-   * the cut-off ends (`IdleLadder.cutOffHolds`).
+   * The task's account holds its work: a typed cut-off stands on it, or it
+   * is paused or used up (docs/quota.md, "An account that takes no turn").
+   * Its lane waits on the account, which speaks for it, and goes on when
+   * the hold ends (`IdleLadder.cutOffHolds`).
    */
   accountHeld: boolean;
   /**
@@ -311,13 +317,13 @@ export type Witnesses = {
   /**
    * The task waits on work only a start begins (FI3-671): a task its
    * standing baseline wait names, or a blocker holding its close
-   * (`IdleLadder.unstartedWaits`). The report's sort alone reads it; the
+   * (`TaskWaits.unstartedWaits`). The report's sort alone reads it; the
    * idle ladder's turn does not.
    */
   waitsOnUnstarted: boolean;
   /**
    * The task waits on work underway or queued to start by itself, and on
-   * nothing nobody has started (FI3-250; `IdleLadder.underwayWaits`): it
+   * nothing nobody has started (FI3-250; `TaskWaits.underwayWaits`): it
    * moves again when that work closes, whose close the ready sweep turns
    * into one steer on its lane.
    */
@@ -395,6 +401,8 @@ export type ReportSortFacts = Witnesses & {
    * reply, which speak for this task and not for the one it filed.
    */
   filedToRead?: boolean;
+  /** The turn closed a consent card of its own that nobody had answered (`consentClosed`). */
+  consentClosed?: boolean;
   /** The report declared its work finished (the report tool's `finished`). */
   finished?: boolean;
   /**
@@ -407,7 +415,7 @@ export type ReportSortFacts = Witnesses & {
   needsFirstmate?: boolean;
   /**
    * Started work waits on this task through a wait the Firstmate recorded
-   * (`IdleLadder.heldOn`, INF-735): its report may carry what that work
+   * (`TaskWaits.heldOn`, INF-735): its report may carry what that work
    * waits for.
    */
   waitedOn?: boolean;
@@ -457,7 +465,7 @@ export type ReportSortResult = {
   nothingElse?: true;
   /** The record's summary: why this report was sorted the way it was. */
   reason: string;
-  /** The quiet row a filing the first mate reads woke past; it still holds the task itself. */
+  /** The quiet row a filing they read or a closed consent card woke past; it still holds the task itself. */
   outranked?: ReportSortRule;
 };
 
@@ -469,6 +477,15 @@ const FILED_FOLLOWUPS: ReportSortResult = {
     "the report filed a high follow-up or a reader's, or started a program; the first mate reads it.",
 };
 
+const CONSENT_CLOSED: ReportSortResult = {
+  rule: "consent-closed",
+  verdict: "captain",
+  wake: true,
+  // i18n-exempt: the sort's record for the first mate and the replay scorer
+  reason:
+    "the crewmate closed its own consent card before the captain answered; the first mate reads it.",
+};
+
 const CARD_OWED: ReportSortResult = {
   rule: "captain-gate",
   verdict: "captain",
@@ -478,9 +495,12 @@ const CARD_OWED: ReportSortResult = {
 
 export function sortReport(facts: ReportSortFacts): ReportSortResult {
   const sorted = sortRows(facts);
-  return facts.filedToRead && !sorted.wake
-    ? { ...FILED_FOLLOWUPS, outranked: sorted.rule }
-    : sorted;
+  const past = facts.consentClosed
+    ? CONSENT_CLOSED
+    : facts.filedToRead
+      ? FILED_FOLLOWUPS
+      : undefined;
+  return past && !sorted.wake ? { ...past, outranked: sorted.rule } : sorted;
 }
 
 function sortRows(facts: ReportSortFacts): ReportSortResult {

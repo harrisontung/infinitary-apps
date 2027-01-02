@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "id": "phone-page-reading-room",
+      "kind": "improvement",
+      "area": "cards",
+      "title": "Reading takes the whole screen in a phone's browser",
+      "body": "With Infinitary open in a phone's browser, the bars step aside as you read down a card, as in the iPhone app. They come back when you scroll up a little, tap the card's top line or reach its end, and the words never jump. At rest the message box takes one line beside a card, and a tap opens it whole.",
+      "picture": {
+        "dark": "phone-page-reading-room-dark.webp",
+        "light": "phone-page-reading-room-light.webp",
+        "alt": "A merge card in a phone's browser, read past its title: its words take nearly the whole screen under one line with Decision, the card count and two small buttons"
+      },
+      "noDocsSite": "No docs site page describes how a card is laid out in a phone's browser.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

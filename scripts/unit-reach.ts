@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join, normalize, relative, resolve } from "node:path";
 import ts from "typescript";
 import { commandOwners, commandsCalled } from "./browser-command-reach.ts";
+import { replacedCatalogWords } from "./catalog-reach.ts";
 import { CODE_FILE, unitFiles, VITEST_FILE } from "./unit-files.ts";
 import { ledgerReach, listersOfNewFile, type ReadLedger, readLedger } from "./read-ledger.ts";
 import { PHONE_BUILD_LINKS } from "./phone-build-links.ts";
@@ -102,13 +103,15 @@ export function directUnitReach(
   root: string,
   lockfilePatch = "",
   ledger: ReadLedger | undefined = readLedger(root),
+  catalogDiff = "",
 ): string[] {
-  if (!ledger) return reachWith(changed, files, root, lockfilePatch, undefined, false);
+  const replacedWords = replacedCatalogWords(catalogDiff);
+  if (!ledger) return reachWith(changed, files, root, lockfilePatch, undefined, false, replacedWords);
   const named = files.filter((file) => ledger.tests[file]);
   const unnamed = files.filter((file) => !ledger.tests[file]);
   return [
-    ...reachWith(changed, named, root, lockfilePatch, ledger, false),
-    ...reachWith(changed, unnamed, root, lockfilePatch, ledger, true),
+    ...reachWith(changed, named, root, lockfilePatch, ledger, false, replacedWords),
+    ...reachWith(changed, unnamed, root, lockfilePatch, ledger, true, replacedWords),
   ].sort();
 }
 
@@ -120,6 +123,7 @@ function reachWith(
   lockfilePatch: string,
   ledger: ReadLedger | undefined,
   called: boolean,
+  replacedWords: ReadonlySet<string>,
 ): string[] {
   if (changed.length === 0 || files.length === 0) return [];
   const changedSet = new Set(changed);
@@ -248,7 +252,8 @@ function reachWith(
         if (subjects.has(owner)) return true;
         directImports.push(owner);
       }
-      if (facts.literals.some(pathMatches)) return true;
+      if (replacedWords.size > 0 && facts.quoted.some((text) => replacedWords.has(text))) return true;
+      if (facts.quoted.some(pathMatches) || facts.literals.some(pathMatches)) return true;
       // Workflow readers iterate names inside a literal directory. Keep that
       // directory's candidates rather than trying to execute the test.
       if (facts.folders.some((folder) => [...subjects].some((subject) => subject.startsWith(folder))))
@@ -427,7 +432,9 @@ const IMPORT_SPECIFIER = /(?:from|import|require)\s*\(?\s*["']([^"']+)["']/g;
 type TestFacts = {
   /** Every module the test imports, exports or loads, in source order. */
   specifiers: string[];
-  /** Every string the test writes out, and every `join` or `resolve` over string pieces alone. */
+  /** Whole literal strings, never a piece of a template or a folded path. */
+  quoted: string[];
+  /** Literal paths assembled by `join` or `resolve`. */
   literals: string[];
   /** The leading text of each template that starts with a folder, such as `.github/workflows/`. */
   folders: string[];
@@ -446,6 +453,7 @@ function testFacts(root: string, file: string): TestFacts {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
   const facts: TestFacts = {
     specifiers: [],
+    quoted: [],
     literals: [],
     folders: [],
     named: [...text.matchAll(IMPORT_SPECIFIER)].map(([, specifier]) => specifier ?? "").filter(Boolean),
@@ -454,7 +462,7 @@ function testFacts(root: string, file: string): TestFacts {
   const visit = (node: ts.Node): void => {
     const specifier = specifierOf(node);
     if (specifier !== undefined) facts.specifiers.push(specifier);
-    else if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) facts.literals.push(node.text);
+    else if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) facts.quoted.push(node.text);
     else if (ts.isTemplateExpression(node)) {
       if (node.head.text.endsWith("/")) facts.folders.push(node.head.text);
     } else if (ts.isCallExpression(node)) {

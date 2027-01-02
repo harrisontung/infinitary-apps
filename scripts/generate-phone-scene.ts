@@ -1,6 +1,9 @@
+import { pickFrom, seededRandom } from "../tests/helpers/seededRandom.ts";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ForgeCheckState } from "../src/shared/checkSnapshot.ts";
+import type { NamedLine } from "../src/shared/namedList.ts";
+import { FACT_GAP } from "../src/shared/factGap.ts";
 import type { TaskFactsInput } from "../src/shared/taskFacts.ts";
 import { taskPriorityMarkOf } from "../src/shared/taskPriority.ts";
 import type { TaskPlanItem } from "../src/shared/taskPlan.ts";
@@ -28,7 +31,8 @@ type NowRow = { task: PanelFoundTask; depth: number; home?: string | null; rest?
 type NowFilter = { query: string; projectId: string | null; tag?: string | null };
 type NowRows = {
   NOW_GROUPS: readonly string[];
-  OPEN_BY_DEFAULT: ReadonlySet<string>;
+  ALWAYS_OPEN: ReadonlySet<string>;
+  STARTS_OPEN: ReadonlySet<string>;
   rowsOf(board: NowBoard, filter: NowFilter): Map<string, NowRow[]>;
   earlierRowsOf(tasks: NowBoard["tasks"], groups: Map<string, NowRow[]>, filter: NowFilter): NowRow[];
   wordOf(task: PanelTaskRow): string;
@@ -44,7 +48,7 @@ type BoardMoves = {
   boardMenuOf(task: PanelTaskRow, lane: string, context: unknown): unknown[];
   boardMoveOf(task: PanelTaskRow, from: string, target: string, context: unknown): unknown;
   dropAskOf(key: string, effects: unknown, questions: unknown): unknown;
-  stopSentenceOf(key: string, questions: unknown): string;
+  stopLinesOf(key: string, questions: unknown): NamedLine[];
 };
 /** The parts of the Mac board's Your asks (src/panels/now/boardAsks.ts) this reads. */
 type BoardAsks = {
@@ -68,8 +72,11 @@ try {
   const { FleetLook } = await runner.import<typeof import("../src/renderer/src/character/crew/largeFleet.ts")>(join(character, "crew/largeFleet.ts"));
   const web = await runner.import<typeof import("../src/renderer/src/character/crew/crewWeb.ts")>(join(character, "crew/crewWeb.ts"));
   const { CLUSTER_LAYOUT, ComputerOrbits } = await runner.import<typeof import("../src/renderer/src/character/crew/computers.ts")>(join(character, "crew/computers.ts"));
+  const { CREW_MOVE, CrewMoves, wayOf } = await runner.import<typeof import("../src/renderer/src/character/crew/crewMoves.ts")>(join(character, "crew/crewMoves.ts"));
+  const { hopAt, hopOf, moveSeed, moveWires, unitToward } = await runner.import<typeof import("../src/renderer/src/character/crew/crewMoveWires.ts")>(join(character, "crew/crewMoveWires.ts"));
   const { OUT_OF_FOCUS_LIGHT, lightFrame, restedLight } = await runner.import<typeof import("../src/renderer/src/character/crew/focusLight.ts")>(join(character, "crew/focusLight.ts"));
-  const { groupOf, groupPlanOf } = await runner.import<typeof import("../src/renderer/src/character/crew/crewGroups.ts")>(join(character, "crew/crewGroups.ts"));
+  const { CLOUD_PROVIDERS } = await runner.import<typeof import("../src/shared/cloudSandboxes.ts")>(join(REPO_ROOT, "src/shared/cloudSandboxes.ts"));
+  const { cloudGroupOf, groupOf, groupPlanOf, providerGroup } = await runner.import<typeof import("../src/renderer/src/character/crew/crewGroups.ts")>(join(character, "crew/crewGroups.ts"));
   const { ORION, BIG_DIPPER } = await runner.import<typeof import("../src/renderer/src/character/constellations.ts")>(join(character, "constellations.ts"));
   const { SATURN } = await runner.import<typeof import("../src/renderer/src/character/saturn.ts")>(join(character, "saturn.ts"));
   const { GALAXY } = await runner.import<typeof import("../src/renderer/src/character/galaxy.ts")>(join(character, "galaxy.ts"));
@@ -86,7 +93,7 @@ try {
   const { CAPTAIN_BREATH_MS, CrewOrbit, DEFAULT_ORBIT, PLANES_GLYPH_PX, REMOTE_TRIP, WAIT_ARC_RATE } = await runner.import<typeof import("../src/renderer/src/character/crew/orbit.ts")>(join(character, "crew/orbit.ts"));
   const { CORNERS, FIXED_STARS, JITTER, NARROW_STEP_DEG, REACH_DEG, RHO, ROOM_PX, STEP_DEG, skyPlaces } = await runner.import<typeof import("../src/renderer/src/character/crew/fixedStars.ts")>(join(character, "crew/fixedStars.ts"));
   const { CONSTELLATION } = await runner.import<typeof import("../src/renderer/src/character/crew/constellation.ts")>(join(character, "crew/constellation.ts"));
-  const { FIRSTMATE_SESSION_ID } = await runner.import<typeof import("../src/shared/observe.ts")>(join(REPO_ROOT, "src/shared/observe.ts"));
+  const { FIRSTMATE_SESSION_ID } = await runner.import<typeof import("../src/shared/firstmateSession.ts")>(join(REPO_ROOT, "src/shared/firstmateSession.ts"));
   const { DEPENDENCY_VISUAL } = await runner.import<typeof import("../src/shared/dependencyVisual.ts")>(join(REPO_ROOT, "src/shared/dependencyVisual.ts"));
   const { taskFactsOf } = await runner.import<typeof import("../src/shared/taskFacts.ts")>(join(REPO_ROOT, "src/shared/taskFacts.ts"));
   const { taskMatchLine } = await runner.import<typeof import("../src/shared/taskMatch.ts")>(join(REPO_ROOT, "src/shared/taskMatch.ts"));
@@ -95,13 +102,13 @@ try {
   const { reasoningWord } = await runner.import<typeof import("../src/shared/reasoning.ts")>(join(REPO_ROOT, "src/shared/reasoning.ts"));
   const { feedRelativeAge } = await runner.import<typeof import("../src/shared/relativeAge.ts")>(join(REPO_ROOT, "src/shared/relativeAge.ts"));
   const { clipPlanLine, foldPlan, planCounts } = await runner.import<typeof import("../src/shared/taskPlan.ts")>(join(REPO_ROOT, "src/shared/taskPlan.ts"));
-  const { earlierRowsOf, failedStartCount, newFilingCount, NOW_GROUPS, OPEN_BY_DEFAULT, rowsOf, rowTrailing, rowWaitLine, tagChipsOf, wordOf } = await runner.import<NowRows>(join(REPO_ROOT, "src/panels/now/rows.ts"));
+  const { earlierRowsOf, failedStartCount, newFilingCount, NOW_GROUPS, ALWAYS_OPEN, STARTS_OPEN, rowsOf, rowTrailing, rowWaitLine, tagChipsOf, wordOf } = await runner.import<NowRows>(join(REPO_ROOT, "src/panels/now/rows.ts"));
   const { failedCountWords, newCountWords } = await runner.import<typeof import("../src/panels/now/words.ts")>(join(REPO_ROOT, "src/panels/now/words.ts"));
-  const { recordBarOf } = await runner.import<typeof import("../src/shared/recordBar.ts")>(join(REPO_ROOT, "src/shared/recordBar.ts"));
+  const { recordBarOf } = await runner.import<typeof import("../src/shared/recordBarRule.ts")>(join(REPO_ROOT, "src/shared/recordBarRule.ts"));
   const { partsSentenceSpeaks, partsStatusOf, recordAttentionOf, recordClosedLineOf } = await runner.import<typeof import("../src/shared/recordAttention.ts")>(join(REPO_ROOT, "src/shared/recordAttention.ts"));
   const { recordStartOf } = await runner.import<typeof import("../src/shared/recordStart.ts")>(join(REPO_ROOT, "src/shared/recordStart.ts"));
   const { taskWaitStatus } = await runner.import<typeof import("../src/shared/taskWaits.ts")>(join(REPO_ROOT, "src/shared/taskWaits.ts"));
-  const { boardMenuOf, boardMoveOf, dropAskOf, stopSentenceOf, moveContextOf } = await runner.import<BoardMoves>(join(REPO_ROOT, "src/panels/now/boardMoves.ts"));
+  const { boardMenuOf, boardMoveOf, dropAskOf, stopLinesOf, moveContextOf } = await runner.import<BoardMoves>(join(REPO_ROOT, "src/panels/now/boardMoves.ts"));
   const { boardAsksOf } = await runner.import<BoardAsks>(join(REPO_ROOT, "src/panels/now/boardAsks.ts"));
   const { boardLaneOf } = await runner.import<BoardTiles>(join(REPO_ROOT, "src/panels/now/boardTiles.ts"));
   const { taskMovesOf } = await runner.import<typeof import("../src/shared/taskMoves.ts")>(join(REPO_ROOT, "src/shared/taskMoves.ts"));
@@ -110,18 +117,20 @@ try {
     rowControlsOf: (task: PanelTaskRow, group: string, home?: string | null) => unknown;
   }>(join(REPO_ROOT, "src/panels/now/rows.ts"));
   const { dropQuestionOf, dropRefusalOf } = await runner.import<typeof import("../src/shared/recordDrop.ts")>(join(REPO_ROOT, "src/shared/recordDrop.ts"));
+  const { namedLinesText } = await runner.import<typeof import("../src/shared/namedList.ts")>(join(REPO_ROOT, "src/shared/namedList.ts"));
   const { recordPillToneOf } = await runner.import<typeof import("../src/renderer/src/cards/recordFooter.ts")>(join(REPO_ROOT, "src/renderer/src/cards/recordFooter.ts"));
   // The record's tabs and head are renderer modules the scripts' project does not compile (a store behind the tabs,
   // JSX in the head), so these name only the shapes this reading takes from them.
   const { taskTabFactsOf, taskTabsOf } = await runner.import<{
     taskTabFactsOf: (task: TaskDetail) => unknown;
-    taskTabsOf: (browser: null, facts: unknown) => Array<{ kind: string; label: string; count?: number }>;
+    taskTabsOf: (browser: TaskDetail["browser"], facts: unknown) => Array<{ kind: string; label: string; count?: number }>;
   }>(join(REPO_ROOT, "src/renderer/src/cards/taskTabs.ts"));
   const { taskFilesOf } = await runner.import<typeof import("../src/shared/taskFiles.ts")>(join(REPO_ROOT, "src/shared/taskFiles.ts"));
   const { TASK_TIME_LANES, taskTimeOf, UNSPLIT_TIME_LANES } = await runner.import<typeof import("../src/shared/taskTime.ts")>(join(REPO_ROOT, "src/shared/taskTime.ts"));
   const { laneWords, timeWords } = await runner.import<typeof import("../src/renderer/src/cards/taskTimeWords.ts")>(
     join(REPO_ROOT, "src/renderer/src/cards/taskTimeWords.ts"));
   const { crewStateOf } = await runner.import<typeof import("../src/renderer/src/cards/crewmateState.ts")>(join(REPO_ROOT, "src/renderer/src/cards/crewmateState.ts"));
+  const { recordBuildsOn } = await runner.import<typeof import("../src/shared/recordBuildsOn.ts")>(join(REPO_ROOT, "src/shared/recordBuildsOn.ts"));
   const { recordAsksOf, recordWordsFoldName } = await runner.import<{
     recordAsksOf: (task: TaskDetail) => Array<{ id: string }>;
     recordWordsFoldName: (task: TaskDetail) => string | null;
@@ -156,6 +165,7 @@ try {
       focus: { outOfFocusLight: OUT_OF_FOCUS_LIGHT },
       largeFleet: LARGE_FLEET,
       massiveFleet: MASSIVE_FLEET,
+      move: CREW_MOVE,
       fixedStars: { ...FIXED_STARS, corners: CORNERS, rho: RHO, jitter: JITTER, stepDeg: STEP_DEG, narrowStepDeg: NARROW_STEP_DEG, roomPx: ROOM_PX, reachDeg: REACH_DEG },
     },
     "ios/Infinitary/InfinitaryTests/PhoneSceneTraces.generated.json": REPLY_EMOTES.flatMap((emote) =>
@@ -163,6 +173,7 @@ try {
     "ios/Infinitary/InfinitaryTests/PhoneCinchTraces.generated.json": cinchTraces(),
     "ios/Infinitary/InfinitaryTests/PhoneFocusLight.generated.json": focusLightTraces(),
     "ios/Infinitary/InfinitaryTests/PhoneCrewGroups.generated.json": crewGroupReadings(),
+    "ios/Infinitary/InfinitaryTests/PhoneCrewMoves.generated.json": crewMoveReadings(),
     "ios/Infinitary/InfinitaryTests/PhoneSupernovaTraces.generated.json": supernovaTraces(),
     "ios/Infinitary/InfinitaryTests/PhoneMeteorsTraces.generated.json": meteorsTraces(),
     "ios/Infinitary/InfinitaryTests/PhoneOrbitSeats.generated.json": orbitSeats(),
@@ -344,7 +355,9 @@ try {
    * Grouping the crew animation (docs/crew-orbits.md, "Grouping the crew"): the desktop's own groups for rosters across
    * the captain's answers - one project of the person's own with crew sits with the first mate, the built-in projects
    * always do, no grouping seats every crewmate in reach with the first mate, an away computer's crew stay in its frozen
-   * group - for the phone's port to replay.
+   * group - for the phone's port to replay. `boards` are whole boards the desktop's stage grouped, in each grouping and
+   * with every set of cloud sandbox providers in use, for the phone's roster to read from its own rows. `stages` is one
+   * program's boards in order, with the groups the desktop's stage draws its ring in after each.
    */
   function crewGroupReadings() {
     const projects = [
@@ -356,9 +369,14 @@ try {
     const ofTask: Record<string, string> = {
       "web-home": "website", "web-studio": "website", "shop-home": "shop", "shop-studio": "shop",
       "scratch-studio": "scratch", "workspace-home": "workspace", "web-away": "website", "shop-away": "shop",
+      "web-cloud:e2b": "website", "shop-cloud:e2b": "shop", "shop-cloud:boat": "shop", "scratch-cloud:agent37": "scratch",
     };
     type Crew = { id: string; computer: string; away: boolean };
-    const at = (id: string): Crew => ({ id, computer: id.endsWith("-home") ? "home" : id.endsWith("-studio") ? "studio" : "away-mac", away: id.endsWith("-away") });
+    const providerOf = (id: string) => CLOUD_PROVIDERS.find((provider) => id.endsWith(`-${providerGroup(provider)}`));
+    const at = (id: string): Crew => {
+      const provider = providerOf(id);
+      return { id, computer: provider ? providerGroup(provider) : id.endsWith("-home") ? "home" : id.endsWith("-studio") ? "studio" : "away-mac", away: id.endsWith("-away") };
+    };
     const rosters: Array<{ name: string; grouping: "computer" | "project" | "none"; focus: string | null; crew: string[]; unknown?: string }> = [
       { name: "by computer", grouping: "computer", focus: null, crew: ["web-home", "shop-studio"] },
       { name: "one project of the person's own", grouping: "project", focus: null, crew: ["web-home", "web-studio", "scratch-studio", "workspace-home"] },
@@ -369,8 +387,67 @@ try {
       { name: "a project the board does not name yet", grouping: "project", focus: null, crew: ["web-home", "shop-home", "shop-studio"], unknown: "shop-studio" },
       { name: "no grouping", grouping: "none", focus: "shop", crew: ["web-home", "web-studio", "shop-studio", "scratch-studio", "workspace-home"], unknown: "web-studio" },
       { name: "no grouping with an away computer's crew", grouping: "none", focus: null, crew: ["web-home", "shop-studio", "web-away", "shop-away"] },
+      { name: "by project, crew at three cloud sandbox providers", grouping: "project", focus: null, crew: ["web-home", "web-cloud:e2b", "shop-cloud:e2b", "shop-cloud:boat", "scratch-cloud:agent37"] },
+      { name: "a project the board does not name yet, in a cloud sandbox", grouping: "project", focus: null, crew: ["web-home", "shop-home", "shop-cloud:boat"], unknown: "shop-cloud:boat" },
+      { name: "no grouping with crew in cloud sandboxes", grouping: "none", focus: null, crew: ["web-home", "web-cloud:e2b", "shop-cloud:boat", "web-away"] },
     ];
-    return { projects, rosters: rosters.map((roster) => {
+    const boards = (["computer", "project", "none"] as const).flatMap((grouping) => Array.from({ length: 2 ** CLOUD_PROVIDERS.length }, (_, set) => {
+      const providers = CLOUD_PROVIDERS.filter((_, i) => set & (1 << i));
+      const crew: Array<{ id: string; project: string; device: string | null; provider: string | null }> = [
+        { id: "web-home", project: "website", device: null, provider: null },
+        { id: "shop-studio", project: "shop", device: "studio", provider: null },
+        { id: "web-later", project: "website", device: null, provider: "a-later-provider" },
+        ...providers.flatMap((provider) => [
+          { id: `web-${provider}`, project: "website", device: null, provider },
+          { id: `shop-${provider}`, project: "shop", device: null, provider },
+          { id: `unnamed-${provider}`, project: "gone", device: null, provider },
+        ]),
+      ];
+      const model = new ComputerOrbits(0);
+      model.configure([{ id: "studio", kind: "work", name: "Studio", pairedAt: 1, inReach: true }], "Mac");
+      for (const { id, device, provider } of crew) {
+        model.setPlacement(id, device, provider);
+        model.spawn(id, "working", 0, true, "high");
+      }
+      model.settleBootRoster(0);
+      model.setGrouping({ grouping, projects, projectOf: (id) => crew.find((cm) => cm.id === id)?.project, focus: null });
+      model.update(0, true);
+      return {
+        name: `${grouping}, ${providers.join(" and ") || "no provider"}`, grouping, crew,
+        groups: Object.fromEntries(crew.map(({ id }) => [id, model.groupOf(id)])),
+        others: model.clusters().filter(({ id }) => id !== "home").map(({ id, name, reachable }) => ({ id, name, reachable })),
+      };
+    }));
+    // A program's parts by the provider each runs at, beside the first mate's own crew and another crewmate at E2B.
+    const steps: Array<{ name: string; crew: Array<{ id: string; provider: string | null }> }> = [
+      { name: "a part at E2B beside another crewmate", crew: [{ id: "part-1", provider: "e2b" }, { id: "other", provider: "e2b" }] },
+      { name: "between stages, the other crewmate still there", crew: [{ id: "other", provider: "e2b" }] },
+      { name: "between stages, E2B's group gone", crew: [] },
+      { name: "between stages, another crewmate at E2B again", crew: [{ id: "other", provider: "e2b" }] },
+      { name: "parts at E2B and boat.dev", crew: [{ id: "part-1", provider: "e2b" }, { id: "part-2", provider: "boat" }, { id: "other", provider: "boat" }] },
+      { name: "between stages, one of its two groups gone", crew: [{ id: "other", provider: "boat" }] },
+      { name: "between stages, no provider's group left", crew: [] },
+      { name: "a part at E2B again", crew: [{ id: "part-1", provider: "e2b" }] },
+    ];
+    const staged = new ComputerOrbits(0);
+    staged.configure([], "Mac");
+    staged.setPlacement("crew", null, null);
+    staged.spawn("crew", "working", 0, true, "high");
+    const stages = steps.map(({ name, crew }, i) => {
+      const now = i * 5000;
+      for (const id of staged.present()) if (id !== "crew" && !crew.some((cm) => cm.id === id)) staged.leave(id, "home", now);
+      for (const { id, provider } of crew) {
+        staged.setPlacement(id, null, provider);
+        if (!staged.present().includes(id)) staged.spawn(id, "working", now, true, "high");
+      }
+      staged.setPrograms([{ id: "program", state: "live", parts: ["part-1", "part-2"].map((id) => ({ id, state: crew.some((cm) => cm.id === id) ? "live" as const : "done" as const })) }], now);
+      const { programs } = staged.update(now, true);
+      const groups = staged.clusters();
+      const rings = programs.filter((program) => program.alpha > 0).map((program) =>
+        groups.find((group) => group.id !== "home" && Math.hypot(program.x - group.x, program.y - group.y) < group.radius + 1)?.id ?? "home");
+      return { name, crew, rings: rings.sort() };
+    });
+    return { projects, boards, stages, rosters: rosters.map((roster) => {
       const projectOf = (id: string) => (id === roster.unknown ? "gone" : ofTask[id]);
       const input = { grouping: roster.grouping, projects, projectOf, focus: roster.focus };
       const crew = roster.crew.map(at);
@@ -540,6 +617,7 @@ try {
       ["starting", { status: "open", activity: null, workPosture: undefined, startAttempt: { phase: "preparing", since: now - min } }],
       ["could not start", { status: "open", activity: null, workPosture: undefined, startPolicy: "on-request", startNotice: { reason: "No model" } }],
       ["queued behind other work", { status: "open", activity: null, workPosture: undefined, queueWait: { line: "Waiting for a crew place since 9:58 AM", since: now - 62 * min } }],
+      ["being closed while it waits for its checks", { workPosture: { state: "active", reason: "checks" }, savedAsk: { line: "Closing since 10:58 AM", since: now - 2 * min } }],
       ["backlog, blocked", { status: "open", activity: null, workPosture: undefined, startPolicy: "on-request", flags: { blocked: true, held: false, needsYou: false, ready: false } }],
       ["queued, held", { status: "open", activity: null, workPosture: undefined, flags: { blocked: false, held: true, needsYou: false, ready: false } }],
       ["a program waiting on its parts", { status: "open", activity: null, workPosture: undefined, program: true, children: { total: 3, closed: 1 } }],
@@ -600,6 +678,10 @@ try {
       // INF-3915: PR #1600's first reading, one skipped check before the checks that run registered.
       ["only a skipped check", { delivery: { ...pr, ci: "pending", ciStartedAt: now - 2 * min, checks: checks(["skipped"], { complete: true }) } }],
       ["only skipped checks, declared", { delivery: { ...pr, ci: "green", checks: checks(["skipped", "skipped"], { complete: true, absenceDeclared: true }) } }],
+      // #3747: what marking the draft ready starts is still to come, whatever passed on the draft.
+      ["a draft whose checks start once it is ready", { delivery: { ...pr, ci: "green", ciStartedAt: now - 9 * min, ciFinishedAt: now - 5 * min,
+        checks: { ...checks([], { complete: true }), items: [{ name: "check-1", state: "success", onReady: true }, { name: "lint", state: "skipped", onReady: true }, { name: "test", state: "skipped", onReady: true }] } } }],
+      ["a draft with only a check to come", { delivery: { ...pr, ci: "pending", checks: { ...checks([], { complete: true }), items: [{ name: "lint", state: "skipped", onReady: true }] } } }],
       ["a branch with no reading", { delivery: { mode: "local-only", changeLabel: "fm/task-1887", ci: "no-pr" } }],
       ["green with no reading", { delivery: { ...pr, ci: "green", ciStartedAt: now - 3 * 60 * min - 5 * min, ciFinishedAt: now - 30 * 1000 } }],
       ["a run started by hand", { delivery: { mode: "local-only", ci: "no-pr", runChecks: { runId: 7, name: "verify", state: "running", startedAt: now - 70 * min, at: now - min } } }],
@@ -713,8 +795,9 @@ try {
         workPosture: { state: "active", reason: "job" } }),
       keyed(16, "WEB", "p-web", "Swap the hero copy", { ...started(8), activity: "idle", blockedBy: ["INF-2"],
         workPosture: { state: "idle", reason: "dependency" } }),
+      // Issue #1174: a wait for a time, active for older views, counts as idle.
       keyed(17, "INF", "p-inf", "Retry the tide table", { ...started(7), activity: "idle",
-        workPosture: { state: "idle", reason: "timed-wait" } }),
+        workPosture: { state: "active", reason: "timed-wait" } }),
       keyed(18, "HAR", "p-har", "Answer the guidance", { ...started(6), activity: "idle",
         workPosture: { state: "active", reason: "guidance" } }),
       keyed(19, "INF", "p-inf", "Plan the next pier", { status: "open", firstmate: "handed" }),
@@ -737,8 +820,13 @@ try {
       { kind: "spawn", taskKey: "INFRA-3", text: "Started: a key that only begins with INF", at: now - 6 * min },
       { kind: "done", taskKey: "INF-77", text: "Merged: a task the board no longer lists", at: now - 5 * min },
     ];
+    // Two tasks waiting for a time on a board of their own, so the header's totals read them alone.
+    const waits = ["Publish after review", "Watch the download"].map((title, i) => keyed(20 + i, "INF", "p-inf", title, {
+      ...started(7), activity: "idle", workPosture: { state: "active", reason: "timed-wait" } }));
+    const tallied = { seq: 1, tasks: waits, projects: projects.slice(0, 1) };
     return {
       board, one, lines,
+      tallied: { board: tallied, pills: projectPillsOf(tallied) },
       pills, shown: pillShown(pills),
       lights: tasks.map((task) => ({ id: task.id, light: workingLightOf(task) })), oneShown: pillShown(projectPillsOf(one)),
       held: ["p-inf", "p-old", "p-gone", null].map((saved) => ({ saved, held: heldFocus(saved, pills),
@@ -801,7 +889,7 @@ try {
             if (line.kind === "done") return { fold: line.count, open: line.open, keys: line.keys };
             const status = taskStatusOf(line.task as never, now);
             return { key: line.task.key, mark: status.mark, priority: taskPriorityMarkOf(line.task) ?? undefined, folded: line.folded,
-              note: [taskStatusLabel(status), line.release].filter(Boolean).join(" · ") };
+              note: [taskStatusLabel(status), line.release].filter(Boolean).join(FACT_GAP) };
           }) })),
     });
     return { now, board: { seq: 1, ...board }, asks, readings: [
@@ -832,13 +920,14 @@ try {
       row(2915, "Name the computer", { ...started(5), ...running, parentId: "t-2914" }),
       row(2916, "Spell the place", { ...started(4), ...running, parentId: "t-2915" }),
       row(2905, "Chart the harbour entrance", { priority: 1, pinnedAt: now - 12 * min,
-        queueWait: { line: "Waiting for a free crewmate · since Nov 6, 8:40 AM", since: now - 20 * min } }),
+        queueWait: { line: "Waiting for a free crewmate\u2003since Nov 6, 8:40 AM", since: now - 20 * min } }),
       row(2906, "Count the buoys", { priority: 1, startAttempt: { phase: "preparing" } }),
       row(2917, "Relight the lamp", { priority: 3, projectId: "p-har", place: { where: "on Studio", name: "Studio", reach: "connecting" } }),
       row(2931, "Ring the harbour bell", { priority: 3, projectId: "p-har", place: { where: "on Studio", name: "Studio", reach: "in-reach", updating: true } }),
       row(2907, "Mend the harbour nets", { startPolicy: "on-request", foundOn: "INF-2901", filingNew: true }),
       row(2908, "Paint the jetty", { startPolicy: "on-request", startNotice: { reason: "No crewmate could start" },
-        queueWait: { line: "Could not start. No crewmate could start · since Nov 6, 8:10 AM", since: now - 50 * min } }),
+        queueWait: { line: "Could not start. No crewmate could start\u2003since Nov 6, 8:10 AM", since: now - 50 * min } }),
+      row(2934, "Coil the mooring lines", { ...started(8), ...running, savedAsk: { line: "Closing\u2003since Nov 6, 8:58 AM", since: now - 2 * min } }),
       row(2909, "Clear the slipway", { startPolicy: "on-request", ...flags(false, true), pinnedAt: now - 40 * min }),
       // Only its short name holds "harbour", so a search finds the words a row shows.
       row(2910, "Dredge the channel", { shortTitle: "Harbour channel", startPolicy: "on-request", priority: 0, ...flags(true, false) }),
@@ -912,7 +1001,7 @@ try {
         .map(([section, rows]) => {
           const fresh = section === "queued" || section === "backlog" ? newFilingCount(rows) : 0;
           const failed = failedStartCount(rows.map((r) => r.task));
-          return { section, folds: !OPEN_BY_DEFAULT.has(section), count: rows.length,
+          return { section, folds: !ALWAYS_OPEN.has(section) && !STARTS_OPEN.has(section), count: rows.length,
             newWords: fresh > 0 ? newCountWords(fresh) : undefined,
             failedWords: section === "backlog" && failed > 0 ? failedCountWords(failed) : undefined,
             rows: rows.map(({ task, depth, home, rest }) => ({ key: task.key, depth, rest, word: wordOf(task), trailing: rowTrailing(task),
@@ -1063,10 +1152,18 @@ try {
       ["backlog, never started", { ...unstarted, startPolicy: "on-request", dropEffects: effects([], ["INF-3002"], ["INF-3003", "INF-3004"]) }, null],
       ["backlog, its card still asking", { ...unstarted, startPolicy: "on-request", openQuestions: [{ id: "card-3000", title: "Make the charts public?" }],
         dropEffects: effects([], ["INF-3002"], []) }, null],
-      ["queued behind other work, held by a gate", { ...unstarted, queueWait: { line: "Waiting for a free crewmate · since 9:40 AM", since: now - 20 * min },
+      ["queued behind other work, held by a gate", { ...unstarted, queueWait: { line: "Waiting for a free crewmate\u2003since 9:40 AM", since: now - 20 * min },
         hold: { title: "Held until the allowance resets", text: "It starts once your plan's allowance resets." } }, null],
+      ["another attempt starting, blocked", { ...unstarted, blockedBy: ["INF-3010"], savedAsk: { line: "Starting another attempt\u2003since 9:58 AM", since: now - 2 * min } }, null],
       ["queued, waiting on two tasks", { ...unstarted, startPolicy: "on-request", blockedBy: ["INF-3010", "INF-3011"], flags: { blocked: true, held: false, needsYou: false, ready: false },
         dropEffects: effects([], ["INF-3002", "INF-3005"], ["INF-3003"]) }, null],
+      ["queued, waiting on more tasks than a sentence names", { ...unstarted, startPolicy: "on-request",
+        blockedBy: ["INF-3010", "INF-3011", "INF-3014", "INF-3015", "INF-3016"], flags: { blocked: true, held: false, needsYou: false, ready: false },
+        openQuestions: ["Make the charts public?", "Which harbour first?", "Ring at night?", "Paint the buoys?"].map((title, at) => ({ id: `card-304${at}`, title })),
+        dropEffects: effects([], ["INF-3002", "INF-3005", "INF-3006", "INF-3007"], ["INF-3003"]) }, null],
+      ["interrupted, and waiting on more tasks and an allowance", { activity: "interrupted", workPosture: { state: "idle", reason: "inactive" },
+        waits: [...["INF-3010", "INF-3011", "INF-3014", "INF-3015"].map((label) => ({ id: label, kind: "dependency", label })),
+          { id: "allowance", kind: "allowance", label: "Waiting for allowance" }] }, null],
       ["starting", { ...unstarted, startAttempt: { phase: "preparing", since: now - 5_000 } }, null],
       ["still starting", { ...unstarted, startAttempt: { phase: "preparing", since: now - 20_000 } }, null],
       ["checking whether it started", { ...unstarted, startAttempt: { phase: "checking", since: now - 40_000 } }, null],
@@ -1114,6 +1211,9 @@ try {
       ["held by a gate after starting", { activity: "idle", workPosture: { state: "idle", reason: "inactive" }, hold: { title: "Held for the tide", text: "It goes on at high tide." } }, null],
       ["standing waits with no times", { activity: "idle", workPosture: { state: "idle", reason: "timed-wait" },
         waits: [wait("w-1", "job", "Sounding job"), wait("w-2", "start", "Start at the tide")] }, null],
+      ["waiting for a time", { activity: "idle", workPosture: { state: "active", reason: "timed-wait" } }, null],
+      ["waiting for a time after an interruption", { activity: "interrupted", workPosture: { state: "active", reason: "timed-wait" } }, null],
+      ["put off until a date after an interruption", { activity: "interrupted", workPosture: { state: "idle", reason: "timed-wait", putOff: "date" } }, null],
       ["a lone job wait", { activity: "idle", workPosture: { state: "active", reason: "job" }, waits: [wait("w-3", "job", "Sounding job")] }, null],
       ["a decision wait beside its card", { activity: "idle", workPosture: { state: "idle", reason: "captain" }, waitingCardId: "card-3001-b",
         waits: [wait("w-4", "decision", "Your answer")] }, null],
@@ -1121,10 +1221,18 @@ try {
       // A failed start that lacked room: the bar's notice alone says why and that it starts again by itself.
       ["could not start, starts again once there is room", { ...unstarted, startPolicy: "on-request",
         startNotice: { reason: "This Mac has no subscription that can take this task now.", retries: true },
-        queueWait: { line: "Could not start. This Mac has no subscription that can take this task now. · since 4:20 PM", since: now - 40 * min },
+        queueWait: { line: "Could not start. This Mac has no subscription that can take this task now.\u2003since 4:20 PM", since: now - 40 * min },
         waits: [wait("w-7", "backlog", "Waiting for Start")] }, null],
+      // Each shortage Start now can name: the bar offers it, and asks once in the shortage's own words.
+      ...(["warning", "critical", "memory", "processor"] as const).map((short): [string, Record<string, unknown>, null] => [
+        `queued, waiting for room: ${short}`, { ...unstarted, startPolicy: "when-ready",
+          queueWait: { line: "Waiting for a computer with room", since: now - 6 * min, startNow: { computer: "Harbour Mac", short } } }, null]),
+      ["queued, waiting for something other than room", { ...unstarted, startPolicy: "when-ready",
+        queueWait: { line: "Waiting for a computer with a sign-in", since: now - 6 * min } }, null],
       ["back in the backlog, waiting on a task", { activity: "idle", workPosture: { state: "idle", reason: "dependency" }, backlogSince: now - 15 * min,
         startPolicy: "on-request", blockedBy: ["INF-3010"] }, null],
+      ["a saved plan, waiting on a task", { activity: "idle", workPosture: { state: "idle", reason: "dependency" }, backlogSince: now - 15 * min,
+        savedPlan: true, startPolicy: "on-request", blockedBy: ["INF-3010"] }, null],
       ["its browser in your hands", { activity: "idle", workPosture: { state: "idle", reason: "inactive" },
         browser: { state: "open", site: "localhost:5173", url: "http://localhost:5173/", title: "Chart", control: "captain" } }, null],
       ["merged as a pull request", { status: "done", activity: null, workPosture: undefined, closedReason: "landed", closedAt: now - 31 * min,
@@ -1147,6 +1255,14 @@ try {
       ["a filing under way, built without a plan", { filing: { why: "", originKey: "INF-2990", verdict: "Worth doing now" },
         skippedPlanBecause: "A one-line fix.", intent: null, asks: [ask("a-3", 50, "go ahead")] }, null],
       ["a first mate's own operation", { kind: "operation", intent: null }, null],
+      // Outside request #471: work built on a plan opens the plan.
+      ["backlog, built on a plan answered on its card", { ...unstarted, startPolicy: "on-request",
+        basis: { ref: "INF-2970", verified: true, task: { id: "t-2970", key: "INF-2970", title: "Plan the harbour chart", cardId: "card-2970" } } }, null],
+      ["built on a task with no answered card", {
+        basis: { ref: "INF-2971", verified: true, task: { id: "t-2971", key: "INF-2971", title: "Find where the reef moved" } } }, null],
+      ["a part whose basis is its parent", { parentId: "t-2970",
+        basis: { ref: "INF-2970", verified: true, task: { id: "t-2970", key: "INF-2970", title: "Plan the harbour chart", cardId: "card-2970" } } }, null],
+      ["its basis is no longer found", { basis: { ref: "INF-404", verified: false } }, null],
     ];
     // The Files tab's bound: every way two cards can each hold at most two items of a small pool that has each way two
     // items can be the same content or not - a file on both cards, a file and a picture of the same bytes, two copies of
@@ -1196,6 +1312,8 @@ try {
       24 * 60 * min, 52 * 60 * min + 30 * min];
     const timeline = { lengths: lengths.map((ms) => [ms, timeWords(ms)]),
       lanes: TASK_TIME_LANES.map((lane) => [lane, laneWords(lane)]) };
+    // The phones read a sentence that leaves nothing out as one with no rows.
+    const withRows = <T extends { rows?: readonly string[] }>(line: T | null) => (line ? { ...line, rows: line.rows ?? [] } : null);
     return { now, filesBound, timeline, cases: cases.map(([name, patch, live]) => {
       const given = { ...base, ...patch } as unknown as TaskDetail;
       // The host's own fact on a parent: the most pressing word of its open parts and of the open work under its
@@ -1213,13 +1331,14 @@ try {
       const question = end && !refusal ? dropQuestionOf(row.key, end, effects, row.openQuestions) : null;
       return { name, row, live: live ? { text: "", since: live.since } : null, bar, pillTone: recordPillToneOf(row),
         status: { mark: read.mark, word: read.word, reason }, notice: start.notice,
-        tabs: taskTabsOf(null, taskTabFactsOf(row)).map((tab) => ({ kind: tab.kind, label: tab.label, count: tab.count })),
+        // The phone draws one tab named Browser for every page, so its pages and titles stay out of the reading.
+        tabs: taskTabsOf(row.browser?.state === "stopped" ? row.browser : row.browser && { ...row.browser, title: "", pages: undefined }, taskTabFactsOf(row)).map((tab) => ({ kind: tab.kind, label: tab.label, count: tab.count })),
         files: filesReading(row),
         crew: crewStateOf(row, live ? { taskId: row.id, text: "", since: live.since } : null),
-        attention: recordAttentionOf(row, now),
+        attention: withRows(recordAttentionOf(row, now)),
         closed: closed?.map((part) => ("text" in part ? part.text : "at" in part ? checksFinishedAgo(part.at, now) : part.change.words)).join("") ?? null,
-        fold: recordWordsFoldName(row), asks: recordAsksOf(row).map((entry) => entry.id),
-        drop: end ? { refusal, question } : null };
+        buildsOn: recordBuildsOn(row), fold: recordWordsFoldName(row), asks: recordAsksOf(row).map((entry) => entry.id),
+        drop: end ? { refusal, question: question?.map(withRows) ?? null } : null };
     }) };
   }
   /**
@@ -1255,8 +1374,16 @@ try {
         workPosture: { state: "idle", reason: "inactive" }, backlogSince: now - 15 * min })],
       ["backlog, started and waiting on a task", row(3109, "Repair the winch", { ...started(50), activity: "idle",
         workPosture: { state: "idle", reason: "dependency" }, backlogSince: now - 15 * min, blockedBy: ["INF-3101"] })],
+      ["backlog, a saved plan", row(3149, "Plan the new breakwater", { ...started(50), activity: "idle",
+        workPosture: { state: "idle", reason: "inactive" }, backlogSince: now - 15 * min, savedPlan: true })],
       ["queued", row(3110, "Count the buoys", { startPolicy: "when-ready" })],
       ["queued, waiting on a task", row(3111, "Light the buoys", { startPolicy: "when-ready", ...flags(true, false), blockedBy: ["INF-3110"] })],
+      // Each shortage Start now can name, since the phone words the question itself.
+      ...(["warning", "critical", "memory", "processor"] as const).map((short, at): [string, PanelTaskRow] => [
+        `queued, waiting for room: ${short}`, row(3130 + at, "Weigh the anchor", { startPolicy: "when-ready",
+          queueWait: { line: "Waiting for a computer with room", since: now - 6 * min, startNow: { computer: "Harbour Mac", short } } })]),
+      ["queued, waiting for something other than room", row(3134, "Weigh the kedge", { startPolicy: "when-ready",
+        queueWait: { line: "Waiting for a computer with a sign-in", since: now - 6 * min } })],
       ["queued, starting", row(3112, "Ring the bell", { startPolicy: "when-ready", startAttempt: { phase: "preparing", since: now - 5_000 } })],
       // INF-8452: a task handed to the first mate lists under Working with nothing to start or queue.
       ["handed to the first mate", row(3128, "Draft the harbour notice", { startPolicy: "on-request", assignee: "firstmate", firstmate: "handed" })],
@@ -1288,6 +1415,12 @@ try {
         pinnedAt: now - min })],
     ];
     const targets = ["waiting", "backlog", "queued", "working", "landed", "drop"] as const;
+    // The phone asks from a row's long press in an alert, which says the sentences as one text and opens no rows.
+    const asked = (move: unknown) => {
+      if (typeof move !== "object" || move === null || !("lines" in move)) return move;
+      const { lines, ...rest } = move as { lines: NamedLine[] };
+      return { ...rest, sentence: namedLinesText(lines) };
+    };
     const readings = rows.map(([name, task, earlier]) => {
       const lane = earlier ?? boardLaneOf(task);
       if (lane === null) throw new Error(`${name} has no lane`);
@@ -1297,7 +1430,7 @@ try {
       const group = earlier ?? (pinned ? "pinned" : (state ?? "earlier"));
       const home = group === "pinned" ? state : null;
       return { name, row: task, lane, menu: boardMenuOf(task, lane, context),
-        moves: Object.fromEntries(targets.map((target) => [target, boardMoveOf(task, lane, target, context)])),
+        moves: Object.fromEntries(targets.map((target) => [target, asked(boardMoveOf(task, lane, target, context))])),
         rowStart: rowStartOf(task), group, home, controls: rowControlsOf(task, group, home) };
     });
     const part = (key: string, title: string, started: boolean) => ({ key, title, started });
@@ -1308,14 +1441,16 @@ try {
       ["one task waiting, two working", { parts: [], waiting: named(["INF-3202"]), underway: named(["INF-3204", "INF-3203"]) }],
       ["two tasks waiting", { parts: [], waiting: named(["INF-3206", "INF-3205"]), underway: [] }],
       ["a part still open", { parts: [part("INF-3207", "Sound the channel", false)], waiting: [], underway: [] }],
+      ["more waiting and working than a sentence names", { parts: [], waiting: named(["INF-3211", "INF-3212", "INF-3213", "INF-3214", "INF-3215"]),
+        underway: named(["INF-3216", "INF-3217", "INF-3218", "INF-3219"]) }],
       ["a part started", { parts: [part("INF-3207", "Sound the channel", false), part("INF-3208", "Mark the reef", true)], waiting: [], underway: [] }],
     ];
     const asking = [{ id: "card-3201", title: "Make the charts public?" }, { id: "card-3209", title: "Which harbour first?" }];
     const drops = [...effects.map(([name, read]) => ({ name, questions: [] as typeof asking, read })),
       { name: "a card still asking and a part still open", questions: asking.slice(0, 1), read: effects[4]?.[1] ?? null },
       { name: "two cards still asking", questions: asking, read: effects[1]?.[1] ?? null }]
-      .map(({ name, questions, read }) => ({ name, key: "INF-3201", effects: read, questions, ask: dropAskOf("INF-3201", read, questions) }));
-    const stops = [[], asking.slice(0, 1), asking].map((questions) => ({ key: "INF-3201", questions, sentence: stopSentenceOf("INF-3201", questions) }));
+      .map(({ name, questions, read }) => ({ name, key: "INF-3201", effects: read, questions, ask: asked(dropAskOf("INF-3201", read, questions)) }));
+    const stops = [[], asking.slice(0, 1), asking].map((questions) => ({ key: "INF-3201", questions, sentence: namedLinesText(stopLinesOf("INF-3201", questions)) }));
     return { readings, drops, stops };
   }
   /** INF-3634: the desktop's fixed stars - the constellation's places over the orbits a crew fills, and where a settled
@@ -1348,6 +1483,146 @@ try {
       return { crew, pinned, stars, joins: (frame.starJoins ?? []).map((j) => [j.fromId, j.toId]) };
     });
     return { places, stages };
+  }
+  /**
+   * A task that moves between computers (docs/crew-orbits.md): the rule's own histories, its wires on each solid, and
+   * whole boards the desktop's stage drew step by step, for both phones' twin (PhoneCrewMoves) to replay.
+   */
+  function crewMoveReadings() {
+    const random = seededRandom(25124);
+    const round = (n: number) => Math.round(n * 1e4) / 1e4;
+    type Said = { from: string; to: string; state: "waiting" | "moving" };
+    const states = ["waiting", "moving"] as const;
+    const ids = ["crew-1", "crew-2", "crew-3", "crew-4", "crew-5"];
+    const histories = Array.from({ length: 8 }, () => {
+      const moves = new CrewMoves();
+      const groups = ["home", "studio", "cloud:e2b"];
+      const at = new Map<string, string>(ids.map((id) => [id, pickFrom(random, groups)]));
+      const said = new Map<string, Said | null>();
+      let now = 1000;
+      return Array.from({ length: 45 }, (_, n) => {
+        const id = pickFrom(random, ids);
+        const held = said.get(id);
+        const here = at.get(id) as string;
+        const roll = random();
+        const gone = roll < 0.05;
+        if (gone) { moves.forget(id); said.delete(id); }
+        else {
+          if (!held || roll < 0.15) {
+            const to = pickFrom(random, groups);
+            said.set(id, to === here ? null : { from: here, to, state: pickFrom(random, states) });
+          } else if (held.state === "waiting" && roll < 0.65) said.set(id, { ...held, state: "moving" });
+          else {
+            if (random() < 0.6) at.set(id, held.to);
+            said.set(id, null);
+          }
+          moves.record(id, at.get(id) as string, said.get(id) ?? null, now, n === 0);
+        }
+        const record = { id, at: gone ? null : at.get(id), said: gone ? null : (said.get(id) ?? null), now, opened: n === 0 };
+        const elapsed = pickFrom(random, [17, 91, 403, 1607]);
+        const still = random() < 0.08;
+        now += elapsed;
+        moves.step(now, still, elapsed);
+        return {
+          record, now, elapsed, still,
+          moves: ids.flatMap((each) => {
+            const move = moves.of(each);
+            return move ? [[each, move.from, move.to, move.phase, moves.otherSeat(each) ?? null, round(moves.way(move).shared), round(moves.way(move).thin)]] : [];
+          }),
+        };
+      });
+    });
+    const side = (x: number, y: number, alpha: number, work: number) => ({ x, y, size: 26, alpha, depth: 0.5, work, strength: 0.55 + 0.45 * work });
+    const home = { x: 0, y: 0, home: true };
+    const right = { x: 420, y: 0, home: false };
+    const left = { x: -380, y: 0, home: false };
+    type Phase = "waiting" | "crossing" | "landing" | "returning";
+    const samples: Array<{ phase: Phase; now: number; still?: boolean; shared?: number; from?: typeof home; to?: typeof home }> = [
+      { phase: "crossing", now: 2300 }, { phase: "crossing", now: 3100 }, { phase: "crossing", now: 7400, shared: 1 },
+      { phase: "crossing", now: 5200, shared: 0.4, from: left, to: right }, { phase: "crossing", now: 0, still: true },
+      { phase: "landing", now: 9300 }, { phase: "returning", now: 9700, shared: 1, from: right, to: home },
+    ];
+    const wires = (["low", "medium", "high"] as const).flatMap((tier) => samples.map(({ phase, now, still = false, shared = 0, from = home, to = right }) => {
+      const src = side(from.x + 90, from.y - 40, 1, 1);
+      const dst = side(to.x - 50, to.y + 60, 0.45, phase === "landing" ? 1 : 0);
+      const move = { id: "crew-1", from: "a", to: "b", phase, askedAt: 400, crossAt: still ? 0 : 2000, endAt: 9000, ending: null };
+      const hop = hopOf(move, unitToward(src, to), now, still);
+      const drawn = moveWires(TIER_SOLIDS[tier], { move, way: { shared, thin: shared }, spin: 0.7, src, dst, from, to, now, still, ...(hop ? { hop } : {}) });
+      return {
+        tier, phase, now, still, shared, from, to, src, dst, move: { askedAt: move.askedAt, crossAt: move.crossAt, endAt: move.endAt },
+        strokes: drawn.strokes.map((s) => [s.a.x, s.a.y, s.b.x, s.b.y, s.heat, s.glow, s.alpha, s.width].map(round)),
+        dots: drawn.dots.map((d) => [d.at.x, d.at.y, d.r, d.heat, d.alpha].map(round)),
+      };
+    }));
+    const hops = [0, 200, 700, 1500, 3100, 9400].flatMap((now) => [false, true].map((still) => {
+      const move = { id: "crew-2", from: "a", to: "b", phase: "waiting" as const, askedAt: 0, crossAt: 0, endAt: 0, ending: null };
+      const hop = hopOf(move, { x: 1, y: 0 }, now, still);
+      return { now, still, out: hop ? Array.from({ length: 12 }, (_, n) => round(hopAt(hop, n, 12))) : null };
+    }));
+    const boards = Array.from({ length: 14 }, () => moveBoard(random));
+    return { seeds: ids.map((id) => [id, moveSeed(id)]), way: wayOf("b", "a"), histories, wires, hops, boards };
+  }
+  /** One board's tasks as they move, and what the desktop's stage drew of each at every step. */
+  function moveBoard(random: () => number) {
+    const HOME = "this-mac";
+    const devices = ["d0", "d1", "d2"].map((id) => ({ id, kind: "work" as const, name: `Computer ${id}`, pairedAt: 1, inReach: id !== "d2" }));
+    const places = [HOME, "d0", "d1", "d2", "cloud:e2b", "cloud:agent37", "cloud:a-later-provider"];
+    const model = new ComputerOrbits(1000, random);
+    model.configure(devices, "Mac");
+    type Row = { id: string; at: string; move: { from: string; to: string; state: "waiting" | "moving" } | null };
+    const crew: Row[] = Array.from({ length: pickFrom(random, [2, 5, 9]) }, (_, i) => ({ id: `t${i}`, at: pickFrom(random, places), move: null }));
+    const group = (end: string) => (end === HOME ? "home" : end.startsWith("cloud:") ? cloudGroupOf(end.slice(6)) : end);
+    const seat = (row: Row, opened: boolean) => {
+      const cloud = row.at.startsWith("cloud:");
+      model.setPlacement(row.id, row.at === HOME || cloud ? null : row.at, cloud ? row.at.slice(6) : null);
+      model.setMove(row.id, row.move, opened);
+    };
+    const change = (row: Row) => {
+      if (!row.move) {
+        const to = pickFrom(random, places);
+        row.move = to === row.at ? null : { from: row.at, to, state: random() < 0.6 ? "waiting" : "moving" };
+      } else if (row.move.state === "waiting" && random() < 0.7) row.move = { ...row.move, state: "moving" };
+      else {
+        if (random() < 0.6) row.at = row.move.to;
+        row.move = null;
+      }
+    };
+    let now = 1000;
+    const steps = Array.from({ length: 36 }, (_, n) => {
+      if (n === 0) {
+        for (const row of crew) { if (random() < 0.5) change(row); seat(row, true); model.spawn(row.id, "working", now, true, "high"); }
+        model.settleBootRoster(now);
+      } else if (n % 12 === 11 && crew.length > 1) {
+        const [gone] = crew.splice(Math.floor(random() * crew.length), 1);
+        model.leave((gone as Row).id, "home", now);
+      } else {
+        const row = pickFrom(random, crew);
+        change(row);
+        seat(row, false);
+      }
+      const rows = crew.map(({ id, at, move }) => ({ id, at, move }));
+      const wait = pickFrom(random, [17, 91, 403, 1607]);
+      const frames = [0, wait].map((ms) => {
+        now += ms;
+        const frame = model.update(now);
+        const crossing = new Map((frame.moves ?? []).map((move) => [move.id, move.draw.move]));
+        const drawn = Object.fromEntries(crew.map(({ id }) => {
+          const seen = frame.crew.filter((c) => c.id === id && c.phase !== "leaving");
+          if (seen.length !== 1) throw new Error(`The desktop draws ${id} ${seen.length} times`);
+          const move = crossing.get(id);
+          return [id, move ? ["halves", model.groupOf(id), move.from, move.to] : [seen[0]?.hop ? "hops" : "whole", model.groupOf(id)]];
+        }));
+        // A phone closes an emptied group at once, so its names are the desktop's only while no move is ending.
+        const ending = crew.some(({ id, move }) => {
+          const said = move?.state === "moving" && group(move.from) && group(move.to) ? move : null;
+          const shown = crossing.get(id);
+          return said ? shown?.from !== group(said.from) || shown?.to !== group(said.to) : shown !== undefined;
+        });
+        return { now, drawn, names: ending ? null : model.labeled().filter(({ id }) => id !== "home").map(({ name }) => name) };
+      });
+      return { rows, frames };
+    });
+    return { devices: devices.map(({ id, name, inReach }) => ({ id, name, inReach })), steps };
   }
   /**
    * INF-10492's pick C, the large fleet's galaxy: the desktop's arm table, star dust, glyph sizes and switch,

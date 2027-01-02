@@ -41,6 +41,7 @@ import type { HostCapabilities } from "../host";
 import { hostEnv } from "../hostEnv";
 import { forgeHostIntegrationIds } from "../integrations/providers/forgeHosts";
 import { type McpRuns, parseRuns } from "../integrations/providers/mcp/runs";
+import { waitsToHear } from "../placed/moveReasons";
 import { hostPlatform } from "../platform";
 import { MOVE_FROM_A_VIEW } from "../secrets/fromAWindow";
 import { sealedFor } from "../standby/sealedSecrets";
@@ -49,11 +50,12 @@ import type { ViewWindows } from "../viewWindows";
 import { DEVICE_REACH_WAIT_MS, type DevicesReachHost, devicesReach } from "./devicesReach";
 import { serviceBeside } from "./joinHere";
 import { leaveBehind } from "./leaveBehind";
-import { type HomeHandOver, type LocalTask, OutgoingHomeMove } from "./outgoing";
+import { type HomeHandOver, type LocalTask, OutgoingHomeMove, type OutgoingHost } from "./outgoing";
 import { pinnedReach, pinnedReachThrough } from "./reach";
 import { HOME_MOVING } from "./record";
 import { moveSecretsHost } from "./secrets";
 import { askSignInsAgain, forgeAccountId } from "./signInAgain";
+import { taskMoveRefusal } from "./taskRefusal";
 
 /**
  * Stops everything the first mate does but its connection to its devices,
@@ -64,6 +66,7 @@ import { askSignInsAgain, forgeAccountId } from "./signInAgain";
 async function quiesce(services: CoreServices, stopCopies: () => void): Promise<void> {
   // The copies on other computers stop following before the last copy.
   stopCopies();
+  services.stopContainerAsks();
   services.jobs.disposeAll();
   services.ticker.stop();
   services.corrections?.stop();
@@ -88,9 +91,12 @@ async function quiesce(services: CoreServices, stopCopies: () => void): Promise<
   // end: each close's sweep records the jobs it kept as this computer's,
   // which the stop then names under the entry it makes.
   await services.leftovers.allSettled();
+  // Each closed task's save and removal waits for its sweep, and the record
+  // that crosses must say how it ended: this computer's folders stay behind.
+  await services.supervisor.settling.closing.workspacesRetired();
   // After the crew too, whose last callbacks may still keep an answer.
   await services.placed.answersWritten();
-  services.stopGitRoute();
+  await services.stopGitRoute();
 }
 
 /**
@@ -188,6 +194,54 @@ export function homeMoveStaging(userData: string): string {
   return join(userData, HOME_MOVING);
 }
 
+/** The started tasks here as the move reads, asks and cancels them (`OutgoingHost`). */
+export function taskMovesOf({
+  tasks,
+  supervisor,
+}: {
+  tasks: Pick<CoreServices["tasks"], "listActive">;
+  supervisor: Pick<CoreServices["supervisor"], "moves">;
+}): Pick<OutgoingHost, "localTasks" | "moveTask" | "lookAgain" | "cancelTask"> {
+  return {
+    localTasks: async (to, signal) => {
+      const found: LocalTask[] = [];
+      for (const record of tasks.listActive()) {
+        if (supervisor.moves.computerOf(record) !== RUNS_ON_THIS_MAC) continue;
+        const handle = `${record.key || record.id} "${record.title}"`;
+        const move = record.shape?.computer_move;
+        const moving = move
+          ? {
+              to: move.to,
+              ...(move.problem ? { problem: `${handle} cannot move: ${move.problem}` } : {}),
+              ...(waitsToHear(move.problemSaid) ||
+              (!move.problem && supervisor.moves.eligibility.waitsForDestination(record.id))
+                ? { unanswered: true as const }
+                : {}),
+            }
+          : undefined;
+        signal?.throwIfAborted();
+        const options = await supervisor.moves.readMoveOptions(record.id, new Set([to]));
+        found.push({
+          id: record.id,
+          handle,
+          ...(moving ? { moving } : {}),
+          ...taskMoveRefusal(handle, options, to),
+        });
+      }
+      return found;
+    },
+    moveTask: (taskId, to) => supervisor.moves.requestComputerMove(taskId, to, "captain"),
+    lookAgain: (taskId) => {
+      void supervisor.moves.runComputerMove(taskId).catch((caught: unknown) => {
+        console.warn(`[home-move] could not look at a task's move again: ${String(caught)}`);
+      });
+    },
+    cancelTask: (taskId) => {
+      void supervisor.moves.cancelComputerMove(taskId, "captain");
+    },
+  };
+}
+
 export function outgoingHomeMove(
   services: CoreServices,
   host: HostCapabilities,
@@ -280,51 +334,12 @@ export function outgoingHomeMove(
     addMovedHome: (name, destinationId) => services.devices.addMovedHome(name, destinationId),
     removeMovedHome: (deviceId) => services.devices.removeMovedHome(deviceId),
     keptJobs: services.leftovers.keptJobs,
+    moveLeftoverNotes: (from, to) => services.tasks.moveLeftoverNotes(from, to),
     leaveBehind: (deviceId, leave) =>
       leaveBehind(userData, services.devices, deviceId, leave, (line) =>
         console.warn(`[home-move] ${line}`),
       ),
-    localTasks: async (to, signal) => {
-      const found: LocalTask[] = [];
-      for (const record of services.tasks.listActive()) {
-        if (services.supervisor.moves.computerOf(record) !== RUNS_ON_THIS_MAC) continue;
-        const handle = `${record.key || record.id} "${record.title}"`;
-        const move = record.shape?.computer_move;
-        const moving = move
-          ? {
-              to: move.to,
-              ...(move.problem ? { problem: `${handle} cannot move: ${move.problem}` } : {}),
-            }
-          : undefined;
-        signal?.throwIfAborted();
-        const options = await services.supervisor.moves.readMoveOptions(record.id, new Set([to]));
-        // Movable means movable to this computer: its own refusal shows before the click.
-        const destination = options.ok
-          ? options.destinations.find((each) => each.id === to)
-          : undefined;
-        const unavailable = options.ok
-          ? (destination?.unavailable ??
-            (destination ? undefined : "that computer cannot take it."))
-          : undefined;
-        found.push({
-          id: record.id,
-          handle,
-          ...(moving ? { moving } : {}),
-          ...(options.ok && !unavailable
-            ? { movable: true }
-            : {
-                movable: false,
-                refusal: options.ok ? `${handle} cannot move: ${unavailable}` : options.text,
-                ...(destination?.unanswered ? { unanswered: true as const } : {}),
-              }),
-        });
-      }
-      return found;
-    },
-    moveTask: (taskId, to) => services.supervisor.moves.requestComputerMove(taskId, to, "captain"),
-    cancelTask: (taskId) => {
-      void services.supervisor.moves.cancelComputerMove(taskId, "captain");
-    },
+    ...taskMovesOf(services),
     projects: () => {
       const projects = services.repos
         .list()

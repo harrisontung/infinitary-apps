@@ -4,12 +4,10 @@ import { fencedSpans } from "@shared/outsideData";
 import { ANSWER_CHANGED } from "../../src/core/integrations/answerWatch";
 import { PANEL_FENCE } from "../../src/core/integrations/providers/panelOffers";
 import { YOUR_PANELS_WORDS } from "../../src/renderer/src/settings/generalWords";
-import {
-  INTEGRATION_APPROVAL_WORDS,
-  INTEGRATION_RULE_WORDS,
-  integrationApprovalTitle,
-} from "../../src/shared/integrations";
+import { INTEGRATION_RULE_WORDS, integrationApprovalTitle } from "../../src/shared/integrations";
+import { parseServedInput } from "../../src/shared/servedFrame";
 import { scratchDir } from "../helpers/scratchDirs";
+import { askTitle, pressAllow } from "./allowMenu";
 import { cardBody, panelBody } from "./frames";
 import { type LaunchedApp, launchApp, SHORT_TICK } from "./launch";
 import { resizeWindow } from "./layout";
@@ -60,6 +58,7 @@ import { pressKey, runFromSearch } from "./windowKeys";
 const PANEL = "meals";
 const FIXTURE = join(process.cwd(), "tests", "fixtures", "personal-offers", PANEL);
 const ADD_TITLE = integrationApprovalTitle("Add meal", "Meals");
+const CREW_ADD_TITLE = askTitle.action(MEALS_CREW_MARKER, "Add meal", "Meals");
 
 let launched: LaunchedApp | undefined;
 test.afterEach(async () => {
@@ -96,18 +95,17 @@ async function withMeals() {
   return { app, page, day, ask, crew, rule, userDataDir };
 }
 
-const approvals = (page: Page) =>
+const approvals = (page: Page, title = ADD_TITLE) =>
   page.evaluate(
     async (wanted) =>
       (await window.infinitary.cards.list()).filter((card) => card.title === wanted).length,
-    ADD_TITLE,
+    title,
   );
 
-async function allowOnce(page: Page): Promise<void> {
-  await expect.poll(() => approvals(page), { timeout: 30_000 }).toBe(1);
-  await showCard(page, ADD_TITLE);
-  const once = { name: INTEGRATION_APPROVAL_WORDS.once, exact: true };
-  await pressKey(shownCard(page, ADD_TITLE).getByRole("button", once), "Enter");
+async function allowOnce(page: Page, title = ADD_TITLE): Promise<void> {
+  await expect.poll(() => approvals(page, title), { timeout: 30_000 }).toBe(1);
+  await showCard(page, title);
+  await pressAllow(shownCard(page, title), "once");
 }
 
 async function shot(page: Page, name: string, region = shownCard(page, ADD_TITLE)) {
@@ -209,16 +207,16 @@ test("a crewmate finds the panel from its own shell, and the click on its card r
   await input.fill(`${SPAWN_PROMPT_MARKER} ${MEALS_CREW_MARKER}`);
   await input.press("Enter");
 
-  await expect.poll(() => approvals(page), { timeout: 60_000 }).toBe(1);
+  await expect.poll(() => approvals(page, CREW_ADD_TITLE), { timeout: 60_000 }).toBe(1);
   expect(crew.listed).toContain("Meals");
   expect(crew.shown).toContain("add_meal");
   expect(crew.shown).toContain("list_meals");
   expect(crew.shown).not.toContain("clear_week");
-  await showCard(page, ADD_TITLE);
-  await expect(cardBody(page, ADD_TITLE).locator("body")).toContainText(CREW_REASON);
+  await showCard(page, CREW_ADD_TITLE);
+  await expect(cardBody(page, CREW_ADD_TITLE).locator("body")).toContainText(CREW_REASON);
   await expect(day).toContainText("–");
 
-  await allowOnce(page);
+  await allowOnce(page, CREW_ADD_TITLE);
   await expect(day).toContainText(MEAL.meal, { timeout: 30_000 });
   await expect
     .poll(() => crew.heard ?? "", { timeout: 30_000 })
@@ -260,7 +258,12 @@ test("an Automation rule on an offered read wakes the first mate with the line a
   await allowOnce(page);
   await expect(day).toContainText("Roast", { timeout: 30_000 });
   await expect.poll(() => rule.turns.length, { timeout: 60_000 }).toBe(1);
-  expect(fencedSpans(rule.turns[0] ?? "").map(({ label, words }) => [label, words])).toEqual([
-    [PANEL_FENCE, 'Tuesday: "Roast"'],
-  ]);
+  // One turn may also carry what came of the press, since messages close together share a turn
+  // (docs/inbox.md): only the rule's own message is read.
+  const fromRule = (parseServedInput(rule.turns[0] ?? "") ?? []).filter(
+    (message) => message.origin === "scheduled",
+  );
+  expect(
+    fromRule.map(({ body }) => fencedSpans(body).map(({ label, words }) => [label, words])),
+  ).toEqual([[[PANEL_FENCE, 'Tuesday: "Roast"']]]);
 });

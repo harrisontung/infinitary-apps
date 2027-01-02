@@ -1,8 +1,8 @@
 import Foundation
 import Observation
 
-/// INF-5445 piece 2: each open card's unsent draft on the phone - the body's answers as it last read them, the words in
-/// the card's field, its queued notes and the model picked on its review button - kept in memory while the app runs and shared with every other screen through
+/// INF-5445 piece 2: each shown card's unsent draft on the phone - the body's answers as it last read them, the words in
+/// the card's field, its queued notes and what is picked on its buttons' menus - kept in memory while the app runs and shared with every other screen through
 /// the first mate's computer (docs/ios.md, "Unsent picks on the phone"; `PhoneDraftSync` holds the rules). Nothing here
 /// is written to the phone's saved connection file, and nothing is sent to anyone until the captain presses a button or
 /// sends a reply.
@@ -18,14 +18,39 @@ import Observation
     /// Whether the computer reads a model pick (`review-model-menu`), as its welcome said: a draft or a press carrying one
     /// is refused whole by a computer that does not.
     public internal(set) var takesReviewModels = false
+    /// The settings picked on each plan card's approval, as the draft keeps them (`PhoneBuildPicks`); none is as usual.
+    public private(set) var buildSettings: [String: PhoneJSON] = [:]
+    /// Whether the computer reads picked build settings (`build-menu`), as its welcome said, as `takesReviewModels` does
+    /// for a model.
+    public internal(set) var takesBuildSettings = false
+    /// The preview settings each card's page set itself, as its body last read them (`FrameAnswers.pageSet` on the Mac).
+    @ObservationIgnored private var pageSet: [String: Set<String>] = [:]
+    /// How many picks each ended card's draft still holds unsent, as the computer counts them; no entry for an open card, or
+    /// from a computer that keeps no ended card's draft.
+    public private(set) var unsentPicks: [String: Int] = [:]
+    /// The questions of each open card that still hold a pick brought over from an ended card that asked the same
+    /// (docs/card-authoring.md, "A question asked again"); no entry where none does.
+    public private(set) var broughtOver: [String: [String]] = [:]
+    /// The kind of yes picked on each card's Allow menu (`PhoneAllowMenu`), as the draft keeps it; none is its start.
+    public private(set) var allows: [String: String] = [:]
+    /// Whether the computer shares an Allow menu's pick (`allow-menu`), as its welcome said: one that does not is read
+    /// with a card's separate buttons.
+    public internal(set) var takesAllow = false
     /// The bodies on screen for each card, which take another screen's answers at once (the bridge's `fill`).
     @ObservationIgnored private var bodies: [String: [UUID: @MainActor (PhoneJSON) -> Bool]] = [:]
     /// The cards whose field holds the keyboard: another screen's words wait until it lets go.
     @ObservationIgnored private var typing = Set<String>()
     /// Another screen's words that arrived while the card's field was typed in, with the words they arrived over.
     @ObservationIgnored private var waitingWords: [String: (words: String, over: String?)] = [:]
+    /// The card typed in, whose newer version waits.
+    public let typed = PhoneTypedCard()
+    /// Another screen's answers that arrived while a newer version waited: the version typed in reads its answers back
+    /// without those to a question only the newer one asks.
+    @ObservationIgnored private var waitingAnswers: [PhoneJSON] = []
     /// The opening each card's draft here belongs to, as the computer's cards last said.
     @ObservationIgnored private var openings: [String: String?] = [:]
+    /// The cards that ended and are still up, as the computer's cards last said.
+    @ObservationIgnored private var ended = Set<String>()
     @ObservationIgnored private var sync: PhoneDraftSync!
 
     /// `send` sends one change to the computer, `canSend` says whether one can reach it now, and `later` runs a closure
@@ -36,8 +61,12 @@ import Observation
         sync = PhoneDraftSync(PhoneDraftDeps(
             local: local,
             opening: { [unowned self] in self.openings[$0].map(PhoneDraftOpening.known) ?? .unknown },
+            ended: { [unowned self] in self.ended.contains($0) },
             apply: { [unowned self] in self.apply($0, $1) },
+            unsentPicks: { [unowned self] in self.set(\.unsentPicks, $0, $1) },
+            broughtOver: { [unowned self] in self.set(\.broughtOver, $0, $1.isEmpty ? nil : $1) },
             send: send, canSend: canSend, later: later))
+        typed.comesUp = { [unowned self] in self.bringWaitingAnswers($0) }
     }
 
     /// Whether the computer keeps drafts, as a welcome's reading said.
@@ -47,11 +76,29 @@ import Observation
     public func fill(_ cardID: String) -> PhoneJSON { answers[cardID] ?? .array([]) }
 
     /// The card's body read its answers. A reading the phone already holds still reaches the rules: it shows the body
-    /// took another screen's answer, which `PhoneDraftSync` then stops holding over the body's words.
-    public func read(_ cardID: String, answers reading: PhoneJSON) {
+    /// took another screen's answer, which `PhoneDraftSync` then stops holding over the body's words. `pageSet` names the
+    /// preview settings the page set itself.
+    public func read(_ cardID: String, answers reading: PhoneJSON, pageSet settings: Set<String> = []) {
         let before = local(cardID)
+        pageSet[cardID] = settings.isEmpty ? nil : settings
         if answers[cardID] != reading { answers[cardID] = reading }
         sync.changed(cardID, before: before, after: local(cardID), read: true)
+    }
+
+    /// Whether an ended card holds something the captain has not sent, which its Send my answers sends. Words and notes
+    /// count as they stand here, before the computer has them.
+    public func sendsAnswers(_ cardID: String) -> Bool {
+        guard let picks = unsentPicks[cardID] else { return false }
+        return picks > 0 || notes[cardID] != nil
+            || words[cardID]?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
+    }
+
+    /// Whether an ended card's minus puts it aside, since something on it is unsent, or closes it (docs/card-authoring.md,
+    /// "What you left on a card that ended"). What was entered a moment ago goes to the computer first: it puts aside only
+    /// a card whose draft it holds, and its Close would delete a pick it has not counted.
+    public func minusPutsAside(_ cardID: String) async -> Bool {
+        await sync.settle(cardID)
+        return sendsAnswers(cardID)
     }
 
     /// The captain changed the words in the card's field.
@@ -81,6 +128,40 @@ import Observation
         sync.changed(cardID, before: before, after: local(cardID))
     }
 
+    /// The captain changed one setting on the plan card's approval menu, or took them all back to usual. The change goes
+    /// onto the picks as they stand now, which another screen may have changed while the menu was open.
+    public func pick(_ cardID: String, build change: PhoneBuildPicks.Change, actionID: String) {
+        guard takesBuildSettings else { return }
+        let held = buildSettings[cardID].flatMap(PhoneBuildPicks.init)
+        let picked = PhoneBuildPicks.changed(held?.actionID == actionID ? held : nil, actionID: actionID, change)?.stored
+        guard buildSettings[cardID] != picked else { return }
+        let before = local(cardID)
+        buildSettings[cardID] = picked
+        sync.changed(cardID, before: before, after: local(cardID))
+    }
+
+    /// The captain cleared the picks brought over to the card, as if none had been. A body on screen takes each question
+    /// back to how the card wrote it and reads that back, so one they may skip shows and sends its Default again.
+    public func clearBroughtOver(_ cardID: String) {
+        guard let names = broughtOver[cardID] else { return }
+        let empty: [String: PhoneJSON] = ["values": .array([]), "changed": .bool(false)]
+        let cleared = names.map { name in PhoneJSON.object(empty.merging(["name": .string(name)]) { $1 }) }
+        let skips = names.map { name in PhoneJSON.object(empty.merging(["name": .string(name), "skipped": .bool(true), "cleared": .bool(true)]) { $1 }) }
+        let before = local(cardID)
+        broughtOver[cardID] = nil
+        for fill in (bodies[cardID] ?? [:]).values { _ = fill(.array(skips)) }
+        set(\.answers, cardID, .array(PhoneDraftSync.withDraftAnswers(answers[cardID]?.list ?? [], cleared)))
+        sync.changed(cardID, before: before, after: local(cardID))
+    }
+
+    /// The captain picked a yes on the card's Allow menu, by its kind, or the card's own default (nil).
+    public func pick(_ cardID: String, allow picked: String?) {
+        guard takesAllow, allows[cardID] != picked else { return }
+        let before = local(cardID)
+        allows[cardID] = picked
+        sync.changed(cardID, before: before, after: local(cardID))
+    }
+
     /// The card's field holds the keyboard, or lets it go; words that waited on it show once it lets go, unless the
     /// captain typed there since they arrived.
     public func typing(_ cardID: String, _ holds: Bool) {
@@ -106,6 +187,9 @@ import Observation
     /// did not hold before, whose draft is then read.
     @discardableResult public func cards(_ cards: [PhoneCard]) -> Bool {
         let present = Dictionary(cards.map { ($0.id, $0.lifecycleID) }, uniquingKeysWith: { $1 })
+        ended = Set(cards.filter { $0.endedLine != nil }.map(\.id))
+        typed.cards(cards)
+        if !typed.waiting { waitingAnswers = [] }
         var arrived = false
         for (cardID, opening) in openings where present[cardID].map({ $0 != opening }) ?? true { drop(cardID) }
         for (cardID, opening) in present where openings[cardID].map({ $0 != opening }) ?? true {
@@ -117,7 +201,7 @@ import Observation
 
     /// Every open card's draft, as the phone read them at a welcome.
     public func welcome(_ drafts: [PhoneCardDraft]) {
-        let held = Set(openings.keys).union(answers.keys).union(words.keys).union(notes.keys).union(reviewModels.keys)
+        let held = Set(openings.keys).union(answers.keys).union(words.keys).union(notes.keys).union(reviewModels.keys).union(allows.keys).union(buildSettings.keys)
         sync.welcome(drafts, cardIDs: held.sorted())
     }
 
@@ -127,17 +211,21 @@ import Observation
     private func drop(_ cardID: String) {
         sync.forget(cardID)
         openings[cardID] = nil
-        answers[cardID] = nil; words[cardID] = nil; notes[cardID] = nil; reviewModels[cardID] = nil
+        answers[cardID] = nil; pageSet[cardID] = nil; words[cardID] = nil; notes[cardID] = nil; reviewModels[cardID] = nil
+        unsentPicks[cardID] = nil; broughtOver[cardID] = nil; allows[cardID] = nil; buildSettings[cardID] = nil
         waitingWords[cardID] = nil; typing.remove(cardID)
     }
 
     private func local(_ cardID: String) -> PhoneDraftLocal {
-        PhoneDraftLocal(answers: answers[cardID].map(\.list), words: words[cardID], notes: notes[cardID],
-                        reviewModel: takesReviewModels ? reviewModels[cardID] ?? .null : nil)
+        PhoneDraftLocal(answers: answers[cardID].map(\.list), pageSet: pageSet[cardID] ?? [], words: words[cardID],
+                        notes: notes[cardID], reviewModel: takesReviewModels ? reviewModels[cardID] ?? .null : nil,
+                        buildSettings: takesBuildSettings ? buildSettings[cardID] ?? .null : nil,
+                        allow: takesAllow ? allows[cardID].map(PhoneJSON.string) ?? .null : nil)
     }
 
     private func apply(_ cardID: String, _ parts: PhoneDraftParts) {
         if let taken = parts.answers {
+            if typed.waiting, typed.standing?.id == cardID { waitingAnswers = PhoneDraftSync.withDraftAnswers(waitingAnswers, taken) }
             // A body on screen takes them at once, even its own kept answers, which replace another screen's answer
             // waiting on a question being typed in, and reads them back; a body born later starts with them. A body
             // skips a value it does not offer, such as a revised card's new option while the earlier body still shows,
@@ -154,6 +242,17 @@ import Observation
         }
         if let given = parts.notes { set(\.notes, cardID, given.isEmpty ? nil : given) }
         if let given = parts.reviewModel { set(\.reviewModels, cardID, given == .null ? nil : given) }
+        if let given = parts.allow { set(\.allows, cardID, given.text) }
+        if let given = parts.buildSettings { set(\.buildSettings, cardID, given == .null ? nil : given) }
+    }
+
+    /// The version that waited draws next: it starts with the answers only it has a question for.
+    private func bringWaitingAnswers(_ cardID: String) {
+        let held = answers[cardID]?.list ?? []
+        let names = Set(held.compactMap { $0["name"].text })
+        let missing = waitingAnswers.filter { $0["name"].text.map { !names.contains($0) } ?? false }
+        waitingAnswers = []
+        if !missing.isEmpty { set(\.answers, cardID, .array(PhoneDraftSync.withDraftAnswers(held, missing))) }
     }
 
     /// Writes one card's part only when it changes: every write redraws each screen that reads the drafts.

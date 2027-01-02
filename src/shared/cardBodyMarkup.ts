@@ -1,6 +1,6 @@
 import { withAppParts } from "./appParts";
+import { REVISION_TARGETS_MAX } from "./cardBodyShape";
 import { cardNavigationParts, cardWordParts } from "./cardParts";
-import { REVISION_TARGETS_MAX } from "./cards";
 import { FRAME_LINK_HREF_MAX, splitCardBodyUrls } from "./linkify";
 import { withTradeoffCharts } from "./tradeoffChart";
 import { withWordings } from "./wordingMarks";
@@ -89,9 +89,20 @@ export function cardBodyMarkup(
   if (bars.length === 0) return { html: drawnParts(marked), marked: false };
   // Each bar needs its own anchor name; the names ride a style block, never
   // the part's own style attribute, which the author may have written.
-  const anchors = bars.map((n) => `[data-inf-changed="${n}"]{anchor-name:--fm-new-${n}}`).join("");
+  // A drawing or picture a maximized card widens past its figure's box has an
+  // anchor too, so the bar can move out beside it (CARD_MAXIMIZED_STYLE).
+  const anchors = bars
+    .map(
+      (n) =>
+        `[data-inf-changed="${n}"]{anchor-name:--fm-new-${n}}` +
+        `[data-inf-changed="${n}"]>:is(svg,img),[data-inf-changed="${n}"]>figure>:is(svg,img){anchor-name:--fm-wide-${n}}`,
+    )
+    .join("");
   const drawn = bars
-    .map((n) => `<i data-inf-bar="" style="position-anchor:--fm-new-${n}"></i>`)
+    .map(
+      (n) =>
+        `<i data-inf-bar="" style="position-anchor:--fm-new-${n};--inf-wide:anchor(--fm-wide-${n} start,99999px)"></i>`,
+    )
     .join("");
   // i18n-exempt: not shown (markup)
   return {

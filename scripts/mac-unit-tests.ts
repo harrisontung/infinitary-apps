@@ -1,7 +1,9 @@
 // INF-1258's accepted mac-unit-only option: Linux runs the complete Vitest
 // suite; the full-check Mac lane runs only cases/readings Linux cannot cover.
 // An edited file here keeps three local rounds beside the branch check's three
-// on Linux, which skips its Mac cases (scripts/unit-repeats.ts, INF-17739).
+// on Linux, which skips its Mac cases (scripts/unit-repeats.ts, INF-17739),
+// except one that starts an installed browser, whose three rounds run on a Mac
+// check machine by request (scripts/installed-browser.ts, `requestedMacFiles`).
 // Keep mixed files whole: their platform-independent cases may run twice, but
 // their Mac-only cases must not disappear. Mock-only macOS tests stay on Linux.
 // This is a reviewed list, not a guess from filenames or test-source strings.
@@ -11,6 +13,8 @@ export const MAC_UNIT_FILES = [
   "src/main/host/darwinFreshAuthentication.test.ts",
   // Native NSPasteboard writes for Copy value, on uniquely named pasteboards only.
   "src/main/host/darwinSecretClipboard.test.ts",
+  // AppKit's own answer for the app in front, and asks for this process, which is no app.
+  "src/main/host/darwinFront.integration.test.ts",
   "src/main/host/darwinKeychain.scratch.test.ts",
   "src/main/host/darwinSecretCustody.scratch.test.ts",
   "src/main/host/claudeKeychainAccess.integration.test.ts",
@@ -24,11 +28,17 @@ export const MAC_UNIT_FILES = [
   "src/main/host/macMemoryNative.integration.test.ts",
   // The kernel's answer for which file a program runs once an install moved it away.
   "src/main/installedCopy.integration.test.ts",
+  // The same answer for a program started under another name.
+  "src/core/computerUse/cuaDriver.integration.test.ts",
   // The kernel's physical footprint of a real program, and a heavy run's peak read from it.
   "src/core/placed/processResources.integration.test.ts",
   "src/core/placed/loadPeak.integration.test.ts",
   // The graphics driver's entries beside the ioreg that prints them.
   "src/core/placed/macGraphics.integration.test.ts",
+  // The graphics program, which only a Mac builds, over CoreFoundation's own values.
+  "src/core/placed/macGraphics.test.ts",
+  // The system's network counts beside the netstat that prints them.
+  "src/core/placed/networkReader.integration.test.ts",
   // APFS cloning and macOS filesystem behavior.
   "src/core/folderMove/copy.test.ts",
   "src/core/folderMove/move.test.ts",
@@ -40,6 +50,7 @@ export const MAC_UNIT_FILES = [
   "src/core/workspace/sharedFiles.integration.test.ts",
   "src/core/workspace/sharedFiles.bounded.test.ts",
   "src/core/standby/keeperClones.integration.test.ts",
+  "src/core/standby/unreadClone.integration.test.ts",
   // macOS's second path to every folder on its data volume (/System/Volumes/Data).
   "src/core/files/fileReach.test.ts",
   // Real macOS tools: taskpolicy, nc, bundled git, and Mac remote commands.
@@ -50,6 +61,7 @@ export const MAC_UNIT_FILES = [
   "src/core/workspace/worktreeSeeds.integration.test.ts",
   "src/core/devices/relay.test.ts",
   "src/core/devices/remoteLogin.test.ts",
+  "src/core/devices/macDownloadSources.integration.test.ts",
   "src/core/devices/remoteLoginDownload.test.ts",
   "src/core/devices/remoteLoginForward.test.ts",
   "src/core/devices/remoteLoginFound.test.ts",
@@ -57,6 +69,7 @@ export const MAC_UNIT_FILES = [
   "src/core/devices/remoteLoginPassword.test.ts",
   "src/core/devices/remoteLoginUbuntu.test.ts",
   "src/core/devices/remoteLoginUpdate.test.ts",
+  "src/core/terminalStep/sshStepSignIn.integration.test.ts",
   "src/core/devices/joinCommand.test.ts",
   "src/core/devices/computerUpdate.test.ts",
   "src/core/devices/computerUpdateDownload.test.ts",
@@ -70,14 +83,21 @@ export const MAC_UNIT_FILES = [
   "src/core/placed/loadLine.integration.test.ts",
   // The heavy-run wrapper's fork, whose group race only macOS has, under its own bash 3.2.
   "src/core/placed/loadWrapper.integration.test.ts",
+  // A hook's line in every form through the Mac's own sh, bash 3.2.
+  "src/core/hooks/hookLine.bounded.test.ts",
   // A waiting run the system refuses a process: bash 3.2 ends at once, where Linux's tries again first.
   "src/core/placed/loadRefusedStart.integration.test.ts",
   // The disk floor reads native descriptors and process stops.
   "src/core/placed/diskBrake.integration.test.ts",
   // The guard's reading, wake and end of a server macOS paused (task_suspend, pid_suspend).
   "src/core/silence/guardProcess.integration.test.ts",
+  "src/core/silence/memoryGuard.integration.test.ts",
   // Idle disk diagnosis samples native Mac process identities only on demand.
   "src/core/placed/diskWatch.integration.test.ts",
+  // The bytes a file alone holds, which only APFS answers for a clone (getattrlistbulk).
+  "src/core/placed/ownSpace.integration.test.ts",
+  // The Mac's own lsof, whose reading keeps only the sets its caller reads within its bound.
+  "src/core/placed/openFiles.integration.test.ts",
   // The cleanup looks' process reads on a Mac: BSD ps, whose comm column shows a
   // program's own name, lsof's working folder, vmmap and footprint.
   "src/core/runbooks/cleanupProcessReads.integration.test.ts",
@@ -89,6 +109,8 @@ export const MAC_UNIT_FILES = [
   "tests/heavy-run-place-phone.test.ts",
   // The Claude client's sandbox under a policy, which needs macOS Seatbelt (Linux runners lack bubblewrap).
   "src/core/claude/claudeBypassPolicy.integration.test.ts",
+  // A crewmate's command in zsh, which a Mac has and the Linux machines lack.
+  "src/core/claude/claudeCrewShell.integration.test.ts",
   // A configuration profile's managed preferences, read with the Mac's own plutil.
   "src/core/policy/readPolicy.plist.integration.test.ts",
   // The sample configuration profile the docs site serves, read with the Mac's own plutil.
@@ -118,9 +140,11 @@ export const MAC_UNIT_FILES = [
   // Mac's Chrome reads as maximized.
   "src/main/host/chrome/chromeEngine.integration.test.ts",
   "src/main/host/chrome/chromeEngine.ownBrowser.integration.test.ts",
+  "src/main/host/chrome/chromeEngine.pageMoves.integration.test.ts",
   "src/main/host/chrome/chromeEngine.profiles.integration.test.ts",
-  // The same Chrome; the file skips where it is not installed.
+  // The same Chrome; each file skips where it is not installed.
   "src/main/host/chrome/chromeReach.integration.test.ts",
+  "src/main/host/chrome/chromeRows.integration.test.ts",
 ] as const;
 
 /**
@@ -142,6 +166,17 @@ export function macUnitFiles(liveCatalog: "gate" | "warn" | "only"): readonly st
   if (liveCatalog === "only") return [LIVE_CATALOG_PROBE];
   if (liveCatalog === "warn") return MAC_UNIT_FILES.filter((file) => file !== LIVE_CATALOG_PROBE);
   return MAC_UNIT_FILES;
+}
+
+/** The files a request names for a Mac check machine (verify.yml's `mac_unit_files`), each one of the list. */
+export function requestedMacFiles(named: string): string[] {
+  const files = [...new Set(named.split(/\s+/).filter(Boolean))];
+  const unlisted = files.filter((file) => !(MAC_UNIT_FILES as readonly string[]).includes(file));
+  if (files.length === 0 || unlisted.length > 0)
+    throw new Error(
+      `mac_unit_files names files of scripts/mac-unit-tests.ts, separated by spaces; ${unlisted.length > 0 ? `it does not list ${unlisted.join(", ")}` : "it named none"}`,
+    );
+  return files;
 }
 
 function liveCatalogMode(args: readonly string[]): "gate" | "warn" | "only" {

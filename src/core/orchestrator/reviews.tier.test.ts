@@ -12,12 +12,13 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { isPlayableBody } from "@shared/cards";
+import { isPlayableBody } from "@shared/cardBodyShape";
 import { acceptedValidation, VALIDATION_GAPS_FIELD } from "@shared/liveValidation";
 import { effectiveTaskPolicies } from "@shared/taskPolicies";
 import { DomUtils, parseDocument } from "htmlparser2";
 import { describe, expect, it, vi } from "vitest";
 import careCarefulGuide from "../../../resources/runbooks/care/careful.json" with { type: "json" };
+import { CONFIRMED } from "../../../tests/helpers/confirmedDirections";
 import {
   bundledRunbooks,
   completionBody,
@@ -136,7 +137,7 @@ describe("the reviewed tier (delivery rigor phase 2)", () => {
   });
 
   it.each([false, true])(
-    "exact shared effect requires a captain click or a current project direction heard from the captain (direction: %s)",
+    "exact shared effect requires a captain click or a current project direction the captain confirmed (direction: %s)",
     async (direction) => {
       const repo = gitRepo();
       try {
@@ -278,22 +279,25 @@ describe("the reviewed tier (delivery rigor phase 2)", () => {
         await supervisor.steer.steerCrewmate(taskId, "Record the exact effect request.");
         await tick();
         if (direction) {
-          // INF-6987 piece P: only a direction whose current revision was
-          // heard from the captain is a yes for a visible effect.
+          // INF-6987 piece P: only a direction whose current revision the
+          // captain confirmed by a click is a yes for a visible effect.
           await expect(
             report("The direction covers this write.", undefined, {
               validation: { kind: "request", request },
             }),
-          ).rejects.toThrow("heard from the captain");
+          ).rejects.toThrow("confirmed by");
           expect(tasks.get(taskId)?.delivery?.liveValidation?.permissions).toHaveLength(0);
-          knowledge?.directions.change({
-            op: "revise",
-            id: "d:shared-proof",
-            expectedRevision: 1,
-            text: sharedProof,
-            reason: "The captain said it in their own words.",
-            heard: { from: "turn" },
-          });
+          knowledge?.directions.change(
+            {
+              op: "revise",
+              id: "d:shared-proof",
+              expectedRevision: 1,
+              text: sharedProof,
+              reason: "The captain said it in their own words.",
+              heard: { from: "turn" },
+            },
+            CONFIRMED,
+          );
         }
         await report(
           "The proposed write needs code review and the captain's approval.",
@@ -360,7 +364,7 @@ describe("the reviewed tier (delivery rigor phase 2)", () => {
         if (direction) {
           await expect(offer()).rejects.toThrow("without a card");
         } else {
-          const cardId = String(await offer());
+          const cardId = String(await offer()).split(" ")[0]!;
           await reportTurn(
             builder,
             taskId,
@@ -552,7 +556,7 @@ describe("the reviewed tier (delivery rigor phase 2)", () => {
             { id: "hold", label: "Keep it held" },
           ],
         }),
-      );
+      ).split(" ")[0]!;
       await reportTurn(builder, taskId, "The device check stays held until the captain answers.");
       // INF-878, approved B: consent stays open; the record starts closed with separate items.
       const gapBody = parseDocument(cards().find((card) => card.id === cardId)!.body);
@@ -934,7 +938,7 @@ describe("the reviewed tier (delivery rigor phase 2)", () => {
           validationDecision: binding,
           actions,
         }),
-      );
+      ).split(" ")[0]!;
       await reportTurn(builder, taskId, "The four gaps wait on your answer.");
       const body = parseDocument(cards().find((card) => card.id === cardId)!.body);
       const rows = DomUtils.findAll(
@@ -1049,7 +1053,7 @@ describe("the reviewed tier (delivery rigor phase 2)", () => {
             { id: "hold", label: "Keep it held" },
           ],
         }),
-      );
+      ).split(" ")[0]!;
       await specs[0]!.onReport!("The reproduction waits for an answer.", undefined, {
         wait: { reason: "Read the validation question", cardId },
       });

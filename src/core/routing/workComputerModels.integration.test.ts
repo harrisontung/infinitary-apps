@@ -12,6 +12,7 @@ import { absentKeychain } from "../host";
 import { servedStartersFile } from "../models/servedStarters";
 import { PlacedAccounts } from "../placed/placedAccounts";
 import { startHomeQuota } from "../quota/homeQuota";
+import { PushedQuotaStore } from "../quota/pushedQuota";
 import { openInMemoryDatabase } from "../storage/db";
 import { SettingsStore } from "../storage/settingsStore";
 import { computerBoardModels } from "./computerPool";
@@ -88,7 +89,7 @@ async function computer(name: string, accountId: string, rail: "home" | "own") {
   });
   own.antigravity.connect(
     own.vault,
-    { replace: () => {} },
+    new PushedQuotaStore(),
     { latest: () => undefined, refresh: async () => undefined },
     (id, cutOff) => own.vault.noteCutOff(id, cutOff),
     { served: own.served, accountsDir },

@@ -1,17 +1,22 @@
 import type { CutOffClass } from "@shared/authFailure";
+import type { AccountBudget } from "@shared/budget";
 import type { InvokeRequest, InvokeResponse } from "@shared/ipc";
 import type { LeftoversReport } from "@shared/leftoverPrograms";
 import type { BrowserRuleValues } from "@shared/managedPolicy";
 import type { ComputerSignIns, signInPlace } from "@shared/signIns";
 import type { placedTaskFolders, WorkingCopyBase, WorkOrderResponse } from "@shared/work";
 import type { CheckedOut, OwnEarlierAt, Unpushed } from "@shared/workCopies";
+import type { StayingCopy } from "../computers/copyClose";
 import { type ContractChangeName, contractChange } from "../connection/contractChanges";
 import type { JobExit } from "../jobs/jobManager";
 import type { SaveThere } from "../orchestrator/crewUpdates";
+import type { StandingCutOff } from "../orchestrator/idleAccountHolds";
+import type { AccountStop } from "../quota/accountStops";
 import type { ServedPool } from "../routing/computerPool";
 import type { PersonalVersion } from "../session/personalSet";
 import type { ModelSession, SessionFactories } from "../session/session";
 import type { LandingCheck } from "../workspace/landingRehearsal";
+import type { MovedCopyEnd } from "../workspace/ownCopy";
 import type { ApprovedVersion } from "../workspace/stackedBase";
 import type { DependencyInstall } from "../workspace/workspaceService";
 import type { PlacedCopy } from "./placedCopies";
@@ -48,6 +53,20 @@ export class NotOpenThere extends Error {
     // i18n-exempt: an internal signal the turn catches; no person reads it.
     super(`Task ${taskId}'s conversation did not open there again, so its words wait.`);
     this.name = "NotOpenThere";
+  }
+}
+
+/**
+ * A steer asked of a computer that went out of reach before it answered: the
+ * order is kept and goes once that computer is back (`PlacedSession.reached`),
+ * so its words are on their way and must not be sent again. Its caller stops
+ * waiting here rather than until the computer wakes, which can be hours.
+ */
+export class KeptUntilBack extends Error {
+  constructor(taskId: string) {
+    // i18n-exempt: an internal signal the steer's caller catches; no person reads it.
+    super(`Task ${taskId}'s computer went out of reach, so its words go once it is back.`);
+    this.name = "KeptUntilBack";
   }
 }
 
@@ -89,7 +108,12 @@ export class NeedsNewConversation extends Error {
 export class NothingOpenedThere extends Error {
   /** Use on left the task's project no account there (`UseOnLeftOut`). */
   readonly leftOut: boolean;
-  constructor(why: string, leftOut?: true) {
+  constructor(
+    why: string,
+    leftOut?: true,
+    /** The task's folder there, when it was not at its place. */
+    readonly folderMissing?: string,
+  ) {
     super(why);
     this.name = "NothingOpenedThere";
     this.leftOut = leftOut === true;
@@ -208,6 +232,12 @@ export type PlacedHost = {
    */
   awayCopyKept?(taskId: string): void;
   /**
+   * A closed task's copy there stays, since its work could not be saved
+   * (`PlacedCopies.retire`): its record says so and the first mate is told,
+   * once (`TaskClosing.tellCopyStays`).
+   */
+  closedCopyStays?(taskId: string, copy: StayingCopy): void;
+  /**
    * The close of a still-open task's conversation on a computer it left
    * did something there - ran its stops, ended programs, kept a job
    * running (`PlacedCloses.closeThere`): its crewmate is told what, once
@@ -215,7 +245,7 @@ export type PlacedHost = {
    */
   leftComputer?(taskId: string, deviceId: string, report: LeftoversReport, order: string): void;
   /**
-   * Decides the jobs a closed task left running on computers it moved off
+   * Decides the jobs a closed task left running for a close to decide
    * (`LeftoverPrograms.decideKept`), once a close order there answered after
    * the task closed recorded them.
    */
@@ -512,8 +542,13 @@ export type CrewMachines = {
   ): Promise<LandingCheck> | undefined;
   /** Removes the copy a move off that computer left there while it was out of reach (`PlacedCopies.removeAwayCopy`). */
   removeAwayCopy?(machine: string, taskId: string): Promise<void>;
-  /** Removes a working copy a move left there (`PlacedCopies.retireMoved`); `stay` names the move on each try. */
-  retireMoved?(machine: string, taskId: string, stay: number): Promise<void>;
+  /**
+   * Removes a working copy a move left there (`PlacedCopies.retireMoved`);
+   * `stay` names the move on each try. Answers whether the folder in its place
+   * is not the task's and stands, and the ref here that holds what a copy that
+   * had stayed held.
+   */
+  retireMoved?(machine: string, taskId: string, stay: number): Promise<MovedCopyEnd>;
   /**
    * Refuses a move's commit while the task's conversation on the computer
    * it leaves is still held here. Nothing is set aside: the commit begins
@@ -618,6 +653,12 @@ export type CrewMachines = {
    */
   accountOf(machine: string, taskId: string): string | undefined;
   /**
+   * Whether that computer last said the task's conversation is open there
+   * while this home holds none and has not let it go, so what its client
+   * runs is not known here.
+   */
+  openUnheld?(machine: string, taskId: string): boolean;
+  /**
    * The version of the home's personal instructions and skills a task's
    * conversation there read when it opened (docs/personal-resources.md);
    * undefined when it read none, or its computer did not say.
@@ -628,7 +669,7 @@ export type CrewMachines = {
    * keyed (docs/helper.md, "Its own sign-ins"); undefined for none, and for
    * a key of this Mac's own.
    */
-  cutOffOf(account: string): { class: CutOffClass; since: number; resetsAt?: number } | undefined;
+  cutOffOf(account: string): StandingCutOff | undefined;
   /**
    * The hold that computer last said stands on one model of an account
    * `accountOf` keyed (docs/quota.md, "A hold on one model"), until its
@@ -638,6 +679,13 @@ export type CrewMachines = {
     account: string,
     model: string,
   ): { since: number; resetsAt: number; limit?: string } | undefined;
+  /**
+   * Why that computer's own settings and reading let an account `accountOf`
+   * keyed take no crew turn, by the rule this Mac's own go by
+   * (`crewAccountStop`), as it last said them; undefined for none, and for
+   * a key of this Mac's own.
+   */
+  stopOf?(account: string, model?: string): AccountStop | undefined;
   /**
    * Whether that computer has said anything of its sign-ins since this Mac
    * started, so a cut-off on the account is known to stand or to be over;
@@ -652,9 +700,16 @@ export type CrewMachines = {
    * waits until it serves again. Undefined when something there serves,
    * nothing would, or it has said nothing yet.
    */
-  signInWait(
-    machine: string,
-  ): { account: string; provider: string; class: CutOffClass; resetsAt?: number } | undefined;
+  signInWait(machine: string):
+    | {
+        account: string;
+        provider: string;
+        class: CutOffClass;
+        resetsAt?: number;
+        budget?: AccountBudget;
+        spendingLimit?: true;
+      }
+    | undefined;
 };
 
 /** What a task's browser on a computer tells this Mac, by the computer that asked. */

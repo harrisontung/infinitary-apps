@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "split-android-home-row",
+      "reason": "Internal: the Android Home screen's card row and its pager's controls moved into files of their own; nothing a person sees or does changes."
+    }
+  ]
+}

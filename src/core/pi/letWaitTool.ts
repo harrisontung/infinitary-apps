@@ -28,6 +28,7 @@ export function createLetWaitTool(save: (waits: LetWait[]) => string) {
         },
       ),
     }),
+    servedOpen: ["rows"],
     run: async ({ rows }) => ({
       text: save(
         rows.map(({ row, weighed, why, look_again }) => ({

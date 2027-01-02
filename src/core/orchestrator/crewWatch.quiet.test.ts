@@ -9,6 +9,7 @@
 
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import type { UnremovedMounts } from "@shared/folderMounts";
 import { typedWords } from "@shared/servedFrame";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -25,8 +26,10 @@ import {
 } from "../../../tests/helpers/crewHarness";
 import { deferred } from "../../../tests/helpers/deferred";
 import { pngImage } from "../../../tests/helpers/images";
+import { FolderHoldsMount } from "../folderMounts";
 import { FIRSTMATE_RECIPIENT } from "../storage/inboxStore";
 import { legacyStateOf, seedTask } from "../tasks/seedTask";
+import { CopyHoldsRepositories } from "../workspace/taskClone";
 import { THREAD_STEER_PREAMBLE } from "./captainWakes";
 import type { CrewmateSpec } from "./crewSession";
 import { UNHEARD_END_NOTE } from "./crewTurns";
@@ -437,41 +440,54 @@ describe("fleet hygiene (interaction P0, WI-7)", () => {
     // The line names no ref: the kept ref is never shown on a surface.
     expect(saved).toMatchObject({
       feed: false,
-      text: "working copy removed - its 2 commits not in yet and uncommitted edits saved first",
+      text: "working copy cleared - its 2 commits not in yet and uncommitted edits saved first",
       data: { saved: { ref: `refs/infinitary/kept/${taskId}` } },
     });
   });
 
-  it("a cancel keeps a worktree whose work could not be saved, says so in the feed, and a confirmed discard clears it", async () => {
-    const { supervisor, tasks, workspace, taskId } = await idleCommissioned(({ workspace }) => {
-      vi.mocked(workspace.taskWorkStatus).mockResolvedValue({ dirty: false, unlandedCommits: 2 });
-      vi.mocked(workspace.retireTaskWorktree).mockResolvedValue({
-        outcome: "kept",
-        reason: "fatal: unable to write new index file",
+  // The ask: "the container or sandbox stays and the reason names the path."
+  const holdsKit = new CopyHoldsRepositories(["tools/kit"]);
+  it.each([
+    {
+      what: "work could not be saved",
+      kept: { reason: "fatal: unable to write new index file" },
+      line: "working copy kept - its work could not be saved first; discard to remove it",
+    },
+    {
+      what: "container holds a repository of its own",
+      kept: { reason: holdsKit.message, refusal: holdsKit.said },
+      line: `working copy kept - discard to remove it. ${holdsKit.message}`,
+    },
+  ])(
+    "a cancel keeps a worktree whose $what, says so in the feed, and a confirmed discard clears it",
+    async ({ kept, line }) => {
+      const { supervisor, tasks, workspace, taskId } = await idleCommissioned(({ workspace }) => {
+        vi.mocked(workspace.taskWorkStatus).mockResolvedValue({ dirty: false, unlandedCommits: 2 });
+        vi.mocked(workspace.retireTaskWorktree).mockResolvedValue({ outcome: "kept", ...kept });
       });
-    });
-    await supervisor.sessions.interruptCrewmate(taskId, "cancel");
-    await tick();
+      await supervisor.sessions.interruptCrewmate(taskId, "cancel");
+      await tick();
 
-    expect(tasks.get(taskId)).toMatchObject({ status: "dropped", workspaceState: "present" });
-    expect(workspace.removeTaskWorktree).not.toHaveBeenCalled();
-    expect(tasks.timeline(taskId).find((event) => event.data?.kept)).toMatchObject({
-      feed: true,
-      text: "working copy kept - its work could not be saved first; discard to remove it",
-      data: { reason: "fatal: unable to write new index file" },
-    });
+      expect(tasks.get(taskId)).toMatchObject({ status: "dropped", workspaceState: "present" });
+      expect(workspace.removeTaskWorktree).not.toHaveBeenCalled();
+      expect(tasks.timeline(taskId).find((event) => event.data?.kept)).toMatchObject({
+        feed: true,
+        text: line,
+        data: { reason: kept.reason },
+      });
 
-    expect(await supervisor.settling.settle.settleTask(taskId, "discard")).toContain("2 commits");
-    expect(await supervisor.settling.settle.settleTask(taskId, "discard", true)).toBe(
-      discardedText(),
-    );
-    // The close stands as cancelled; only the worktree it kept is gone.
-    expect(tasks.get(taskId)).toMatchObject({
-      status: "dropped",
-      closedReason: "cancelled",
-      workspaceState: "removed",
-    });
-  });
+      expect(await supervisor.settling.settle.settleTask(taskId, "discard")).toContain("2 commits");
+      expect(await supervisor.settling.settle.settleTask(taskId, "discard", true)).toBe(
+        discardedText(),
+      );
+      // The close stands as cancelled; only the worktree it kept is gone.
+      expect(tasks.get(taskId)).toMatchObject({
+        status: "dropped",
+        closedReason: "cancelled",
+        workspaceState: "removed",
+      });
+    },
+  );
 
   it("an idle crewmate with unlanded work stays active and resumable until settled (WI-11)", async () => {
     const { supervisor, tasks, workspace, taskId } = await idleCommissioned(({ workspace }) => {
@@ -547,12 +563,68 @@ describe("fleet hygiene (interaction P0, WI-7)", () => {
     expect(tasks.get("unlanded")?.workspaceState).toBe("removed");
     expect(tasks.get("kept")?.workspaceState).toBe("present");
     expect(workspace.removeTaskWorktree).toHaveBeenCalledTimes(2);
-    // The boot line is the surfacing; no per-task feed line on top of it.
-    expect(tasks.timeline("kept").some((event) => event.data?.kept)).toBe(false);
+    // The boot line is the surfacing; the task's own line stays off the feed.
+    // Its record still says why the copy stays, since the close that left it
+    // answered before the save (docs/task-record.md, "After the close answers").
+    expect(tasks.timeline("kept").filter((event) => event.data?.kept)).toMatchObject([
+      { feed: false, data: { reason: "fatal: bad object HEAD" } },
+    ]);
     expect(events).toContainEqual({
       type: "firstmate_note",
       text: '1 closed task keeps its working copy because its work could not be saved first: "Kept".',
     });
+  });
+
+  // INF-21923: a copy its mounts keep says that, never that its work could not be saved.
+  it("boot reconciliation says of a copy something is, or may be, mounted in only that, each reason once on its record or, with none, in the feed", async () => {
+    const { supervisor, tasks, workspace, events, paths } = setup(fakeCrewmate());
+    seedTask(tasks, { id: "held", title: "Held", status: "cancelled", worktreeDir: "/work/held" });
+    vi.mocked(workspace.listWorktreeDirs).mockReturnValue(["ghost", "hidden"]);
+    const ghost = join(paths.worktreesDir, "ghost");
+    const hidden = join(paths.worktreesDir, "hidden");
+    vi.mocked(workspace.workspaceAt).mockImplementation(async (name) =>
+      name === "ghost"
+        ? {
+            taskId: name,
+            cwd: ghost,
+            branch: "fm/task-ghost",
+            repoDir: paths.defaultWorkspaceDir,
+          }
+        : null,
+    );
+    let mounts: UnremovedMounts = "mounted";
+    // A disk mounted on the copy itself hides the checkout, so it reads as no copy at all.
+    vi.mocked(workspace.removeEmptyWorktreeDir).mockImplementation(async () => {
+      throw new FolderHoldsMount(mounts, hidden);
+    });
+    vi.mocked(workspace.retireTaskWorktree).mockImplementation(async (ws) => ({
+      outcome: "kept",
+      reason: new FolderHoldsMount(mounts, ws.cwd).message,
+      mounts,
+    }));
+
+    await supervisor.watch.reconcileFleetHygiene();
+    await supervisor.watch.reconcileFleetHygiene();
+    mounts = "unknown";
+    await supervisor.watch.reconcileFleetHygiene();
+
+    expect(tasks.get("held")?.workspaceState).toBe("present");
+    expect(
+      tasks
+        .timeline("held")
+        .filter((event) => event.feed && event.text.startsWith("working copy"))
+        .map((event) => event.text),
+    ).toEqual([
+      "working copy kept: a disk or folder is still mounted there",
+      "working copy kept: the app could not tell whether a disk or folder is mounted there",
+    ]);
+    const orphans = [ghost, hidden].map(
+      (folder) =>
+        `${folder} stays where it is, because a disk or folder may still be mounted in it.`,
+    );
+    expect(
+      events.flatMap((event) => (event.type === "firstmate_note" ? [event.text] : [])),
+    ).toEqual([...orphans, ...orphans, ...orphans]);
   });
 
   it("boot reconciliation retires a worktree directory no record explains, and never one a live row owns", async () => {
@@ -583,12 +655,14 @@ describe("fleet hygiene (interaction P0, WI-7)", () => {
     expect(workspace.retireTaskWorktree).toHaveBeenCalledWith(
       expect.objectContaining({ taskId: "ghost" }),
     );
-    // A non-empty directory that is not a checkout of its own cannot be
-    // saved, so it stays - and says so.
-    expect(events).toContainEqual({
-      type: "firstmate_note",
-      text: "1 working copy with no task is kept because its work could not be saved first: junk.",
-    });
+    // A directory that is no checkout stays - and says so.
+    const junk = join(paths.worktreesDir, "junk");
+    expect(events).toContainEqual(
+      expect.objectContaining({
+        type: "firstmate_note",
+        text: `${junk} stays where it is, because it is not marked as a task's own working copy.`,
+      }),
+    );
   });
 });
 

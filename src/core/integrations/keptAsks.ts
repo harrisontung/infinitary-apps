@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { AllowWhy } from "@shared/allowMenu";
 import { savedScope } from "@shared/placeFacts";
 import {
   type IntegrationAsk,
@@ -7,7 +8,7 @@ import {
   type WriteAsk,
   type WriteAskOutcome,
 } from "@shared/writeAsk";
-import { MODE_WORDS, type ModeKeep } from "../yeses/outsideYeses";
+import { ANSWERS_WORDS, MODE_WORDS, type ModeKeep } from "../yeses/outsideYeses";
 import type { IntegrationAskStore } from "./askStore";
 import type {
   IntegrationActionSpec,
@@ -48,6 +49,8 @@ export type AskedCall = {
    * its card offers Only this time alone (`IntegrationAsk.once`).
    */
   mode?: ModeKeep;
+  /** Why a task's call asks (`whyActionAsks`). */
+  why?: AllowWhy;
   /** The caller is an unsafe data reader's task (docs/agents-reach.md, "An unsafe data reader"). */
   reader: boolean;
   /** What a grant binds to (`IntegrationsService.signature`). */
@@ -146,7 +149,11 @@ export function keepAsk(
       refused: "refused",
       ...(caller.kind === "task" ? { asking: ask.id } : {}),
     };
-  const mode = call.mode ? ` ${MODE_WORDS.keep(call.mode)}` : "";
+  const mode = call.mode
+    ? ` ${MODE_WORDS.keep(call.mode)}`
+    : call.why?.reason === "only-answers"
+      ? ` ${ANSWERS_WORDS}`
+      : "";
   // i18n-exempt: served to the agent as a tool answer
   return {
     text: `Not run: ${name}'s ${spec.name} asks the captain.${mode} ${replaces !== undefined ? `The app put this call in the place of ask ${ask.id} on its approval card; the earlier version never runs.` : joined ? `The app added ask ${ask.id} to the approval card already waiting for your asks to ${name}.` : `The app raised its approval card for ask ${ask.id}.`} Do not emit another card or repeat the call. You will hear the outcome once through write-answered.`,
@@ -159,6 +166,7 @@ export function keepAsk(
 /** The ask a call keeps for the captain, as `keepAsk`, `keepConfirm` and asking ahead keep it. */
 export function askOf(call: AskedCall): IntegrationAsk {
   const { caller, spec, input } = call;
+  const warns = spec.warns?.(input);
   return {
     id: newAskId(),
     kind: "integration",
@@ -181,9 +189,11 @@ export function askOf(call: AskedCall): IntegrationAsk {
     ...(call.reason !== undefined ? { reason: call.reason } : {}),
     ...(call.standing !== undefined ? { standing: call.standing } : {}),
     input: JSON.stringify(input),
+    ...(warns ? { warns } : {}),
     // A reader's card offers no Allow for the rest of this task.
     ...(call.scope ? { scope: savedScope(call.scope) } : {}),
     ...(call.always ? { always: call.always } : {}),
+    ...(call.why ? { why: call.why } : {}),
     ...(call.mode && "once" in call.mode ? { once: true as const } : {}),
     at: call.now(),
   };

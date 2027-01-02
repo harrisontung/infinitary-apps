@@ -1,7 +1,9 @@
 package com.getinfinitary.app.scene
 
+import com.getinfinitary.kit.FACT_GAP
 import com.getinfinitary.kit.PhoneBoard
 import com.getinfinitary.kit.PhoneMessages
+import com.getinfinitary.kit.PhoneTask
 import com.getinfinitary.kit.PhoneTaskList
 import com.getinfinitary.kit.PhoneTaskGroup
 import com.getinfinitary.kit.stepAsksCaptain
@@ -22,6 +24,8 @@ data class SceneTask(
     val activity: String? = null,
     val tier: String? = null,
     val executionDeviceId: String? = null,
+    val sandbox: PhoneTask.Sandbox? = null,
+    val crewMove: PhoneTask.CrewMove? = null,
     val reviewOf: String? = null,
     val program: Boolean? = null,
     val workPosture: WorkPosture? = null,
@@ -55,6 +59,14 @@ data class SceneTask(
             backlog = backlogSince != null, handed = firstmate == "handed", held = stepHeld,
         )
 
+    /** The seat its crossing holds in its other group (`PhoneCrewMoves`): a quiet body with an id of its own that is on no link. */
+    fun secondSeat() = SceneTask(secondSeat(id), "", projectId, kind = kind, title = title, status = status, createdAt = createdAt, tier = tier)
+
+    companion object {
+        /** A crewmate's second seat, by its task id, which no task's id ends with. */
+        fun secondSeat(id: String) = "$id>"
+    }
+
     /** The words the Tasks list gives the task's state, as the iPhone's `PhoneTask.state`. */
     val state: String
         get() {
@@ -63,7 +75,7 @@ data class SceneTask(
             if (waitingCardId != null || answerNoteId != null) return PhoneMessages.`phoneWorkStateWaitingOnYou`()
             if (startAttemptPhase == "preparing" || startAttemptPhase == "checking") return PhoneMessages.`phoneWorkStateStarting`()
             if (blockedBy.isNotEmpty()) return PhoneMessages.`phoneWorkStateWaitingOnTask`()
-            if (status == "open" && firstmate == "handed") return "${PhoneMessages.`phoneWorkStateWorking`()} · ${PhoneMessages.`taskStatusWithFirstmate`()}"
+            if (status == "open" && firstmate == "handed") return "${PhoneMessages.`phoneWorkStateWorking`()}${FACT_GAP}${PhoneMessages.`taskStatusWithFirstmate`()}"
             if (status == "open") return if (startPolicy == "on-request") PhoneMessages.`phoneWorkStateBacklog`() else PhoneMessages.`phoneWorkStateQueued`()
             return when (activity) {
                 "running" -> PhoneMessages.`phoneWorkStateWorking`()
@@ -130,7 +142,7 @@ class SceneBoard(
                 SceneTask(
                     id = t.id, key = t.key, projectId = t.projectId, parentId = t.parentId, kind = t.kind, title = t.title,
                     status = t.status, createdAt = t.createdAt, activity = t.activity, tier = t.tier,
-                    executionDeviceId = t.executionDeviceId, reviewOf = t.reviewOf, program = t.program,
+                    executionDeviceId = t.executionDeviceId, sandbox = t.sandbox, crewMove = t.crewMove, reviewOf = t.reviewOf, program = t.program,
                     workPosture = t.workPosture?.let { SceneTask.WorkPosture(it.state, it.reason, it.batch, it.maintainers) },
                     place = t.place?.let { SceneTask.Place(it.key, it.name) },
                     blockedBy = t.blockedBy, pinnedAt = t.pinnedAt, priority = t.priority, waitingCardId = t.waitingCardId,

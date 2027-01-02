@@ -73,6 +73,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.getinfinitary.kit.FACT_GAP
 import com.getinfinitary.kit.PhoneAnswer
 import com.getinfinitary.kit.PhoneAskList
 import com.getinfinitary.kit.PhoneBoard
@@ -88,6 +89,7 @@ import com.getinfinitary.kit.PhoneTaskFacts
 import com.getinfinitary.kit.PhoneTaskGroup
 import com.getinfinitary.kit.PhoneTaskList
 import com.getinfinitary.kit.PhoneWords
+import com.getinfinitary.kit.press
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -175,6 +177,9 @@ fun TasksPane(session: PhoneSession, focus: ProjectFocus, findAsked: Boolean, fo
     LaunchedEffect(wantsClosed) { if (wantsClosed) session.readClosedRows() }
     LaunchedEffect(list.board != null && tag != null && list.tag == null) { if (list.board != null && tag != null && list.tag == null) tag = null }
 
+    /** The tasks whose pressed move only the computer can judge, until it answers: their rows show it working. */
+    var working by remember { mutableStateOf<Set<String>>(emptySet()) }
+
     fun closeSearch() { query = ""; tag = null; searchOpen = false }
 
     /**
@@ -187,9 +192,10 @@ fun TasksPane(session: PhoneSession, focus: ProjectFocus, findAsked: Boolean, fo
         for (card in aside) session.launch { attempt { bringBack(card.id) } }
         when (val opening = PhoneBoard.opening(task, cards, back = aside.map { it.id }.toSet(), canChange = session.canChange)) {
             is PhoneRowOpening.card -> { focus.letThrough(opening.id); session.show(opening.id) }
-            PhoneRowOpening.showCard -> scope.launch {
-                attempt { PhoneAnswer.read(session.change(PhoneRequest.`run`, listOf(JsonPrimitive(task.id), JsonPrimitive("show-card")))).accepted(session.mac.value.name) }
-                    .onFailure { openTask(task.id) }
+            PhoneRowOpening.showCard -> if (task.id !in working) scope.launch {
+                working = working + task.id
+                try { attempt { PhoneAnswer.read(session.change(PhoneRequest.`run`, listOf(JsonPrimitive(task.id), JsonPrimitive("show-card")))).accepted(session.mac.value.name) }
+                    .onFailure { openTask(task.id) } } finally { working = working - task.id }
             }
             else -> openTask(task.id)
         }
@@ -198,20 +204,33 @@ fun TasksPane(session: PhoneSession, focus: ProjectFocus, findAsked: Boolean, fo
     var asking by remember { mutableStateOf<RowAsk?>(null) }
     fun say(why: String) = session.say(why)
 
-    /** A move the phone draws no intent for: the list moves the row once the computer's board does, and a refusal says why. */
-    fun run(args: List<JsonElement>, channel: PhoneRequest = PhoneRequest.`run`) {
+    /** Pin or Unpin: the row moves at the tap, and the session takes a refused one back and says why. */
+    fun pin(task: PhoneTask) {
         if (!session.canChange) return
-        scope.launch {
-            attempt { PhoneAnswer.read(session.change(channel, args)) }
-                .onSuccess { if (!it.ok) say(it.text ?: PhoneMessages.`phoneTaskChangeRefused`(`computer` = session.mac.value.name)) }
-                .onFailure { say(it.message ?: PhoneMessages.`phoneTaskChangeRefused`(`computer` = session.mac.value.name)) }
-        }
+        val on = task.pinnedAt == null
+        session.launch { attempt { change(PhoneIntent.Kind.Pin(task.id, on), PhoneRequest.`pin`, listOf(JsonPrimitive(task.id), JsonPrimitive(on))) } }
     }
 
-    /** Start and Continue show the task starting at the tap; the session takes a refused one back and says why. */
-    fun start(task: PhoneTask, move: String) {
+    /**
+     * The row moves at the tap, and the session takes a refused move back and says why. Start again is the computer's to
+     * judge, so its row shows it working until the answer.
+     */
+    fun run(task: PhoneTask, move: String, review: JsonElement? = null) {
         if (!session.canChange) return
-        session.launch { attempt { change(PhoneIntent.Kind.Start(task.id, move), PhoneRequest.`run`, listOf(JsonPrimitive(task.id), JsonPrimitive(move))) } }
+        val args = listOfNotNull(JsonPrimitive(task.id), JsonPrimitive(move), review)
+        session.press(move, task)?.let { press ->
+            session.launch { attempt { change(press, PhoneRequest.`run`, args) } }
+            return
+        }
+        if (task.id in working) return
+        scope.launch {
+            working = working + task.id
+            try {
+                attempt { PhoneAnswer.read(session.change(PhoneRequest.`run`, args)) }
+                    .onSuccess { if (!it.ok) say(it.text ?: PhoneMessages.`phoneTaskChangeRefused`(`computer` = session.mac.value.name)) }
+                    .onFailure { say(it.message ?: PhoneMessages.`phoneTaskChangeRefused`(`computer` = session.mac.value.name)) }
+            } finally { working = working - task.id }
+        }
     }
 
     /**
@@ -222,7 +241,7 @@ fun TasksPane(session: PhoneSession, focus: ProjectFocus, findAsked: Boolean, fo
         when (val move = PhoneRowMoves.move(task, lane, target)) {
             is PhoneRowMoves.Move.none -> say(move.why)
             is PhoneRowMoves.Move.refused -> say(move.why)
-            is PhoneRowMoves.Move.now -> run(listOf(JsonPrimitive(task.id), JsonPrimitive(move.op)))
+            is PhoneRowMoves.Move.now -> run(task, move.op)
             is PhoneRowMoves.Move.card -> { focus.letThrough(move.cardId); session.show(move.cardId) }
             is PhoneRowMoves.Move.ask -> if (move.op != "drop-task" && move.op != "stop-task") asking = RowAsk(task, move.op, move.sentence, move.confirm, null)
             else scope.launch {
@@ -244,20 +263,17 @@ fun TasksPane(session: PhoneSession, focus: ProjectFocus, findAsked: Boolean, fo
         when (entry.id) {
             PhoneRowMoves.Entry.ID.open -> openTask(task.id)
             PhoneRowMoves.Entry.ID.card -> open(task)
-            PhoneRowMoves.Entry.ID.pin -> run(listOf(JsonPrimitive(task.id), JsonPrimitive(task.pinnedAt == null)), PhoneRequest.`pin`)
-            PhoneRowMoves.Entry.ID.`continue` -> start(task, "continue-task")
-            PhoneRowMoves.Entry.ID.rowStart -> start(task, "start-task")
+            PhoneRowMoves.Entry.ID.pin -> pin(task)
+            PhoneRowMoves.Entry.ID.`continue` -> run(task, "continue-task")
+            PhoneRowMoves.Entry.ID.rowStart -> run(task, "start-task")
             else -> { val target = entry.target; if (lane != null && target != null) perform(task, lane, target) }
         }
     }
 
-    /** The ask's own button: Start through the start drawn at the tap, any other move as the Mac sends it, with Drop task's review. */
+    /** The ask's own button: the move as the Mac sends it, with Drop task's review. */
     fun confirm(ask: RowAsk) {
         asking = null
-        if (ask.op == "start-task") { start(ask.task, ask.op); return }
-        val args = mutableListOf<JsonElement>(JsonPrimitive(ask.task.id), JsonPrimitive(ask.op))
-        ask.review?.let { review -> args += JsonObject(review.mapValues { (_, keys) -> JsonArray(keys.map(::JsonPrimitive)) }) }
-        run(args)
+        run(ask.task, ask.op, ask.review?.let { review -> JsonObject(review.mapValues { (_, keys) -> JsonArray(keys.map(::JsonPrimitive)) }) })
     }
 
     asking?.let { ask ->
@@ -296,7 +312,7 @@ fun TasksPane(session: PhoneSession, focus: ProjectFocus, findAsked: Boolean, fo
                                 .heightIn(min = 32.dp).padding(horizontal = PhoneTheme.space3, vertical = 6.dp).testTag("tag-chip-${chip.handle}"),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Text(chip.name, style = PhoneFonts.mono.ownDirectionFromLeading(), color = if (pressed) palette.text else palette.secondary)
+                            Text(chip.name, style = PhoneFonts.caption.ownDirectionFromLeading(), color = if (pressed) palette.text else palette.secondary)
                             chip.count?.let { Text(PhoneCardLinks.number(it), style = PhoneFonts.mono, color = palette.muted) }
                         }
                     }
@@ -342,10 +358,10 @@ fun TasksPane(session: PhoneSession, focus: ProjectFocus, findAsked: Boolean, fo
                 if (open) {
                     items(part.rows, key = { "row-${part.id}-${it.id}" }) { row ->
                         part.restStart(row)?.let { rest ->
-                            Text(rest.title.uppercase(), style = PhoneFonts.micro, color = palette.muted,
+                            Text(rest.title, style = PhoneFonts.caption, color = palette.muted,
                                 modifier = Modifier.padding(top = PhoneTheme.space2, bottom = 2.dp).semantics { heading() }.testTag("subline-${rest.raw}"))
                         }
-                        TaskRow(session, canChange, row, part, list, { open(it) }, ::act, { start(it, "start-task") }, row == part.rows.last() && part.aside.isEmpty())
+                        TaskRow(session, canChange, row.task.id in working, row, part, list, { open(it) }, ::act, { run(it, "start-task") }, row == part.rows.last() && part.aside.isEmpty())
                     }
                     items(part.aside, key = { "aside-${part.id}-${it.id}" }) { card ->
                         Row(
@@ -399,7 +415,7 @@ private fun SearchField(query: String, change: (String) -> Unit, focus: FocusReq
 @Composable
 private fun GroupHeader(part: PhoneTaskList.Part, open: Boolean, toggle: () -> Unit) {
     val palette = LocalPalette.current
-    val title = part.section.title.uppercase()
+    val title = part.section.title
     if (part.section.folds) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(role = Role.Button, onClick = toggle).testTag("group-${part.id}")
@@ -409,13 +425,13 @@ private fun GroupHeader(part: PhoneTaskList.Part, open: Boolean, toggle: () -> U
                 },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2),
         ) {
-            Text(title, style = PhoneFonts.micro, color = palette.muted)
+            Text(title, style = PhoneFonts.caption, color = palette.muted)
             Text(PhoneCardLinks.number(part.count), style = PhoneFonts.micro, color = palette.muted, modifier = Modifier.weight(1f))
             Icon(if (open) PhoneIcons.chevronDown else PhoneIcons.chevronRight, contentDescription = null, tint = palette.secondary, modifier = Modifier.size(14.dp))
         }
     } else {
         Box(Modifier.fillMaxWidth().heightIn(min = 44.dp).semantics { heading() }.testTag("group-${part.id}"), contentAlignment = Alignment.CenterStart) {
-            Text(title, style = PhoneFonts.micro, color = palette.muted)
+            Text(title, style = PhoneFonts.caption, color = palette.muted)
         }
     }
 }
@@ -431,6 +447,8 @@ private fun TaskRow(
     // Passed in rather than read from the session inside: the row skips recomposition when its arguments are unchanged,
     // so a reach change would leave its Start and moves as they were.
     canChange: Boolean,
+    /** Its pressed move is the computer's to judge, which has not answered. */
+    working: Boolean,
     row: PhoneTaskList.Row,
     part: PhoneTaskList.Part,
     list: PhoneTaskList,
@@ -458,7 +476,7 @@ private fun TaskRow(
         val end = said.indexOf(' ', said.indexOf(task.key) + task.key.length) + 1
         withStyle(SpanStyle(color = palette.muted, fontFamily = PhoneFonts.data)) { append(said.take(end)) }
         withStyle(SpanStyle(color = if (waiting) palette.text else palette.secondary)) { append(said.drop(end)) }
-        if (word.isNotEmpty()) withStyle(SpanStyle(color = if (word == PhoneMessages.`phoneTaskFactsCouldNotStart`()) palette.warning else palette.muted)) { append(" · $word") }
+        if (word.isNotEmpty()) withStyle(SpanStyle(color = if (word == PhoneMessages.`phoneTaskFactsCouldNotStart`()) palette.warning else palette.muted)) { append("${FACT_GAP}$word") }
     }
     val spoken = listOfNotNull(
         task.key, task.title, word.ifEmpty { null }, list.projectName(task).ifEmpty { null },
@@ -475,7 +493,7 @@ private fun TaskRow(
                         menu = true; true
                     } else false
                 }
-                .semantics { contentDescription = spoken }
+                .semantics { contentDescription = spoken; if (working) stateDescription = PhoneMessages.`phoneComposerWorking`() }
                 .padding(start = (row.depth * 20).dp).heightIn(min = 44.dp).padding(vertical = PhoneTheme.space3)
                 .testTag("task-${task.id}"),
             verticalAlignment = Alignment.Top,
@@ -491,14 +509,18 @@ private fun TaskRow(
                         Spacer(Modifier.width(PhoneTheme.space2))
                     }
                     Text(title, style = PhoneFonts.body, maxLines = 3, modifier = Modifier.weight(1f))
+                    if (working) {
+                        Spacer(Modifier.width(PhoneTheme.space2))
+                        WorkingMark(Modifier.padding(top = 5.dp))
+                    }
                     if (trailing.outOfReach) {
                         Spacer(Modifier.width(PhoneTheme.space2))
-                        Text(trailing.reach, style = PhoneFonts.mono, color = if (trailing.connecting) palette.muted else palette.warning, maxLines = 1)
+                        Text(trailing.reach, style = PhoneFonts.caption, color = if (trailing.connecting) palette.muted else palette.warning, maxLines = 1)
                     }
                 }
-                wait?.let { Text(it, style = PhoneFonts.mono.ownDirectionFromLeading(), color = palette.secondary) }
+                wait?.let { Text(it, style = PhoneFonts.caption.ownDirectionFromLeading(), color = palette.secondary) }
                 match?.let {
-                    Text("${it.place} · ${PhoneWords.apart(it.snippet)}", style = PhoneFonts.caption, color = palette.muted,
+                    Text("${it.place}$FACT_GAP${PhoneWords.apart(it.snippet)}", style = PhoneFonts.caption, color = palette.muted,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("task-match-${task.id}"))
                 }
             }

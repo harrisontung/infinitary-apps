@@ -22,7 +22,7 @@ import { MOCK_CLOSING_SENTENCES, SPAWN_PROMPT_MARKER } from "./mockProvider";
 import { heroShot } from "./pictures";
 import { seedHostedOrigins, seedProject } from "./projectSeed";
 import { promptInput } from "./prompt";
-import { served } from "./providerRequest";
+import { lateAnswers, served } from "./providerRequest";
 import {
   expandDock,
   nowFrame,
@@ -120,7 +120,13 @@ test("keyboard requests change queued policies, show their sources and Activity,
     const changed = await edit(
       app,
       `Use pull requests, merge on your own, and use Careful for ${task.key}.`,
-      { task: task.key, delivery: "direct-pr", autonomy: "on", rigor: "reviewed" },
+      {
+        task: task.key,
+        delivery: "direct-pr",
+        autonomy: "on",
+        rigor: "reviewed",
+        quote: `Use pull requests, merge on your own, and use Careful for ${task.key}.`,
+      },
     );
     expect(changed.results[0]).not.toContain("Refused");
     await expect.poll(detail).toMatchObject({
@@ -253,7 +259,7 @@ for (const checks of ["success", "failure"] as const)
       const result = await edit(
         app,
         `Let ${key} merge on its own now.`,
-        { task: key, autonomy: "on" },
+        { task: key, autonomy: "on", quote: `Let ${key} merge on its own now.` },
         [
           {
             name: "settle_task",
@@ -266,6 +272,11 @@ for (const checks of ["success", "failure"] as const)
         ],
       );
       if (checks === "failure") {
+        await expect
+          .poll(() => lateAnswers(app.mockProvider?.requestBodies() ?? []).length, {
+            timeout: 30_000,
+          })
+          .toBeGreaterThan(0);
         expect(github.merges()).toHaveLength(0);
         expect((await detail()).status).toBe("active");
         writeFileSync(

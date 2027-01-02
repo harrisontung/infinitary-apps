@@ -17,6 +17,8 @@ import {
 } from "../../../tests/helpers/computerContract";
 import { copiesThere } from "../../../tests/helpers/copiesThere";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { NamedSignIns } from "../accounts/namedSignIns";
+import { SignInFlows } from "../accounts/signInFlows";
 import { DeviceOutOfReachError, type WorkDeviceVersion } from "../connection/connection";
 import { CONTRACT_CHANGES, contractChange } from "../connection/contractChanges";
 import { DeviceSignIns } from "../devices/deviceSignIns";
@@ -37,7 +39,7 @@ import { ComputerPort } from "./computers";
 import type { ComputerCopiesSide } from "./copies";
 import { deviceComputer } from "./deviceComputer";
 import { homeFolders } from "./folders";
-import { homeComputer } from "./homeComputer";
+import { type HomeComputerOptions, homeComputer } from "./homeComputer";
 import { homeCopies } from "./homeCopies";
 
 // Integration budget (docs/test-cohorts.md): the working copy facts run
@@ -171,7 +173,7 @@ async function homeWorld(prefix: string) {
     refused: [],
   };
   const folders = folderWorld(prefix);
-  const computer = homeComputer({
+  const options: HomeComputerOptions = {
     policy,
     providers: () => [],
     forges: {
@@ -238,7 +240,9 @@ async function homeWorld(prefix: string) {
     now: Date.now,
     copies: copies.side,
     folders: homeFolders(() => folders.reach),
-  });
+  };
+  const named = new NamedSignIns(new SignInFlows(() => {}));
+  const computer = homeComputer(options, named);
   const close = async () => {
     await folders.reach.close();
     policy.stop();

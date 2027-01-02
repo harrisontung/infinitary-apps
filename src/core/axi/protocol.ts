@@ -1,3 +1,4 @@
+import type { ComputerAnswer, ComputerOp } from "@shared/computerUse";
 import type { FilesAnswer } from "@shared/files";
 import type {
   BrowserActInput,
@@ -121,7 +122,8 @@ export type ChannelReply<Answer> =
   | { kind: "answer"; answer: Answer }
   | { kind: "running"; command: string }
   | { kind: "earlier"; command: string; answer: Answer }
-  | { kind: "busy"; command: string };
+  /** `ends`: the command still running is one the tool's stop ends (`browser stop`). */
+  | { kind: "busy"; command: string; ends?: true };
 
 export type BrowserReply = ChannelReply<ChannelAnswer>;
 export type IntegrationReply = ChannelReply<IntegrationChannelAnswer>;
@@ -161,6 +163,7 @@ export type AxiCallMessage = {
     | LoadOp
     | FilesOp
     | StopsOp
+    | ComputerOp
     | FeedbackOp
     | ShareOp
     | AppToolOp;
@@ -174,6 +177,7 @@ export type OpAnswer =
   | SecretsAnswer
   | FilesAnswer
   | TaskStopsAnswer
+  | ComputerAnswer
   | FeedbackAnswer
   | ShareAnswer
   | AppToolAnswer;

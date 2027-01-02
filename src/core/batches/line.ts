@@ -133,6 +133,8 @@ export type Standing =
       hold?: BatchHold["reason"];
       /** True when a checks-kind hold was recorded because a change could not be carried. */
       notCarried?: true;
+      /** True when the host merged its batch at a version the app does not know (`BatchHold.mergedUnknown`). */
+      mergedUnknown?: true;
       number?: number;
       url?: string | null;
       /**
@@ -150,7 +152,7 @@ export type Standing =
    */
   | ({ state: "failed"; number?: number; url?: string | null } & Pick<
       BatchHold,
-      "checks" | "notRun" | "firstFailed"
+      "checks" | "notRun" | "firstFailed" | "notStarted"
     >)
   /**
    * Left out; `ahead` names the task of the unmerged change ahead it clashes
@@ -179,8 +181,8 @@ export type Standing =
   | { state: "refused"; reason: string; number?: number; url?: string | null };
 
 /**
- * The receipt a merged batch left for a task's change at `head`, kept while the task is open
- * (`pruned`): what that change's own merge reads first, and answers merged from (`standing`).
+ * The receipt a merged batch left for a task's change at `head`, kept at least while the task is
+ * open (`pruned`): what that change's own merge reads first, and answers merged from (`standing`).
  */
 export function receiptAt(
   record: BatchRecord,
@@ -292,6 +294,7 @@ export function standing(
             ...(hold.reason === "checks" && hold.checks.length === 0 && hold.detail
               ? { notCarried: true as const }
               : {}),
+            ...(hold.mergedUnknown ? { mergedUnknown: true as const } : {}),
             ...request,
           }
         : { state: "waiting", place: "batch", ...request };
@@ -350,12 +353,13 @@ export function sentBackOf(record: BatchRecord, taskId: string): BatchSendBack[]
 /** The checks a failed place names, with what its hold or early run knows of how they ended. */
 function failedThere(
   checks: string[],
-  { notRun, firstFailed }: Pick<BatchHold, "notRun" | "firstFailed">,
-): Pick<BatchHold, "checks" | "notRun" | "firstFailed"> {
+  { notRun, firstFailed, notStarted }: Pick<BatchHold, "notRun" | "firstFailed" | "notStarted">,
+): Pick<BatchHold, "checks" | "notRun" | "firstFailed" | "notStarted"> {
   return {
     checks,
     ...(notRun ? { notRun } : {}),
     ...(firstFailed !== undefined ? { firstFailed } : {}),
+    ...(notStarted ? { notStarted } : {}),
   };
 }
 
@@ -457,7 +461,11 @@ export function batchStatus(place: Standing): BatchStatus {
         : place.place === "held"
           ? {
               kind: "paused",
-              words: BATCH_STATUS_WORDS.held(place.hold ?? "checks", place.notCarried),
+              words: BATCH_STATUS_WORDS.held(
+                place.hold ?? "checks",
+                place.notCarried,
+                place.mergedUnknown,
+              ),
               ...link(place.url),
             }
           : { kind: "in-batch", words: BATCH_STATUS_WORDS.batch, ...link(place.url) };
@@ -1011,7 +1019,8 @@ export function combined(
     ...result.leftOut.map((entry) => entry.change.taskId),
   ]);
   const cleanMembers: BatchMember[] = result.members.map(({ fix: _fix, ...member }) => member);
-  const { open: previous, pushing: _pushing, ...rest } = record;
+  // What was asked to go up ends with the push that carried it (`BatchRecord.goesUp`).
+  const { open: previous, pushing: _pushing, goesUp: _goesUp, ...rest } = record;
   const open: OpenBatch | undefined = cleanMembers.length
     ? {
         branch: batch.branch,
@@ -1486,12 +1495,13 @@ export function batchBaseCarries(
     ...(fixes.length ? heldVersions(record) : []),
   ];
   if (carriedFrom.includes(on)) return [];
+  // The change's own mark first: the record may only name that version by now. One with no changes
+  // is one whose work nobody can name, never one with none.
   const members = [
-    ...recordedVersions(record),
     ...own.flatMap((entry) => (entry.onBatch ? [entry.onBatch] : [])),
-  ].find(({ head }) => head === on)?.members;
-  // A version recorded with no changes is one whose work nobody can name, never one with none.
-  return members?.length ? members.filter((member) => member.taskId !== taskId) : undefined;
+    ...recordedVersions(record),
+  ].find((version) => version.head === on && version.members.length > 0)?.members;
+  return members ? members.filter((member) => member.taskId !== taskId) : undefined;
 }
 
 /** The pending or already verified batch boundaries for the count at an offered version. */
@@ -1666,7 +1676,9 @@ export function versionsCarrying(
  * A merged receipt a live task's rebuild instruction or rebuilt version still
  * names stays: it is how that instruction reads as standing once the batch
  * ahead merged (`practiceStands`), so dropping it would tell the crewmate
- * again while it rebuilds.
+ * again while it rebuilds. One that a version the record can name carried stays
+ * as long as that version does: it says whether all of that version's work
+ * merged (`recordedVersions`), whichever batch took each change.
  */
 export function pruned(record: BatchRecord, live: (taskId: string) => boolean): BatchRecord {
   const rebuilds = record.rebuilds?.filter((entry) => live(entry.taskId));
@@ -1679,6 +1691,7 @@ export function pruned(record: BatchRecord, live: (taskId: string) => boolean): 
       ...[...record.line, ...(record.open?.members ?? [])]
         .filter((entry) => live(entry.taskId))
         .flatMap((entry) => entry.onBatch?.members ?? []),
+      ...recordedVersions(record).flatMap((version) => version.members),
     ].map((member) => `${member.taskId}:${member.head}`),
   );
   const receipts = record.receipts.filter(

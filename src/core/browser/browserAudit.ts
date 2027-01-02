@@ -31,9 +31,10 @@ export function auditDownload(
   audit: (body: AuditBody) => void,
   offer: HostDownloadOffer,
   saved: SavedDownload | undefined,
+  ownChrome = false,
 ): HostDownloadTarget | undefined {
   const file = saved ? basename(saved.path) : offer.name;
-  const at = { url: offer.url, file };
+  const at = { url: offer.url, file, ...(ownChrome ? { ownChrome: true as const } : {}) };
   audit({ name: "browser.download", phase: "start", ...at, bytes: offer.bytes });
   if (!saved) {
     audit({ name: "browser.download", phase: "end", ...at, bytes: 0, outcome: "not-saved" });

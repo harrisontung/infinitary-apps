@@ -6,8 +6,8 @@ import XCTest
 /// 4-second Undo, throwing left presses one non-danger other button or opens the popover menu for 2+ other buttons
 /// or a red choice, a tap elsewhere closes the menu without sending, onMac and unanswered required questions resist
 /// without sending, and a note thrown left is put aside — verified against the real test home's received actions. The
-/// card that comes up after a throw is the card drawn under it, going round past the last, and a diagram opened during the
-/// hold stays open past its end; a card arriving while a throw's menu is parked waits, and a held card changed on the
+/// card that comes up after a throw is the card drawn under it, a new one first (INF-20538), then the next in the stack,
+/// going round past the last, and a diagram opened during the hold stays open past its end; a card arriving while a throw's menu is parked waits, and a held card changed on the
 /// computer comes back with a not-sent line and sends nothing (INF-11143). A plan card's Critique tap reaches the
 /// computer as a critique and takes the card off the deck unanswered until the critique ends (#426, INF-16580), and a Review finding
 /// card's Advise tap does the same as advice; each of the two, and a merge card's Review carefully, reaches the computer
@@ -78,14 +78,18 @@ extension PhoneJourney {
         XCTAssertEqual(toggle.value as? String, "1", "Swipe to decide must persist locally across relaunch")
         closeComputerDetails()
 
-        // 3. Deck on Home: throw right on `direct`, see Undo capsule, tap Undo -> wait past the 4s hold window and verify home received nothing.
+        // 3. Deck on Home: a slow drag right on `direct` let go short of the decide line comes back; one just past it
+        //    shows the Undo capsule; tap Undo -> wait past the 4s hold window and verify home received nothing.
         showCard(direct)
         waitForShownBodyRevealed()
         picture("swipe-deck")
         _ = try await home("capture-start")
-        throwCard(right: true, from: cardHeading(direct))
         let undo = app.buttons["swipe-undo"].firstMatch
-        XCTAssertTrue(undo.waitForPresence(timeout: 10), "Throw right must show the Undo capsule: \(app.debugDescription)")
+        dragCardRight(cardHeading(direct), pastTheLineBy: -6)
+        try await staysTrue(0.5, "A drag let go before the decide line offered Undo") { !undo.exists }
+        waitForSteadyTarget(cardHeading(direct))
+        dragCardRight(cardHeading(direct), pastTheLineBy: 6)
+        XCTAssertTrue(undo.waitForPresence(timeout: 10), "A drag past the decide line must show the Undo capsule: \(app.debugDescription)")
         XCTAssertTrue(waitForPhonePress(undo, timeout: 10), "Undo capsule must be hittable: \(app.debugDescription)")
         // PhoneSwipeUndoCapsule's draining ring animates on TimelineView for the 4s hold, so skip steady-pixel wait.
         tapOnPhone(undo, orbiting: true)
@@ -192,6 +196,9 @@ extension PhoneJourney {
         try await verifyDiscardQuestion()
         try await verifyPlanCritiqueTap()
         try await verifyFindingAdviseTap()
+        // Before Review carefully's keys: as their attached keyboard leaves, iOS can bring up its on-screen one with no field
+        // focused, and that stays light under the Allow menu's dark picture.
+        try await verifyAllowMenuPicks()
         try await verifyReviewCarefullyPick()
         try await verifyNoteWaitsForItsBody()
         try await verifyQuestionStaysInViewAsACardArrives(readFirst: false)
@@ -234,8 +241,9 @@ extension PhoneJourney {
 
     /// INF-11143, the captain: "after i actually release the first card, it's not the previously revealed card that shows
     /// up underneath", and "i click on the diagram, instead of opening the diagram it would jump to another card". The
-    /// card that comes up after a throw is the card drawn under it, the next in stack order going round, never an unread
-    /// card elsewhere (the captain's answer to the plan's next-card question), and nothing changes it when a hold ends.
+    /// card that comes up after a throw is the card drawn under it, and nothing changes it when a hold ends.
+    /// INF-20538, the captain: "the next card that reveals is often a card that i've already seen repeatedly". A new card
+    /// anywhere in the stack comes up first; with none left, the next card in the stack does, going round.
     private func verifySwipeDeckOrder() async throws {
         let fixture = try await home("swipe-deck-order-fixture")
         let first = try XCTUnwrap(fixture["first"] as? String)
@@ -246,25 +254,19 @@ extension PhoneJourney {
         let diagramLabel = try XCTUnwrap(fixture["diagramLabel"] as? String)
         let undo = app.buttons["swipe-undo"].firstMatch
 
-        // 10. The diagram card, earlier in the stack, is still unread: throwing the third card brings up the fourth, the
-        //     card drawn under it, and the hold's end changes nothing.
-        showCard(third)
-        waitForShownBodyRevealed()
+        // 10. The fourth card, next in the stack, is read, and the diagram card, earlier in it, is still new: throwing the
+        //     third card brings up the diagram card, and the hold's end changes nothing.
+        for read in [first, fourth, third] { showCard(read); waitForShownBodyRevealed() }
         throwCard(right: true, from: cardHeading(third))
         XCTAssertTrue(undo.waitForPresence(timeout: 10), "Throw right must enter the Undo hold: \(app.debugDescription)")
-        XCTAssertTrue(cardHeading(fourth).waitForPresence(timeout: 10), "The card drawn under the third card must come up")
-        XCTAssertFalse(cardHeading(diagramCard).exists, "An unread card elsewhere must wait for N new, not come up")
+        XCTAssertTrue(cardHeading(diagramCard).waitForPresence(timeout: 10), "A new card must come up before the read card next in the stack")
+        XCTAssertFalse(cardHeading(fourth).exists, "A read card must not come up while a new one waits")
         try await waitForHomeAction("order-third", expectedActionID: "book")
-        XCTAssertTrue(cardHeading(fourth).exists, "The end of the hold must not change the shown card")
+        XCTAssertTrue(cardHeading(diagramCard).exists, "The end of the hold must not change the shown card")
 
         // 11. With every card read, throwing the last card brings up the first, going round; a second throw within the
         //     4-second hold brings up the diagram card, the card drawn under the first.
-        showCard(first)
-        waitForShownBodyRevealed()
-        showCard(diagramCard)
-        waitForShownBodyRevealed()
-        showCard(last)
-        waitForShownBodyRevealed()
+        for read in [diagramCard, last] { showCard(read); waitForShownBodyRevealed() }
         throwCard(right: true, from: cardHeading(last))
         XCTAssertTrue(undo.waitForPresence(timeout: 10), app.debugDescription)
         XCTAssertTrue(cardHeading(first).waitForPresence(timeout: 10), "Throwing the last card must bring up the first")
@@ -290,9 +292,18 @@ extension PhoneJourney {
         XCTAssertNil(after.pastActions["order-diagram"], "The diagram card must stay unanswered")
 
         // 13. A tapped choice flies its card off the deck, the card drawn under it (the fourth, the one card left besides
-        //     it) comes up, and its press goes once.
+        //     it) comes up, and the press waits as a throw does: Undo brings the card back, and tapped again it goes once.
         let confirm = app.buttons["card-action-confirm-plan"].firstMatch
         XCTAssertTrue(confirm.waitForPresence(timeout: 10), app.debugDescription)
+        tapOnPhone(confirm)
+        XCTAssertTrue(cardHeading(fourth).waitForPresence(timeout: 10), "A tapped choice must bring up the card drawn under it")
+        XCTAssertTrue(undo.waitForPresence(timeout: 10), "A tapped choice must wait with Undo: \(app.debugDescription)")
+        tapOnPhone(undo, orbiting: true)
+        XCTAssertTrue(cardHeading(diagramCard).waitForPresence(timeout: 10), "Undo must bring the tapped card back")
+        try await staysTrue(4.5, "The tapped choice Undo took back reached the computer") {
+            try await swipeHomeState().pastActions["order-diagram"] == nil
+        }
+        waitForShownBodyRevealed()
         tapOnPhone(confirm)
         XCTAssertTrue(cardHeading(fourth).waitForPresence(timeout: 10), "A tapped choice must bring up the card drawn under it")
         XCTAssertFalse(cardHeading(diagramCard).exists, "A tapped choice must take its card off the deck")
@@ -313,12 +324,10 @@ extension PhoneJourney {
         let arrival = try XCTUnwrap(fixture["arrival"] as? String)
         let undo = app.buttons["swipe-undo"].firstMatch
 
-        // 14. A left throw parks the last card with its menu, and the first card, going round, is drawn underneath. A new
-        //     card arrives at the end of the stack meanwhile; picking a row brings up the first card, never the arrival.
-        showCard(first)
-        waitForShownBodyRevealed()
-        showCard(menuCard)
-        waitForShownBodyRevealed()
+        // 14. Every card read, a left throw parks the last card with its menu, and the first card, going round, is drawn
+        //     underneath. A new card arrives at the end of the stack meanwhile; picking a row brings up the first card, and
+        //     the arrival waits one more swipe.
+        for read in [first, middle, menuCard] { showCard(read); waitForShownBodyRevealed() }
         throwCard(right: false, from: cardHeading(menuCard))
         let deferRow = app.buttons["swipe-menu-row-defer"].firstMatch
         XCTAssertTrue(deferRow.waitForPresence(timeout: 10), "Multi-button left throw must open the popover menu: \(app.debugDescription)")
@@ -335,17 +344,17 @@ extension PhoneJourney {
         XCTAssertTrue(undo.waitForPresence(timeout: 10), "Picking a menu row must enter the Undo hold")
         XCTAssertTrue(cardHeading(first).waitForPresence(timeout: 10),
                       "The card drawn underneath before the arrival must come up")
-        XCTAssertFalse(cardHeading(arrival).exists, "The arrival must wait for N new, not come up")
+        XCTAssertFalse(cardHeading(arrival).exists, "The arrival must wait one more swipe, not come up")
         try await waitForHomeAction("held-menu", expectedActionID: "defer")
         XCTAssertTrue(cardHeading(first).exists, "The end of the hold must not change the shown card")
         XCTAssertFalse(cardHeading(arrival).exists, "The end of the hold must not bring up the arrival")
 
-        // 15. The first card thrown right is held; when it changes on the computer within the hold it comes back on top,
-        //     the pager says why, and nothing is sent, even after the hold's length.
+        // 15. The first card thrown right brings up the arrival, new, before the read card next in the stack. When it changes on the
+        //     computer within the hold it comes back on top, the pager says why, and nothing is sent, even after the hold's length.
         waitForShownBodyRevealed()
         throwCard(right: true, from: cardHeading(first))
         XCTAssertTrue(undo.waitForPresence(timeout: 10), "Throw right must enter the Undo hold: \(app.debugDescription)")
-        XCTAssertTrue(cardHeading(middle).waitForPresence(timeout: 10), "The card drawn under the first must come up")
+        XCTAssertTrue(cardHeading(arrival).waitForPresence(timeout: 10), "The new card must come up on the swipe after it arrived")
         _ = try await home("swipe-held-change")
         let notSent = app.staticTexts["swipe-not-sent"].firstMatch
         XCTAssertTrue(notSent.waitForPresence(timeout: 10), "A held card that changed must say why it was not sent: \(app.debugDescription)")
@@ -505,7 +514,98 @@ extension PhoneJourney {
         try await waitForHomeAction("swipe-careful", expectedActionID: "review-carefully")
     }
 
-    private enum MenuOpening { case chevron, hold, keys }
+    /// The ask, "give the "allow" button a dropdown to select "which kind of yes", rather than adding more and more
+    /// buttons" (INF-18856's approved plan): on a held change and on a cost limit the picked yes names the button and the
+    /// line above it, and the throw toward the main side names and gives that same yes. The computer's own record of each
+    /// card says which yes it took. The plan's pick is a part of the card's shared draft: the computer reads the phone's,
+    /// and the phone shows another screen's. A computer from before the menu keeps a button for each yes.
+    private func verifyAllowMenuPicks() async throws {
+        let fixture = try await home("allow-cards")
+        let integration = try XCTUnwrap(fixture["integration"] as? String)
+        let cost = try XCTUnwrap(fixture["cost"] as? String)
+        let undo = app.buttons["swipe-undo"].firstMatch
+        let reach = app.staticTexts["allow-reach"].firstMatch
+
+        showCard(integration)
+        waitForShownBodyRevealed()
+        let once = app.buttons["card-action-once"].firstMatch, task = app.buttons["card-action-task"].firstMatch
+        _ = try await home("allow-older-home")
+        XCTAssertTrue(task.waitForPresence(timeout: 40), "An older computer's yeses must each be a button: \(app.debugDescription)")
+        XCTAssertTrue(once.exists && app.buttons["card-action-always"].exists, app.debugDescription)
+        XCTAssertFalse(app.buttons["allow-menu"].exists || reach.exists, "An older computer's card has no menu: \(app.debugDescription)")
+        reveal(once)
+        picture("allow-older-computer")
+        _ = try await home("scene-current-home")
+        XCTAssertTrue(task.waitForAbsence(timeout: 40), "Back on a current computer the yeses are one button: \(app.debugDescription)")
+        self.reach("Live", timeout: 30)
+        waitForShownBodyRevealed()
+        XCTAssertTrue(once.waitForPresence(timeout: 10), app.debugDescription)
+        XCTAssertEqual(once.label, "Allow only this time")
+        XCTAssertFalse(task.exists || app.buttons["card-action-always"].exists, "The card's yeses are one button: \(app.debugDescription)")
+        XCTAssertEqual(reach.label, "Covers this one request.")
+        // A long card's buttons can lie below the fold, where nothing takes a press.
+        reveal(once)
+        if !standsWhole(once) { revealPhoneCardReading(once, in: app.scrollViews["card-scroll"], app: app) }
+        try await appearances("allow-integration", showing: once)
+        reveal(once)
+        once.press(forDuration: 1.2)
+        XCTAssertTrue(app.buttons["allow-place"].firstMatch.waitForPresence(timeout: 10), "A long press must open the menu: \(app.debugDescription)")
+        pickAllow("task", of: ["once", "task", "place"], named: "Allow for this task", on: task, picturing: "allow-integration-menu")
+        XCTAssertTrue(reach.label.contains("in octo/harbour-charts, until the task closes."), reach.label)
+        waitForWholeButton(task)
+        picture("allow-integration-picked")
+        try await waitForAllowPicked("integration", "task")
+        reveal(cardHeading(integration))
+        throwCard(right: true, from: cardHeading(integration))
+        XCTAssertTrue(undo.waitForPresence(timeout: 10), "The throw must give the picked yes: \(app.debugDescription)")
+        XCTAssertTrue(undo.label.hasSuffix("Allow for this task"), "The throw must name the picked yes: \(undo.label)")
+        try await waitForAllowed("integration", "task")
+
+        showCard(cost)
+        waitForShownBodyRevealed()
+        let more = app.buttons["card-action-allow-more"].firstMatch, noLimit = app.buttons["card-action-no-limit"].firstMatch
+        XCTAssertTrue(more.waitForPresence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(more.label.hasSuffix(" more"), "The card starts on more within a limit: \(more.label)")
+        _ = try await home("allow-cards-elsewhere")
+        XCTAssertTrue(noLimit.waitForPresence(timeout: 10), "Another screen's pick must show here: \(app.debugDescription)")
+        XCTAssertFalse(more.exists, app.debugDescription)
+        _ = try await home("allow-cards-elsewhere-start")
+        XCTAssertTrue(more.waitForPresence(timeout: 10), "Another screen's return to the start must show here: \(app.debugDescription)")
+        if UIDevice.current.userInterfaceIdiom == .pad { try await pressPhoneKey("2", modifiers: [.command, .option], in: app) } else { openAllowMenu() }
+        pickAllow("no-limit", of: ["more", "no-limit"], named: "Allow with no limit", on: noLimit, picturing: "allow-cost-menu")
+        XCTAssertEqual(reach.label, "Covers this task and its parts, until the task closes.")
+        waitForWholeButton(noLimit)
+        picture("allow-cost-picked")
+        tapOnPhone(noLimit)
+        try await waitForAllowed("cost", "no-limit")
+    }
+
+    /// A card's choices scroll with its body, or stand pinned below the scroller, where a button is in view once it takes a press.
+    private func standsWhole(_ button: XCUIElement) -> Bool {
+        let view = phoneCardReadingBounds(app.scrollViews["card-scroll"], app: app), frame = phoneAccessibilityBounds(button.frame)
+        return (view.contains(frame) || (frame.minY >= view.maxY - 1 && app.frame.contains(frame))) && button.isHittable
+    }
+
+    /// "The button's words ... follow the pick": a pick leaves the button it renamed wholly in view, with no scroll of ours.
+    private func waitForWholeButton(_ button: XCUIElement) {
+        let whole = NSPredicate { [self] _, _ in MainActor.assumeIsolated { standsWhole(button) } }
+        XCTAssertEqual(waitForPhonePredicate(whole, object: nil, timeout: 10), .completed, "A pick must keep its button in view: \(app.debugDescription)")
+        waitForSteadyTarget(button)
+    }
+
+    /// The computer's record of the card reads the yes it took.
+    private func waitForAllowed(_ card: String, _ action: String) async throws {
+        let answered = try await readPhoneUntil(10, read: { try await home("allow-cards-answered", method: "GET") }) { $0[card] is String }
+        XCTAssertEqual(answered[card] as? String, action, "The computer must take the picked yes: \(answered)")
+    }
+
+    /// The computer's draft of the card holds the yes picked on this phone.
+    private func waitForAllowPicked(_ card: String, _ kind: String) async throws {
+        let picked = try await readPhoneUntil(10, read: { try await home("allow-cards-picked", method: "GET") }) { $0[card] is String }
+        XCTAssertEqual(picked[card] as? String, kind, "The card's draft must hold the pick: \(picked)")
+    }
+
+    enum MenuOpening { case chevron, hold, keys }
 
     /// Picks the computer's model on a review button's menu, opened from its chevron, by holding its words or, on an iPad,
     /// with Option-Command-2, and waits until the button names it.
@@ -644,7 +744,14 @@ extension PhoneJourney {
         waitForShownBodyRevealed()
         let discard = app.buttons["card-action-discard"].firstMatch
         let card = app.scrollViews["card-scroll"].firstMatch
-        if readFirst { readDown(to: discard, in: card) } else { reveal(discard) }
+        let wide = card.frame.width
+        if readFirst {
+            readDown(to: discard, in: card)
+            picture("large-text-reading")
+            // The captain's "scroll reaches near the bottom": a head too long for its row at this text size widened the card as
+            // reading put the count there, and its shorter body then ended the scroll early.
+            XCTAssertEqual(card.frame.width, wide, accuracy: 1, "The card must keep its width while it is read: \(card.frame)")
+        } else { reveal(discard) }
         tapOnPhone(discard)
         let cancel = app.buttons["card-discard-cancel"].firstMatch
         XCTAssertTrue(cancel.waitForPresence(timeout: 10), app.debugDescription)
@@ -675,13 +782,15 @@ extension PhoneJourney {
     }
 
     /// Reads the card down in slow drags until `button` shows, which steps the top bar and the bottom row aside. A flick
-    /// carries this card to its end, which brings them back.
+    /// carries this card to its end, which brings them back, and so does a drag that lets go in its last stretch: each drag
+    /// goes no further than `button` needs to stand just above the screen's edge.
     private func readDown(to button: XCUIElement, in card: XCUIElement) {
         for _ in 0..<3 {
             waitForSteadyTarget(button)
             if button.isHittable, button.frame.midY < app.frame.maxY - 16 { break }
             let start = card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: 0, dy: 200))
-            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -350)), withVelocity: .slow, thenHoldForDuration: 0.3)
+            let left = button.frame.midY - (app.frame.maxY - 60)
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -min(left, 350))), withVelocity: .slow, thenHoldForDuration: 0.3)
         }
         XCTAssertTrue(app.staticTexts["card-head-count"].waitForPresence(timeout: 5), "Reading must step the row aside: \(app.debugDescription)")
     }
@@ -734,7 +843,17 @@ extension PhoneJourney {
         XCTAssertTrue(!state.openIds.contains(cardID) && !state.minimizedIds.contains(cardID), "Expected the home to close \(cardID), got open \(state.openIds), aside \(state.minimizedIds)")
     }
 
-    /// Drags the shown card past the 40% / 160 pt decide line toward right (`right: true`) or left (`right: false`).
+    /// INF-20912, the captain: "right now it takes too much finger movement to trigger". A slow drag to the right, let go
+    /// this many points of finger from where the card decides: the first 10 points, which move nothing, then 30% of the
+    /// card, 120 at most. The margin stays under those 10, so taking them off the finger's travel twice fails.
+    private func dragCardRight(_ title: XCUIElement, pastTheLineBy margin: CGFloat) {
+        let card = app.windows.firstMatch.frame.width - 32
+        let start = title.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 10 + min(card * 0.3, 120) + margin, dy: 0)),
+                    withVelocity: XCUIGestureVelocity(rawValue: 150), thenHoldForDuration: 0.2)
+    }
+
+    /// Drags the shown card well past the decide line toward right (`right: true`) or left (`right: false`).
     /// Uses 150 pt/s and a brief hold before lift so SpringBoard's gesture-decision delay (INF-6231) never trims the drag
     /// short of the decide line on a busy simulator.
     private func throwCard(right: Bool, from title: XCUIElement) {

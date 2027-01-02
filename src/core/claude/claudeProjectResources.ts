@@ -1,5 +1,6 @@
 import { copyFile, mkdir, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { unstagedReason } from "@shared/unstagedRunbookSkills";
 import { folderLinkType, hostPlatform } from "../platform";
 import { stageRunbookSkills } from "../runbooks/runbooks";
 import {
@@ -51,10 +52,14 @@ export type ClaudeProjectResources = {
   /** What of the working copy's own files was left out, as the crewmate is told it. */
   skippedText?: string;
   personalInstructions?: string;
+  /** Where the person's own instruction file is, when they have one. */
+  personalInstructionsPath?: string;
   personalSkillsPlugin?: string;
   /** One staged plugin per turned-on Claude Code plugin with a skill to serve. */
   pluginSkillsPlugins?: string[];
   runbookSkillsPlugin?: string;
+  /** Why the runbook skills could not be staged, as the crewmate is told it. */
+  unstagedText?: string;
   /** The staged plugin's folder, when the working copy has a skill. */
   skillsPlugin?: string;
   /** The app's own tools plugin (`claudeClientTools.ts`), when it could be staged. */
@@ -75,6 +80,16 @@ export function stagedSkillPlugins(project: ClaudeProjectResources | undefined):
     ...(project?.pluginSkillsPlugins ?? []),
     project?.runbookSkillsPlugin,
   ].flatMap((path) => (path ? [path] : []));
+}
+
+/**
+ * What a crewmate is told when its runbook skills could not be written: the
+ * served text still names them, such as a Careful task's careful-change
+ * skill, and no reopening brings them while the cause stays.
+ */
+export function runbookSkillsUnstagedText(reason: string): string {
+  // i18n-exempt: served to the crewmate's model, never shown
+  return `When this conversation opened, the runbook skills your instructions name could not be written to its staging folder, so they may be missing from your skills: ${reason}. They are written again each time the conversation opens, which succeeds once that folder is writable by the account the app runs under and its disk has free space. Before work that a missing runbook skill covers, report it as a blocker naming this reason, so the person can clear it; never go on as if you had read that skill.`;
 }
 
 export function claudeProjectInstructionsText(instructions: ProjectInstructions): string {
@@ -225,6 +240,7 @@ export async function claudeProjectResources(
     | "personalResources"
     | "personalRoot"
     | "runbookSkills"
+    | "runbookSkillsUnstaged"
     | "noClaudePluginSkills"
     | "noRepositorySkills"
     | "projectFilesSkipped"
@@ -256,6 +272,7 @@ export async function claudeProjectResources(
     project.personalInstructions = personal.instructions
       ? personalInstructionsText(personal.instructions)
       : PERSONAL_RESOURCE_RULES;
+    if (personal.instructions) project.personalInstructionsPath = personal.instructions.path;
     try {
       project.personalSkillsPlugin = await stageClaudeSkills(
         personal.skills,
@@ -292,7 +309,11 @@ export async function claudeProjectResources(
         "runbooks",
       );
     } catch (error) {
+      // The attach goes on (INF-2054); the crewmate and the person are told why.
+      const reason = unstagedReason(error);
       note(`the runbook skills were not staged: ${String(error)}`);
+      project.unstagedText = runbookSkillsUnstagedText(reason);
+      spec.runbookSkillsUnstaged?.(reason);
     }
   }
   const skillPlugins = stagedSkillPlugins(project);

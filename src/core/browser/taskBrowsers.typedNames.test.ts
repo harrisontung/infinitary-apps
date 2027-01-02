@@ -40,7 +40,11 @@ async function opened({ handBack = true, shown = nodes } = {}) {
   return { ...h, browser, page };
 }
 
-const typedIn = (text: string) => Object.values(TYPED).filter((typed) => text.includes(typed));
+/** What was typed that a text holds; how many lines the page has is no such text. */
+const typedIn = (text: string) => {
+  const said = text.replace(/^outline: lines .*$/m, "");
+  return Object.values(TYPED).filter((typed) => said.includes(typed));
+};
 
 /** The outline's own lines, without their refs and their depth. */
 const outlineOf = (text: string) =>
@@ -63,19 +67,24 @@ describe('typed text in the name of what holds it (docs/task-browser.md, "A sign
       'radio "Use a code: (value hidden)" (not checked)',
       'text "Use a code:"',
       'textbox "Code" (value hidden)',
+      // A person can type in the box a button or a heading holds, so it keeps its own line and ref (INF-24855).
       'button "Leave a note (value hidden) for the desk"',
+      'textbox "Note" (value hidden)',
       'checkbox "Remind me in (value hidden) days" (not checked)',
       'text "Remind me in"',
       'spinbutton "Days" (value hidden)',
       'text "days"',
       'heading "Kept as (value hidden)" (level 2)',
+      "editable text (value hidden)",
       'text "Send it to"',
       'textbox "Desk" (value hidden)',
       // Named by the paragraph above it, and the heading by the button it holds.
       'button "Send it to (value hidden)"',
       'heading "Next: Send it to (value hidden)" (level 2)',
+      'button "Send it to (value hidden)"',
       // Its value is its own content, the typed part included.
       'combobox "Floor" (value hidden) (collapsed)',
+      "editable text (value hidden)",
       // Of a label the page does not show, the tree gives none of its words.
       'checkbox "(value hidden)" (not checked)',
       // The browser names this one by all the card holds, not by the card's own title.
@@ -100,7 +109,7 @@ describe('typed text in the name of what holds it (docs/task-browser.md, "A sign
       return outlineOf((await browser.inspect({ full: true })).text);
     };
     const inFrame = await lines(framed);
-    expect(inFrame).toHaveLength(29);
+    expect(inFrame).toHaveLength(33);
     expect(inFrame).toEqual(await lines(nodes));
     // Only the snapshot says what is in a part the tree has no node for.
     const unread = 'checkbox "(value hidden)" (not checked)';
@@ -118,7 +127,7 @@ describe('typed text in the name of what holds it (docs/task-browser.md, "A sign
     }
     const read = await said(browser.inspect({ full: true }));
     const refs = [...read.matchAll(/^ *(?:radio|button|checkbox|combobox) .*\[(g\d+:e\d+)\]/gm)];
-    expect(refs).toHaveLength(12);
+    expect(refs).toHaveLength(13);
     // What the captain's view says the crewmate did last names the control too.
     const did: string[] = [];
     for (const ref of refs.map((match) => match[1] as string)) {
@@ -152,9 +161,7 @@ describe('typed text in the name of what holds it (docs/task-browser.md, "A sign
     const button = nodes.find((node) => node.role === "button") as BrowserNode;
     const { browser, page } = await opened({ shown: whole(button) });
     const shot = await browser.capture({ reason: "show the note" });
-    expect(shot.text).toMatch(
-      /theirs - button "Leave a note \(value hidden\) for the desk" \[g\d+:e\d+\]\./,
-    );
+    expect(shot.text).toMatch(/theirs - textbox "Note" \[g\d+:e\d+\]\./);
     expect(page.effects).not.toContain("capture");
   });
 

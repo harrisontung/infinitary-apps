@@ -35,6 +35,8 @@ export type CallbackReach = {
   browsers(): PlacedBrowserSink | undefined;
   takesSharedCards(deviceId: string): boolean;
   takesCheckDeclarations(deviceId: string): boolean;
+  /** Whether a crewmate there is told a short read watches only its own runs (`read-workflow-watch.md`). */
+  asksRunWatch(deviceId: string): boolean;
 };
 
 export type CallingTask = {
@@ -158,6 +160,8 @@ export async function answerCall(
           models: {},
         }
       );
+    case "inf:work:helper-directions":
+      return { directions: callbacks?.helperDirections?.() ?? null };
     // The home sends it, since only the home keeps the service's key.
     case "inf:work:web-search-service": {
       const { service, query } = request as InvokeRequest<"inf:work:web-search-service">[0];
@@ -194,6 +198,13 @@ export async function answerCall(
       const { accountId, model, usage } = request as InvokeRequest<"inf:work:video-usage">[0];
       callbacks?.onVideoUsage?.({ accountId, model, usage });
       return { ok: true };
+    }
+    // A crewmate there without the change is still told a short read watches its
+    // run and cannot ask with watch, so its short read asks for it.
+    case "inf:work:read-workflow": {
+      const { input } = request as InvokeRequest<"inf:work:read-workflow">[0];
+      if (input.jobId === undefined && !reach.asksRunWatch(placed.deviceId)) input.watch = true;
+      break;
     }
     case "inf:work:check-change": {
       if (!reach.takesCheckDeclarations(placed.deviceId))

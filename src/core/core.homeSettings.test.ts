@@ -9,7 +9,12 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { AT_FIRST_LAUNCH, fakeHost, serveConnection } from "../../tests/helpers/bootedCore";
+import {
+  AT_FIRST_LAUNCH,
+  fakeHost,
+  serveConnection,
+  startCore,
+} from "../../tests/helpers/bootedCore";
 import { type ConnectionClient, connectClient } from "../../tests/helpers/connectionClient";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
 import { claimLink } from "./devices/dial";
@@ -19,7 +24,7 @@ import {
   runAgentAtLogin,
   setRunAgentAtLogin,
 } from "./helper/runAgent";
-import { type Core, startCore } from "./index";
+import type { Core } from "./index";
 import { appPathsFor } from "./paths";
 import { folderLinkType } from "./platform";
 import { openDatabase } from "./storage/db";
@@ -45,6 +50,7 @@ describe("a paired window controls the first mate's settings after a safe-mode b
       unitsDir: join(homeDir, "units"),
       launcher: { executable: "/Applications/Infinitary.app/Contents/MacOS/Infinitary", args: [] },
       env: {},
+      proxy: {},
       launchctl: async () => {
         throw new Error("Changing the entry must not start the command.");
       },

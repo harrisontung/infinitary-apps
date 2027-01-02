@@ -78,7 +78,7 @@ describe("the first mate's commands", () => {
       "infinitary-task-axi update --task INF-9 --title 'New name'": "infinitary-task-axi tasks",
       "infinitary-card-axi emit --title 'Done' --body '<p>Done.</p>' --task-id INF-9":
         "infinitary-task-axi tasks",
-      "infinitary-crew-axi spawn --title 'A page' --goal 'Add it' --user-words 'what is open?' --shape '{\"runs_on_ask\":\"nowhere\"}'":
+      "infinitary-crew-axi spawn --title 'A page' --goal 'Add it' --user-words 'what is open?' --shape '{\"kind\":\"fix\",\"runs_on_ask\":\"nowhere\"}'":
         "infinitary-app-axi state",
     };
     const refusals: string[] = [];
@@ -109,7 +109,7 @@ describe("the first mate's commands", () => {
       .find((tool) => tool.name === "app_command")
       ?.run({
         command:
-          "infinitary-crew-axi spawn --title 'Color audit' --goal 'Audit the colors with emit_card' --user-words 'start the color work'",
+          "infinitary-crew-axi spawn --title 'Color audit' --goal 'Audit the colors with emit_card' --user-words 'start the color work' --shape '{\"kind\":\"chore\"}'",
       });
     await vi.waitFor(() => expect(crewSpecs).toHaveLength(1));
     const task = tasks.list().find((entry) => entry.title === "Color audit");

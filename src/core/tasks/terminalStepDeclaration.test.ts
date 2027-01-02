@@ -173,4 +173,61 @@ describe("a terminal step's declaration and completion", () => {
     expect(f.row().id).toBe(id);
     expect(f.tasks.get(id)?.delivery?.captainAction?.opened).toEqual(run);
   });
+
+  // docs/required-actions.md, "The last run": a run of another command says nothing of this one.
+  describe("the step's last run", () => {
+    const refile = (f: ReturnType<typeof setup>, command: string) =>
+      f.tasks.delivery.declareRequiredActions(
+        "nix1",
+        {
+          cardId: "card-nix1-2",
+          offerId: `offer-nix1-${command}`,
+          actions: [rebuild({ terminal: { command, on: ["this-mac"] } })],
+        },
+        true,
+      );
+    const filed = () => {
+      const f = setup();
+      f.file("nix1", [rebuild({ terminal: { command: REBUILD, on: ["this-mac"] } })]);
+      const id = f.row().id;
+      const end = (runId: string, exit: number) => {
+        f.tasks.delivery.dropTerminalRun(id, { runId, computer: "this-mac", at: 1_000, exit });
+        return f.tasks.get(id)?.delivery?.captainAction?.lastRun;
+      };
+      const open = (runId: string) =>
+        f.tasks.delivery.deferCaptainAction(id, {
+          state: "deferred",
+          opened: { runId, computer: "this-mac" },
+        });
+      const last = () => f.tasks.get(id)?.delivery?.captainAction?.lastRun;
+      return { f, open, end, last };
+    };
+
+    it("stays through a re-filing of the same command and goes with another", () => {
+      const { f, open, end, last } = filed();
+      open("run-1");
+      expect(end("run-1", 3)).toMatchObject({ runId: "run-1", exit: 3 });
+      refile(f, REBUILD);
+      expect(last()).toMatchObject({ runId: "run-1", exit: 3 });
+      refile(f, `${REBUILD} --fast`);
+      expect(last()).toBeUndefined();
+    });
+
+    it("is not kept from a run whose command changed while it was out", () => {
+      const { f, open, end } = filed();
+      open("run-1");
+      refile(f, `${REBUILD} --fast`);
+      expect(end("run-1", 0)).toBeUndefined();
+      open("run-2");
+      expect(end("run-2", 0)).toMatchObject({ runId: "run-2", exit: 0, succeeded: true });
+    });
+
+    it("still says the command succeeded once after a later run failed", () => {
+      const { open, end } = filed();
+      open("run-1");
+      end("run-1", 0);
+      open("run-2");
+      expect(end("run-2", 1)).toMatchObject({ runId: "run-2", exit: 1, succeeded: true });
+    });
+  });
 });

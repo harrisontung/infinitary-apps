@@ -7,9 +7,9 @@ import {
   LOCK_HALF_KEY_CHARS,
   MOVED_PROJECT_REMOTES,
   movedProjectSchema,
-  recordPathSchema,
   signInsMissingSchema,
 } from "./homeMove";
+import { recordPathSchema, recordUnreadSchema } from "./recordUnread";
 import { phoneStandbysSchema } from "./standbyPhone";
 import { PLACED_COPY_CHUNK_BYTES } from "./work";
 
@@ -43,6 +43,13 @@ export const STANDBY_TAKE_OVER_CHANGE = "standby-take-over";
  * computer whose hello lists it; one from before takes `inf:standby:piece`.
  */
 export const STANDBY_COPY_PACKS_CHANGE = "standby-copy-packs";
+
+/**
+ * The record of kept jobs crossing in a copy (`src/shared/contract-changes/standby-kept-jobs.md`):
+ * sent only to a computer whose hello lists it, since one from before
+ * would take the old home's jobs for its own on a takeover.
+ */
+export const STANDBY_KEPT_JOBS_CHANGE = "standby-kept-jobs";
 
 /** Where a first mate on one computer would answer: its own addresses, at most as many as a link names. */
 export const standbyAddressesSchema = z.array(dialAddressSchema).max(PAIRING_LINK_ALSO_MAX + 1);
@@ -313,7 +320,10 @@ export const standbyOrders = {
    * A full copy, its files named over one or more orders: `part` counts
    * them from 0, and the one with `last` puts the whole copy in place at
    * once, as of change `seq` of `stream`. Each file comes from a blob sent
-   * before, or from the copy already there when its hash matches.
+   * before, or from the copy already there when its hash matches. `keep`
+   * names each place the home could not read, whose files stay as the copy
+   * already has them, and the last order's `unread` is what the copy lacks
+   * (`standby-unread`).
    */
   [STANDBY_FULL_ORDER]: {
     effect: "change",
@@ -325,6 +335,8 @@ export const standbyOrders = {
         part: z.number().int().nonnegative(),
         last: z.boolean(),
         files: z.array(standbyFileSchema).max(STANDBY_FILES_PER_ORDER),
+        keep: z.array(recordPathSchema).max(STANDBY_FILES_PER_ORDER).optional(),
+        unread: recordUnreadSchema.optional(),
       }),
     ]),
     response: z.object({ ok: z.boolean() }),
@@ -347,6 +359,8 @@ export const standbyOrders = {
         /** When the home saved change `through`. */
         at: z.number().int().nonnegative(),
         changes: z.array(standbyChangeSchema).max(STANDBY_FILES_PER_ORDER),
+        /** What the copy lacks once these are applied (`standby-unread`); absent when it lacks nothing. */
+        unread: recordUnreadSchema.optional(),
       }),
     ]),
     response: z.object({
@@ -403,7 +417,7 @@ export function isStandbyOrderChannel(channel: string): channel is StandbyOrderC
 /**
  * Where one computer's copy stands, as Settings, Devices shows it:
  * `copying` a full copy (bytes done of total), `in-sync`, `catching-up`
- * with how many changes it lacks, `away` with when its copy is from, or
+ * with how many changes or files it lacks, `away` with when its copy is from, or
  * `needs-update` when its version cannot keep a copy.
  */
 export const standbyViewSchema = z.object({
@@ -414,6 +428,8 @@ export const standbyViewSchema = z.object({
   total: z.number().int().nonnegative().optional(),
   /** When the copy is from: the last moment it held every change it has. */
   copyAt: z.number().int().nonnegative().nullable(),
+  /** The files it lacks since the home cannot read them; never beside `in-sync` (`standby-unread`). */
+  unread: recordUnreadSchema.optional(),
   /**
    * The first mate's secrets there: `kept` sealed to its own lock, `asking`
    * while it waits for the captain to confirm there, `none` otherwise.

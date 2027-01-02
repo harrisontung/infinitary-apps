@@ -1,16 +1,14 @@
-import { cardSections } from "@shared/cardBodySections";
-import { findMatches } from "@shared/cardFind";
-import { type CardSection, sameSection } from "@shared/cardSectionName";
+import type { CardSection } from "@shared/cardSectionName";
+import { drawnSection, matchInSection, sectionTop } from "@shared/cardSectionView";
 import type { Card } from "@shared/cards";
 import { cardVersionOf } from "@shared/cardVersion";
-import { wordSaidBody } from "@shared/i18n/said";
-import { appBodyOf } from "@shared/welcome";
 import { cardReadyForCommands } from "../app/cardStage";
 import { listRests, shownEntry } from "../app/stack";
 import { useShellStore } from "../app/store";
+import { coveredEdges } from "../design/cards/phoneCard";
 import { FRAME_COLLECT_TIMEOUT_MS, type FrameController } from "../plugins/frames/frameController";
 import { controllerOf } from "../plugins/frames/frameFocus";
-import { closeCardFind, holds, shownStageEntry, useCardFind } from "./cardFind";
+import { closeCardFind, holds, shownStageEntry, useCardFind, wakePage } from "./cardFind";
 import { bodyFrameOf } from "./cardVisual";
 import { revealInCard } from "./RevisionNavigation";
 
@@ -62,20 +60,6 @@ function wantedInFront(wanted: SectionWanted): Card | undefined {
   return card && cardVersionOf(card) === wanted.version ? card : undefined;
 }
 
-/**
- * The section as the card's page names it: a body the window words in its
- * own language draws the same sections in the same order by other names.
- */
-function drawnSection(body: string, section: CardSection): CardSection | undefined {
-  const saved = cardSections(body);
-  const at = saved.findIndex((each) => sameSection(each, section));
-  if (at < 0) return undefined;
-  const worded = appBodyOf(body) ?? wordSaidBody(body).body;
-  if (worded === body) return saved[at];
-  const drawn = cardSections(worded);
-  return drawn.length === saved.length ? drawn[at] : undefined;
-}
-
 /** How often a card opened over the list is looked at until it has arrived. */
 const ARRIVAL_POLL_MS = 40;
 
@@ -122,20 +106,6 @@ function grownToHold(
   });
 }
 
-/**
- * Where the card scrolls to: the section's top, or as far on as the lit
- * phrase needs to be whole in sight when it sits below the first screen.
- */
-export function sectionTop(
-  section: { top: number },
-  phrase: { top: number; height: number } | undefined,
-  /** How much of the page is in sight at once, in the page's own pixels. */
-  sight: number,
-): number {
-  if (!phrase) return section.top;
-  return Math.max(section.top, Math.min(phrase.top, phrase.top + phrase.height - sight));
-}
-
 /** How much of the frame's page shows at once below the space a move leaves over it, in the page's pixels. */
 function sightOf(frame: HTMLIFrameElement): number {
   const scroller = frame.closest<HTMLElement>("[data-card-body]");
@@ -144,7 +114,8 @@ function sightOf(frame: HTMLIFrameElement): number {
     ? frame.getBoundingClientRect().width / frame.offsetWidth || 1
     : 1;
   const margin = Number.parseFloat(getComputedStyle(scroller).getPropertyValue("--space-6")) || 24;
-  return Math.max(0, scroller.clientHeight - 2 * margin) / scale;
+  const { above, below } = coveredEdges(scroller);
+  return Math.max(0, scroller.clientHeight - above - below - 2 * margin) / scale;
 }
 
 /** Keeps the phrase lit until the next key, or the next scroll once this move's own is over. */
@@ -195,16 +166,12 @@ export async function showCardSection(wanted: SectionWanted): Promise<SectionSho
   const words = wanted.words?.trim();
   const read = words ? await controller.findRead() : undefined;
   if (!here()) return CHANGED;
+  wakePage(frame);
   const box = await controller.findSection(section, read?.seq ?? 0);
   if (!here()) return CHANGED;
   if (!box) return NOT_DRAWN;
   const within = box.words;
-  const match =
-    words && read && within
-      ? findMatches(read.text, words).find(
-          (span) => span.start >= within.start && span.end <= within.end,
-        )
-      : undefined;
+  const match = words && read && within ? matchInSection(read.text, words, within) : undefined;
   // Ready before the page draws the phrase, so whatever overtakes the move takes it away.
   const settled = match && lightUntilMoved(frame, controller);
   const phrase =

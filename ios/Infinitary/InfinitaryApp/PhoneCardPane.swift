@@ -18,6 +18,8 @@ extension ScrollGeometry {
 @MainActor final class PhoneQuestionPlace {
     var hold = PhoneQuestionHold()
     var offset: Double = 0, content: Double = 0, height: Double = 0
+    /// Counts the readings and the looks between them, so a look a newer one replaced does nothing.
+    var look = 0
 }
 
 struct PhoneCardPane: View {
@@ -82,8 +84,8 @@ struct PhoneCardPane: View {
     /// The scroller a voice move scrolls, and where it stood at its last change.
     @State var voicePosition = ScrollPosition()
     @State var voiceScroll = PhoneVoiceScroll()
-    /// Where the card's last version was being read, until this one's body is tall enough to go back there or a finger
-    /// moves the card (`keepPlace`).
+    /// Where the card's last version was being read, until this one's body is tall enough to go back there, a finger or a
+    /// call's voice moves the card, or this one asks for the camera or microphone as it loads (`keepPlace`).
     @State var placeToKeep: PhoneReadPlace?
     /// Where the words under the head begin in the scroller's content, once laid out.
     @State var wordsTop: Double?
@@ -120,9 +122,14 @@ struct PhoneCardPane: View {
     @State var discardOffer: PhoneSwipeCardVersion?
     /// INF-16705: Review carefully on someone else's pull request whose author's record covers this version asks first.
     @State var carefulOffer: PhoneSwipeCardVersion?
-    /// Counts each time a question on the card's face is to be shown at the card's end: laid out (showsWhole), or brought
-    /// back (keepQuestion).
+    /// A row of the Allow menu was picked here, and its reach line has not been laid out taller or shorter since.
+    @State var allowPicked = false
+    /// Counts each time a question on the card's face, or the line of picks, is to be shown at the card's end: laid out
+    /// (showsWhole), brought back (keepQuestion), or an Allow yes was picked (allowChoice, allowReach).
     @State var questionMoves = 0
+    /// A setting was just picked on this screen and the line does not name it yet: the line then shows the card's end as
+    /// its picks change, where a pick kept from before or made on another screen leaves the card where it is read.
+    @State var buildPicked = false
     /// When that question is brought back (PhoneQuestionHold); an object, so a scroll's readings draw nothing.
     @State var questionHold = PhoneQuestionPlace()
     @State var photoSelection: [NSItemProvider] = []
@@ -135,6 +142,8 @@ struct PhoneCardPane: View {
     @State var pick: PhoneNotePick?
     /// The note editor's comment holds the focus, which counts as the card's own text box (INF-3468).
     @FocusState var noteFocus: Bool
+    /// Lets a waiting revision come up a moment after the typing stops (`followTyping`).
+    @State var typingEnds: Task<Void, Never>?
     /// The note editor's height, and where it sits in the pane while it takes the pinned foot of a card on an iPhone on
     /// its side.
     @State var noteEditorHeight: CGFloat = 0
@@ -149,6 +158,7 @@ struct PhoneCardPane: View {
     @Environment(\.scenePhase) var phase
     @Environment(PhoneMessageContext.self) var messageContext
     @Environment(PhoneSecrets.self) var secrets: PhoneSecrets?
+    @Environment(PhoneSubscriptions.self) var subscriptions: PhoneSubscriptions?
     @Environment(\.openURL) var openURL
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.verticalSizeClass) var verticalSize
@@ -209,15 +219,17 @@ struct PhoneCardPane: View {
         // INF-5445 piece 2: every body, the ones loaded beside the shown card included, reads its answers into the card's
         // draft and takes another screen's picks while it is open.
         if !card.isPast {
-            host.onReading = { session.cardDrafts.read(card.id, answers: $0["answers"]) }
+            host.onReading = {
+                session.cardDrafts.read(card.id, answers: $0["answers"], pageSet: Set($0["pageSet"].list.compactMap(\.text)))
+            }
             host.detachDraft = session.cardDrafts.attach(card.id) { [weak host] in host?.fill($0) ?? false }
         }
         return host
     }
     /// A card has a back once its thread has a message. A live ask to keep a secret has one from the start: its face
     /// holds no plain field beside the masked ones, so Chat turns it to the back's field, as Chat opens the Mac's thread.
-    static func hasBack(_ card: PhoneCard, _ messages: [PhoneJSON]) -> Bool {
-        !messages.isEmpty || (card.takesReplies && !card.isPast && PhoneSecretAsk.of(card) != nil)
+    static func hasBack(_ card: PhoneCard, _ messages: [PhoneJSON], keyringFirst: Bool = false) -> Bool {
+        !messages.isEmpty || (card.takesReplies && !card.isPast && (keyringFirst || PhoneSecretAsk.of(card) != nil))
     }
     static func messages(_ card: PhoneCard, _ session: ReadOnlySession) -> [PhoneJSON] {
         if card.isPast { return card.value["messages"].list }
@@ -234,7 +246,14 @@ struct PhoneCardPane: View {
     /// What the face draws; a revision that changes it gives the card another one.
     var offer: String { card.faceID }
     /// INF-2565, the captain: "at most we should show an indicator near the "< card" button to show there's an update".
-    var updatedBehind: Bool { showsBack && side.faceOffer != nil && side.faceOffer != offer }
+    var updatedBehind: Bool { showsBack && (updateWaits || side.faceOffer != nil && side.faceOffer != offer) }
+    /// A newer version waits for the typing on this card to stop (`PhoneTypedCard`).
+    var updateWaits: Bool { shown && session.cardDrafts.typed.waiting && session.cardDrafts.typed.standing?.id == card.id }
+    /// A text box of the card is typed in: its reply on either side, also while a turn carries the caret across, the note
+    /// being written, or a box in its body. Never an ask's masked fields: raised again, its card carries new passes.
+    var typesHere: Bool {
+        shown && !card.isPast && (replyFocus != nil || pendingFocus != nil || noteFocus || pick?.comment.isEmpty == false || host.typesInBox)
+    }
     var reachable: Bool { session.contact == "in-reach" }
     var replyWords: String { reply.trimmingCharacters(in: .whitespacesAndNewlines) }
     /// INF-5448's plan, the captain's Approve and build ("Dim in place and take no press until you stop typing"): the reply
@@ -254,7 +273,21 @@ struct PhoneCardPane: View {
     var replyFits: Bool {
         reply.utf16.count <= PhoneLimits.reply && (!replyWords.isEmpty || !photos.isEmpty || !notes.isEmpty)
     }
+    /// An ended card keeps what the captain entered until they send or close it: Send my answers leads while anything waits.
+    var sendsAnswers: Bool { !card.isPast && card.value["ended"] != .null && session.cardDrafts.sendsAnswers(card.id) }
+    /// The minus's words: an ended card's says Put aside while anything waits, and Close, as the computer words it, otherwise.
+    var minusLabel: String {
+        sendsAnswers ? PhoneMessages.cardLeaveAside() : card.value["corner"]["label"].text ?? PhoneMessages.cardLeaveAside()
+    }
+    var minusRest: String {
+        sendsAnswers ? PhoneMessages.cardEndedAsideRest() : card.value["corner"]["restWords"].text ?? PhoneCardWords.putAsideRest
+    }
+    var unsentPicks: Int { session.cardDrafts.unsentPicks[card.id] ?? 0 }
+    /// How many picks the open card holds that were brought over from an ended card that asked the same.
+    var broughtOver: Int { card.isPast ? 0 : session.cardDrafts.broughtOver[card.id]?.count ?? 0 }
     var takesReply: Bool { card.takesReplies && !card.isPast }
+    /// The face draws the reply field: an ask to keep a secret has it only on the thread's back, and an open note takes its place.
+    var faceTakesReply: Bool { takesReply && pick == nil && !asksSecret }
     /// INF-5608 piece 2: whether the card's buttons carry the field's photos and notes, or wait; a past card sends none.
     var carry: PhoneChoiceCarry {
         card.isPast ? .nothing : .reading(photos: photos.count, notes: notes.count, homeTakes: session.homeTakesChoiceAttachments)
@@ -276,7 +309,7 @@ struct PhoneCardPane: View {
     var hasFoot: Bool {
         !card.actions.isEmpty || line != nil || takesReply || factsHost != nil || !messages.isEmpty
     }
-    var hasBack: Bool { Self.hasBack(card, messages) }
+    var hasBack: Bool { Self.hasBack(card, messages, keyringFirst: keyringFirst) }
     var showsBack: Bool { turned && hasBack }
     /// The author's messages that came while the card showed its face.
     var unread: Int {
@@ -299,6 +332,9 @@ struct PhoneCardPane: View {
     /// so the keyboard its focus raises, which shortens the stage, never reshapes the frame; the shape settles once it closes.
     func shapeFrame() {
         // A pane still being built has not measured its foot, which would read as one that fits.
+        // The shape is the rest layout's: measured in the taller room of reading, a foot that rest leaves after the words was
+        // pinned, drawn over them part way up the card's edge, and moved back at the end.
+        if tucked && (messageContext.chromeHidden || messageContext.chromeEndRoom) { return }
         guard desk.built == .whole, paneHeight > 0, replyFocus == nil, secretFocus == nil, pick == nil else { return }
         let pins = barHeight + footHeight <= paneHeight * Self.pinShare
         let measured = [paneHeight, barHeight, footHeight].map { $0.rounded() }
@@ -367,6 +403,7 @@ struct PhoneCardPane: View {
         .clipShape(PhonePaneClip(clips: (showsBack ? backHeight : surfaceHeight) > paneHeight + 0.5))
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { paneHeight = $0 }
         .onChange(of: [paneHeight, barHeight, footHeight]) { shapeFrame() }
+        .onChange(of: tucked && messageContext.chromeEndRoom) { _, reading in if !reading { shapeFrame() } }
         .onChange(of: backMounted) { _, mounted in if !mounted { footHeight = footMeasured } }
         .onChange(of: replyFocus == nil) { _, unfocused in if unfocused { shapeFrame() } }
         .onChange(of: secretFocus == nil) { _, unfocused in if unfocused { shapeFrame() } }
@@ -380,6 +417,7 @@ struct PhoneCardPane: View {
         .onChange(of: shown && host.typing, initial: shown) { was, typing in
             if shown || was { messageContext.bodyTyping = typing }
         }
+        .onChange(of: typesHere, initial: true) { was, types in if types || was { followTyping(types) } }
         // Another screen's words wait while this card's field is typed in, so they never move the caret.
         .onChange(of: replyFocus != nil) { _, typing in if !card.isPast { session.cardDrafts.typing(card.id, typing) } }
         .onChange(of: shown) { _, shown in connectHost(); if !shown { replyFocus = nil; pointAt = false; pick = nil } }
@@ -388,6 +426,7 @@ struct PhoneCardPane: View {
             if shown && (replyFocus != nil || noteFocus || host.typing) { messageContext.replyFocused = false }
             if shown && host.typing { messageContext.bodyTyping = false }
             if replyFocus != nil && !card.isPast { session.cardDrafts.typing(card.id, false) }
+            if typesHere || typingEnds != nil { typingEnds?.cancel(); session.cardDrafts.typed.stops(card.id) }
         }
         // INF-3460: a body the row kept loaded beside the shown card has drawn already, so a card opened from the count's
         // menu shows drawn and its first drawing never comes to mark it read.
@@ -422,6 +461,7 @@ struct PhoneCardPane: View {
         .onDisappear { CardSound.shared.stop(card: card.id) }
         // A same-offer answer keeps the drawn body and local drafts, but reports its new released identity.
         .onChange(of: card.currentUpdateID) { _, _ in connectHost(); markSeen() }
+        .onChange(of: card.value["ended"]) { _, _ in connectHost() }
         .onChange(of: shown ? PhoneSwipeCardVersion(card) : nil) { _, _ in discardOffer = nil; carefulOffer = nil }
         .onChange(of: showsBack) { _, _ in discardOffer = nil; carefulOffer = nil }
         // INF-1919: a reply that lands while the face shows lights the latest line and never turns the card.
@@ -479,6 +519,9 @@ struct PhoneCardPane: View {
     static let replyRest = "card-reply-rest"
     static let contentEnd = "card-content-end"
     static let noteReveal = "card-note-reveal"
+    static let captureRow = "card-capture-row"
+    /// The row that says the camera or microphone is on stands in view, so a returning bar pushes it down.
+    var captureRowFollows: Bool { host.capture.map { $0.shows && $0.rowSeen } ?? false }
     /// INF-3746: the part an open note points at, and the note editor with the margin under it.
     static let notePart = "card-note-part"
     static let noteRest = "card-note-rest"
@@ -534,7 +577,13 @@ struct PhoneCardPane: View {
 
     /// Brings an open question back to the card's end when `PhoneQuestionHold` says so. While the end zone outlasts the
     /// chrome's return (`chromeEndRoom`), a scroll to the end lands a whole zone past it, so the answer waits.
-    func keepQuestion() {
+    ///
+    /// SwiftUI tells a lost height before UIKit's scroller has it. A scroll to the end asked for then lands past the taller
+    /// scroller's end, and SwiftUI puts it back, which read as the reader's own scroll and let the question go. So the
+    /// scroll waits for the scroller, and each look asks the whole rule again: a question closed or a finger or typing
+    /// since ends the wait. After `looks` looks, a second, it is asked for all the same.
+    func keepQuestion(looks: Int = 60) {
+        questionHold.look += 1
         guard questionHold.height > 0, questionHold.content > 0 else { return }
         let zone = tucked && messageContext.chromeHidden ? endZone : 0
         let room = questionHold.height - zone
@@ -543,7 +592,15 @@ struct PhoneCardPane: View {
             reading, slack: PhoneTheme.space3,
             moves: messageContext.readerScrolls || messageContext.keyboardUp || replyFocus != nil || noteFocus,
             settles: tucked && messageContext.chromeEndRoom && !messageContext.chromeHidden)
-        if follows, shown, !showsBack, discardOffer != nil || carefulOffer != nil { questionMoves += 1 }
+        guard follows, shown, !showsBack, discardOffer != nil || carefulOffer != nil else { return }
+        if questionHold.hold.owed, looks > 0, !frontHold.shows(questionHold.height, margin: endMargin) {
+            let look = questionHold.look
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0 / 60) {
+                if look == questionHold.look { keepQuestion(looks: looks - 1) }
+            }
+            return
+        }
+        questionMoves += 1
     }
 
     /// A card's scroller closes the keyboard as a person starts to scroll it, never as the scroller follows the caret.
@@ -558,7 +615,10 @@ struct PhoneCardPane: View {
         // INF-2568, the captain: "scrolling a card should dismiss the keyboard if keyboard is up".
         if phase == .interacting && messageContext.keyboardUp { dismissPhoneKeyboard() }
         if phase == .interacting { placeToKeep = nil }
+        // A phrase the voice lit in a section goes with the captain's own scroll.
+        if phase == .interacting { host.unlight() }
         if shown {
+            if phase == .tracking || phase == .interacting { frontHold.letGo(); backHold.letGo() }
             messageContext.readerScrolls = phase == .tracking || phase == .interacting || phase == .decelerating
         }
     }
@@ -571,6 +631,8 @@ struct PhoneCardPane: View {
             if !card.isPast { desk.place = (offer, PhoneReadPlace(fromTop: at.offset - at.top, wordsTop: wordsTop)) }
             return
         }
+        // A revision that asks for the camera or microphone as it loads keeps its ask in view, not the place read before it.
+        if host.capture?.asking != nil { placeToKeep = nil; return }
         let place = kept.scroll(wordsTop: wordsTop)
         guard at.end - at.top >= place else { return }
         placeToKeep = nil
@@ -589,9 +651,10 @@ struct PhoneCardPane: View {
     }
 
     /// The latest line and Card turn the card over, carrying a typing captain's focus to the other side's field; a send
-    /// turns it too, but drops the keyboard, as it did before, so the whole card shows above where the keyboard was.
+    /// turns it too, but drops the keyboard, as it did before, so the whole card shows above where the keyboard was. A
+    /// face with no reply field lets the keyboard go.
     func turnOver(back: Bool) {
-        if replyFocus != nil { pendingFocus = back ? .back : .face; replyFocus = pendingFocus }
+        if replyFocus != nil { pendingFocus = back ? .back : faceTakesReply ? .face : nil; replyFocus = pendingFocus }
         turned = back
     }
 
@@ -600,7 +663,8 @@ struct PhoneCardPane: View {
         guard let voice else { return }
         voice.card = card.id
         voice.scroll = { way in scrollByVoice(way) }
-        voice.putAside = { putAside() }
+        voice.showSection = { move, refusal in await showSectionByVoice(move, refusal: refusal) }
+        voice.putAside = { putAside(spoken: true) }
     }
 
     /// Scrolls the face most of a screen, as the Mac's scroll keys do; false when it is already at that end.
@@ -608,8 +672,39 @@ struct PhoneCardPane: View {
         let at = voiceScroll
         let to = min(max(at.offset + CGFloat(way) * at.room * 0.8, at.top), at.end)
         guard abs(to - at.offset) >= 1 else { return false }
+        host.unlight()
+        placeToKeep = nil
         withAnimation(reduceMotion ? nil : PhoneTheme.surfaceMove) { voicePosition.scrollTo(y: to) }
         return true
+    }
+
+    /// Brings a section of the card to the top of its scroller, its folds open, with a phrase lit in it
+    /// (docs/live-voice/sections.md). The card turns to its face first. `refusal` says why the section is no longer the
+    /// front card's, asked again after each wait, so a card or a version that came meanwhile never scrolls.
+    func showSectionByVoice(_ move: PhoneVoiceMove, refusal: @escaping @MainActor () -> String?) async -> PhoneVoiceMoved {
+        guard let section = move.section else { return .refused(PhoneVoiceMoveRefusal.sayWhichSection) }
+        if showsBack { turnOver(back: false) }
+        let clock = ContinuousClock(), until = clock.now + PhoneVoiceHooks.landWait
+        while !(host.drawn && host.cardReady && host.hasRoom && host.card.version == section.version), host.failure == nil, clock.now < until {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        if let why = refusal() { return .refused(why) }
+        guard host.failure == nil else { return .refused(PhoneVoiceMoves.sectionNotDrawn(section)) }
+        guard host.drawn, host.cardReady, host.hasRoom, host.card.version == section.version else { return .refused(PhoneVoiceMoveRefusal.cardStillDrawing) }
+        // A place still owed to this version would take the card there once the section's folds make the body tall enough.
+        placeToKeep = nil
+        let shown = await host.section(section, words: move.words)
+        if let why = refusal() { host.unlight(); return .refused(why) }
+        switch shown {
+        case .notDrawn: return .refused(PhoneVoiceMoves.sectionNotDrawn(section))
+        case .overtaken: return .refused(PhoneVoiceMoveRefusal.sectionCardChanged)
+        case .shown(let top, let height, let words):
+            guard await host.showAtTop(top, height: height, animated: !reduceMotion, here: { refusal() == nil }) else {
+                host.unlight()
+                return .refused(refusal() ?? PhoneVoiceMoveRefusal.cardStillDrawing)
+            }
+            return .ran(card: section.cardID, words: words)
+        }
     }
 
     /// Chat on a secret ask's face: the card turns to its back with the caret in the back's field.
@@ -618,15 +713,16 @@ struct PhoneCardPane: View {
         turned = true
     }
 
-    /// The back is drawn at the face's angle first, then turns in; turned away, it leaves once the turn ends.
+    /// The back is drawn at the face's angle first, then turns in; turned away, it leaves once the turn ends. A turn taken
+    /// back halfway finds the field already there, which takes no focus as it appears, so the turn's end spends what waits.
     func turn(to back: Bool) {
         if reduceMotion {
             flipped = back; backMounted = back
         } else if back {
             backMounted = true
-            DispatchQueue.main.async { withAnimation(PhoneTheme.surfaceMove) { flipped = showsBack } }
+            DispatchQueue.main.async { withAnimation(PhoneTheme.surfaceMove) { flipped = showsBack } completion: { if showsBack { pendingFocus = nil } } }
         } else {
-            withAnimation(PhoneTheme.surfaceMove) { flipped = false } completion: { if !showsBack { backMounted = false } }
+            withAnimation(PhoneTheme.surfaceMove) { flipped = false } completion: { if !showsBack { backMounted = false; pendingFocus = nil } }
         }
     }
 
@@ -666,13 +762,15 @@ struct PhoneCardPane: View {
                 // height leaves out what the scroller draws under a bar or past the card's edge, as the readings do.
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
                     questionHold.height = height
+                    if tucked { messageContext.wordsHeight = height }
                     keepQuestion()
                 }
+                .onChange(of: tucked, initial: true) { _, front in if front { messageContext.wordsHeight = questionHold.height } }
                 // Clipping draws nothing past the scroller but still hit-tests its content there: while reading has
                 // stepped the chrome aside, a tap on the strip under the card's edge pressed the thread's line scrolled
                 // out of sight below it and turned the card over. Taps reach only what the scroller shows.
                 .contentShape(Rectangle())
-                .contentMargins(.bottom, tucked && messageContext.chromeEndRoom ? endZone : 0, for: .scrollContent)
+                .contentMargins(.bottom, endMargin, for: .scrollContent)
                 .scrollPosition($voicePosition)
                 // The captain's full-screen cards: the top bar's leaving or return moves the stage's top, and the side
                 // that shows scrolls by as much frame by frame, under a finger, in a coast or at rest, so the words being
@@ -681,10 +779,26 @@ struct PhoneCardPane: View {
                 .onChange(of: messageContext.topShift) { _, shift in
                     // While the face's reply types, its caret's rest sets the offset: a turn of the phone moves the top too, and
                     // a hold then carried the words on to their end, past the field.
-                    guard tucked, replyFocus != .face, !showsBack || backScroll.offset < backScroll.end - 1 else { return }
+                    guard tucked, messageContext.edgesMoveWords(of: card.id), replyFocus != .face,
+                          !showsBack || backScroll.offset < backScroll.end - 1 else { return }
+                    // A bar that returns pushes a capture's row down with it: held, the words went up under the bar's room and
+                    // took the row's words, light and time out of sight, as after a tap on the card's head.
+                    if shift.by > 0, captureRowFollows { return }
                     messageContext.chromeSettles()
-                    (showsBack ? backHold : frontHold).hold(by: shift.by, for: messageContext.chromeSeconds(hiding: shift.by < 0) + 0.1) {
+                    (showsBack ? backHold : frontHold).hold(by: shift.by, follows: !messageContext.chromeBarMoving,
+                                                                  for: messageContext.chromeSeconds(hiding: shift.by < 0) + 0.1) {
                         messageContext.chromeSettled()
+                    }
+                }
+                // Words that rest inside the end zone go on to their end as everything comes back, so the choices stand whole.
+                .onChange(of: messageContext.endShift) { _, shift in
+                    if tucked && !showsBack { frontHold.carry(by: shift.by, for: messageContext.chromeSeconds(hiding: false)) }
+                }
+                // The bar's leaving or return moves the scroller's top in one step, so the words move in that same frame.
+                .onScrollerTopChange { moved, covered in
+                    if tucked, messageContext.edgesMoveWords(of: card.id), messageContext.chromeBarMoving, replyFocus != .face,
+                       !(moved + covered > 0 && captureRowFollows) {
+                        (showsBack ? backHold : frontHold).edgeMoved(by: moved, covered: covered)
                     }
                 }
                 // The captain's full-screen cards: each reading of the shown card's words feeds the chrome's rule.
@@ -728,6 +842,13 @@ struct PhoneCardPane: View {
                 }
                 .onChange(of: messageContext.chromeEndRoom) { keepQuestion() }
                 .onChange(of: questionMoves) { if !pinsFrame { scroller.scrollTo(Self.contentEnd, anchor: .bottom) } }
+                // A card read down its body still shows the ask its code just made, once the row has its place.
+                .onChange(of: host.capture?.asking) { _, asking in
+                    guard asking != nil, shown else { return }
+                    DispatchQueue.main.async {
+                        withAnimation(reduceMotion ? nil : PhoneTheme.surfaceMove) { scroller.scrollTo(Self.captureRow, anchor: nil) }
+                    }
+                }
                 .onChange(of: replyGrew) {
                     if !pinsFrame { scroller.scrollTo(restsWithChoices ? Self.contentEnd : Self.replyRest, anchor: .bottom) }
                 }
@@ -771,7 +892,9 @@ struct PhoneCardPane: View {
         // height unchanged, so the card that becomes shown sets them too, not only a change of its height. SwiftUI runs this
         // action once a frame and drops a second change in the same frame, as when the choices move into the scroller and
         // the scroller's content height then arrives, so the edges take the height read once the frame's updates are done.
-        .onChange(of: edgeHeight, initial: true) { DispatchQueue.main.async { if let height = edgeHeight { row.height = height } } }
+        .onChange(of: edgeHeight, initial: true) { DispatchQueue.main.async { if let height = edgeHeight { row.height = height - edgeRise } } }
+        // The cards behind end at the card's drawn edge, which rises with the end zone's ride.
+        .onChange(of: edgeRise) { _, rise in if shown, let height = edgeHeight { row.height = height - rise } }
     }
     var noteState: [PhoneJSON] { [.bool(pointAt), .array(notes), pick?.note ?? .null, .bool(takesNotes)] }
 
@@ -804,7 +927,7 @@ struct PhoneCardPane: View {
                     .keyboardShortcut(shown && showsBack ? KeyboardShortcut("\\", modifiers: .command) : nil)
                     .accessibilityIdentifier("thread-return")
                     Spacer(minLength: PhoneTheme.space2)
-                    Text(PhoneCardWords.threadCount(messages.count).uppercased()).font(PhoneFont.micro)
+                    Text(PhoneCardWords.threadCount(messages.count)).font(PhoneFont.caption)
                         .foregroundStyle(PhoneTheme.muted).accessibilityIdentifier("thread-count")
                     reportButton(.back)
                     // The captain's ask: a card showing its thread still offers its minus, and its size control too.
@@ -866,11 +989,11 @@ struct PhoneCardPane: View {
             : unread > 0 ? PhoneCardWords.newCount(unread) : PhoneCardWords.messageCount(messages.count)
         return Button { turnOver(back: true) } label: {
             HStack(spacing: PhoneTheme.space2) {
-                Text(PhoneCardWords.threadWho[who] ?? who).font(PhoneFont.mono).foregroundStyle(PhoneCardThread.color(who))
+                Text(PhoneCardWords.threadWho[who] ?? who).font(PhoneFont.caption).foregroundStyle(PhoneCardThread.color(who))
                 Text(last.map(PhoneSentLine.cue) ?? "").font(PhoneFont.caption).lineLimit(1)
                     .foregroundStyle(who == "host" ? PhoneTheme.muted : PhoneTheme.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Text(state).font(PhoneFont.mono).foregroundStyle(unread > 0 && !working ? PhoneTheme.accent : PhoneTheme.muted)
+                Text(state).font(PhoneFont.caption).foregroundStyle(unread > 0 && !working ? PhoneTheme.accent : PhoneTheme.muted)
                 if working { ProgressView().controlSize(.mini) }
                 Image(systemName: "chevron.forward").font(PhoneFont.mono).foregroundStyle(PhoneTheme.muted)
                     .overlay(alignment: .topTrailing) {
@@ -917,8 +1040,11 @@ struct PhoneCardPane: View {
                     connectHost(); retry += 1
                 }.buttonStyle(PhoneChoiceStyle(.secondary)).disabled(host.changing).accessibilityIdentifier("retry-card")
             } else {
+                if let capture = host.capture, capture.shows { CardCaptureRow(capture: capture, facing: shown && !showsBack).id(Self.captureRow) }
                 ZStack(alignment: .top) {
                     CardWebView(host: host).frame(height: host.height).id(retry)
+                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.contentSpace)).minY } action: { _ in host.bodyMoved() }
+                        .phoneCardDirection(host, shown: shown, opens: true)
                         // INF-3296's phone piece: where a note revealed from the thread sits, for the scroller to bring in.
                         .overlay(alignment: .top) {
                             if let revealedNote {
@@ -942,7 +1068,9 @@ struct PhoneCardPane: View {
             if merges { afterMerge }
             if let notice = host.notice { Text(notice).foregroundStyle(PhoneTheme.warning).accessibilityIdentifier("card-notice") }
             if card.value["attachment"] != .null {
-                PhoneBrowserStrip(attachment: card.value["attachment"], session: session) { host.notice = PhoneMessages.phoneCardsDoThisOn(computer: session.mac.name) }
+                PhoneBrowserStrip(attachment: card.value["attachment"], session: session) {
+                    if let task = card.value["attachment"]["taskId"].text { messageContext.browser = PhoneBrowserOpening(task: task, card: card) }
+                }
             }
             if !card.isPast, CardSound.shared.clip?.cardID == card.id {
                 CardSoundStrip(sound: CardSound.shared)

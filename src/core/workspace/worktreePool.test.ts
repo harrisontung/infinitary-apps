@@ -13,11 +13,12 @@ import {
 import { rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { deferred } from "../../../tests/helpers/deferred";
 import { gitStops } from "../../../tests/helpers/gitStops";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { type AppPaths, appPathsFor } from "../paths";
 import { removeAll } from "../removeWhole";
-import { git } from "./git";
+import { git, withWorktreeFiles } from "./git";
 import {
   keptRefFor,
   type TaskWorkspace,
@@ -313,7 +314,10 @@ describe("a start interrupted before a working copy write", () => {
     expect(await git(target, ["symbolic-ref", "--short", "HEAD"])).toBe(branch);
     expect(await git(repo, ["config", "--get", `branch.${branch}.infinitaryTask`])).toBe(id);
     expect(await git(target, ["rev-parse", "HEAD"])).toBe(await git(repo, ["rev-parse", "main"]));
-    expect(await git(target, ["for-each-ref", "refs/worktree/"])).toBe("");
+    // The pool's ref is gone; the one left marks the copy as its task's (outside report #3591).
+    expect(await git(target, ["for-each-ref", "--format=%(refname)", "refs/worktree/"])).toBe(
+      `refs/worktree/infinitary/copy-of/${id}`,
+    );
     if (pooled) {
       if (point.step === "switch branch") expect(next.acquired?.source).toBe("pool");
       expect(await git(target, ["status", "--porcelain", "--ignored"])).toBe("!! node_modules/");
@@ -376,6 +380,113 @@ describe("a slot is handed out only when it is pristine", () => {
     await git(other, ["checkout", "--quiet", "--detach"]);
     expect(await isPristineSlot(other, await commonOf(repo))).toBe(false);
     expect(await isPristineSlot(other, await commonOf(other))).toBe(true);
+  });
+});
+
+/**
+ * INF-21916: "no step in one project holds another project's starts or
+ * closes", and a copy that changes between its check and its move is never
+ * handed out. `worktreePool.bounded.test.ts` tries every order on stand-ins;
+ * here the project's own git is what everything waits for.
+ */
+describe("while a project's git is busy", () => {
+  /** The queue every `git worktree` command of `repo` waits in, held until the answer is called. */
+  function busyGit(repo: string): () => Promise<void> {
+    const ends = deferred<void>();
+    const held = withWorktreeFiles(repo, "a cleanup", () => ends.promise);
+    const release = () => {
+      ends.resolve();
+      return held;
+    };
+    onTestFinished(release);
+    return release;
+  }
+
+  /** The pool with nothing before it: a whole start or close first runs other git of its project. */
+  function poolOf(paths: AppPaths): WorktreePool {
+    return new WorktreePool(paths.worktreePoolDir, (dir) =>
+      rm(dir, { recursive: true, force: true }),
+    );
+  }
+
+  it("takes in and hands out another project's copies", async () => {
+    const [busy, other] = [await project(), await project()];
+    const { paths, workspace } = service();
+    const waits = await workspace.createTaskWorktree("acdc1111", busy);
+    const closes = await workspace.createTaskWorktree("acdc2222", other);
+    dirty(closes.cwd);
+    const pool = poolOf(paths);
+    const release = busyGit(busy);
+    const waiting = pool.park(waits.cwd, busy);
+    // Detached: all that is left is git's move of it into the pool.
+    await vi.waitFor(async () =>
+      expect(await git(waits.cwd, ["rev-parse", "--abbrev-ref", "HEAD"])).toBe("HEAD"),
+    );
+
+    expect(await pool.park(closes.cwd, other)).toBe(true);
+    await vi.waitFor(() => expect(pool.idle()).toHaveLength(1), { timeout: 5_000 });
+    const target = join(paths.worktreesDir, "acdc3333");
+    expect(await pool.acquire(other, target)).toBe(true);
+    expect(await git(target, ["status", "--porcelain", "--ignored"])).toBe("!! node_modules/");
+    expect(existsSync(waits.cwd)).toBe(true);
+
+    await release();
+    expect(await waiting).toBe(true);
+    await pool.settled();
+  });
+
+  it("hands out no copy that was written to while its move waited", async () => {
+    const repo = await project();
+    const { paths, workspace } = service();
+    await closeTask(workspace, await workspace.createTaskWorktree("acdc4444", repo));
+    const [slot] = workspace.pooledTrees() as [string];
+    const release = busyGit(repo);
+    const target = join(paths.worktreesDir, "acdc5555");
+    const taking = poolOf(paths).acquire(repo, target);
+    // Marked for the task: it passed its check, and git's move is next.
+    await vi.waitFor(async () =>
+      expect(await git(slot, ["for-each-ref", "refs/worktree/"])).not.toBe(""),
+    );
+    writeFileSync(join(slot, "stray.txt"), "a program the last task left running\n");
+    await release();
+
+    expect(await taking).toBe(false);
+    expect([existsSync(slot), existsSync(target)]).toEqual([false, false]);
+  });
+});
+
+/**
+ * The status that proves a copy pristine stops at an ignored folder, and
+ * where it stops follows from how the project ignores its dependencies
+ * (INF-21916: that check must stay fast, and refuse all it refused).
+ */
+describe("a returned copy is reused however its project ignores node_modules", () => {
+  it.each([
+    ["node_modules", "node_modules\n"],
+    ["**/node_modules/*", "**/node_modules/*\n"],
+    ["**/node_modules/**", "**/node_modules/**\n"],
+    ["nothing, and the folder ignores itself", "\n"],
+  ])("by %s", async (_how, ignored) => {
+    const repo = await project();
+    mkdirSync(join(repo, "packages", "web"), { recursive: true });
+    writeFileSync(join(repo, "packages", "web", "index.js"), "module.exports = 1;\n");
+    await commitFile(repo, ".gitignore", `${ignored}.env\n`);
+    const { workspace } = service();
+    const task = await workspace.createTaskWorktree("adda1111", repo);
+    for (const at of ["node_modules", join("packages", "web", "node_modules")]) {
+      mkdirSync(join(task.cwd, at, "dep"), { recursive: true });
+      writeFileSync(join(task.cwd, at, "dep", "index.js"), "module.exports = 42;\n");
+      if (ignored === "\n") writeFileSync(join(task.cwd, at, ".gitignore"), "*\n");
+    }
+    await closeTask(workspace, task);
+    const next = await workspace.createTaskWorktree("adda2222", repo);
+    expect(next.acquired?.source).toBe("pool");
+
+    await closeTask(workspace, next);
+    const [slot] = workspace.pooledTrees() as [string];
+    writeFileSync(join(slot, "packages", "web", ".env"), "SECRET=1\n");
+    const last = await workspace.createTaskWorktree("adda3333", repo);
+    expect(last.acquired?.source).toBe("new");
   });
 });
 

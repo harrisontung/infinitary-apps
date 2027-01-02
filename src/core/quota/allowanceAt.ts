@@ -1,4 +1,5 @@
 import type { QuotaSnapshotView } from "@shared/quota";
+import type { SignInState } from "@shared/signInState";
 import type { LimitRefusal } from "@shared/signIns";
 import type { Computer } from "../computers/computers";
 import type { CustomTokenConnection } from "./readerless";
@@ -15,6 +16,8 @@ export type AllowanceAt = {
   limitRefused: readonly LimitRefusal[];
   /** Its enabled custom connections with a token command and no allowance reader (`readerlessOf`). */
   readerless: readonly CustomTokenConnection[];
+  /** Each account's sign-in by its id, apart from its reading (`signInStates`). */
+  signIns?: ReadonlyMap<string, SignInState>;
 };
 
 /**
@@ -35,6 +38,7 @@ export function allowanceOfComputers(
         allowance: now.allowance,
         limitRefused: now.limitRefused ?? [],
         readerless: now.readerless ?? [],
+        ...(now.signInStates ? { signIns: now.signInStates } : {}),
       },
     ];
   });

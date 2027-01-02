@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "served-words-reader-words",
+      "reason": "Agent reads only: an override, a yes and a check's saved answer, wherever an agent is served them outside a task's timeline, mark a button's label when a card an unsafe data reader's words reach holds that button, as the timeline's lines do; what the captain typed, and what a person sees on their screens, stay as they were."
+    }
+  ]
+}

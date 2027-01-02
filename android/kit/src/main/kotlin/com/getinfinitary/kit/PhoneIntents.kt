@@ -12,7 +12,21 @@ import kotlinx.serialization.json.JsonPrimitive
  * prediction back is dropping its intent. The table of kinds is `src/shared/intents.ts`; the iPhone kit's
  * `Fixtures/PhoneIntents.json` is the fixture every side replays.
  */
-data class PhoneIntent(val id: Int, val kind: Kind, val state: State, val atMillis: Long) {
+data class PhoneIntent(
+    val id: Int,
+    val kind: Kind,
+    val state: State,
+    val atMillis: Long,
+    /** The connection its acceptance came on. */
+    internal val acceptedAt: Int? = null,
+    /** Accepted, and its wait passed with nothing showing it: it goes once the earlier ones on its target have. */
+    internal val due: Boolean = false,
+    /**
+     * The home showed one more line on its target while a later press waits there: it is drawn no more, and stays until
+     * its answer says whether that line was its own or the later one's.
+     */
+    val counted: Boolean = false,
+) {
     sealed interface Kind {
         data class Close(val card: String, val lifecycle: String?, val offer: String?) : Kind
         data class Choose(val card: String, val lifecycle: String?, val offer: String?) : Kind
@@ -23,15 +37,40 @@ data class PhoneIntent(val id: Int, val kind: Kind, val state: State, val atMill
         /** `before` counts the person's messages the thread showed at the tap, sending ones included. */
         data class Reply(val card: String, val text: String, val before: Int) : Kind
 
-        /** `before` is the newest round's words at the tap, and the round's before it. */
+        /** `before` is the last turn at the tap, which the home's turn for this message follows; the words are never compared. */
         data class Send(val text: String, val before: TurnMark?) : Kind
         data class Start(val task: String, val move: String) : Kind
-        data class Finish(val task: String, val ending: TaskEnding) : Kind
+
+        /**
+         * Done or Dismiss. `note` is the answer it reads away where the task may stay open behind it, for another card
+         * that still asks: then only the answer goes.
+         */
+        data class Finish(val task: String, val ending: TaskEnding, val note: String? = null) : Kind
+
+        /** Drop task or Stop: the task closes as dropped. */
+        data class Drop(val task: String) : Kind
+
+        /** Queue it: the task starts by itself once nothing holds it. */
+        data class Queue(val task: String) : Kind
+
+        /** Back to backlog: the task waits for the person's Start. */
+        data class Unqueue(val task: String) : Kind
+
+        /** Pin or Unpin: the task's place at the top of Tasks. */
+        data class Pin(val task: String, val on: Boolean) : Kind
         data class Interrupt(val task: String) : Kind
         data class Steer(val task: String, val text: String, val before: Int) : Kind
 
         /** Take back the newest message: the strip reads it Reverted, its words struck. */
         data class TakeBack(val ask: String) : Kind
+
+        /** The card a press answers and the opening it was made on: a choice, or a note's own button. */
+        val press: Pair<String, String?>?
+            get() = when (this) {
+                is Choose -> card to lifecycle
+                is Close -> card to lifecycle
+                else -> null
+            }
     }
 
     /** `Sent` waits on the home's result, `Accepted` on the snapshot that holds it, `Unknown` lost its result. */
@@ -57,8 +96,36 @@ data class PhoneIntent(val id: Int, val kind: Kind, val state: State, val atMill
             is Kind.Finish -> kind.task
             is Kind.Interrupt -> kind.task
             is Kind.Steer -> kind.task
+            is Kind.Drop -> kind.task
+            is Kind.Queue -> kind.task
+            is Kind.Unqueue -> kind.task
+            is Kind.Pin -> kind.task
             else -> null
         }
+
+    /** Presses on one target settle in the order made; the parts of one card, or of one task, are apart (the iPhone's `target`). */
+    internal val target: String
+        get() = when (kind) {
+            is Kind.Close -> "place:${kind.card}"
+            is Kind.Choose -> "place:${kind.card}"
+            is Kind.PutAside -> "place:${kind.card}"
+            is Kind.BringBack -> "place:${kind.card}"
+            is Kind.Seen -> "seen:${kind.card}"
+            is Kind.Reply -> "thread:${kind.card}"
+            is Kind.Send -> "send"
+            is Kind.TakeBack -> "takeBack:${kind.ask}"
+            is Kind.Steer -> "steer:${kind.task}"
+            is Kind.Pin -> "pin:${kind.task}"
+            is Kind.Interrupt -> "interrupt:${kind.task}"
+            is Kind.Start -> "task:${kind.task}"
+            is Kind.Finish -> "task:${kind.task}"
+            is Kind.Drop -> "task:${kind.task}"
+            is Kind.Queue -> "task:${kind.task}"
+            is Kind.Unqueue -> "task:${kind.task}"
+        }
+
+    /** It joins a list whose lines are only counted, so one more of them may be a later press's. */
+    internal val isLine: Boolean get() = kind is Kind.Reply || kind is Kind.Send || kind is Kind.Steer
 
     /** Where the words saying why it was taken back belong: its card's own line, or the message box's. */
     val place: String? get() = if (kind is Kind.Send || kind is Kind.TakeBack) MESSAGE_PLACE else cardId
@@ -76,12 +143,30 @@ enum class TaskEnding(val raw: String) {
     val reason: String get() = "answered"
 }
 
-/** Which last turn a message was sent after: the newest round's words and the round's before it. */
-data class TurnMark(val you: String, val previous: String?) {
+/**
+ * Which last turn a message was sent after. An older home names no message, so its words and the ones before them stand
+ * in for `ask`.
+ */
+data class TurnMark(val you: String, val previous: String?, val ask: String? = null) {
     companion object {
         fun of(turn: JsonElement?): TurnMark? {
             val you = turn["you"].text ?: return null
-            return TurnMark(you, turn["previous"]["you"].text)
+            return TurnMark(you, turn["previous"]["you"].text, turn["askId"].text)
+        }
+
+        /** The message that followed `before`, as its own mark, or null while none has (`turnAfter`, src/shared/turnIntents.ts). */
+        internal fun after(before: TurnMark?, turn: JsonElement?): TurnMark? {
+            val now = of(turn) ?: return null
+            val older = turn["previous"]
+            if (now.ask != null && (before == null || before.ask != null)) {
+                if (before?.ask == now.ask) return null
+                // Two or more messages later, the older of the two drawn is the first known to follow it.
+                val olderAsk = older["askId"].text
+                val olderYou = older["you"].text
+                return if (olderAsk != null && olderYou != null && olderAsk != before?.ask) TurnMark(olderYou, before?.you, olderAsk) else now
+            }
+            val moved = now.you != before?.you || now.previous != before?.previous
+            return now.takeIf { moved && older["you"].text == before?.you }
         }
     }
 }
@@ -93,77 +178,259 @@ sealed interface PhoneSnapshot {
     data class Cards(val cards: List<PhoneCard>) : PhoneSnapshot
     data class Thread(val card: String, val thread: JsonElement) : PhoneSnapshot
     data class Board(val board: PhoneBoard) : PhoneSnapshot
-    data class Task(val task: JsonElement) : PhoneSnapshot
+    data class Task(val task: JsonElement) : PhoneSnapshot {
+        /** Null for a shape this phone cannot read, which says nothing of any change. */
+        internal val read: PhoneTask? by lazy { runCatching { PhoneTask.read(task) }.getOrNull() }
+    }
     data class Turn(val turn: JsonElement?) : PhoneSnapshot
     data class Crew(val crew: PhoneCrew) : PhoneSnapshot
 }
 
-/** The person's pending intents and the rules that settle them; pure, so the session only wires it. */
+/** How a pending change ended (`PressEnd`, src/renderer/src/app/pressSteps.ts). */
+enum class IntentEnd {
+    /** The home shows it. */
+    Held,
+
+    /** What it stood on changed or went, so there is nothing left to say. */
+    Void,
+
+    /** Accepted, and nothing came to show it. */
+    Waited,
+
+    /** The home refused it. */
+    Refused,
+
+    /** Its answer was lost, and a reading since does not show it. */
+    Unconfirmed,
+}
+
+/**
+ * The person's pending intents and the rules that settle them; pure, so the session only wires it. It takes the window's
+ * own step (`stepPresses` in src/renderer/src/app/pressSteps.ts), as the iPhone's ledger does: presses on one target
+ * settle in the order made, over the newest snapshot of each part the home sent.
+ */
 class PhoneIntentLedger {
+    sealed interface Event {
+        data class Accepted(val id: Int, val welcome: Int) : Event
+        data class Refused(val id: Int) : Event
+
+        /** The result was lost with its connection. */
+        data class Lost(val id: Int, val welcome: Int) : Event
+
+        /** An accepted change waited as long as it may. */
+        data class Waited(val id: Int) : Event
+
+        /**
+         * `welcome` counts the connections that were welcomed, so a lost change is settled only by a snapshot read after
+         * the phone reached its computer again; a push the welcome replays can predate it and passes [REPLAYED].
+         */
+        data class Heard(val snapshot: PhoneSnapshot, val welcome: Int) : Event
+        data class RecordClosed(val task: String) : Event
+    }
+
+    data class Ended(val intent: PhoneIntent, val end: IntentEnd)
+
+    private sealed interface Part {
+        data object Cards : Part
+        data class Thread(val card: String) : Part
+        data object Board : Part
+        data class Record(val task: String?) : Part
+        data object Turn : Part
+        data class Crew(val task: String) : Part
+    }
+
+    /** [after] is the last press made before the snapshot came. */
+    private class Heard(val snapshot: PhoneSnapshot, val welcome: Int, val after: Int)
+    private class Said(val part: Part, val says: IntentEvidence, val welcome: Int)
+
     var intents: List<PhoneIntent> = emptyList()
         private set
+
+    /** The changes the screens draw. */
+    val drawn: List<PhoneIntent> get() = intents.filter { !it.counted }
     private var lastId = 0
+
+    /**
+     * The newest snapshot of each part while something is pending, and of the board and each open record: one press ending
+     * by its answer lets the next on its target be read against the same words of the home's.
+     */
+    private val heard = LinkedHashMap<Part, Heard>()
+
+    /**
+     * The records on screen. The board's push and a record's own reading come apart, so a task change stays drawn until
+     * both show it; the reading of a record that is not on screen speaks once and is not kept.
+     */
+    private val records = HashMap<String, Int>()
 
     fun add(kind: PhoneIntent.Kind, atMillis: Long = System.currentTimeMillis()): Int {
         lastId += 1
         intents = intents + PhoneIntent(lastId, kind, PhoneIntent.State.Sent, atMillis)
+        settle()
         return lastId
     }
 
     fun intent(id: Int): PhoneIntent? = intents.firstOrNull { it.id == id }
 
-    /** The home accepted it; the snapshot that holds the change retires it. */
-    fun accept(id: Int) = update(id) { if (it.state == PhoneIntent.State.Sent) it.copy(state = PhoneIntent.State.Accepted) else it }
+    fun clear() { intents = emptyList(); heard.clear() }
 
-    /** The result was lost: the prediction stays until the first snapshot read after the phone reaches its computer again. */
-    fun lose(id: Int, welcome: Int) = update(id) { if (it.state == PhoneIntent.State.Sent) it.copy(state = PhoneIntent.State.Unknown(welcome)) else it }
+    fun recordOpened(task: String) { records[task] = (records[task] ?: 0) + 1 }
 
-    /** Takes the intent back: the home refused it, or an accepted one never showed. */
-    fun drop(id: Int): PhoneIntent? {
-        val index = intents.indexOfFirst { it.id == id }
-        return if (index < 0) null else gone(index)
-    }
-
-    fun clear() { intents = emptyList() }
-
-    /**
-     * Settles every intent the snapshot speaks about. An unknown intent is settled only by a snapshot read after the
-     * phone reached its computer again (`welcome`). Returns the intents the snapshot contradicts, for the session to say so.
-     */
-    fun saw(snapshot: PhoneSnapshot, welcome: Int): List<PhoneIntent> {
-        val contradicted = mutableListOf<PhoneIntent>()
-        var index = 0
-        while (index < intents.size) {
-            val intent = intents[index]
-            when (evidence(intent.kind, snapshot)) {
-                IntentEvidence.Holds -> intents = intents.filterIndexed { at, _ -> at != index }
-                IntentEvidence.Void -> gone(index)
-                IntentEvidence.Lacks -> {
-                    val state = intent.state
-                    if (state is PhoneIntent.State.Unknown && welcome > state.welcome) contradicted += gone(index) else index += 1
-                }
-                null -> index += 1
+    /** One thing that happened, and the intents it ended. */
+    fun step(event: Event): List<Ended> {
+        val ended = mutableListOf<Ended>()
+        var passing: Part? = null
+        when (event) {
+            is Event.Accepted -> sent(event.id)?.let { index ->
+                // The line counted for it was its own, so the later ones stand where they are.
+                if (intents[index].counted) ended += Ended(take(index), IntentEnd.Held)
+                else change(index) { it.copy(state = PhoneIntent.State.Accepted, acceptedAt = event.welcome) }
+            }
+            is Event.Refused -> sent(event.id)?.let { ended += Ended(gone(it, IntentEnd.Refused), IntentEnd.Refused) }
+            is Event.Lost -> sent(event.id)?.let { index ->
+                // The phone sends a sighting again by itself, so one its computer may not have is let go at once.
+                if (intents[index].kind is PhoneIntent.Kind.Seen) ended += Ended(gone(index, IntentEnd.Void), IntentEnd.Void)
+                else change(index) { it.copy(state = PhoneIntent.State.Unknown(event.welcome)) }
+            }
+            is Event.Waited -> {
+                val index = intents.indexOfFirst { it.id == event.id && it.state == PhoneIntent.State.Accepted }
+                if (index >= 0) change(index) { it.copy(due = true) }
+            }
+            is Event.Heard -> {
+                val part = part(event.snapshot)
+                if (intents.isEmpty() && !onScreen(part)) return ended
+                heard[part] = Heard(event.snapshot, event.welcome, lastId)
+                if (part is Part.Record && !onScreen(part)) passing = part
+            }
+            is Event.RecordClosed -> {
+                val left = (records[event.task] ?: 0) - 1
+                if (left > 0) records[event.task] = left
+                else { records -= event.task; heard -= Part.Record(event.task) }
             }
         }
-        return contradicted
+        settle(ended)
+        passing?.let { heard -= it }
+        return ended
     }
 
-    private fun update(id: Int, change: (PhoneIntent) -> PhoneIntent) {
-        intents = intents.map { if (it.id == id) change(it) else it }
+    private fun sent(id: Int): Int? = intents.indexOfFirst { it.id == id && it.state == PhoneIntent.State.Sent }.takeIf { it >= 0 }
+
+    private fun change(index: Int, by: (PhoneIntent) -> PhoneIntent) {
+        intents = intents.mapIndexed { at, intent -> if (at == index) by(intent) else intent }
     }
 
-    /** Removes a change the home does not hold; each later reply, steer or message in its place stops counting it. */
-    private fun gone(index: Int): PhoneIntent {
-        val gone = intents[index]
-        var next = true
-        intents = intents.filterIndexed { at, _ -> at != index }.map { later ->
-            if (later.id < gone.id) return@map later
+    private fun take(index: Int): PhoneIntent = intents[index].also { intents = intents.filterIndexed { at, _ -> at != index } }
+
+    /** Reads the first press of each target against what the home last said, until none ends. */
+    private fun settle(ended: MutableList<Ended> = mutableListOf()) {
+        while (settleOne(ended)) Unit
+        if (intents.isEmpty()) heard.keys.retainAll(::onScreen)
+    }
+
+    /**
+     * The board and an open record, whose last reading is kept with nothing pending too: a press made on a task later
+     * stays drawn until its row and that record both show it, whichever does first.
+     */
+    private fun onScreen(part: Part): Boolean = part is Part.Board || part is Part.Record && part.task in records
+
+    /** Whether one press ended, or stopped being drawn. */
+    private fun settleOne(ended: MutableList<Ended>): Boolean {
+        val targets = HashSet<String>()
+        for ((index, intent) in intents.withIndex()) {
+            if (intent.counted) {
+                val end = ownLine(index) ?: continue
+                ended += Ended(if (end == IntentEnd.Held) take(index) else gone(index, end), end)
+                return true
+            }
+            if (!targets.add(intent.target)) continue
+            val end = end(intent, index) ?: continue
+            if (end == IntentEnd.Held && intent.state != PhoneIntent.State.Accepted && intent.isLine && later(index).isNotEmpty()) {
+                // Only the number of lines is read, so this one may be the later press's.
+                val waiting = gone(index, IntentEnd.Held).copy(counted = true)
+                intents = intents.take(index) + waiting + intents.drop(index)
+            } else ended += Ended(gone(index, end), end)
+            return true
+        }
+        return false
+    }
+
+    private fun end(intent: PhoneIntent, index: Int): IntentEnd? {
+        val read = said(intent)
+        return when (together(intent.kind, read)) {
+            IntentEvidence.Holds -> IntentEnd.Held
+            IntentEvidence.Void -> IntentEnd.Void
+            IntentEvidence.Lacks -> {
+                if (intent.due) return IntentEnd.Waited
+                val state = intent.state as? PhoneIntent.State.Unknown ?: return null
+                val missing = read.filter { it.says == IntentEvidence.Lacks && it.welcome > state.welcome }.map { it.part }
+                if (missing.isEmpty()) return null
+                // A reading without it stands as a later press there asked, so what came of this one is past telling.
+                val passed = later(index).any { next -> said(next).any { it.says == IntentEvidence.Holds && it.part in missing } }
+                if (passed) IntentEnd.Void else IntentEnd.Unconfirmed
+            }
+        }
+    }
+
+    /** Whether the line counted for a lost press is its own, or a later one's; null while neither is told. */
+    private fun ownLine(index: Int): IntentEnd? {
+        val lost = intents[index].state as? PhoneIntent.State.Unknown ?: return null
+        val read = said(intents[index]).firstOrNull { it.says == IntentEvidence.Holds && it.welcome > lost.welcome }?.welcome ?: return null
+        val later = later(index)
+        if (later.all(::holds)) return IntentEnd.Held
+        // One made before the reading and missing from it is the line the reading counts, so this one is not there.
+        if (later.any { it.state == PhoneIntent.State.Accepted && (it.due || read > (it.acceptedAt ?: Int.MAX_VALUE)) }) return IntentEnd.Unconfirmed
+        return IntentEnd.Held.takeIf { later.all { one -> (one.state as? PhoneIntent.State.Unknown)?.let { read > it.welcome } == true } }
+    }
+
+    /** The later presses drawn on the same target. */
+    private fun later(index: Int): List<PhoneIntent> = intents.drop(index + 1).filter { !it.counted && it.target == intents[index].target }
+
+    private fun holds(intent: PhoneIntent): Boolean = together(intent.kind, said(intent)) == IntentEvidence.Holds
+
+    /**
+     * A reading from before the press cannot say what came of it: a closed task's row is already gone from the board, and a
+     * row older than two presses can look as the second one asked.
+     */
+    private fun said(intent: PhoneIntent): List<Said> = heard.mapNotNull { (part, read) ->
+        evidence(intent.kind, read.snapshot)?.let { Said(part, if (read.after < intent.id) IntentEvidence.Lacks else it, read.welcome) }
+    }
+
+    /**
+     * What the parts that speak of one change say together. A task shows on its row and its record, each read on its own,
+     * so its change stays drawn until none of them lacks it; a reply's thread and its card speak of the same words.
+     */
+    private fun together(kind: PhoneIntent.Kind, said: List<Said>): IntentEvidence {
+        val order = if (kind is PhoneIntent.Kind.Reply) listOf(IntentEvidence.Holds, IntentEvidence.Void)
+            else listOf(IntentEvidence.Lacks, IntentEvidence.Holds, IntentEvidence.Void)
+        return order.firstOrNull { says -> said.any { it.says == says } } ?: IntentEvidence.Lacks
+    }
+
+    private fun part(snapshot: PhoneSnapshot): Part = when (snapshot) {
+        is PhoneSnapshot.Cards -> Part.Cards
+        is PhoneSnapshot.Thread -> Part.Thread(snapshot.card)
+        is PhoneSnapshot.Board -> Part.Board
+        is PhoneSnapshot.Task -> Part.Record(snapshot.task["id"].text)
+        is PhoneSnapshot.Turn -> Part.Turn
+        is PhoneSnapshot.Crew -> Part.Crew(snapshot.crew.taskId)
+    }
+
+    /**
+     * Removes a press. A reply or steer counted the ones still sending in its place at its tap, so each later one there
+     * stops counting this one, unless the home holds it; a later message follows the turn that arrived, or what this one
+     * would have followed.
+     */
+    private fun gone(index: Int, end: IntentEnd): PhoneIntent {
+        val gone = take(index)
+        val held = end == IntentEnd.Held
+        val turn = (heard[Part.Turn]?.snapshot as? PhoneSnapshot.Turn)?.turn
+        intents = intents.mapIndexed { at, later ->
+            if (at < index) return@mapIndexed later
             val g = gone.kind
             val k = later.kind
             when {
-                g is PhoneIntent.Kind.Reply && k is PhoneIntent.Kind.Reply && k.card == g.card -> later.copy(kind = k.copy(before = k.before - 1))
-                g is PhoneIntent.Kind.Steer && k is PhoneIntent.Kind.Steer && k.task == g.task -> later.copy(kind = k.copy(before = k.before - 1))
-                g is PhoneIntent.Kind.Send && k is PhoneIntent.Kind.Send && next -> { next = false; later.copy(kind = k.copy(before = g.before)) }
+                g is PhoneIntent.Kind.Reply && k is PhoneIntent.Kind.Reply && k.card == g.card && !held -> later.copy(kind = k.copy(before = k.before - 1))
+                g is PhoneIntent.Kind.Steer && k is PhoneIntent.Kind.Steer && k.task == g.task && !held -> later.copy(kind = k.copy(before = k.before - 1))
+                g is PhoneIntent.Kind.Send && k is PhoneIntent.Kind.Send ->
+                    later.copy(kind = k.copy(before = (if (held) TurnMark.after(g.before, turn) else null) ?: g.before))
                 else -> later
             }
         }
@@ -171,6 +438,9 @@ class PhoneIntentLedger {
     }
 
     companion object {
+        /** The `welcome` of a push the connection's welcome replays, which settles only what it holds. */
+        const val REPLAYED = Int.MIN_VALUE
+
         /** What `snapshot` says of an intent of this kind, or null when it says nothing about it. */
         fun evidence(kind: PhoneIntent.Kind, snapshot: PhoneSnapshot): IntentEvidence? = when {
             kind is PhoneIntent.Kind.Close && snapshot is PhoneSnapshot.Cards -> {
@@ -208,24 +478,12 @@ class PhoneIntentLedger {
             kind is PhoneIntent.Kind.Reply && snapshot is PhoneSnapshot.Thread ->
                 if (snapshot.card != kind.card) null
                 else if (captainMessages(snapshot.thread) > kind.before) IntentEvidence.Holds else IntentEvidence.Lacks
-            kind is PhoneIntent.Kind.Send && snapshot is PhoneSnapshot.Turn -> {
-                val turn = snapshot.turn?.takeUnless { it is JsonNull }
-                if (turn == null) IntentEvidence.Lacks
-                else if (TurnMark.of(turn) != kind.before && turn["previous"]["you"].text == kind.before?.you) IntentEvidence.Holds
-                else IntentEvidence.Lacks
-            }
-            kind is PhoneIntent.Kind.Start && snapshot is PhoneSnapshot.Board ->
-                snapshot.board.tasks.firstOrNull { it.id == kind.task }?.let { started(it.status, it.startAttempt?.phase, it.activity, it.moves?.get(kind.move)?.ok) } ?: IntentEvidence.Void
-            kind is PhoneIntent.Kind.Start && snapshot is PhoneSnapshot.Task ->
-                if (snapshot.task["id"].text == kind.task) started(snapshot.task, kind.move) else null
-            kind is PhoneIntent.Kind.Finish && snapshot is PhoneSnapshot.Board ->
-                snapshot.board.tasks.firstOrNull { it.id == kind.task }?.let { finished(it.status, it.closedReason, kind.ending) } ?: IntentEvidence.Void
-            kind is PhoneIntent.Kind.Finish && snapshot is PhoneSnapshot.Task ->
-                if (snapshot.task["id"].text == kind.task) finished(snapshot.task["status"].text, snapshot.task["closedReason"].text, kind.ending) else null
-            kind is PhoneIntent.Kind.Interrupt && snapshot is PhoneSnapshot.Board ->
-                snapshot.board.tasks.firstOrNull { it.id == kind.task }?.let { stopped(it.status, it.activity) } ?: IntentEvidence.Void
-            kind is PhoneIntent.Kind.Interrupt && snapshot is PhoneSnapshot.Task ->
-                if (snapshot.task["id"].text == kind.task) stopped(snapshot.task["status"].text, snapshot.task["activity"].text) else null
+            kind is PhoneIntent.Kind.Send && snapshot is PhoneSnapshot.Turn ->
+                if (TurnMark.after(kind.before, snapshot.turn) != null) IntentEvidence.Holds else IntentEvidence.Lacks
+            PhoneTaskPresses.task(kind) != null && snapshot is PhoneSnapshot.Board ->
+                snapshot.board.tasks.firstOrNull { it.id == PhoneTaskPresses.task(kind) }?.let { PhoneTaskPresses.evidence(kind, it) } ?: IntentEvidence.Void
+            PhoneTaskPresses.task(kind) != null && snapshot is PhoneSnapshot.Task ->
+                snapshot.read?.takeIf { it.id == PhoneTaskPresses.task(kind) }?.let { PhoneTaskPresses.evidence(kind, it) }
             kind is PhoneIntent.Kind.Steer && snapshot is PhoneSnapshot.Crew ->
                 if (snapshot.crew.taskId != kind.task) null
                 else if (captainSteers(snapshot.crew) > kind.before) IntentEvidence.Holds else IntentEvidence.Lacks
@@ -248,29 +506,6 @@ class PhoneIntentLedger {
         fun captainMessages(thread: JsonElement?): Int = thread["messages"].list.count { it["who"].text == "captain" }
 
         fun captainSteers(crew: PhoneCrew?): Int = crew?.lines.orEmpty().count { it.kind == "sent" && it.from == "captain" }
-
-        private fun started(task: JsonElement, move: String): IntentEvidence {
-            val moves = task["moves"] as? JsonObject
-            return started(task["status"].text, task["startAttempt"]["phase"].text, task["activity"].text, moves?.let { it[move]["ok"].flag })
-        }
-
-        /** `offered` is whether the task's moves still offer the start, null when they do not say. */
-        private fun started(status: String?, phase: String?, activity: String?, offered: Boolean?): IntentEvidence {
-            if (status == "done" || status == "dropped") return IntentEvidence.Void
-            val attempting = phase == "preparing" || phase == "checking"
-            val running = status == "active" && activity in setOf("starting", "running")
-            return if (attempting || running || offered == false) IntentEvidence.Holds else IntentEvidence.Lacks
-        }
-
-        private fun finished(status: String?, reason: String?, ending: TaskEnding): IntentEvidence {
-            if (status == ending.status && reason == ending.reason) return IntentEvidence.Holds
-            return if (status == "done" || status == "dropped") IntentEvidence.Void else IntentEvidence.Lacks
-        }
-
-        private fun stopped(status: String?, activity: String?): IntentEvidence {
-            if (status != "active") return IntentEvidence.Void
-            return if (activity == "running") IntentEvidence.Lacks else IntentEvidence.Holds
-        }
     }
 }
 
@@ -303,6 +538,7 @@ object PhoneIntentFold {
         val threads = synced.toMutableMap()
         for (intent in intents) {
             val kind = intent.kind as? PhoneIntent.Kind.Reply ?: continue
+            if (intent.counted) continue
             val held = threads[kind.card] as? JsonObject
                 ?: JsonObject(mapOf("cardId" to JsonPrimitive(kind.card), "messages" to JsonArray(emptyList())))
             val message = PhoneJson.obj(
@@ -315,16 +551,26 @@ object PhoneIntentFold {
     }
 
     /**
-     * The last turn with each message taken back marked so wherever it stands. A message sent shows through the message
-     * box's own sending round, which the box keeps until the computer's last turn moves past the one shown at the tap.
+     * The message sent is the newest round, with no reply yet; the round it follows becomes the older one. A message
+     * taken back reads taken back wherever it stands.
      */
     fun lastTurn(synced: JsonElement?, intents: List<PhoneIntent>): JsonElement? {
         var turn = synced
-        for (intent in intents) (intent.kind as? PhoneIntent.Kind.TakeBack)?.let { turn = PhoneTakeBack.marking(turn, it.ask) }
+        for (intent in intents) {
+            if (intent.counted) continue
+            when (val kind = intent.kind) {
+                is PhoneIntent.Kind.Send -> turn = JsonObject(buildMap {
+                    put("you", JsonPrimitive(kind.text))
+                    (turn as? JsonObject)?.let { put("previous", JsonObject(it - "previous")) }
+                })
+                is PhoneIntent.Kind.TakeBack -> turn = PhoneTakeBack.marking(turn, kind.ask)
+                else -> {}
+            }
+        }
         return turn
     }
 
-    /** The board with each start, ending and stop drawn on its row at the tap, as the iPhone's fold draws them. */
+    /** The board with each press on a task drawn on its row at the tap, as the iPhone's fold draws them. */
     fun board(synced: PhoneBoard?, intents: List<PhoneIntent>): PhoneBoard? {
         if (synced == null || intents.none { it.taskId != null }) return synced
         return synced.copy(tasks = synced.tasks.map { task(it, intents) })
@@ -333,18 +579,10 @@ object PhoneIntentFold {
     fun task(synced: PhoneTask, intents: List<PhoneIntent>): PhoneTask {
         var task = synced
         for (intent in intents) {
-            if (intent.taskId != task.id) continue
-            when (val kind = intent.kind) {
-                is PhoneIntent.Kind.Start -> task = task.copy(
-                    startAttempt = PhoneTask.StartAttempt("preparing", intent.atMillis.toDouble()),
-                    // The host leaves the start wait out while an attempt stands (no wait line while Starting).
-                    queueWait = null,
-                    moves = task.moves.orEmpty() + (kind.move to PhoneMove(false, null)),
-                )
-                is PhoneIntent.Kind.Finish -> task = task.copy(status = kind.ending.status, closedReason = kind.ending.reason)
-                is PhoneIntent.Kind.Interrupt -> task = task.copy(activity = "stopping")
-                else -> {}
-            }
+            if (intent.taskId != task.id || PhoneTaskPresses.task(intent.kind) == null) continue
+            // The part that shows it first draws the home's own; the press is still drawn where the home's reading lacks it.
+            if (PhoneTaskPresses.evidence(intent.kind, task) != IntentEvidence.Lacks) continue
+            task = PhoneTaskPresses.draw(intent.kind, intent.atMillis.toDouble(), task)
         }
         return task
     }
@@ -353,7 +591,7 @@ object PhoneIntentFold {
     fun crew(synced: PhoneCrew, intents: List<PhoneIntent>): PhoneCrew {
         val lines = intents.mapNotNull { intent ->
             val kind = intent.kind as? PhoneIntent.Kind.Steer
-            if (kind == null || kind.task != synced.taskId) null
+            if (kind == null || kind.task != synced.taskId || intent.counted) null
             else PhoneCrew.Line("$SENDING_PREFIX${intent.id}", "sent", kind.text, from = "captain")
         }
         return if (lines.isEmpty()) synced else synced.copy(lines = synced.lines + lines)

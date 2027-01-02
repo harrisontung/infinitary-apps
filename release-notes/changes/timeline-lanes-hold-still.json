@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "timeline-lanes-hold-still",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "Pointing at a row on a task's Timeline no longer makes it flicker",
+      "body": "A row's list of times now opens once and stays while you point at it, and no row moves. Before, a long list made the card grow, which moved another row under the pointer, so the list opened and closed over and over. The card now keeps room for its longest list, up to about eight lines, so there can be empty space under the rows until you point at one. A longer list scrolls in that room: press its row, then scroll the list, or press Tab to reach it from the keyboard.",
+      "noPicture": "The fix is that nothing moves, which a still picture cannot show.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

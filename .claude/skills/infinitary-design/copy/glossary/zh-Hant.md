@@ -14,13 +14,15 @@ Words the person meets on GitHub follow what Taiwan's developers and Microsoft's
 | a panel by <name> | {name} 製作的面板 | Avoids 外掛 and 擴充功能 (plugin, extension). |
 | A phone (the item under Devices) | 「手機」 |  |
 | a stronger model | 更強的模型 | As in 已改用更強的模型. |
+| Abandon (a plan card's button) | 放棄 | Closes the plan and files none of it; never the word for Cancel. |
 | About (the phone's Settings row) | 關於 | Under This phone; holds the app's version and the privacy policy. |
 | account | 帳號 | Taiwan's word; 賬戶 or 账号 forms are avoided. |
 | address (a server's) | 位址 | Taiwan's word for a network address, as in 伺服器位址. |
 | address (of a computer) | 位址 | A computer's SSH address; a browser page's address is 網址. |
 | administrative template (Windows) | 系統管理範本 | Microsoft's own Taiwan name, as Group Policy's「系統管理範本」node shows it. |
-| administrator password | 管理員密碼 | The account password for sudo, not a password to sign in over SSH. |
+| administrator password | 管理員密碼 | The account password for that computer’s SSH sign-in and sudo. |
 | advice (on a review's findings) | 意見 | The Advise button: "徵求意見". |
+| adviser (the model an Advise press asks) | 顧問 | On its finding card's Advice block. |
 | agent plugins | 代理程式外掛 | Only the plugins turned on in the person's coding agent; a panel stays 面板, never 外掛. |
 | AI-powered agent (what Google's Gmail and Calendar servers serve) | AI 代理程式 | The same 代理程式 as agent plugins. |
 | Allow for this task (secrets approval button) | 在此任務中允許 | Lets any program in one task use the secret until the task closes. |
@@ -30,8 +32,10 @@ Words the person meets on GitHub follow what Taiwan's developers and Microsoft's
 | Always allow (secrets approval button) | 一律允許 | Sets the secrets its run names to Always allowed. |
 | Always allowed (a secret's or an integration action's setting) | 「一律允許」 | Quoted mid-sentence; the status line writes it bare. |
 | Always use | 一律使用 | The setting that sends all crew work to one model; quoted as「一律使用」in sentences. |
+| any device (who the web address's switch lets in to the page) | 任何裝置 | Devices outside the person's own Tailscale network too; never Funnel. |
 | Appearance | 外觀 | Standard. |
 | approval mode (`allowedApprovalModes`, what Crew actions picks) | 核准模式 | The administrator guide's word for Full access, Automatic review and Ask first together. |
+| Approve and build / Save and defer (a plan card's buttons) | 核准並建置 / 儲存並延後 | |
 | Approves secret uses (switch) | 核准使用機密 | The computer's Settings → Devices should show the same words. |
 | Ask first | 先問過你 | a Crew actions mode |
 | Asks first | 先問過你 | Warmer than 先詢問 and still short. |
@@ -52,7 +56,7 @@ Words the person meets on GitHub follow what Taiwan's developers and Microsoft's
 | builder (the crewmate whose change a review reads) | 建置者 | The crewmate whose change a review reads; 建置者的供應商. |
 | built in place | 就地建置 | Taiwan writes 建置 for build, not 構建. |
 | cache mark (what Short adds to a prompt so Claude behind a gateway caches it) | 快取標記 | |
-| Calendar, Drive, Docs, Sheets (Google's products) | 日曆、雲端硬碟、文件、試算表 | Google's own Taiwan names; Gmail stays Gmail. |
+| Calendar, Drive, Docs, Sheets (Google's products) | 日曆、雲端硬碟、文件、試算表 | Google's own Taiwan names; Gmail and Google Chat stay as they are. |
 | call (a voice call with the first mate) | 通話 | Kept apart from 呼叫, one request an integration sends. |
 | call (one request an integration action sends) | 呼叫 | 「停止了這次呼叫」. |
 | camera (a computer's own, which a card may ask for) | 攝影機 | |
@@ -65,9 +69,11 @@ Words the person meets on GitHub follow what Taiwan's developers and Microsoft's
 | certificate log (public, where certificates are recorded) | 憑證紀錄 | 「公開的憑證紀錄」. |
 | Chat (card button) | 聊天 | Pages name it as the button shows. |
 | check (of a finding) | 查證 | Kept apart from 檢查, which is a pull request's checks. |
+| Chrome profile (one of several a person keeps in Chrome) | Chrome 設定檔 | As Chrome itself names it. |
 | CI's queue (where a check run waits) | CI 佇列 | As the app says it: 「在 CI 佇列中等待」. |
 | clipboard | 剪貼簿 | Where Copy value puts a secret's value. |
 | clone | 複製 | Microsoft Taiwan's word for git clone (複製存放庫); 克隆 reads as mainland. |
+| cloud sandbox (a provider's, where a task's commands run) | 雲端沙盒 | 沙盒 alone once it is clear; never 沙箱. |
 | code host (where a project's repositories live, such as GitHub) | 程式碼主機 | Matches 專案的主機; 程式碼 is Taiwan's word for code. |
 | collector (an organization's OpenTelemetry collector) | 收集器 | OpenTelemetry Collector stays in English as the product's name. |
 | command (run in Terminal) | 指令 | The one-time command run in「終端機」, macOS's own Taiwan name for Terminal. |
@@ -87,6 +93,7 @@ Words the person meets on GitHub follow what Taiwan's developers and Microsoft's
 | crew sections (a runbook's) | 船員章節 | What a runbook tells its crewmates. |
 | Crew use (a secret's label for Always allowed or Asks you) | 船員使用 | |
 | crewmate | 船員 | Same word as crew; context and the 位 counter carry the singular. |
+| critic (the model a Critique press asks) | 評審者 | On its plan card's Critique block. |
 | critique (a plan's) | 評審 |  |
 | custom API (a connection the person adds) | 自訂 API | Taiwan writes 自訂, not 自定義; a saved one is a 連線, and Disconnect is 中斷連線. |
 | Decision cards (a project's setting) / Ask me / Recommend defaults / Decide automatically | 決定卡片 / 問我 / 推薦預設 / 自動決定 | |
@@ -123,6 +130,7 @@ Words the person meets on GitHub follow what Taiwan's developers and Microsoft's
 | folder picker (the computer's own) | 資料夾選擇器 | What Work in a folder on my computer opens; as the file picker is 檔案選擇器. |
 | font (Settings → Appearance) | 字體 | |
 | forget (a computer, on the phone) | 忘記 | As Apple's 忘記此網路; Leave stays 退出. |
+| forward (another computer's connection passed on) | 轉送 | In the administrator guide's section on remote access by kind. |
 | frame (a frame inside a web page) | 框架 | In the administrator guide's section on the crew's browser. |
 | From your projects (Settings, Runbooks group) | 來自你的專案 | Runbooks a repository keeps in its own `.infinitary/runbooks` folder. |
 | Full access | 完整存取 | a Crew actions mode |
@@ -130,6 +138,7 @@ Words the person meets on GitHub follow what Taiwan's developers and Microsoft's
 | Graphics chip | 圖形晶片 | The part of a computer that draws and runs local models, apart from its processors; the word a task's Use line shows its share by. |
 | Group Policy (Windows) | 群組原則 | Microsoft's own Taiwan name. |
 | guest (an anonymous viewer of a shared card) | 訪客 | 「訪客 3」. |
+| guidance (a direction you have not confirmed) | 參考 | Approves nothing. |
 | guidance (words held for a crewmate) | 引導訊息 |  |
 | hand-over folder | 交接資料夾 |  |
 | harness (what the first mate and crew run in) | 執行環境 | Infinitary itself, as against the programs it runs models through. |
@@ -186,7 +195,9 @@ Words the person meets on GitHub follow what Taiwan's developers and Microsoft's
 | middle half (Usage, Cost per task) | 中間一半 | The band between the quarter and three-quarter marks of a week's tasks. |
 | Mine (Community's tab, and the mark on the person's own item) | 我的 | What the person made, whether or not it is shared; tab and mark read the same. |
 | model | 模型 | Standard. |
+| Most added (an order of Community's Find) | 新增最多 | How often people added an item, never how good it is. |
 | mount (a FUSE file system's, on Linux) | 掛載 | |
+| mounted (a disk or folder, inside another folder) | 掛載著 | A disk or folder attached inside another folder. |
 | Move to a computer (the button on a task's record) | 移到另一台電腦 | Opens the picker beside 移到; its confirm button is 移動. |
 | Move without it (a task's move, when the computer it runs on is out of reach) | 不帶它移動 | The record's button beside Cancel move; "it" is what stays behind on the other computer. |
 | Mute / Unmute (on a call) | 靜音 / 取消靜音 | The call controls; 已靜音 while muted. |
@@ -195,7 +206,9 @@ Words the person meets on GitHub follow what Taiwan's developers and Microsoft's
 | Notifications (the phone's Settings row) | 通知 | Under This phone. |
 | offline, disconnected (never said) | 連絡不上 | Never 離線. |
 | On demand / Hard / Normal / Simple (a task's level), Difficulty | 隨需 / 困難 / 普通 / 簡單, 難度 | How hard the task is, never a reasoning word; On demand is the level the person asks for. |
+| one-use code (what connects a browser) | 一次性代碼 | |
 | Only this time (secrets approval button) | 僅此一次 | Gives the secret to one run. |
+| Order (the menu that sorts Community's Find) | 排序 | Its choices read as orders or as what comes first, whichever the language's own shops use. |
 | out of reach | 連絡不上 | Avoids 離線 (offline) and 斷線 (disconnected). |
 | Override (a merge card's state where your words pass a hold) | 越過暫緩 | Names what your words do: pass a hold (暫緩). |
 | Overruled (the Wrapped number) | 推翻建議 | |
@@ -284,7 +297,9 @@ Words the person meets on GitHub follow what Taiwan's developers and Microsoft's
 | sign (a commit), signing key | 簽署，簽署金鑰 | 「已簽署的提交」; never 登入, which is signing in. |
 | sign in again | 重新登入 | Standard. |
 | sign-in / sign in | 登入 | Taiwan's word; 登錄 is mainland. |
+| Sites that ask first | 先詢問的網站 | |
 | skills (an agent's) | 技能 | |
+| spending limit (one the person set at the provider itself, such as OpenRouter) | 支出上限 | Never the word for a spending budget, which Infinitary keeps. |
 | squash (the host's merge method) | 壓縮合併 | |
 | Stable, Alpha (the update channels) | 穩定版、Alpha 版 | Quoted in a sentence: 「穩定版」管道. |
 | standing direction | 長期指引 | A direction meant to last; 指引 alone where the context is clear. |
@@ -304,6 +319,7 @@ Words the person meets on GitHub follow what Taiwan's developers and Microsoft's
 | tag (a project's name for a kind of task) | 標籤 | The catalog's word, as in 新增標籤 and 依標籤; Taiwan's everyday word for a label. A tab stays 分頁. Counter 個. |
 | tailnet (a person's Tailscale network) | 你的 Tailscale 網路 | Never「tailnet」, as the Tailscale rows already say. |
 | Take back (a listing the person shared) | 撤回 | Ends the listing only; copies people added stay, so it never reads as deleting. |
+| Take control / Return control (a task's browser) | 取得控制權 / 交還控制 | The browser's two buttons, and the words around them, on a computer and on a phone. |
 | take over (another computer's first mate) | 接手 | The Devices button and its confirm say the same. |
 | task | 任務 | Counter 項, as in 另一項任務. |
 | task board | 任務看板 | 看板 alone for the Board view. |
@@ -337,10 +353,12 @@ Words the person meets on GitHub follow what Taiwan's developers and Microsoft's
 | Use this client for an AI-powered agent (Google Cloud's checkbox) | 「Use this client for an AI-powered agent」 | Google's console shows its own translation, which the app cannot check, so the label stays English in quotes. |
 | user (another user account on this computer) | 使用者 | "as {user}" is 以 {user} 身分, as in 以另一位使用者身分執行. |
 | video generation, video (Settings > Intelligence list) | 影片生成，影片 | A video a crewmate makes as part of its work; a card's own recording keeps the demo words. |
+| virtual machine (Runs in) | 虛擬機器 | Tart and its systems keep their own names. |
 | vote (on a shared card's options) | 投票、票 | A count takes 票: 「{count} 票」. |
 | waiting on others (sub-line under Working) | 等待他人 | |
 | warm working copy | 預先準備好的工作副本 |  |
 | watch (on a crewmate's change while its checks run) | 關注 | 「結束關注」. |
+| web address (where a browser opens the first mate) | 網址 | Control from a web browser's panel; its words never say certificate, HTTPS or DNS. |
 | web search (Settings > Intelligence list) | 網頁搜尋 | Exa Free keeps its own name. |
 | where the project lives | 專案所在處 | Used for the host in general; a named host follows 在, as in 在 GitHub 合併. |
 | workflow run (GitHub Actions) | 工作流程執行 | 「工作流程執行失敗」; the workflow itself is 工作流程. |
@@ -350,5 +368,6 @@ Words the person meets on GitHub follow what Taiwan's developers and Microsoft's
 | Wrapped (the Usage view) | Wrapped | The feature's name, never translated. |
 | yes (a person's yes at a computer before another device drives it) | 許可 | Pairs with the 允許 button; 正在等待許可 for Waiting for a yes, 結束全部許可 for End every yes. |
 | Your asks (the task board view of your messages that started work) | 你的請求 | |
+| Your own Chrome (the Chrome a person browses with) | 你自己的 Chrome | |
 | your plan's allowance | 方案額度 | Avoids 配額 and 速率限制 (quota, rate limit). |
 | your project | 你的專案 / 你專案的 | Possessive kept wherever English has "your". |

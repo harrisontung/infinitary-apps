@@ -19,7 +19,9 @@ import {
   standingApprovals,
 } from "./mergeAuthorization";
 import { approvalOwner } from "./mergeIssuerWords";
-import type { OpenMergeAction, SettleServiceHost } from "./settleHost";
+import { openReviewQuestions } from "./reviewCard";
+import { acceptedValidationOf } from "./reviewCarry";
+import type { OpenMergeAction, SettleOutcome, SettleServiceHost } from "./settleHost";
 import { unlandedWorkText } from "./settleWords";
 import { hasMerge, mergesInOwnBatch } from "./workShape";
 
@@ -62,6 +64,35 @@ export function closeGateRefusal(
   return waits
     ? { ...waits, text: `${waits.text} ${inSeatCommands(softHoldWords("waits", "firstmate"))}` }
     : waits;
+}
+
+/**
+ * The review's questions still waiting on the captain hold every merge of
+ * the task, his click included, until he answers them or his words pass
+ * the open decisions (INF-5396's audit, finding 2). A kept approval waits
+ * on them and runs once a card about the task moves.
+ */
+export function reviewQuestionsHold(
+  host: RefusalHost,
+  record: TaskRecord,
+): SettleOutcome | undefined {
+  const asked = openReviewQuestions(host.cards.values(), record.id, host.tasks);
+  if (!asked.length || overridePasses(record.delivery, "decisions", record.delivery?.headSha))
+    return undefined;
+  const names = asked.map((card) => `"${card.title}"`).join(", ");
+  const one = asked.length === 1;
+  return {
+    ok: false,
+    // i18n-exempt: a refusal served to the first mate, not shown to a person
+    text: `Cannot merge yet: ${MERGE_HOLD_REFUSAL.reviewQuestions}${one ? "question" : "questions"} ${names} ${one ? "waits" : "wait"} for the captain's answer, and the merge waits for it. ${inSeatCommands(softHoldWords("decisions", "firstmate"))}`,
+    stop: "questions",
+  };
+}
+
+/** The version the captain's words, recorded as an override, approve going in line for the task's batch. */
+export function headHisWordsApprove(host: RefusalHost, record: TaskRecord): string | undefined {
+  const head = inOwnBatch(host, record.id) ? record.delivery?.headSha : undefined;
+  return head && overridePasses(record.delivery, "asks-first", head) ? head : undefined;
 }
 
 /**
@@ -187,6 +218,13 @@ export type MergeActor = "captain" | "firstmate" | "app";
  *   A decision to ask or the crewmate's asksFirst keeps the merge for a click;
  *   a stale grant cannot fall through to the project policy.
  *
+ * A Careful task's merge of a pull request named by its number passes only
+ * once live proof is accepted at the version it sends or the captain waived
+ * it, unless the captain clicks it or their words let the first mate's merge
+ * through as above (docs/forge.md, "A requested merge"). `sends` names that
+ * pull request and version where the caller holds them; the rest is read
+ * from the task's current change.
+ *
  * Sending an untracked draft for review never passes the first mate or the app.
  * The captain must make a separate merge decision after the handoff.
  *
@@ -206,6 +244,7 @@ export function mergeGate(
   actor: MergeActor,
   asksFirst?: string,
   scope?: { review?: string; head?: string; decision?: number | null },
+  sends?: MergeSends,
 ): SettleRefusal | undefined {
   if (actor === "captain") return undefined;
   const handoff = !scope?.review && mergeHandoff(record.delivery);
@@ -283,7 +322,10 @@ export function mergeGate(
     scope?.decision === decision.row;
   const asks = asksFirst ?? open?.asksFirst ?? (ask ? `d:${ask}` : undefined);
   const permitted = typeof scope?.decision === "number" ? grant : host.taskAutonomy(record.id);
-  if (!hold && !asks && !open?.held && permitted) return undefined;
+  const unproved =
+    byNumber(record, scope?.review, sends) && !proofPasses(host, record, sends?.head ?? at);
+  const passes = !hold && !asks && !open?.held && permitted;
+  if (passes && !unproved) return undefined;
   const task = { id: record.id, key: record.key || record.id, title: record.title };
   const verb = mode === "merge-pr" ? "Merging the pull request for" : "Merging";
   const repo = record.repoId ? host.repos.get(record.repoId) : undefined;
@@ -298,7 +340,10 @@ export function mergeGate(
     ? `${approvalOwner(record.delivery?.mergeAuthorization?.issuer)} merge approval ended because ${hold}, so the captain decides the merge`
     : asks
       ? `its crewmate asked the captain to decide this merge: ${asks}`
-      : `autonomy is off for this task (${standing})`;
+      : permitted && unproved
+        ? // i18n-exempt: part of a refusal served to the first mate, never shown to a person
+          "this Careful task merges a pull request named by its number, whose live proof is not accepted at this version"
+        : `autonomy is off for this task (${standing})`;
   // The captain's click already approved this merge (INF-4525): the host
   // runs it, so no card is owed, and the click passes no hold.
   const kept = !hold && !open && actor === "firstmate" ? keptByCaptain(record, scope) : undefined;
@@ -324,8 +369,34 @@ export function mergeGate(
     task,
     tasks: [],
     ways,
-    text: `${verb} ${task.key} "${record.title}" is not yours to do: ${why}. ${pointer} ${inSeatCommands(softHoldWords("asks-first", "firstmate"))}`,
+    text: `${verb} ${task.key} "${record.title}" is not yours to do: ${why}. ${pointer} ${inSeatCommands(softHoldWords(passes ? "proof" : "asks-first", "firstmate"))}`,
+    ...(passes ? { unproved: true as const } : {}),
   };
+}
+
+/** The pull request and version a merge sends, as its card's offer or its approval names them. */
+export type MergeSends = { repoId?: string; branch?: string; head?: string };
+
+/**
+ * Whether the merge is of a pull request named by its number: one a review
+ * names, else any but the task's own, read from what the merge sends or, where
+ * that is not known, from the task's current change.
+ */
+function byNumber(record: TaskRecord, review?: string, sends?: MergeSends): boolean {
+  if (review) return true;
+  if (!sends?.branch) return Boolean(record.delivery?.checkTarget);
+  return (
+    sends.branch !== record.branch || (sends.repoId !== undefined && sends.repoId !== record.repoId)
+  );
+}
+
+/** Whether the task's care asks for no proof at `at`, its proof is accepted there, or the captain waived it. */
+function proofPasses(host: RefusalHost, record: TaskRecord, at: string | undefined): boolean {
+  return (
+    host.tasks.policiesOf(record)?.rigor.value !== "reviewed" ||
+    overridePasses(record.delivery, "proof", at) ||
+    (at !== undefined && acceptedValidationOf(record.delivery, at).ready)
+  );
 }
 
 /**

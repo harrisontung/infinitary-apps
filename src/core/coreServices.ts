@@ -14,23 +14,23 @@ import type { QuotaSnapshotView } from "@shared/quota";
 import type { RuntimeFact } from "@shared/runsIn";
 import type { SavedResetResult } from "@shared/savedResets";
 import type { UnaskedStop } from "@shared/unaskedStop";
-import type {
-  UsageQuery,
-  UsageReporting,
-  UsageSummary,
-  UsageTaskCosts,
-  UsageTaskCostsQuery,
-  UsageTasks,
-  UsageTasksQuery,
-} from "@shared/usage";
+import type { UsageReporting, UsageSummary, UsageTaskCosts, UsageTasks } from "@shared/usage";
 import type {
   UsageConnectionSave,
   UsageConnectionSaved,
   UsageConnectionView,
 } from "@shared/usageConnection";
-import type { UsageWrapped, UsageWrappedQuery, UsageWrappedRefusal } from "@shared/usageWrapped";
+import type {
+  UsageQuery,
+  UsageTaskCostsQuery,
+  UsageTasksQuery,
+  UsageWrappedQuery,
+} from "@shared/usageReadArgs";
+import type { UsageWrapped, UsageWrappedRefusal } from "@shared/usageWrapped";
 import type { AxiChannel } from "./axi/channel";
+import type { BackgroundWork } from "./background";
 import type { Batches } from "./batches/batches";
+import type { BatchNames } from "./batches/batchNames";
 import type { HomeBrowserDoor } from "./browsers/homeBrowserDoor";
 import type { Calls } from "./call/calls";
 import type { LiveVoiceModels } from "./call/liveVoiceModels";
@@ -38,6 +38,7 @@ import type { VoiceSamples } from "./call/voiceSamples";
 import type { CardLinkInput } from "./cardLinks/cardLinkInput";
 import type { CardLinks } from "./cardLinks/cardLinks";
 import type { ComputerPort } from "./computers/computers";
+import type { ComputerUse } from "./computerUse/owner";
 import type { HomeSource } from "./connection/connection";
 import type { DecisionModels } from "./decisions/decisionModel";
 import type { EventScreenOffer } from "./decisions/eventScreenOffer";
@@ -56,6 +57,7 @@ import type { DevicePairing } from "./devices/pairing";
 import type { RemoteLogin } from "./devices/remoteLogin";
 import type { ResetFarewells } from "./devices/resetFarewells";
 import type { SshConnections } from "./devices/sshConnections";
+import type { CloudSandboxes } from "./environments/cloudSandboxes";
 import type { CardFileReads } from "./files/cardFileReads";
 import type { FirstRunService } from "./firstRun";
 import type { ForgeSignIns } from "./forge";
@@ -71,6 +73,7 @@ import type { ObserveService } from "./observe/observeService";
 import type { AskBoard } from "./orchestrator/askBoard";
 import type { CardDrafts } from "./orchestrator/cardDrafts";
 import type { CrewSupervisor } from "./orchestrator/crewSupervisor";
+import type { DirectionCards } from "./orchestrator/directionCards";
 import type { FirstmateAgent } from "./orchestrator/firstmateAgent";
 import type { Flagship } from "./orchestrator/flagship";
 import type { LocalOrchestratorService } from "./orchestrator/localOrchestrator";
@@ -89,6 +92,7 @@ import type { ComputerLoads } from "./placed/computerLoads";
 import type { ComputerResourceFeed } from "./placed/computerResourceFeed";
 import type { ComputerResources } from "./placed/computerResources";
 import type { LoadLine } from "./placed/loadLine";
+import type { MemoryStopNotices } from "./placed/memoryStopNotices";
 import type { HomeBrowsers } from "./placed/placedBrowsers";
 import type { PlacedSessions } from "./placed/placedSessions";
 import type { PlacedWork } from "./placed/placedWork";
@@ -126,7 +130,10 @@ import type { TaskProtocol } from "./tasks/taskProtocol";
 import type { TaskService } from "./tasks/taskService";
 import type { TaskTimeline } from "./tasks/taskTimeline";
 import type { HomeAdminSteps } from "./terminalStep/homeAdminSteps";
+import type { TerminalSteps } from "./terminalStep/terminalSteps";
+import type { TerminalRoutes } from "./terminals/terminalRoutes";
 import type { HomeUpdateChecker } from "./update/homeUpdateChecker";
+import type { UnsentWords } from "./update/unsentWords";
 import type { HomeVideos } from "./video/homeVideos";
 import type { ProjectChanges } from "./workspace/projectChanges";
 import type { ProjectContributions } from "./workspace/projectContributions";
@@ -175,6 +182,8 @@ export type CoreServices = {
   captainPlaces: CaptainPlaces;
   /** Whether someone is at a computer that shows this first mate, which holds a phone's pushes (docs/phone-push.md). */
   someoneHere: SomeoneHere;
+  /** The words an update of this program waits for (docs/alpha.md, "Words not yet sent"). */
+  unsentWords: UnsentWords;
   auth: PiAuthService;
   vault: AccountVault;
   flagship: Flagship;
@@ -213,10 +222,17 @@ export type CoreServices = {
    * sweep, runs none.
    */
   stopWorkPresentation: () => void;
+  /** What the start begins without waiting; the quit waits for it, at most `QUIT_SEND_MS`. */
+  startWork: BackgroundWork;
   /** Ends the start's reads ahead (`startReadsAhead`), settling once their copy of the record is closed. */
   stopStartReads: () => Promise<void>;
-  /** Closes the git endpoint and deletes its keys, once the crew's git has stopped (docs/forge.md, "Crew git through the app"). */
-  stopGitRoute: () => void;
+  /** Ends every question to a container app as the quit begins, so none starts while the rest lets go; `stopGitRoute` waits for those still finishing. */
+  stopContainerAsks: () => void;
+  /** A step run in a terminal inside its card, and every terminal a window reads (docs/terminals.md). */
+  terminalSteps: Pick<TerminalSteps, "here">;
+  terminals: Pick<TerminalRoutes, "read" | "type" | "resize" | "dispose">;
+  /** Closes the git endpoint and deletes its keys, once the crew's git has stopped (docs/forge.md, "Crew git through the app"). Settles once no question to a container app runs. */
+  stopGitRoute: () => Promise<void>;
   corrections?: ReturnType<typeof startCorrections>;
   /** Automatic tagging and Check existing tasks (docs/task-tags.md). */
   tagging?: ReturnType<typeof startTaskTagger>;
@@ -292,8 +308,8 @@ export type CoreServices = {
   startShare: (
     item: import("@shared/listingShare").ShareRequest,
   ) => Promise<import("@shared/listingShare").ShareStart>;
-  /** The captain's own panels and runbooks with how each stands in the public list (`inf:settings:listings:mine`). */
-  madeItems: () => Promise<import("@shared/listingShare").MineItem[]>;
+  /** The captain's own panels and runbooks, each linked to its shared copy (`inf:settings:listings:mine`, `:copies`, `:link`). */
+  sharedCopies: Pick<import("./listings/sharedCopies").SharedCopies, "made" | "view" | "change">;
   /** What the window did with each panel, as it last said (`inf:plugins:personal:mounts`). */
   panelMounts: PanelMountsHolder;
   /**
@@ -304,6 +320,8 @@ export type CoreServices = {
   browsers?: HomeBrowsers | undefined;
   browserData?: HomeBrowsers;
   browserDisabled?: (taskId: string) => boolean;
+  /** This computer's one owner of computer use, and how it ends with the app (docs/computer-use.md). */
+  computerUse?: { owner: ComputerUse; close: () => Promise<void> };
   /** The task channel its crewmate's commands reach it by (docs/axi-commands.md); absent with no browser. */
   taskCommands?: AxiChannel;
   /** The launch marker safe mode reads (Step 5); a clean quit settles it. */
@@ -317,10 +335,14 @@ export type CoreServices = {
   projectChanges: ProjectChanges;
   /** The cards whose press changes a setting (primitives/app-actions.md). */
   settingPress: SettingPressCards;
+  /** The cards that ask the person to confirm or change a standing direction (docs/knowledge.md). */
+  directionCards: DirectionCards;
   /** The one look, per project, for files of the team queue the app once shipped. */
   teamQueueLeft: TeamQueueLeft;
   /** The captain's own batches of approved changes, one line and one open batch per project. */
   batches: Batches;
+  /** Each project's change from one batch branch name to another. */
+  batchNames: BatchNames;
   /** Worktree pool and background trash cleanup (also awaited by core integration tests). */
   workspace: WorkspaceService;
   /**
@@ -418,9 +440,14 @@ export type CoreServices = {
   /** What a window shows and does about the questions macOS asks on each Mac (docs/macos-privacy.md). */
   macQuestions: MacQuestions;
   /** How the container apps of the home (null) or a computer that runs work are now (docs/worker-environments.md). */
-  containerApps: (deviceId: string | null) => Promise<RuntimeFact[] | null>;
+  containerApps: (
+    deviceId: string | null,
+    more?: import("@shared/runsIn").GuestsToo,
+  ) => Promise<RuntimeFact[] | null>;
   /** The freeze recorder (docs/freeze-recorder.md); null outside an alpha build. Stopped at dispose. */
   freezeRecorder: FreezeRecorder | null;
+  /** Tells whoever ran a program that a Mac's hard memory limit stopped it (docs/run.md). */
+  memoryStops: MemoryStopNotices;
   /**
    * This Mac's own SSH connection to each computer it added by its address
    * (docs/devices.md, "Through the home's SSH"): the shell starts it once it
@@ -462,6 +489,8 @@ export type CoreServices = {
   deviceSignIns: DeviceSignIns;
   /** The search services the person added to the Web search list, their keys in Secrets (docs/web-search.md). */
   webSearchKeys: SearchKeys;
+  /** The person's accounts at cloud sandbox providers (docs/integrations.md, "Cloud sandboxes"). */
+  cloudSandboxes: CloudSandboxes;
   /** Live voice models in Settings, and the one call with the first mate (docs/live-voice.md). */
   liveVoice: LiveVoiceModels;
   voiceSamples: VoiceSamples;

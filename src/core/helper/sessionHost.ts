@@ -1,3 +1,4 @@
+import type { TurnFailed } from "@shared/events";
 import {
   isWorkOrderChannel,
   type PlacedEvent,
@@ -10,6 +11,7 @@ import {
 import { WORK_RELEASE_ORDER, WORK_SAVE_ORDER } from "@shared/workUpdate";
 import { ANTIGRAVITY_ON_COMPUTERS, checkAntigravitySave } from "../antigravity/placedContract";
 import { contractChange, listsChange } from "../connection/contractChanges";
+import { ConversationNotOpenError } from "../connection/conversationNotOpen";
 import { revisionFor } from "../connection/projectFileCompatibility";
 import { HomeLinkStoppedError, HomeRefusalError } from "../devices/homeLink";
 import { type JobExit, jobRun } from "../jobs/jobManager";
@@ -22,6 +24,7 @@ import {
   keepsClient,
   type Told,
 } from "../session/conversationRules";
+import { missingFolder } from "../session/missingFolder";
 import { type ModelSession, type SessionEvent, StoppedBeforeStartError } from "../session/session";
 import { jobEndForHome } from "./jobEndForHome";
 import { heldAccountLeavesOut, LEFT_OUT_HERE } from "./ownAccounts";
@@ -165,6 +168,14 @@ export class SessionHost {
       remember: (held, orderId, answer) => this.remember(held, orderId, answer),
       busy: (held) => conversationBusy(this.facts(held)),
       releaseConversation: (held) => this.releaseConversation(held),
+      // One that cannot go yet never stops a discard, and this computer's next start tries again.
+      endContainer: async (task) =>
+        options.environments?.close(task).catch((error: unknown) =>
+          this.log(
+            // i18n-exempt: a log line
+            `could not end what ${task} ran in: ${error instanceof Error ? error.message : String(error)}`,
+          ),
+        ),
     };
     this.opens = new SessionHostOpen(options, {
       now: this.now,
@@ -180,7 +191,7 @@ export class SessionHost {
       stateOf: (held) => this.stateOf(held),
       record: (held, event) => this.record(held, event),
       recordJobs: (held, snapshot) => this.recordJobs(held, snapshot),
-      releaseConversation: (held) => this.releaseConversation(held),
+      releaseConversation: (held, moved) => this.releaseConversation(held, moved),
       tellWorking: () => this.tellWorking(),
     });
     this.outside = new SessionHostOutside(options, {
@@ -238,6 +249,16 @@ export class SessionHost {
   /** A task's key as its home last opened its conversation here; null before that. */
   taskKeyOf(task: string): string | null {
     return this.held.get(task)?.spec?.taskKey ?? null;
+  }
+
+  /** A task's project, key and short name, as its home last opened its conversation here. */
+  placeOf(task: string): { project: string | null; key?: string; shortTitle?: string } {
+    const spec = this.held.get(task)?.spec;
+    return {
+      project: spec?.binding.project ?? null,
+      ...(spec?.taskKey ? { key: spec.taskKey } : {}),
+      ...(spec?.taskName ? { shortTitle: spec.taskName } : {}),
+    };
   }
 
   jobsChanged(): void {
@@ -440,10 +461,15 @@ export class SessionHost {
   private async act(held: Held, channel: WorkOrderChannel, request: unknown): Promise<unknown> {
     const [fields] = request as [{ orderId: string }];
     // Applied before: answered as it was, and nothing is done again.
-    // A pending temporary-folder removal is not final, so it is tried again.
+    // A removal that left something in place is not final, so it is tried again.
     if (channel !== "inf:session:open" && held.orders.has(fields.orderId)) {
-      const remembered = held.orders.get(fields.orderId) as { status?: string } | undefined;
-      if (!(channel === "inf:session:clean-temp" && remembered?.status === "pending")) {
+      const remembered = held.orders.get(fields.orderId) as
+        | { status?: string; mounts?: string }
+        | undefined;
+      if (
+        !(channel === "inf:session:clean-temp" && remembered?.status === "pending") &&
+        !(channel === "inf:session:clean-files" && remembered?.mounts)
+      ) {
         return remembered;
       }
       held.orders.delete(fields.orderId);
@@ -516,7 +542,7 @@ export class SessionHost {
           answer = { ok: true, letGo: false };
           break;
         }
-        await held.session.detach();
+        await (detach.moved ? this.endForMove(held, held.session) : held.session.detach());
         answer = { ok: true, letGo: true };
         break;
       }
@@ -620,7 +646,7 @@ export class SessionHost {
           ...stayOf(held),
           ...(state ? { state } : {}),
           ...(account ? { accountId: account } : {}),
-          ...(copies ? { workingCopy: copies.has(task) || copies.leftover(task) } : {}),
+          ...(copies ? { workingCopy: copies.holdsCopy(task) } : {}),
         };
       }),
     };
@@ -644,7 +670,20 @@ export class SessionHost {
     };
   }
 
-  private async releaseConversation(held: Held): Promise<void> {
+  /**
+   * The task moves to another account or model here: its client ends while
+   * this still follows it, so each background task the move stops is told
+   * as the move's, with where its output is.
+   */
+  private async endForMove(held: Held, session: ModelSession): Promise<void> {
+    this.options.accountMoved?.(held.task);
+    this.jobEnds.clientMoving(held.task);
+    await session.detach().catch(() => undefined);
+    this.jobEnds.clientEnded(held.task);
+  }
+
+  private async releaseConversation(held: Held, moved = false): Promise<void> {
+    if (moved && held.session) await this.endForMove(held, held.session);
     await held.following?.();
     held.following = null;
     // A carried-on turn the home was told of ends with the session, after
@@ -765,6 +804,7 @@ export class SessionHost {
     // The home told the crewmate why with this turn's prompt, so a home
     // that opens it again later hears of no move.
     if (outcome === "done") held.renewal = undefined;
+    const failure = running.failure ?? this.endedWithNoFolder(held, outcome, unstarted, error);
     this.record(held, {
       type: "turn_ended",
       turn,
@@ -774,11 +814,24 @@ export class SessionHost {
       ...(unstarted === "leftOut" ? { leftOut: true as const } : {}),
       ...(promptUnread ? { promptUnread } : {}),
       orderId: running.orderId,
-      ...(running.failure ? { failure: running.failure } : {}),
+      ...(failure ? { failure } : {}),
       undelivered,
       state: this.stateOf(held),
     });
     this.outbox.writeOut(held);
+  }
+
+  /** The failure of a turn whose client could not start because the task's folder here is missing. */
+  private endedWithNoFolder(
+    held: Held,
+    outcome: "done" | "failed",
+    unstarted: true | "leftOut" | undefined,
+    error = "",
+  ): TurnFailed | undefined {
+    if (outcome !== "failed" || unstarted) return undefined;
+    const folderMissing = missingFolder(this.options.tasks.folders(held.task).work);
+    if (folderMissing === undefined) return undefined;
+    return { type: "turn_failed", taskId: held.task, error, folderMissing };
   }
 
   /** Its home asked something (`UpdateSaves.homeAsked`). */
@@ -847,19 +900,28 @@ export class SessionHost {
   /**
    * The task's folder goes, for a task its home no longer records here:
    * only once its conversation is closed for good and its working copy is
-   * gone, so nothing it holds is still in use or holds work.
+   * gone, so nothing it holds is still in use or holds work. While a
+   * container of its own can hold that work, the folder stays and the home is
+   * answered the same, so that it says what was left.
    */
   private async removeTask(held: Held): Promise<void> {
     const copies = this.options.copies;
     // Without working copies, the crewmate's working folder is inside it.
     if (!copies) throw new Error("This computer keeps a task's work in its folder.");
-    if (held.session || held.opening || held.state.running)
-      throw new Error("This task's conversation is still open here.");
-    if (copies.has(held.task)) throw new Error("This task's working copy is still here.");
+    const refuseOpen = () => {
+      if (held.session || held.opening || held.state.running)
+        throw new Error("This task's conversation is still open here.");
+    };
+    refuseOpen();
+    const needs = await copies.needsTaskData(held.task);
+    if (needs === "copy") throw new Error("This task's working copy is still here.");
+    // One may have opened while its folder was read.
+    refuseOpen();
     const tasks = this.options.tasks;
     // No folder is one removed already, or never made.
     if (tasks.has(held.task) && !held.state.closed)
       throw new Error("This task's conversation is not closed here yet.");
+    if (needs === "inside") return;
     held.removed = true;
     held.outbox = [];
     held.unwritten = [];
@@ -875,7 +937,7 @@ export class SessionHost {
   }
 
   private conversation(held: Held): ModelSession {
-    if (!held.session) throw new Error("No conversation is open for this task here.");
+    if (!held.session) throw new ConversationNotOpenError();
     return held.session;
   }
 
@@ -900,6 +962,7 @@ export class SessionHost {
       ...(held.account ? { accountId: held.account } : {}),
       ...(held.personal ? { personal: held.personal } : {}),
       ...(held.skippedProjectFiles ? { skippedProjectFiles: [...held.skippedProjectFiles] } : {}),
+      ...(held.runbookSkillsUnstaged ? { runbookSkillsUnstaged: held.runbookSkillsUnstaged } : {}),
     };
   }
 

@@ -1,0 +1,336 @@
+{
+  "description": "The three cards that draw one Allow button with a menu, each as the first mate's computer builds it: integrationApprovalCard for a held change on GitHub, CostLimits' card for a task past its limit, and secretYeses' answers on a Secrets use card, whose administrator turned Always allow off.",
+  "integration": {
+    "id": "integration-ask-label-issues",
+    "lifecycleId": "life-1",
+    "offerId": "offer-1",
+    "title": "Let “Label the harbour's…” change octo/harbour-charts on GitHub?",
+    "author": "host",
+    "body": "<dl class=\"inf-grants\" data-inf-ask-facts><dt>Task</dt><dd data-inf-ask-task>Label the harbour's old issues</dd><dt>Why it asks</dt><dd data-inf-ask-asks>Your last yes to this task was Only this time.</dd><dt>Project</dt><dd><span class=\"inf-mono\">octo/harbour-charts</span></dd><dt>Request</dt><dd>Add or change <span class=\"inf-mono\">issues/14/labels</span><details class=\"inf-grants-more\" data-inf-ask-whole><summary>The whole request</summary><div class=\"inf-call\" data-inf-call=\"write\"><div class=\"inf-call-k\">Your click runs this on GitHub, once</div><div class=\"inf-call-line\" data-inf-call-line>write</div><pre data-inf-call-body>{\n  &quot;method&quot;: &quot;POST&quot;,\n  &quot;path&quot;: &quot;/repos/octo/harbour-charts/issues/14/labels&quot;,\n  &quot;body&quot;: &quot;{\\&quot;labels\\&quot;:[\\&quot;stale\\&quot;]}&quot;\n}</pre><p class=\"inf-muted\">Nothing runs before your click. It runs with your GitHub sign-in.</p></div></details></dd><dt>Crewmate’s reason</dt><dd>Issue 14 has had no reply for ninety days.</dd></dl><dl class=\"inf-asks-buttons\" data-inf-ask-reach><dt>Only this time</dt><dd>This one request</dd><dt>Allow for this task</dt><dd>Any add or change in this project</dd><dt>Always allow here</dt><dd>The same, from any task, until removed in Settings</dd></dl><p class=\"inf-grants-note\" data-inf-ask-still><span data-inf-allow-line>Deleting anything in it still asks. </span>With Screen approval requests on, a decision model may also run an add or change in another project when it plainly belongs to a job you allowed this task.</p>",
+    "actions": [
+      {
+        "id": "deny",
+        "label": "Not now",
+        "variant": "secondary",
+        "default": false,
+        "effect": {
+          "kind": "request_write",
+          "ask": "label-issues",
+          "integration": "deny"
+        }
+      },
+      {
+        "id": "once",
+        "label": "Only this time",
+        "variant": "primary",
+        "default": true,
+        "yes": {
+          "kind": "once",
+          "row": {
+            "m": "integrationsAskOnce"
+          },
+          "detail": {
+            "m": "integrationsAskOnceLine"
+          },
+          "button": {
+            "m": "allowButtonOnce"
+          },
+          "reach": [
+            {
+              "m": "allowReachRequest"
+            }
+          ]
+        },
+        "effect": {
+          "kind": "request_write",
+          "ask": "label-issues",
+          "integration": "once"
+        }
+      },
+      {
+        "id": "always",
+        "label": "Always allow here",
+        "variant": "secondary",
+        "default": false,
+        "yes": {
+          "kind": "place",
+          "row": {
+            "m": "allowRowAlwaysHere"
+          },
+          "detail": {
+            "m": "integrationsAskAlwaysHereLine"
+          },
+          "button": {
+            "m": "integrationsAskAlwaysHere"
+          },
+          "reach": [
+            {
+              "m": "allowReachHereChanges",
+              "a": {
+                "project": "octo/harbour-charts"
+              }
+            }
+          ]
+        },
+        "effect": {
+          "kind": "request_write",
+          "ask": "label-issues",
+          "integration": "always"
+        }
+      },
+      {
+        "id": "task",
+        "label": "Allow for this task",
+        "variant": "secondary",
+        "default": false,
+        "yes": {
+          "kind": "task",
+          "row": {
+            "m": "allowRowTask"
+          },
+          "detail": {
+            "m": "allowDetailTaskChanges",
+            "a": {
+              "project": "octo/harbour-charts"
+            }
+          },
+          "button": {
+            "m": "integrationsAskTask"
+          },
+          "reach": [
+            {
+              "m": "allowReachTaskChanges",
+              "a": {
+                "project": "octo/harbour-charts"
+              }
+            },
+            {
+              "m": "integrationsAskStillRemovals"
+            }
+          ]
+        },
+        "effect": {
+          "kind": "request_write",
+          "ask": "label-issues",
+          "integration": "task"
+        }
+      }
+    ]
+  },
+  "cost": {
+    "id": "card-cost-phone-harbour-ledger",
+    "lifecycleId": "life-1",
+    "offerId": "offer-1",
+    "title": "“Balance the harbour…” passed its $5 limit",
+    "author": "host",
+    "body": "<p>This task has spent about $5.25, past the limit set for this task, $5. Its crewmate stopped at a safe point: the step it was running finished, and nothing new starts until you answer.</p><p><span data-inf-allow-line>Allow $5 more lets it go on until $10. No limit for this task lets it finish without asking again. </span>Stop here moves it to the backlog with its work kept. To set another amount, reply here.</p><p class=\"inf-muted\">The amount is the estimate Settings → Usage shows, at the models' listed prices, not your bill. Some models report their cost only when a turn ends, so a task can pass its limit by up to one turn.</p>",
+    "actions": [
+      {
+        "id": "allow-more",
+        "label": "Allow $5 more",
+        "variant": "primary",
+        "default": true,
+        "yes": {
+          "kind": "more",
+          "row": {
+            "m": "allowRowMore",
+            "a": {
+              "amount": "$5"
+            }
+          },
+          "detail": {
+            "m": "allowDetailMore",
+            "a": {
+              "amount": "$10"
+            }
+          },
+          "button": {
+            "m": "allowButtonMore",
+            "a": {
+              "amount": "$5"
+            }
+          },
+          "reach": [
+            {
+              "m": "allowReachMore",
+              "a": {
+                "amount": "$10"
+              }
+            }
+          ]
+        },
+        "effect": {
+          "kind": "host",
+          "op": "allow-cost",
+          "arg": "phone-harbour-ledger"
+        }
+      },
+      {
+        "id": "no-limit",
+        "label": "No limit for this task",
+        "variant": "secondary",
+        "yes": {
+          "kind": "no-limit",
+          "row": {
+            "m": "allowRowNoLimit"
+          },
+          "detail": {
+            "m": "allowDetailNoLimit"
+          },
+          "button": {
+            "m": "allowButtonNoLimit"
+          },
+          "reach": [
+            {
+              "m": "allowReachNoLimit"
+            }
+          ]
+        },
+        "effect": {
+          "kind": "host",
+          "op": "lift-cost-limit",
+          "arg": "phone-harbour-ledger"
+        }
+      },
+      {
+        "id": "stop-here",
+        "label": "Stop here",
+        "variant": "secondary",
+        "effect": {
+          "kind": "host",
+          "op": "stop-at-cost",
+          "arg": "phone-harbour-ledger"
+        }
+      }
+    ]
+  },
+  "secrets": {
+    "id": "card-secrets-use-7f3a",
+    "lifecycleId": "life-1",
+    "offerId": "offer-1",
+    "title": "Let “Prepare the harbour meeting” use the Planning calendar?",
+    "author": "host",
+    "body": "<p>Read my next planning meeting</p>",
+    "actions": [
+      {
+        "id": "allow-task:pass-allow-task",
+        "label": "Allow for this task",
+        "default": true,
+        "variant": "primary",
+        "yes": {
+          "kind": "task",
+          "row": {
+            "m": "allowRowTask"
+          },
+          "detail": {
+            "m": "secretsApprovalTaskOne"
+          },
+          "button": {
+            "m": "secretsAllowTask"
+          },
+          "reach": [
+            {
+              "m": "allowReachTaskPrograms"
+            }
+          ],
+          "named": [
+            "Planning calendar"
+          ],
+          "without": [
+            {
+              "kind": "always",
+              "row": {
+                "m": "allowRowAlways"
+              },
+              "why": {
+                "m": "allowOffPolicy"
+              }
+            }
+          ]
+        },
+        "effect": {
+          "kind": "host",
+          "op": "secrets-decision",
+          "arg": "allow-task:pass-allow-task"
+        }
+      },
+      {
+        "id": "deny:pass-deny",
+        "label": "Not now",
+        "variant": "ghost",
+        "effect": {
+          "kind": "host",
+          "op": "secrets-decision",
+          "arg": "deny:pass-deny"
+        }
+      },
+      {
+        "id": "allow-once:pass-allow-once",
+        "label": "Only this time",
+        "yes": {
+          "kind": "once",
+          "row": {
+            "m": "secretsAllowOnce"
+          },
+          "detail": {
+            "m": "secretsApprovalOnce"
+          },
+          "button": {
+            "m": "allowButtonOnce"
+          },
+          "reach": [
+            {
+              "m": "allowReachRun"
+            }
+          ]
+        },
+        "variant": "ghost",
+        "effect": {
+          "kind": "host",
+          "op": "secrets-decision",
+          "arg": "allow-once:pass-allow-once"
+        }
+      },
+      {
+        "id": "allow-short:pass-allow-short",
+        "label": "Allow for 10 minutes",
+        "yes": {
+          "kind": "short",
+          "row": {
+            "m": "allowRowShort",
+            "a": {
+              "minutes": 10
+            }
+          },
+          "detail": {
+            "m": "allowDetailShort",
+            "a": {
+              "uses": 20
+            }
+          },
+          "button": {
+            "m": "secretsAllowShort",
+            "a": {
+              "minutes": 10
+            }
+          },
+          "reach": [
+            {
+              "m": "allowReachShort",
+              "a": {
+                "minutes": "10",
+                "uses": 20
+              }
+            }
+          ]
+        },
+        "variant": "ghost",
+        "effect": {
+          "kind": "host",
+          "op": "secrets-decision",
+          "arg": "allow-short:pass-allow-short"
+        }
+      }
+    ]
+  }
+}

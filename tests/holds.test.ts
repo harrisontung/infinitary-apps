@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { citationsIn, holdProblems } from "../scripts/holds";
+import { inSeatCommands, refusalRead } from "../src/core/axi/appToolWords";
 import {
   fixedHoldWords,
   HOLDS,
@@ -144,7 +145,7 @@ describe("an override naming the kept write", () => {
   // captain's click or a yes the write itself names, never an override.
   it("is refused whole, the refusal naming the hold's own way", () => {
     expect(overrideRefusal(["checks", "kept-write"])).toBe(
-      "Override refused: nothing was recorded. Soft hold kept-write: it passes when the captain clicks the button that sends it, or github_write names as its allowance a yes that still stands and covers it: a direction the task's crew is served, heard from the captain, by its d: id, a card on the task's Already allowed list, or standing for the captain's standing override.",
+      "Override refused: nothing was recorded. Soft hold kept-write: it passes when the captain clicks the button that sends it, or github_write names as its allowance a yes that still stands and covers it: a direction the task's crew is served, confirmed by the captain, by its d: id, a card on the task's Already allowed list, or standing for the captain's standing override.",
     );
   });
 });
@@ -158,6 +159,9 @@ describe("a line the captain reads", () => {
     expect(withoutHoldWords(`Nothing to merge. ${fixedHoldWords("nothing-to-merge")}`)).toBe(
       "Nothing to merge.",
     );
+    expect(
+      refusalRead(`It is not merged. ${inSeatCommands(softHoldWords("proof", "firstmate"))}`),
+    ).toBe("It is not merged.");
     expect(withoutHoldWords("Cannot merge: the task closed.")).toBe(
       "Cannot merge: the task closed.",
     );

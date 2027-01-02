@@ -8,10 +8,11 @@ import type { ClaudeCallUsage } from "./claudeCallUsage";
 import { resolveClaudeExecutable } from "./claudeCli";
 import type { ClaudeClientExit } from "./claudeClientProcess";
 import type { ClaudeCostSubscription } from "./claudeCostReports";
+import type { ClaudeInsideTools } from "./claudeInsideTools";
 import { canonicalClaudeModelId } from "./claudeModelCatalog";
-import { withoutProxyAddresses } from "./claudeNetwork";
 import { clientRunsOnce } from "./claudeOrganizationHooks";
 import type { ClaudePermissionRead } from "./claudePermissionMode";
+import { clientWordsShown } from "./claudePersonEnv";
 import type { ClaudeProjectResources } from "./claudeProjectResources";
 import type { ClaudeSessionDeps } from "./claudeQueryCore";
 import { companyForward, receiverStepsAside, withoutReportingKeys } from "./claudeReporting";
@@ -78,11 +79,13 @@ export function clientStartOptions(start: {
   toolGate: HookCallback;
   /** What puts a resumed client's shell back in its folder (`shellFolderRestore`). */
   shellFolder: HookCallback | undefined;
+  /** The tools that work where the working copy is, when that is inside an environment. */
+  inside: ClaudeInsideTools | undefined;
   note: (line: string) => void;
 }): Options {
   const { spec, env, permission, approval, costReports, project, access } = start;
   const { role, policy } = permission;
-  const shown = withoutProxyAddresses(env);
+  const shown = clientWordsShown(env, access);
   const options = claudeSessionOptions({
     // Under a policy whose sandbox no command leaves, the crew's commands ride the app's tool,
     // and none of its tools starts a program outside the sandbox.
@@ -103,6 +106,7 @@ export function clientStartOptions(start: {
       ...(project ? { project } : {}),
       toolGate: start.toolGate,
       ...(start.shellFolder ? { shellFolder: start.shellFolder } : {}),
+      ...(start.inside ? { inside: start.inside } : {}),
       // Every crewmate call passes the action gate (docs/action-gate.md, "Claude").
       ...(role === "crew"
         ? {

@@ -2,6 +2,7 @@ import type { ActionActor, ActionName } from "@shared/actions";
 import type { CutOff } from "@shared/authFailure";
 import type { TurnFailureReason, TurnTrigger } from "@shared/diagnostics";
 import type { FmEvent, FmUsage } from "@shared/events";
+import type { FirstmateTurnView } from "@shared/firstmateTurn";
 import type { ForgeSignInState } from "@shared/forges";
 import type { ModelSlotsView } from "@shared/modelSlots";
 import type { ModelsCatalogView, QuotaSnapshotView, Slot } from "@shared/quota";
@@ -34,6 +35,8 @@ import type { LocalOrchestratorSeat } from "./localOrchestrator";
 import type { ReportHold } from "./routineWakes";
 
 export type FirstmateAgentOptions = {
+  /** The default branch the project's host names now (`branchProjectMergesInto`); the folder's own reading without it. */
+  hostDefaultBranch?: import("./projectBranch").HostDefaultBranch;
   paths: AppPaths;
   /**
    * Runs each turn's end as a named step for the freeze recorder
@@ -56,6 +59,8 @@ export type FirstmateAgentOptions = {
   platform?: string;
   /** The window's installed keys (`HostCapabilities.installedKeys`), for the `keyboard.keys` read. */
   installedKeys?: AppToolsDelegate["installedKeys"];
+  /** A computer's low disk by open task, for the `computers.largest-tasks` read. */
+  lowDiskTasks?: AppToolsDelegate["lowDiskTasks"];
   /**
    * Only the replay harness and the developer evaluations set this: the
    * answer-delivery check judges nothing, so a replayed turn is never given a
@@ -139,7 +144,7 @@ export type FirstmateAgentOptions = {
   offeredModels?: () => Pick<ModelSlotsView, "models" | "byName">;
   /**
    * Whether routing stands on the person's own placements
-   * (`ModelSlots.routable().rung`) or a fallback rung when nothing placed is
+   * (`ModelSlots.routable().rung`), waits for one, or stands on a fallback rung when nothing placed is
    * available; omitted reads as placed (tests).
    */
   routingRung?: () => RoutingRung;
@@ -210,6 +215,8 @@ export type FirstmateAgentOptions = {
    */
   secretAsks?: SecretAskReach;
   broadcastEvent: (event: FmEvent) => void;
+  /** The turn a window can interrupt reads differently, null once none runs. Absent in tests of anything else. */
+  turnTold?: (turn: FirstmateTurnView | null) => void;
   /** Synchronous acceptance witness; applies to main input and card-thread turns alike. */
   onCaptainTurnAccepted?: () => void;
   correctionCase?: (request: CorrectionCaseRequest) => Promise<unknown>;

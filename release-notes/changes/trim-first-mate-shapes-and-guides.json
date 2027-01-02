@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "trim-first-mate-shapes-and-guides",
+      "reason": "Internal prompt trim: the first mate reads more of its situational instructions from its on-demand guides, and some nested shapes leave its tool schemas while the same calls are accepted and refused. No visible change."
+    }
+  ]
+}

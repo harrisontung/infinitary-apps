@@ -2,9 +2,8 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import * as m from "@shared/i18n/messages.generated";
 import { afterEach, expect, test, vi } from "vitest";
-import { fakeHost } from "../../tests/helpers/bootedCore";
+import { fakeHost, startCore } from "../../tests/helpers/bootedCore";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
-import { startCore } from "./index";
 import { git } from "./workspace/git";
 
 vi.mock("./utilityQos", async (importOriginal) =>

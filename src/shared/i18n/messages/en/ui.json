@@ -6,7 +6,9 @@
   "uiCallEnd": "End call",
   "uiCallMute": "Mute",
   "uiCallMuted": "Muted",
-  "uiCallMutedKey": "Muted · right {key} opens the microphone",
+  "uiCallMutedKey": "Muted, right {key} opens the microphone",
+  "uiCallOtherDevice": "{device} is on a call",
+  "uiCallOtherDeviceUnnamed": "Another device is on a call",
   "uiCallSpoken": "Said on a call",
   "uiCallStart": "Call your first mate",
   "uiCallUnmute": "Unmute",
@@ -41,7 +43,7 @@
   "uiCardNextQuestion": "Next question",
   "uiCardPreviousQuestion": "Previous question",
   "uiCardPutEveryCardAside": "Put every card aside",
-  "uiCardPutEveryCardAsideRest": "Put every card aside · each waits in Tasks, back when it changes",
+  "uiCardPutEveryCardAsideRest": "Put every card aside\u2003each waits in Tasks, back when it changes",
   "uiCardRestore": "Restore card",
   "uiCardStackMarkShownRead": "Mark this card as read",
   "uiCardStackNew": {
@@ -110,6 +112,16 @@
   "uiLogReaderUnreachable": "This log could not be read. Try again when your computer is in reach.",
   "uiLogReaderUnreadable": "This log could not be read. Your computer may no longer keep it.",
   "uiLogReaderUntitled": "Card log",
+  "uiNamesMore": {
+    "plural": "count",
+    "one": "{count} more",
+    "other": "{count} more"
+  },
+  "uiNamesShowAll": {
+    "plural": "count",
+    "one": "Show all {count}",
+    "other": "Show all {count}"
+  },
   "uiPercentLeft": "{percent}% left",
   "uiPictureViewerActualSize": "Actual size",
   "uiPictureViewerClose": "Close the viewer",
@@ -118,9 +130,9 @@
   "uiPictureViewerCopyPicture": "Copy picture",
   "uiPictureViewerDemoFrom": "Demo from {title}",
   "uiPictureViewerFitToWindow": "Fit to window",
-  "uiPictureViewerHintFitted": "{size} · fitted · click or Z for 1:1",
-  "uiPictureViewerHintOne": "{size} · 1:1 · drag or scroll to move",
-  "uiPictureViewerHintOwn": "{size} · shown at its own size",
+  "uiPictureViewerHintFitted": "{size}\u2003fitted\u2003click or Z for 1:1",
+  "uiPictureViewerHintOne": "{size}\u20031:1\u2003drag or scroll to move",
+  "uiPictureViewerHintOwn": "{size}\u2003shown at its own size",
   "uiPictureViewerMenu": "Picture actions",
   "uiPictureViewerNext": "Next picture",
   "uiPictureViewerPartFrom": "{title}, full screen",
@@ -179,8 +191,8 @@
   "uiTaskFactsPlanDotsName": "Progress: {done} of {total} done",
   "uiTaskFactsPlanSkipped": {
     "plural": "count",
-    "one": "· {count} skipped",
-    "other": "· {count} skipped"
+    "one": "{count} skipped",
+    "other": "{count} skipped"
   },
   "uiTaskFactsPriority": "Priority",
   "uiTaskFactsProgress": "Progress",
@@ -200,13 +212,14 @@
   "uiTaskFactsReasoning": "Reasoning",
   "uiTaskFactsResets": "resets {when}",
   "uiTaskFactsReview": "Review",
-  "uiTaskFactsShowEarlier": "Show earlier · {count}",
+  "uiTaskFactsShowEarlier": "Show earlier\u2003{count}",
   "uiTaskFactsSkipped": "skipped",
   "uiTaskFactsTask": "Task",
   "uiTaskPriorityHigh": "High",
   "uiTaskPriorityLow": "Low",
   "uiTaskPriorityNormal": "Normal",
   "uiTaskPriorityUrgent": "Urgent",
+  "uiTaskResourceFillsLink": "filling the connection, {size} MB/s",
   "uiTaskResourceGraphics": "{percent}% of the graphics chip",
   "uiTaskResourceMemoryGb": "{size} GB memory",
   "uiTaskResourceMemoryMb": "{size} MB memory",
@@ -214,27 +227,27 @@
   "uiTaskResourceRunAhead": "{ahead} ahead",
   "uiTaskResourceRunDeclared": {
     "plural": "processors",
-    "one": "{processors} processor · {memory} GB declared",
-    "other": "{processors} processors · {memory} GB declared"
+    "one": "{processors} processor\u2003{memory} GB declared",
+    "other": "{processors} processors\u2003{memory} GB declared"
   },
-  "uiTaskResourceRunDisk": "waiting for disk space · {space} GB free",
+  "uiTaskResourceRunDisk": "waiting for disk space\u2003{space} GB free",
   "uiTaskResourceRunFree": {
     "plural": "processors",
-    "one": "first in line · {processors} processor and {memory} GB free",
-    "other": "first in line · {processors} processors and {memory} GB free"
+    "one": "first in line\u2003{processors} processor and {memory} GB free",
+    "other": "first in line\u2003{processors} processors and {memory} GB free"
   },
   "uiTaskResourceRunHigh": "high priority",
   "uiTaskResourceRunLow": "low priority",
   "uiTaskResourceRunPressure": "memory pressure",
   "uiTaskResourceRunProgramEnded": {
     "plural": "processes",
-    "one": "Program ended on {computer} · {processes} process left",
-    "other": "Program ended on {computer} · {processes} processes left"
+    "one": "Program ended on {computer}\u2003{processes} process left",
+    "other": "Program ended on {computer}\u2003{processes} processes left"
   },
   "uiTaskResourceRunProgramEndedHere": {
     "plural": "processes",
-    "one": "Program ended on this computer · {processes} process left",
-    "other": "Program ended on this computer · {processes} processes left"
+    "one": "Program ended on this computer\u2003{processes} process left",
+    "other": "Program ended on this computer\u2003{processes} processes left"
   },
   "uiTaskResourceRunReadingsUnavailable": "readings unavailable",
   "uiTaskResourceRunRebuild": "goes ahead: rebuilds an approved change",

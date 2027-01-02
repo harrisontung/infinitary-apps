@@ -1,3 +1,4 @@
+import { COMPUTER_COMMAND, type ComputerOp } from "@shared/computerUse";
 import { FEEDBACK_COMMAND } from "@shared/feedback";
 import { SHARE_COMMAND } from "@shared/listingShare";
 import { INBOX_COMMAND, INFINITARY_COMMAND } from "../integrations/commandWords";
@@ -6,6 +7,7 @@ import { isAppToolCommand } from "./appToolRegistry";
 import { browserAxi } from "./browserCommands";
 import { captainAxi, withRenamedNotice } from "./captainCommands";
 import { runTaskAxiCli, type TaskAxiCli } from "./cli";
+import { computerAxi } from "./computerCommands";
 import { type FeedbackOp, feedbackAxi } from "./feedbackCommands";
 import { type FilesOp, filesAxi } from "./fileCommands";
 import { integrationsAxi } from "./integrationCommands";
@@ -48,6 +50,7 @@ type Connection = {
       | LoadOp
       | FilesOp
       | StopsOp
+      | ComputerOp
       | FeedbackOp
       | ShareOp
       | AppToolOp,
@@ -68,6 +71,7 @@ const TOOLS: Record<
   "infinitary-load-axi": loadAxi as never,
   "infinitary-files-axi": filesAxi as never,
   "infinitary-stops-axi": stopsAxi as never,
+  [COMPUTER_COMMAND]: computerAxi as never,
   [FEEDBACK_COMMAND]: feedbackAxi as never,
   [SHARE_COMMAND]: shareAxi as never,
 };

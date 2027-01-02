@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "step-last-run",
+      "kind": "improvement",
+      "area": "cards",
+      "title": "A step that runs a command shows how its last run went",
+      "body": "A step only you can do now shows on its card where and when its command last ran, its exit status or why nothing ran, and the last lines it printed. It says a terminal opened only once one did; otherwise the card comes back within 30 seconds, and a window that opens late runs nothing. Run here leads, and a step with more to do asks for the rest once its command succeeded.",
+      "picture": {
+        "dark": "step-last-run-dark.webp",
+        "light": "step-last-run-light.webp",
+        "alt": "A step's card showing that its command last exited with status 3, the computer and time it ran, and the last lines it printed with a Copy button"
+      },
+      "docsSite": [
+        "cards-and-decisions"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

@@ -7,6 +7,7 @@ import {
   tick,
 } from "../../../tests/helpers/crewHarness";
 import type { GraphicsRunFacts } from "../placed/graphicsRunNotice";
+import type { LinkFacts } from "../placed/linkNotice";
 import type { OverAskFacts } from "../placed/overAskNotice";
 import { renderWake, type TypedWake } from "./wakes";
 
@@ -71,6 +72,25 @@ describe("a run past its ask reaches its crewmate", () => {
     const { h, taskId, did } = await working(async () => true);
     await h.supervisor.steer.heavyRunOverAsk(taskId, {
       once: `heavy-run-graphics:macbook:${hold}`,
+      facts: filling,
+    });
+    expect(did).toEqual(["moved", renderWake({ facts: { ...filling, moved: true } })]);
+  });
+
+  // INF-24956's approved plan gives a download that fills the link the same message's way.
+  it("moves the command first for a download that fills the link too", async () => {
+    const filling: LinkFacts = {
+      kind: "download-fills-link",
+      label: "MacBook Pro",
+      someoneUsing: true,
+      receivedBytesPerSecond: 10_000_000,
+      part: 0.86,
+      lateMs: 430,
+      overMs: 60_000,
+    };
+    const { h, taskId, did } = await working(async () => true);
+    await h.supervisor.steer.heavyRunOverAsk(taskId, {
+      once: "download-fills-link:macbook:5f0c9a1be2d47733",
       facts: filling,
     });
     expect(did).toEqual(["moved", renderWake({ facts: { ...filling, moved: true } })]);

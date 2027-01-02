@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "first-mate-commands-save-first",
+      "kind": "fix",
+      "area": "firstmate",
+      "title": "Your first mate answers you while slow work goes on",
+      "body": "Closing, merging or moving a task, starting its review and answering a held batch no longer keep your first mate waiting for Git, another computer or a crewmate to finish. The task's row says what is being done to it, such as Closing, and since when. Your first mate comes back to you only when it did not go as asked.",
+      "noPicture": "The only thing to see is one line of text under a task's title.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

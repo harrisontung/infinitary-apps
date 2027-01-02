@@ -1,4 +1,5 @@
 import { windowFrameDocument, windowFrameText } from "@shared/browserFrames";
+import { isPlayableBody, isPreviewBody, REVISION_TARGETS_MAX } from "@shared/cardBodyShape";
 import { cardNavigationParts } from "@shared/cardParts";
 import {
   cardDataNames,
@@ -11,12 +12,7 @@ import {
   viewablePictures,
 } from "@shared/cardPictures";
 import type { CardWidth } from "@shared/cards";
-import {
-  isPlayableBody,
-  isPreviewBody,
-  REVISION_TARGETS_MAX,
-  splitSettleFacts,
-} from "@shared/cards";
+import { splitSettleFacts } from "@shared/cards";
 import * as m from "@shared/i18n/messages.generated";
 import { wordSaidBody } from "@shared/i18n/said";
 import type {
@@ -28,8 +24,8 @@ import type {
 import { FRAME_ALLOW, FRAME_SANDBOX } from "@shared/plugins/containment";
 import { cardLibraryNames } from "@shared/plugins/frameBodyGuard";
 import { type FrameMount, type FrameTheme, frameTitle } from "@shared/plugins/frameDocument";
+import { frameReads } from "@shared/plugins/frameReads";
 import { frameVoteMessageSchema } from "@shared/plugins/frameVoteScript";
-import { frameReads } from "@shared/reads";
 import { appBodyOf } from "@shared/welcome";
 import {
   useCallback,
@@ -66,7 +62,7 @@ import {
   useAnnotationBridge,
 } from "./annotationBridge";
 import { CARD_BODY_WORDS } from "./cardBodyWords";
-import { closeCardFindFrom } from "./cardFind";
+import { closeCardFindFrom, wakePage } from "./cardFind";
 import { useDraftFill } from "./draftFill";
 import { DrawnAtWidth } from "./drawnAtWidth";
 import { ExpandPartContext } from "./expandPart";
@@ -307,37 +303,34 @@ type BodyProps = {
    * The chrome the card holds over the body's top right - a merge card's
    * risk chart (docs/card-authoring.md "The risk chart") - and the box to
    * keep clear until it is drawn (a body the stage prepares has no chrome
-   * yet). Either one puts the spacer at the start of the body, so a body
-   * keeps one document whether its chrome is drawn or not.
+   * yet). `from` is the element itself, never a ref to it: a prepared body
+   * is drawn before its chrome, and only the element's arrival starts the
+   * watch on the rows beside it. Either one puts the spacer at the start of
+   * the body, so a body keeps one document whether its chrome is drawn or not.
    */
-  inset?: { from: React.RefObject<HTMLElement | null>; until: FrameInset; gap: number };
+  inset?: { from: HTMLElement | null; until: FrameInset; gap: number };
 };
 
 /**
  * The box a card's chrome holds over its body's top right, measured from
  * the frame's top and right edges in its own pixels: from the frame's right
  * edge to the chrome's left plus the gap, and from the frame's top to the
- * chrome's bottom. A card scaled while it grows into place, and a body
- * scrolled under its chrome, measure the same.
+ * chrome's bottom. The chrome scrolls with the body, so a card scaled while
+ * it grows into place and a scrolled one measure the same.
  */
 function useChromeInset(
   wrapperRef: React.RefObject<HTMLDivElement | null>,
-  from: React.RefObject<HTMLElement | null> | undefined,
+  chrome: HTMLElement | null | undefined,
   gap: number,
 ): FrameInset | undefined {
   const [inset, setInset] = useState<FrameInset>();
   const measure = useCallback(() => {
-    const chrome = from?.current;
     const wrapper = wrapperRef.current;
     if (!chrome || !wrapper || wrapper.offsetWidth === 0) return;
     const box = wrapper.getBoundingClientRect();
     const scale = box.width / wrapper.offsetWidth;
     if (!(scale > 0)) return;
-    const scroller = wrapper.closest<HTMLElement>("[data-card-body]");
-    const top =
-      box.top +
-      ((scroller?.scrollTop ?? 0) + Number.parseFloat(getComputedStyle(wrapper).paddingTop)) *
-        scale;
+    const top = box.top + Number.parseFloat(getComputedStyle(wrapper).paddingTop) * scale;
     const held = chrome.getBoundingClientRect();
     const next = {
       width: Math.max(0, Math.round((box.right - held.left) / scale) + gap),
@@ -346,19 +339,20 @@ function useChromeInset(
     setInset((shown) =>
       shown && shown.width === next.width && shown.height === next.height ? shown : next,
     );
-  }, [from, wrapperRef, gap]);
+  }, [chrome, wrapperRef, gap]);
   // Every render: a revised line coming or going moves the body, resizing nothing.
   useLayoutEffect(() => measure());
   useLayoutEffect(() => {
-    const chrome = from?.current;
     const wrapper = wrapperRef.current;
     if (!chrome || !wrapper) return;
     const observer = new ResizeObserver(() => measure());
     observer.observe(wrapper);
-    // The title the chrome sits in: a title wrapping to another line moves the body.
-    if (chrome.parentElement) observer.observe(chrome.parentElement);
+    // The rows the chrome stands beside: a title wrapping to another line, or a
+    // long asked message opening, moves the body without a render here.
+    const lead = chrome.closest("[data-card-lead]");
+    if (lead) observer.observe(lead);
     return () => observer.disconnect();
-  }, [from, wrapperRef, measure]);
+  }, [chrome, wrapperRef, measure]);
   return inset;
 }
 
@@ -384,6 +378,8 @@ type SrcdocProps = Omit<BodyProps, "inset"> & {
   inPlace?: boolean;
   /** The width the fact strip takes on one line, each time it lays out (`FrameMountSpec.onFactsLine`). */
   onFactsLine?: (width: number | undefined) => void;
+  /** The window cuts off the card the fact strip stands on (`FrameMountSpec.factsCut`). */
+  factsCut?: boolean;
   /** The body's frame height across the frames that draw it (`useBodyFrameHeight`). */
   lastHeight?: React.MutableRefObject<BodyFrameHeight>;
 };
@@ -675,7 +671,7 @@ function cardFrameSpec(
   };
   // A gesture that opens something over the window or in the browser, or
   // moves the captain's focus, counts only from a frame that holds focus,
-  // asked as a panel's gesture is: the page first, then where Chromium keeps
+  // asked as a panel's gesture is: of the page and of where Chromium keeps
   // focus, since the page goes on naming a panel's frame the shell focused
   // after the captain's click moved into this one (../plugins/frames/frameFocus).
   const fromCaptain = (then: () => void) => {
@@ -700,6 +696,7 @@ function cardFrameSpec(
       ? { maximized: isPreviewBody(props.body) ? ("preview" as const) : ("reading" as const) }
       : {}),
     ...(props.frameInset ? { inset: props.frameInset } : {}),
+    ...(props.factsCut ? { factsCut: true } : {}),
     // The action's own outcome goes back to the frame; a body the captain
     // cannot act on is refused, never silently taken.
     onAction: (actionId, value) =>
@@ -872,13 +869,18 @@ function cardFrameSpec(
     ...(props.knowledge
       ? {
           entryRefs: props.knowledge.refs,
-          onEntry: (id) => {
+          onEntry: (point) => {
             const knowledge = props.knowledge;
             if (!knowledge) return;
+            const run = () =>
+              knowledgeReferenceGesture(point, {
+                frame: frameRef.current,
+                links: knowledge,
+                admitted: admitted(),
+              });
             // Opening the browser takes the stage: only the captain's own click or Enter.
-            fromCaptain(() =>
-              knowledgeReferenceGesture(id, { links: knowledge, admitted: admitted() }),
-            );
+            if (point.gesture === "open") fromCaptain(run);
+            else run();
           },
         }
       : {}),
@@ -963,6 +965,7 @@ function useQuestions(
       // A frame's own script cannot take focus (FRAME_ALLOW): a key's step
       // gives the frame focus first, and its bridge moves it to the question.
       if (ask.keyboard) frameRef.current?.focus({ preventScroll: true });
+      if (frameRef.current) wakePage(frameRef.current);
       return landed(frameRef.current, await controller.question(ask));
     };
     questionRef.current = step;
@@ -999,6 +1002,7 @@ function useBodyReveal(
   useLayoutEffect(() => {
     const revision = props.revision;
     if (!revision) return;
+    const body = revision.body;
     const reveal: RevealBody = async (offer, start, keyboard) => {
       const frame = frameRef.current;
       const admitted = () =>
@@ -1006,6 +1010,7 @@ function useBodyReveal(
         (!latest.current.admit || latest.current.admit());
       if (!frame || !admitted() || !(await frameDrawn(frame)) || !admitted()) return false;
       if (keyboard) frame.focus({ preventScroll: true });
+      wakePage(frame);
       const box = await controllerRef.current?.reveal(
         offer,
         latest.current.revisionStart?.(start) ?? start,
@@ -1023,16 +1028,16 @@ function useBodyReveal(
         return false;
       return revealInCard(frame, box.top, false, admitted);
     };
-    revision.body.current = reveal;
+    body.current = reveal;
     return () => {
-      if (revision.body.current === reveal) revision.body.current = null;
+      if (body.current === reveal) body.current = null;
     };
   }, [props.revision, controllerRef, frameRef]);
 }
 
 /**
- * A settle card's fact strip, with its buttons so it stays in view however
- * long the body is (`splitSettleFacts`): the vehicle a body without a script
+ * A settle card's fact strip, with its buttons in the card's foot
+ * (`splitSettleFacts`): the vehicle a body without a script
  * rides, without the body's inset or floor, so it is exactly as tall as the
  * strip. It declares no actions; its pull request link opens like a body's.
  *
@@ -1047,6 +1052,8 @@ export function CardFactsFrame(props: {
   title: string;
   width?: CardWidth;
   onLine: (width: number | undefined) => void;
+  /** The window cuts the card's body off, so the strip takes one line. */
+  cut?: boolean;
   onRefusedLink?: (href: string) => void;
   onOpenedLink?: () => void;
 }) {
@@ -1064,6 +1071,7 @@ export function CardFactsFrame(props: {
       onRefusedLink={props.onRefusedLink}
       onOpenedLink={props.onOpenedLink}
       onFactsLine={props.onLine}
+      factsCut={props.cut ?? false}
       inPlace
       {...(props.width ? { width: props.width } : {})}
     />
@@ -1170,12 +1178,13 @@ function SrcdocCardBody(props: SrcdocProps) {
         privateSites,
       ),
       ...(markup !== undefined ? { markup } : {}),
+      superseded: !props.inPlace && shown !== srcdoc,
     },
     theme,
     shown,
   );
   useCollect(props.collectRef, controllerRef, frameRef);
-  useDraftFill(props.form ? props.cardId : undefined, controllerRef);
+  useDraftFill(props.form ? props.cardId : undefined, controllerRef, props.admit);
   useQuestions(props.questionRef, controllerRef, frameRef);
   useBodyReveal(props, controllerRef, frameRef);
   useAnnotationBridge(
@@ -1352,7 +1361,7 @@ function ScriptedCardBody(props: SrcdocProps) {
     documentKey,
   );
   useCollect(props.collectRef, controllerRef, frameRef);
-  useDraftFill(props.form ? props.cardId : undefined, controllerRef);
+  useDraftFill(props.form ? props.cardId : undefined, controllerRef, props.admit);
   useQuestions(props.questionRef, controllerRef, frameRef);
   useBodyReveal(props, controllerRef, frameRef);
   useAnnotationBridge(

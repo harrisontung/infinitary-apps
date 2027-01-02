@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "antigravity-file-sign-in-connects",
+      "kind": "fix",
+      "area": "subscriptions",
+      "title": "Antigravity connects on WSL with the sign-in you already have",
+      "body": "On WSL and in containers, Antigravity CLI keeps its Google sign-in as files. Infinitary read that sign-in as signed out, and signing in again failed with \"unified Google session is active\". Connecting, crewmates and the allowance now use the sign-in you have there, with no second one.",
+      "noPicture": "Settings and the sign-in step look the same as before; on such a computer the step now ends connected instead of refused.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

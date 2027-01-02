@@ -1,6 +1,7 @@
 import {
   type ModelsCatalogView,
   modelsCatalogViewSchema,
+  type QuotaProviderView,
   type QuotaSnapshotView,
   quotaSnapshotViewSchema,
 } from "@shared/quota";
@@ -27,6 +28,8 @@ const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
  * whose reading must be taken under the new login.
  */
 const FORCED_REASONS: ReadonlySet<string> = new Set(["demand", "account-changed"]);
+/** The reasons the sensor refreshes by schedule, with nobody asking. */
+const SCHEDULED_REASONS: ReadonlySet<string> = new Set(["startup", "interval", "focus", "resume"]);
 /** A focus event only refreshes when the last snapshot is older than this. */
 const FOCUS_STALENESS_MS = 60 * 1000;
 /**
@@ -65,6 +68,12 @@ export class QuotaService {
   /** The forced refresh waiting on the one in flight, by reason. */
   private readonly followUps = new Map<string, Promise<QuotaSnapshotView | undefined>>();
   private interval: ReturnType<typeof setInterval> | undefined;
+  /**
+   * Each is told when the schedule asks for a reading (the start, every five
+   * minutes, a window gaining focus, a wake), so a provider this sensor does
+   * not read can read on the same schedule (docs/quota.md).
+   */
+  readonly scheduledListeners: (() => void)[] = [];
   private readonly now: () => number;
   private readonly snapshots: QuotaSnapshotStore;
 
@@ -118,6 +127,19 @@ export class QuotaService {
     this.options.broadcast(this.latestSnapshot);
   }
 
+  /**
+   * Rows of a provider this sensor does not read, laid over the last
+   * snapshot with its catalog, asking no provider. It waits for a refresh in
+   * flight, whose rows may have been built before the reading these carry.
+   */
+  async lay(rows: (now: number) => QuotaProviderView[]): Promise<void> {
+    await this.refreshing;
+    if (!this.latestSnapshot) return;
+    this.latestSnapshot = layRows(this.latestSnapshot, rows(this.now()));
+    this.restamp();
+    this.snapshots.record(this.latestSnapshot);
+  }
+
   start(): void {
     this.interval = setInterval(() => {
       void this.refresh("interval");
@@ -166,6 +188,7 @@ export class QuotaService {
    * taken after a request the old login started.
    */
   refresh(reason: string): Promise<QuotaSnapshotView | undefined> {
+    if (SCHEDULED_REASONS.has(reason)) for (const listener of this.scheduledListeners) listener();
     if (this.refreshing) {
       if (FORCED_REASONS.has(reason) && this.refreshingReason !== reason) {
         let followUp = this.followUps.get(reason);
@@ -205,6 +228,23 @@ export class QuotaService {
     this.options.broadcast(snapshot);
     return snapshot;
   }
+}
+
+/** `snapshot` with each of `rows` in place of its account's row, or after the others when it had none. */
+export function layRows(
+  snapshot: QuotaSnapshotView,
+  rows: readonly QuotaProviderView[],
+): QuotaSnapshotView {
+  const keyOf = (row: QuotaProviderView) => `${row.provider}:${row.accountId ?? ""}`;
+  const laid = new Map(rows.map((row) => [keyOf(row), row]));
+  const known = new Set(snapshot.providers.map(keyOf));
+  return {
+    ...snapshot,
+    providers: [
+      ...snapshot.providers.map((row) => laid.get(keyOf(row)) ?? row),
+      ...rows.filter((row) => !known.has(keyOf(row))),
+    ],
+  };
 }
 
 /**

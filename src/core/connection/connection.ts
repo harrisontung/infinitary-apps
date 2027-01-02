@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Server as NetServer, Socket } from "node:net";
 import type { Duplex } from "node:stream";
+import { CARDS_DELTA_CHANNEL } from "@shared/cardChanges";
 import type { CardDraft } from "@shared/cardDrafts";
 import {
   channelIn,
@@ -25,6 +26,7 @@ import {
   listedChanges,
   PAIR_PATH,
   REPLACED_PUSH_CHANNEL,
+  TAILSCALE_COMMAND_PATH,
 } from "@shared/connection";
 import { contractAccess, readsSharedCards, takesWork } from "@shared/contractFeatures";
 import {
@@ -35,7 +37,7 @@ import {
   isPhoneSystem,
 } from "@shared/devices";
 import { type FmEvent, isStreamedEvent } from "@shared/events";
-import { changesFeed } from "@shared/feed";
+import { changesFeed } from "@shared/feedRule";
 import { HOME_MOVED_LIVE } from "@shared/homeMove";
 import {
   type CoreInvokeChannel,
@@ -65,6 +67,7 @@ import { LocalYesRefusal } from "../policy/localYes";
 import { isLoopback, listenAddresses, listenOn } from "./addresses";
 import { callLiveAbout } from "./callFrames";
 import { CARD_DRAFTS_CHANGE, cardPushFor } from "./cardCompatibility";
+import { CARDS_DELTA_CHANGE, type CardChange, CardDeltas, cardsDeltaFrame } from "./cardDeltas";
 import { describeCatchUp, watchCatchUp } from "./catchUpLog";
 import { connectionContacts } from "./connectionContacts";
 import { connectionCuts } from "./connectionCuts";
@@ -78,9 +81,10 @@ import {
 } from "./connectionTypes";
 import { CONTRACT_CHANGES, changeLists, contractChange, listsChange } from "./contractChanges";
 import * as controlOff from "./controlOff";
+import { ConversationNotOpenError } from "./conversationNotOpen";
 import { bindConnectionListener } from "./deviceListener";
 import { answerOutcome, answerRequest, type RequestAnswerSeams } from "./deviceRequest";
-import { readsCallBetweenParts, readsFrameParts } from "./frameParts";
+import { readsAnswersBetweenParts, readsCallBetweenParts, readsFrameParts } from "./frameParts";
 import { beat, newHeartbeat } from "./heartbeat";
 import { heldAsks } from "./heldAsks";
 import { answerApp } from "./homeApp";
@@ -88,20 +92,25 @@ import { answerSource } from "./homeSource";
 import {
   DEFAULT_JOURNAL_LIMITS,
   EventJournal,
+  type JournalEntry,
   type ReplayEntry,
   replacedFrame,
   replayBytes,
   replayOf,
+  WHOLE_LISTS,
 } from "./journal";
 import { cameThrough, type Listened, listenChange } from "./listenChange";
 import { type OpenLocalDoor, openLocalDoor } from "./localDoor";
 import { FIRST_REQUEST_ID, OrderTooLongError } from "./orderFrame";
+import { OrderUnansweredError, orderLimitMs } from "./orderLimits";
 import { answerPair } from "./pairRequest";
 import { phoneNamedPush } from "./phoneNamed";
 import { socketRoute } from "./remoteRoute";
 import { readBody } from "./requestBody";
 import { draftFor } from "./reviewModelDraftCompatibility";
 import {
+  STEP_TERMINAL_HERE,
+  STEP_TERMINAL_OPENED,
   TERMINAL_STEP,
   type TerminalStepReads,
   terminalStepFrames,
@@ -112,6 +121,7 @@ const CATCH_UP_SHOWN_CHANGE = contractChange(CATCH_UP_SHOWN);
 // Older views cannot read Secrets; phones approve uses without opening its Settings page.
 const SECRETS_FROM_A_VIEW = contractChange("secrets-from-a-view");
 const PAIRED_SECRET_COPY = contractChange("paired-secret-copy");
+const KEYRING_FROM_PHONE = contractChange("keyring-from-phone");
 const ADMIN_STEPS = contractChange("admin-steps");
 const SIGNED_SECRET_REMOVALS = contractChange("signed-secret-removals");
 const SECRETS_PAGE: ReadonlySet<CoreInvokeChannel> = new Set<CoreInvokeChannel>([
@@ -125,6 +135,7 @@ const SECRETS_PAGE: ReadonlySet<CoreInvokeChannel> = new Set<CoreInvokeChannel>(
 /** The name on the local door's own certificate. */
 const LOCAL_DOOR_NAME = "Infinitary local door";
 
+import { MESSAGE_COMPRESSION } from "./messageCompression";
 import { encodedOnce, type FrameAbout, Outbox, PHONE_PART_BYTES } from "./outbox";
 import { RequestOutcomes } from "./requestOutcomes";
 import { holdStaged } from "./stagedText";
@@ -188,7 +199,12 @@ function terminalReadsOf(client: {
     : local || client.device.onThisMac
       ? [TERMINAL_HOME_ID, ...(local ? [] : [client.device.id])]
       : [client.device.id];
-  return { reads: local || listsChange(client.changes, TERMINAL_STEP), here };
+  return {
+    reads: local || listsChange(client.changes, TERMINAL_STEP),
+    here,
+    inCard: !client.phone && (local || listsChange(client.changes, STEP_TERMINAL_HERE)),
+    picks: !client.phone && (local || listsChange(client.changes, STEP_TERMINAL_OPENED)),
+  };
 }
 
 /**
@@ -212,6 +228,15 @@ function askerOf(
       device === LOCAL_DEVICE ||
       phone ||
       !listsChange(changes, channel === "inf:admin-step:home" ? ADMIN_STEPS : PAIRED_SECRET_COPY))
+  )
+    return null;
+  // Only a phone asks this way: a window unlocks from its own Secrets page.
+  if (
+    channel === "inf:secrets:keyring" &&
+    (role !== "view" ||
+      device === LOCAL_DEVICE ||
+      !phone ||
+      !listsChange(changes, KEYRING_FROM_PHONE))
   )
     return null;
   // A client of the local door asks as the window on this computer always
@@ -327,7 +352,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
   const removalGraceMs = options.removalGraceMs ?? 1_000;
   const maxBufferedBytes = options.maxBufferedBytes ?? 32 * 1024 * 1024;
   // Half the limit goes ahead of an answer at most, leaving the other half
-  // for the one order that waits in the outbox (`whenClear`) and pushes.
+  // for the one order that waits in the outbox (`whenOrderRoom`) and pushes.
   const pacing = {
     pieceBytes: options.pieceBytes ?? 4 * 1024,
     aheadTrips: options.aheadTrips ?? 2,
@@ -500,7 +525,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
     const sockets = new WebSocketServer({
       noServer: true,
       clientTracking: false,
-      perMessageDeflate: false,
+      perMessageDeflate: MESSAGE_COMPRESSION,
       maxPayload: CONNECTION_MAX_FRAME_BYTES,
     });
     const send = (
@@ -539,6 +564,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
         const spelled = channelIn(channel, client.spelling);
         const payload =
           channel === DRAFTS_CHANNEL ? draftFor(sent as CardDraft, client.changes) : sent;
+        if (payload === null) continue;
         if (mode === "live") {
           send(client, JSON.stringify({ t: "live", channel: spelled, payload }), "live");
           continue;
@@ -550,6 +576,58 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
         if (seq > 0)
           send(client, JSON.stringify({ t: "push", seq, channel: spelled, payload }), about);
       }
+    };
+    /** A numbered push as one device reads it. */
+    const pushFor = (
+      client: Client,
+      entry: JournalEntry,
+      terminalSteps: ReturnType<typeof terminalStepFrames>,
+      name: string | undefined,
+    ): string =>
+      phoneNamedPush(
+        client,
+        entry.channel,
+        terminalSteps(
+          cardPushFor(
+            entry,
+            client.spelling,
+            client.cardReads,
+            client.sharedCards,
+            client.actionReads,
+            client.unreadLook,
+          ),
+          client.spelling,
+          terminalReadsOf(client),
+        ),
+        name,
+      );
+    let cardDeltas = new CardDeltas();
+    /**
+     * The changed cards alone, for a view that reads them and was sent the
+     * card push they change; undefined where it gets the whole list: its
+     * first card push, one written under another name of this computer, or
+     * one that would leave more waiting than the whole list, which replaces
+     * every card push still waiting.
+     */
+    const changedCardsFor = (
+      client: Client,
+      change: CardChange,
+      wholeBytes: number,
+      terminalSteps: ReturnType<typeof terminalStepFrames>,
+      name: string | undefined,
+    ): string | undefined => {
+      const { sentCards } = client;
+      if (!listsChange(client.changes, CARDS_DELTA_CHANGE)) return undefined;
+      if (sentCards?.seq !== change.baseSeq || (client.phone && sentCards.name !== name))
+        return undefined;
+      const text = cardsDeltaFrame(
+        change,
+        pushFor(client, change.upserts, terminalSteps, name),
+        client.spelling,
+      );
+      if (text === undefined) return undefined;
+      const waiting = client.out.waitingPushes(WHOLE_LISTS.get("inf:cards") ?? new Set());
+      return waiting + Buffer.byteLength(text) < wholeBytes ? text : undefined;
     };
     // Never throws into the core's emit. A push that cannot be written would
     // leave every device with a hole it cannot see, so they all start over.
@@ -579,43 +657,43 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
           channel === "inf:event" && changesFeed(payload as FmEvent)
             ? ({ changesFeed: true } as const)
             : {};
+        const cards = channel === "inf:cards" ? cardDeltas.next(payload) : undefined;
         const entry = journal.record(
-          (seq) => JSON.stringify({ t: "push", seq, channel, payload, ...stamp }),
+          cards?.frame ?? ((seq) => JSON.stringify({ t: "push", seq, channel, payload, ...stamp })),
           channel,
           devices.any() || (browsers?.any() ?? false),
         );
         // A whole list pushed is what a reload would read of it now.
         const read = WHOLE_LIST_READS[channel];
         if (read) reloadWeights.set(read, entry.bytes);
+        const change = cards?.change();
         const terminalSteps = terminalStepFrames(entry, { payload, ...stamp });
+        const changedSteps =
+          change && terminalStepFrames(change.upserts, { payload: change.cards });
         const encoded = encodedOnce();
-        for (const client of clients)
-          if (client.welcomed && client.role === "view")
-            send(
-              client,
-              phoneNamedPush(
-                client,
-                channel,
-                terminalSteps(
-                  cardPushFor(
-                    entry,
-                    client.spelling,
-                    client.cardReads,
-                    client.sharedCards,
-                    client.actionReads,
-                    client.unreadLook,
-                  ),
-                  client.spelling,
-                  terminalReadsOf(client),
-                ),
-                homeName(),
-              ),
-              { seq: entry.seq, channel, spelling: client.spelling },
-              encoded,
-            );
+        const name = homeName();
+        for (const client of clients) {
+          if (!client.welcomed || client.role !== "view") continue;
+          const changed =
+            change && changedSteps
+              ? changedCardsFor(client, change, entry.bytes, changedSteps, name)
+              : undefined;
+          send(
+            client,
+            changed ?? pushFor(client, entry, terminalSteps, name),
+            {
+              seq: entry.seq,
+              channel: changed === undefined ? channel : CARDS_DELTA_CHANNEL,
+              spelling: client.spelling,
+            },
+            encoded,
+          );
+          if (cards) client.sentCards = { seq: entry.seq, name };
+        }
       } catch (error) {
         onProblem(`could not send ${channel}: ${(error as Error).message}`);
         journal = new EventJournal(options.journal ?? DEFAULT_JOURNAL_LIMITS);
+        cardDeltas = new CardDeltas();
         for (const client of clients) cut(client, CONNECTION_CLOSE.behind, "behind");
       }
     });
@@ -679,6 +757,9 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
         },
         get phone() {
           return client.phone === true;
+        },
+        get device() {
+          return client.device === LOCAL_DEVICE ? undefined : client.device.id;
         },
         get browser() {
           return client.browser ? client.device.id : undefined;
@@ -770,6 +851,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
       // From the welcome on, a long frame goes as parts to a device that reads them.
       client.out.parts = readsFrameParts(hello.protocolVersion, hello.changes);
       client.out.callsBetween = readsCallBetweenParts(hello.protocolVersion, hello.changes);
+      client.out.clicksBetween = readsAnswersBetweenParts(hello.protocolVersion, hello.changes);
       if (phone) client.out.longestPart = PHONE_PART_BYTES;
       // A view changes things across majors its floor allows; work only on this home's own.
       // A computer viewing from before the floor (its hello says none) reads closed lists
@@ -850,30 +932,20 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
         }),
       );
       const { spelling } = client;
-      for (const { entry, replaced } of missed ?? [])
+      for (const { entry, replaced, by } of missed ?? []) {
         sendCatchUp(
           client,
           replaced
-            ? replacedFrame(entry.seq, channelIn(REPLACED_PUSH_CHANNEL, client.spelling))
-            : phoneNamedPush(
-                client,
-                entry.channel,
-                terminalStepFrames(entry)(
-                  cardPushFor(
-                    entry,
-                    client.spelling,
-                    client.cardReads,
-                    client.sharedCards,
-                    client.actionReads,
-                    client.unreadLook,
-                  ),
-                  client.spelling,
-                  terminalReadsOf(client),
-                ),
-                name,
-              ),
+            ? replacedFrame(
+                entry.seq,
+                channelIn(REPLACED_PUSH_CHANNEL, client.spelling),
+                client.out.clicksBetween ? by : undefined,
+              )
+            : pushFor(client, entry, terminalStepFrames(entry), name),
           { seq: entry.seq, channel: replaced ? REPLACED_PUSH_CHANNEL : entry.channel, spelling },
         );
+        if (!replaced && entry.channel === "inf:cards") client.sentCards = { seq: entry.seq, name };
+      }
       client.welcomed = true;
       if (client.catchUp && !client.catchUp.waiting) settleCatchUp(client);
       if (client.local) return; // The local door is not a paired device.
@@ -1011,6 +1083,8 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
       };
       clients.add(client);
       if (!viaDoor && !known.holds(device.id)) cut(client, CONNECTION_CLOSE.unpaired, "unpaired");
+      // Times the round trip while the link is empty (docs/connection.md, "Pacing and liveness").
+      if (ws.extensions) client.out.mark();
       ws.on("close", () => {
         clients.delete(client);
         client.catchUp?.gone();
@@ -1097,6 +1171,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
           if (frame.ok) waiting.resolve(frame.value);
           // A computer's person has not said yes, or said Not now (`local-yes`).
           else if (frame.refusal) waiting.reject(new LocalYesRefusal(frame.refusal));
+          else if (frame.notOpen) waiting.reject(new ConversationNotOpenError());
           else waiting.reject(new Error(frame.error));
         } else void answer(client, frame);
       });
@@ -1179,12 +1254,13 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
       );
     };
 
-    // The captain's own command on the door's listener: by the door's key
+    // The person's own commands on the door's listener: by the door's key
     // alone, as an upgrade is, and never from a web page.
     const command = (
       request: IncomingMessage,
       response: ServerResponse,
       door: { open: OpenLocalDoor | null },
+      serve: NonNullable<ConnectionOptions["command"]>,
     ) => {
       const refuse = (status: number, words: string) => {
         request.resume();
@@ -1200,7 +1276,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
           401,
           "This key opens nothing now: Infinitary started again since it was read.",
         );
-      options.command?.(request, response);
+      serve(request, response);
     };
 
     const bind = (
@@ -1218,7 +1294,10 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
         ...(door ? {} : { remoteServers, remoteSockets }),
         request: (request, response) => {
           const path = new URL(request.url ?? "/", "https://home").pathname;
-          if (door && path === COMMAND_PATH && options.command) command(request, response, door);
+          if (door && path === COMMAND_PATH && options.command)
+            command(request, response, door, options.command);
+          else if (door && path === TAILSCALE_COMMAND_PATH && options.tailscale)
+            command(request, response, door, options.tailscale);
           else if (!door && path === PAIR_PATH) void pair(request, response);
           else if (!door && path === FETCH_APP_PATH) void fetchApp(request, response);
           else if (!door && path === FETCH_SOURCE_PATH) void fetchSource(request, response);
@@ -1484,13 +1563,27 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
       // refused, and its sender keeps what it carried. A secret's order is framed only as it goes.
       const bytes = text === undefined ? 0 : Buffer.byteLength(text, "utf8");
       if (bytes > CONNECTION_MAX_FRAME_BYTES) return Promise.reject(new OrderTooLongError(bytes));
-      return new Promise((resolve, reject) => {
+      return new Promise((answered, failed) => {
+        const limitMs = orderLimitMs(channel);
+        const limit = setTimeout(() => {
+          client.asked.delete(id);
+          failed(new OrderUnansweredError(options.deviceName?.(deviceId) ?? deviceId, limitMs));
+        }, limitMs);
+        limit.unref?.();
+        const resolve = (value: unknown) => {
+          clearTimeout(limit);
+          answered(value);
+        };
+        const reject = (error: Error) => {
+          clearTimeout(limit);
+          failed(error);
+        };
         client.asked.set(id, { resolve, reject });
         // An order waits its turn for room rather than piling up behind the
         // others (docs/connection.md, "Pacing and liveness"): many tasks
         // starting at once each send a piece of a file, and together they
         // would pass `maxBufferedBytes` and cut a connection that works.
-        client.out.whenClear(() => {
+        client.out.whenOrderRoom(() => {
           if (!client.asked.has(id)) return;
           if (behind(client)) {
             client.asked.delete(id);
@@ -1519,7 +1612,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
           if (client.out.sendSecretOrder(bytes, sent)) return;
           client.asked.delete(id);
           reject(new Error("A credential's order is longer than SECRET_ORDER_MAX_BYTES."));
-        });
+        }, askOptions?.secret === true);
       });
     },
     viewSupports: (device, change) =>

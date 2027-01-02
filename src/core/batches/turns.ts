@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { formatDurationShort } from "@shared/quotaSignals";
+import { formatDurationShort } from "@shared/durationWords";
 import { BATCH_TURN_WORDS, type TurnBehind } from "./words";
 
 /**
@@ -24,7 +24,12 @@ export type TurnKind =
    * A write a crewmate's request asked for: inside that request it leaves the queue unrun once
    * it has waited `CREW_WRITE_TURN_MS`, or once the home gave up on the request.
    */
-  | "crew";
+  | "crew"
+  /**
+   * A step of the tries on the waiting batch's tip (`BatchPractice.turn`): it goes as a write
+   * does, since a batch that forms by itself waits for the tries, and is no step of a request.
+   */
+  | "try";
 
 /** The crewmate request a turn is asked inside (`currentRequest`, src/core/session/requestLimit.ts). */
 export type TurnRequest = {
@@ -38,6 +43,8 @@ export type BatchTurnsOptions = {
   now: () => number;
   /** A project's name, as a waiting step names it. */
   name: (repoId: string) => string;
+  /** A read failed in a pass that starts over because the record changed meanwhile. */
+  dropped?: (repoId: string, caught: unknown) => void;
   /** Runs first in the turn of every write and job. A pass settles what it needs in its own step. */
   begins?: (repoId: string) => void;
   /** The crewmate request running now, if any. Absent, no turn is inside one. */
@@ -64,8 +71,6 @@ type Run = {
   since: number;
   /** An effect was sent, and what it answered is not on the record yet. */
   holds: boolean;
-  /** How many pieces of work asked to keep the turn throughout (`keepTurn`). */
-  keeps: number;
   /** How many times this run asked for each kept answer. */
   asked: Map<string, number>;
   /** Its turn started over: nothing of this run goes on. */
@@ -77,6 +82,7 @@ type Aside = {
   run: Run;
   /** Settles once the git command it runs ended; absent while it reads the host. */
   git?: Promise<unknown>;
+  since: number;
   /** Settles once the run went on or started over. */
   ended: Promise<void>;
   /** Its read ended while a write ran: that write's end calls this, the turn given back. */
@@ -86,6 +92,8 @@ type Aside = {
 type Line = {
   running?: Run | undefined;
   aside?: Aside | undefined;
+  /** Hears a read that failed in a run that starts over, whose failure no caller gets. */
+  dropped: (caught: unknown) => void;
   writes: Turn[];
   /** Passes and jobs, in the order they were asked; the waiting pass moves to the back when asked again. */
   others: Turn[];
@@ -96,6 +104,16 @@ type Line = {
   effects: number;
   /** Starts the next turn, if none runs. */
   next: () => void;
+  now: () => number;
+};
+
+/** What has a project's turn, as `BatchTurns.doing` says it. */
+export type TurnDoing = {
+  kind: TurnKind;
+  /** What it waits on while the writes have its turn. */
+  reads?: "git" | "host";
+  /** When that read, or else the turn, began. */
+  since: number;
 };
 
 /** The run that the code running now is part of. */
@@ -171,18 +189,6 @@ function keptAnswers({ line, turn }: Run): Map<string, unknown[]> | undefined {
   return turn.kept?.answers;
 }
 
-/** Work a turn cannot start over from in the middle: its reads keep the turn. */
-export async function keepTurn<T>(work: () => Promise<T>): Promise<T> {
-  const run = inRun.getStore();
-  if (!run) return work();
-  run.keeps += 1;
-  try {
-    return await work();
-  } finally {
-    run.keeps -= 1;
-  }
-}
-
 async function stepAside<T>(
   read: () => Promise<T>,
   key: (() => string) | undefined,
@@ -196,7 +202,7 @@ async function stepAside<T>(
   const { line, turn } = run;
   if (git && line.aside) await line.aside.git;
   const answers = keptAnswers(run);
-  if (!answers || run.holds || run.keeps > 0) return outsideTurn(read);
+  if (!answers || run.holds) return outsideTurn(read);
 
   const asked = key?.();
   if (asked !== undefined) {
@@ -215,6 +221,7 @@ async function stepAside<T>(
   let end = () => {};
   const aside: Aside = {
     run,
+    since: line.now(),
     ...(git ? { git: answered } : {}),
     ended: new Promise((resolve) => {
       end = resolve;
@@ -235,6 +242,7 @@ async function stepAside<T>(
   run.over = line.version !== version;
   end();
   if (run.over) {
+    if ("caught" in answer) line.dropped(answer.caught);
     line.running = undefined;
     line.others.unshift(turn);
     line.next();
@@ -249,6 +257,14 @@ export const SLOW_PASS_MS = 60_000;
 
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
 
+/** A Start now at least this long, from its press, writes each of its steps' times to the log. */
+export const SLOW_START_MS = 10_000;
+
+/** Times the steps of a Start now from its press at `askedAt`, as `passPhases` does a pass's. */
+export function startPhases(repoId: string, now: () => number, askedAt: number) {
+  return phases(repoId, now, "start", SLOW_START_MS, askedAt);
+}
+
 /**
  * Times the phases of one pass: `lap` closes the phase running since the last lap, and `end`
  * writes one line naming every phase's time once the whole pass took `SLOW_PASS_MS` or more.
@@ -256,8 +272,19 @@ const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
  * phase's are added up, and the phase it left counts as `restarted`.
  */
 export function passPhases(repoId: string, now: () => number) {
-  let started: number | undefined;
-  let at = 0;
+  return phases(repoId, now, "pass", SLOW_PASS_MS);
+}
+
+export type Phases = ReturnType<typeof phases>;
+
+function phases(
+  repoId: string,
+  now: () => number,
+  what: "pass" | "start",
+  slowMs: number,
+  started?: number,
+) {
+  let at = started ?? 0;
   const times = new Map<string, number>();
   const lap = (phase: string): void => {
     const time = now();
@@ -273,9 +300,9 @@ export function passPhases(repoId: string, now: () => number) {
     end(): void {
       if (started === undefined) return;
       const took = now() - started;
-      if (took < SLOW_PASS_MS) return;
+      if (took < slowMs) return;
       const each = [...times].map(([phase, ms]) => `${phase} ${seconds(ms)}`);
-      console.warn(`[batches] ${repoId}: a pass took ${seconds(took)}: ${each.join(", ")}`);
+      console.warn(`[batches] ${repoId}: a ${what} took ${seconds(took)}: ${each.join(", ")}`);
     },
   };
 }
@@ -283,7 +310,7 @@ export function passPhases(repoId: string, now: () => number) {
 /** A crewmate's write that left the line unrun; its words say nothing of it was recorded. */
 export class BatchTurnDropped extends Error {}
 
-function scheduleTimeout(ms: number, run: () => void): () => void {
+export function scheduleTimeout(ms: number, run: () => void): () => void {
   const timer = setTimeout(run, ms);
   return () => clearTimeout(timer);
 }
@@ -312,6 +339,25 @@ export class BatchTurns {
   }
 
   /**
+   * What the project's queue waits on now, or undefined while no turn runs or waits. A read a
+   * pass stepped aside for comes before the write that has its turn meanwhile.
+   */
+  doing(repoId: string): TurnDoing | undefined {
+    const line = this.lines.get(repoId);
+    if (!line) return undefined;
+    const { aside, running } = line;
+    if (aside && !aside.back)
+      return {
+        kind: aside.run.turn.kind,
+        reads: aside.git ? "git" : "host",
+        since: aside.since,
+      };
+    return running
+      ? { kind: running.turn.kind, since: running.since }
+      : { kind: "pass", since: this.options.now() };
+  }
+
+  /**
    * A turn for `work` of `kind`; answers what it answered, or why a crew write left unrun.
    * `taskId` is the task a write may put in the record: a write that can add one always names
    * it, since `writing` answers a later ask for that task from it.
@@ -324,7 +370,7 @@ export class BatchTurns {
     kept?: Turn["kept"],
   ): Promise<T> {
     const line = this.line(repoId);
-    const request = this.options.request?.();
+    const request = kind === "job" || kind === "try" ? undefined : this.options.request?.();
     const inAsk = AsyncLocalStorage.snapshot();
     const begun = () => {
       this.options.begins?.(repoId);
@@ -338,7 +384,7 @@ export class BatchTurns {
         ...(kept ? { kept } : {}),
         start: (run) => {
           release();
-          if (kind !== "job") request?.step(BATCH_TURN_WORDS.recording(this.options.name(repoId)));
+          request?.step(BATCH_TURN_WORDS.recording(this.options.name(repoId)));
           return Promise.resolve()
             .then(() => inAsk(() => inRun.run(run, begun)))
             .then(resolve, reject);
@@ -347,7 +393,7 @@ export class BatchTurns {
       const queue = kind === "job" ? line.others : line.writes;
       queue.push(turn);
       const running = line.running;
-      if (running && request && kind !== "job") {
+      if (running && request) {
         const behind = this.behind(repoId, running, line.writes.length - 1);
         request.step(BATCH_TURN_WORDS.waiting(behind));
         if (kind === "crew") {
@@ -444,11 +490,13 @@ export class BatchTurns {
     const known = this.lines.get(repoId);
     if (known) return known;
     const line: Line = {
+      dropped: (caught) => this.options.dropped?.(repoId, caught),
       writes: [],
       others: [],
       version: 0,
       effects: 0,
       next: () => this.next(repoId),
+      now: () => this.options.now(),
     };
     this.lines.set(repoId, line);
     return line;
@@ -474,7 +522,6 @@ export class BatchTurns {
       line,
       since: this.options.now(),
       holds: false,
-      keeps: 0,
       asked: new Map(),
       over: false,
     };

@@ -7,12 +7,16 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { checkSnapshotSummary, checksStillRunning } from "@shared/checkSnapshot";
 import { afterEach, describe, expect, it } from "vitest";
+import { CONTRIBUTION_DIFF } from "../../../../../tests/helpers/contributionDiff";
 import { scratchDir } from "../../../../../tests/helpers/scratchDirs";
 import { seedDelivery } from "../../../../../tests/helpers/taskDelivery";
 import { createChangeDelivery } from "../../../orchestrator/changeDelivery";
+import { CheckWatcher } from "../../../orchestrator/checkWatch";
 import type { CardChecksDeps } from "../../../orchestrator/crewmateCardChecks";
 import { pendingCiGate } from "../../../orchestrator/crewmateCardChecks";
+import { WatchRound } from "../../../orchestrator/watchRound";
 import { openInMemoryDatabase } from "../../../storage/db";
+import { InboxStore } from "../../../storage/inboxStore";
 import { seedTask } from "../../../tasks/seedTask";
 import { TaskService } from "../../../tasks/taskService";
 import { RepoRegistry } from "../../../workspace/repoRegistry";
@@ -37,6 +41,8 @@ type Scenario = {
   protects?: string[];
   /** `GET /actions/jobs/<id>` by the job's id; one left out answers 404. */
   jobs?: Record<number, unknown>;
+  contribution?: boolean;
+  versionBatch?: "answered" | "omitted";
 };
 
 const lintPassed = {
@@ -109,13 +115,24 @@ afterEach(async () => {
 });
 
 async function github(scenario: Scenario) {
+  const reads: string[] = [];
+  let head = HEAD;
+  let base = "main";
+  let beforeNumbered: (() => void) | undefined;
   const server = createServer(async (req, res) => {
-    for await (const _ of req);
+    const chunks: Buffer[] = [];
+    for await (const chunk of req) chunks.push(chunk);
     const path = new URL(req.url ?? "/", "http://github").pathname;
+    if (req.method === "GET") reads.push(path);
     const json = (value: unknown, status = 200) => {
       res.writeHead(status, { "Content-Type": "application/json" });
       res.end(JSON.stringify(value));
     };
+    if (req.method === "GET" && path === `${PROJECT}/pulls/${NUMBER}`) {
+      const move = beforeNumbered;
+      beforeNumbered = undefined;
+      move?.();
+    }
     const pull = {
       number: NUMBER,
       html_url: `https://github.com/octo/meter/pull/${NUMBER}`,
@@ -126,17 +143,20 @@ async function github(scenario: Scenario) {
       body: "",
       node_id: "PR_meter",
       user: { login: "octo" },
-      head: { ref: BRANCH, sha: HEAD, repo: { id: 1, full_name: "octo/meter" } },
-      base: { ref: "main" },
+      head: { ref: BRANCH, sha: head, repo: { id: 1, full_name: "octo/meter" } },
+      base: { ref: base, sha: CONTRIBUTION_DIFF.target },
+      additions: CONTRIBUTION_DIFF.added,
+      deletions: CONTRIBUTION_DIFF.deleted,
+      changed_files: CONTRIBUTION_DIFF.files,
       mergeable: true,
       mergeable_state: scenario.mergeableState,
       updated_at: "2026-12-18T20:03:00Z",
     };
     if (req.method === "GET" && path === `${PROJECT}/pulls`) json([pull]);
     else if (req.method === "GET" && path === `${PROJECT}/pulls/${NUMBER}`) json(pull);
-    else if (req.method === "GET" && path === `${PROJECT}/commits/${HEAD}/check-runs`)
+    else if (req.method === "GET" && path === `${PROJECT}/commits/${head}/check-runs`)
       json({ total_count: scenario.checkRuns.length, check_runs: scenario.checkRuns });
-    else if (req.method === "GET" && path === `${PROJECT}/commits/${HEAD}/status`)
+    else if (req.method === "GET" && path === `${PROJECT}/commits/${head}/status`)
       json({
         state: "pending",
         total_count: scenario.statuses.length,
@@ -146,7 +166,7 @@ async function github(scenario: Scenario) {
       json({ total_count: scenario.workflowRuns.length, workflow_runs: scenario.workflowRuns });
     else if (
       req.method === "GET" &&
-      path === `${PROJECT}/rules/branches/main` &&
+      path === `${PROJECT}/rules/branches/${base}` &&
       scenario.branchRules
     )
       json(scenario.branchRules);
@@ -159,12 +179,55 @@ async function github(scenario: Scenario) {
       json(scenario.jobs[Number(path.split("/actions/jobs/")[1])]);
     else if (req.method === "GET" && path === PROJECT)
       json({ id: 1, full_name: "octo/meter", default_branch: "main", permissions: { push: true } });
-    else if (req.method === "POST" && path === "/graphql")
+    else if (
+      req.method === "POST" &&
+      path === "/graphql" &&
+      scenario.versionBatch &&
+      Buffer.concat(chunks).toString("utf8").includes("checkSuites(first:")
+    ) {
+      reads.push(path);
+      json({
+        data: {
+          repository: {
+            i0:
+              scenario.versionBatch === "omitted"
+                ? null
+                : {
+                    oid: head,
+                    status: null,
+                    checkSuites: {
+                      totalCount: 1,
+                      nodes: [
+                        {
+                          databaseId: lintPassed.check_suite.id,
+                          status: "IN_PROGRESS",
+                          app: lintPassed.app,
+                          matchingPullRequests: { totalCount: 1, nodes: [{ number: NUMBER }] },
+                          checkRuns: {
+                            totalCount: 1,
+                            nodes: [
+                              {
+                                databaseId: lintPassed.id,
+                                name: lintPassed.name,
+                                status: "IN_PROGRESS",
+                                conclusion: null,
+                                startedAt: lintPassed.started_at,
+                              },
+                            ],
+                          },
+                        },
+                      ],
+                    },
+                  },
+          },
+        },
+      });
+    } else if (req.method === "POST" && path === "/graphql")
       json({
         data: {
           repository: {
             pullRequest: {
-              reviewDecision: null,
+              reviewDecision: scenario.contribution ? "REVIEW_REQUIRED" : null,
               reviewRequests: { nodes: [] },
               latestOpinionatedReviews: { nodes: [] },
             },
@@ -212,10 +275,33 @@ async function github(scenario: Scenario) {
   seedDelivery(tasks, "t1", {
     prNumber: NUMBER,
     prUrl: `https://github.com/octo/meter/pull/${NUMBER}`,
+    ...(scenario.contribution
+      ? {
+          contribution: {
+            destination: "upstream" as const,
+            upstream: {
+              id: 1,
+              fullName: "octo/meter",
+              origin: "https://github.com/octo/meter.git",
+            },
+            fork: {
+              id: 2,
+              fullName: "author/meter",
+              origin: "https://github.com/author/meter.git",
+            },
+          },
+        }
+      : {}),
   });
   const repos = new RepoRegistry(db, join(dir, "fleet"));
   const delivery = createChangeDelivery({ tasks, repos, forgeFor: () => forge, now: () => now });
-  return { forge, delivery, tasks, repos };
+  function moveDuringNextReading(nextHead: string, nextBase: string) {
+    beforeNumbered = () => {
+      head = nextHead;
+      base = nextBase;
+    };
+  }
+  return { forge, delivery, tasks, repos, reads, db, moveDuringNextReading };
 }
 
 describe("checks GitHub holds a pull request for without a check run or status (#1939)", () => {
@@ -248,7 +334,7 @@ describe("checks GitHub holds a pull request for without a check run or status (
     };
     expect(checkSnapshotSummary(snapshot)).toMatchObject({
       overall: "pending",
-      words: "1 passed · 1 required, not reported",
+      words: "1 passed\u20031 required, not reported",
     });
     // Nothing is running for it, so the check watch does not wait two hours on it.
     expect(checksStillRunning(snapshot)).toBe(false);
@@ -357,6 +443,110 @@ describe("checks GitHub holds a pull request for without a check run or status (
       ["CodeQL", "failure"],
     ]);
   });
+
+  // GitHub's scan rule and the contribution must not fetch the same numbered request twice.
+  it.each(["run", "readWatched"] as const)(
+    "shares the numbered pull between a scan rule and a contribution in %s",
+    async (method) => {
+      const { delivery, tasks, reads } = await github({
+        mergeableState: "blocked",
+        checkRuns: [lintPassed],
+        statuses: [],
+        workflowRuns: [],
+        branchRules: codeScanning,
+        contribution: true,
+      });
+      await delivery.checks[method]("t1");
+      expect(reads.filter((path) => path === `${PROJECT}/pulls/${NUMBER}`)).toEqual([
+        `${PROJECT}/pulls/${NUMBER}`,
+      ]);
+      expect(reads.filter((path) => path === `${PROJECT}/rules/branches/main`)).toEqual([
+        `${PROJECT}/rules/branches/main`,
+      ]);
+      const saved = tasks.get("t1")?.delivery;
+      expect(saved?.checks?.items).toContainEqual(
+        expect.objectContaining({ name: "CodeQL", expected: true, manual: true }),
+      );
+      expect(saved?.upstreamLines).toMatchObject({
+        ...CONTRIBUTION_DIFF,
+        head: HEAD,
+        number: NUMBER,
+        baseBranch: "main",
+      });
+      expect(saved?.pullReview).toMatchObject({ number: NUMBER, head: HEAD, state: "required" });
+    },
+  );
+
+  // A push or retarget during the numbered read is not the watch's outcome.
+  it.each(
+    ([undefined, "answered", "omitted"] as const).flatMap((versionBatch) => [
+      { move: "push", nextHead: CONTRIBUTION_DIFF.head, nextBase: "main", versionBatch },
+      { move: "retarget", nextHead: HEAD, nextBase: "release", versionBatch },
+    ]),
+  )(
+    "keeps the contribution watch through a $move with version batch $versionBatch",
+    async ({ nextHead, nextBase, versionBatch }) => {
+      const { delivery, tasks, reads, db, moveDuringNextReading } = await github({
+        mergeableState: "blocked",
+        checkRuns: [{ ...lintPassed, status: "in_progress", conclusion: null }],
+        statuses: [],
+        workflowRuns: [],
+        branchRules: codeScanning,
+        contribution: true,
+        versionBatch,
+      });
+      await delivery.checks.run("t1");
+      const saved = () => tasks.get("t1")?.delivery;
+      const numberedReads = () => reads.filter((path) => path === `${PROJECT}/pulls/${NUMBER}`);
+      const first = saved()?.ciWatch;
+      expect(first?.head).toBe(HEAD);
+      if (!first) throw new Error("The initial check did not arm a watch.");
+      const wakes: unknown[] = [];
+      const round =
+        versionBatch &&
+        new WatchRound({
+          changePlace: (id) => delivery.checks.changePlace(id),
+          runPlace: () => undefined,
+          readRun: async () => {
+            throw new Error("This watch does not read runs.");
+          },
+        });
+      const watcher = new CheckWatcher({
+        tasks,
+        inbox: new InboxStore(db),
+        runKept: () => {},
+        ...(round ? { ask: (due) => round.askVersions(due) } : {}),
+        read: (id, afterTurn, asked) => delivery.checks.readWatched(id, afterTurn, round, asked),
+        steer: async (_id, wake) => {
+          wakes.push(wake);
+        },
+      });
+      reads.length = 0;
+      moveDuringNextReading(nextHead, nextBase);
+      await watcher.poll(first.nextAt);
+      expect(reads.includes("/graphql")).toBe(versionBatch !== undefined);
+      expect(reads.includes(`${PROJECT}/commits/${HEAD}/check-runs`)).toBe(
+        versionBatch !== "answered",
+      );
+      expect(numberedReads()).toHaveLength(1);
+      expect(wakes).toEqual([]);
+      expect(saved()?.upstreamLines).toMatchObject({ head: HEAD, baseBranch: "main" });
+      const retry = saved()?.ciWatch;
+      expect(retry).toMatchObject({ head: HEAD });
+      if (!retry) throw new Error("The watch did not reschedule.");
+      expect(retry.nextAt).toBeGreaterThan(first.nextAt);
+      reads.length = 0;
+      await watcher.poll(retry.nextAt);
+      expect(numberedReads()).toHaveLength(1);
+      expect(reads).toContain(`${PROJECT}/rules/branches/${nextBase}`);
+      expect(saved()?.checks?.items).toContainEqual(
+        expect.objectContaining({ name: "CodeQL", expected: true, manual: true }),
+      );
+      expect(saved()?.ciWatch).toMatchObject({ head: nextHead });
+      expect(saved()?.upstreamLines).toMatchObject({ head: nextHead, baseBranch: nextBase });
+      expect(wakes).toEqual([]);
+    },
+  );
 
   it("names the required check in check_change with what holds it", async () => {
     const { delivery } = await github({

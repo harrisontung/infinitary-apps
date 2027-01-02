@@ -27,12 +27,12 @@ import { codeRanOut } from "../accounts/signInFlow";
 import { Button } from "../design";
 import { focusWithRing } from "../design/focus";
 import { JoinAnotherMac } from "../devices/JoinAnotherMac";
-import { SetUpThere } from "../devices/SetUpThere";
+import { CommandsRoute } from "../devices/SetUpCommands";
+import { leaveSetUp, SetUpThere } from "../devices/SetUpThere";
 import { useFollowAdded } from "../devices/useFollowAdded";
 import { isView, leftLine, updateThereWords, waitsForUpdate } from "../devices/viewWords";
-import { useCopied } from "../settings/DevicesLinks";
-import { SettingError } from "../settings/settingRows";
 import { useManagedPolicyRead } from "../settings/useManagedPolicy";
+import { mainInputHeld } from "./composer";
 import {
   FRESH_CHECK_ACTION,
   FRESH_CHECK_PENDING,
@@ -40,7 +40,6 @@ import {
   freshCheckLine,
   freshCheckTitle,
   GATE_CHOICES,
-  GATE_COMMANDS,
   GATE_STILL_NEEDS,
   GATE_TITLE,
   type GateChoice,
@@ -55,10 +54,17 @@ import {
   gateRunLine,
   gateStaysOn,
   gateWhere,
-  MAC_COMMAND,
 } from "./firstRunGateWords";
+import { useCardUp } from "./LastTurn";
 import { useShellStore } from "./store";
 import "./firstRunGate.css";
+
+/** Whether the gate stands open on the stage: a card takes the stage from it (./HomeScreen.tsx). */
+export function useGateUp(): boolean {
+  const open = useShellStore(mainInputHeld);
+  const cardUp = useCardUp();
+  return open && !cardUp;
+}
 
 /**
  * The first-launch gate (captain decisions 2026-09-19; docs/first-launch.md).
@@ -133,6 +139,12 @@ export function FirstRunGate() {
     setHomeAddress(undefined);
     setJoining(false);
   }, [pickedClosed]);
+  // The setup goes on while the window reloads or another screen shows, so a run under way opens its screen.
+  const settingUp = useShellStore((s) => s.setUpRun !== null);
+  const reopens = settingUp && picked === null && !view && choices.includes("another");
+  useEffect(() => {
+    if (reopens) setPicked("another");
+  }, [reopens]);
   const open = firstRun?.gateOpen === true;
   // A first mate on an older version answers no check from here: the update line says so.
   const waits = waitsForUpdate(thisMac);
@@ -249,7 +261,7 @@ export function FirstRunGate() {
   const cancel = () => {
     cancelled.current = true;
     if (busyProviderId) abandonAccountAdd(busyProviderId);
-    void window.infinitary.auth.cancel().catch(() => {});
+    return window.infinitary.auth.cancel().catch(() => {});
   };
 
   useEffect(() => {
@@ -337,6 +349,8 @@ export function FirstRunGate() {
       : (picked ?? (accounts.length > 0 ? "here" : "ask"))
     : null;
   const pick = (next: GateChoice | "ask") => {
+    // The back above the setup stops one under way, as its Cancel does.
+    if (choice === "another") leaveSetUp();
     setJoinOpens(null);
     setByCommands(false);
     setHomeAddress(undefined);
@@ -621,52 +635,5 @@ function GateChoices({
         );
       })}
     </div>
-  );
-}
-
-/**
- * Another computer, by commands (docs/run.md): install Infinitary there,
- * start it at boot, make a link, and paste that link in One already
- * running's paste box, which the last step opens.
- */
-function CommandsRoute({ onPaste }: { onPaste: () => void }) {
-  return (
-    <div className="fm-connect-aside-frame fm-join-aside fm-gate-commands" data-gate-commands="">
-      <p className="fm-join-head">{m.shellGateCommandsHead()}</p>
-      <ol className="fm-gate-steps">
-        <li>{m.shellGateCommandsInstall()}</li>
-        <li>
-          <span>{m.shellGateCommandsStart()}</span>
-          <CommandLine text={GATE_COMMANDS.start} name="start" />
-        </li>
-        <li>
-          <span>{m.shellGateCommandsLink()}</span>
-          <CommandLine text={GATE_COMMANDS.link} name="link" />
-        </li>
-        <li>
-          <span>{m.shellGateCommandsPaste()}</span>
-          <Button variant="primary" size="sm" data-gate-paste="" onClick={onPaste}>
-            {m.devicesJoinPasteChip()}
-          </Button>
-        </li>
-      </ol>
-      <p className="fm-join-sub fm-gate-mac">{m.shellGateCommandsMac({ path: MAC_COMMAND })}</p>
-    </div>
-  );
-}
-
-/** One command to run on the other computer, with its own Copy. */
-function CommandLine({ text, name }: { text: string; name: string }) {
-  const [copied, copy] = useCopied();
-  return (
-    <>
-      <div className="fm-join-copy" data-gate-command={name}>
-        <code className="fm-devices-link">{text}</code>
-        <Button variant="secondary" size="sm" type="button" onClick={() => void copy(text)}>
-          {copied === "copied" ? m.settingsDevicesCopied() : m.devicesJoinSetUpCopy()}
-        </Button>
-      </div>
-      {copied === "failed" && <SettingError error={m.devicesJoinSetUpCopyFailed()} />}
-    </>
   );
 }

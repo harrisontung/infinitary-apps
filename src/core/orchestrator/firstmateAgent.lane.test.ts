@@ -682,8 +682,8 @@ describe("FirstmateAgent", () => {
     await tick();
     const quiet = cards().find((card) => card.id === "card-fm-quiet");
     expect(quiet?.title).toBe("Your first mate has gone quiet");
-    // Steer-only contract: the card informs, it offers no interrupt.
-    expect(quiet?.actions).toEqual([]);
+    // INF-19806's approved plan: the card's one button is Interrupt (firstmateAgent.interruptOffer.test.ts presses it).
+    expect(quiet?.actions.map((action) => action.id)).toEqual(["interrupt-firstmate"]);
 
     session.emitDelta("still here");
     await tick();

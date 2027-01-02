@@ -1,5 +1,6 @@
 import { forgeOf, forgePlace, GITHUB_COM, type KnownForgeHost } from "@shared/forge";
 import { signInHost, signsInTo } from "@shared/forgeKinds";
+import { refusedForAddress } from "@shared/gitRefusals";
 import { type ProjectBlock, projectBlockText } from "@shared/projectBlocks";
 
 /** A host refusal that the app's own sign-in for that host can recover. */
@@ -92,11 +93,13 @@ export function forgeAuthRequired(
   )
     return undefined;
   const message = gitWords(caught);
+  // The app is signed in there, and the person signing in again would meet the same refusal.
+  if (refusedForAddress(message)) return undefined;
   const https = httpsOf(where.host);
   // No credential helper answers a host the app signs in to but has no
   // sign-in for yet, and git may not ask the person.
   const unableToPrompt =
-    /could not read Username for/i.test(message) &&
+    /could not read (?:Username|Password) for/i.test(message) &&
     https.test(message) &&
     /terminal prompts disabled/i.test(message);
   const rejectedCredential = /Authentication failed for/i.test(message) && https.test(message);

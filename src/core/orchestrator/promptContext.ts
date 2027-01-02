@@ -9,14 +9,14 @@ import {
   crewmateTimeZoneNote,
 } from "../pi/piResources";
 import { promptOrderArgs } from "../placed/placedSession";
-import { crewmateFoldersNote } from "../prompts/crewGuides";
+import { crewmateFoldersNote, withRadarMoment } from "../prompts/crewGuides";
 import { formatServedLocalTime } from "../prompts/timeZone";
 import { SESSION_COMPACTION, summaryCompaction } from "../session/compaction";
 import { LOCAL_MACHINE_ID, type SessionCompaction } from "../session/session";
-import { INBOX_ATTEMPT_MAX } from "../storage/inboxStore";
 import type { CrewCore } from "./crewCore";
 import { servesDirections } from "./crewDirections";
 import type { TaskRuntime } from "./crewRuntime";
+import { dueLaneRows } from "./laneSelection";
 import { persistentAskFor } from "./persistentAsk";
 import { PENDING_RESPONSES_END, PENDING_RESPONSES_OPENING } from "./reportWakes";
 import {
@@ -58,6 +58,8 @@ export type PromptParts = {
   folders?: string;
   /** A Persistent turn's time budget, on every such turn (`timeBudgetNoteFor`). */
   timeBudget?: string;
+  /** What the working copy's install left undone, once (`recordInstall`). */
+  installLeft?: string;
   assignment?: string;
   /**
    * Whether the conversation already holds this pending-requests snapshot, named by its requests'
@@ -84,6 +86,7 @@ export function composePrompt(
   // A captain question someone else answered while this steer waited is
   // told now, so its answerer does not answer it twice ("Shared cards").
   for (const answered of answeredWhileQueued(core, parts.laneIds)) served += `\n\n${answered}`;
+  if (parts.installLeft) served += `\n\n${parts.installLeft}`;
   if (parts.directions) served += `\n\n${parts.directions}`;
   if (parts.folders) served += `\n\n${parts.folders}`;
   if (parts.computers) served += `\n\n${parts.computers}`;
@@ -166,9 +169,9 @@ export function candidateFrameBytes(
   const task = core.tasks.get(taskId);
   const leading = core.sessions.withStandingNow(
     taskId,
-    core.options.inbox
-      .pending(taskId, core.now(), { maxAttempts: INBOX_ATTEMPT_MAX })
-      .filter((other) => other.facts?.kind === "conversation-restart" && other.id !== id),
+    dueLaneRows(core.options.inbox, taskId, core.now()).filter(
+      (other) => other.facts?.kind === "conversation-restart" && other.id !== id,
+    ),
   );
   const report = core.options.tasks.turns.keptReport(taskId);
   const lane = core.facts.inBacklog(taskId) ? `${BACKLOG_STEER_LINE}\n\n${lines}` : lines;
@@ -194,6 +197,7 @@ export function candidateFrameBytes(
       timeZone: timeZoneNoteFor(core, taskId, task),
       folders: foldersNoteFor(core, taskId, task),
       timeBudget: timeBudgetNoteFor(core, taskId, task),
+      installLeft: task?.installLeft,
       assignment: task?.servedAssignment,
     },
     true,
@@ -253,6 +257,20 @@ function answeredWhileQueued(core: CrewCore, inboxIds: readonly number[]): strin
   });
 }
 
+/** The everywhere and project directions that reach a task's crewmate now, whole; undefined when none do. */
+export function standingDirectionsOf(
+  core: Pick<CrewCore, "options">,
+  taskId: string,
+): string | undefined {
+  const repoId = core.options.tasks.get(taskId)?.repoId ?? "";
+  if (!core.options.knowledge) return undefined;
+  return (
+    renderDirections(
+      core.options.knowledge.directions.standing({ kind: "crewmate", taskId, repoId }),
+    ) || undefined
+  );
+}
+
 /**
  * The everywhere and project directions a turn carries, or undefined when its
  * conversation already holds the current set. A task with no project still
@@ -265,12 +283,9 @@ export function directionsFor(
   taskId: string,
   task: TaskRuntime | undefined,
 ): string | undefined {
-  const repoId = core.options.tasks.get(taskId)?.repoId ?? "";
-  if (!core.options.knowledge) return undefined;
-  const block = renderDirections(
-    core.options.knowledge.directions.standing({ kind: "crewmate", taskId, repoId }),
-  );
-  if (!block) return undefined;
+  const standing = standingDirectionsOf(core, taskId);
+  if (!standing) return undefined;
+  const block = task?.builderText?.radar ? withRadarMoment(standing) : standing;
   return servesDirections(
     task?.directions,
     task?.session?.sessionId,

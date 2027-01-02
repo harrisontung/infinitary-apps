@@ -75,6 +75,11 @@
     {
       "name": "Installed browsers",
       "about": "Google Chrome first, then Microsoft Edge, before the built-in engine"
+    },
+    {
+      "name": "Chrome extension",
+      "path": "src/chromeExtension",
+      "about": "Opens a task's tabs in the person's own Chrome and passes page commands to them"
     }
   ],
   "links": [
@@ -111,7 +116,7 @@
     {
       "from": "host",
       "to": "the system",
-      "why": "uses native password stores, seals Linux Secrets through systemd and the TPM, and controls notifications, login, the clipboard and idle sleep"
+      "why": "uses native password stores, seals Linux Secrets through systemd and the TPM, and controls notifications, login, the clipboard, idle sleep and which app is in front on a Mac"
     },
     {
       "from": "view",
@@ -192,6 +197,16 @@
       "from": "host",
       "to": "Installed browsers",
       "why": "opens task browsers with a private pipe and isolated profiles"
+    },
+    {
+      "from": "host",
+      "to": "Chrome extension",
+      "why": "drives a task's tabs in the person's own Chrome through a relay Chrome starts, once each end proved itself"
+    },
+    {
+      "from": "Chrome extension",
+      "to": "host",
+      "why": "answers a held page with its code and passes only its page scripts"
     },
     {
       "from": "reset",

@@ -4,6 +4,7 @@
  * answering a hold with Try again or send-back, and recording stop-rule
  * refusals when a held batch cannot carry an approved fix or held member.
  */
+import { AsyncResource } from "node:async_hooks";
 import {
   type BatchAnswer,
   type BatchAsks,
@@ -17,10 +18,13 @@ import {
 } from "@shared/batches";
 import type { Said } from "@shared/i18n/said";
 import type { RepoView } from "@shared/repos";
+import { effectTook } from "../askEffect";
 import type { Forge } from "../forge";
+import { waitingOn } from "../waitedOn";
 import { repairFiled, repairSettled } from "./asks";
 import type { BatchesOptions } from "./batches";
 import type { Combined, pushBatch } from "./combine";
+import { wentUp } from "./goesUp";
 import {
   approvalRefused,
   clearMemberRefusal,
@@ -40,6 +44,7 @@ import {
   withdraw,
   withdrawnFix,
 } from "./line";
+import { withoutPushing } from "./pushing";
 import { BATCH_WORDS } from "./words";
 
 /** Why a repair's declaration that the held version's failed checks passed was refused. */
@@ -56,7 +61,8 @@ export type BatchPassedRefusal =
 export interface HeldAnswersOwner {
   repo: (repoId: string) => RepoView | undefined;
   record: (repoId: string) => BatchRecord;
-  save: (repoId: string, record: BatchRecord) => BatchRecord;
+  /** `alongside` runs in the write that saves the record. */
+  save: (repoId: string, record: BatchRecord, alongside?: () => void) => BatchRecord;
   recordAsks: (repoId: string, asks: BatchAsks) => void;
   /**
    * A crewmate's write and turn at the record (`BatchTurns`, kind `crew`): asked inside a
@@ -80,13 +86,20 @@ export interface HeldAnswersOwner {
   label: (repo: RepoView, open: OpenBatch) => string;
   approvedFixInLine: (repo: RepoView, record: BatchRecord) => BatchRecord;
   follow: (repo: RepoView, record: BatchRecord) => Promise<BatchRecord>;
-  replaceWaited: (repo: RepoView, record: BatchRecord) => Promise<string | Said | undefined>;
-  recombine: (
+  /** Its changes back in line for a new pull request (`BatchMerges.leaveMerged`). */
+  leaveMerged: (repo: RepoView, record: BatchRecord, alongside: () => void) => void;
+  /** Its pull request closed and its changes going up again, which `alongside`'s write records. */
+  replaceWaited: (
     repo: RepoView,
     record: BatchRecord,
-    join: "none" | "fixes" | "line" | "retry",
-  ) => Promise<BatchRecord>;
-  clashesEnded: (repoId: string) => void;
+    alongside: () => void,
+  ) => Promise<string | Said | undefined>;
+  withCurrentApprovals: (repo: RepoView, record: BatchRecord) => BatchRecord;
+  /**
+   * Carry out what the record says goes up (`BatchRecord.goesUp`) in a job, a turn that offers
+   * itself while it combines (`BatchTurns.job`); settles once that job ended.
+   */
+  goUp: (repoId: string) => Promise<void>;
   note: (fact: Said) => void;
   taskNote: (taskId: string, line: string | Said) => void;
   sentBack: (change: BatchMember, sent: BatchSendBack, earlier: BatchSendBack[]) => void;
@@ -288,7 +301,13 @@ export async function declarePassedAnswer(
     if (!open?.hold || open.unconfirmed?.result) refused = "not-held";
     else if (!isHeld && !isTrial) refused = "other-version";
     else if (open.hold.reason !== "checks") refused = "not-checks";
-    else if (isHeld && rs?.awaits !== undefined) refused = "sent-back";
+    // Until a send-back's combine goes up, the held version still carries the change sent back
+    // (the send-back left the batch stale), and crediting it would merge that change.
+    else if (
+      isHeld &&
+      (rs?.awaits !== undefined || (open.stale && sentBackSince(record, open.hold.at)))
+    )
+      refused = "sent-back";
     if (refused || !open?.hold) return record;
     const currentChecks = isTrial ? (trial?.failed ?? []) : open.hold.checks;
     if (currentChecks.length === 0) {
@@ -308,7 +327,9 @@ export async function declarePassedAnswer(
       }),
       passed: { head, checks },
     };
-    const passed = { ...record, repairSet: nextRs };
+    // The declared pass is what the batch waits on now: a combine asked earlier, or its push kept
+    // after a cut, would push over it.
+    const passed = wentUp(withoutPushing({ ...record, repairSet: nextRs }));
     const next = by ? repaired(passed, by) : passed;
     return declareFix ? declared(next, declareFix, at) : next;
   };
@@ -334,6 +355,27 @@ export async function declarePassedAnswer(
   return refused;
 }
 
+/** Whether a change was sent back from the open batch since `at`, its hold's time. */
+function sentBackSince(record: BatchRecord, at: number): boolean {
+  return (record.sentBack ?? []).some((entry) => entry.at >= at);
+}
+
+/**
+ * Whether the batch an answer names is no longer the held one, as its record
+ * says. It waits on nothing, so a saved answer's first step asks it too
+ * (`orchestrator/savedAsks.ts`).
+ */
+export function answerEnded(record: BatchRecord | undefined, answer: BatchAnswer): boolean {
+  const open = record?.open;
+  if (!open) return true;
+  // A merge the app sent is past answering while its delivery is verified, but one that ended at
+  // a version the app does not know waits for this answer alone.
+  if (open.unconfirmed?.result && !open.hold?.mergedUnknown) return true;
+  // A merge the host still reads as running takes Try again alone (`mergeWait`).
+  const waiting = answer.action === "try-again" && mergeWait(open)?.head === answer.head;
+  return !waiting && open.hold?.head !== answer.head;
+}
+
 /** An answer's refusal as its owner words it: English words, or a fact worded where it is shown. */
 export async function answerHeldBatch(
   owner: HeldAnswersOwner,
@@ -346,15 +388,30 @@ export async function answerHeldBatch(
   const declareFix = typeof fix === "string" ? fix : undefined;
   const withdrawFix = typeof fix === "object" ? fix.withdraw : undefined;
   const task = declareFix ?? withdrawFix;
-  const refused = await owner.serial(repoId, task, async (): Promise<string | Said | undefined> => {
+  // Set once the answer is saved with what goes up again; the combine runs after this turn.
+  let goesUp = undefined as { retry?: { label: string } } | undefined;
+  // The write that records the answer marks it. The line may run the answer in another ask's
+  // context, so the mark is taken from this one.
+  const took = AsyncResource.bind(() => effectTook("batch", repoId));
+  const carry = async (): Promise<string | Said | undefined> => {
     const repo = owner.repo(repoId);
     let record = owner.record(repoId);
     const open = record.open;
-    if (open?.unconfirmed?.result) return BATCH_WORDS.ended;
-    // A merge the host still reads as running takes Try again alone (`mergeWait`).
+    if (!repo || !open || answerEnded(record, answer)) return BATCH_WORDS.ended;
     const waiting = answer.action === "try-again" && mergeWait(open)?.head === answer.head;
-    if (!repo || !open || (!waiting && open.hold?.head !== answer.head)) return BATCH_WORDS.ended;
     if (!owner.atBatchAddress(repo, open)) return BATCH_WORDS.ended;
+    // Its pull request already merged, so nothing goes up on it: neither a new version nor the
+    // rest of the batch after a send-back.
+    if (open.hold?.mergedUnknown) {
+      if (answer.action !== "try-again") return BATCH_WORDS.mergedUnknownSendBack;
+      // Read once more first: the host may name a version the app knows by now.
+      record = await owner.follow(repo, record);
+      if (record.open?.branch === open.branch && record.open.hold?.mergedUnknown) {
+        owner.leaveMerged(repo, record, took);
+        goesUp = {};
+      }
+      return undefined;
+    }
     const inLine = owner.approvedFixInLine(repo, record);
     if (inLine !== record) record = owner.save(repoId, inLine);
     const label = owner.label(repo, open);
@@ -367,30 +424,35 @@ export async function answerHeldBatch(
         record = await owner.follow(repo, record);
         const now = record.open;
         if (now?.unconfirmed?.result) return BATCH_WORDS.ended;
-        // The reading itself moved a batch whose changes left or changed (`settleUnconfirmed`).
+        // The reading itself closed a batch whose changes left or changed, to go up again
+        // (`settleUnconfirmed`), or moved it.
+        if (!now && record.goesUp?.branch === open.branch) {
+          goesUp = {};
+          return undefined;
+        }
         if (now && now.branch !== open.branch) return undefined;
         if (now && mergeWait(now)?.head === answer.head) {
-          const refusal = await owner.replaceWaited(repo, record);
+          const refusal = await owner.replaceWaited(repo, record, took);
           if (refusal) return refusal;
-          owner.clashesEnded(repoId);
           // The new pull request's own line on the feed says what happened; the retried
           // line would say the closed one's checks run again.
+          goesUp = {};
           return undefined;
         }
         if (now?.hold?.head !== answer.head) return BATCH_WORDS.ended;
       }
-      const afterRetry = await owner.recombine(repo, record, "retry");
-      owner.clashesEnded(repoId);
       // The approval-ended stop pushes nothing on Try again too, so the answer says why and what
       // passes rather than reading as done (docs/principles.md, "A refusal carries what passes").
-      const ended = approvalRefused(afterRetry);
-      if (afterRetry.open?.hold && ended.length > 0)
-        return BATCH_WORDS.retryApprovalEnded(
-          label,
-          ended.map((member) => owner.name(afterRetry, member.taskId)),
-          afterRetry.open.head,
-        );
-      if (!afterRetry.open?.hold) owner.note(BATCH_WORDS.retried(repo.name, label));
+      const checked = owner.withCurrentApprovals(repo, record);
+      if (checked !== record) record = owner.save(repoId, checked);
+      const ended = approvalRefused(record);
+      if (ended.length > 0) return retryApprovalEnded(owner, record, label);
+      owner.save(
+        repoId,
+        { ...record, goesUp: { join: "retry", branch: open.branch, head: answer.head } },
+        took,
+      );
+      goesUp = { retry: { label } };
       return undefined;
     }
     const missing = answer.changes.find(
@@ -422,17 +484,23 @@ export async function answerHeldBatch(
       next = done.record;
       sent.push({ member, entry: done.sent, earlier });
     }
-    // Held for the fix: the next pass combines once it is approved (`follow`).
+    // Held for the fix: the next pass combines once it is approved (`follow`). Otherwise the
+    // rest of the batch goes up again now, with its approved fixes.
     const saved = owner.save(
       repoId,
       declareFix
         ? (() => {
-            const withFix = declared(next, declareFix, at);
+            // Held for its fix: a combine asked earlier would push the batch without it.
+            const withFix = declared(wentUp(next), declareFix, at);
             return withFix.repairSet
               ? { ...withFix, repairSet: { ...withFix.repairSet, awaits: declareFix } }
               : withFix;
           })()
-        : next,
+        : {
+            ...next,
+            goesUp: { join: "fixes", branch: open.branch, head: answer.head },
+          },
+      took,
     );
     tellLaterRepair(owner, repoId, record, saved);
     for (const { member, entry, earlier } of sent) {
@@ -445,13 +513,45 @@ export async function answerHeldBatch(
       ...sent.map(({ member }) => member.taskId),
       ...(withdrawFix ? [withdrawFix] : []),
     ]);
-    if (declareFix) return undefined;
-    await owner.recombine(repo, next, "fixes");
-    owner.clashesEnded(repoId);
+    if (!declareFix) goesUp = {};
     return undefined;
-  });
-  if (!refused && declareFix) void owner.pass(repoId);
-  return refused;
+  };
+  // i18n-exempt: a log line, never shown to a person
+  const refused = await waitingOn("the project's batches", () =>
+    owner.serial(repoId, task, async () => {
+      const why = await carry();
+      // A reading that ended or moved the batch meanwhile left the answer nothing to write.
+      if (!why) took();
+      return why;
+    }),
+  );
+  if (refused) return refused;
+  if (declareFix) void owner.pass(repoId);
+  if (!goesUp) return undefined;
+  // The answer is saved with what goes up, so the combine needs no turn of the answer's own:
+  // it offers its turn while it reads, and the answer waits for it to end.
+  await owner.goUp(repoId);
+  if (!goesUp.retry) return undefined;
+  const afterRetry = owner.record(repoId);
+  if (afterRetry.open?.hold && approvalRefused(afterRetry).length > 0)
+    return retryApprovalEnded(owner, afterRetry, goesUp.retry.label);
+  const repo = owner.repo(repoId);
+  if (repo && !afterRetry.open?.hold)
+    owner.note(BATCH_WORDS.retried(repo.name, goesUp.retry.label));
+  return undefined;
+}
+
+/** Try again pushes nothing while a held member's approval ended: the answer names each. */
+function retryApprovalEnded(
+  owner: HeldAnswersOwner,
+  record: BatchRecord,
+  label: string,
+): string | Said {
+  return BATCH_WORDS.retryApprovalEnded(
+    label,
+    approvalRefused(record).map((member) => owner.name(record, member.taskId)),
+    record.open?.head as string,
+  );
 }
 
 /**

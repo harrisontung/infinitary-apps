@@ -1,11 +1,12 @@
 import { cpSync, writeFileSync } from "node:fs";
 import { connect as netConnect } from "node:net";
 import { join } from "node:path";
-import { beforeAll, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
 import { startConnection } from "../../src/core/connection/connection";
 import { absentKeychain, type HostCapabilities } from "../../src/core/host";
-import type { Core } from "../../src/core/index";
+import { type Core, startCore as startCoreNow } from "../../src/core/index";
 import { forkChildProcess } from "../../src/core/sql/forkChildProcess";
+import { BACKGROUND_HOOK_MS, backgroundEnded } from "./backgroundEnds";
 import { claimedPort } from "./claimedPort";
 import { bundleRecordProcess } from "./recordProcessBundle";
 import { scratchDir } from "./scratchDirs";
@@ -25,6 +26,24 @@ let recordProcessEntry: string;
 beforeAll(async () => {
   recordProcessEntry = await bundleRecordProcess();
 }, 60_000);
+
+/**
+ * `startCore`, answering once the work its start began without waiting has
+ * ended, and begun only once the case's own set-up, such as git's clean-up
+ * after a fetch, left none running. A case about the overlap says so with
+ * `overlapsBackgroundWork` (`backgroundEnds.ts`).
+ */
+export async function startCore(...given: Parameters<typeof startCoreNow>): Promise<Core> {
+  await backgroundEnded();
+  const core = await startCoreNow(...given);
+  await backgroundEnded();
+  return core;
+}
+
+// Registered before the file's own hooks, so each end runs after the file stopped its core.
+beforeEach(() => backgroundEnded(), BACKGROUND_HOOK_MS);
+afterEach(() => backgroundEnded(), BACKGROUND_HOOK_MS);
+afterAll(() => backgroundEnded(), BACKGROUND_HOOK_MS);
 
 type OpenedUrl = string;
 

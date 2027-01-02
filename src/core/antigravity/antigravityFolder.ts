@@ -51,14 +51,24 @@ export const ANTIGRAVITY_UNIFIED_TOKEN_FILE_NAME = "antigravity-oauth-token-unif
 /**
  * The empty file agy (1.5.30 and later) writes in its home's `.gemini` at a
  * unified sign-in, the one shared with Google's desktop app. Without it agy
- * does not look for that sign-in and answers as signed out (#1965, #855).
+ * does not look for that sign-in in the system keyring and answers as signed
+ * out (#1965, #855). One kept as files needs the marker below instead.
  */
 export const ANTIGRAVITY_UNIFIED_SESSION_FILE = "antigravity-unified-session";
 
-/** Every name agy may keep its own sign-in under, as a file, in `antigravity-cli`. */
+/**
+ * The empty file agy (1.6.7) keeps beside a unified sign-in's token file. In
+ * a folder given as `--gemini-dir` that holds the token without it, agy
+ * answers as signed out (#2565).
+ */
+export const ANTIGRAVITY_UNIFIED_TOKEN_SESSION_FILE_NAME =
+  "antigravity-oauth-token-unified-session";
+
+/** Every name agy may keep its own sign-in, or its marker, under as a file in `antigravity-cli`. */
 export const AGY_OWN_TOKEN_FILE_NAMES = [
   ANTIGRAVITY_TOKEN_FILE_NAME,
   ANTIGRAVITY_UNIFIED_TOKEN_FILE_NAME,
+  ANTIGRAVITY_UNIFIED_TOKEN_SESSION_FILE_NAME,
 ] as const;
 
 /** Every agy launcher kind the app starts for a folder account. */
@@ -295,11 +305,11 @@ const KEYCHAINS = "Keychains";
  * Makes a Terminal-sign-in account's read home afresh. When agy's own home
  * (`personHome`, as `agyOwnHome` gives it) marks a unified sign-in, the read
  * home gets an empty marker of its own, on every system, so agy looks for
- * that sign-in (#1965, #855); the marker carries no sign-in. That sign-in
- * lives in the person's login keychain, which macOS finds under the home
- * folder's `Library/Keychains`, so on macOS the home links that one folder
- * to the person's own; Windows and Linux keep the sign-in outside the home
- * folder.
+ * that sign-in in the system keyring (#1965, #855); the marker carries no
+ * sign-in. On macOS that keyring is the person's login keychain, found under
+ * the home folder's `Library/Keychains`, so there the home links that one
+ * folder to the person's own; Windows and Linux keep theirs outside the home
+ * folder. `linkAgyOwnSignIn` links a sign-in kept as files.
  */
 export function prepareAntigravityReadHome(
   readHome: string,

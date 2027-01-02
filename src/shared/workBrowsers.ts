@@ -1,4 +1,10 @@
 import { z } from "zod";
+import { OWN_CHROME_ACTS } from "./ownChrome/acts";
+import {
+  ownChromeChangedSchema,
+  ownChromeChangeSchema,
+  ownChromeViewSchema,
+} from "./ownChrome/setting";
 import { privateSiteSchema } from "./privateSites";
 import {
   heldSignInSchema,
@@ -38,7 +44,10 @@ export const browserOrders = {
   /** The home's browser policy applies in addition to this computer's own. */
   "inf:task-browser:policy": {
     effect: "change",
-    request: z.tuple([z.strictObject({ disabled: z.boolean() })]),
+    // `ownChromeOff` (`own-chrome`): the home's organization keeps the person's own Chrome out of every task; without it, it does not.
+    request: z.tuple([
+      z.strictObject({ disabled: z.boolean(), ownChromeOff: z.literal(true).optional() }),
+    ]),
     response: doneSchema,
   },
   /** Every browser fact it keeps, by task: asked each time it comes into reach. */
@@ -252,7 +261,33 @@ export const browserOrders = {
     request: z.tuple([]),
     response: taskBrowserCommandResultSchema,
   },
-  /** The captain changed the private sites list: every browser there checks names against it at once. */
+  /** The captain's choice about their own Chrome on that computer, for Settings (`own-chrome`). */
+  "inf:task-browser:own-chrome": {
+    effect: "read",
+    request: z.tuple([]),
+    response: ownChromeViewSchema,
+  },
+  /** One press of the captain's in that computer's box (`own-chrome`). */
+  "inf:task-browser:own-chrome-set": {
+    effect: "change",
+    request: z.tuple([ownChromeChangeSchema]),
+    response: ownChromeChangedSchema,
+  },
+  /**
+   * The captain's click on a request card's button for their own Chrome
+   * there (`own-chrome`): the page opens in it, signed in as they are, and
+   * goes back to its crewmate.
+   */
+  "inf:task-browser:use-own-chrome": {
+    effect: "change",
+    request: aboutBrowser({
+      handle: taskBrowserHandleSchema,
+      site: z.string().min(1).max(260),
+      act: z.enum(OWN_CHROME_ACTS),
+    }),
+    response: taskBrowserCommandResultSchema,
+  },
+  /** The captain changed the private sites list: a removed site is blocked there at once, an added one reached once that computer read the list again. */
   "inf:task-browser:private-sites": {
     effect: "change",
     request: z.tuple([z.strictObject({ sites: z.array(privateSiteSchema) })]),

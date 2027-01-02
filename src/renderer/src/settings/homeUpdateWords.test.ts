@@ -81,6 +81,18 @@ describe("the first mate's computer's update row", () => {
     expect(idle.list).toBeNull();
   });
 
+  it("names the open terminals the restart ends, before what cannot be undone", () => {
+    const terminals = ["Rebuild the system", "Sign in to the registry"];
+    const { lines } = homeUpdateConfirm(
+      { ...OFFERED, stops: { ...OFFERED.stops, terminals } },
+      "Mac mini",
+    );
+    expect(lines.slice(-2)).toEqual([
+      "A terminal ends when its computer updates or restarts. Open now: Rebuild the system and Sign in to the registry.",
+      expect.stringContaining("cannot be undone"),
+    ]);
+  });
+
   // The plan's preview leaves a computer that needs a person out of what follows by itself.
   it("names only the computers that follow by themselves as following after", () => {
     const steps = ["same", "behind", "getting", "waiting", "restarting", "away"];
@@ -117,6 +129,14 @@ describe("the first mate's computer's update row", () => {
       "0.7.2-alpha.585, up to date.",
     );
     expect([homeUpdateUnderWay(later), homeUpdateOffersUpdate(later)]).toEqual([false, false]);
+  });
+
+  // Intent (#3530): someone elsewhere cannot send the words the update waits for, so the line says where they are.
+  it("says the update waits for words written on that computer", () => {
+    const waits: HomeUpdate = { ...OFFERED, step: "saving", waitingFor: [], words: true };
+    expect(homeUpdateLine(waits, "Mac mini")).toBe(
+      "The update on Mac mini waits until the message or reply being typed or dictated there is sent or cleared.",
+    );
   });
 
   // INF-12196, the captain's pick: wait 2 minutes, then cut what still runs.

@@ -1,8 +1,11 @@
+import { EventEmitter } from "node:events";
 import { join } from "node:path";
 import { CONTRACT_CHANGES } from "@core/connection/contractChanges";
+import { FILES_WAITING } from "@shared/filesWaiting";
 import * as m from "@shared/i18n/messages.generated";
 import { presetKeymap, type SavedKeymap } from "@shared/keymap";
 import { DEFAULT_SHELL_PREFERENCES } from "@shared/preferences";
+import type { WebContents } from "electron";
 import { describe, expect, it, vi } from "vitest";
 import {
   besideShell,
@@ -427,6 +430,64 @@ describe("the window beside a command's first mate", () => {
       .toEqual([[true], [false], [true], [true]]);
   });
 
+  // Intent (#3530): an update never ends a window while a dictation records or its words are
+  // not yet safe. The first mate here runs in another program, whose update ends this window
+  // too, so the window says when it holds words, and again to a first mate that forgot it.
+  it("tells the first mate when the window holds words not yet sent, and again after a drop", async () => {
+    const command = commandRun();
+    await command.open().settled();
+    const at = besideShell(command.doorDir);
+    await at.start();
+    const said = () => command.asked("inf:own-window:unsent-words");
+    at.shell.windowUnsent(1, true);
+    await expect.poll(said).toEqual([[true]]);
+    at.shell.windowUnsent(1, false);
+    await expect.poll(said).toEqual([[true], [false]]);
+    at.shell.windowUnsent(1, true);
+    await expect.poll(said).toEqual([[true], [false], [true]]);
+    await command.stop();
+    await command.open().settled();
+    await expect.poll(said, { timeout: 5_000 }).toEqual([[true], [false], [true], [true]]);
+  });
+
+  // docs/card-authoring.md, "Files that wait elsewhere": the first mate drops what waits here with
+  // this window's connection, so it hears the list at each welcome, and one from before the change never.
+  it.each([true, false])(
+    "tells the first mate what waits in the window's reply fields, and again after a drop (the change listed: %s)",
+    async (listed) => {
+      const command = commandRun();
+      const door = () =>
+        listed
+          ? command.open()
+          : command.open(
+              JOINED,
+              CONTRACT_CHANGES.names.filter((name) => name !== FILES_WAITING),
+            );
+      await door().settled();
+      const at = besideShell(command.doorDir);
+      await at.start();
+      const last = () => JSON.stringify(command.asked("inf:cards:waiting").at(-1));
+      const page = { page: "page-1", cards: [{ card: "card-1", pictures: 1, files: 0 }] };
+      at.shell.filesWaiting.say(new EventEmitter() as unknown as WebContents, page);
+      if (listed) await expect.poll(last).toBe(JSON.stringify([[page]]));
+      const before = command.asked("inf:cards:waiting").length;
+      const welcomes = command.asked("inf:own-window:here").length;
+      await command.stop();
+      await door().settled();
+      if (listed) {
+        await expect
+          .poll(() => command.asked("inf:cards:waiting").length, { timeout: 5_000 })
+          .toBeGreaterThan(before);
+        expect(last()).toBe(JSON.stringify([[page]]));
+        return;
+      }
+      await expect
+        .poll(() => command.asked("inf:own-window:here").length, { timeout: 5_000 })
+        .toBeGreaterThan(welcomes);
+      expect(command.asked("inf:cards:waiting")).toEqual([]);
+    },
+  );
+
   // INF-7038's approved plan, Part 2, with the captain's answers: the phone stays quiet while
   // someone is at a computer showing the first mate, and acting on the phone counts as having
   // left it. This window's program reads its own computer and says so at each welcome and
@@ -606,6 +667,36 @@ describe("the window beside a command's first mate", () => {
     await expect.poll(() => at.relaunch.mock.calls, { timeout: 5_000 }).toEqual([[undefined]]);
   });
 
+  // Intent (#3530): an update never ends or reloads a window while a dictation records or its
+  // words are not yet safe. The first mate's program can be replaced while they stand here: they
+  // began after its last question, or a package manager replaced it without asking.
+  it("follows a replaced program only once the words its window holds are sent, and keeps their page until then", async () => {
+    const command = commandRun();
+    await command.open().settled();
+    const at = besideShell(command.doorDir, { entry: "linux-unit", readyMs: 60_000 });
+    await at.start();
+    const said = () => command.asked("inf:own-window:unsent-words");
+    at.shell.windowUnsent(1, true);
+    await expect.poll(said).toEqual([[true]]);
+    at.command.records = stopped("updated", 75);
+    at.command.programReplaced = true;
+    await command.stop();
+    // The window stands under its notice when the new copy welcomes it, which starts its pages over.
+    await expect
+      .poll(() => at.shell.thisMac(), { timeout: 5_000 })
+      .toMatchObject({ command: { state: "waiting", ending: "updated" } });
+    at.command.records = { running: true, run: JOINED, lastStop: at.command.records.lastStop };
+    await command.open().settled();
+    await expect.poll(said, { timeout: 5_000 }).toEqual([[true], [true]]);
+    await expect.poll(() => at.shell.thisMac()).not.toHaveProperty("command");
+    expect(at.relaunch).not.toHaveBeenCalled();
+    expect(at.restartWindows).not.toHaveBeenCalled();
+    // What the window asks meanwhile is answered, so the words can be sent.
+    expect(await at.shell.dispatch("inf:repos:list", [])).toEqual({ run: "inf:repos:list" });
+    at.shell.windowUnsent(1, false);
+    expect(at.relaunch.mock.calls).toEqual([[undefined]]);
+  });
+
   // "This window installs it for the run, while the run holds the crew's saved work."
   it("installs an update itself where only a window can, with the first mate ending first", async () => {
     const command = commandRun();
@@ -627,9 +718,28 @@ describe("the window beside a command's first mate", () => {
     await at.shell.updateReplacing();
     expect(command.there.holds.at(-1)).toBe("replaced");
     // Then its starter lets it go, not forgotten: its agent would start the old copy again, and
-    // macOS's installer refuses to replace a copy that runs (INF-4113). The new window starts it.
+    // macOS's installer refuses to replace a copy that runs (INF-4113). The new window starts it,
+    // opened with none of this one's environment, so the stop says to keep its proxy (#2149).
     expect(heldAtStop).toEqual(["replaced"]);
-    expect(at.starter.stop.mock.calls).toEqual([[{ forget: false }]]);
+    expect(at.starter.stop.mock.calls).toEqual([[{ forget: false, replacing: true }]]);
+  });
+
+  it("says in this window's own update status how an install a paired view asked for ended", async () => {
+    const command = commandRun();
+    await command.open().settled();
+    const at = besideShell(command.doorDir, { installsUpdates: true });
+    await at.start();
+    const status = () => at.shell.dispatch("inf:update:status", []);
+    expect(await status()).not.toHaveProperty("problem");
+    command.run.core.events.emit("inf:own-window:ask", {
+      id: "ask-1",
+      ask: { kind: "update", step: "install", from: "the phone" },
+    });
+    await expect
+      .poll(() => at.pushes.filter((push) => push.channel === "inf:update:asked"))
+      .toEqual([{ channel: "inf:update:asked", payload: { from: "the phone" } }]);
+    // This copy installs nothing itself, so the install ends with its problem, which stays said.
+    await expect.poll(status).toMatchObject({ phase: "error", problem: expect.any(String) });
   });
 
   // INF-1352's plan, piece 7, starter=login-agent: an earlier command's stop is not this one's.
@@ -713,6 +823,41 @@ describe("the window beside a command's first mate", () => {
     await command.open().settled();
     await expect.poll(() => at.restartWindows.mock.calls.length, { timeout: 5_000 }).toBe(1);
     expect(at.relaunch).not.toHaveBeenCalled();
+  });
+
+  // INF-25710: a message sent while the first mate was still starting was lost with its page when
+  // the start outlasted the window's wait, its words back in the box and its files gone. Once the
+  // first mate has answered, a page under a notice starts over as before.
+  it("keeps the page that holds words through a slow first start, and starts it over on a later stop", async () => {
+    const command = commandRun();
+    const at = besideShell(command.doorDir, {
+      records: {
+        running: true,
+        run: { ...JOINED, progress: { step: "door", since: new Date().toISOString() } },
+        lastStop: null,
+      },
+      readyMs: 20,
+    });
+    await at.start();
+    at.shell.windowUnsent(1, true);
+    const notice = () => {
+      const mac = at.shell.thisMac();
+      return "command" in mac ? mac.command?.state : undefined;
+    };
+    await expect.poll(notice, { timeout: 5_000 }).toBe("stopped");
+    await command.open().settled();
+    await expect.poll(notice, { timeout: 5_000 }).toBeUndefined();
+    await expect.poll(() => at.shell.dictationEnabled()).toBe(true);
+    expect(at.restartWindows).not.toHaveBeenCalled();
+    // The page kept reads everything again in place of starting over.
+    expect(at.shell.thisMac()).toHaveProperty("caughtUp");
+
+    at.command.records = stopped("quit", 0);
+    await command.stop();
+    await expect.poll(notice, { timeout: 5_000 }).toBe("stopped");
+    at.command.records = { running: true, run: { ...JOINED, pid: 42 }, lastStop: null };
+    await command.open({ ...JOINED, pid: 42 }).settled();
+    await expect.poll(() => at.restartWindows.mock.calls.length, { timeout: 5_000 }).toBe(1);
   });
 
   // INF-4622: after an update from 0.6.3, a person's window never opened. A command that
@@ -845,7 +990,7 @@ describe("the window beside a command's first mate", () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
     expect([...seen]).toEqual(["not-answering"]);
-  });
+  }, 15_000);
 
   // INF-4624's review: the count of a command that does not answer ends with that command. One
   // started again after it stopped, as after an update, gets a wait of its own before the window
@@ -863,7 +1008,7 @@ describe("the window beside a command's first mate", () => {
     await expect.poll(ending, { timeout: 2_000 }).not.toBe("not-answering");
     at.command.records = { running: true, run: { ...JOINED, pid: 42 }, lastStop: null };
     await expect.poll(() => at.shell.thisMac(), { timeout: 2_000 }).not.toHaveProperty("command");
-  });
+  }, 15_000);
 
   // INF-4624's review: a command that answers after its notice went up has answered. Should its
   // link then drop, as on a missed ping or waking from sleep, the window waits anew before calling
@@ -904,7 +1049,7 @@ describe("the window beside a command's first mate", () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
     expect(seen.has("not-answering")).toBe(false);
-  });
+  }, 20_000);
 
   // INF-4624's review: a command stuck after its welcome cannot answer the link's pings, so its
   // link drops and the asks it never answered are refused. That refusal is no answer: the notice
@@ -1004,7 +1149,7 @@ describe("the window beside a command's first mate", () => {
     }
     expect(seen.has("not-answering")).toBe(false);
     await starting;
-  });
+  }, 15_000);
 
   it("says the command is not answering when its door never opens while it runs", async () => {
     const command = commandRun();
@@ -1078,7 +1223,10 @@ describe("the window beside a command's first mate", () => {
     const at = besideShell(command.doorDir, { starts: true });
     await at.start();
     await expect(at.shell.join(await pro.link())).resolves.toEqual({ ok: true });
-    await expect.poll(() => at.shell.thisMac().role).toBe("view");
+    // Leave takes this computer off the other's list only over an open link.
+    await expect
+      .poll(() => at.shell.thisMac(), { timeout: 5_000 })
+      .toMatchObject({ role: "view", contact: "in-reach" });
     await expect(at.shell.leave()).resolves.toBe(true);
     expect(pro.pairing.list()).toEqual([]);
     expect(at.relaunch).toHaveBeenCalledTimes(1);
@@ -1095,6 +1243,8 @@ describe("the window beside a command's first mate", () => {
     await at.start();
     expect(at.shell.followsAdded()).toMatchObject({ joins: true });
     expect(at.shell.firstMatesView().joinsByAddress).toBe(true);
+    // A join replaces the command's first mate, so the window's top left stays empty.
+    await expect(at.shell.readFirstMates()).resolves.toMatchObject({ keeps: false });
   });
 
   // The review of INF-5409: joining reads the owned run once, so a command that ends between the

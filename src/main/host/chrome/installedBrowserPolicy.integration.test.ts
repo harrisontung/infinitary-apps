@@ -3,17 +3,16 @@ import { createHash, createPublicKey } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { connect as netConnect } from "node:net";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import { type ConnectionGuardHandle, startConnectionGuard } from "@core/browser/connectionGuard";
 import type { HostBrowserOpen, HostBrowserPage, HostDownloadOutcome } from "@core/host";
 import { systemPolicyIo } from "@core/policy/readPolicy";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { installedBrowser } from "../../../../scripts/installed-browser";
 import { NO_CLIPBOARD } from "../../../../tests/helpers/chromeEngineSite";
 import { scratchDir } from "../../../../tests/helpers/scratchDirs";
 import { type ChromeEngine, createChromeEngine } from "./chromeEngine";
 import { readInstalledBrowserPolicy } from "./chromePolicy";
-import { findChrome } from "./findChrome";
 
 /**
  * Google Chrome's own managed policy in the crew's browser under
@@ -21,8 +20,9 @@ import { findChrome } from "./findChrome";
  * "Under the organization's policy"), with a real policy file in
  * /etc/opt/chrome/policies/managed: a forced extension starts before the
  * first page, URLBlocklist refuses a page, DownloadRestrictions saves
- * nothing, and RemoteDebuggingAllowed false refuses the open before Chrome
- * starts. Writing that folder needs root and changes the computer for
+ * nothing, RemoteDebuggingAllowed false refuses the open before Chrome
+ * starts, a policy on sign-ins (outside issue #2235) leaves the pages opening
+ * or refuses the open, and one that sets the proxy refuses it. Writing that folder needs root and changes the computer for
  * every Chrome on it, so the file acts only on a throwaway GitHub-hosted
  * Linux runner that asks for it (installed-browser-policy.yml), never a
  * self-hosted one, and is skipped everywhere else.
@@ -34,8 +34,7 @@ const asked =
   process.env.GITHUB_ACTIONS === "true" &&
   process.env.RUNNER_ENVIRONMENT === "github-hosted" &&
   process.env.INFINITARY_INSTALLED_BROWSER_POLICY === "1";
-const chrome =
-  asked && process.env.DISPLAY ? findChrome("linux", process.env, homedir()) : undefined;
+const chrome = asked && process.env.DISPLAY ? installedBrowser("chrome") : undefined;
 
 // Each case starts its own Chrome; the forced extension's install comes first.
 vi.setConfig({ testTimeout: 90_000 });
@@ -203,6 +202,7 @@ async function opening(downloads?: string): Promise<{
       port: guard.port,
       username: guard.username,
       password: guard.password,
+      checkSignIn: guard.checkSignIn,
     },
     allow: () => true,
     onRefused: ignore,
@@ -312,5 +312,33 @@ describe.skipIf(!chrome)("Google Chrome's own managed policy in the crew's brows
       extension: missing,
     });
     await vi.waitFor(() => expect(existsSync(profileDir)).toBe(false), { timeout: 10_000 });
+  });
+
+  it.each([
+    ["Basic over plain http is off", { BasicAuthOverHttpEnabled: false }],
+    ["the schemes leave Basic out", { AuthSchemes: "digest,ntlm,negotiate" }],
+  ])("opens a page when %s", async (_name, policy) => {
+    writeChromePolicy(policy);
+    const { open, guard } = await opening();
+    const { made } = freshEngine();
+    const page = await openAsCore(made, open, guard);
+    expect(await page.load(local("/"))).toMatchObject({ ok: true });
+    page.close();
+  });
+
+  it("refuses the open when the schemes leave no sign-in the guard offers", async () => {
+    writeChromePolicy({ AuthSchemes: "ntlm,negotiate" });
+    const { open, guard } = await opening();
+    const { made } = freshEngine();
+    await expect(openAsCore(made, open, guard)).rejects.toMatchObject({ reason: "sign-in-off" });
+  });
+
+  it("refuses the open when the policy sends Chrome through another proxy", async () => {
+    writeChromePolicy({
+      ProxySettings: { ProxyMode: "fixed_servers", ProxyServer: `127.0.0.1:${site.port}` },
+    });
+    const { open, guard } = await opening();
+    const { made } = freshEngine();
+    await expect(openAsCore(made, open, guard)).rejects.toMatchObject({ reason: "guard-bypassed" });
   });
 });

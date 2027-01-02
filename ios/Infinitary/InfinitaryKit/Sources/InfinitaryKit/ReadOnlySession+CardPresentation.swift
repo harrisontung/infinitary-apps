@@ -21,10 +21,20 @@ extension ReadOnlySession {
     }
 
     /// Brings a card held off the stack forward (`PhoneCard.comesForward`): the computer puts it on the stack on every
-    /// screen and turns Home to it (`open_card_shown`), as a window's bring forward does.
+    /// screen and turns Home to it (`open_card_shown`), as a window's bring forward does. Whether it may is the
+    /// computer's to judge, so what was pressed shows it working (`bringing`) and nothing moves before the answer.
     public func bringForward(_ id: String) async throws {
-        let result = try await ask(.show, [.string(id)])
-        if let refusal = result["refusal"].text { throw PhoneRequestError(refusal) }
+        guard bringing.insert(id).inserted else { throw CancellationError() }
+        defer { bringing.remove(id) }
+        changeNotice = nil
+        do {
+            let result = try await ask(.show, [.string(id)])
+            if let refusal = result["refusal"].text { throw PhoneRequestError(refusal) }
+        } catch {
+            let words = if case PhoneError.unavailable = error { changeRefusal ?? error.localizedDescription } else { error.localizedDescription }
+            changeNotice = PhoneChangeNotice(words: words)
+            throw error
+        }
     }
 
     public func readPast(_ id: String) async throws {
@@ -66,14 +76,14 @@ extension ReadOnlySession {
         let newest = cards.first { $0.id == sighting.card }
         let seen = newest?.currentUpdateSeen == true
             ? nil : ledger.add(.seen(card: sighting.card, lifecycle: sighting.lifecycle, update: sighting.update))
-        if seen != nil { refold() }
+        if seen != nil { drawnIntents = ledger.drawn; refold() }
         do {
             _ = try await ask(.seenUpdate, [.string(sighting.card), .string(sighting.lifecycle), .string(sighting.update)])
             owedSightings.remove(sighting)
             if let seen { accept(seen) }
         } catch {
             owedSightings.insert(sighting)
-            if let seen, ledger.drop(seen) != nil { refold() }
+            if let seen, step(.refused(seen), words: nil) { refold() }
         }
     }
 

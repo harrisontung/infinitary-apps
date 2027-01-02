@@ -25,7 +25,11 @@ The three raw-pool fallbacks read the listed set too, so an unslotted catalog's 
 - the candidate walk's tail;
 - the first mate model's derivation.
 
-If nothing listed is available either, routing falls back to the whole pool rather than routing nothing.
+If nothing listed is available either,
+routing falls back to the whole pool for a person who never changed a level;
+for one who did,
+work waits for a model in their levels (`docs/routing.md`,
+"The fallback").
 
 Families are data, beside `STARTER_SLOTS` in `src/shared/modelSlots.ts`:
 
@@ -155,7 +159,16 @@ part 3;
 the captain's answer "Both:
 on its own,
 plus that menu item").
-It reads that one account's list now through `inf:models:check` (`AccountStore.checkAccount`), the same read the schedule above starts, except that a Pi account's press asks pi.dev at once even inside Pi's own 4-hour window (Pi's `force`, one catalog request with no key and no tokens) and answers failed when that catalog did not land; then its own list, a Claude account's client list, and for Antigravity the offer check (`AntigravityHome.checkAccount`, `docs/antigravity-client.md`, "The model list").
+It reads that one account's list now through `inf:models:check` (`AccountStore.checkAccount`),
+the same read the schedule above starts,
+except that a Pi account's press asks pi.dev at once even inside Pi's own 4-hour window (Pi's `force`,
+one catalog request with no key and no tokens) and answers failed when that catalog did not land;
+then its own list,
+a Claude account's client list,
+and for Antigravity the offer check (`AntigravityHome.checkAccount`,
+`docs/antigravity-client.md`,
+"The model list"),
+which first waits for a scheduled allowance read in progress.
 No read sends a model turn, and a newly offered model lands as any read's does ("The news").
 The answer is one of a closed set (`ModelCheckOutcome`, `src/shared/modelCheck.ts`), and the row says it for a minute under its name (`modelChecks.ts`): "Checked just now", or why not - busy (the account's sign-in is being updated: a Claude sign-in, sign-out or renewal rewrites its store, or Antigravity's sign-in runs), said as "Not checked: this account's sign-in is being updated.
 It checks again on its own later.", signed out, too slow, the provider's program missing, or any other failure.
@@ -364,7 +377,15 @@ Specified in the design skill, `components/quota/ModelsBoard.prompt.md`:
 
 The first mate's model list (`models_by_intelligence_bucket`, `FirstmateContext.modelBucketLines`) has one row per placed model and none for models in no level.
 After the placed rows, one line counts the offered models in no level per provider, listed and by-name alike, since each still runs when a task names it, and names the read that lists them.
-When nothing placed is available, the line says which fallback automatic routing uses instead (`ModelSlots.routable`'s rung): the starter levels, every listed model at medium, or every signed-in model at medium.
+When nothing placed is available,
+the line says that work naming no model waits,
+once the person changed a level themselves,
+or which fallback automatic routing uses instead (`ModelSlots.routable`'s rung;
+`docs/routing.md`,
+"The fallback"):
+the starter levels,
+every listed model at medium,
+or every signed-in model at medium.
 The `models.offered` read (`app_state`, `src/core/pi/appReads.ts`) lists those models over `ModelSlots.view()`: key, name, provider, and computer when not this one, narrowed by an optional text to the rows holding each of its words, a hundred rows at most.
 A provider can offer hundreds of models by name, so the list carries the count and the read carries the rows.
 

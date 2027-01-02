@@ -8,6 +8,7 @@ import { PanelExpandChevron } from "@infinitary/ui";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Group } from "./panel";
+import { type RowPresses, withRowAnswer, withRowPress } from "./rowPresses";
 
 function task(overrides: Partial<PanelTaskRow> = {}): PanelTaskRow {
   return {
@@ -52,7 +53,7 @@ function board(): PanelTaskBoard {
 }
 
 function group(
-  name: "backlog" | "landed" | "earlier",
+  name: "waiting" | "working" | "queued" | "backlog" | "landed" | "earlier",
   open: boolean,
   row: PanelFoundTask = task(),
   litTaskId: string | null = null,
@@ -89,7 +90,7 @@ describe("the earlier group", () => {
   it("is labelled earlier, has no expand control, and is open", () => {
     const html = group("earlier", true, earlierTask);
     expect(html).toContain('data-now-group="earlier"');
-    expect(html).toContain(">earlier<");
+    expect(html).toContain(">Earlier<");
     expect(html).not.toContain("aria-expanded");
     expect(html).not.toContain("data-now-caret");
     expect(html).toContain('data-now-row="t9"');
@@ -100,7 +101,7 @@ describe("the earlier group", () => {
     // The status is in the name too: the keyboard and a screen reader get
     // what the pointer reads in the row's tooltip.
     expect(html).toContain(
-      'aria-label="FI3-81 · Investigate idle answer-task cleanup · firstmate-3000 · Done"',
+      'aria-label="FI3-81, Investigate idle answer-task cleanup, firstmate-3000, Done"',
     );
     expect(html).toContain("data-now-dot");
     expect(html).toContain('data-now-status="done"');
@@ -115,9 +116,9 @@ describe("the earlier group", () => {
       match: { in: "report", ref: "7", snippet: "…idle rows close themselves" },
     });
     expect(inReport).toContain(
-      '<span data-now-match="">In a report · <bdi>…idle rows close themselves</bdi></span>',
+      '<span data-now-match="">In a report <bdi>…idle rows close themselves</bdi></span>',
     );
-    expect(inReport).toContain('· Done · In a report: …idle rows close themselves"');
+    expect(inReport).toContain(', Done, In a report: …idle rows close themselves"');
     expect(group("earlier", true, { ...earlierTask, match: { in: "title" } })).not.toContain(
       "data-now-match",
     );
@@ -142,6 +143,58 @@ describe("a group that opens and closes", () => {
   });
 });
 
+describe("the groups that start open (issue 2211)", () => {
+  it.each(["working", "queued"] as const)(
+    "%s closes to its count, and keeps the count and mark while open",
+    (name) => {
+      const row = task({ status: name === "queued" ? "open" : "active" });
+      const closed = group(name, false, row);
+      expect(closed).toContain('aria-expanded="false"');
+      expect(closed).toContain(`data-now-count="${name}">1<`);
+      expect(closed).not.toContain('data-now-row="t1"');
+      const open = group(name, true, row);
+      expect(open).toContain('aria-expanded="true"');
+      expect(open).toContain(`data-now-count="${name}">1<`);
+      expect(open).toContain('data-now-row="t1"');
+    },
+  );
+
+  // Pull request 3037's review: no decision hides behind a fold.
+  it("never folds Waiting on you", () => {
+    const html = group("waiting", true, task({ waitingCardId: "c1" }));
+    expect(html).not.toContain("aria-expanded");
+    expect(html).not.toContain("data-now-count");
+  });
+
+  // The same review: the header agrees with the top bar (`countsAsWorking`).
+  it("leaves a resting task out of Working's count", () => {
+    const resting = task({
+      id: "t2",
+      status: "active",
+      // As the board sends it, past the row's type.
+      ...({ workPosture: { state: "idle", reason: "waiting", maintainers: true } } as object),
+    });
+    const html = renderToStaticMarkup(
+      <Group
+        group="working"
+        rows={[task({ status: "active" }), resting].map((row) => ({
+          task: row,
+          group: "working",
+          depth: 0,
+        }))}
+        board={board()}
+        open
+        selectedTaskIds={[]}
+        litTaskId={null}
+        onToggle={() => {}}
+        onOpen={() => {}}
+      />,
+    );
+    expect(html).toContain('data-now-count="working">1<');
+    expect(html).toContain('data-now-row="t2"');
+  });
+});
+
 // INF-3750's option B: a collapsed Done counts the rows a board read without
 // its closed rows left out beside the ones it holds.
 describe("a Done group whose closed rows were left out", () => {
@@ -160,6 +213,61 @@ describe("a Done group whose closed rows were left out", () => {
       />,
     );
     expect(html).toMatch(/data-now-count="landed"[^>]*>5</);
+  });
+});
+
+// primitives/predicted-changes.md: a control stands as pressed until the app answers it, and says its own refusal.
+describe("two rows pressed before the first is answered", () => {
+  const waits = {
+    startPolicy: "on-request",
+    moves: { "start-task": { ok: true } } as PanelTaskRow["moves"],
+  } as const;
+  const start = task({ id: "t1", ...waits });
+  const pin = task({ id: "t2", key: "FI3-13", ...waits });
+  const rowsWith = (presses: RowPresses) => {
+    const html = renderToStaticMarkup(
+      <Group
+        group="backlog"
+        rows={[start, pin].map((row) => ({ task: row, group: "backlog" as const, depth: 0 }))}
+        board={board()}
+        open
+        selectedTaskIds={[]}
+        litTaskId={null}
+        onToggle={() => {}}
+        onOpen={() => {}}
+        presses={presses}
+      />,
+    );
+    return {
+      busy: /data-now-start="t1"[^>]*aria-disabled="true"/.test(html),
+      says: [...html.matchAll(/data-now-refusal=""[^>]*>([^<]*)/g)].map(([, words]) => words),
+    };
+  };
+  const press = () => ({ updatedAt: 1, refusal: null });
+  const [starting, pinning] = [press(), press()];
+  const both = withRowPress(withRowPress({}, start, "start", starting), pin, "pin", pinning);
+
+  it("keeps the first Start busy once the other row's pin is answered", () => {
+    expect(rowsWith(both)).toEqual({ busy: true, says: [] });
+    expect(rowsWith(withRowAnswer(both, pin, "pin", pinning, null))).toEqual({
+      busy: true,
+      says: [],
+    });
+  });
+
+  it("says each row's own refusal, and frees a Start only by its own answer", () => {
+    const pinRefused = withRowAnswer(both, pin, "pin", pinning, "It was archived.");
+    expect(rowsWith(pinRefused)).toEqual({ busy: true, says: ["It was archived."] });
+    const answered = withRowAnswer(pinRefused, start, "start", starting, null);
+    expect(rowsWith(answered)).toEqual({ busy: false, says: ["It was archived."] });
+  });
+
+  it("leaves a control pressed again to its newer press", () => {
+    const again = withRowPress(both, start, "start", press());
+    expect(rowsWith(withRowAnswer(again, start, "start", starting, "It moved."))).toEqual({
+      busy: true,
+      says: [],
+    });
   });
 });
 

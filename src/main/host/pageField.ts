@@ -1,5 +1,6 @@
 import type { HostBrowserBox } from "@core/host";
 import type { TaskBrowserField, TaskBrowserFieldKind } from "@shared/taskBrowser";
+import { namedScript } from "./namedScripts";
 import type { ProtocolPage, ProtocolState } from "./pageProtocol";
 
 /**
@@ -23,15 +24,6 @@ export type FieldFacts = {
 const DEPTH = 16;
 /** The remote objects one reading holds, let go together at its end. */
 const GROUP = "infinitary-field";
-
-const FACTS = `function () {
-  const tag = this.localName;
-  if (tag === "input" || tag === "textarea") {
-    if (this.disabled || this.readOnly) return null;
-    return { tag, type: this.type, mode: this.inputMode, autocomplete: this.autocomplete };
-  }
-  return this.isContentEditable ? { tag: "editable" } : null;
-}`;
 
 const BY_TYPE: Record<string, TaskBrowserFieldKind> = {
   text: "text",
@@ -85,7 +77,7 @@ export async function focusedField(
   const documentOf = async (): Promise<string | undefined> => {
     const { result } = await page.sendTo<{ result: Remote }>(
       "Runtime.evaluate",
-      { expression: "document", objectGroup: GROUP },
+      { expression: namedScript("document"), objectGroup: GROUP },
       sessionId,
     );
     return result.objectId;
@@ -105,7 +97,7 @@ export async function focusedField(
         "Runtime.callFunctionOn",
         {
           objectId: root,
-          functionDeclaration: "function () { return this.activeElement; }", // i18n-exempt: a script the page runs
+          functionDeclaration: namedScript("activeElement"),
           objectGroup: GROUP,
         },
         sessionId,
@@ -114,7 +106,11 @@ export async function focusedField(
       const [{ result: facts }, { node }] = await Promise.all([
         page.sendTo<{ result: { value?: FieldFacts | null } }>(
           "Runtime.callFunctionOn",
-          { objectId: active.objectId, functionDeclaration: FACTS, returnByValue: true },
+          {
+            objectId: active.objectId,
+            functionDeclaration: namedScript("fieldFacts"),
+            returnByValue: true,
+          },
           sessionId,
         ),
         page.sendTo<{ node: Described }>(

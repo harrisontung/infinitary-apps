@@ -40,6 +40,19 @@ function runAsChild(command: string): Promise<string> {
   });
 }
 
+it("hands on none of another app's settings for its crew's pushes, and keeps the person's own", () => {
+  vi.stubEnv("INFINITARY_GIT_SETTINGS", "/other/push-receiver.gitconfig");
+  vi.stubEnv("GIT_CONFIG_SYSTEM", "/other/push-receiver.gitconfig");
+  try {
+    expect(hostEnv()).not.toHaveProperty("INFINITARY_GIT_SETTINGS");
+    expect(hostEnv()).not.toHaveProperty("GIT_CONFIG_SYSTEM");
+    vi.stubEnv("GIT_CONFIG_SYSTEM", "/own/gitconfig");
+    expect(hostEnv().GIT_CONFIG_SYSTEM).toBe("/own/gitconfig");
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
 describe("withTaskShell (a session's own shell over the host's)", () => {
   it("adds its variables and puts its folders first on the search path, once each", () => {
     const env = withTaskShell(

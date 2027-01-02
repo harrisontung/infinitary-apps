@@ -47,7 +47,7 @@ const COMMAND_KEY_RULES: Record<string, { verb: string; says: string }[]> = {
     { verb: "prepare", says: "write for a stranger" },
     {
       verb: "prepare",
-      says: "publishable true declares you read it whole once as that stranger and it holds nothing personal or local",
+      says: "sending it declares you read it whole once as that stranger and it holds nothing personal or local",
     },
     {
       verb: "check",
@@ -57,7 +57,7 @@ const COMMAND_KEY_RULES: Record<string, { verb: string; says: string }[]> = {
   "infinitary-forge-axi": [
     {
       verb: "write",
-      says: "Only for a write your task would keep, on your own project or through the github.com sign-in: a yes still standing whose words cover it - a heard direction's d: id, an Already allowed card, or standing.",
+      says: "Only for a write your task would keep, on your own project or through the github.com sign-in: a yes still standing whose words cover it - a confirmed direction's d: id, an Already allowed card, or standing.",
     },
   ],
 };

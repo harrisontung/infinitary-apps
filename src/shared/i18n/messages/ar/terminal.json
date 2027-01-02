@@ -7,6 +7,7 @@
   "terminalStepFolderMissing": "هذا المجلد غير موجود هنا، لذا لم يعمل شيء.",
   "terminalStepFolderVersion": "هذا المجلد على إصدار آخر، لذا لم يعمل شيء. هو على:",
   "terminalStepFrom": "من خطوتك: {title}",
+  "terminalStepLate": "فُتحت هذه النافذة متأخرة جدًا، لذا لم يعمل شيء. اضغط «تشغيل في الطرفية» على بطاقة الخطوة لفتحها من جديد. اضغط Return لإغلاق هذه النافذة.",
   "terminalStepNotRun": "كتبت شيئًا قبل Return، لذا لم يعمل شيء.",
   "terminalStepPress": "اضغط Return لتشغيله، أو أغلق هذه النافذة للإلغاء.",
   "terminalStepVersion": "على الإصدار {version}، دون أي تعديلات غير محفوظة."

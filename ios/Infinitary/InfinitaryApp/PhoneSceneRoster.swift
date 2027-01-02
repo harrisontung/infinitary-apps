@@ -37,6 +37,13 @@ struct PhoneSceneRoster {
                 }
             }
             retained.merge(live) { _, now in now }
+            // A cloud sandbox provider's group goes with its last crewmate, so a program between stages whose groups have
+            // all gone draws with the first mate, as the desktop's.
+            let crewed = Set(crew.map { grouped?.groups[$0.id] ?? PhoneSceneRoster.computerID($0) })
+            retained = retained.mapValues { at -> Set<String> in
+                let kept = at.filter { !$0.hasPrefix(PhoneCrewGroups.cloudPrefix) || crewed.contains($0) }
+                return kept.isEmpty ? [PhoneCrewGroups.home] : kept
+            }
             // A project group the plan does not have now (its project is the middle, or its crew finished) draws nothing,
             // as the desktop lists only the plan's groups: a program remembered there is not drawn in a group of its own,
             // and is kept in memory for when the group comes back, as the desktop keeps where it last drew.
@@ -64,6 +71,10 @@ struct PhoneSceneRoster {
         let name: String
         let reachable: Bool
         let tasks: [PhoneTask]
+        /// Another group's crew whose work crosses between it and this one: each holds a second seat here (`PhoneCrewMoves`).
+        let visiting: [PhoneTask]
+        /// Every seat taken here, which sizes the group and its glyphs.
+        var seated: Int { tasks.count + visiting.count }
         let programs: [Program]
         let ordinary: [PhoneTask]
         let programParts: Set<String>
@@ -149,11 +160,32 @@ struct PhoneSceneRoster {
     let generation: Int
     let sequence: Int
     let inReach: Bool
+    /// The computer's name, which a move to it says (`PhoneTask.moveWords`).
+    let homeName: String
     /// Each crewmate's group while the crew animation is grouped by project or not at all (`PhoneCrewGroups`), by task
     /// id; empty while it is grouped by computer.
     let groups: [String: String]
     /// Whether the crew animation is not grouped, so every crewmate in reach sits with the first mate.
     let notGrouped: Bool
+    /// Each started task's move the scene can draw, by task id, its ends as groups; empty unless grouped by computer.
+    let moves: [String: PhoneCrewMoves.Said]
+    /// The group each crossing crewmate holds a second seat in, by task id.
+    let secondSeats: [String: String]
+    /// Which side of the scene a waiting move's destination would open on, 1 right and -1 left, for one not shown now.
+    private let openings: [String: Double]
+    /// A crewmate's second seat, by its task id, which no task's id ends with.
+    static func secondSeat(_ id: String) -> String { id + ">" }
+    /// Where a group lies, or past the side it would open on.
+    func center(_ group: String) -> CGPoint {
+        if let shown = computers.first(where: { $0.id == group }) { return CGPoint(x: shown.x, y: height / 2) }
+        return CGPoint(x: homeX + width * (openings[group] ?? 1), y: height / 2)
+    }
+    /// The group a move's end names, or nil for a computer or provider this app does not know.
+    private static func group(ofEnd end: String, presence: [PhoneComputerPresence]) -> String? {
+        if end == "this-mac" { return PhoneCrewGroups.home }
+        if end.hasPrefix(PhoneCrewGroups.cloudPrefix) { return PhoneCrewGroups.providers.contains { $0.id == end } ? end : nil }
+        return presence.contains { $0.id == end } ? end : nil
+    }
     /// Whether the crew sit by project, so resting on one lights its computer's crew across the groups.
     var byProject: Bool { !groups.isEmpty && !notGrouped }
 
@@ -161,7 +193,7 @@ struct PhoneSceneRoster {
 
     init(board: PhoneBoard?, presence: [PhoneComputerPresence], homeName: String, inReach: Bool, generation: Int, retainedPrograms: [String: Set<String>] = [:], seats previous: [String: SeatBook]? = nil,
          grouping: String = "computer", focus: String? = nil) {
-        self.generation = generation; sequence = board?.seq ?? -1; self.inReach = inReach
+        self.generation = generation; sequence = board?.seq ?? -1; self.inReach = inReach; self.homeName = homeName
         let all = board?.tasks ?? []
         allTasks = all; links = board?.links ?? []
         tasks = all.filter { $0.kind == "work" && $0.status == "active" && $0.program != true }
@@ -174,38 +206,61 @@ struct PhoneSceneRoster {
         notGrouped = plan?.plan.none == true
         let groupOf = { (task: PhoneTask) in groups[task.id] ?? Self.computerID(task) }
         let grouped = Dictionary(grouping: tasks, by: groupOf)
+        var moves: [String: PhoneCrewMoves.Said] = [:]
+        if plan == nil {
+            for task in tasks {
+                guard let move = task.crewMove, let from = Self.group(ofEnd: move.from, presence: presence),
+                      let to = Self.group(ofEnd: move.to, presence: presence), from == groupOf(task), to != from else { continue }
+                moves[task.id] = .init(from: from, to: to, moving: move.state == "moving")
+            }
+        }
+        self.moves = moves
+        let secondSeats = moves.filter(\.value.moving).mapValues(\.to)
+        self.secondSeats = secondSeats
         // The fixed stars, as the desktop's pinnedCrewOf reads them: the Tasks list's own Pinned rows, in its order.
         let pinnedOrder = Self.pinnedOrder(board)
-        let held = Set(grouped.keys).union(retainedPrograms.values.flatMap { $0 })
-        // Grouped by project, as the desktop's: home, each project group in the board's order, then each away computer.
+        let held = Set(grouped.keys).union(retainedPrograms.values.flatMap { $0 }).union(secondSeats.values)
+        // As the desktop's: home, each project group in the board's order, each other computer, then each cloud sandbox
+        // provider in the order Settings lists them.
         let projectGroups = (plan?.plan.groups ?? []).map(\.id).filter { held.contains($0) }
-        let ids = ["home"] + projectGroups + held.filter { $0 != "home" && !projectGroups.contains($0) }.sorted()
-        let groupNames = Dictionary((plan?.plan.groups ?? []).map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+        let providers = PhoneCrewGroups.providers.filter { held.contains($0.id) }
+        func arranged(_ held: Set<String>) -> [String] {
+            let clouds = PhoneCrewGroups.providers.map(\.id).filter { held.contains($0) }
+            return ["home"] + projectGroups + held.subtracting(["home"] + projectGroups + clouds).sorted() + clouds
+        }
+        let ids = arranged(held)
+        openings = Dictionary(uniqueKeysWithValues: Set(moves.values.map(\.to)).subtracting(ids).map { to in
+            (to, arranged(held.union([to])).firstIndex(of: to)! % 2 == 1 ? 1 : -1)
+        })
+        let groupNames = Dictionary(((plan?.plan.groups ?? []) + providers).map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
         // Grouped by project, the first mate's ring holds crew from every computer, so it takes the name of the middle
         // project sitting there, or none, as the desktop's (the captain's answer on the review of INF-6955's build).
         let middle = plan?.plan.middle.flatMap { id in (grouped["home"] ?? []).contains { $0.projectId == id } ? id : nil }
         let homeLabel = plan == nil ? homeName : middle.flatMap { id in board?.projects.first { $0.id == id }?.name } ?? ""
+        let crew = tasks
         computers = ids.map { id in
+            let visiting = secondSeats.isEmpty ? [] : crew.filter { secondSeats[$0.id] == id }
             let members = grouped[id] ?? [], observed = presence.first { $0.id == id }
             let roots = programs.filter { program in members.contains { $0.parentId == program.id && $0.reviewOf == nil } || retainedPrograms[program.id]?.contains(id) == true }
                 .map { root in Program(root, parts: members.filter { $0.parentId == root.id && $0.reviewOf == nil }, all: all) }
             let ordinary = members.filter { task in task.reviewOf != nil || !roots.contains { $0.id == task.parentId } }
             // Every crewmate holds a seat, a program's parts included, and each program ring one on the first orbit.
-            var book = previous.map { $0[id] ?? SeatBook() } ?? SeatBook(crew: members.map(\.id), marks: roots.map(\.id))
-            if previous != nil { book.update(crew: members.map(\.id), marks: roots.map(\.id)) }
+            let seats = members.map(\.id) + visiting.map { Self.secondSeat($0.id) }
+            var book = previous.map { $0[id] ?? SeatBook() } ?? SeatBook(crew: seats, marks: roots.map(\.id))
+            if previous != nil { book.update(crew: seats, marks: roots.map(\.id)) }
             let share = id == "home" ? 1 : CharacterCatalog.shared.ring["remoteShare"]!
             // A program keeps room for its rings; no unstarted, finished or remote placeholder dot is added.
             let programReach = roots.flatMap(\.rings).map(\.radius).max() ?? 0
             // Past 48 crew the galaxy's outer rim is the formation's edge (PhoneLargeFleet), and past 96 the web's (PhoneCrewWeb).
-            let reach = PhoneCrewWeb.massive(members.count) ? PhoneCrewWeb.tuning.web.outerPx * Self.ringScale
-                : PhoneLargeFleet.large(members.count) ? PhoneLargeFleet.tuning.outerRadiusPx * Self.ringScale : Self.planeRadius(0, counts: book.counts)
+            let reach = PhoneCrewWeb.massive(seats.count) ? PhoneCrewWeb.tuning.web.outerPx * Self.ringScale
+                : PhoneLargeFleet.large(seats.count) ? PhoneLargeFleet.tuning.outerRadiusPx * Self.ringScale : Self.planeRadius(0, counts: book.counts)
             let radius = book.isEmpty ? 140 : reach * share + programReach
             let parts = Set(roots.flatMap { $0.parts.map(\.id) }), ids = Set(members.map(\.id))
             let pinned = pinnedOrder.filter { ids.contains($0) && !parts.contains($0) }
             let sky = PhoneFixedStars.places(pinned.count, orbits: PhoneFixedStars.orbits(counts: book.counts))
             let skyReach: Double = sky.points.map { Double(max(abs($0.x), abs($0.y))) * Self.ringScale * share }.max() ?? 0
             return Computer(id: id, name: id == "home" ? homeLabel : groupNames[id] ?? observed?.name ?? all.first(where: { Self.computerID($0) == id })?.place?.name ?? PhoneMessages.phoneSceneComputerFallback(),
-                            reachable: inReach && (id == "home" || groupNames[id] != nil || observed?.inReach == true), tasks: members, programs: roots, ordinary: ordinary, programParts: parts,
+                            reachable: inReach && (id == "home" || groupNames[id] != nil || observed?.inReach == true), tasks: members, visiting: visiting, programs: roots, ordinary: ordinary, programParts: parts,
                             pinned: pinned, sky: sky, skyReach: skyReach, book: book, share: share, radius: radius)
         }
         var left = -computers[0].width / 2, right = computers[0].width / 2
@@ -233,13 +288,14 @@ struct PhoneSceneRoster {
         }
         return nil
     }
-    /// The group a crewmate sits in: its project's while grouped by project, else its computer's.
+    /// The group a crewmate sits in: its project's while grouped by project, else its computer's or cloud provider's.
     func groupID(_ task: PhoneTask) -> String { groups[task.id] ?? Self.computerID(task) }
-    /// The computer a crewmate runs on, whatever group it sits in.
+    /// The computer a crewmate runs on, or its cloud sandbox provider's group, whatever group it sits in.
     static func computerID(_ task: PhoneTask) -> String {
         if let id = task.executionDeviceId { return id }
         // An older home's named remote place is not this computer and its reach is unknown.
         if let place = task.place { return "legacy:" + (place.name ?? place.where) }
+        if let sandbox = task.sandbox, sandbox.name != nil { return PhoneCrewGroups.cloudPrefix + sandbox.provider }
         return "home"
     }
     /// The phone's orbits: the desktop's growing ring drawn at `ringScale`.
@@ -315,7 +371,7 @@ struct PhoneSceneRoster {
         return PhoneCrewWeb.blend((point, depth), toward: lit(at), k: orbit.web)
     }
     static func working(_ task: PhoneTask) -> Bool {
-        if let posture = task.workPosture { return posture.state == "active" }
+        if let posture = task.workPosture { return posture.state == "active" && !PhoneProjectFocus.waitsForTime(posture.state, posture.reason) }
         return task.activity == "running" || task.activity == "starting"
     }
     /// Its working is a background wait, as on the desktop (INF-676, INF-1777): the checks watch, or local work it left running.
@@ -367,13 +423,17 @@ final class PhoneSceneMotion: @unchecked Sendable {
         /// How far its formation has come into the crew web (PhoneCrewWeb), where it draws a point of light, and the light a
         /// link wiring up has left on it.
         var web = 0.0, webFlash = 0.0
+        /// The wires of one that waits to move, hopping toward its destination, and whether its work crosses now, which
+        /// the frame's `moves` draw in its place (`PhoneCrewMoves`).
+        var hop: PhoneCrewMoves.Hop?
+        var crossing = false
         /// Its glyph before the depth cue, as the desktop draws it: home's crowded planes, a smaller one in another
         /// computer's cluster, and smaller again once that cluster is crowded (orbit.ts, computers.ts).
         var px = CharacterCatalog.shared.ring["glyphPx"]!
         var size: Double { px * (0.84 + 0.32 * depth) * scale }
         static func px(computer: PhoneSceneRoster.Computer, programPart: Bool) -> Double {
             let ring = CharacterCatalog.shared.ring
-            if computer.id != "home" { return Double(computer.tasks.count) > ring["crowdedCrew"]! ? ring["crowdedGlyphPx"]! : ring["remoteGlyphPx"]! }
+            if computer.id != "home" { return Double(computer.seated) > ring["crowdedCrew"]! ? ring["crowdedGlyphPx"]! : ring["remoteGlyphPx"]! }
             return programPart ? CharacterCatalog.shared.program["crewGapPx"]! : ring["glyphPx"]!
         }
     }
@@ -398,6 +458,9 @@ final class PhoneSceneMotion: @unchecked Sendable {
         /// The crew web's links and pulses across every formation in it, their ends by place in `glyphs`, and how far the
         /// furthest has come; nil outside it.
         var web: Web?
+        /// Each crewmate whose work crosses between two groups, drawn as a half at each of its seats.
+        var moves: [Move] = []
+        struct Move { let id: String; var src, dst: Glyph; let drawing: PhoneCrewMoves.Drawing; let home: CGPoint }
         struct Web { let blend: Double; let links: [PhoneCrewWeb.Link]; let pulses: [PhoneCrewWeb.Pulse] }
     }
     private final class Member {
@@ -421,6 +484,8 @@ final class PhoneSceneMotion: @unchecked Sendable {
         var hung: CGPoint?
         /// Where it was drawn last, star and circle included: a departure leaves from there.
         var drawn: CGPoint?
+        /// It takes its seat in another group at once, its move landed there, with no glide across.
+        var placed = false
         /// The last frame its group drew it in, and its place among that frame's glyphs.
         var frame = 0, place = 0
         init(glyph: Glyph, arrived: Double, spawnDuration: Double) { self.glyph = glyph; self.arrived = arrived; self.spawnDuration = spawnDuration }
@@ -442,6 +507,12 @@ final class PhoneSceneMotion: @unchecked Sendable {
     /// The warp the crew ride this frame and how many ride it, for the backdrop under them.
     private var playing: CharacterWarp.Frame?
     private var riding = 0
+    /// The crew's moves between computers, on a clock that stands still while the phone is out of reach of them, ms; the
+    /// second seats read last; and how each crewmate was last drawn in a group that no longer seats it while its move ends.
+    private var moves = PhoneCrewMoves()
+    private var moveClock = 0.0
+    private var secondSeats: [String: String] = [:]
+    private var kept: [String: Glyph] = [:]
     private var blast = CharacterSupernova.Ride()
     /// The supernova the home crew are kicked by this frame, for the blast under them.
     private var exploding: CharacterSupernova.Frame?
@@ -493,7 +564,7 @@ final class PhoneSceneMotion: @unchecked Sendable {
     }
     private func frameLocked(roster: PhoneSceneRoster, now: Double, settled: Bool, warp playing: CharacterWarp.Frame?,
                              supernova bursting: CharacterSupernova.Frame?, meteors raining: CharacterMeteors.Frame?) -> Frame {
-        let dt = min(0.05, max(0, now - (last ?? now))); last = now; time = now
+        let elapsed = max(0, now - (last ?? now)), dt = min(0.05, elapsed); last = now; time = now
         if settled { ride = CharacterWarp.Ride(); blast = CharacterSupernova.Ride(); sky = CharacterMeteors.Ride() }
         let warp = settled ? nil : ride.resolve(playing, now: now)
         self.playing = warp
@@ -505,6 +576,7 @@ final class PhoneSceneMotion: @unchecked Sendable {
         let initial = generation != roster.generation || !rosterReady
         if initial {
             members = [:]; keyed = nil; packets = []; generation = roster.generation; home = nil
+            moves.clear(); kept = [:]; secondSeats = [:]
             for formation in formations.values { formation.restart() }
         }
         let firstmate = CGPoint(x: roster.homeX, y: roster.height / 2)
@@ -516,10 +588,15 @@ final class PhoneSceneMotion: @unchecked Sendable {
                     member.glyph.center.x += shift.width; member.glyph.center.y += shift.height
                     if let from = member.leaveFrom { member.leaveFrom = CGPoint(x: from.x + shift.width, y: from.y + shift.height) }
                 }
+                for id in kept.keys {
+                    kept[id]!.point.x += shift.width; kept[id]!.point.y += shift.height
+                    kept[id]!.center.x += shift.width; kept[id]!.center.y += shift.height
+                }
             }
         }
         home = firstmate
         if roster.sequence >= 0 && roster.inReach { rosterReady = true }
+        readMoves(roster, initial: initial, settled: settled, elapsed: elapsed, dt: dt)
         frames += 1
         var drawing = 0, marks: [Mark] = [], starJoins: [(from: String, to: String)] = []
         // Re-spacing and a resized orbit glide each crewmate around its orbit, never straight across it.
@@ -648,7 +725,7 @@ final class PhoneSceneMotion: @unchecked Sendable {
                 let member: Member
                 if let held = formation.members[i] { member = held } else {
                     (next.point, next.depth) = seated()
-                    member = Member(glyph: next, arrived: initial || settled || unknown ? -.infinity : now,
+                    member = Member(glyph: next, arrived: initial || settled || unknown || mate.second ? -.infinity : now,
                                     spawnDuration: Self.duration(CharacterCatalog.shared.orbit["spawnMs"]!, glyph: next, home: firstmate))
                     members[mate.id] = member; formation.members[i] = member; keyed = nil
                 }
@@ -708,7 +785,9 @@ final class PhoneSceneMotion: @unchecked Sendable {
             }
         }
         // Far to near. The order is found before the glyphs are laid out in it, so each is copied once.
-        let order = glyphs.indices.map { (depth: glyphs[$0].depth, at: $0) }.sorted { $0.depth < $1.depth }
+        var across: [String: Glyph] = [:]
+        if !secondSeats.isEmpty { for glyph in glyphs where glyph.mate.second { across[glyph.task.id] = glyph } }
+        let order = glyphs.indices.filter { across.isEmpty || !glyphs[$0].mate.second }.map { (depth: glyphs[$0].depth, at: $0) }.sorted { $0.depth < $1.depth }
         glyphs = order.map { glyphs[$0.at] }
         for (place, each) in order.enumerated() { drawn[each.at].place = place }
         var links: [(CGPoint, CGPoint, Bool)] = []
@@ -741,13 +820,75 @@ final class PhoneSceneMotion: @unchecked Sendable {
             for var link in web.links { link.from = places[link.from]; link.to = places[link.to]; webLinks.append(link) }
             for var pulse in web.pulses { pulse.from = places[pulse.from]; pulse.to = places[pulse.to]; webPulses.append(pulse) }
         }
+        let crossings = moves.isEmpty ? [] : drawMoves(&glyphs, across: across, roster: roster, home: firstmate, settled: settled)
         latest = Frame(glyphs: glyphs, marks: marks, packets: flying, links: links,
                        starJoins: starJoins.filter { lit($0.from) && lit($0.to) }, dust: dust,
-                       web: webBlend > 0 ? Frame.Web(blend: webBlend, links: webLinks, pulses: webPulses) : nil)
+                       web: webBlend > 0 ? Frame.Web(blend: webBlend, links: webLinks, pulses: webPulses) : nil, moves: crossings)
         let drawnAt = ProcessInfo.processInfo.systemUptime
         self.drawn.append((drawnAt, latest))
         if let stale = self.drawn.firstIndex(where: { drawnAt - $0.at <= 0.5 }), stale > 0 { self.drawn.removeFirst(stale) }
         return latest
+    }
+
+    /// Reads every crewmate's move before its group is drawn. One that lands takes the seat its move held open there, or
+    /// its new seat at once, and the picture of the seat it leaves stays while the move ends, as does a second seat's.
+    private func readMoves(_ roster: PhoneSceneRoster, initial: Bool, settled: Bool, elapsed: Double, dt: Double) {
+        if roster.inReach { moveClock += elapsed * 1000 }
+        guard !(roster.moves.isEmpty && moves.isEmpty && secondSeats.isEmpty) else { return }
+        let byComputer = roster.groups.isEmpty && !roster.notGrouped
+        if !byComputer { moves.clear(); kept = [:] }
+        for id in byComputer ? Set(roster.moves.keys).union(moves.ids) : [] {
+            guard let place = roster.order[id] else { moves.forget(id); kept[id] = nil; continue }
+            let at = roster.groupID(roster.tasks[place]), own = members[id], second = members[PhoneSceneRoster.secondSeat(id)]
+            moves.record(id, at: at, said: roster.moves[id], now: moveClock, opened: initial)
+            let other = moves.otherSeat(id)
+            if let own, own.glyph.group != at {
+                if other == own.glyph.group {
+                    kept[id] = own.glyph
+                    if let drawn = own.drawn { kept[id]!.point = drawn }
+                    kept[id]!.captain = 0; kept[id]!.wait = 0; kept[id]!.flicker = 0; kept[id]!.nudge = 0
+                }
+                let open = second?.glyph.group == at ? second?.glyph : nil
+                own.glyph.orbit = open?.orbit; own.placed = open == nil
+                if let open { own.glyph.point = open.point; own.glyph.center = open.center; own.glyph.depth = open.depth; own.glyph.px = open.px }
+                own.glyph.group = at; own.arrived = -.infinity
+                own.companion = .zero; own.companionDepth = 0; own.companionBase = nil; own.star = 0; own.starPlace = nil
+            } else if let second, roster.secondSeats[id] != second.glyph.group, other == second.glyph.group { kept[id] = second.glyph }
+        }
+        moves.step(now: moveClock, still: settled, elapsed: dt * 1000)
+        kept = kept.filter { moves.otherSeat($0.key) == $0.value.group }
+        for (id, group) in secondSeats where roster.secondSeats[id] != group { members[PhoneSceneRoster.secondSeat(id)] = nil; keyed = nil }
+        secondSeats = roster.secondSeats
+    }
+    /// The frame's moves: a waiting crewmate's wires hop toward its destination, and a crossing one keeps its one glyph,
+    /// at the seat its record names, and is drawn as two halves. `across` holds the second seats as this frame seats them.
+    private func drawMoves(_ glyphs: inout [Glyph], across: [String: Glyph], roster: PhoneSceneRoster, home: CGPoint, settled: Bool) -> [Frame.Move] {
+        moves.all.compactMap { move in
+            guard let own = members[move.id], own.left == nil else { return nil }
+            let place = own.place, glyph = glyphs[place]
+            func toward(_ from: CGPoint) -> PhoneCrewMoves.Hop? {
+                PhoneCrewMoves.hop(move, toward: PhoneCrewMoves.unit(from, roster.center(move.to)), now: moveClock, still: settled)
+            }
+            guard PhoneCrewMoves.twoSeats(move.phase) else { glyphs[place].hop = toward(glyph.point); return nil }
+            let landed = glyph.group == move.to, group = landed ? move.from : move.to
+            var other = across[move.id].flatMap { $0.group == group ? $0 : nil } ?? kept[move.id] ?? glyph
+            if other.group != group { other.point = roster.center(group); other.alpha = 0 }
+            func side(_ id: String) -> PhoneCrewMoves.Group {
+                let at = roster.computers.contains { $0.id == id } || id == glyph.group ? roster.center(id) : other.group == id ? other.center : roster.center(id)
+                return .init(point: CGPoint(x: at.x - home.x, y: at.y - home.y), home: id == PhoneCrewGroups.home)
+            }
+            let src = landed ? other : glyph, dst = landed ? glyph : other
+            var drawn = move
+            if drawn.order == nil {
+                drawn.order = PhoneCrewMoves.order(glyph.mate.solid, at: PhoneCrewMoves.corners(glyph.mate.solid, at: src.point, size: src.size, spin: glyph.spin),
+                                                   toward: PhoneCrewMoves.unit(src.point, roster.center(move.to)))
+                moves.settle(order: drawn.order!, of: move.id)
+            }
+            glyphs[place].crossing = true
+            return Frame.Move(id: move.id, src: src, dst: dst,
+                              drawing: .init(move: drawn, way: moves.way(move), spin: glyph.spin, from: side(move.from), to: side(move.to),
+                                             hop: toward(src.point), now: moveClock, still: settled), home: home)
+        }
     }
 
     /// One computer's crew between frames: its clock, its seats, its looks, and what its board read settles for every frame.
@@ -808,7 +949,7 @@ final class PhoneSceneMotion: @unchecked Sendable {
             // The web's members, as the desktop's advanceWeb: its crew, of whom one circling another, a program's part or
             // a fixed star takes no links, and its program marks.
             let lights = crew.indices.map { i in
-                PhoneCrewWeb.Member(key: crew[i].id, project: crew[i].task.projectId, linked: !moons.contains(i) && !stars.contains(i) && !cast.parts[i],
+                PhoneCrewWeb.Member(key: crew[i].id, project: crew[i].task.projectId, linked: !moons.contains(i) && !stars.contains(i) && !cast.parts[i] && !crew[i].second,
                                     working: crew[i].hot)
             }
             let next = Lineup(
@@ -845,12 +986,13 @@ final class PhoneSceneMotion: @unchecked Sendable {
     private static func move(_ member: Member, to next: inout Glyph, seated: () -> (point: CGPoint, depth: Double), eased: Double, dt: Double,
                              now: Double, initial: Bool, settled: Bool, home: CGPoint, halo: PhoneCrewWeb.Halo?) {
         var was = member.glyph
-        let unknown = next.unknown, hot = next.work > 0
+        let unknown = next.unknown, hot = next.work > 0, fresh = initial || member.placed
+        member.placed = false
         member.left = nil; member.leaveFrom = nil
         if !unknown { was.point.x -= member.companion.x; was.point.y -= member.companion.y }
         let arrive = settled || unknown ? 1 : clamp01((now - member.arrived) / member.spawnDuration)
         next.unfold = unknown ? was.unfold : arrive >= 1 ? 1 : clamp01((arrive - 0.55) / 0.45)
-        if arrive >= 1, !initial, !settled, !unknown, var place = was.orbit, let goal = next.orbit {
+        if arrive >= 1, !fresh, !settled, !unknown, var place = was.orbit, let goal = next.orbit {
             glide(&place, toward: goal, eased)
             next.center = CGPoint(x: was.center.x + (next.center.x - was.center.x) * eased, y: was.center.y + (next.center.y - was.center.y) * eased)
             let projected = PhoneSceneRoster.projected(place, halo: halo)
@@ -860,11 +1002,11 @@ final class PhoneSceneMotion: @unchecked Sendable {
             (next.point, next.depth) = seated()
             if arrive < 1 {
                 next.point = travel(from: home, to: next.point, at: easeInOut(arrive)); next.alpha = min(1, arrive * 4)
-            } else if unknown && !initial {
+            } else if unknown && !fresh {
                 // Shift by the center's own move, so an unmoved computer leaves the frozen point exact.
                 next.point = CGPoint(x: was.point.x + (next.center.x - was.center.x), y: was.point.y + (next.center.y - was.center.y))
                 next.orbit = was.orbit
-            } else if !initial && !settled {
+            } else if !fresh && !settled {
                 next.point = CGPoint(x: was.point.x + (next.point.x - was.point.x) * eased, y: was.point.y + (next.point.y - was.point.y) * eased)
             }
         }

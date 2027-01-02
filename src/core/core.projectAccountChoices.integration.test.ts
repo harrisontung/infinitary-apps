@@ -1,8 +1,7 @@
 import { expect, test, vi } from "vitest";
 import { seedAccountRegistry, seedAccountRoot } from "../../tests/e2e/accountFixtures";
-import { fakeHost } from "../../tests/helpers/bootedCore";
+import { fakeHost, startCore } from "../../tests/helpers/bootedCore";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
-import { startCore } from "./index";
 import { catalogRefreshesSettled } from "./pi/modelRuntime";
 
 vi.mock("./utilityQos", async (importOriginal) =>

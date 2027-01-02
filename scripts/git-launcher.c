@@ -10,7 +10,8 @@
  * tree. That git is built to be told where its parts are: these are the
  * three variables dugite's setupEnvironment gives the app's own git calls on
  * macOS (src/core/workspace/bundledGit.ts; git.test.ts holds the two
- * together).
+ * together). A crewmate's shell names a settings file to read in place of the
+ * tree's own, which it includes (src/core/workspace/receiverSettings.ts).
  *
  * It is a compiled program, not a #! script: macOS 26 keeps a 1 KB kernel
  * buffer for each script started from inside a script-started process, and
@@ -46,6 +47,12 @@ static int setUnder(const char *name, const char *dir, const char *tail) {
   return setenv(name, value, 1) == 0;
 }
 
+static int setSettings(const char *dir) {
+  const char *named = getenv("INFINITARY_GIT_SETTINGS");
+  if (named && *named && access(named, R_OK) == 0) return setenv("GIT_CONFIG_SYSTEM", named, 1) == 0;
+  return setUnder("GIT_CONFIG_SYSTEM", dir, "/etc/gitconfig");
+}
+
 static int ownDir(char *out) {
 #ifdef __APPLE__
   char self[PATH_MAX];
@@ -76,7 +83,7 @@ static int runTree(const char *dir, char **argv) {
   if (length < 0 || (size_t)length >= sizeof binary || access(binary, X_OK) != 0) return 0;
   if (!setUnder("GIT_EXEC_PATH", dir, "/libexec/git-core") ||
       !setUnder("GIT_TEMPLATE_DIR", dir, "/share/git-core/templates") ||
-      !setUnder("GIT_CONFIG_SYSTEM", dir, "/etc/gitconfig")) {
+      !setSettings(dir)) {
     return missing();
   }
   argv[0] = binary;

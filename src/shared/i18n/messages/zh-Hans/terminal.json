@@ -7,6 +7,7 @@
   "terminalStepFolderMissing": "这里没有那个文件夹，所以什么都没有运行。",
   "terminalStepFolderVersion": "那个文件夹在另一个版本上，所以什么都没有运行。它当前位于：",
   "terminalStepFrom": "来自你的步骤：{title}",
+  "terminalStepLate": "此窗口打开得太晚，所以什么都没有运行。请在步骤的卡片上按“在终端中运行”重新打开。按 Return 键关闭此窗口。",
   "terminalStepNotRun": "你在按 Return 键之前输入了内容，所以什么都没有运行。",
   "terminalStepPress": "按 Return 键运行，或关闭此窗口以取消。",
   "terminalStepVersion": "位于版本 {version}，没有未提交的改动。"

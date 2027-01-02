@@ -150,7 +150,7 @@ describe("INF-16179: an approved validation write carries across changes that le
             { id: "hold", label: "Keep it held" },
           ],
         }),
-      );
+      ).split(" ")[0]!;
       await reportTurn(builder, taskId, "The environment write waits for your answer.");
       await reportTurn(reviewer, reviewId, "Nothing changed since my verdict.");
 
@@ -317,7 +317,7 @@ describe("INF-16179: an approved validation write carries across changes that le
             { id: "hold", label: "Keep it held" },
           ],
         }),
-      );
+      ).split(" ")[0]!;
       await reportTurn(builder, taskId, "The environment write waits for your answer.");
       await reportTurn(reviewer, reviewId, "Nothing changed since my verdict.");
       supervisor.cardActions.act(cardId, "approve");

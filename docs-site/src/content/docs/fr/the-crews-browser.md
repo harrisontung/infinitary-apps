@@ -18,7 +18,8 @@ Si l’ordinateur de travail est déconnecté quand l’ordinateur principal dé
 ## Le navigateur propre à une tâche {#a-tasks-own-browser}
 
 Le navigateur s’exécute sur l’ordinateur où s’exécute la tâche, et appartient à cette seule tâche.
-Il démarre vide et déconnecté de tout, séparé de votre propre navigateur, si bien qu’il n’utilise jamais les connexions, l’historique ni les mots de passe enregistrés de votre navigateur.
+Il démarre vide et déconnecté de tout, séparé de votre propre navigateur, si bien qu’il n’utilise ni les connexions, ni l’historique, ni les mots de passe enregistrés de votre navigateur.
+Ce n’est que si vous activez [Votre propre Chrome](#your-own-chrome) que les tâches de cet ordinateur ouvrent des sites web dans le Chrome que vous utilisez, connectées en votre nom.
 Quand Google Chrome ou Microsoft Edge est installé sur cet ordinateur, le navigateur de la tâche s’exécute dedans, séparé de la même façon ; sinon, il utilise celui d’Infinitary.
 Google refuse la connexion dans un navigateur intégré à une app : une connexion à Google dans le navigateur d’une tâche demande donc Google Chrome sur cet ordinateur ; sans lui, la ligne sous le champ d’adresse le dit.
 Sur un ordinateur géré par votre organisation, son administrateur peut imposer Chrome ou Edge : chaque navigateur démarre alors avec un profil neuf, sous la stratégie de navigateur de l’organisation, et si aucun n’est utilisable, le navigateur ne s’ouvre pas, et l’équipier et l’onglet Navigateur disent pourquoi.
@@ -138,7 +139,8 @@ La carte disparaît, l’équipier poursuit, et les mots laissés dans le champ 
 
 Quand un équipier vous demande de vous connecter ou de créer un compte, ce à quoi vous vous connectez reste dans le profil de navigateur propre à cet ordinateur.
 La connexion couvre tout le site : une connexion faite sur la page de connexion distincte d’example.com sert aussi à ses autres pages, comme developer.example.com.
-Quand vous appuyez sur **Rendre le contrôle**, une question au-dessus de la page demande ce que les tâches suivantes peuvent faire, comme « Votre connexion à example.com reste sur cet ordinateur. Les tâches suivantes : » :
+Sur une page locale, comme localhost:5173, une connexion conservée ne fonctionne que sur le port exact pour lequel vous l’avez conservée : une app locale qui change de port demande donc une nouvelle connexion.
+Quand vous appuyez sur **Rendre le contrôle**, une question au-dessus de la page demande ce que les tâches suivantes peuvent faire, comme « Votre connexion à example.com reste sur cet ordinateur. Tâches suivantes : » :
 
 - **L’utiliser sans demander** vient en premier et est choisi pour un nouveau site.
   Une tâche suivante ouvre le site connecté, sans carte, et son Activité le signale à chaque fois.
@@ -150,7 +152,7 @@ Une règle s’applique aux tâches de tous les projets sur cet ordinateur.
 Un navigateur qui utilise un site connecté n’ouvre que ce site et les pages de connexion par lesquelles il est passé ; tout autre site s’ouvre déconnecté.
 Une tâche garde les sites connectés qu’elle peut utiliser quand son navigateur s’arrête de lui-même ou que l’app redémarre, jusqu’à ce que vous appuyiez sur **Arrêter le navigateur** ou que la tâche se ferme.
 Quand vous vous connectez pour une autre raison, par exemple après avoir appuyé vous-même sur **Prendre le contrôle**, la connexion ne dure en général que jusqu’à l’arrêt de ce navigateur.
-La ligne sous la page indique laquelle, comme « temporaire · garde ce à quoi vous vous êtes connecté jusqu’à son arrêt ».
+La ligne sous la page indique laquelle, comme « temporaire garde ce à quoi vous vous êtes connecté jusqu’à son arrêt ».
 
 Chaque ordinateur garde ses propres connexions, et aucune n’est copiée vers un autre ordinateur ni dans un fichier.
 Elles restent dans le profil de navigateur de cet ordinateur, pas dans le stockage protégé, et sont donc aussi sûres que la session et le disque de cet ordinateur.
@@ -179,6 +181,42 @@ La liste se trouve sous **Sites privés** dans Réglages → **Intégrations**, 
 Un site listé s’ouvre en https ou en http, depuis n’importe quelle page, comme dans un navigateur ordinaire.
 Il n’atteint jamais un programme qui n’écoute qu’à l’intérieur de l’ordinateur lui-même.
 Un lien vers un site listé dans une carte ou dans son fil s’ouvre aussi dans votre navigateur par défaut, en https ou en http ([Liens dans une carte](/fr/cards-and-decisions/#links-in-a-card)).
+
+## Votre propre Chrome {#your-own-chrome}
+
+Les tâches peuvent ouvrir des sites web dans le Google Chrome que vous utilisez déjà, connectées en votre nom, au lieu d’un navigateur à elles.
+Chaque ordinateur a son propre interrupteur, désactivé jusqu’à ce que vous l’activiez, sous **Votre propre Chrome** dans Réglages → **Intégrations**.
+L’interrupteur sera utilisable une fois l’extension Infinitary dans le Chrome Web Store ; d’ici là, le cadre indique qu’elle n’est pas encore disponible.
+
+1. Activez **Utiliser mon propre Chrome pour les tâches**, et lisez ce que cela atteint et ce qu’Infinitary ne peut pas garantir.
+2. Appuyez sur **Ajouter à Chrome**, et ajoutez l’extension sur la page qui s’ouvre dans votre Chrome.
+
+Les tâches de cet ordinateur ouvrent alors les sites web publics dans votre Chrome, sans carte pour chaque site.
+Une tâche peut utiliser chaque site où vous y êtes connecté, mais seulement dans des onglets qu’elle ouvre elle-même : jamais vos autres onglets ni vos mots de passe enregistrés.
+C’est la règle d’Infinitary qui la limite à ces onglets ; Chrome ne le fait pas.
+Sous Windows et Linux, les autres programmes que vous y lancez, y compris les commandes de l’équipage, peuvent lire la clé avec laquelle Infinitary atteint votre Chrome, et pourraient l’atteindre aussi ; sur un Mac, le Trousseau vous demande d’abord.
+Tant qu’une tâche y travaille, chaque fenêtre de Chrome affiche une barre indiquant qu’Infinitary a commencé à déboguer le navigateur, et les pages rejoignent votre historique Chrome.
+Les pages que sert un projet, vos sites privés et les sites web sans https restent dans le navigateur d’Infinitary.
+Quand Chrome est fermé, les tâches utilisent aussi le navigateur d’Infinitary.
+Infinitary ne lance jamais votre Chrome de lui-même ; une carte qui vous demande de vous connecter propose **Ouvrir Chrome**.
+
+Le même cadre contient vos choix :
+
+- **Utiliser pour** choisit les projets dont les tâches utilisent votre Chrome.
+- **Où s’ouvrent ses onglets** les place dans un groupe d’onglets de votre fenêtre, ou dans une fenêtre à part.
+- **Sites qui demandent d’abord** liste les sites qu’une tâche n’ouvre dans votre Chrome qu’une fois que vous l’avez autorisé sur la carte de cette tâche.
+- **Profils Chrome** sert si vous avez plusieurs profils Chrome : ajoutez l’extension dans chacun, et activez celui que les tâches utilisent.
+
+Chacun de ces gestes met fin aussitôt à l’utilisation de votre Chrome par une tâche :
+
+- appuyer sur Annuler dans la barre de Chrome ;
+- fermer l’onglet de la tâche ou son groupe d’onglets ;
+- appuyer sur **Arrêter le navigateur** dans l’onglet **Navigateur** de la tâche ;
+- désactiver l’interrupteur ;
+- retirer l’extension de Chrome.
+
+Les onglets encore ouverts restent les vôtres, et la tâche continue dans le navigateur d’Infinitary jusqu’à ce que vous autorisiez à nouveau votre Chrome sur sa carte.
+**Prendre le contrôle** lâche l’onglet : Infinitary ne voit ni n’enregistre ce que vous y faites jusqu’à ce que vous appuyiez sur **Rendre le contrôle**.
 
 ## Les achats et les réservations vous reviennent {#purchases-and-bookings-are-yours}
 
@@ -212,3 +250,23 @@ Vous le regardez et en prenez le contrôle depuis n’importe quelle fenêtre, c
 Cet ordinateur garde ses propres sites connectés, et la liste des [sites privés](#private-sites) s’y applique aussi.
 Une page là-bas qui demande un fichier pendant que vous avez le contrôle attend l’équipier, car le sélecteur de fichiers d’Infinitary ne peut pas joindre cet ordinateur.
 Voir [Vos autres ordinateurs](/fr/your-other-computers/).
+
+## Depuis votre téléphone ou votre tablette {#from-your-phone-or-tablet}
+
+Les apps Infinitary pour iPhone, iPad et Android affichent aussi le navigateur d’une tâche : vous pouvez donc vous connecter à un site avec votre seul téléphone sous la main.
+Appuyez sur le bouton d’une carte de demande, comme « Ouvrir le navigateur et se connecter », ou sur **Ouvrir le navigateur** sur une carte, ou choisissez **Navigateur** dans le dossier de la tâche.
+
+Chaque fois que vous prenez le contrôle, votre téléphone demande d’abord Face ID, votre empreinte ou votre code.
+Si vous avez pris le contrôle sur un autre écran, votre téléphone affiche la page et le demande une fois avant que vous puissiez l’y utiliser.
+La page s’adapte ensuite à votre téléphone :
+
+- touchez pour appuyer, faites glisser un doigt pour défiler et pincez pour agrandir l’image ;
+- touchez un champ pour écrire, avec le clavier et les mots de passe enregistrés de votre téléphone ;
+- gardez un doigt sur la page pour copier et coller.
+
+**Rendre le contrôle** demande ce que les tâches suivantes peuvent faire, comme sur votre ordinateur, et l’équipier continue.
+
+Si vous quittez l’app, vous gardez le contrôle, et chacune de vos fenêtres peut le rendre.
+Le sélecteur d’apps ne montre pas la page, et votre téléphone n’enregistre ni les images de la page ni ce que vous tapez.
+Pour utiliser une clé d’accès ou donner un fichier à la page, prenez le contrôle depuis un ordinateur.
+Si un site permet aussi de se connecter avec un code court, l’équipier peut vous le proposer sur sa carte.

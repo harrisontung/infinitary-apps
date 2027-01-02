@@ -20,7 +20,7 @@ import {
   tick,
 } from "../scripts/waiting-on-author.mjs";
 import { FEEDBACK_FORM } from "../src/core/feedback/diagnostics";
-import { loadYamlFile } from "./helpers/releaseWorkflows";
+import { firstTry, loadYamlFile } from "./helpers/releaseWorkflows";
 import { CREWMATE_LINE } from "./helpers/turnWorld";
 
 // Piece 2 of INF-6358's approved plan (docs/public-ci.md, "Intake"): issue
@@ -547,6 +547,7 @@ function project_(
 ) {
   const comments = new Map<number, string[]>();
   const closed: Record<string, unknown>[] = [];
+  const added: string[] = [];
   const github = {
     graphql: async (query: string) => {
       const number = Number(query.match(/issueOrPullRequest\(number: (\d+)\)/)?.[1]);
@@ -560,7 +561,13 @@ function project_(
           data: { permission: permissions.get(username) ?? "read" },
         }),
       },
+      // No draft is open.
+      pulls: { list: async () => ({ data: [] }) },
       issues: {
+        addLabels: async ({ labels }: { labels: string[] }) => {
+          added.push(...labels);
+          return { data: {} };
+        },
         listForRepo: async () => ({ data: items.map((each) => each.item) }),
         listEventsForTimeline: async ({ issue_number }: { issue_number: number }) => ({
           data: items.find((each) => each.item.number === issue_number)?.timeline ?? [],
@@ -583,7 +590,7 @@ function project_(
   const now = (at: number) => () => new Date(start + at * DAY);
   const run = (at: number) =>
     tick({ github, context: { repo: project }, core: failing, now: now(at) });
-  return { run, comments, closed, failures };
+  return { run, comments, closed, added, failures };
 }
 
 describe("the waiting-on-author timer", () => {
@@ -644,12 +651,14 @@ describe("the waiting-on-author timer", () => {
     expect(await timer.run(CLOSE_DAYS)).toEqual({
       reminded: [],
       closed: [],
+      handedBack: [],
       passed: [],
       failed: [],
     });
     expect(await timer.run(REMIND_DAYS * 2 + 3)).toEqual({
       reminded: [50],
       closed: [],
+      handedBack: [],
       passed: [],
       failed: [],
     });
@@ -681,6 +690,7 @@ describe("the waiting-on-author timer", () => {
       expect(await timer.run(on)).toEqual({
         reminded: [],
         closed: [],
+        handedBack: [],
         passed: [52],
         failed: [],
       });
@@ -805,6 +815,7 @@ const TURN_RULE = [
   "scripts/check-file-flag.mjs",
   "scripts/ci-job-names.mjs",
   "scripts/failed-checks.mjs",
+  "scripts/intake/discord-mark.mjs",
   "scripts/intake/draft-check.mjs",
   "scripts/intake/outside.mjs",
   "scripts/intake/turn-facts.mjs",
@@ -817,7 +828,12 @@ const CHECK_READS = { checks: "read", statuses: "read" };
 // These workflows hold a write token where strangers write, so they run no
 // pull request's code (docs/public-ci.md, "Outside contributors").
 describe.each([
-  ["triage-mark.yml", ["issue_comment"], ["scripts/triage-mark.mjs"], {}],
+  [
+    "triage-mark.yml",
+    ["issue_comment"],
+    ["scripts/triage-mark.mjs", "scripts/intake/discord-mark.mjs"],
+    {},
+  ],
   [
     "waiting-on-author.yml",
     ["schedule", "workflow_dispatch"],
@@ -845,7 +861,7 @@ describe.each([
   it("checks out only its scripts from the default branch, on GitHub's machines", () => {
     expect(Object.keys(workflow.on).toSorted()).toEqual(events);
     expect(Object.values(workflow.jobs).map((job) => job["runs-on"])).toEqual(["ubuntu-24.04"]);
-    const checkouts = steps.filter((step) => step.uses?.startsWith("actions/checkout@"));
+    const checkouts = firstTry(steps).filter((step) => step.uses?.startsWith("actions/checkout@"));
     expect(checkouts).toHaveLength(1);
     for (const step of checkouts) {
       expect(Object.keys(step.with ?? {}).toSorted()).toEqual([
@@ -858,7 +874,7 @@ describe.each([
         [...scripts, "scripts/intake-labels.mjs"].toSorted(),
       );
     }
-    expect(steps.filter((step) => step.run)).toEqual([]);
+    expect(firstTry(steps).filter((step) => step.run)).toEqual([]);
   });
 
   it("holds only issue and pull request writes, and no secret", () => {

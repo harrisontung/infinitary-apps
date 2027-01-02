@@ -17,6 +17,8 @@ import { BatchTurns, turnEffect, turnGitRead, turnRead } from "./turns";
 //    asks again, and takes none from before that.
 // 7. Each ask of a pass is answered only by a pass whose every reading began after that ask.
 // 8. Every ask is answered once what is under way ends.
+// And INF-25784's ask after batch #4010 left 61 approved changes that fit behind, "A try's answer
+// is taken while a pass reads Git or the host": rules 1 to 4 hold for a try's answer as for a write.
 //
 // Bounded check: every sequence of up to 6 events below, for each shape of pass below, run on
 // the real `BatchTurns`, with the rules checked after every event and once everything ended.
@@ -49,6 +51,8 @@ type Event =
   | "look"
   /** A write that combines and pushes is asked, such as a change sent back. */
   | "send-back"
+  /** A try on the waiting batch's tip ended, and its answer is to be saved. */
+  | "try"
   /** What the pass waits for is answered, or fails. */
   | "pass answered"
   | "pass failed"
@@ -63,12 +67,13 @@ const EVENTS: readonly Event[] = [
   "pass failed",
   "write answered",
 ];
+const TRY_EVENTS: readonly Event[] = ["pass", "write", "try", "pass answered", "write answered"];
 const BOUND = 6;
 
 type Record = { readonly writes: readonly number[]; readonly sent: readonly string[] };
 type Reading = { began: number };
 type Ask = {
-  kind: "pass" | "write" | "look" | "send-back";
+  kind: "pass" | "write" | "look" | "send-back" | "try";
   tick: number;
   started: boolean;
   answered: boolean;
@@ -200,7 +205,8 @@ async function play(steps: readonly Step[], sequence: readonly Event[]): Promise
     if (unsaved !== undefined) breaks("rule 4: a write started before what was sent was saved");
     writing = ask;
     ask.started = true;
-    if (ask.kind === "write") save({ ...record, writes: [...record.writes, ask.tick] });
+    if (ask.kind === "write" || ask.kind === "try")
+      save({ ...record, writes: [...record.writes, ask.tick] });
     if (ask.kind === "send-back") {
       const next = { ...record, writes: [...record.writes, ask.tick] };
       await turnGitRead(
@@ -215,7 +221,7 @@ async function play(steps: readonly Step[], sequence: readonly Event[]): Promise
 
   const check = () => {
     for (const ask of asks)
-      if ((ask.kind === "write" || ask.kind === "send-back") && ask.answered)
+      if (ask.kind !== "pass" && ask.kind !== "look" && ask.answered)
         if (!record.writes.includes(ask.tick)) breaks("rule 1: a recorded write was lost");
     const waits = asks.some((ask) => ask.kind !== "pass" && !ask.started);
     if (waits && !writing && unsaved === undefined)
@@ -229,10 +235,9 @@ async function play(steps: readonly Step[], sequence: readonly Event[]): Promise
     tick += 1;
     const ask: Ask = { kind: event, tick, started: false, answered: false };
     asks.push(ask);
+    const kind = event === "look" ? "crew" : event === "try" ? "try" : "write";
     const asked =
-      event === "pass"
-        ? turns.pass("repo", pass(ask))
-        : turns.take("repo", event === "look" ? "crew" : "write", write(ask));
+      event === "pass" ? turns.pass("repo", pass(ask)) : turns.take("repo", kind, write(ask));
     void asked.then(() => {
       ask.answered = true;
       if (event === "pass" && (answeredBy.get(ask) ?? 0) <= ask.tick)
@@ -255,12 +260,13 @@ async function play(steps: readonly Step[], sequence: readonly Event[]): Promise
   return broken;
 }
 
-function* sequences(length: number): Generator<Event[]> {
+function* sequences(length: number, events = EVENTS): Generator<Event[]> {
   if (length === 0) {
     yield [];
     return;
   }
-  for (const head of sequences(length - 1)) for (const event of EVENTS) yield [...head, event];
+  for (const head of sequences(length - 1, events))
+    for (const event of events) yield [...head, event];
 }
 
 describe("one project's writes while its passes read (bounded check)", () => {
@@ -277,6 +283,23 @@ describe("one project's writes while its passes read (bounded check)", () => {
       expect([...broken].slice(0, 20)).toEqual([]);
       // 7 + 7² + 7³ + 7⁴ + 7⁵ + 7⁶ sequences.
       expect(cases).toBe(137_256);
+    },
+    120_000,
+  );
+
+  it.each(PASSES.map((steps) => [steps.join(", "), steps] as const))(
+    `keeps every rule where a try's answer is among up to ${BOUND} events, for a pass that does: %s`,
+    async (_name, steps) => {
+      const broken = new Set<string>();
+      let cases = 0;
+      for (let length = 1; length <= BOUND; length++)
+        for (const sequence of sequences(length, TRY_EVENTS)) {
+          cases += 1;
+          for (const each of await play(steps, sequence)) broken.add(each);
+        }
+      expect([...broken].slice(0, 20)).toEqual([]);
+      // 5 + 5² + 5³ + 5⁴ + 5⁵ + 5⁶ sequences.
+      expect(cases).toBe(19_530);
     },
     120_000,
   );

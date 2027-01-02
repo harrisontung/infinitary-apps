@@ -1,6 +1,7 @@
 import { CARD_REPLY_MAX_CHARS, type Card, type ShellEffect } from "@shared/cards";
 import { HERE } from "@shared/deviceNames";
 import * as m from "@shared/i18n/messages.generated";
+import type { OwnChromeAct } from "@shared/ownChrome/acts";
 import {
   attachmentStanding,
   type TaskBrowserCommandResult,
@@ -175,6 +176,48 @@ export class CardBrowserClicks {
     offered: string | undefined,
     told?: WakeChoice,
   ): { effect?: ShellEffect } {
+    const { browsers } = this.core.options;
+    const notUsed = (title: string, text: string) =>
+      `Your sign-in was not used for "${title}": ${text} Its browser is still paused for you.`;
+    return this.grantFromCard(card, told, notUsed, (taskId, handle) => {
+      if (!browsers?.grantSavedSignIn) return `${HERE.this} keeps no sign-ins.`;
+      // A card from before its button carried the site: which one it named is not known, so none is used.
+      return offered
+        ? browsers.grantSavedSignIn(taskId, handle, offered)
+        : m.cardBrowserSignInChanged();
+    });
+  }
+
+  /**
+   * The captain's click on a request card's button for their own Chrome
+   * (docs/task-browser.md, "The person's own Chrome"): the page opens there
+   * and goes back to its crewmate, as a saved sign-in's does.
+   */
+  grantOwnChromeFromCard(
+    card: Card,
+    asked: { site: string; act: OwnChromeAct },
+    told?: WakeChoice,
+  ): { effect?: ShellEffect } {
+    const { browsers } = this.core.options;
+    return this.grantFromCard(
+      card,
+      told,
+      (title, text) => m.cardBrowserChromeNotUsed({ title, text }),
+      (taskId, handle) =>
+        browsers?.grantOwnChrome?.(taskId, handle, asked) ?? m.cardBrowserChromeOff(),
+    );
+  }
+
+  /** One of the two above: `grant` answers why not in words where it asks no browser. */
+  private grantFromCard(
+    card: Card,
+    told: WakeChoice | undefined,
+    notUsed: (title: string, text: string) => string,
+    grant: (
+      taskId: string,
+      handle: TaskBrowserHandle,
+    ) => Promise<TaskBrowserCommandResult> | string,
+  ): { effect?: ShellEffect } {
     const attachment = card.attachment;
     const taskId = card.taskId;
     if (!taskId || attachment?.kind !== "browser" || attachment.taskId !== taskId) return {};
@@ -187,17 +230,14 @@ export class CardBrowserClicks {
       }
       this.core.options.broadcastEvent({
         type: "firstmate_note",
-        text: `Your sign-in was not used for "${this.host.taskTitle(taskId)}": ${text} Its browser is still paused for you.`,
+        text: notUsed(this.host.taskTitle(taskId), text),
         taskId,
       });
     };
-    const browsers = this.core.options.browsers;
-    if (!browsers?.grantSavedSignIn) refused(`${HERE.this} keeps no sign-ins.`);
-    // A card from before its button carried the site: which one it named is not known, so none is used.
-    else if (!offered) refused(m.cardBrowserSignInChanged());
+    const asked = grant(taskId, handle);
+    if (typeof asked === "string") refused(asked);
     else {
-      void browsers
-        .grantSavedSignIn(taskId, handle, offered)
+      void asked
         .then((result) => {
           if (!result.ok) refused(result.text);
         })

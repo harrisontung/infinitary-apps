@@ -1,0 +1,16 @@
+// A browser a journey opens beside the app starts with
+// `chromiumLaunchOptions` or `chromiumTempEnv`
+// (docs/testing/journey-browser-temp-files.md): on Linux Chromium keeps its
+// shared memory as files in TMPDIR, and one left there fails a run whose
+// every test passed. Helpers in tests/e2e are held to it too. Runs inside
+// `pnpm check` through biome.json's plugins.
+
+language js
+
+`chromium.$method($...)` as $start where {
+  $method <: r"^launch.*",
+  $start <: not includes "chromiumLaunchOptions(",
+  $start <: not includes "chromiumTempEnv(",
+  $filename <: r".*tests/e2e/.*",
+  register_diagnostic(span=$start, message="A journey's own browser leaves temporary files the run's leftover scan fails on. Start it with chromiumLaunchOptions({ ... }), or env: { ...chromiumTempEnv(), ... }, from tests/helpers/browserChromiumTemp.ts (docs/testing/journey-browser-temp-files.md).", severity="error")
+}

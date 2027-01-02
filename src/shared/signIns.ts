@@ -777,6 +777,43 @@ export const deviceSignInFlowSchema = z
   );
 export type DeviceSignInFlow = z.infer<typeof deviceSignInFlowSchema>;
 
+/**
+ * A sign-in the asking view named (`named-sign-ins.md`), whole after each of
+ * its steps: `step` only rises, so a view keeps the newest it has heard or
+ * read. It never holds what was typed.
+ */
+export const namedSignInFlowSchema = z.object({
+  signInId: signInIdSchema,
+  step: z.number().int().positive(),
+  /** The computer that runs work it is for; absent, the home. */
+  deviceId: z.string().optional(),
+  providerId: z.string(),
+  /** The account signing in again; absent for a new one. */
+  accountId: z.string().optional(),
+  /** What it last said. */
+  notice: authNoticeSchema.optional(),
+  /** The newest page it named, kept past later notices. */
+  link: z.string().optional(),
+  /** The newest code to type on that page, kept past later notices. */
+  code: z.object({ userCode: z.string(), expiresAt: z.number().optional() }).optional(),
+  /** What it waits for now. */
+  prompt: authPromptSchema.optional(),
+  ended: z
+    .object({
+      outcome: z.enum(["signed-in", "failed", "cancelled"]),
+      accountId: z.string().optional(),
+      error: z.string().optional(),
+      /**
+       * `no-login-session`: nobody is logged in to that Mac, so Claude has
+       * nowhere to keep a login. `code-expired`: the code ran out, by the
+       * home's clock, since the asking view's can run behind it.
+       */
+      stop: z.enum(["no-login-session", "code-expired"]).optional().catch(undefined),
+    })
+    .optional(),
+});
+export type NamedSignInFlow = z.infer<typeof namedSignInFlowSchema>;
+
 /** Each computer that runs work, with what it last said of its sign-ins, as the home's window draws it. */
 export const deviceSignInsSchema = z.object({
   /** Window contact, independent of work reach; absent for work-only computers. */

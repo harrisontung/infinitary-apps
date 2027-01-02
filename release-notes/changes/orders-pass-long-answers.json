@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "orders-pass-long-answers",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Your messages reach another computer while its crewmates read long records",
+      "body": "When crewmates on another computer kept reading long task records, your message to one of them, and the end of its turn, could wait a minute or more, until they stopped reading. Your messages and the first mate's other instructions to that computer now go ahead of long reads that have not started, so they arrive within seconds.",
+      "noPicture": "No screen changes: messages to another computer arrive sooner.",
+      "noDocsSite": "No docs site page describes the order in which this computer sends work to another one.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

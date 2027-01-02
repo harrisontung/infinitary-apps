@@ -887,6 +887,64 @@ describe("a computer that runs work signs in to its own subscriptions from its h
     expect(world.group()?.signIns?.accounts).toEqual([]);
   });
 
+  it("runs a phone's named sign-ins there beside a window's: each answered, stopped and renewed alone", async () => {
+    const world = await joined();
+    const start = (named?: string) =>
+      world.signIns.start(
+        world.deviceId,
+        "openrouter",
+        "api_key",
+        undefined,
+        undefined,
+        false,
+        undefined,
+        named,
+      );
+    const flow = (named: string) => world.signIns.flows.view(named);
+    const asks = async (named: string) => {
+      await expect.poll(() => flow(named)?.prompt).toBeDefined();
+      return flow(named)?.prompt?.promptId ?? "";
+    };
+    const window = await start();
+    const windowAsks = await world.prompt(window.signInId);
+    await start("phone-adds");
+    await start("phone-stops");
+    const adds = await asks("phone-adds");
+    const stops = await asks("phone-stops");
+    // Asked again after a lost answer, it is the same sign-in.
+    expect(await start("phone-adds")).toEqual({ signInId: "phone-adds" });
+    expect(await asks("phone-adds")).toBe(adds);
+    await expect(world.signIns.answer("phone-stops", adds, KEY)).rejects.toThrow(
+      "no longer waiting",
+    );
+    await world.signIns.cancel("phone-stops");
+    expect(flow("phone-stops")?.ended?.outcome).toBe("cancelled");
+    await expect(world.signIns.answer("phone-stops", stops, KEY)).rejects.toThrow(
+      "no longer running",
+    );
+
+    await world.signIns.answer("phone-adds", adds, KEY);
+    await expect.poll(() => flow("phone-adds")?.ended?.outcome).toBe("signed-in");
+    const accounts = async () => (await world.held()).accounts.vault.views();
+    const [account] = await accounts();
+    expect(await accounts()).toHaveLength(1);
+    await expect
+      .poll(() => world.group()?.signIns?.accounts.map(({ id }) => id))
+      .toEqual([account?.id]);
+
+    await world.signIns.signInAccount(world.deviceId, account?.id ?? "", undefined, "phone-renews");
+    await world.signIns.answer("phone-renews", await asks("phone-renews"), `${KEY}-renewed`);
+    await expect.poll(() => flow("phone-renews")?.ended?.outcome).toBe("signed-in");
+    expect((await accounts()).map(({ id }) => id)).toEqual([account?.id]);
+
+    // The window saw its own sign-in alone, still waiting for its answer.
+    expect(world.signInIds()).toEqual([window.signInId]);
+    expect(world.group()?.flows).toEqual([
+      expect.objectContaining({ signInId: window.signInId, prompt: windowAsks }),
+    ]);
+    expect(JSON.stringify([world.emitted, world.events, flow("phone-adds")])).not.toContain(KEY);
+  });
+
   it("replaces an account flow from overlapping callers on the computer, not just in Settings", async () => {
     const computerSteps: { signInId: string; step: SignInStep }[] = [];
     const world = await joined({

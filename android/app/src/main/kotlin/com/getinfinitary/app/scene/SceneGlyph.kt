@@ -61,6 +61,12 @@ class SceneGlyph(
     var web = 0.0; var webFlash = 0.0
 
     /**
+     * The wires of one that waits to move, hopping toward its destination, and whether its work crosses now, which the
+     * frame's `moves` draw in its place (`PhoneCrewMoves`).
+     */
+    var hop: PhoneCrewMoves.Hop? = null; var crossing = false
+
+    /**
      * Its glyph before the depth cue, as the desktop draws it: home's crowded planes, a smaller one in another computer's
      * cluster, and smaller again once that cluster is crowded (orbit.ts, computers.ts).
      */
@@ -74,6 +80,7 @@ class SceneGlyph(
         it.unknown = unknown; it.programPart = programPart; it.wait = wait; it.job = job; it.batch = batch; it.batchRunning = batchRunning
         it.captain = captain; it.captainSince = captainSince; it.scale = scale; it.streak = streak; it.flash = flash
         it.star = star; it.twinkle = twinkle; it.px = px; it.web = web; it.webFlash = webFlash
+        it.hop = hop; it.crossing = crossing
     }
 
     companion object {

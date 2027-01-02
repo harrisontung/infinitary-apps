@@ -7,6 +7,7 @@
   "terminalStepFolderMissing": "Tego folderu tu nie ma, więc niczego nie uruchomiono.",
   "terminalStepFolderVersion": "Ten folder jest w innej wersji, więc niczego nie uruchomiono. Jego wersja:",
   "terminalStepFrom": "Z twojego kroku: {title}",
+  "terminalStepLate": "To okno otworzyło się za późno, więc niczego nie uruchomiono. Naciśnij „Uruchom w Terminalu” na karcie kroku, aby otworzyć je ponownie. Naciśnij Return, aby zamknąć to okno.",
   "terminalStepNotRun": "Przed naciśnięciem Return coś wpisano, więc niczego nie uruchomiono.",
   "terminalStepPress": "Naciśnij Return, aby je uruchomić, albo zamknij to okno, aby anulować.",
   "terminalStepVersion": "W wersji {version}, bez zmian bez commita."

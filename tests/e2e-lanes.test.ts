@@ -26,7 +26,12 @@ it("collects every spec once, isolates app boundaries and serializes voice, pain
     execFileSync(
       process.execPath,
       ["node_modules/@playwright/test/cli.js", "test", "--list", "--reporter=json"],
-      { encoding: "utf8", maxBuffer: 10 * 1024 * 1024 },
+      {
+        encoding: "utf8",
+        maxBuffer: 10 * 1024 * 1024,
+        // own-chrome-joined.spec.ts holds its test only where a Chrome is named.
+        env: { ...process.env, INFINITARY_TEST_OWN_CHROME: "listed, never started" },
+      },
     ),
   ) as { suites: Suite[] };
   const collected: { key: string; file: string; lane: string }[] = [];

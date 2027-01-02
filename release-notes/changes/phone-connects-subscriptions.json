@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "id": "phone-connects-subscriptions",
+      "kind": "feature",
+      "area": "subscriptions",
+      "title": "Connect and renew your subscriptions from your phone",
+      "body": "On an iPhone, iPad or Android phone that controls your first mate, you can now connect your first subscription, add more, sign in again, and rename, pause or disconnect them, with no computer window open. Your computer runs each sign-in and keeps it; the phone asks for Face ID, your fingerprint or your passcode first and keeps nothing. When your first mate's sign-in lapses, its card opens that sign-in on the phone and offers a move to another connected subscription.",
+      "noPicture": "The steps are drawn by the phone apps, whose screens are photographed only by their device checks; the docs page on iPhone and iPad says where each one opens.",
+      "docsSite": [
+        "iphone-and-ipad",
+        "a-computer-with-no-screen"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

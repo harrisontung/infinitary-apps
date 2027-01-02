@@ -4,6 +4,8 @@ import { isTaskRequest, sinceLastUser } from "../providerRequest";
 
 export const CONTRIBUTION_TASK = "contribute through sample-project fork";
 export const CONTRIBUTION_TITLE = "docs: update the contribution example";
+export const REFRESH_CONTRIBUTION_FACTS = "refresh the contribution facts";
+export const REFRESHED_FACTS_TITLE = "Contribution facts refreshed";
 export const READ_CONTRIBUTION_STATUS = "read the maintainers' latest status";
 const low = { level: "low" as const, why: "A disposable example with no external dependencies" };
 const risk = {
@@ -26,6 +28,38 @@ export const forkContribution: Scenario = () => {
     if (isFirstmate || !wantsStream || !isTaskRequest(body, CONTRIBUTION_TASK)) return undefined;
     const results = sinceLastUser(body).results;
     const last = results.at(-1) ?? "";
+    if (stage >= 6 && latestUserTail.includes(REFRESH_CONTRIBUTION_FACTS)) {
+      const request = latestUserTail.match(/Response requested: ([\w-]+)\./)?.[1];
+      if (!request) throw new Error("The refresh steer must carry its response request.");
+      if (results.length === 0)
+        return {
+          calls: [
+            {
+              name: "emit_card",
+              args: {
+                title: REFRESHED_FACTS_TITLE,
+                body: "<p>The contribution facts are current.</p>",
+              },
+            },
+          ],
+        };
+      if (results.length === 1)
+        return {
+          calls: [
+            {
+              name: "report",
+              args: {
+                summary: "The additional note refreshed the contribution facts",
+                text: "Intent\nRefresh the contribution facts.\n\nWhat changed\nThe host refreshed this task’s facts when its additional note appeared.\n\nVerified\nThe contribution note remains available.\n\nRisk\nLow: an isolated example.\n\nNot done\nThe maintainers review the contribution.",
+                responses: [
+                  { request_id: request, response_id: `facts-${request}`, status: "answered" },
+                ],
+              },
+            },
+          ],
+        };
+      return { text: "The host refreshed the contribution facts." };
+    }
     if (stage >= 6 && latestUserTail.includes(READ_CONTRIBUTION_STATUS))
       return results.length === 0
         ? { calls: [{ name: "check_change", args: {} }] }
@@ -112,6 +146,14 @@ export const forkContribution: Scenario = () => {
       case 4:
         return {
           calls: [
+            {
+              name: "bash",
+              args: {
+                command:
+                  "git for-each-ref --format='%(refname)' refs/remotes | grep '/main$' | while read -r ref; do git update-ref \"$ref\" \"$(git rev-parse HEAD~2)\"; done",
+                description: "Reproduce a stale local comparison after the upstream read",
+              },
+            },
             {
               name: "emit_card",
               args: {

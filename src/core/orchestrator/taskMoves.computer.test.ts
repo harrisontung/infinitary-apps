@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { HERE, PLACE_SAID } from "@shared/deviceNames";
 import * as m from "@shared/i18n/messages.generated";
@@ -80,6 +80,19 @@ describe("a started task moves to another computer (INF-1713, real git)", {
         messages: "reach",
       },
     });
+    expect(h.supervisor.placement.crewMove(h.tasks.get(h.taskId) as TaskRecord)).toEqual({
+      from: RUNS_ON_THIS_MAC,
+      to: MINI,
+      state: "waiting",
+    });
+    // Cleaning up what the move left here is none of it: the crew animation's move ends as the task lands.
+    const shown = new Set<string | undefined>();
+    const phases = new Set<string | undefined>();
+    h.tasks.onChange(() => {
+      const record = h.tasks.get(h.taskId) as TaskRecord;
+      shown.add(h.supervisor.placement.crewMove(record)?.state);
+      phases.add(record.shape?.computer_move?.phase);
+    });
     h.reach.mini = true;
     await h.supervisor.watch.sweepGates(Date.now());
     expect(h.moveIn).not.toHaveBeenCalled();
@@ -89,6 +102,8 @@ describe("a started task moves to another computer (INF-1713, real git)", {
       expect(h.tasks.get(h.taskId)?.deviceId).toBe(MINI);
       expect(h.tasks.get(h.taskId)?.shape?.computer_move).toBeUndefined();
     }, REAL_GIT_WAIT);
+    expect(phases).toContain("retiring");
+    expect([...shown].filter((state) => state && state !== "waiting")).toEqual(["moving"]);
     expect(h.crewmate.promptCalls).toHaveLength(2);
     const work = join(h.there, "work");
     expect(await git(work, ["log", "-1", "--format=%s"])).toBe("fix: meter unit");
@@ -495,6 +510,58 @@ describe("a started task moves to another computer (INF-1713, real git)", {
     await h.supervisor.disposeAll();
   });
 
+  // Outside report #3591: a cleanup leaves a folder that is not the task's own copy and says so.
+  it("says the copy it left was not in its place, never that it was removed, from each kind of computer", async () => {
+    const h = await startedHere({ notInPlace: true });
+    const moved = (to: string) =>
+      vi.waitFor(() => {
+        expect(h.tasks.get(h.taskId)?.deviceId).toBe(to);
+        expect(h.tasks.get(h.taskId)?.shape?.computer_move).toBeUndefined();
+      }, REAL_GIT_WAIT);
+    const said = () =>
+      h.tasks
+        .timeline(h.taskId)
+        .filter((event) => /working copy (it left )?on|working copy not/.test(event.text))
+        .map(({ feed, text }) => ({ feed, text }));
+    // The person swaps the folder once the work has crossed, before the move removes what it left.
+    const moveIn = h.moveIn.getMockImplementation();
+    h.moveIn.mockImplementationOnce(async (...asked) => {
+      const landed = await moveIn?.(...asked);
+      if (!landed) throw new Error("The harness lands no work.");
+      renameSync(h.cwd, `${h.cwd}-moved`);
+      mkdirSync(h.cwd);
+      writeFileSync(join(h.cwd, "plan.txt"), "typed by hand\n");
+      return landed;
+    });
+    await h.supervisor.moves.requestComputerMove(h.taskId, MINI, "captain");
+    h.crewmate.finishPrompt();
+    await moved(MINI);
+    const here = {
+      feed: true,
+      text: "working copy not in its place - the folder there is not marked as this task's, so it was left as it is",
+    };
+    expect(said()).toEqual([here]);
+    expect(readFileSync(join(h.cwd, "plan.txt"), "utf8")).toBe("typed by hand\n");
+
+    await vi.waitFor(() => expect(h.boot.promptCalls).toHaveLength(1), REAL_GIT_WAIT);
+    h.boot.finishPrompt();
+    await vi.waitFor(
+      () => expect(h.supervisor.sessions.conversationBusy(h.taskId)).toBe(false),
+      REAL_GIT_WAIT,
+    );
+    await h.supervisor.moves.requestComputerMove(h.taskId, AIR, "captain");
+    await h.supervisor.watch.sweepGates(Date.now());
+    await moved(AIR);
+    expect(said()).toEqual([
+      here,
+      {
+        feed: true,
+        text: "working copy on Kun's Mac mini not in its place - the folder there is not marked as this task's, so it was left as it is",
+      },
+    ]);
+    await h.supervisor.disposeAll();
+  });
+
   // INF-18976's goal: "Close runs the task's stops inside, then destroys only its own container",
   // for the container a task leaves here as it moves.
   it("ends the container it left here once, and tells the crewmate there how its stops went", async () => {
@@ -517,7 +584,7 @@ describe("a started task moves to another computer (INF-1713, real git)", {
       );
     await h.supervisor.steer.steerCrewmate(h.taskId, "How is the server?");
     await vi.waitFor(() => expect(heard()).toContain('stop "the dev server" ran.'), REAL_GIT_WAIT);
-    expect(heard()).toContain("or in your container there before it goes");
+    expect(heard()).toContain("or in your container or virtual machine there before it goes");
     await h.supervisor.disposeAll();
   });
 

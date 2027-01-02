@@ -573,7 +573,7 @@ describe("the gateway on a GitLab project, through crewmate tools and the key ma
     expect(server.seen).toEqual([]);
   });
 
-  it("reads the project by its encoded path with the key, and hands back GitLab's ids, allowance and next page", async () => {
+  it("reads the project by its encoded path with the key, and hands back GitLab's IDs, rate limit headers and next page", async () => {
     const { read, seen } = await fixture();
     const answer = JSON.parse(
       (await read.run({ path: "/projects/group%2Fsub%2Ffield-notes/merge_requests?per_page=1" }))

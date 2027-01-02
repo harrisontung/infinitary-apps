@@ -9,6 +9,8 @@ class PhoneTypingWebView: WKWebView {
     /// Whether a field in the page holds the keyboard, which steps the pager and the message box aside for it, as a card's
     /// reply does (INF-2568, INF-3468), and places a foldable's pages (INF-1208's direction C).
     var onTyping: ((Bool) -> Void)?
+    /// Whether a text box in the page has the caret, which a hardware keyboard gives with no keyboard notice.
+    var onBoxTyping: ((Bool) -> Void)?
     /// Off for a panel's page on its own tab, whose column's scroller keeps moving as SwiftUI moves it.
     var revealsTyping = false
     override func didMoveToWindow() {
@@ -66,11 +68,22 @@ class PhoneTypingWebView: WKWebView {
     private var typing = false
     private func readTyping(hides: Bool) {
         if hides { keyboardFrame = nil }
+        readBoxTyping()
+        // The keyboard says it hides while the field still holds it, and the page keeps its box focused after Done takes
+        // the keyboard from it, so nothing else would say the typing ended.
+        if hides { DispatchQueue.main.async { [weak self] in self?.readBoxTyping() } }
         let now = !hides && window != nil && phoneFirstResponder() != nil
         guard now != typing else { return }
         typing = now
         if !now { barWatch = [] }
         onTyping?(now)
+    }
+    private var boxTyping = false
+    private func readBoxTyping() {
+        let now = focusedBox != nil && window != nil && phoneFirstResponder() != nil
+        guard now != boxTyping else { return }
+        boxTyping = now
+        onBoxTyping?(now)
     }
     private func watchBar() {
         barWatch = []
@@ -97,7 +110,7 @@ class PhoneTypingWebView: WKWebView {
     /// INF-3468: the page's focused text box, in the view's points, as its frame last reported it; nil while none has
     /// the focus.
     var focusedBox: CGRect? {
-        didSet { if focusedBox != oldValue { queueReveal() } }
+        didSet { if focusedBox != oldValue { queueReveal(); readBoxTyping() } }
     }
     /// Scrolls the card to the caret of the page's field that types; a keyboard raised by anything else, words selected
     /// in the page, or a body beside the shown card, leaves it alone.

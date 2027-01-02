@@ -1,9 +1,17 @@
 import type { AlreadyAllowed, CaptainAllowance, ServedAllowance } from "@shared/captainAllowances";
 import { type HoldOverride, STANDING_WORDS_FROM, standingOverride } from "@shared/holds";
+import { standsAsYes } from "@shared/knowledge";
 import type { ValidationAllowance } from "@shared/liveValidation";
 import type { IntegrationAllowance } from "@shared/writeAsk";
 import type { StandingDirections } from "../knowledge/directions";
 import type { TaskRecord } from "../storage/taskRecords";
+import { overrideCard } from "./readerChoiceLines";
+import {
+  servedAllowance,
+  servedOverride,
+  type WordsForm,
+  type WordsTasks,
+} from "./servedCaptainWords";
 import { TaskService } from "./taskService";
 
 type AllowedReaderTasks = Pick<TaskService, "get" | "byKey"> & {
@@ -69,20 +77,38 @@ function lineage(tasks: AllowedReaderTasks, record: TaskRecord, planParts: boole
 
 /**
  * What a turn on this task is served as already allowed: the captain's
- * override standing on the task itself at this version, and every yes the
- * app recorded on the task, on a task whose work it does again or on the
- * approved plan that filed it (`allowedLineage`), oldest first. The app
- * reads none of the words; the crewmate judges whether an ask falls inside
- * one.
+ * override standing on the task itself at this version, and every yes that
+ * reaches it (`recordedYeses`), their words as an agent is served them
+ * (`servedCaptainWords.ts`): in the lines of a list, or with `form` answer
+ * each in a field of its own. The app reads none of the words; the crewmate
+ * judges whether an ask falls inside one.
  */
 export function alreadyAllowed(
-  tasks: AllowedReaderTasks,
+  tasks: AllowedReaderTasks & WordsTasks,
   record: TaskRecord,
   head = record.delivery?.headSha,
+  form: WordsForm = "line",
 ): AlreadyAllowed {
-  const override = standingOverride(record.delivery, head);
+  const standing = standingOverride(record.delivery, head);
+  const override = standing && servedOverride(standing, record.id, tasks, form);
+  return {
+    ...(override
+      ? { override: { words: override.words, holds: override.holds, until: override.until } }
+      : {}),
+    allowances: recordedYeses(tasks, record).map((yes) =>
+      servedAllowance(yes, record.id, tasks, form),
+    ),
+  };
+}
+
+/**
+ * Every yes the app recorded on the task, on a task whose work it does again
+ * or on the approved plan that filed it (`allowedLineage`), oldest first, in
+ * the words the record keeps.
+ */
+export function recordedYeses(tasks: AllowedReaderTasks, record: TaskRecord): ServedAllowance[] {
   const sameWork = new Set(sameWorkLineage(tasks, record).map((task) => task.id));
-  const allowances: ServedAllowance[] = allowedLineage(tasks, record)
+  return allowedLineage(tasks, record)
     .flatMap((task) =>
       (task.delivery?.captainAllowances ?? []).map((entry) =>
         task.id === record.id
@@ -98,18 +124,13 @@ export function alreadyAllowed(
       ),
     )
     .sort((a, b) => a.at - b.at);
-  return {
-    ...(override
-      ? { override: { words: override.words, holds: override.holds, until: override.until } }
-      : {}),
-    allowances,
-  };
 }
 
 /**
  * The override standing on the nearest task this one is part of (INF-1939
  * friction 5), with that task: a fact its crewmate is served labeled as
- * inherited, never as its own ask, and never one that passes a hold here.
+ * inherited, never as its own ask, and never one that passes a hold here. Its
+ * words are the record's: `servedOverride` marks them for the agent.
  */
 export function inheritedOverride(
   tasks: Pick<AllowedReaderTasks, "get">,
@@ -135,13 +156,13 @@ export function inheritedOverride(
  * validation, given when it was recorded, and each direction the task's
  * crew reads - its project's and every everywhere one, a task with no
  * project included (#395, the captain's pick "a yes in every project, like
- * a project direction", and on its review "count a heard one as yes") - whose
- * current revision was heard from the captain (docs/knowledge.md, "Heard
- * from the captain"). One the first mate saved on its own judgment, or
- * from before heard marks were kept, is no yes until the captain is heard.
+ * a project direction") - that stands as their yes: its current words and
+ * reach confirmed by their click, and not paused (`standsAsYes`). A
+ * direction, and an override resting on one, carries when the click that
+ * confirmed it was made.
  */
 export function keptYeses(
-  tasks: AllowedReaderTasks,
+  tasks: AllowedReaderTasks & { graph: Pick<TaskService["graph"], "ancestors"> },
   record: TaskRecord,
   head = record.delivery?.headSha,
   directions?: Pick<StandingDirections, "standing">,
@@ -150,17 +171,31 @@ export function keptYeses(
   const crewDirections =
     directions?.standing({ kind: "crewmate", taskId: record.id, repoId: record.repoId ?? "" }) ??
     [];
+  const cited = override?.direction;
+  const restsOn = cited
+    ? crewDirections.find((row) => row.id === cited.id && row.revision === cited.revision)
+    : undefined;
+  const wordsCard = override && overrideCard(override, record.id, tasks);
   return [
-    ...crewDirections
-      .filter((row) => row.origin === "captain-turn" && row.heard)
-      .map((row) => ({
-        card: `d:${row.id}`,
-        words: row.text,
-        at: row.updatedAt,
-        revision: row.revision,
-      })),
-    ...alreadyAllowed(tasks, record, head).allowances,
-    ...(override ? [{ card: STANDING_WORDS_FROM, words: override.words, at: override.at }] : []),
+    ...crewDirections.filter(standsAsYes).map((row) => ({
+      card: `d:${row.id}`,
+      words: row.text,
+      at: row.updatedAt,
+      heardAt: row.confirmed?.at,
+      revision: row.revision,
+    })),
+    ...recordedYeses(tasks, record),
+    ...(override
+      ? [
+          {
+            card: STANDING_WORDS_FROM,
+            words: override.words,
+            at: override.at,
+            ...(cited ? { heardAt: restsOn?.confirmed?.at ?? override.at } : {}),
+            ...(wordsCard === undefined ? {} : { wordsCard }),
+          },
+        ]
+      : []),
   ];
 }
 

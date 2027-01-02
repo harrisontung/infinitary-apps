@@ -100,8 +100,8 @@ function world(hops: readonly Hop[]) {
   const reader = {
     get: (id: string) => records.get(id),
     byKey: (key: string) => [...records.values()].find((record) => record.key === key),
-    graph: { escalatedFrom: (id: string) => escalated.get(id) ?? [] },
-    capture: { handedOver: (id: string) => handed.get(id) ?? [] },
+    graph: { escalatedFrom: (id: string) => escalated.get(id) ?? [], ancestors: () => [] },
+    capture: { handedOver: (id: string) => handed.get(id) ?? [], card: () => undefined },
   };
   return { reader, reading: records.get("t0") as TaskRecord };
 }

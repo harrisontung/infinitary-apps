@@ -1,6 +1,6 @@
 import type { QuestionForm } from "@shared/cardQuestions";
 import type { CardSectionKind } from "@shared/cardSectionName";
-import type { LiveVoicePace, VoiceMovePlace } from "@shared/liveVoice";
+import type { LiveVoicePace, SectionWordsShown, VoiceMovePlace } from "@shared/liveVoice";
 import {
   VOICE_CARD_ACTS,
   VOICE_MOVES,
@@ -8,6 +8,18 @@ import {
   type VoiceMove,
 } from "@shared/voiceMoves";
 import type { Said, VoiceSetup, VoiceTool } from "../call/voiceSession";
+
+/**
+ * What every voice is told of the person's own preferences. It never sees
+ * them: runbooks and directions would reach its provider, which the approval
+ * screen does not name (docs/live-voice/the-persons-own-rules.md). Told
+ * nothing, Grok Voice dropped the name from "Morning, Juniper. Three tasks
+ * are open." as it said the result. A result shows that a preference exists,
+ * so nothing changes for a person who asked for nothing. The name is spelled
+ * out because a line about preferences in general left Grok Voice and Gemini 4
+ * Live dropping it.
+ */
+const PREFERENCE_INSTRUCTIONS = `The captain's preferences: how they want to be addressed and treated reaches you only through results. When a result calls them by a name, that is the name they chose: say it as you say that result, and from then on call them only that, goodbyes included. Keep any other preference a result shows the same way.`;
 
 /**
  * What the live voice model is told on a call (docs/live-voice.md, "What the
@@ -54,7 +66,9 @@ Rules:
 4. When a result arrives, say it as your own, in one or two sentences, such as "I've started the fix." If it says something needs the captain's click, say you put it on a card.
 5. Keep every reply short and spoken: no lists, no markdown. Answer the question asked with a yes or no, the fact or the reason. Never answer a question by saying it, the card's title or a button's words back. When neither this call nor the card note holds the answer, call work instead of saying you don't know.
 6. If the captain talks while you speak, stop and listen.
-7. Start each request once. The captain may pause mid-sentence, so their next words may finish, add to or correct a request already under way, even one that sounded whole: words that make sense joined to the end of it finish it, such as "to the top" after "Move the docs task". Work under way has only the words you sent it, so for any of these call work again with the whole request in their own words, such as "Move the docs task to the top", with finishes_last true when it is the last request you sent, and never say you're still on it. Only when they say a request again with nothing new before its result comes, say you're still on it and do not start it again.`;
+7. Start each request once. The captain may pause mid-sentence, so their next words may finish, add to or correct a request already under way, even one that sounded whole: words that make sense joined to the end of it finish it, such as "to the top" after "Move the docs task". Work under way has only the words you sent it, so for any of these call work again with the whole request in their own words, such as "Move the docs task to the top", with finishes_last true when it is the last request you sent, and never say you're still on it. Only when they say a request again with nothing new before its result comes, say you're still on it and do not start it again.
+
+${PREFERENCE_INSTRUCTIONS}`;
 
 /** The work tool's flag, as every voice with the tool declares and sends it. */
 export const FINISHES_LAST = "finishes_last";
@@ -250,6 +264,16 @@ export const SECTION_PRESS_TOOL: VoiceTool = pressTool(VOICE_MOVES, true);
  * four replays, against two of eight without them. A pick that should press
  * nothing is left to the refusal of a required question's button
  * (`CARD_ACT_REFUSALS.unanswered`).
+ * The rule on putting a card off is its own because, with only the pause rule,
+ * Grok Voice pressed "Leave it as it is" for "Let's skip this one for now." in
+ * every replay, and "Split it in two" when a person only read the choices
+ * aloud. It names one press because putting a card aside already brings up
+ * the next, so an aside and a next for "Skip it, next one." passed over a card.
+ * It says which words do answer because without that "No, don't split it." was
+ * once taken as a button to leave alone. Keep it short and free of a general
+ * "make one move": a longer wording that said so came with more sections shown
+ * unasked or guessed on Grok Voice at Longer, 23 in five replays of Calls 15
+ * and 16, against 30 in eleven without the rule and 41 in twelve with this one.
  */
 export const PRESS_INSTRUCTIONS = `Moving through the cards:
 - These moves come before rule 1: to move through the cards on the captain's screen, call press, never work, even when the captain says show or open: show the next, previous or next new card, go to a card on the cards list, even one put aside, scroll the card in front, maximize or restore it, show one of its tabs, show or hide its thread, put the card in front aside, or bring back every card put aside, only when they ask for all of them: to bring back one card they name, go to it. Its result comes at once.
@@ -261,6 +285,8 @@ Answering the card in front:
 - These come before rule 1 too: to answer the card in front of the captain, call press, never work, as the captain's own hand would: card.pick picks an option; card.type types words into a question's field, into its Something else row, or with no question into the card's reply field, whose words go with the next button; card.press presses a button, Decline, Got it and Done included; card.reply puts the captain's words in the card's thread. Name questions, options and buttons by the names and values the card note gives, and give card.press the card's version from the note.
 - Press a button or pick an option when the captain's words ask for what it does, in its words or their own, such as "go with the warm one" for Warm dark, or with a plain yes to what the card proposes, such as "approve this", for its default button. When they answer what the card asks but want what no button or option does and no Something else row takes, such as part of what one does, more than one does or another choice in their place, never press or pick the nearest one and never offer it: call press with card.reply and their words as they said them. The card's owner reads them in its thread and acts on them as written, so then say only that you put their words on the card. Only card.reply puts them there: work does not. A request that is no answer to what the card asks, such as merging, renaming or adding a note to the card's task, still goes to work.
 - Words that answer you rather than the card press and pick nothing: a pause, such as "hang on a second", or a no to a button you just read back or said waits for their click, such as "no, not yet", which leaves that button as it is. Answer them in a few words.
+- Words that put the card off, such as "skip this one", "leave that for later" or "not now", are no answer to it, even when a button's words sound close: put the card aside with cards.minimize, which already brings the next card up, and press nothing else. "Leave it as it is", or a no to what the card proposes, such as "no, don't split it", does answer it: press the button that declines it.
+- Words that only read the card's choices aloud, such as "you can split it in two, or leave it as it is", choose nothing: ask which they want.
 - Call press first and speak after: until its result comes, say nothing about pressing, picking or typing, since saying "Pressing Ship it." presses nothing. Once its result says it was pressed, say so with the button's words, such as "Pressed Ship it." When you are unsure which button, option or question the captain means, ask before you press or pick.
 - A button marked "needs the captain's yes" takes two presses. When the captain asks for it, call press with card.press at once, before you say anything about it: that presses nothing yet, gets it ready and lights it on their screen, and its result tells you to read it back. A yes can press only a button card.press got ready, so never read a button back or ask if they are sure before that result comes. Then read it back in one sentence that names the button and the card, and wait. Only when the captain's own next words say yes, call press with card.confirm, the same button and version. If they say no, hesitate or say anything else, do not confirm. Any other press, a change to the card or the end of the call drops the waiting button.
 - A button marked "stays the captain's click" is never pressed by voice, even with a yes: say it waits for their click on the screen.
@@ -369,7 +395,9 @@ Do not delegate when:
 
 Delegate to the backend before giving an answer that depends on it. Do not guess the result while waiting.
 While it runs, say a short, natural acknowledgement in the first person, such as "On it.", "Got it." or "Let me look." The backend is how you do your own work, not someone else: never mention it. Never say you are handing, passing or sending anything on, noting anything for anyone, letting anyone know, yourself included, or waiting to see what comes back. Never speak of yourself in the third person, or of a copy of you, a tool, a system, another agent or anyone else doing the work. Never say anything was started, changed, approved or done until its result says so.
-When a result arrives, say it as your own, such as "I've started the fix." If it says something needs the captain's click, say you put it on a card.`;
+When a result arrives, say it as your own, such as "I've started the fix." If it says something needs the captain's click, say you put it on a card.
+
+${PREFERENCE_INSTRUCTIONS}`;
 
 /**
  * What a voice whose window shows sections is told beside `PRESS_INSTRUCTIONS`
@@ -434,13 +462,18 @@ const PLACE_WORDS: Record<VoiceMovePlace, string> = {
   "held-back": "The project focus held it back; it is let through now.",
 };
 
-/** What the voice hears once its move ran: what moved, the card in front now and where it came from. */
+/**
+ * What the voice hears once its move ran: what moved, the card in front now
+ * and where it came from. `aside` is the title of the card the move put
+ * aside: told only the card in front now, voices named that one as put aside.
+ */
 export function movedResult(
   move: VoiceMove,
   title: string | undefined,
   from?: VoiceMovePlace,
   view?: string,
   column?: string,
+  aside?: string,
 ): string {
   if (move === "cards.view" && view) {
     if (column)
@@ -449,21 +482,26 @@ export function movedResult(
   }
   const front =
     title === undefined ? "No card is in front now." : `The card in front now: "${title}".`;
+  if (aside !== undefined)
+    return `Done: put "${aside}" aside. ${front} Say in a few words that you put "${aside}" aside${title === undefined ? "" : ", then name the card in front now"}.`;
   const place = from ? ` ${PLACE_WORDS[from]} Say where it was.` : "";
   return `Done: ${VOICE_MOVE_WORDS[move]}. ${front}${place} Say what moved in a few words.`;
 }
 
 /**
  * What the voice hears once a section is in view: `words` says whether the
- * phrase it named was lit there or was not found in that section.
+ * phrase it named was lit there, was not found in that section, or is there
+ * on a screen that cannot light words.
  */
-export function sectionShownResult(name: string, words?: "lit" | "missing"): string {
+export function sectionShownResult(name: string, words?: SectionWordsShown): string {
   const found =
     words === "lit"
       ? " The words you named are lit there."
       : words === "missing"
         ? " The words you named were not found in that section, so it shows from its top."
-        : "";
+        : words === "unlit"
+          ? " The words you named are in that section, but this screen cannot light words, so it shows from its top."
+          : "";
   return `Done: the section "${name}" of the card in front is in view.${found} Say so in a few words.`;
 }
 

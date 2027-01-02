@@ -10,6 +10,7 @@ import {
   type ConversationRound,
   newerRound,
 } from "@shared/conversation";
+import { INTERRUPT_FIRSTMATE_OP } from "@shared/hostOps";
 import { THROUGH_THE_COMMAND, THROUGH_THE_VOICE } from "@shared/through";
 import { z } from "zod";
 import { parseDeliveryFacts } from "../orchestrator/answerDelivery";
@@ -169,8 +170,9 @@ export function readConversation(
   };
   const rounds: ConversationRound[] = [];
   let before: ConversationCursor | undefined = request.before;
-  // A round whose card is gone, or a press of a button the card never
-  // declared, draws nothing: read on until the page is full or nothing is left.
+  // A round whose card is gone, a press of a button the card never declared or
+  // one that only interrupts draws nothing: read on until the page is full or
+  // nothing is left.
   for (;;) {
     const { pending, more } = nextPage(db, before, request.projectId, limit - rounds.length);
     for (const item of pending) {
@@ -239,6 +241,7 @@ function roundOf(
     if (card && row.typed_card_id && row.typed_line !== null) {
       return {
         id,
+        askId: row.ask_id,
         at,
         kind: "reply",
         card,
@@ -251,6 +254,7 @@ function roundOf(
     }
     return {
       id,
+      askId: row.ask_id,
       at,
       kind: "message",
       you,
@@ -301,6 +305,9 @@ function roundOf(
     choicePictures(item.row.payload_json),
   );
   const files = choiceFiles(item.row.payload_json);
+  // A round here would push the message that waits for Try again out of the
+  // strip, which an interrupt from the message box leaves in place.
+  if (onlyInterrupts(item.row.payload_json)) return undefined;
   return {
     id,
     at,
@@ -346,6 +353,20 @@ function pressedByVoice(payload: string): boolean {
   try {
     const parsed = JSON.parse(payload) as { input?: { kind?: unknown } };
     return parsed.input?.kind === "voice";
+  } catch {
+    return false;
+  }
+}
+
+/** Whether the press was the quiet card's Interrupt and sent nothing from the card's field. */
+function onlyInterrupts(payload: string): boolean {
+  try {
+    const { effect, answers, carried } = JSON.parse(payload) as {
+      effect?: { op?: unknown } | null;
+      answers?: unknown;
+      carried?: unknown;
+    };
+    return effect?.op === INTERRUPT_FIRSTMATE_OP && !answers && !carried;
   } catch {
     return false;
   }

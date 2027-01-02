@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "computer-use-engine",
+      "reason": "Adds the part that lets a task use one app on a Mac, which no task can reach until the app can ask the person to allow it; the change that adds that question carries the note."
+    }
+  ]
+}

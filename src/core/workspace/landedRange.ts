@@ -1,4 +1,4 @@
-import { git } from "./git";
+import { git, NO_LAZY_FETCH } from "./git";
 
 /**
  * The rewritten commits ending at `end`, one per member in order, matched
@@ -42,9 +42,10 @@ export async function rewrittenRange(
   end: string,
   head: string,
 ): Promise<string[]> {
-  const source = (await git(repo, ["rev-list", "--reverse", "--no-merges", `${from}..${head}`]))
-    .split("\n")
-    .filter(Boolean);
+  const listed = await git(repo, ["rev-list", "--reverse", "--no-merges", `${from}..${head}`], {
+    env: NO_LAZY_FETCH,
+  });
+  const source = listed.split("\n").filter(Boolean);
   const members = [];
   const changes = (sha: string) =>
     git(repo, ["diff-tree", "--no-commit-id", "--no-renames", "--full-index", "--raw", "-r", sha]);

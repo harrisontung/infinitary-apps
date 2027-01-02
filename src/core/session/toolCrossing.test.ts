@@ -1,54 +1,9 @@
-import type { WorkInvokeChannel } from "@shared/ipc";
-import { workRequests } from "@shared/work";
+import { createHash } from "node:crypto";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { PlacedTasks } from "../helper/placedTasks";
-import { type TaskAsks, toolCallbacks } from "../helper/toolCallbacks";
-import { answerCall, type CallbackReach, type CallingTask } from "../placed/placedCallbacks";
-import type { CrewmateToolDelegate } from "./tools";
-
-const TASK = "task-crossing";
-const EVERY_CHANGE = [
-  "followup-build-rows",
-  "report-waits-on",
-  "tasks-tag",
-  "tasks-side-effect",
-  "task-markers",
-  "check-list-card",
-];
-
-/**
- * A computer that runs work, asking a home over the wire: each request is
- * parsed by its declared schema as the connection parses it, then answered
- * by the home's own `answerCall` with the home's callbacks.
- */
-function crossing(home: Partial<CrewmateToolDelegate>, homeChanges: readonly string[]) {
-  const asked: WorkInvokeChannel[] = [];
-  const placed = {
-    task: TASK,
-    deviceId: "work-computer",
-    ledger: { begin: () => {} },
-    live: async () => ({ callbacks: home }),
-  } as unknown as CallingTask;
-  const asks: TaskAsks = {
-    task: TASK,
-    call: async (channel, fields) => {
-      asked.push(channel);
-      const [request] = workRequests[channel as keyof typeof workRequests].request.parse([
-        { task: TASK, ...fields },
-      ]);
-      const home = { host: () => undefined } as unknown as CallbackReach;
-      return answerCall(home, placed, channel, request as Record<string, unknown>);
-    },
-    withDeadline: (_channel, run, toolSignal) => run(toolSignal ?? new AbortController().signal),
-    log: () => {},
-  };
-  const tasks = new PlacedTasks(scratchDir("infinitary-tool-crossing-"));
-  return {
-    asked,
-    computer: toolCallbacks(asks, tasks.ensure(TASK), { tasks, homeChanges: () => homeChanges }),
-  };
-}
+import { crossing, EVERY_CHANGE, CROSSING_TASK as TASK } from "../../../tests/helpers/toolCrossing";
+import type { PlacedTasks } from "../helper/placedTasks";
 
 describe("a crewmate tool on a computer that runs work", () => {
   // INF-8661's plan, part 8: file_followup carries issue and startAs, so the
@@ -313,6 +268,30 @@ describe("a crewmate tool on a computer that runs work", () => {
     expect(heard).toEqual([{ cardId: "card-3f2a", reason: "The release shipped." }]);
   });
 
+  // INF-18531's approved plan, part read-together; read-many-runs.md: an
+  // older home would answer the first run alone.
+  it("brings every run of a read of several to the home, and refuses it to an older home in words", async () => {
+    const heard: unknown[] = [];
+    const home = {
+      onReadWorkflow: async (input: unknown) => {
+        heard.push(input);
+        return "=== run 51 ===";
+      },
+    };
+    const now = crossing(home, EVERY_CHANGE);
+    expect(await now.computer.onReadWorkflow?.({ runId: [51, 52] })).toBe("=== run 51 ===");
+    // `created` names the branches the task made there (`read-workflow-watch.md`): none here.
+    expect(heard).toEqual([{ runId: 51, runIds: [51, 52], created: [] }]);
+
+    const older = crossing(home, []);
+    expect(await older.computer.onReadWorkflow?.({ runId: [51, 52] })).toBe(
+      "Refused: the computer where your first mate lives runs an older Infinitary that reads one workflow run at a time. Nothing was read; give one run id a call.",
+    );
+    expect(older.asked).toEqual([]);
+    await older.computer.onReadWorkflow?.({ runId: [53] });
+    expect(heard.at(-1)).toEqual({ runId: 53, created: [] });
+  });
+
   // fenced-reader.md: an unsafe data reader held on a computer that runs work
   // is served integrations, use_integration and web_read there, each asked of
   // the home, which answers under the reader's own rules.
@@ -364,7 +343,29 @@ describe("a crewmate tool on a computer that runs work", () => {
     ]);
   });
 
-  // followup-build-rows.md, followup-offer.md, report-waits-on.md, tasks-tag.md, tasks-side-effect.md: a home without
+  // The approved plan for reading the batches (INF-20846): a crewmate on another computer asks the
+  // home, and the answer arrives as the home wrote it.
+  it("brings a read of the batches to the home, and its lines back whole", async () => {
+    const heard: unknown[] = [];
+    const lines = [
+      { project: "MTR, meter", part: "Open batch #31 (1 change)", text: "Changes: MTR-12" },
+      { project: "", part: "", text: "No project merges in batches." },
+    ];
+    const { computer } = crossing(
+      {
+        onQueryTasks: (input) => {
+          heard.push(input);
+          return { rows: [], total: 0, batches: lines };
+        },
+      },
+      EVERY_CHANGE,
+    );
+    const read = await computer.onQueryTasks?.({ batches: true, project: "MTR", key: "MTR-12" });
+    expect(heard).toEqual([{ batches: true, project: "MTR", key: "MTR-12" }]);
+    expect(read?.batches).toEqual(lines);
+  });
+
+  // followup-build-rows.md, followup-offer.md, report-waits-on.md, tasks-tag.md, tasks-side-effect.md, tasks-batches.md: a home without
   // the change would drop the field and act as if it were never given.
   it("refuses each newly carried field to an older home without asking it", async () => {
     const { computer, asked } = crossing(
@@ -399,6 +400,11 @@ describe("a crewmate tool on a computer that runs work", () => {
     ).rejects.toThrow(
       "the computer where your first mate lives runs an older Infinitary that cannot list tasks by side_effect.",
     );
+    await expect(
+      Promise.resolve().then(() => computer.onQueryTasks?.({ batches: true })),
+    ).rejects.toThrow(
+      "the computer where your first mate lives runs an older Infinitary that cannot read the batches yet. Update Infinitary there, or read one change's task with tasks and its key.",
+    );
     expect(
       await computer.onFollowup?.({
         title: "Reproduce",
@@ -420,5 +426,66 @@ describe("a crewmate tool on a computer that runs work", () => {
       "Filed.",
     );
     expect(asked).toEqual(["inf:work:followup"]);
+  });
+
+  // Issue #2231: an older home reads only BOM-less UTF-8, so it must hear nothing of a transcript with a mark.
+  describe("a kept transcript with a byte order mark", () => {
+    const text = "guest proof: exit 0\r\n";
+    const utf16 = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(text, "utf16le")]);
+    const run = (bytes: Buffer, tasks: PlacedTasks) => {
+      const sha = createHash("sha256").update(bytes).digest("hex");
+      const file = `${TASK}-${sha}.txt`;
+      const cards = tasks.folders(TASK).cards;
+      mkdirSync(cards, { recursive: true });
+      writeFileSync(join(cards, file), bytes);
+      return {
+        kind: "run" as const,
+        id: "run-1",
+        head: "a".repeat(40),
+        scenarioRevision: 1,
+        completion: "complete" as const,
+        verdict: "go" as const,
+        reason: "Kept transcript crossing",
+        observations: [],
+        evidence: [{ id: "t", description: "t", file, bytes: bytes.length, digest: sha }],
+      };
+    };
+    const report = async (bytes: Buffer, changes: readonly string[]) => {
+      const heard: unknown[][] = [];
+      const { computer, tasks, asked } = crossing(
+        {
+          onReport: (...args) => {
+            heard.push(args.slice(0, 1));
+            return "Report kept.";
+          },
+        },
+        changes,
+        true,
+      );
+      const answer = await computer.onReport?.("Done.", undefined, {
+        validation: run(bytes, tasks),
+      } as never);
+      return { answer, asked, heard };
+    };
+    it("is refused before anything is sent when the home is older", async () => {
+      const { answer, asked, heard } = await report(utf16, []);
+      expect(answer).toMatch(
+        /older Infinitary that cannot verify a transcript that starts with a byte order mark/,
+      );
+      expect(asked).toEqual([]);
+      expect(heard).toEqual([]);
+    });
+    it("still goes to an older home without the mark", async () => {
+      const { answer, asked, heard } = await report(Buffer.from(text), []);
+      expect(answer).toBe("Report kept.");
+      expect(asked).toEqual(["inf:work:media", "inf:work:report"]);
+      expect(heard).toEqual([["Done."]]);
+    });
+    it("goes to a home that verifies the mark", async () => {
+      const { answer, asked, heard } = await report(utf16, ["transcript-byte-order-marks"]);
+      expect(answer).toBe("Report kept.");
+      expect(asked).toEqual(["inf:work:media", "inf:work:report"]);
+      expect(heard).toEqual([["Done."]]);
+    });
   });
 });

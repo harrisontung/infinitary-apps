@@ -1,7 +1,13 @@
 import type { ChangeFileStat } from "@shared/changeFileStat";
+import type { UnremovedMounts } from "@shared/folderMounts";
+import type { SaidPart } from "@shared/i18n/said";
+import { SaidError } from "@shared/i18n/saidError";
 import { DeviceOutOfReachError } from "../connection/connection";
+import { FolderHoldsMount } from "../folderMounts";
 import { checkFile } from "../knowledge/sources";
-import { CopyHoldsUnreadFiles } from "../workspace/taskClone";
+import { CopyInUse } from "../workspace/copyInUse";
+import type { FolderLeft } from "../workspace/ownCopy";
+import { staysForItsWork } from "../workspace/taskClone";
 import { holdsUnmergedWork, type UnmergedWork } from "../workspace/unmergedWork";
 import type { KeptWork } from "../workspace/workspaceService";
 
@@ -110,17 +116,19 @@ export type ComputerCopiesSide = {
   take: (taskId: string, kept: KeptWork, repoDir: string) => Promise<void>;
   /**
    * Removes the copy, which holds no work beyond `kept` (the commit the
-   * home holds, or null for none): refuses with `CopyHoldsUnkeptWork` or
-   * `CopyHoldsUnreadFiles` when it does, or over the link with
-   * `CopyKeptThere`.
+   * home holds, or null for none): refuses with `CopyHoldsUnkeptWork`,
+   * `CopyHoldsUnreadFiles` or `CopyHoldsRepositories` when it does, with
+   * `FolderHoldsMount` when something is mounted in it, with `CopyInUse`
+   * while a program is using it, or over the link with `CopyKeptThere`.
+   * Answers when the folder there was not the task's copy, and stands.
    */
-  retire: (taskId: string, kept: string | null) => Promise<void>;
+  retire: (taskId: string, kept: string | null) => Promise<FolderLeft>;
   /**
    * The person's own discard of a closed task's kept copy: removed with
    * whatever it holds, never saved. Refuses, in words a person reads, a
    * computer out of reach or too old to take it.
    */
-  discard: (taskId: string) => Promise<void>;
+  discard: (taskId: string) => Promise<FolderLeft>;
   /**
    * Kept knowledge sources naming a file, each checked against that file in
    * the task's copy there, in order (`checkFile`); undefined while that
@@ -157,9 +165,17 @@ export class CopyHoldsUnkeptWork extends Error {
 /**
  * Another computer refused to remove a copy, in that computer's words: it
  * stays. Its own error crosses the link as words alone, so the side that
- * asked says that they are a refusal.
+ * asked says that they are a refusal; `mounts` when that computer named
+ * them as why.
  */
-export class CopyKeptThere extends Error {}
+export class CopyKeptThere extends Error {
+  constructor(
+    message: string,
+    readonly mounts?: UnremovedMounts,
+  ) {
+    super(message);
+  }
+}
 
 /**
  * The check every side makes before it deletes a copy: `unkept` is the
@@ -169,11 +185,28 @@ export function refuseUnkeptWork(unkept: UnmergedWork): void {
   if (holdsUnmergedWork(unkept)) throw new CopyHoldsUnkeptWork();
 }
 
+/** The app's own words as their fact, or another computer's as they came. */
+export type Refusal = SaidPart | string;
+
 export type CopyRetirement =
-  /** Gone, with what it held saved first when anything never merged. */
-  | { outcome: "removed"; kept: KeptWork | null }
-  /** It stays exactly as it was: its save failed, or it holds work the save did not. */
-  | { outcome: "kept"; reason: string }
+  /**
+   * Gone, with what it held saved first when anything never merged. `left`:
+   * the folder in its place was not the task's copy and stands as it was, so
+   * only what the task's branch held was saved.
+   */
+  | { outcome: "removed"; kept: KeptWork | null; left?: true }
+  /**
+   * It stays exactly as it was: its save failed, it holds work the save did
+   * not, its `mounts`, or a program is using it (`inUse`). `refusal` is the
+   * reason as the person reads it, where a side named what it refused for.
+   */
+  | {
+      outcome: "kept";
+      reason: string;
+      refusal?: Refusal;
+      mounts?: UnremovedMounts;
+      inUse?: true;
+    }
   /** It stays: its work has nowhere at the home to be kept (`retireCopy`'s `home`). */
   | { outcome: "nowhere"; kept: KeptWork };
 
@@ -183,11 +216,12 @@ export type CopyRetirement =
  * is saved as one commit there, that commit is brought to the home's
  * repository `home` names, and only then is the copy removed, by a side
  * that checks first it holds nothing beyond the kept commit. No step
- * guesses: a save that fails, or a copy holding work the save did not,
- * keeps the copy as it was, as does another computer's refusal to remove
- * it; a kept commit with no repository at the home keeps it too. A step
- * that fails on the way, as over a link, throws, and the copy stays until
- * the next try, a save or a removal cut off by the link included.
+ * guesses: a save that fails, a copy holding work the save did not,
+ * something mounted in it or a program using it, whose work is saved by
+ * then, keeps the copy as it was, as does another computer's refusal to
+ * remove it; a kept commit with no repository at the home keeps it too. A
+ * step that fails on the way, as over a link, throws, and the copy stays
+ * until the next try, a save or a removal cut off by the link included.
  */
 export async function retireCopy(
   side: ComputerCopiesSide,
@@ -204,25 +238,39 @@ export async function retireCopy(
   } catch (caught) {
     // A link that went proves nothing about the save: the next contact tries again.
     if (caught instanceof DeviceOutOfReachError) throw caught;
-    return { outcome: "kept", reason: messageOf(caught) };
+    return { outcome: "kept", reason: messageOf(caught), ...heldBy(caught) };
   }
   if (kept) {
     const repoDir = await options.home(kept);
     if (!repoDir) return { outcome: "nowhere", kept };
     await side.take(taskId, kept, repoDir);
   }
+  let left: FolderLeft;
   try {
-    await side.retire(taskId, kept?.sha ?? null);
+    left = await side.retire(taskId, kept?.sha ?? null);
   } catch (caught) {
+    if (caught instanceof CopyInUse) return { outcome: "kept", reason: caught.reason, inUse: true };
     if (
       caught instanceof CopyHoldsUnkeptWork ||
-      caught instanceof CopyHoldsUnreadFiles ||
+      staysForItsWork(caught) ||
+      caught instanceof FolderHoldsMount ||
       caught instanceof CopyKeptThere
     )
-      return { outcome: "kept", reason: caught.message };
+      return { outcome: "kept", reason: caught.message, ...heldBy(caught), ...refusalOf(caught) };
     throw caught;
   }
-  return { outcome: "removed", kept };
+  return { outcome: "removed", kept, ...(left ? { left: true } : {}) };
+}
+
+/** The mounts a refusal named as why the copy stays, when it named any. */
+function heldBy(caught: unknown): { mounts?: UnremovedMounts } {
+  const named = caught instanceof FolderHoldsMount || caught instanceof CopyKeptThere;
+  return named && caught.mounts ? { mounts: caught.mounts } : {};
+}
+
+function refusalOf(caught: Error): { refusal?: Refusal } {
+  if (caught instanceof SaidError) return { refusal: caught.said };
+  return caught instanceof CopyKeptThere ? { refusal: caught.message } : {};
 }
 
 function messageOf(error: unknown): string {

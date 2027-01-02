@@ -375,32 +375,37 @@ export function createMacUpdateChecker(options: {
       if (consent !== generation || controller.signal.aborted)
         return { ok: false, problem: m.updateChannelLetGo() };
       phase = "installing";
-      // The crew's work stops where nothing is lost before the copy is
-      // replaced; Update later lets the update go first.
-      if (!(await saving.save())) {
-        if (consent === generation) phase = alreadyStaged ? "ready" : "idle";
+      let staged = alreadyStaged;
+      const keptRunning = (): FollowedInstallResult => {
+        if (consent === generation) phase = staged ? "ready" : "idle";
         return { ok: false, later: true, problem: UPDATE_LATER };
-      }
-      // Someone started using the app while the work was saved: it stays as it was.
-      if (stillWanted && !stillWanted()) {
+      };
+      const followed = stillWanted !== undefined;
+      const wantedNow = stillWanted ?? (() => !saving.wordsLeft());
+      for (;;) {
+        // The crew's work stops where nothing is lost before the copy is
+        // replaced; Update later lets the update go first.
+        if (!(await saving.save({ followed }))) return keptRunning();
+        // Someone started using the app while the work was saved: it stays as it was.
+        if (followed && !wantedNow()) {
+          saving.release();
+          return keptRunning();
+        }
+        let kept: void | MacInstallKept;
+        step = "install";
+        try {
+          kept = await options.driver.install(wanted.version, wantedNow);
+        } catch (error) {
+          // Nothing replaced this copy: the work it stopped carries on.
+          saving.release();
+          throw error;
+        }
+        if (!kept) break;
+        // Someone started using the app before it quit: it keeps running, staged or as it was.
         saving.release();
-        if (consent === generation) phase = alreadyStaged ? "ready" : "idle";
-        return { ok: false, later: true, problem: UPDATE_LATER };
-      }
-      let kept: void | MacInstallKept;
-      step = "install";
-      try {
-        kept = await options.driver.install(wanted.version, stillWanted);
-      } catch (error) {
-        // Nothing replaced this copy: the work it stopped carries on.
-        saving.release();
-        throw error;
-      }
-      // Someone started using the app before it quit: it keeps running, staged or as it was.
-      if (kept) {
-        saving.release();
-        if (consent === generation) phase = alreadyStaged || kept === "staged" ? "ready" : "idle";
-        return { ok: false, later: true, problem: UPDATE_LATER };
+        staged ||= kept === "staged";
+        if (followed) return keptRunning();
+        // The person asked for this update, so it goes on once the words begun meanwhile are sent.
       }
       return { ok: true };
     } catch (error) {

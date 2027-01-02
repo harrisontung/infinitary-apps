@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "card-readers-one-folder-check",
+      "reason": "Internal: the readers of card files share one folder check, and its tests also run on Windows; no card or page looks or works differently."
+    }
+  ]
+}

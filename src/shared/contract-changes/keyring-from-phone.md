@@ -1,0 +1,5 @@
+A new request, `inf:secrets:keyring`, takes `{ value, create }` from a paired phone or tablet that lists this change: the keyring password its owner typed for a first mate's computer whose secret store is GNOME Keyring, which unlocks that keyring, or with `create` makes its login keyring.
+It answers what came of it as one word, which the phone words itself: `unlocked`, `wrong`, `changed`, `unanswered`, `elsewhere` (only that computer's own screen opens its store) or `restart`.
+`inf:secrets:approvals` may carry `store` for such a phone while the Linux secret store of that computer keeps Secrets from opening: what it needs, whether a typed password opens it, what to install where it has none, that it stopped until Infinitary starts again there, and the restart lock's id as `restart` while the computer waits locked since its start.
+A phone without this change is sent no `store`, hides Secrets approvals as before, and is refused the request.
+An older home sends no `store` and refuses the request, so the phone sends no password there and says to update Infinitary on that computer.

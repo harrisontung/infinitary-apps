@@ -38,6 +38,8 @@ Ein Claude-Konto, das du vorher hinzugefügt hast, nutzt weiter die Claude-Anmel
 Deine eigene Claude-Code-Einrichtung, etwa deine Anweisungen, Skills und Plugins, kommt weiter aus deinem Claude-Code-Ordner.
 
 Ist das Kontingent eines Claude-Kontos aufgebraucht, wechseln die Aufgaben darauf von selbst zwischen zwei Runden zu dem Claude-Konto mit dem meisten Kontingent, das ihr Projekt nutzen darf, und jede Unterhaltung geht dort weiter.
+Eine Aufgabe, die noch einen Befehl im Hintergrund ausführt, bleibt bei dem Konto, bis der Befehl endet oder etwas auf die Aufgabe wartet, etwa eine Nachricht von dir; sie kann also eine Weile bei einem aufgebrauchten Konto bleiben.
+Stoppt ein Wechsel doch einen Befehl, nennt ihn die Zeitleiste der Aufgabe, und das Crewmitglied erfährt, wo die Ausgabe liegt.
 Dein erster Offizier wechselt genauso, nur zu einem Konto mit **Alle Projekte**, und Aktivität sagt es jedes Mal; nichts wechselt zurück, wenn das erste Konto zurückgesetzt wird.
 Wenn du deinen ersten Offizier über eine Pause-Karte zu einem anderen Anbieter verschiebst, bietet eine Karte die Rückkehr an, sobald das ursprüngliche Konto wieder dient; wähle **Bleiben**, um beim aktuellen Anbieter zu bleiben, damit spätere Erholungen nicht erneut fragen.
 Hat kein Konto, das das Projekt nutzen darf, noch Kontingent, wartet die Arbeit auf das Zurücksetzen.
@@ -95,8 +97,10 @@ Infinitary fragt Antigravity direkt nach deiner Anmeldung, beim Start, alle paar
 Die Orchestrator-Modelle von Antigravity werden ausgelassen, weil Antigravitys eigene Einstellungen ihren Planer, ihren Ausführer und ihren Denkaufwand wählen und Infinitary diese weder wählen noch anzeigen kann.
 Die Claude-Modelle deines Tarifs starten unter **Nicht in Gebrauch** in **Modelle**, sodass deine Crew das Claude-Kontingent deines Tarifs erst verbraucht, wenn du selbst eines einer Stufe zuordnest.
 Auf der **Modelltafel** listet das Denkaufwand-Menü jedes Antigravity-Modells die Stufen auf, die Antigravity diesem Modell anbietet, einschließlich **Sehr hoch** und **Max.**; ein Modell ohne Stufen zeigt **Modellstandard**.
-Sein Kontingent wird alle fünf Minuten gelesen, solange deine Crew damit arbeitet, und wenn du **Intelligenz** öffnest oder auf **Aktualisieren** drückst.
-Google gibt jeder Gruppe von Modellen ein eigenes Wochenkontingent, deshalb zeigt die Zeile eine Anzeige für die Gemini-Modelle und eine für die Claude- und GPT-Modelle.
+Sein Kontingent wird beim Start von Infinitary und danach alle fünf Minuten gelesen, wie bei Claude und Codex, und wenn du **Intelligenz** öffnest oder auf **Aktualisieren** drückst.
+Auf einem Mac braucht die Abfrage nach diesem Zeitplan Antigravity CLI 1.6.1 oder neuer; mit einer älteren Version entfällt nur die geplante Abfrage.
+Google gibt jeder Gruppe von Modellen ein eigenes Wochenkontingent und in manchen Tarifen zusätzlich ein Fünf-Stunden-Kontingent.
+Die Zeile zeigt für jedes Kontingent eine Anzeige, für die Gemini-Modelle getrennt von den Claude- und GPT-Modellen.
 Ist eine Gruppe aufgebraucht, pausieren nur die Crewmitglieder auf den Modellen dieser Gruppe, bis ihr Kontingent zurückgesetzt wird, und die andere Gruppe arbeitet weiter.
 
 ## Das Kontingent deines Tarifs ablesen {#read-your-plans-allowance}
@@ -172,7 +176,9 @@ Seine Einstellungen stehen oben, jede mit einem Schalter, der zeigt, ob sie an i
 - **Für Crew-Arbeit bevorzugen** lässt deine Crew zuerst dieses Konto nutzen.
   Hat es noch 10 % oder weniger und ein anderes Crew-Konto bei diesem Anbieter mehr, nutzt neue Crew-Arbeit das andere, und die Aktivität sagt das einmal.
   Ein ✱ markiert es.
-- **Pausiert** hält alle Arbeit auf diesem Konto an, solange sein Schalter an ist.
+- **Pausiert** hält neue Arbeit von diesem Konto fern, solange sein Schalter an ist.
+  Ein Crewmitglied, das schon darauf arbeitet, hält am nächsten sicheren Punkt an und macht weiter, sobald du den Schalter ausschaltest.
+  Dein erster Offizier beendet die Antwort, die er gerade gibt, und beginnt darauf keine weitere.
 - **Verwenden für** legt fest, welche Projekte dieses Konto nutzen dürfen: **Alle Projekte**, die Voreinstellung, oder **Ausgewählte Projekte**, die du in einer Liste unter der Zeile ankreuzt.
   Ein eingeschränktes Konto zeigt, wie viele es sind, etwa **2 Projekte**.
   Suche nach dem Namen oder Schlüssel eines Projekts, oder nimm **Alle angezeigten auswählen**.
@@ -184,6 +190,8 @@ Darf kein Konto ein Projekt ausführen, wartet seine Arbeit, und eine Zeile in d
 
 Wenn du zwei oder mehr Konten des Anbieters hast, den dein erster Offizier nutzt, lässt dich Einstellungen wählen, auf welchem dein erster Offizier antwortet.
 Ein Etikett **Offizier** markiert dieses Konto.
+Crew-Arbeit nutzt dieses Konto zuletzt.
+Neue Crew-Arbeit nimmt es nur, wenn kein anderes Konto dieses Anbieters die Arbeit übernehmen kann, oder solange jedes andere, das es kann, noch 10 % oder weniger hat und dieses Konto mehr als 15 %.
 
 ## Neue Modelle {#new-models}
 
@@ -194,12 +202,17 @@ Amazon Bedrock und Verbindungen über eine eigene API werden so nicht geprüft.
 Um ein Konto sofort zu prüfen, öffne sein Menü **⋯** und wähle **Nach neuen Modellen suchen**.
 Das verbraucht kein Kontingent, und die Zeile sagt danach **Gerade geprüft** oder warum die Prüfung nicht laufen konnte.
 Die Prüfung läuft auch, während dein erster Offizier oder deine Crew mit diesem Konto arbeiten; nur während die Anmeldung des Kontos aktualisiert wird, wartet sie und prüft danach von selbst erneut.
+Bei einem Antigravity-Konto wartet sie außerdem, bis eine laufende Abfrage des Kontingents beendet ist, die Infinitary nach seinem eigenen Zeitplan gestartet hat, und prüft dann.
 Bei einem Codex- oder Grok-Konto nennt die Zeile außerdem das Datum von Infinitarys Liste der Modelle, die es ausführen kann.
 Bei einem Codex-Konto nennt sie die Codex-Version, als die Infinitary gefragt hat, jedes Modell, das dein Konto anbietet und Infinitary noch nicht ausführen kann, und jedes, das mit einem ChatGPT-Konto nie läuft, etwa GPT-5.5.
 Bei einem Claude-Konto nennt sie die Claude-Code-Version, die geantwortet hat.
 Bei jedem Konto nennt sie jedes Modell, das auf der Modelltafel neu ist, und wo es steht, oder sagt, dass es keine neuen Modelle gibt.
 Ein Konto, das auf einem anderen deiner Computer angemeldet ist, der Arbeit ausführt, bietet denselben Eintrag unter dem Namen dieses Computers an, und die Prüfung läuft auf diesem Computer.
 Ist Infinitary auf diesem Computer älter, sagt der Eintrag, dass du Infinitary dort zuerst aktualisieren sollst.
+
+Sobald du in **Modelle** selbst die Stufe eines Modells änderst, wird ein Modell unter **Nicht in Gebrauch** nie mehr von selbst gewählt.
+Ist kein Modell auf deinen Stufen verfügbar, weil seine Konten pausiert, getrennt oder abgemeldet sind, warten Crew-Arbeit und Reviews und nennen den Grund, bis eines zurück ist, und die Entscheidungsfragen von Infinitary bleiben unbeantwortet.
+Ein Modell, das du für eine Aufgabe nennst, läuft weiterhin.
 
 ## Crew-Tempo {#crew-speed}
 
@@ -257,6 +270,7 @@ Findet die erneute Prüfung keine Änderung, bietet die Karte auch an, es bei de
 Manche Anbieter können weiter antworten, und zwar mit Guthaben, das du bei ihnen eingerichtet hast.
 Bei einem Claude-, Codex- oder OpenCode-Go-Konto enthält das Menü **Mit Guthaben weitermachen**.
 Deine Crew gibt Guthaben dann erst nach jedem enthaltenen Kontingent aus.
+Solange es aus ist, hält ein Crewmitglied auf einem Konto mit aufgebrauchtem Kontingent am nächsten sicheren Punkt an, statt Guthaben auszugeben.
 Infinitary kauft nie Guthaben und legt auch nie dessen Limit fest; das erledigt die Website des Anbieters.
 OpenCode Go nutzt dein OpenCode-Guthaben, sobald **Use balance** auf opencode.ai an ist.
 OpenCode teilt nicht mit, ob es an ist, also erfährt Infinitary es aus der Antwort: Ist es aus oder ist dein Guthaben oder Budget aufgebraucht, lehnt OpenCode ab, und deine Crew nutzt dieses Konto nicht mehr, bis sein Kontingent zurückgesetzt wird.
@@ -266,7 +280,7 @@ Sobald du das auf opencode.ai geändert hast, drücke in den Einstellungen → *
 
 ChatGPT kann einem Codex-Konto gespeicherte Resets geben.
 Jeder füllt ein Kontingent auf, bevor es von selbst zurückgesetzt wird.
-Die Zeile des Kontos sagt, wie viele es hat und wo du einen einlösen kannst, zum Beispiel „1 gespeicherter Reset · einlösbar auf chatgpt.com“.
+Die Zeile des Kontos sagt, wie viele es hat und wo du einen einlösen kannst, zum Beispiel „1 gespeicherter Reset einlösbar auf chatgpt.com“.
 
 Solange einer jetzt eingelöst werden kann, enthält das Menü des Kontos **Gespeicherten Reset einlösen**.
 Auch die Karte, die sagt, dass ein Kontingent aufgebraucht ist, sagt das, mit derselben Schaltfläche und einem Link zur Nutzungsseite auf chatgpt.com.
@@ -313,8 +327,8 @@ Passt kein **Denkaufwand-Profil**, lass **Beim Prüfen ermitteln** ausgewählt, 
 Speichern übernimmt eine Einstellung, wenn es eine Änderung im Denken beobachtet und die angebotenen Stufen geprüft hat, oder bei Stufen, die dein Server nennt, sobald der Server sie annimmt, wie unten beschrieben. Dabei kann es je Modell bis zu vier kurze Suchanfragen senden, die ein kostenpflichtiger Server berechnen kann.
 Bei einem Treffer steht in der Modellzeile **Folgt deiner Denkaufwand-Stufe** oder **Denkt auf jeder Stufe**, wenn der Server nur einen Schalter anbietet.
 Nennt die Modellliste deines Servers die Denkaufwand-Stufen eines Modells, zeigt seine Zeile **Server nennt** und diese Stufen, und Speichern probiert genau diese, **Sehr hoch** und **Max.** eingeschlossen, mit je zwei kurzen Anfragen. Das Modell bietet dann nur die genannten Stufen an, die der Server angenommen hat; eine abgelehnte Stufe nennt die Zeile nach **Nicht angeboten: Der Server hat … abgelehnt**.
-Zeigt keine Antwort, dass die Einstellung das Denken des Modells ändert, etwa weil der Server es verbirgt, bietet das Modell trotzdem die genannten Stufen an, die der Server angenommen hat, und seine Zeile zeigt **Stufe gesendet · Denken nicht sichtbar**.
-Mit **Modellstandard · nichts gesendet** überspringst du die Suche. Bei dieser Wahl oder ohne Treffer sendet Infinitary keine Einstellung.
+Zeigt keine Antwort, dass die Einstellung das Denken des Modells ändert, etwa weil der Server es verbirgt, bietet das Modell trotzdem die genannten Stufen an, die der Server angenommen hat, und seine Zeile zeigt **Stufe gesendet, Denken nicht sichtbar**.
+Mit **Modellstandard, nichts gesendet** überspringst du die Suche. Bei dieser Wahl oder ohne Treffer sendet Infinitary keine Einstellung.
 Die **Modelltafel** zeigt seinen Denkaufwand dann als **Modellstandard**: Ob und wie viel das Modell denkt, entscheidet sein Server.
 Sieht **Speichern** das Modell trotzdem denken, zeigt seine Zeile **Denkt von sich aus**.
 Lehnt dein Server die Einstellungen ab, die das **Denkaufwand-Profil** eines Modells sendet, antwortet aber ohne sie, sagt **Speichern** das beim Denkaufwand dieses Modells und behält das gewählte Profil.
@@ -342,12 +356,15 @@ Leg es im Menü des Kontos mit **Ausgabenbudget** fest, über die Schaltfläche 
 Ein Tag beginnt um Mitternacht, eine Woche am Montag und ein Monat am 1., in der Zeit des Computers, auf dem dein erster Offizier lebt.
 Infinitary zählt anhand des Preises jedes Modells, was das Konto in diesem Zeitraum ausgegeben hat, auf jedem deiner Computer, und deine Crew gewichtet das Konto so, wie sie das Kontingent eines Abos gewichtet.
 Solange die Ausgaben hinter einem gleichmäßigen Tempo bis zum Ende des Zeitraums liegen, nutzt die Crew das Konto mehr; sobald sie voraus sind, nutzt die Crew zuerst andere Konten.
-Ist das Budget aufgebraucht, pausiert das Konto, bis der nächste Tag, die nächste Woche oder der nächste Monat beginnt.
+Die Antwort, die das Budget aufbraucht, hält das Konto an: Ein Crewmitglied, das damit arbeitet, hält am nächsten sicheren Punkt an, und seine Arbeit wartet, bis der nächste Tag, die nächste Woche oder der nächste Monat beginnt oder bis du das Budget erhöhst oder entfernst.
+Dein erster Offizier beendet die Antwort, die er gerade gibt; danach nennt eine Karte das Budget und bietet an, es zu erhöhen.
 Bei zwei oder mehr Konten von OpenRouter oder Amazon Bedrock gib jedem ein Budget: Bis jedes eines hat, werden alle gewichtet wie ohne Budget.
 Eine eigene API braucht zuerst bei jedem Modell einen Preis oder **Kostenlos**, und bei einer eigenen API, deren Modelle alle **Kostenlos** sind, gibt es nichts zu zählen.
 Hatten Antworten keinen Preis oder keine Token-Zahlen, sagt die Zeile, dass ihr Betrag mindestens das Gezeigte ist; gibt es noch keine Antwort mit Preis, wird das Konto gewichtet wie ohne Budget.
 Ein Kontingent-Leser, falls festgelegt, hat Vorrang vor einem Budget.
 **Why this model** und die Karte für ein aufgebrauchtes Kontingent nennen das Budget.
+Ein Limit, das du bei OpenRouter selbst festlegst, funktioniert auch: Ist es aufgebraucht, hält die Arbeit deiner Crew auf diesem Konto an und wartet, und dein erster Offizier sagt es dir.
+Die Arbeit geht weiter, sobald das Limit zurückgesetzt wird oder du es bei OpenRouter erhöhst, ohne neue Anmeldung.
 
 ### Verbindungen aus einer Datei {#connections-from-a-file}
 

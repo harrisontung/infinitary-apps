@@ -5,12 +5,11 @@ import type { CutOff } from "@shared/authFailure";
 import type { WorkShape } from "@shared/routingPolicy";
 import { describe, expect, it } from "vitest";
 import type { AgyScenario } from "../../../tests/helpers/agyStandIn";
+import { SAVED_ID, savedAccountVault } from "../../../tests/helpers/antigravitySavedAccount";
 import { codingSpec } from "../../../tests/helpers/codingSession";
 import { freshDatabase as openInMemoryDatabase } from "../../../tests/helpers/database";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { type AccountBackend, statusFromHealth } from "../accounts/accountBackend";
-import { appPathsFor } from "../paths";
-import { AccountVault } from "../pi/accountVault";
+import type { AccountVault } from "../pi/accountVault";
 import type { QuotaService } from "../quota/quotaService";
 import { recordCutOff } from "../quota/spentAllowance";
 import { AccountSelector } from "../routing/accountRouter";
@@ -38,7 +37,6 @@ import { parseUsageGroups, parseUsageReport } from "./usageReport";
  */
 
 const STAND_IN = join(import.meta.dirname, "../../../tests/helpers/agyStandIn.ts");
-const SAVED_ID = "acct_agy_saved";
 const UNCLEAR: WorkShape = { kind: "unclear", kind_source: "none" };
 
 /**
@@ -59,46 +57,6 @@ function programChoice(category: "model" | "thought_level") {
   const choice = PROGRAM_ANSWER.configOptions.find((option) => option.category === category);
   if (!choice) throw new Error(`The program's answer offers no ${category} choice`);
   return choice;
-}
-
-function accountVault() {
-  const paths = appPathsFor(scratchDir("infinitary-vault-"));
-  mkdirSync(paths.accountsDir, { recursive: true });
-  // The entry a sign-in writes, which is also how an account saved before Antigravity was removed reads.
-  writeFileSync(
-    join(paths.accountsDir, "registry.json"),
-    JSON.stringify({
-      version: 1,
-      accounts: [
-        {
-          id: SAVED_ID,
-          providerId: ANTIGRAVITY_PROVIDER_ID,
-          kind: "subscription_oauth",
-          label: "Personal",
-          enabled: true,
-          createdAt: 3,
-        },
-      ],
-      pins: {},
-    }),
-  );
-  const backend: AccountBackend = {
-    id: "antigravity",
-    authTypes: () => ["oauth"],
-    login: async () => {},
-    logout: async () => ({ login: "kept" }),
-    health: async () => ({ state: "healthy", authType: "oauth" }),
-    renew: async () => ({ outcome: "unsupported" }),
-    status: async () => statusFromHealth({ state: "healthy", authType: "oauth" }),
-    binding: () => ({ via: "antigravity-login" }),
-  };
-  return AccountVault.create(paths, {
-    backends: [backend],
-    // The shipped list, which serves until an account's own read succeeds
-    // (`createAccountStore`).
-    modelsForAccount: ({ providerId }) =>
-      providerId === ANTIGRAVITY_PROVIDER_ID ? antigravityAvailableModels() : [],
-  });
 }
 
 /**
@@ -163,7 +121,7 @@ function program(scenario: AgyScenario) {
 
 describe("a restored Antigravity account on this computer", () => {
   it("takes routed crewmate work, and a sign-in refused on reopening withholds it from routing and allowance reads", async () => {
-    const vault = accountVault();
+    const vault = savedAccountVault();
     await vault.status(SAVED_ID);
     const { quota, router, selector, placed } = routing(vault);
 
@@ -190,7 +148,7 @@ describe("a restored Antigravity account on this computer", () => {
     });
     home.connect(
       vault,
-      { replace: () => {} },
+      { replace: () => {}, windowsFor: () => [] },
       quota,
       (id, cutOff) =>
         recordCutOff(
@@ -250,7 +208,7 @@ describe("a new Antigravity account on this computer", () => {
     const offeredIds = offered.options.map((option) => option.value);
     for (const model of antigravityAvailableModels()) expect(offeredIds).toContain(model.id);
 
-    const vault = accountVault();
+    const vault = savedAccountVault();
     await vault.status(SAVED_ID);
     const { router, selector, placed } = routing(vault);
     const choice = router.preview("tidy the notes", UNCLEAR, { placed })?.result.choice;
@@ -307,8 +265,8 @@ describe("a new Antigravity account on this computer", () => {
  * then `end_turn`, or a -32603 prompt error. The usage report is the
  * program's real capture (`tests/fixtures/antigravity/usage-report.json`)
  * with its resets moved ahead of today and, for a paid plan, the five-hour
- * limit Google's /usage page documents; its window name is not published,
- * so the bucket carries a stand-in name the meter does not show.
+ * limit Google's /usage page documents, named as the program's report
+ * names it (`5h`).
  */
 describe("an Antigravity account that reaches a plan limit", () => {
   const HOUR = 3_600_000;
@@ -343,9 +301,9 @@ describe("an Antigravity account that reaches a plan limit", () => {
     weekly.reset_time = printed(resets.weekly);
     if (left.fiveHour !== undefined) {
       group.buckets.push({
-        id: `${id}-five-hour`,
+        id: `${id}-5h`,
         name: "Five Hour Limit Remaining",
-        window: "five-hour-as-yet-unseen",
+        window: "5h",
         remaining_fraction: left.fiveHour,
         reset_time: printed(resets.fiveHour ?? 0),
       });
@@ -379,7 +337,7 @@ describe("an Antigravity account that reaches a plan limit", () => {
     first: string,
     opens?: { id: string; name: string },
   ) {
-    const vault = accountVault();
+    const vault = savedAccountVault();
     await vault.status(SAVED_ID);
     const { quota, selector, placed, router } = routing(vault);
     const model =
@@ -410,8 +368,8 @@ describe("an Antigravity account that reaches a plan limit", () => {
         {
           providerOf: (accountId) => vault.get(accountId)?.providerId,
           latest: () => undefined,
-          // The sensor reads the weekly window alone, as the meter shows it.
-          sensedLeft: () => 97.8,
+          // Antigravity's plan windows arrive through the pushed quota snapshot, not a sensor.
+          sensedLeft: () => undefined,
           hold: (accountId, held, seen) => vault.noteCutOff(accountId, held, seen),
           holding: (accountId) => vault.cutOff(accountId)?.class === "no_headroom",
           refuse: () => {},
@@ -421,7 +379,7 @@ describe("an Antigravity account that reaches a plan limit", () => {
         cutOff,
         Date.now(),
       );
-    home.connect(vault, { replace: () => {} }, quota, hold, {
+    home.connect(vault, { replace: () => {}, windowsFor: () => [] }, quota, hold, {
       served: { refresh: async () => undefined },
       accountsDir: scratchDir("infinitary-vault-"),
     });

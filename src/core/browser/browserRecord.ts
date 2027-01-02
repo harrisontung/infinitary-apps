@@ -18,14 +18,18 @@ import type {
   HostEngineRefused,
   HostFileChooser,
   HostLoadOutcome,
+  HostOwnChromeGap,
 } from "../host";
-import { hideKeys } from "../keyFormats";
+import type { BrowserControl } from "./browserControl";
+import type { CertificateAsker } from "./certificateAsk";
 import type { ConnectionGuardHandle, GuardRefusal } from "./connectionGuard";
 import type { CrewmateCommands } from "./crewmateCommands";
 import { opensAnotherApp, originKey, type PageRequest, type pageBlock } from "./destinations";
 import type { PageDiagnostics } from "./diagnostics";
+import type { HiddenValues } from "./hiddenValues";
 import { hidePageKeys } from "./keyShapes";
 import type { OutlineOptions, RefBook } from "./outline";
+import type { OwnChromeUse } from "./ownChrome";
 import { answerTarget } from "./pageAnswers";
 import type { PageDialogs } from "./pageDialogs";
 import type { PageNotices } from "./pageNotices";
@@ -60,11 +64,14 @@ export type PageEntry = {
   /**
    * The captain hid it from the crewmate at Return control
    * (docs/task-browser.md, "Hiding the page"): nothing of it but its address
-   * is read out until the crewmate reloads it.
+   * is read out until the crewmate reloads it. `leaving` is a page on its way
+   * out of the person's own Chrome, where the task may not read it.
    */
-  hidden?: true;
+  hidden?: true | "leaving";
   /** The crewmate's own reload is on its way. */
   reloading?: true;
+  /** A tab in the person's own Chrome: the ask-first sites it was opened kept from, which its sockets are held by. */
+  keptFrom?: string;
 };
 
 /**
@@ -111,6 +118,12 @@ export type PageReach = { id: number; site: string } & (
   | { kind: "app"; app: string; url: string }
 );
 
+/**
+ * Where a browser's pages are: in an empty context of its own, in the
+ * computer's kept profile, or in tabs of the person's own Chrome.
+ */
+export type BrowserPlace = "fresh" | "kept" | "chrome";
+
 export type Browser = {
   /** Its pages in the order they opened: its own first, then one a page opened. */
   pages: PageEntry[];
@@ -126,6 +139,8 @@ export type Browser = {
    * are replaced when it moves to another profile.
    */
   hiddenAddresses: Set<string>;
+  /** What its pages' words have hidden from the crewmate, so no later answer shows it. */
+  hiddenValues: HiddenValues;
   /** The one way its pages reach the internet; it closes with the browser. */
   guard: ConnectionGuardHandle;
   /** Origins on this Mac the crewmate opened: the local servers every page of it reaches. */
@@ -229,6 +244,14 @@ export type Browser = {
   saved: Map<string, string>;
   /** Its pages run in the computer's kept profile; absent while in its own empty context. */
   kept?: true;
+  /** Its pages are tabs in the person's own Chrome (docs/task-browser.md, "The person's own Chrome"). */
+  own?: true;
+  /** What its crewmate was last told of why a page is, or is not, in the person's Chrome. */
+  ownSaid?: string;
+  /** Why the person's Chrome did not take its page as it last opened one. */
+  ownGap?: HostOwnChromeGap;
+  /** The ask-first site the person's yes brought its page there for. */
+  ownRule?: string;
   /**
    * The sites its pages may open in the kept profile beside `saved`: the
    * sign-in pages its entries name, and while the captain holds it every
@@ -284,6 +307,8 @@ export type BrowsersCore = {
   readonly max: number;
   /** No room under the limit, counting browsers still starting. */
   full(): boolean;
+  /** Whether an administrator has turned task browsers off since this was asked, even if on again by now. */
+  policyCancellation(): () => boolean;
   readonly timer: (ms: number, fn: () => void) => () => void;
   /** The last ref book a task's browsers numbered in this run, or 0. */
   lastBook(taskId: string): number;
@@ -298,7 +323,6 @@ export type BrowsersCore = {
     opened: Said,
     options?: {
       captains?: boolean;
-      kept?: boolean;
       cancelled?: () => boolean;
       stillOpening?: () => boolean;
     },
@@ -308,12 +332,18 @@ export type BrowsersCore = {
    * installed browser's typed refusal, or nothing when it failed otherwise.
    */
   engineRefusal(taskId: string): HostEngineRefused | undefined;
-  /** The browser's pages reopen at `url` in the kept profile, or out of it; false when they could not. */
+  /**
+   * The browser's pages reopen at `url` in another place, or in new tabs of the same; nothing
+   * when they could not. `replaced` runs once the new page has taken the old ones' place, before it loads.
+   * `from` is the page whose tab in the person's Chrome the new one drives on.
+   */
   moveProfile(
     taskId: string,
     browser: Browser,
-    kept: boolean,
+    place: BrowserPlace,
     url: string,
+    replaced?: () => void,
+    from?: PageEntry,
   ): Promise<HostLoadOutcome | undefined>;
   /**
    * The browser goes; with a reason the captain keeps reading why. `returned`: Return
@@ -331,7 +361,7 @@ export type BrowsersCore = {
   handBackBooks(taskId: string, browser: Browser): void;
   /** The browser goes back to its crewmate, woken once to take a fresh look. */
   handBack(taskId: string, browser: Browser, back: HandBack): void;
-  /** One command at a time per task, in the order they came. */
+  /** One command at a time per task, in the order they came but for a stop that ends the running one. */
   serial<T>(taskId: string, run: () => Promise<T>): Promise<T>;
   /** Whether a name is on the captain's private sites list, as last read. */
   listed(hostname: string): boolean;
@@ -349,6 +379,8 @@ export type BrowsersCore = {
   endHttp(browser: Browser): void;
   readonly commands: CrewmateCommands;
   readonly grants: SavedSignInGrants;
+  readonly ownChrome: OwnChromeUse;
+  readonly control: BrowserControl;
   readonly asks: SiteAsks;
   readonly dialogs: PageDialogs;
 };
@@ -580,23 +612,26 @@ export function insideOnly(browser: Browser, url: string): boolean {
 
 /**
  * Whether the captain has handed this browser back since it opened, or it
- * runs in the kept profile: then it may hold his sign-in, and it keeps
- * only what the task needs.
+ * runs in the kept profile or the person's own Chrome: then it may hold his
+ * sign-in, and it keeps only what the task needs.
  */
 export function signedIn(browser: Browser): boolean {
-  return browser.returns > 0 || browser.saved.size > 0 || browser.kept === true;
+  return (
+    browser.returns > 0 || browser.saved.size > 0 || browser.kept === true || browser.own === true
+  );
 }
 
 /**
  * An address as the crewmate reads it: once signed in, without its query
- * and fragment, and with a key in a known format hidden.
+ * and fragment, and with a key in a known format hidden, and every value
+ * its pages' words hid.
  *
  * `held` is for what is read for the crewmate while the captain holds the
  * browser, which its own reads never are: a sign-in may be under way, and its
  * next read comes after the return, so this one reads as that one will.
  */
 export function shown(browser: Browser, url: string, held = false): string {
-  return held || signedIn(browser) ? hideKeys(bareAddress(url)) : url;
+  return held || signedIn(browser) ? browser.hiddenValues.hideAddress(bareAddress(url)) : url;
 }
 
 /** An address up to its fragment: a move that changes only the fragment stays on the page. */
@@ -606,7 +641,11 @@ export function withoutFragment(url: string): string {
 
 /** Words the page shows, as the crewmate reads them: with a key, in a known format or shaped like one, hidden once signed in (`held`: see `shown`). */
 export function pageWords(browser: Browser, text: string, held = false): string {
-  return held || signedIn(browser) ? hidePageKeys(text) : text;
+  if (!held && !signedIn(browser)) return text;
+  const { hiddenValues } = browser;
+  return hiddenValues.hide(
+    hidePageKeys(text, false, undefined, (value) => hiddenValues.note(value)),
+  );
 }
 
 /**
@@ -617,7 +656,11 @@ export function pageWords(browser: Browser, text: string, held = false): string 
  * the captain hid has none.
  */
 export function titleOf(browser: Browser, entry: PageEntry, held = false): string {
-  if (entry.hidden) return "";
+  return entry.hidden ? "" : readTitle(browser, entry, held);
+}
+
+/** `titleOf`, for a page the captain hid too: to judge it, never to give it. */
+export function readTitle(browser: Browser, entry: PageEntry, held = false): string {
   const title = entry.page.title().trim();
   const address = entry.page.url();
   const bare = address.replace(/^https?:\/\//i, "");
@@ -669,6 +712,7 @@ export function outlineOptions(browser: Browser): OutlineOptions {
     typedOnly: withheld,
     // A key the page shows - one the captain just made - never reaches it.
     hideKeys: withheld,
+    hiddenValues: browser.hiddenValues,
   };
 }
 
@@ -732,4 +776,9 @@ export function heldRefusal(browser: Browser, refusal: GuardRefusal): boolean {
   if (browser.control !== "captain") return false;
   if (refusal.kind === "private") browser.heldPrivate.add(refusal.host);
   return true;
+}
+
+/** Each of a browser's pages waiting for this site ends its load, since nobody answers its question. */
+export function tellPages(browser: Browser, asker: CertificateAsker): void {
+  for (const entry of browser.pages) entry.page?.certificateAsked?.(asker);
 }

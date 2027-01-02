@@ -13,10 +13,14 @@ import {
   renameSync,
   rmSync,
 } from "node:fs";
-import { dirname, join, relative, sep } from "node:path";
+import { basename, dirname, join, relative, sep } from "node:path";
 import { CREW_SIGN_IN } from "../antigravity/antigravityHomes";
 import { encodeClaudeProjectDir } from "../claude/claudeTranscript";
+import { saysGone } from "../files/gone";
+import { DATABASE_SIDECARS, SQLITE_HEADER } from "../files/heldTogether";
 import { TASK_SEARCH_FILE } from "../paths";
+import { removeTreeSync } from "../removeWhole";
+import { KEPT_INDEX_DIR, KEPT_LEFTOVERS_FILE } from "../tasks/leftBehind";
 import { STOPS_FILE_NAME } from "../tasks/taskStops";
 
 /** The old home's staging folder for a move, with its mark; set aside with the record once answered. */
@@ -32,6 +36,12 @@ export const HOME_ARRIVING_DIR = "home-arriving";
 export const ARRIVING_FILES = "files";
 
 /**
+ * The home's record of kept jobs (`KeptJobs`), which a copy carries only to
+ * a computer that lists `standby-kept-jobs` (`StandbyStream`).
+ */
+export const KEPT_JOBS_RECORD = "kept/jobs.json";
+
+/**
  * The record a home move carries (docs/devices.md, "Moving the first
  * mate"): the first mate's own data - its database and knowledge, the
  * crew's conversations, cards, evidence and kept answers, integrations'
@@ -42,7 +52,7 @@ export const ARRIVING_FILES = "files";
  * with no new link.
  *
  * What belongs to the computer stays: sign-ins (`auth/`, `accounts/`,
- * `forges/`, `web-sign-ins/`), working copies and project folders, caches,
+ * `forges/`, `web-sign-ins/`), the choice about the person's own Chrome, working copies and project folders, caches,
  * doors, locks, logs, the computer's own SSH key and the hosts it checked,
  * where devices last reached it, Secrets (sealed by this computer's own
  * keychain), and the browser's own files. Only the copy of the Secrets sealed
@@ -87,7 +97,8 @@ export const RECORD_ROOTS = [
   "devices/take-over.json",
   "devices/returning.json",
   "sign-in-again.json",
-  "kept/jobs.json",
+  KEPT_JOBS_RECORD,
+  "kept/left-out.json",
 ] as const;
 
 /**
@@ -98,31 +109,39 @@ export const RECORD_ROOTS = [
 export const COPY_ONLY_ROOTS: readonly string[] = ["devices/take-over.json"];
 
 /**
- * The home's record of kept jobs (`KeptJobs`), which names the computer
- * each job runs on by its entry in this home's device list, and the home's
- * own computer as none (docs/leftover-programs.md, "A first mate's move"):
- * a move carries it, the old home's own jobs named under the entry it makes
- * for itself at the stop and the destination's own named as none in the
- * hand-over, but a copy does not, since a computer taking over from it is
- * not the one the old home's own jobs run on.
+ * A task's files that belong to the computer its record is on, with the
+ * file a write of each renames into place: its registered stops and keeps
+ * (`stops.json`), whose commands were written for that computer, and what
+ * its closes there could not stop (`leftovers.json`), which only that
+ * computer can clear (docs/leftover-programs.md, "A first mate's move").
  */
-export const MOVE_ONLY_ROOTS: readonly string[] = ["kept/jobs.json"];
+const COMPUTER_TASK_FILES = new Set(
+  [STOPS_FILE_NAME, KEPT_LEFTOVERS_FILE].flatMap((name) => [name, `${name}.next`]),
+);
+
+/**
+ * Whether the record's file at `path` is one only the computer it is on
+ * keeps: a task's `COMPUTER_TASK_FILES`, or the marker that lists a task's
+ * leftovers there (`KEPT_INDEX_DIR`).
+ */
+export function staysWithComputer(path: string): boolean {
+  const parts = path.split("/");
+  return (
+    parts[0] === "crewmates" &&
+    parts.length === 3 &&
+    (parts[1] === KEPT_INDEX_DIR || COMPUTER_TASK_FILES.has(parts[2] as string))
+  );
+}
 
 /**
  * Whether a move carries the record's file at `path`: neither what only a
- * copy keeps, nor a task's registered stops and keeps (`stops.json`, and
- * the file a write of it renames into place), which run on the computer
- * they were registered on, so the computer the move leaves keeps them for
- * its own work (`takeStopsLeftHere`). A copy still carries a task's stops.
+ * copy keeps, nor what stays with the computer (`staysWithComputer`), which
+ * the computer the move leaves keeps for its own work (`takeStopsLeftHere`).
+ * A copy still carries them, which a takeover sets aside or leaves for the
+ * old home (`takeOverKept`).
  */
 export function crossesInMove(path: string): boolean {
-  if (COPY_ONLY_ROOTS.includes(path)) return false;
-  const parts = path.split("/");
-  return !(
-    parts[0] === "crewmates" &&
-    parts.length === 3 &&
-    (parts[2] === STOPS_FILE_NAME || parts[2] === `${STOPS_FILE_NAME}.next`)
-  );
+  return !COPY_ONLY_ROOTS.includes(path) && !staysWithComputer(path);
 }
 
 /**
@@ -174,9 +193,6 @@ export function signInStays(path: string): boolean {
   return SIGN_IN_PLACES.test(path);
 }
 
-/** What SQLite keeps beside a database, which a database's own backup already holds. */
-export const DATABASE_SIDECARS = ["-wal", "-shm", "-journal"] as const;
-
 export type RecordEntry = {
   /** Its place in the record, written with `/`. */
   path: string;
@@ -186,8 +202,6 @@ export type RecordEntry = {
   /** A SQLite database: copied through its own backup, never byte for byte. */
   database: boolean;
 };
-
-const SQLITE_HEADER = Buffer.from("SQLite format 3\0", "latin1");
 
 export function isDatabaseFile(abs: string): boolean {
   let fd: number | undefined;
@@ -235,6 +249,8 @@ export const WALK_SLICE_MS = 8;
 export type WalkOptions = {
   kinds?: boolean;
   sliceMs?: number;
+  /** Hears each place of the record the walk could not read, so what lies there is not taken for gone. */
+  closed?: (path: string) => void;
 };
 
 /**
@@ -275,13 +291,17 @@ export async function listRecordInTurns(
 function* recordEntries(
   userData: string,
   claudeDir: string | null,
-  { kinds = true }: { kinds?: boolean },
+  { kinds = true, closed }: Omit<WalkOptions, "sliceMs">,
 ): Generator<RecordEntry> {
+  const unread = (path: string, error: unknown) => {
+    if (!saysGone(error) && !signInStays(path)) closed?.(path);
+  };
   function* add(abs: string, path: string): Generator<RecordEntry> {
     let facts: ReturnType<typeof lstatSync>;
     try {
       facts = lstatSync(abs);
-    } catch {
+    } catch (error) {
+      unread(path, error);
       return;
     }
     if (facts.isDirectory()) {
@@ -305,7 +325,8 @@ function* recordEntries(
     let entries: Dirent[];
     try {
       entries = readdirSync(dir, { withFileTypes: true });
-    } catch {
+    } catch (error) {
+      unread(path, error);
       return;
     }
     for (const entry of entries) {
@@ -320,7 +341,7 @@ function* recordEntries(
   if (claudeDir)
     for (const [index, folder] of CLAUDE_FOLDERS.entries()) {
       const dir = join(claudeDir, "projects", encodeClaudeProjectDir(join(userData, folder)));
-      if (existsSync(dir)) yield* walk(dir, `${CLAUDE_PREFIX}/${index}`);
+      yield* walk(dir, `${CLAUDE_PREFIX}/${index}`);
     }
 }
 
@@ -379,10 +400,22 @@ export function firstMateLivesIn(homeData: string): boolean {
 const ASIDE_ROOTS: readonly string[] = [...RECORD_ROOTS, TASK_SEARCH_FILE];
 
 /**
+ * The mark on a record a first mate moved away from, until it is set aside
+ * (`putRecordAside`): it names the move. It goes aside as the record's last
+ * file, so it stands exactly as long as anything of that record may still be
+ * in place, and never beside another first mate's record: a move or a
+ * takeover that arrives sets it aside with what it found.
+ */
+export const RECORD_LEAVING = "record-leaving.json";
+
+/**
  * Sets the record in `userData` aside once the first mate moved away from
  * it, so nothing here opens it again: every record root, with what SQLite
  * kept beside its databases, goes under `moved-away/<move>/`. Nothing is
- * deleted. Answers where it went.
+ * deleted: a root made again since an earlier try set it aside goes under
+ * `made-since` there. What another program sets aside meanwhile is skipped,
+ * since the window and this computer's work may finish one record at once.
+ * Answers where it went.
  */
 export function setAsideRecord(
   userData: string,
@@ -390,43 +423,72 @@ export function setAsideRecord(
   also: readonly string[] = [],
 ): string {
   const aside = join(userData, MOVED_AWAY_DIR, move);
-  for (const root of [...ASIDE_ROOTS, ...also]) {
+  for (const root of [...ASIDE_ROOTS, ...also, RECORD_LEAVING]) {
     const from = join(userData, ...root.split("/"));
-    const extras = DATABASE_SIDECARS.map((suffix) => `${from}${suffix}`);
-    for (const each of [from, ...extras]) {
+    // Only a root made again: a database already aside whose sidecar stayed gets that sidecar beside it below.
+    if (existsSync(from) && existsSync(join(aside, relative(userData, from))))
+      moveMadeSince(userData, aside, from);
+    for (const each of pathsOf(from)) {
       if (!existsSync(each)) continue;
-      const to = join(aside, relative(userData, each));
-      mkdirSync(dirname(to), { recursive: true, mode: 0o700 });
-      renameSync(each, to);
+      try {
+        moveTo(each, join(aside, relative(userData, each)));
+      } catch (caught) {
+        if (existsSync(each)) throw caught;
+      }
     }
   }
   return aside;
 }
 
-/** Where a restore keeps what was made again at a restored path. */
-const RECREATED_DIR = "made-since";
+/**
+ * Where what a first mate made on a computer goes once its move is undone:
+ * the record it opened (`setPlacedAside`), and what was made again at a
+ * restored path (`restoreAside`).
+ */
+export const MADE_SINCE_DIR = "made-since";
+
+/** Moves `from` to `to`, whose folders only this person's account may open. */
+function moveTo(from: string, to: string): void {
+  mkdirSync(dirname(to), { recursive: true, mode: 0o700 });
+  renameSync(from, to);
+}
+
+/** A root's own path, then each SQLite may keep beside it. */
+function pathsOf(root: string): string[] {
+  return [root, ...DATABASE_SIDECARS.map((suffix) => `${root}${suffix}`)];
+}
+
+/**
+ * Moves what stands at `root`, a database's sidecars with it, under
+ * `made-since`. One an earlier undo kept there stays: this one then goes
+ * beside it, numbered, a database and its sidecars under one name.
+ */
+function moveMadeSince(userData: string, aside: string, root: string): void {
+  const suffixes = ["", ...DATABASE_SIDECARS].filter((suffix) => existsSync(`${root}${suffix}`));
+  if (!suffixes.length) return;
+  const at = join(aside, MADE_SINCE_DIR, relative(userData, root));
+  let to = at;
+  for (let n = 2; suffixes.some((suffix) => existsSync(`${to}${suffix}`)); n++)
+    to = join(dirname(at), `${n}-${basename(at)}`);
+  for (const suffix of suffixes) moveTo(`${root}${suffix}`, `${to}${suffix}`);
+}
 
 /**
  * Puts back what `setAsideRecord` set aside for `move`, for a move undone
  * before it finished; only what is there goes back, so a set-aside that
- * stopped part way is undone too.
+ * stopped part way is undone too, and so is a restore that did.
  */
 export function restoreAside(userData: string, move: string, also: readonly string[] = []): void {
   const aside = join(userData, MOVED_AWAY_DIR, move);
-  for (const root of [...ASIDE_ROOTS, ...also]) {
+  for (const root of [...ASIDE_ROOTS, ...also, RECORD_LEAVING]) {
     const from = join(userData, ...root.split("/"));
-    for (const each of [from, ...DATABASE_SIDECARS.map((suffix) => `${from}${suffix}`)]) {
+    for (const each of pathsOf(from)) {
       const kept = join(aside, relative(userData, each));
       if (!existsSync(kept)) continue;
       // Something made the path again since it went aside: it goes aside in
       // turn, deleted nowhere, and the kept one takes its place.
-      if (existsSync(each)) {
-        const made = join(aside, RECREATED_DIR, relative(userData, each));
-        mkdirSync(dirname(made), { recursive: true, mode: 0o700 });
-        renameSync(each, made);
-      }
-      mkdirSync(dirname(each), { recursive: true, mode: 0o700 });
-      renameSync(kept, each);
+      if (existsSync(each)) moveMadeSince(userData, aside, each);
+      moveTo(kept, each);
     }
   }
   pruneEmpty(aside);
@@ -449,11 +511,25 @@ function pruneEmpty(dir: string): boolean {
 
 /** Removes what a move placed at the record's roots, after its own was set aside. */
 export function removePlaced(userData: string, also: readonly string[] = []): void {
-  for (const root of [...ASIDE_ROOTS, ...also]) {
-    const at = join(userData, ...root.split("/"));
-    for (const each of [at, ...DATABASE_SIDECARS.map((suffix) => `${at}${suffix}`)])
-      rmSync(each, { recursive: true, force: true });
-  }
+  for (const root of [...ASIDE_ROOTS, ...also])
+    for (const each of pathsOf(join(userData, ...root.split("/")))) removeTreeSync(each);
+}
+
+/** The record's database, which a running first mate holds open: an undo takes it before anything else. */
+export const DATABASE_ROOT: (typeof RECORD_ROOTS)[number] = "firstmate.db";
+
+/**
+ * Sets what a move placed at the record's roots aside under `made-since`,
+ * for the undo of a move whose first mate may have written there: nothing is
+ * deleted. `roots` are those of `ASIDE_ROOTS` unless named.
+ */
+export function setPlacedAside(
+  userData: string,
+  move: string,
+  roots: readonly string[] = ASIDE_ROOTS,
+): void {
+  const aside = join(userData, MOVED_AWAY_DIR, move);
+  for (const root of roots) moveMadeSince(userData, aside, join(userData, ...root.split("/")));
 }
 
 export { toRecordPath };

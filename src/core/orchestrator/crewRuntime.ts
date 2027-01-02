@@ -38,7 +38,7 @@ import type { ModelWaitCause } from "./taskMoves";
  * recorded on the task's lane, which is held while an earlier message with
  * files is still being handed over, so the crewmate reads them
  * in the order they were sent. `recorded-held`: the task's lane is held
- * (`LaneHold`: a cut-off on its account, its computer out of reach, an
+ * (`LaneHold`: its account takes no turn, its computer out of reach, an
  * update, a move, a hand-over or a cost limit), so the message is kept on
  * its lane, not attempted, and goes out when the hold ends (docs/inbox.md,
  * "A lane on a withheld account").
@@ -58,10 +58,11 @@ export type SteerDelivery =
 
 /**
  * What keeps a task's lane held (`CrewFacts.laneHold`), so a message kept
- * there is answered with the hold that keeps it: the task's account under
- * a cut-off, its computer out of reach, an update, a move to another
- * computer or its cancel not yet confirmed, a hand-over of files still crossing, or a cost limit, named
- * with the task it stands on and the card whose answer releases it.
+ * there is answered with the hold that keeps it: the task's account
+ * taking no turn (a cut-off, a pause or a used-up allowance), its computer out
+ * of reach, an update, a move to another computer or its cancel not yet
+ * confirmed, a hand-over of files still crossing, or a cost limit, named with
+ * the task it stands on and the card whose answer releases it.
  */
 export type LaneHold =
   | { kind: "cost-limit"; holder: string; holderKey: string; limitUsd: number; cardId: string }
@@ -69,7 +70,7 @@ export type LaneHold =
   | { kind: "move-cancel" }
   | { kind: "hand-over" }
   | { kind: "model"; cause: ModelWaitCause }
-  | { kind: "account"; model?: string; limit?: string }
+  | { kind: "account"; paused?: true; model?: string; limit?: string; budget?: true }
   | { kind: "update" }
   /** Its computer, or that computer's catching up with the builder a review reads (`ReviewReads.awaitsBuilder`). */
   | { kind: "out-of-reach" }
@@ -143,6 +144,8 @@ export type PlacementRecord = {
   repoId: string | null;
   parentId?: string | null;
   deviceId?: string | null;
+  startedAt?: TaskRecord["startedAt"];
+  runsIn?: TaskRecord["runsIn"];
   shape?: {
     kind?: string;
     runs_on_ask?: string;
@@ -184,7 +187,7 @@ export type MoveAsk = {
   offered?: string;
   /**
    * An account switch handed it on (`switchTaskAccount`), not a move asked
-   * for this task: a crash hold stays (`InboxStore.movedProvider`).
+   * for this task: a crash hold stays (`LaneHolds.movedProvider`).
    */
   keepCrashHold?: true;
   /**
@@ -216,11 +219,35 @@ export type MoveTarget = {
   providerName: string;
   /** Open a new conversation instead of resuming the prior session token. */
   fresh?: true;
+  /**
+   * The open waits for this: what the move ended is on the task's lane by then
+   * (`CrewSessions.releaseForMove`). Waited for inside the open, never before it, so a message
+   * that comes meanwhile joins the move's open rather than starting one of its own.
+   */
+  after?: Promise<void>;
 };
 
 /** Whether the running turn leaves its task as it was: it reads a quiet look or a priority notice, and no row that moves it (`leavesTaskAsItWas`). */
 export function isQuietTurn(task: Pick<TaskRuntime, "quietLook" | "priorityTurn">): boolean {
   return task.quietLook !== undefined || task.priorityTurn === true;
+}
+
+/**
+ * Forgets how the last turn failed. `lastTurnBypassWithheld` is not among
+ * these: only a turn's end clears it, so a turn that begins keeps it.
+ */
+export function clearLastFailure(task: TaskRuntime): void {
+  task.lastTurnError = undefined;
+  task.lastTurnCutOff = undefined;
+  task.lastTurnContextOverflow = undefined;
+  task.lastTurnWindowTooSmall = undefined;
+  task.lastTurnSummaryRefused = undefined;
+  task.lastTurnTooLong = undefined;
+  task.lastTurnStartShortage = undefined;
+  task.lastTurnFolderMissing = undefined;
+  task.lastTurnRefused = undefined;
+  task.lastTurnServerReason = undefined;
+  task.lastTurnReplyRefused = undefined;
 }
 
 export type TaskRuntime = {
@@ -231,6 +258,11 @@ export type TaskRuntime = {
   crewmate: string;
   /** The backend serving the open conversation, a fact the runbook selectors read. */
   backend?: string;
+  /**
+   * The open conversation was served a builder's short text (`builderText.ts`), and whether its
+   * runbooks hold the bundled risk radar section, whose guide its directions then name.
+   */
+  builderText?: { radar: boolean };
   workspace?: TaskWorkspace;
   session?: ModelSession;
   /** Why the current conversation opened, including ids minted on its first turn. */
@@ -277,6 +309,13 @@ export type TaskRuntime = {
    * that named it and was never read clears it (`tellAgain`).
    */
   keptReportTold?: number;
+  /**
+   * What the working copy's install left undone (`recordInstall`), for the
+   * next turn to tell once. It goes with this runtime: a quit, a switch of
+   * account, model or effort, or another move before that turn leaves it on
+   * the timeline alone.
+   */
+  installLeft?: string;
   /**
    * The version a Careful builder's branch held commits of its own at when
    * it last reported, and when (`ReportIntake.noteCommittedVersion`,
@@ -369,8 +408,8 @@ export type TaskRuntime = {
    * (`CrewSteer.readInput`), oldest first.
    */
   handedInputs?: HandedInput[];
-  /** The lane rows of this turn's inputs its session said it read (`CrewSteer.readInput`). */
-  heardRows?: Set<number>;
+  /** The lane rows of this turn's inputs its session said it read, by when it did (`CrewSteer.readInput`). */
+  heardRows?: Map<number, number>;
   /** How many prompts its session was handed (`CrewSteer.handPrompt`). */
   handedTurns?: number;
   /**
@@ -401,7 +440,7 @@ export type TaskRuntime = {
    */
   quietLook?: number;
   /**
-   * A command that recorded the task's short story as its report
+   * A command that recorded the task's story as its report
    * (`reportFromStory`) ended between turns, and the turn that hears its end
    * is still to come: that turn's closing words are no second report.
    */
@@ -481,11 +520,19 @@ export type TaskRuntime = {
    * without this the failure would report as an empty "(no report)".
    */
   lastTurnError?: string;
+  /** Steers the session handed back unheard as the turn ended, until that end is saved (`UnsavedWrites.saveEnd`). */
+  unheardSteers?: readonly string[];
   lastTurnCutOff?: CutOff;
   /** `lastTurnError` is the model's context limit, as the backend typed it. */
   lastTurnContextOverflow?: true;
+  /** Beside `lastTurnContextOverflow`: no conversation on this model has room (`turn_failed`'s `windowTooSmall`). */
+  lastTurnWindowTooSmall?: true;
+  /** Beside `lastTurnContextOverflow`: the provider refused to summarize the conversation (`turn_failed`'s `summaryRefused`). */
+  lastTurnSummaryRefused?: true;
   /** `lastTurnError` is the system refusing to start its client for want of room (`ClientStartShortage`). */
   lastTurnStartShortage?: true;
+  /** The folder the failed turn's session runs in, when it was not there (`turn_failed`'s `folderMissing`). */
+  lastTurnFolderMissing?: string;
   /** `lastTurnError` is its computer's link refusing the prompt as longer than one frame. */
   lastTurnTooLong?: OrderTooLongError;
   /** The review assignment the last prompt carried, weighed again with a refused row. */
@@ -518,9 +565,9 @@ export type TaskRuntime = {
    * This conversation is over the model's context limit and was not
    * recovered at once: the next turn anything wakes it for opens a new
    * conversation instead (`CrewTurns.deliverPendingToTask`), since every
-   * turn sent into this one fails the same way. Held in memory only: after
-   * an app restart the conversation reopens unmarked, and its next overflow
-   * is recovered as a first one.
+   * turn sent into this one fails the same way. The failed turn's record
+   * keeps it (`TaskTurns.conversationFull`), so the conversation reopened
+   * after an app restart is marked again (outside issue #529).
    */
   contextSpent?: true;
 };

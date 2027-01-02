@@ -94,11 +94,15 @@ enum PhoneCardPart: Int, CaseIterable, Comparable {
     }
 }
 
-/// What a call's voice reaches on the shown card's own pane: its scroller and its minus (`PhoneCards.voiceMove`). Only
-/// the shown pane fills it, naming its card, so a move never reaches a card beside the shown one.
+/// What a call's voice reaches on the shown card's own pane: its scroller, its sections and its minus
+/// (`PhoneCards.voiceMove`). Only the shown pane fills it, naming its card, so a move never reaches a card beside the
+/// shown one.
 @MainActor final class PhoneVoiceHooks {
+    /// How long a move's answer waits for its card to come forward, as the Mac's window waits for a go-to's.
+    static let landWait = Duration.seconds(2)
     var card: String?
     var scroll: ((Int) -> Bool)?
+    var showSection: (@MainActor (PhoneVoiceMove, @escaping @MainActor () -> String?) async -> PhoneVoiceMoved)?
     var putAside: (() -> Void)?
 }
 

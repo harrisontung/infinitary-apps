@@ -9,16 +9,31 @@ it("confines paths and symlinks to this task's body folder", async () => {
   const dir = join(root, "card-bodies");
   await mkdir(dir);
   await writeFile(join(root, "outside.html"), "outside");
-  await symlink(join(root, "outside.html"), join(dir, "escape.html"));
-  for (const path of ["../outside.html", join(root, "outside.html"), "escape.html"]) {
+  // Windows lets every account link a folder, but not a file.
+  const windows = process.platform === "win32";
+  await symlink(root, join(dir, "above"), "junction");
+  if (!windows) await symlink(join(root, "outside.html"), join(dir, "escape.html"));
+  for (const path of [
+    "../outside.html",
+    join(root, "outside.html"),
+    "above/outside.html",
+    ...(windows ? ["..\\outside.html"] : ["escape.html"]),
+  ]) {
     await expect(readCardBodyFile(path, dir)).rejects.toThrow(/must stay inside/);
   }
   await expect(readCardBodyFile("missing.html", dir)).rejects.toThrow(/file not found/);
   await mkdir(join(dir, "directory"));
   await expect(readCardBodyFile("directory", dir)).rejects.toThrow(/regular file/);
   await writeFile(join(dir, "answer.html"), "<p>Résumé.</p>");
-  await symlink(join(dir, "answer.html"), join(dir, "inside.html"));
-  expect(await readCardBodyFile("inside.html", dir)).toBe("<p>Résumé.</p>");
+  if (!windows) await symlink(join(dir, "answer.html"), join(dir, "inside.html"));
+  for (const path of [
+    "answer.html",
+    join(dir, "answer.html"),
+    "above/card-bodies/answer.html",
+    ...(windows ? [] : ["inside.html"]),
+  ]) {
+    expect(await readCardBodyFile(path, dir)).toBe("<p>Résumé.</p>");
+  }
 });
 
 it("bounds encoded reads and refuses invalid UTF-8 without changing the character limit", async () => {

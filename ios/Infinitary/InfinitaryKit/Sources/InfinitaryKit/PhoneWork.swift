@@ -29,8 +29,16 @@ public struct PhoneLastTurn: Decodable, Sendable {
         /// The captain took the message back before any turn read it: the phone words the line itself
         /// (`shellLastTurnRevertedUnread`); `text` keeps the same words in English for a reader that words nothing.
         public var withdrawn: Bool? = nil
-        /// The line as the phone shows it: its own words for a message withdrawn unread.
-        public var shown: String { withdrawn == true ? PhoneMessages.shellLastTurnRevertedUnread() : text }
+        /// The captain interrupted the turn that read it, and the message waits for Try again: the phone words this line
+        /// too, and `text` keeps it in English.
+        public var interrupted: Bool? = nil
+        /// The line as the phone shows it: its own words for a message withdrawn unread or interrupted.
+        public var shown: String { Self.line(text, withdrawn: withdrawn, interrupted: interrupted) }
+
+        static func line(_ text: String, withdrawn: Bool?, interrupted: Bool?) -> String {
+            if withdrawn == true { return PhoneMessages.shellLastTurnRevertedUnread() }
+            return interrupted == true ? PhoneMessages.shellLastTurnInterrupted() : text
+        }
     }
 
     /// This newest round as the older one, once a newer message is sent.
@@ -78,17 +86,60 @@ public struct PhoneTask: Decodable, Identifiable, Sendable {
     /// When the Mac last wrote the task, a note on its record included: the take and the return of its browser each
     /// note it, so the row moves with them (`PhoneRecord.browserLineRead`). Absent from an older Mac's rows.
     public let updatedAt: Double?
-    public let startPolicy: String?
+    public internal(set) var startPolicy: String?
     /// The home’s dated start-wait line, shared with its first mate and desktop views.
     /// Absent while a start attempt stands, as the host leaves it out then (`taskProtocol.ts`); the start intent's fold
     /// clears it the same way.
     public internal(set) var queueWait: QueueWait?
-    public struct QueueWait: Decodable, Sendable { public let line: String; public let since: Double? }
+    public struct QueueWait: Decodable, Sendable {
+        public let line: String
+        public let since: Double?
+        /// Where Start now would start a task that waits for a computer with room; absent on every other wait, and from
+        /// a computer whose app does not offer it.
+        public let startNow: RoomStart?
+    }
+    /// What the first mate asked of it that its home is carrying out now, such as its close, with when it was asked.
+    /// Absent otherwise, and from an older Mac.
+    public let savedAsk: SavedAsk?
+    public struct SavedAsk: Decodable, Sendable { public let line: String }
+    /// The computer Start now starts on, and what it is short of (the Mac's `roomStartSchema`).
+    public struct RoomStart: Decodable, Equatable, Sendable {
+        public enum Short: String, Decodable, Sendable { case critical, warning, memory, processor }
+        public let computer: String
+        public let short: Short
+    }
     public internal(set) var startAttempt: StartAttempt?
     public let requiredAction: RequiredAction?
     public internal(set) var activity: String?
     public let tier: String?
     public let executionDeviceId: String?
+    /// The cloud sandbox an active task works in (the Mac's `taskSandboxSchema`); absent for every other task and from
+    /// an older Mac.
+    public let sandbox: Sandbox?
+    public struct Sandbox: Decodable, Sendable {
+        public let provider: String
+        public let stopped: Bool?
+        /// The provider's own name, or nil for one only a newer computer knows, whose crew sit with the first mate's.
+        public var name: String? { PhoneContract.cloudProviders.first { $0.id == provider }?.name }
+        /// Said after the task's project, as the desktop's `sandboxWords`.
+        public var words: String? {
+            name.map { stopped == true ? PhoneMessages.placeSandboxStopped(provider: $0) : PhoneMessages.placeSandbox(provider: $0) }
+        }
+    }
+    /// A started task's move for the crew animation (the Mac's `crewMoveSchema`), each end a device id, `this-mac` or a
+    /// sandbox's provider after `cloud:`; absent with no move and from an older Mac.
+    public let crewMove: CrewMove?
+    public struct CrewMove: Decodable, Sendable { public let from: String, to: String, state: String }
+    let computerMove: ComputerMove?
+    struct ComputerMove: Decodable, Sendable { let to: String }
+    /// Where it is moving, as the desktop's `crewMoveWords`; `home` is the computer's name, which the computer calls itself this computer.
+    public func moveWords(home: String) -> String? {
+        guard let crewMove, let name = computerMove?.to else { return nil }
+        let to = PhoneContract.hereWords.contains(name) ? home : name
+        return crewMove.state == "moving" ? PhoneMessages.placeMoving(to: to) : PhoneMessages.placeMovingWaits(to: to)
+    }
+    /// Where it runs when not on the first mate's computer itself, as said after its project in a crew summary.
+    public var whereWords: String? { place?.wordedWhere ?? sandbox?.words }
     public let reviewOf: String?
     public let program: Bool?
     public let workPosture: WorkPosture?
@@ -128,8 +179,8 @@ public struct PhoneTask: Decodable, Identifiable, Sendable {
     /// Its plan card away for its critique, or its review's finding card away for its advice (the Mac's `awayCardId`): off the stack, though opening the task brings it
     /// forward now. Absent from a Mac from before.
     public let awayCardId: String?
-    public let answerNoteId: String?
-    public let answerSince: Double?
+    public internal(set) var answerNoteId: String?
+    public internal(set) var answerSince: Double?
     public let assignee: String?
     public let modelLabel: String?
     public let brief: String?
@@ -141,23 +192,23 @@ public struct PhoneTask: Decodable, Identifiable, Sendable {
     public let intent: Intent?
     public let plan: Plan?
     public let place: Place?
-    public let blockedBy: [String]
+    public internal(set) var blockedBy: [String]
     /// INF-1926: the rest of what the desktop's crew summary reads (src/shared/taskFacts.ts), each optional so an older
     /// Mac's rows still decode: the board row's lifecycle facts, then the record's own reading (`.detail`).
     public internal(set) var closedReason: String?
-    public let flags: Flags?
+    public internal(set) var flags: Flags?
     public struct Flags: Decodable, Sendable { public let blocked: Bool; public let held: Bool; public let needsYou: Bool? }
     public let children: Children?
     public struct Children: Decodable, Sendable { public let total: Int; public let closed: Int }
     /// The most pressing status among its open parts, on a backlog parent that runs no program and nothing blocks
     /// (`taskViewSchema.partsStatus`): its status word follows them. Absent on every other task and from an older Mac.
     public let partsStatus: String?
-    public let startNotice: StartNotice?
+    public internal(set) var startNotice: StartNotice?
     public struct StartNotice: Decodable, Sendable { public let reason: String; public let retries: Bool? }
     public let waitingCardMerges: Bool?
-    public let blockedSince: [String: Double]?
+    public internal(set) var blockedSince: [String: Double]?
     /// Where its lone wait on other work stops (`taskViewSchema.waitChain`), which Your asks names (`PhoneTaskFacts.waitChainWords`).
-    public let waitChain: WaitChain?
+    public internal(set) var waitChain: WaitChain?
     public struct WaitChain: Decodable, Sendable {
         public let on: String
         public let end: String?
@@ -176,18 +227,20 @@ public struct PhoneTask: Decodable, Identifiable, Sendable {
     /// an older Mac's rows still decode: the order (`priority`, 0 urgent to 3 low, then `createdAt`; Done by `closedAt`),
     /// the crew filing's origin and whether it is new, and started work sent back to the backlog.
     public let priority: Double?
-    public let closedAt: Double?
+    public internal(set) var closedAt: Double?
     public let foundOn: String?
-    public let filingNew: Bool?
+    public internal(set) var filingNew: Bool?
     /// A crew filing waiting in the backlog: "unread" while the first mate owes it a reading, "yours" when it waits for
     /// the person's Start; nil on every other task and from an older Mac.
-    public let crewFiling: CrewFiling?
-    public let backlogSince: Double?
+    public internal(set) var crewFiling: CrewFiling?
+    public internal(set) var backlogSince: Double?
+    /// A plan the captain saved: its start brings the plan's card back and builds nothing; nil otherwise and from an older Mac.
+    public internal(set) var savedPlan: Bool?
     /// INF-8452: "assigned" for a task assigned to the first mate, "handed" once its start handed it over
     /// (`taskViewSchema.firstmate`); nil on every other task and from an older Mac.
     public let firstmate: String?
     /// INF-3127: when the captain pinned the task to the top of Tasks; nil while it is not pinned, and from an older Mac.
-    public let pinnedAt: Double?
+    public internal(set) var pinnedAt: Double?
     /// The tags it carries, alphabetical (`taskTagViewSchema`, docs/task-tags.md); absent while it carries none, and
     /// from an older Mac. The phone shows them and filters by them, and never changes them.
     public let tags: [Tag]?
@@ -200,8 +253,8 @@ public struct PhoneTask: Decodable, Identifiable, Sendable {
     /// `taskDetailSchema`), each optional so an older Mac's record still decodes. The board row carries the first four.
     public let blocks: [String]?
     public let replacedBy: String?
-    public let captainWait: Bool?
-    public let waits: [Wait]?
+    public internal(set) var captainWait: Bool?
+    public internal(set) var waits: [Wait]?
     public let repo: Repo?
     public let cards: [CardRow]?
     public let runsOn: RunsOn?
@@ -216,6 +269,14 @@ public struct PhoneTask: Decodable, Identifiable, Sendable {
     public let filing: Filing?
     public let asks: [Ask]?
     public let skippedPlanBecause: String?
+    /// The task it builds on (`taskDetailSchema.basis`), named only while the computer finds it; the record draws it by
+    /// `PhoneRecord.buildsOn`.
+    public let basis: Basis?
+    public struct Basis: Decodable, Sendable {
+        public let task: Named?
+        /// `cardId` is that task's newest card the captain answered; absent when it has none.
+        public struct Named: Decodable, Sendable { public let id: String; public let key: String; public let title: String; public let cardId: String? }
+    }
     public let browser: Browser?
     public let deliverable: String?
     /// Its parts, each as its Tasks row reads it, in the order they were filed (`taskDetailSchema.parts`); absent on a
@@ -313,7 +374,7 @@ public struct PhoneTask: Decodable, Identifiable, Sendable {
         if startAttempt?.phase == "preparing" || startAttempt?.phase == "checking" { return PhoneMessages.phoneWorkStateStarting() }
         if !blockedBy.isEmpty { return PhoneMessages.phoneWorkStateWaitingOnTask() }
         // Working though no crewmate holds it, as the Mac's row and summary read a task handed to the first mate.
-        if status == "open" && firstmate == "handed" { return "\(PhoneMessages.phoneWorkStateWorking()) · \(PhoneMessages.taskStatusWithFirstmate())" }
+        if status == "open" && firstmate == "handed" { return "\(PhoneMessages.phoneWorkStateWorking())\(PhoneWords.factGap)\(PhoneMessages.taskStatusWithFirstmate())" }
         if status == "open" { return startPolicy == "on-request" ? PhoneMessages.phoneWorkStateBacklog() : PhoneMessages.phoneWorkStateQueued() }
         switch activity {
         case "running": return PhoneMessages.phoneWorkStateWorking()
@@ -374,7 +435,8 @@ public struct PhoneTask: Decodable, Identifiable, Sendable {
             public let absenceDeclared: Bool?
             /// `manual`: a check a person must start, such as a GitLab manual job; it holds (`checkItemSchema`).
             /// `failureAllowed`: a neutral check that failed where its project allows it; it holds nothing.
-            public struct Item: Decodable, Sendable { public let name: String; public let state: String; public let manual: Bool?; public let failureAllowed: Bool? }
+            /// `onReady`: a check of a draft that marking it ready starts; a skipped one is still to come.
+            public struct Item: Decodable, Sendable { public let name: String; public let state: String; public let manual: Bool?; public let failureAllowed: Bool?; public let onReady: Bool? }
         }
         public struct RunChecks: Decodable, Sendable {
             public let state: String
@@ -482,7 +544,7 @@ public struct PhoneBoard: Decodable, Sendable {
         }
     }
 
-    /// The Mac's `applyTaskBoardDelta` (src/shared/tasks.ts): this board when the delta is older, the next board when
+    /// The Mac's `applyTaskBoardDelta` (src/shared/boardDelta.ts): this board when the delta is older, the next board when
     /// the delta's base is this board's seq, and nil on a gap, which resyncs from a full read (INF-1854: re-reading
     /// a large board on every change stalled the scene).
     public func applying(_ delta: PhoneBoardDelta) -> PhoneBoard? {
@@ -768,7 +830,7 @@ extension PhoneTask.Closing: Decodable {
 }
 
 extension PhoneTask.QueueWait {
-    private enum Keys: String, CodingKey { case line, since, said, starts }
+    private enum Keys: String, CodingKey { case line, since, said, starts, startNow }
 
     /// A wait the Mac saved with its fact reads in the phone's language, with when it began (the Mac's `queueWaitOf`);
     /// an older wait, or one this catalog cannot word, keeps the line the Mac wrote. A wait for a set time says that
@@ -780,9 +842,11 @@ extension PhoneTask.QueueWait {
         let line = try wait.decode(String.self, forKey: .line)
         if let starts = try wait.decodeIfPresent(Double.self, forKey: .starts) {
             let time = PhoneFormats.monthDayTime(Date(timeIntervalSince1970: starts / 1000))
-            self.init(line: PhoneMessages.taskQueueWaitStarts(time: time), since: since)
+            self.init(line: PhoneMessages.taskQueueWaitStarts(time: time), since: since, startNow: nil)
         } else {
-            self.init(line: Self.worded(line, said: fact ?? nil, since: since), since: since)
+            self.init(line: Self.worded(line, said: fact ?? nil, since: since), since: since,
+                      // A shortage a newer Mac names, which this phone cannot ask about, offers no Start now.
+                      startNow: (try? wait.decodeIfPresent(PhoneTask.RoomStart.self, forKey: .startNow)) ?? nil)
         }
     }
 
@@ -790,6 +854,18 @@ extension PhoneTask.QueueWait {
         guard let said, let wait = PhoneWords.word(said) else { return line }
         guard let since else { return PhoneMessages.taskQueueWaitSinceUnrecorded(wait: wait) }
         return PhoneMessages.taskQueueWaitSince(since: PhoneFormats.monthDayTime(Date(timeIntervalSince1970: since / 1000)), wait: wait)
+    }
+}
+
+extension PhoneTask.SavedAsk {
+    private enum Keys: String, CodingKey { case line, since, said }
+
+    /// Worded in the phone's language as a start wait is (`QueueWait.worded`).
+    public init(from decoder: Decoder) throws {
+        let ask = try decoder.container(keyedBy: Keys.self)
+        let fact = try? ask.decodeIfPresent(PhoneSaid.self, forKey: .said)
+        self.init(line: PhoneTask.QueueWait.worded(try ask.decode(String.self, forKey: .line), said: fact ?? nil,
+                                                   since: try ask.decodeIfPresent(Double.self, forKey: .since)))
     }
 }
 
@@ -824,6 +900,24 @@ extension PhoneTask.StartNotice {
         self.init(reason: PhoneWords.line(try notice.decode(String.self, forKey: .reason), said: nil, here: true,
                                           home: decoder.userInfo[.phoneHome] as? String),
                   retries: try notice.decodeIfPresent(Bool.self, forKey: .retries))
+    }
+}
+
+extension PhoneTask.RunsOn {
+    private enum Keys: String, CodingKey { case label, labelSaid, source, reason, reasonSaid }
+
+    /// Where a task runs is always the computer's own words: its label and reason are worded from the facts beside
+    /// them, and the computer's this computer names that computer, never the phone (`PhoneWords.line`).
+    public init(from decoder: Decoder) throws {
+        let runsOn = try decoder.container(keyedBy: Keys.self)
+        let home = decoder.userInfo[.phoneHome] as? String
+        let reason = try runsOn.decodeIfPresent(String.self, forKey: .reason)
+        self.init(
+            label: PhoneWords.line(try runsOn.decode(String.self, forKey: .label),
+                                   said: (try? runsOn.decodeIfPresent(PhoneSaid.self, forKey: .labelSaid)) ?? nil, here: true, home: home),
+            source: try runsOn.decode(String.self, forKey: .source),
+            reason: reason.map { PhoneWords.line($0, said: (try? runsOn.decodeIfPresent(PhoneSaid.self, forKey: .reasonSaid)) ?? nil,
+                                                 here: true, home: home) })
     }
 }
 

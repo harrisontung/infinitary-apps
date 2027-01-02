@@ -64,3 +64,21 @@ it("never counts a model at no level as held there while Use on leaves out the p
   expect(router.holdsAtALevel(GROK, POOL)).toBe(false);
   expect(router.holdsAtALevel(GPT, POOL)).toBe(true);
 });
+
+// The captain's choice for the levels: work waits for a placed model and says so. Allowing the
+// left-out account would bring back no placed one, so the wait never names Use on.
+it("names the levels, not Use on, when the account left out serves only a model at no level", () => {
+  const { router } = onlyCodexPlaced();
+  const { result } = router.preview(
+    "trim the log",
+    { kind: "unclear", kind_source: "none" },
+    {
+      taskId: "task-1",
+      pool: { available: [], leftOut: [GROK], catalog: [], note: "its own sign-ins" },
+      placed: { work: [], samples: [], charges: {} },
+    },
+  );
+  expect(result.choice).toBeUndefined();
+  expect(result.levelsWait).toBe(true);
+  expect(result.useOnOnly).toBeUndefined();
+});

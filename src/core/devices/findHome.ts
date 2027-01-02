@@ -26,6 +26,16 @@ import { runWindowsDnsSd } from "./windowsDnsSd";
 const LOOK_SECONDS = 3;
 
 /**
+ * The longest one run of the search may take, in milliseconds, whatever the
+ * program does. The link sets its next try only once a dial ends, so one
+ * endless run would keep this computer from its home for good. avahi-browse
+ * makes one: with `--terminate` it waits forever when a home withdraws its
+ * announcement while its address is being looked up, as a home that quits
+ * does. It stays well above `LOOK_SECONDS` and what a program needs to start.
+ */
+const RUN_LIMIT_MS = 10_000;
+
+/**
  * At most this many names announcing Infinitary are looked up, and this many
  * addresses dialed, in one look: each is a process (`dns-sd -L`, and an nc for
  * each dial on macOS), so a network announcing many names starts no more.
@@ -56,7 +66,7 @@ export function readAvahiReached(line: string): string | null {
   return splitDialAddress(at) ? at : null;
 }
 
-/** Runs `args` to its end, handing each line to `line`; never rejects. */
+/** Runs `args` to its end or `RUN_LIMIT_MS`, handing each line to `line`; never rejects. */
 function runToEnd(
   run: DnsSdRun,
   args: readonly string[],
@@ -66,8 +76,10 @@ function runToEnd(
   if (signal?.aborted) return Promise.resolve();
   return new Promise<void>((resolve) => {
     let ended = false;
+    let limit: NodeJS.Timeout | undefined;
     const done = () => {
       ended = true;
+      clearTimeout(limit);
       signal?.removeEventListener("abort", cancel);
       resolve();
     };
@@ -77,8 +89,12 @@ function runToEnd(
     };
     const held = run(args, { line, ended: done });
     if (ended) return;
-    if (signal?.aborted) cancel();
-    else signal?.addEventListener("abort", cancel, { once: true });
+    if (signal?.aborted) {
+      cancel();
+      return;
+    }
+    signal?.addEventListener("abort", cancel, { once: true });
+    limit = setTimeout(cancel, RUN_LIMIT_MS);
   });
 }
 

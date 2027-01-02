@@ -21,13 +21,15 @@ A count, a price or a version a person types keeps the form the app reads, such 
 | a panel by <name> | panel od autora <name> | The name stays in the nominative after "autora". |
 | A phone (the item under Devices) | „Telefon“ | Quoted mid-sentence. |
 | a stronger model | silnější model | |
+| Abandon (a plan card's button) | Zahodit | Closes the plan and files none of it; never the word for Cancel. |
 | About (the phone's Settings row) | O aplikaci | Under This phone; holds the app's version and the privacy policy. |
 | account | účet | |
 | action (an integration action) | akce | |
 | address (where a computer or host answers) | adresa | "k adrese {host}". |
 | administrative template (Windows) | šablona pro správu | Windows' own Czech word; the Group Policy editor's folder is „Šablony pro správu“. |
-| administrator password | Heslo správce | The account password for sudo, not a password to sign in over SSH. |
+| administrator password | Heslo správce | The account password for that computer’s SSH sign-in and sudo. |
 | advice (on a review's findings) | rada | The Advise button: "Poradit". |
+| adviser (the model an Advise press asks) | poradce | On its finding card's Advice block. |
 | agent plugins | pluginy agenta | Only the plugins turned on in the person's coding agent; a panel stays "panel". |
 | AI-powered agent (what Google's Gmail and Calendar servers serve) | agent s umělou inteligencí | "agenti AI" for AI agents in general. |
 | Allow (secrets approval button) | „Povolit“ |  |
@@ -39,9 +41,11 @@ A count, a price or a version a person types keeps the form the app reads, such 
 | Always allowed (a secret's or an integration action's setting) | „Vždy povoleno“ | Quoted mid-sentence; the status line writes it bare. |
 | Always use | Vždy používat | Quoted „Vždy používat“ mid-sentence. |
 | ambient music | ambientní hudba | |
+| any device (who the web address's switch lets in to the page) | jakékoli zařízení | Devices outside the person's own Tailscale network too; never Funnel. |
 | Appearance | Vzhled | As macOS Czech names it. |
 | approval mode (`allowedApprovalModes`) | režim schvalování | One of the Crew actions modes an organization's policy allows. |
 | approval screen (a provider's, before its model is turned on) | obrazovka se souhlasem | |
+| Approve and build / Save and defer (a plan card's buttons) | Schválit a postavit / Uložit a odložit | |
 | approve, approval | schválit, schválení | |
 | Approves secret uses (switch) | Schvaluje použití tajných údajů | The computer's Settings → Devices should show the same words. |
 | Ask first (a Crew actions mode) | Nejdřív se zeptat | The mode's name; a task's "Asks first" stays "Nejdřív se zeptá". |
@@ -70,7 +74,7 @@ A count, a price or a version a person types keeps the form the app reads, such 
 | built in place | sestaveno přímo ve složce | Says where the work happened without "in place" jargon. |
 | cache | mezipaměť | |
 | cache mark (what Short adds to a prompt so Claude behind a gateway caches it) | značka mezipaměti | |
-| Calendar, Drive, Docs, Sheets (Google's products) | Kalendář, Disk, Dokumenty, Tabulky | Google's own Czech names; Gmail stays Gmail. |
+| Calendar, Drive, Docs, Sheets (Google's products) | Kalendář, Disk, Dokumenty, Tabulky | Google's own Czech names; Gmail and Google Chat stay as they are. |
 | call (a voice call with the first mate) | hovor | Masculine; kept apart from "volání", one request an integration sends. |
 | call (one request an integration action sends) | volání | Neuter; "{place} volání zastavil". |
 | camera (a computer's own, which a card may ask for) | kamera | Feminine. |
@@ -82,11 +86,13 @@ A count, a price or a version a person types keeps the form the app reads, such 
 | certificate log (public, where certificates are recorded) | protokol certifikátů | "veřejné protokoly certifikátů". |
 | Chat (card button) | Chat | Masculine; pages name it as the button shows. |
 | choice (on a card) | volba | "Vaše volba: {label}" keeps the person's past tense out. |
+| Chrome profile (one of several a person keeps in Chrome) | profil Chromu | As Chrome itself names it. |
 | CI's queue (where a check run waits) | fronta svého CI | As the app says it: „čeká ve frontě svého CI“; CI stays as written. |
 | claim (recorded claim) | tvrzení | "Zaznamenané tvrzení" |
 | client (a Google sign-in client) | klient | "tajný klíč klienta". |
 | clipboard | schránka | Where Copy value puts a secret's value. |
 | clone | klonovat | "naklonováno", never "zkopírováno". |
+| cloud sandbox (a provider's, where a task's commands run) | cloudový sandbox | Masculine, plural "cloudové sandboxy". |
 | collection | kolekce | |
 | collector (an organization's OpenTelemetry collector) | kolektor | Masculine, "kolektor OpenTelemetry"; the product keeps its name, OpenTelemetry Collector. |
 | command search | hledání příkazů | |
@@ -106,6 +112,7 @@ A count, a price or a version a person types keeps the form the app reads, such 
 | crew section (a runbook's guidance for crewmates) | oddíl pro posádku | Masculine, plural "oddíly pro posádku"; listed among a runbook's changed parts. |
 | Crew use (a secret's label for Always allowed or Asks you) | Použití posádkou | |
 | crewmate | člen posádky | Masculine; "jeho člen posádky". |
+| critic (the model a Critique press asks) | kritik | On its plan card's Critique block. |
 | critique (a plan's) | kritika | Feminine: "kritika plánu". |
 | custom API | vlastní API | A connection to a model server the person adds; "Přidat vlastní API". |
 | decision / note (card kinds) | rozhodnutí / oznámení | "Oznámení" keeps the card kind apart from a "připomínka". |
@@ -157,6 +164,7 @@ A count, a price or a version a person types keeps the form the app reads, such 
 | Graphics chip | grafický čip | The part of a computer that draws and runs local models, apart from its processors; the word a task's Use line shows its share by. |
 | Group Policy (Windows) | Zásady skupiny | Windows' own Czech name; kept apart from a direction, "zásada", by „skupiny“. |
 | guest (an anonymous viewer of a shared card) | host | "Host 3"; kept apart from "hostitel", the project's host. |
+| guidance (a direction you have not confirmed) | vodítko | Neuter; approves nothing. |
 | guidance (words held for a crewmate) | usměrnění | Neuter; kept apart from "pokyny", a person's instructions. |
 | hand-over folder | složka pro předání | |
 | harness (the program the crew runs in, which enforces its rules) | běhové prostředí | Neuter; "Infinitary je svým vlastním běhovým prostředím". |
@@ -218,7 +226,9 @@ A count, a price or a version a person types keeps the form the app reads, such 
 | Mine (Community's tab, and the mark on the person's own item) | Moje | What the person made, whether or not it is shared; tab and mark read the same. |
 | model | model | |
 | Models board | Tabule modelů | The board of models under Inteligence in the settings. |
+| Most added (an order of Community's Find) | Nejčastěji přidávané | How often people added an item, never how good it is. |
 | mount (a FUSE file system's, on Linux) | připojení | Neuter, the Linux sense; "limit připojení" for FUSE's limit. |
+| mounted (a disk or folder, inside another folder) | připojený | A disk or folder attached inside another folder. |
 | move (a task to another computer) | přesun, přesunout | |
 | Move to a computer (the button on a task's record) | Přesunout na počítač | Opens the picker beside Přesunout na; its confirm button is Přesunout. |
 | Move without it (a task's move, when the computer it runs on is out of reach) | Přesunout bez toho | The record's button beside Cancel move; "it" is what stays behind on the other computer. |
@@ -229,7 +239,9 @@ A count, a price or a version a person types keeps the form the app reads, such 
 | On demand / Hard / Normal / Simple (a task's level), Difficulty | Na vyžádání / Těžká / Běžná / Jednoduchá, Obtížnost | How hard the task is, agreeing with "obtížnost"; "model pro těžké úkoly", never a reasoning word; On demand is the level the person asks for. |
 | on pace / empty (allowance verdicts) | podle plánu / vyčerpáno | "vyčerpáno za 2 h", "vyčerpáno teď". |
 | on {place} (a host such as GitHub) | ve službě {place} | |
+| one-use code (what connects a browser) | jednorázový kód | |
 | Only this time (secrets approval button) | Jen tentokrát | Gives the secret to one run. |
+| Order (the menu that sorts Community's Find) | Pořadí | Its choices read as orders or as what comes first, whichever the language's own shops use. |
 | out of reach | mimo dosah | Replaces offline and unreachable. |
 | Override (a merge card's state where your words pass a hold) | Výjimka | An exception your words make to a hold. |
 | Overruled (the Wrapped number) | Přehlasováno | The share of decisions where the recommendation was changed. |
@@ -312,9 +324,11 @@ A count, a price or a version a person types keeps the form the app reads, such 
 | Settings | Nastavení | Neuter. |
 | sign (a commit), signing key | podepsat, podpisový klíč | "podepsané commity". |
 | sign-in / sign in | přihlášení / přihlásit se | "znovu se přihlásit". |
+| Sites that ask first | Weby, které se nejdřív ptají | |
 | skill | dovednost | |
 | skill (a runbook's, for crewmates) | dovednost | The same word as any skill. |
 | spending budget (a pay-per-use account's own amount per day, week or month) | rozpočet výdajů | „Rozpočet“ alone on the button, the row and the task's facts; the crew "rozvrhne práci" (paces) within it. |
+| spending limit (one the person set at the provider itself, such as OpenRouter) | limit útraty | Never the word for a spending budget, which Infinitary keeps. |
 | squash (the host's merge method) | squash | Kept as GitHub's method name. |
 | Stable, Alpha (the update channels) | Stabilní, Alfa | Quoted in a sentence, so the name keeps its form: v kanálu „Stabilní“. |
 | standing reply (your words kept on a task, which pass its holds) | trvalá odpověď | |
@@ -333,6 +347,7 @@ A count, a price or a version a person types keeps the form the app reads, such 
 | tag (a project's name for a kind of task) | štítek | Plural "štítky"; tagging a task is "označit štítkem". |
 | tailnet (a person's Tailscale network) | vaše síť Tailscale | Never "tailnet". |
 | Take back (a listing the person shared) | Stáhnout zpět | Ends the listing only; copies people added stay, so it never reads as deleting. |
+| Take control / Return control (a task's browser) | Převzít ovládání / Vrátit ovládání | The browser's two buttons, and the words around them, on a computer and on a phone. |
 | take over | převzít, převzetí | |
 | task | úkol | Masculine. |
 | task board | nástěnka úkolů | "nástěnka" for the board itself. |
@@ -368,11 +383,13 @@ A count, a price or a version a person types keeps the form the app reads, such 
 | user (another user account on this computer) | uživatel | "as {user}" is "jako {user}"; "Běží jako {user}". |
 | version (replaces SHA, hash) | verze | |
 | video generation, video (Settings > Intelligence list) | generování videí, video | A video a crewmate makes as part of its work; a card's own recording keeps the demo words. |
+| virtual machine (Runs in) | virtuální počítač | Tart and its systems keep their own names. |
 | vote (on a shared card's options) | hlas, hlasovat | "hlasy", "hlasů"; voting is "hlasování". |
 | waiting on others (sub-line under Working) | čeká na ostatní | |
 | Waiting on you (board lane) | Čeká na vás | |
 | warm working copy | připravená pracovní kopie | |
 | watch (on a crewmate's change while its checks run) | sledování, sledovat | "Sledování končí". |
+| web address (where a browser opens the first mate) | webová adresa | Control from a web browser's panel; its words never say certificate, HTTPS or DNS. |
 | web search (Settings > Intelligence list) | vyhledávání na webu | Exa Free keeps its own name. |
 | welcome screen | uvítací obrazovka | |
 | where the project lives | kde projekt sídlí | |
@@ -384,3 +401,4 @@ A count, a price or a version a person types keeps the form the app reads, such 
 | write (to a host) | zápis | |
 | yes (a person's yes at a computer before another device drives it) | souhlas | „Ano“ alone reads as a button; „souhlasit“ for the verb, „Ukončit každý souhlas“ for End every yes. |
 | Your asks (the task board view of your messages that started work) | Vaše žádosti | |
+| Your own Chrome (the Chrome a person browses with) | Váš vlastní Chrome | |

@@ -16,6 +16,7 @@ import {
   type HostPageEvents,
   type HostTaskBrowser,
 } from "../../src/core/host";
+import { importMetaOf } from "../helpers/cjsBundle";
 import { claimedPort } from "../helpers/claimedPort";
 import { scratchDir } from "../helpers/scratchDirs";
 import { launchApp } from "./launch";
@@ -39,9 +40,10 @@ type Probe = { browsers: TaskBrowsers; reloads: HostLoadOutcome[] };
 
 /**
  * INF-1113: a POST response opened in a popup refuses reload honestly,
- * without resending its body. The real session sees a noopener popup's
- * first request and commit before the host adopts its window; only a real
- * Electron journey observes that ordering. The server's methods and bodies,
+ * without resending its body. The engine gives the host a noopener popup's
+ * window, then begins its load, so the real session hears its first request
+ * before its document commits; only a real Electron journey observes that
+ * ordering. The server's methods and bodies,
  * the host's FORM_RESEND and both callers' answers are the completion signal.
  * Redirects retaining POST stay guarded; a redirect to GET and navigating
  * away from the response can reload. Same-document movement keeps the guard.
@@ -67,6 +69,7 @@ test("POST popups refuse reload for both drivers while GET documents still reloa
     bundle: true,
     platform: "node",
     format: "cjs",
+    define: importMetaOf(bundle),
     external: ["electron"],
     tsconfig: "tsconfig.node.json",
     outfile: bundle,

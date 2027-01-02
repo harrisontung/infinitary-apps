@@ -355,12 +355,7 @@ async function findWithLink(
     io.say([
       ...helperWords.removedEarlier(place, joined.name),
       // Joining anew clears the note, so nothing tries again on its own.
-      ...(cleaned
-        ? helperWords.cleanedUp(cleaned.kept, cleaned.unreadable, cleaned.unremoved, {
-            triesAgain: false,
-            ...(cleaned.claude ? { claude: cleaned.claude } : {}),
-          })
-        : []),
+      ...(cleaned ? helperWords.cleanUpSaid(cleaned, { triesAgain: false }) : []),
     ]);
     return joinWithLink(options, link, place, { probed: true, asked: false });
   }
@@ -465,12 +460,7 @@ async function leaveFor(
       io.say([
         ...helperWords.leftHome(from),
         // Joining anew clears the note, so nothing tries again on its own.
-        ...(cleaned
-          ? helperWords.cleanedUp(cleaned.kept, cleaned.unreadable, cleaned.unremoved, {
-              triesAgain: false,
-              ...(cleaned.claude ? { claude: cleaned.claude } : {}),
-            })
-          : []),
+        ...(cleaned ? helperWords.cleanUpSaid(cleaned, { triesAgain: false }) : []),
       ]);
       outcome = await joinWithLink(options, link, place, { probed: true, asked: true });
     }

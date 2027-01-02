@@ -160,6 +160,14 @@ function sent(event: AuditEvent, content: boolean) {
 
 describe("what of an audit event leaves (bounded check)", () => {
   const cases = events();
+  it("names the person's own Chrome on a page or a file from it alone", () => {
+    for (const { event } of cases) {
+      if (event.name === "integration.call") continue;
+      expect(sent(event, false).flat).not.toHaveProperty("browser.own_chrome");
+      const there = sent({ ...event, ownChrome: true } as AuditEvent, false);
+      expect(there.flat["browser.own_chrome"]).toBe("true");
+    }
+  });
   it(`covers every kind, phase and outcome with each address and input shape: ${cases.length * 2} cases`, () => {
     expect(cases).toHaveLength(ADDRESSES.length * (2 + FILES.length * 2) + INPUTS.length * 4);
     for (const { event, site, file, hidden, secrets } of cases) {

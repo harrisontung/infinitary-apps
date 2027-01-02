@@ -1,7 +1,6 @@
 import { expect, it, vi } from "vitest";
-import { fakeHost } from "../../tests/helpers/bootedCore";
+import { fakeHost, startCore } from "../../tests/helpers/bootedCore";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
-import { startCore } from "./index";
 import * as processResources from "./placed/processResources";
 import { ResourceSampler } from "./placed/resourceSampler";
 import { seedTask } from "./tasks/seedTask";

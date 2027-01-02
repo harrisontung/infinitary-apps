@@ -1,6 +1,5 @@
 import type { CardPlace, CardWriter, OwnCardPlace } from "@shared/cardPlace";
 import { type Card, onStage } from "@shared/cards";
-import type { CardEnded } from "@shared/endedCard";
 import type { StageHold } from "./cardStage";
 
 /**
@@ -37,8 +36,8 @@ export type PlaceReads = {
   hold(card: Card): StageHold;
   /** The open automation card that draws this one as a row (`RunCards.showing`). */
   holder(id: string): string | undefined;
-  /** How a card still drawn until the captain closes it ended (`EndedCards`). */
-  ended(id: string): Pick<CardEnded, "by"> | undefined;
+  /** A card still drawn until the captain closes it, with how it ended (`EndedCards`). */
+  ended(id: string): Pick<Card, "ended" | "minimized"> | undefined;
 };
 
 /**
@@ -49,8 +48,10 @@ export type PlaceReads = {
 export function cardPlaceOf(id: string, reads: PlaceReads): CardPlace | undefined {
   const card = reads.open(id);
   if (!card) {
-    const ended = reads.ended(id);
+    const card = reads.ended(id);
+    const ended = card?.ended;
     if (!ended) return undefined;
+    if (card.minimized) return { place: "aside", ended: true };
     return ended.by === "host" ? { place: "ended", withTask: true } : { place: "ended" };
   }
   const holderId = reads.holder(id);

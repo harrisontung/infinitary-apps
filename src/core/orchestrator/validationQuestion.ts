@@ -1,13 +1,21 @@
-import { type Card, mergeEffectOf, requestWriteEffectOf, settleEffectOf } from "@shared/cards";
+import { mergeEffectOf, settleEffectOf } from "@shared/cardActionEffects";
+import { type Card, requestWriteEffectOf } from "@shared/cards";
 import * as m from "@shared/i18n/messages.generated";
 import {
+  acceptedGap,
   CHECK_ROW_FIELD,
   CHECK_ROW_VALUE,
+  changedShownCheck,
+  checkApproval,
   checkRowField,
+  type LiveValidation,
+  sameScenario,
   standingGap,
   VALIDATION_GAPS_FIELD,
+  type ValidationAllowance,
   type ValidationPermission,
   type ValidationScenario,
+  validationEffectActsAt,
 } from "@shared/liveValidation";
 import { cutText } from "@shared/textCut";
 import { resolveFirstmateCardId } from "../pi/cardTool";
@@ -27,20 +35,104 @@ export type ValidationBinding = {
   checks?: string[];
 };
 
+/** Where a request was last asked: the card, the offer of it that showed the request, and its approval. */
+export type ShownDecision = NonNullable<ValidationPermission["decision"]>;
+
 /**
  * The card a validation question goes up as: its id once shown, when it
  * revises one, and whether a card on the stack still offers an action.
  */
 export type ShownQuestion = {
   id: string | undefined;
-  asks: (cardId: string, action: string) => boolean;
+  asks: (decision: ShownDecision) => boolean;
   /** Whether a card is the asker's own, which it may revise or close. */
   owns: (cardId: string) => boolean;
 };
 
-/** Whether a card on the stack still offers an action. */
+/**
+ * Whether a card on the stack still asks what a decision was bound to: the
+ * same offer, as the click gate reads it (`CardActions`), still with its
+ * approval. A list revised to leave a check out binds only the rest anew.
+ */
 export function stackAsks(cards: { get(id: string): Card | undefined }): ShownQuestion["asks"] {
-  return (cardId, action) => cards.get(cardId)?.actions.some((item) => item.id === action) ?? false;
+  return ({ card, offer, action }) => {
+    const up = cards.get(card);
+    return up?.offerId === offer && up.actions.some((item) => item.id === action);
+  };
+}
+
+/** The unanswered requests a card was put up to ask about. */
+export function waitingRequestsOn(
+  task: Pick<TaskRecord, "delivery"> | undefined,
+  cardId: string,
+): ValidationPermission[] {
+  return (task?.delivery?.liveValidation?.permissions ?? []).filter(
+    (item) => item.state === "requested" && item.decision?.card === cardId,
+  );
+}
+
+/**
+ * Whether an unanswered request no card asks now would still act on the
+ * captain's yes: an effect at this version, a gap that still stands, a check
+ * still planned as it was asked, and none of them already covered by a yes
+ * the captain keeps (`kept`).
+ */
+export function requestStillAsks(
+  state: LiveValidation,
+  permission: ValidationPermission,
+  head: string,
+  kept: readonly ValidationAllowance[],
+): boolean {
+  const { request, allowanceSnapshot } = permission;
+  const scenario = state.scenarios.find((item) => item.id === request.scenario);
+  if (permission.state !== "requested" || !scenario) return false;
+  if (request.kind === "gap")
+    return standingGap(state, permission) && !acceptedGap(state, scenario.id);
+  if (request.kind === "check")
+    return (
+      changedShownCheck(permission.scenario, scenario).length === 0 &&
+      !checkApproval(state, scenario, kept)
+    );
+  return (
+    validationEffectActsAt(permission, head) &&
+    sameScenario(permission.scenario, scenario) &&
+    !kept.some(
+      (yes) =>
+        yes.card === request.allowance &&
+        yes.at === allowanceSnapshot?.at &&
+        yes.revision === allowanceSnapshot.revision,
+    )
+  );
+}
+
+/**
+ * Whether the captain's yes to a request could still start what it covered,
+ * as the start gate reads it (`recordValidation`, `effect-state`): an effect
+ * only at a version it acts at and while its scenario reads as it was asked.
+ * A prerequisite publication's yes carries to later versions of its branch,
+ * whatever the plan then says. A gap's and a check's yes end in their own
+ * recorded states, so neither is read here.
+ */
+export function approvalStillActs(
+  state: LiveValidation,
+  permission: ValidationPermission,
+  head: string,
+): boolean {
+  const { request } = permission;
+  if (request.kind !== "effect") return true;
+  if (request.prerequisitePublication && request.publication && request.head !== head) return true;
+  const scenario = state.scenarios.find((item) => item.id === request.scenario);
+  return (
+    scenario !== undefined &&
+    sameScenario(permission.scenario, scenario) &&
+    validationEffectActsAt(permission, head)
+  );
+}
+
+/** Requests as a refusal names them, such as `check request ask-1`. */
+export function requestNames(waiting: readonly ValidationPermission[]): string {
+  // i18n-exempt: served only to the agent whose card is refused
+  return waiting.map(({ request }) => `${request.kind} request ${request.id}`).join(", ");
 }
 
 export function validationRequestsOf(
@@ -61,6 +153,27 @@ export function validationPermissionsOf(
     if (!permission) throw new Error("That validation request is not on this task.");
     return permission;
   });
+}
+
+/**
+ * Outside request #3225: a card revised with buttons but without the
+ * unanswered request it asks about stayed up while the app refused every
+ * click on it (`CardActions`), so the revision is refused and the card stays
+ * as it was. With no buttons it is a note, which withdraws the question.
+ */
+export function refuseDroppedRequest(
+  task: Pick<TaskRecord, "delivery"> | undefined,
+  cardId: string | undefined,
+  card: Pick<EmittedCardInput, "validationDecision"> & { actions: readonly unknown[] },
+): void {
+  if (!cardId || card.validationDecision || card.actions.length === 0) return;
+  const waiting = waitingRequestsOn(task, cardId);
+  const action = waiting[0]?.decision?.action;
+  if (!action) return;
+  throw new Error(
+    // i18n-exempt: served only to the agent whose card is refused
+    `Card refused: card ${cardId} still asks the captain about ${requestNames(waiting)}, unanswered, and this revision leaves validation_request out, so the app would refuse every click on it. Send it again with validation_request naming ${waiting.length > 1 ? "them" : "it"} and the approval's action (${action} on the card now), or with no actions to withdraw the question; ask anything else on a card with a new id. The card is unchanged.`,
+  );
 }
 
 /**
@@ -97,7 +210,7 @@ export function refuseValidationBinding(
   for (const id of requests) {
     const asked = permissions.find((item) => item.request.id === id && item.state === "requested");
     const decision = asked?.decision;
-    if (decision && decision.card !== shown.id && shown.asks(decision.card, decision.action))
+    if (decision && decision.card !== shown.id && shown.asks(decision))
       throw new Error(
         `Card refused: ${id} is already asked on card ${decision.card}, which is still up, and the captain answers it there.${shown.owns(decision.card) ? ` That card is yours: revise it, or close it and ask ${asked?.request.kind === "gap" ? "the gap" : "it"} here.` : ""}`,
       );
@@ -292,13 +405,27 @@ export function leftOutNotice(leftOut: readonly ValidationScenario[]): string {
  * builder's turn holds.
  */
 export function firstmateGapQuestion(
-  tasks: Pick<TaskService, "get" | "delivery">,
+  tasks: Pick<TaskService, "get" | "delivery"> & {
+    capture: Pick<TaskService["capture"], "taskForCard">;
+  },
   card: EmittedCardInput,
   now: number,
-  asks: ShownQuestion["asks"],
+  cards: { get(id: string): Card | undefined },
 ): { body: string; record: (cardId: string, offer: Card | undefined) => void } | undefined {
   const binding = card.validationDecision;
-  if (!binding) return undefined;
+  if (!binding) {
+    // A revision may leave task_id out, so the shown card says whose request it asks about.
+    const cardId = card.id ? resolveFirstmateCardId(card.id) : undefined;
+    const shownFor = cardId ? cards.get(cardId)?.taskId : undefined;
+    const asked = shownFor ?? card.taskId;
+    refuseDroppedRequest(
+      asked ? tasks.get(asked) : cardId ? tasks.capture.taskForCard(cardId) : undefined,
+      cardId,
+      card,
+    );
+    return undefined;
+  }
+  const asks = stackAsks(cards);
   if (!card.taskId)
     throw new Error(
       "Card refused: a validation question names the task whose gaps it accepts. Pass task_id with validation_request.",
@@ -398,7 +525,7 @@ function gapRoute(
   for (const item of state?.permissions ?? []) {
     if (item.request.kind !== "gap" || item.state !== "requested" || !state) continue;
     if (!standingGap(state, item)) continue;
-    if (item.decision && asks(item.decision.card, item.decision.action)) {
+    if (item.decision && asks(item.decision)) {
       onOpenCards.push(`${item.request.id} on ${item.decision.card}`);
       continue;
     }

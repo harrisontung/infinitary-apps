@@ -1,19 +1,17 @@
-import {
-  type Card,
-  LIVE_ATTACHMENT_LABEL_MAX,
-  type LiveAttachment,
-  settleEffectOf,
-} from "@shared/cards";
+import { settleEffectOf } from "@shared/cardActionEffects";
+import { type Card, LIVE_ATTACHMENT_LABEL_MAX, type LiveAttachment } from "@shared/cards";
 import { HERE } from "@shared/deviceNames";
 import { projectPagePathRefusal } from "@shared/projectPage";
 import {
   attachmentStanding,
   BROWSER_DOOR_LABEL,
   type OfferedSignIn,
+  ownChromeLabel,
   SAVED_SIGN_IN_FAILED_LABEL,
   SIGN_IN_MYSELF_LABEL,
   savedSignInLabel,
   TASK_BROWSER_REQUEST_MAX,
+  USE_OWN_CHROME_ACTION,
   USE_SAVED_SIGN_IN_ACTION,
 } from "@shared/taskBrowser";
 import { browserCommand } from "../browser/commandWords";
@@ -53,6 +51,11 @@ export class CardBrowserActions {
     if (actions.some((action) => action.effect?.kind === "open" && action.effect.savedSignIn)) {
       throw new Error(
         `Card refused: the saved sign-in choice is the host's to add, never a crewmate's. Declare only your own open-browser action; the host offers a saved sign-in beside it when ${HERE.this} has one for the site.`,
+      );
+    }
+    if (actions.some((action) => action.effect?.kind === "open" && action.effect.ownChrome)) {
+      throw new Error(
+        "Card refused: the choice of the captain's own Chrome is the host's to add, never a crewmate's. Declare only your own open-browser action; the host offers their Chrome beside it where they let tasks use it.",
       );
     }
     const opens = actions.filter(
@@ -109,8 +112,49 @@ export class CardBrowserActions {
    * sign its page in, Sign in myself leads and the save stays a second
    * choice that says so. The crewmate never learns which sites are saved;
    * without one its actions stand as it declared them.
+   *
+   * Where the captain lets tasks use their own Chrome and the page may open
+   * there on their click ("The person's own Chrome"), Use <site> in my Chrome
+   * leads instead, with the rest beside it. It opens the page afresh, so a
+   * request that is no sign-in, such as a form filled for a final
+   * submission, keeps its own choice first, and is offered their Chrome only
+   * where nothing but their yes lets the page in.
    */
-  withSavedSignIn(
+  withOffers(
+    taskId: string,
+    handoff: { site: string; signIn?: true },
+    actions: readonly EmittedAction[],
+  ): EmittedAction[] {
+    const fact = this.options.browsers?.fact(taskId);
+    const chrome = fact?.state === "open" ? fact.chrome : undefined;
+    const signIns = this.withSavedSignIn(taskId, handoff.site, actions);
+    const offer = chrome?.offer;
+    if (!offer) return signIns;
+    const use = {
+      id: USE_OWN_CHROME_ACTION,
+      label: ownChromeLabel(offer.act, offer.site),
+      effect: {
+        kind: "open",
+        target: "browser",
+        savedSignIn: true,
+        savedSite: offer.site,
+        ownChrome: offer.act,
+      },
+    } as const;
+    if (!handoff.signIn)
+      return chrome.state === "asks" || chrome.state === "stopped" ? [...signIns, use] : signIns;
+    return [
+      ...signIns.map(({ default: _default, ...action }) => ({
+        ...action,
+        ...(action.effect?.kind === "open" && !action.effect.savedSignIn
+          ? { label: SIGN_IN_MYSELF_LABEL }
+          : {}),
+      })),
+      { ...use, default: true },
+    ];
+  }
+
+  private withSavedSignIn(
     taskId: string,
     site: string,
     actions: readonly EmittedAction[],

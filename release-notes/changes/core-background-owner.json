@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "core-background-owner",
+      "reason": "Internal: the core keeps the work it starts without waiting for it in one place, so a quit finishes what the start began inside the limit it already had and the tests wait for it; nothing on screen changes."
+    }
+  ]
+}

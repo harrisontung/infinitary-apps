@@ -144,7 +144,7 @@ describe("Google as an integration", () => {
         .slice(before)
         .map((call) => call.tool)
         .sort(),
-    ).toEqual(signInProbe(true).sort());
+    ).toEqual(signInProbe(google.knobs.consent.grant).sort());
   });
 
   it("signs in once on a loopback address with PKCE, asking every Gmail and Calendar permission, and shows one row", async () => {
@@ -196,6 +196,14 @@ describe("Google as an integration", () => {
           ...["create_document", "append_to_document", "replace_in_document"].map(changeAllowed),
           readAllowed("read_sheet"),
           ...["create_spreadsheet", "update_cells", "append_rows"].map(changeAllowed),
+          ...[
+            "search_chat_conversations",
+            "list_chat_members",
+            "list_chat_messages",
+            "search_chat_messages",
+          ].map(readAllowed),
+          // Issue #1071, "Treat sending a message like a Slack post: ask first".
+          expect.objectContaining({ name: "send_chat_message", effect: "sends", rule: "ask" }),
         ],
         events: [
           expect.objectContaining({ name: "message_received", label: "A message arrives" }),
@@ -808,11 +816,15 @@ describe("Google as an integration", () => {
     const asks = tasks.get("task-1")?.delivery?.writeAsks ?? [];
     const send = asks.find((ask) => ask.kind === "integration" && ask.action === "send_message");
     const draft = asks.find((ask) => ask.kind === "integration" && ask.action === "draft_message");
-    google.knobs.afterTaking.push("drop", 500);
+    // The send's own draft is taken and answered; then the send, and the other draft, are not.
+    google.knobs.afterTaking.push("answer", "drop", 500);
 
     expect((await integrations.sendAsk("task-1", send?.id ?? "")).outcome).toEqual({
       kind: "unknown",
-      why: "Google's send_message has an unknown outcome: Could not reach Gmail. The change may have happened.\nDo not repeat this call; read Google to check what happened first.",
+      // Where the email was says how to tell whether it went (issue #3301: a send goes out of a draft).
+      why: expect.stringMatching(
+        /^Google's send_message has an unknown outcome: The email was a draft at https:\/\/mail\.google\.com\/mail\/u\/0\/#drafts\/[0-9a-f]{16}, and is still there if it was not sent\. Could not reach Gmail\. The change may have happened\.\nDo not repeat this call; read Google to check what happened first\.$/,
+      ),
     });
     expect((await integrations.sendAsk("task-1", draft?.id ?? "")).outcome).toEqual({
       kind: "unknown",
@@ -1014,6 +1026,7 @@ describe("Google as an integration", () => {
       driveMcp: "https://drivemcp.googleapis.com/mcp/v1",
       docsMcp: "https://docsmcp.googleapis.com/mcp/v1",
       sheetsMcp: "https://sheetsmcp.googleapis.com/mcp/v1",
+      chatMcp: "https://chatmcp.googleapis.com/mcp/v1",
     });
   });
 

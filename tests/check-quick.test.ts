@@ -54,6 +54,8 @@ describe("check:quick's steps", () => {
       ["tests/helpers/scratchDirs.ts", false, true],
       ["tests/lint/e2eFrameActions.ts", false, true],
       ["scripts/affected-journeys.ts", false, true],
+      ["scripts/journey-imports.ts", false, true],
+      ["scripts/journey-words.ts", false, true],
       ["scripts/lint-e2e-frames.ts", false, true],
       ["scripts/second-copies-ledger.ts", true, false],
       ["scripts/hold-reads.ts", true, false],
@@ -63,10 +65,12 @@ describe("check:quick's steps", () => {
       [],
     );
     const always = [
+      "scripts/background-starts.ts",
       "scripts/docs-site-languages.ts",
       "scripts/generate-review-fingerprints.ts",
       "scripts/limits.ts",
       "scripts/main-thread-waits.ts",
+      "scripts/page-answers.ts",
       "scripts/phone-owner-witnesses.ts",
     ];
     const copies = "scripts/second-copies.ts";

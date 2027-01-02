@@ -24,16 +24,21 @@ import {
   useRef,
   useState,
 } from "react";
-import { Group, NONE, type StartPress } from "./group";
+import { Group, NONE } from "./group";
 import { tasksPlaceOf, tasksPlaceValue } from "./kept";
 import * as m from "./messages.generated";
 import { nowNavItems, nowNavMove, rovingKey, rowNavKey } from "./nav";
+import { orderedStore } from "./orderedStore";
 import styles from "./panel.css";
 import { barWords } from "./partsBar";
 import { reconcileBoard, reconcileRows } from "./reconcile";
 import { painted } from "./row";
+import { type RowControl, type RowPresses, withRowAnswer, withRowPress } from "./rowPresses";
 import {
+  ALWAYS_OPEN,
+  CLOSED_GROUPS_KEY,
   COLLAPSED_KEY,
+  closedGroupsOf,
   collapsedIdsOf,
   earlierRowsOf,
   foldedRowsOf,
@@ -44,6 +49,7 @@ import {
   gatheredGroupBarOf,
   gatheredNavGroupsOf,
   groupingOf,
+  groupOpen,
   hasSingleRegisteredRepoProject,
   isGatheredGroup,
   isPinned,
@@ -56,7 +62,6 @@ import {
   newestListedWrite,
   newFilingCount,
   noTagsWhy,
-  OPEN_BY_DEFAULT,
   OPEN_PRIORITY_GROUPS_KEY,
   OPEN_TAG_GROUPS_KEY,
   onRail,
@@ -69,6 +74,7 @@ import {
   priorityGroupsOf,
   projectChipsOf,
   rowsOf,
+  STARTS_OPEN,
   summaryOf,
   type TagFilter,
   type TagGroupKey,
@@ -93,8 +99,9 @@ export { Group } from "./group";
  * "The app's own panels are ordinary folders"), compiled by the panel
  * compiler into the app's pinned library and drawn in its own page like a
  * panel added from elsewhere, on the API every panel gets. It reads the
- * live board (`tasks.board`) and paints rows for "waiting on you" and
- * "working", with the other groups collapsed to a count.
+ * live board (`tasks.board`) and paints rows for "waiting on you",
+ * "working" and "queued", which collapse on a press, with Backlog and Done
+ * collapsed to a count.
  *
  * Its own code says whether it shows and what it holds (`rail`): it is on
  * its rail once the board holds an ask's record or a row it lists, and
@@ -130,7 +137,8 @@ export { Group } from "./group";
  * backlog row's Start, a pin that is filled while the task is pinned. One
  * press pins or unpins it (`tasks.pin`), and the row moves at once into
  * Pinned, the panel's own group at its top, or back to its state's group,
- * with focus following it; its parts move with it, under it, and only the
+ * with focus following it, and one the app refuses goes back with the
+ * app's words under it; its parts move with it, under it, and only the
  * task pressed is pinned (INF-3512). → from the row, or from its Start,
  * reaches it.
  *
@@ -169,6 +177,9 @@ export default function TasksPanel({ reads, point, view, asks, rail, tasks, stor
   // Where this panel was left, as its page was born (./kept.ts).
   const [place] = useState(() => tasksPlaceOf(rail?.kept ?? null));
   const [expanded, setExpanded] = useState<ReadonlySet<PanelGroup>>(() => new Set(place.expanded));
+  // Kept in the panel's store, as collapsed tasks are, not in the panel's
+  // place: these groups start open, so a restart would otherwise undo the fold.
+  const [closedGroups, setClosedGroups] = useState<ReadonlySet<PanelGroup>>(() => new Set());
   const [found, setFound] = useState<{ query: string; tasks: PanelFoundTask[] }>({
     query: "",
     tasks: [],
@@ -240,17 +251,18 @@ export default function TasksPanel({ reads, point, view, asks, rail, tasks, stor
     },
     [peek],
   );
-  // The row focus rests on, and whether it shows the ring. A row React
-  // removes while it has focus hears no blur, so this still names it once
-  // its task's row is drawn again in another group.
-  const focused = useRef<{ row: HTMLElement; task: PanelTaskRow; ring: boolean } | null>(null);
-  // Set while focus follows a row that left: its summary was closed, so the
-  // row focus lands on keeps it closed.
+  // The row or group header focus rests on, and whether it shows the ring.
+  // One React removes while it has focus hears no blur, so this still names
+  // it once its task's row is drawn again in another group, or its group
+  // has no task left.
+  const focused = useRef<{ element: HTMLElement; task?: PanelTaskRow; ring: boolean } | null>(null);
+  // Set while focus follows one that left with no summary open on it, so the
+  // row focus lands on keeps its own closed.
   const quiet = useRef(false);
   const focusRow = useCallback(
     (row: HTMLElement, task: PanelTaskRow) => {
       const ring = row.matches(":focus-visible");
-      focused.current = { row, task, ring };
+      focused.current = { element: row, task, ring };
       // The keyboard rests on a row as the pointer does: its summary opens beside it.
       if (ring && !quiet.current) peek(row, task, true);
     },
@@ -258,7 +270,7 @@ export default function TasksPanel({ reads, point, view, asks, rail, tasks, stor
   );
   const blurRow = useCallback(
     (row: HTMLElement) => {
-      if (focused.current?.row === row) focused.current = null;
+      if (focused.current?.element === row) focused.current = null;
       leave(row);
     },
     [leave],
@@ -266,30 +278,39 @@ export default function TasksPanel({ reads, point, view, asks, rail, tasks, stor
   // Focus on a row's Start stands for its row: a task that starts moves to
   // Queued, and focus follows it to its row there, with no summary.
   const focusStart = useCallback((start: HTMLElement, row: HTMLElement, task: PanelTaskRow) => {
-    focused.current = { row, task, ring: start.matches(":focus-visible") };
+    focused.current = { element: row, task, ring: start.matches(":focus-visible") };
   }, []);
-  // The last press on a row's Start, for the row as it stood then: busy until
-  // the app answers, then the app's refusal, if any, until the row changes.
-  const [press, setPress] = useState<StartPress | null>(null);
-  const startTask = useCallback(
-    async (task: PanelTaskRow) => {
-      if (!tasks) return;
-      const at = { taskId: task.id, updatedAt: task.updatedAt };
-      setPress({ ...at, refusal: null });
-      const result = await tasks.run(task.id, "start-task").catch((caught: unknown) => ({
+  // The last press on each row's Start and pin, for the row as it stood then: busy
+  // until the app answers, then the app's refusal, if any, until the row changes.
+  const [presses, setPresses] = useState<RowPresses>({});
+  const pressRow = useCallback(
+    async (
+      task: PanelTaskRow,
+      on: RowControl,
+      send: () => Promise<{ ok: true } | { ok: false; text: string }>,
+    ) => {
+      const press = { updatedAt: task.updatedAt, refusal: null };
+      setPresses((held) => withRowPress(held, task, on, press));
+      const result = await send().catch((caught: unknown) => ({
         ok: false as const,
         text: caught instanceof Error ? caught.message : String(caught),
       }));
-      setPress({ ...at, refusal: result.ok ? null : result.text });
+      const refusal = result.ok ? null : result.text;
+      setPresses((held) => withRowAnswer(held, task, on, press, refusal));
     },
-    [tasks],
+    [],
+  );
+  const startTask = useCallback(
+    (task: PanelTaskRow) => {
+      if (tasks) void pressRow(task, "start", () => tasks.run(task.id, "start-task"));
+    },
+    [tasks, pressRow],
   );
   const pinTask = useCallback(
     (task: PanelTaskRow) => {
-      if (!tasks) return;
-      void tasks.pin(task.id, !isPinned(task)).catch(() => {});
+      if (tasks) void pressRow(task, "pin", () => tasks.pin(task.id, !isPinned(task)));
     },
-    [tasks],
+    [tasks, pressRow],
   );
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -317,9 +338,11 @@ export default function TasksPanel({ reads, point, view, asks, rail, tasks, stor
     [reads, wantsClosed],
   );
 
+  const ordered = useMemo(() => orderedStore(store), [store]);
   useEffect(() => {
     let live = true;
     const readers: Record<string, (value: unknown) => void> = {
+      [CLOSED_GROUPS_KEY]: (value) => setClosedGroups(new Set(closedGroupsOf(value))),
       [COLLAPSED_KEY]: (value) => setCollapsed(new Set(collapsedIdsOf(value))),
       [GROUPING_KEY]: (value) => setGrouping(groupingOf(value)),
       [OPEN_TAG_GROUPS_KEY]: (value) => setOpenTagGroups(new Set(openTagGroupsOf(value))),
@@ -327,9 +350,8 @@ export default function TasksPanel({ reads, point, view, asks, rail, tasks, stor
         setOpenPriorityGroups(new Set(openPriorityGroupsOf(value))),
     };
     const load = (key: string) =>
-      void store
-        .get(key)
-        .then((value) => {
+      void ordered
+        .load(key, (value) => {
           if (live) readers[key]?.(value);
         })
         .catch(() => {});
@@ -341,7 +363,7 @@ export default function TasksPanel({ reads, point, view, asks, rail, tasks, stor
       live = false;
       stop();
     };
-  }, [store]);
+  }, [store, ordered]);
   const boardNow = useRef(board);
   boardNow.current = board;
   const collapsedNow = useRef(collapsed);
@@ -371,6 +393,19 @@ export default function TasksPanel({ reads, point, view, asks, rail, tasks, stor
       void store.set(GROUPING_KEY, next).catch(() => {});
     },
     [store],
+  );
+  const closedGroupsNow = useRef(closedGroups);
+  closedGroupsNow.current = closedGroups;
+  const toggleClosedGroup = useCallback(
+    (group: PanelGroup) => {
+      const next = new Set(closedGroupsNow.current);
+      if (next.has(group)) next.delete(group);
+      else next.add(group);
+      closedGroupsNow.current = next;
+      setClosedGroups(next);
+      void ordered.save(CLOSED_GROUPS_KEY, [...next]).catch(() => {});
+    },
+    [ordered],
   );
   const openTagGroupsNow = useRef(openTagGroups);
   openTagGroupsNow.current = openTagGroups;
@@ -567,7 +602,7 @@ export default function TasksPanel({ reads, point, view, asks, rail, tasks, stor
       observer.disconnect();
       root.removeEventListener("animationend", measure);
     };
-  }, [edgeEnds, expanded, folded]);
+  }, [edgeEnds, expanded, closedGroups, folded]);
   const inspectedId = restedId ?? view.litTaskId;
   const edges = useMemo(
     () =>
@@ -704,6 +739,7 @@ export default function TasksPanel({ reads, point, view, asks, rail, tasks, stor
   const toggle = (group: ListGroup) => {
     if (isTagGroup(group)) toggleTagGroup(group);
     else if (isPriorityGroup(group)) togglePriorityGroup(group);
+    else if (STARTS_OPEN.has(group)) toggleClosedGroup(group);
     else toggleGroup(group);
   };
   const toggleGroup = (group: PanelGroup) =>
@@ -728,8 +764,8 @@ export default function TasksPanel({ reads, point, view, asks, rail, tasks, stor
       (group) => (rows.get(group) ?? []).length > 0 || (group === "landed" && doneLeftOut > 0),
     ).map((group) => ({
       group: group as ListGroup,
-      open: narrowed || OPEN_BY_DEFAULT.has(group) || expanded.has(group),
-      collapsible: !OPEN_BY_DEFAULT.has(group),
+      open: narrowed || groupOpen(group, closedGroups, expanded),
+      collapsible: !ALWAYS_OPEN.has(group),
       taskIds: (folded.get(group)?.shown ?? []).map((row) => row.task.id),
       foldedTaskIds: foldedRowsOf(group, rows.get(group) ?? []).map((row) => row.task.id),
       byTag: false,
@@ -743,6 +779,7 @@ export default function TasksPanel({ reads, point, view, asks, rail, tasks, stor
     folded,
     narrowed,
     expanded,
+    closedGroups,
     doneLeftOut,
     byTag,
     byPriority,
@@ -776,22 +813,22 @@ export default function TasksPanel({ reads, point, view, asks, rail, tasks, stor
     else stopElement?.focus(options);
   };
 
-  // The rows as just drawn. A row focus rested on that left the page - its
-  // task moved to another group, or off the list - took focus with it:
-  // focus goes to the list's stop as it now stands, the task's row where
-  // the list draws it now, else the header of the closed group holding it,
-  // else the first stop. A summary open on it moves with it; one closed
-  // stays closed. Then a row arriving or leaving, or a group opening, moves
-  // the list under a still pointer, so the row it rested on lets go; the
-  // keyboard's rest goes with its row.
+  // The rows as just drawn. A row or group header focus rested on that left
+  // the page - its task moved to another group or off the list, or its group
+  // emptied - took focus with it: focus goes to the list's stop as it now
+  // stands, the task's row where the list draws it now, else the header of
+  // the closed group holding it, else the first stop. A summary open on it
+  // moves with it; one closed stays closed. Then a row arriving or leaving,
+  // or a group opening, moves the list under a still pointer, so the row it
+  // rested on lets go; the keyboard's rest goes with its row.
   useLayoutEffect(() => {
     const was = focused.current;
     const active = document.activeElement;
-    if (was && !was.row.isConnected && (!active || active === document.body)) {
+    if (was && !was.element.isConnected && (!active || active === document.body)) {
       focused.current = null;
       if (document.hasFocus()) {
         const at = peeked.current;
-        quiet.current = !(at?.keyboard && at.task.id === was.task.id);
+        quiet.current = !(at?.keyboard && at.task.id === was.task?.id);
         try {
           // Preserve modality through both Starting and Working: default
           // focus can turn pointer focus into keyboard focus on the first
@@ -908,14 +945,22 @@ export default function TasksPanel({ reads, point, view, asks, rail, tasks, stor
   // room is the menu's whole height, never its box, which a frame shorter than it caps.
   useLayoutEffect(() => {
     const menu = menuRef.current;
-    const root = rootRef.current?.getBoundingClientRect().top ?? 0;
-    const top = menu ? menu.getBoundingClientRect().top - root : 0;
-    const room =
-      menuDrawn && menu
-        ? Math.ceil(top + menu.scrollHeight + menu.offsetHeight - menu.clientHeight) + 8
-        : 0;
-    setMenuRoom((held) => (held === room ? held : room));
-  });
+    if (!menuDrawn || !menu) {
+      setMenuRoom(0);
+      return;
+    }
+    const measure = () => {
+      const root = rootRef.current?.getBoundingClientRect().top ?? 0;
+      const top = menu.getBoundingClientRect().top - root;
+      setMenuRoom(Math.ceil(top + menu.scrollHeight + menu.offsetHeight - menu.clientHeight) + 8);
+    };
+    measure();
+    // The items too: a menu held to a short frame's height keeps its box as they grow.
+    const observer = new ResizeObserver(measure);
+    observer.observe(menu);
+    for (const item of menu.children) observer.observe(item);
+    return () => observer.disconnect();
+  }, [menuDrawn]);
   useEffect(() => {
     if (!menuOpen) return;
     const onKey = (event: KeyboardEvent) => {
@@ -1020,10 +1065,11 @@ export default function TasksPanel({ reads, point, view, asks, rail, tasks, stor
               onChange={(event) => setQuery(event.currentTarget.value)}
               onKeyDown={(event) => {
                 if (event.key !== "ArrowDown" || event.nativeEvent.isComposing) return;
-                const first = navItems[0];
-                if (!first) return;
+                // As a list entered afresh, so Down passes the headers of the open `STARTS_OPEN` groups.
+                const first = rovingKey(navItems, null);
+                if (first === null) return;
                 event.preventDefault();
-                focusStop(first.key);
+                focusStop(first);
               }}
             />
             <IconButton
@@ -1098,6 +1144,16 @@ export default function TasksPanel({ reads, point, view, asks, rail, tasks, stor
           data-now-edges={edges.length > 0 ? "" : undefined}
           ref={groupsRef}
           onKeyDown={onListKey}
+          onFocus={(event) => {
+            // Rows name themselves; a header is heard here.
+            const element = event.target as HTMLElement;
+            if (element.hasAttribute("data-now-group-header")) {
+              focused.current = { element, ring: element.matches(":focus-visible") };
+            }
+          }}
+          onBlur={(event) => {
+            if (focused.current?.element === event.target) focused.current = null;
+          }}
           style={edges.length > 0 ? { paddingInlineStart: DEPENDENCY_VISUAL.gutterPx } : undefined}
         >
           {edges.length > 0 && (
@@ -1175,7 +1231,7 @@ export default function TasksPanel({ reads, point, view, asks, rail, tasks, stor
                   onLeave={leave}
                   onFocusRow={focusRow}
                   onBlurRow={blurRow}
-                  press={tasks ? press : undefined}
+                  presses={tasks ? presses : undefined}
                   onStart={startTask}
                   onFocusStart={focusStart}
                   onPin={tasks ? pinTask : undefined}

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fileRequestsSettled } from "../../../tests/helpers/fileRequests";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { downloadUpdate, UpdateChecksumProblem } from "./updateDownload";
 import { githubTwin, worthMoving } from "./updateSource";
@@ -99,19 +100,6 @@ function answer(how: Answer, signal: AbortSignal | null | undefined): Response {
 }
 
 /**
- * Lets the download run until it waits on the clock alone: no file request
- * under way for several turns, since each one's end can start the next.
- */
-async function settled() {
-  for (let quiet = 0; quiet < 10; ) {
-    await new Promise((resolve) => setImmediate(resolve));
-    quiet = process.getActiveResourcesInfo().some((name) => name.startsWith("FSReq"))
-      ? 0
-      : quiet + 1;
-  }
-}
-
-/**
  * Runs one update with each place's answers in turn, the last one repeating;
  * `speeds` is each place's bytes a second in a speed test. Time passes only
  * as the download waits, up to `limitSeconds`; one still waiting then has
@@ -122,6 +110,7 @@ async function update(options: {
   github: Answer[];
   speeds?: { host?: number; github?: number };
   limitSeconds?: number;
+  homeSends?: boolean;
 }) {
   const file = join(scratchDir("inf-update-source-"), NAME);
   const asked: string[] = [];
@@ -145,7 +134,9 @@ async function update(options: {
     return answer(how, signal);
   }) as unknown as typeof fetch;
   let outcome: "kept" | "waiting" | Error = "waiting";
-  const done = downloadUpdate(fetchImpl, { url: HOST, sha256: SHA256 }, file).then(
+  const done = downloadUpdate(fetchImpl, { url: HOST, sha256: SHA256 }, file, {
+    homeSends: options.homeSends === true,
+  }).then(
     () => {
       outcome = "kept";
     },
@@ -154,10 +145,10 @@ async function update(options: {
     },
   );
   const limit = started + (options.limitSeconds ?? 120) * 1000;
-  await settled();
+  await fileRequestsSettled();
   while (outcome === "waiting" && performance.now() < limit) {
     await vi.advanceTimersByTimeAsync(1000);
-    await settled();
+    await fileRequestsSettled();
   }
   const run = { outcome: outcome as "kept" | "waiting" | Error, asked: [...asked], file };
   over.abort(new TypeError("terminated"));
@@ -266,6 +257,76 @@ describe("an update's two places", () => {
     ).rejects.toThrow();
     expect(asked).toEqual([HOST]);
   });
+});
+
+// The same plan's part for paired computers: a crawl GitHub does not better
+// ends the download, so the first mate's computer sends its copy. The Mac's
+// shell script keeps the same rule (macDownloadSources.integration.test.ts).
+describe("a paired computer's two places, with its first mate's computer after them", () => {
+  it("moves to GitHub's copy as the app's own update does", async () => {
+    const run = await update({ host: ["crawls"], github: ["whole"], homeSends: true });
+    expect(run.outcome).toBe("kept");
+    expect(run.asked).toEqual(["0s host", "30s github bytes=0-1999999", "32s github"]);
+  });
+
+  it("ends a crawl GitHub does not better, where the app's own update would stay", async () => {
+    const run = await update({
+      host: ["crawls"],
+      github: ["whole"],
+      speeds: { github: 1_100 },
+      homeSends: true,
+    });
+    expect(String(run.outcome)).toContain("no faster place");
+    expect(run.asked).toEqual(["0s host", "30s github bytes=0-1999999"]);
+    expect(existsSync(run.file)).toBe(false);
+  });
+
+  it("ends once GitHub's copy crawls too, with no way back to our host", async () => {
+    const run = await update({ host: ["crawls"], github: ["crawls"], homeSends: true });
+    expect(run.outcome).toBeInstanceOf(Error);
+    expect(run.asked).toEqual(["0s host", "30s github bytes=0-1999999", "32s github"]);
+  });
+
+  // Every way each place can answer, with GitHub tested fast or slow: 98 in
+  // all, each ending within the two minutes that stop a stall.
+  const KEPT = [0, 0, 0, 0, 0, 0, 0];
+  const WRONG = [7, 7, 7, 7, 7, 7, 7];
+  const AS_GITHUB = [0, 7, 6, 6, 6, 6, 6];
+  it.each<{ host: Answer; fast: number[]; slow: number[] }>([
+    { host: "whole", fast: KEPT, slow: KEPT },
+    { host: "altered", fast: WRONG, slow: WRONG },
+    { host: "crawls", fast: AS_GITHUB, slow: [6, 6, 6, 6, 6, 6, 6] },
+    { host: "stalls", fast: AS_GITHUB, slow: AS_GITHUB },
+    { host: "unreachable", fast: AS_GITHUB, slow: AS_GITHUB },
+    { host: "refuses", fast: AS_GITHUB, slow: AS_GITHUB },
+    { host: "breaks off", fast: AS_GITHUB, slow: AS_GITHUB },
+  ])(
+    "keeps only the published file, and always ends, when our host first answers: $host",
+    async ({ host, ...ends }) => {
+      for (const [at, github] of ANSWERS.entries())
+        for (const speed of ["fast", "slow"] as const) {
+          const run = await update({
+            host: [host],
+            github: [github],
+            speeds: { github: speed === "fast" ? 1_000_000 : 1_000 },
+            homeSends: true,
+          });
+          const which = `${host}, ${github}, ${speed}: ${run.outcome}`;
+          const end =
+            run.outcome === "waiting"
+              ? run.outcome
+              : run.outcome === "kept"
+                ? 0
+                : run.outcome instanceof UpdateChecksumProblem
+                  ? 7
+                  : 6;
+          expect(end, which).toBe(ends[speed][at]);
+          if (end === 0) expect(readFileSync(run.file).equals(FILE), which).toBe(true);
+          else expect(existsSync(run.file), which).toBe(false);
+        }
+    },
+    30_000,
+  );
 });
 
 describe("whether moving is worth it", () => {

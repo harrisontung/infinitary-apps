@@ -61,6 +61,7 @@ describe("CrewSupervisor personal workspace (Step 4)", () => {
     const lints: { id?: string }[] = [];
     const captures: { id: string; taskId: string }[] = [];
     const places: { id?: string; taskId: string }[] = [];
+    const previews: { taskId: string; folder: string; samples: string }[] = [];
     const live = { begun: [] as string[], ended: [] as string[] };
     const personal = {
       workspaceDir,
@@ -114,6 +115,15 @@ describe("CrewSupervisor personal workspace (Step 4)", () => {
     const supervisor = reboot(base, base.sessions.open, {
       specs: base.specs,
       personal,
+      share: {
+        forTask: () => {
+          throw new Error("no share runs here");
+        },
+        previewPanel: (taskId) => async (input) => {
+          previews.push({ taskId, ...input });
+          return { ok: false, reason: "no window" };
+        },
+      },
       ...(extras.knowledge ? { knowledge: extras.knowledge(base.repos) } : {}),
       ...(extras.copiesOf ? { copiesOf: extras.copiesOf } : {}),
       recordSort: (input) => {
@@ -126,7 +136,18 @@ describe("CrewSupervisor personal workspace (Step 4)", () => {
       notifyOp: (wake) => base.ops.push(served(wake)),
       retryConverse: vi.fn(),
     });
-    return { ...base, supervisor, personal, workspaceDir, commits, lints, captures, places, live };
+    return {
+      ...base,
+      supervisor,
+      personal,
+      workspaceDir,
+      commits,
+      lints,
+      captures,
+      places,
+      previews,
+      live,
+    };
   }
 
   it("binds a personal-ui commission to the personal workspace with no worktree, the checks, and a brief that names no delivery", async () => {
@@ -164,6 +185,10 @@ describe("CrewSupervisor personal workspace (Step 4)", () => {
     expect(await spec?.onLintPanel?.({})).toBe("tokyo-clock: No findings.");
     await spec?.onCapturePanel?.({ id: "tokyo-clock" });
     expect(h.captures).toEqual([{ id: "tokyo-clock", taskId }]);
+    // The approved plan has a picture for every shared panel, one shared by the task that built it among them.
+    const copy = { folder: "/copy/tokyo-clock", samples: "/copy/samples.json" };
+    await spec?.onPreviewPanel?.(copy);
+    expect(h.previews).toEqual([{ taskId, ...copy }]);
     // INF-607: the version goes on the captain's rail, and the window's
     // answer is the crewmate's and the timeline's, never the feed's.
     const placed = await spec?.onPlacePanel?.({ id: "tokyo-clock" });
@@ -392,6 +417,43 @@ describe("CrewSupervisor personal workspace (Step 4)", () => {
     await turn("The clock hides the panel beside it", "high", "The clock shows seconds.");
     await vi.waitFor(() => expect(h.ops).toHaveLength(1));
     expect(h.ops[0]).toContain('"The clock hides the panel beside it" (high priority,');
+  });
+
+  // Outside #2906, the captain on a crewmate that closes its unanswered ask for a kept yes: "Tell the
+  // first mate at once, whatever still runs."
+  it.each([
+    ["ongoing work commits quietly", true, false],
+    ["the commit fails", false, true],
+  ])("tells the first mate of a closed consent card when %s", async (_, ongoing, fails) => {
+    const crewmate = fakeCrewmate();
+    const h = liveSetup(crewmate);
+    const { taskId } = await h.supervisor.intake.commission({
+      title: "Tokyo clock",
+      intent: { goal: "g", userWords: "w", kind: "personal-ui" },
+      ...(ongoing ? { shape: { ongoing } } : {}),
+    });
+    await tick();
+    if (fails) h.personal.commitTurn.mockRejectedValueOnce(new Error("fatal: index.lock exists"));
+    await h.specs[0]?.onCard?.({
+      id: "location",
+      title: "Read your location?",
+      body: "<p>The clock could follow you.</p>",
+      allows: { action: "yes", covers: "reading your location for the clock" },
+      actions: [
+        { id: "yes", label: "Read it", default: true },
+        { id: "no", label: "Keep Tokyo" },
+      ],
+    });
+    const card = h.supervisor.cards.snapshot().find((entry) => entry.taskId === taskId);
+    if (!card) throw new Error("the card did not go up");
+    await h.specs[0]?.onCloseCard?.({ cardId: card.id, reason: "Tokyo is enough." });
+    crewmate.emit({ type: "assistant_delta", taskId, text: "The clock keeps Tokyo time." });
+    crewmate.emit({ type: "turn_end", taskId });
+    crewmate.finishPrompt();
+    const naming = () => h.ops.filter((line) => line.includes(card.id));
+    await vi.waitFor(() => expect(naming()).toHaveLength(1));
+    await tick();
+    expect(naming()).toHaveLength(1);
   });
 
   it("keeps the task open and tells the Firstmate when the commit fails, and routes the report once a later one commits", async () => {

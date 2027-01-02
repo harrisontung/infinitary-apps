@@ -1,6 +1,8 @@
-import type { CaptainAction } from "@shared/requiredActions";
+import * as m from "@shared/i18n/messages.generated";
+import type { CaptainAction, StepLastRun } from "@shared/requiredActions";
 import type { TerminalStepResult, TerminalStepRun } from "@shared/terminalStep";
-import { describe, expect, it } from "vitest";
+import type { TerminalStart } from "@shared/terminals";
+import { describe, expect, it, vi } from "vitest";
 import type { TypedWake } from "../orchestrator/wakes";
 import { type TerminalStepComputer, TerminalSteps, type TerminalStepsHost } from "./terminalSteps";
 
@@ -47,14 +49,22 @@ function setup(options: {
   front: string[];
   /** "out": the run's result never arrives. */
   result?: TerminalStepResult | Error | "out";
+  /** What the start says before its result; none for a run nothing opened. */
+  told?: "opened" | "asked" | "nothing";
   computers?: TerminalStepComputer[];
   completion?: "terminal" | "manual";
+  /** What Run here's start answers, and how its command ends. */
+  hereStart?: TerminalStart | Error;
+  hereEnd?: TerminalStepResult;
+  /** How a run held on another computer ended, asked again after a restart. */
+  thereEnd?: TerminalStepResult;
 }) {
   const step = action(options.on, options.completion);
   const said: string[] = [];
   const offered: string[] = [];
   const told: TypedWake[] = [];
   const completed: unknown[] = [];
+  const kept: StepLastRun[] = [];
   const opened: { computer: string; run: TerminalStepRun }[] = [];
   const host: TerminalStepsHost = {
     task: (id) => (id === "task-1" ? { key: "INF-7", status: "open", action: step } : undefined),
@@ -64,7 +74,8 @@ function setup(options: {
       return true;
     },
     // As the task record keeps it across a restart.
-    opened: (_id, run) => {
+    opened: (_id, run, last) => {
+      if (last) kept.push(last);
       if (run) step.opened = run;
       else delete step.opened;
     },
@@ -72,21 +83,30 @@ function setup(options: {
     say: (_card, text) => said.push(text),
     computers: () =>
       options.computers ?? [
-        { id: "this-mac", name: "Studio", opens: true },
-        { id: "dev-1", name: "Build box", opens: true },
+        { id: "this-mac", name: "Studio", opens: true, terminals: "here" },
+        { id: "dev-1", name: "Build box", opens: true, terminals: "here" },
       ],
     inFrontOf: (id) => options.front.includes(id),
-    open: async (computer, run) => {
+    open: async (computer, run, told) => {
       opened.push({ computer, run });
+      const how = options.told ?? "opened";
+      if (how !== "nothing") told(how);
       if (options.result instanceof Error) throw options.result;
       if (options.result === "out") return new Promise<TerminalStepResult>(() => {});
       return options.result ?? { status: "ran", exit: 0, output: "done" };
     },
+    startHere: async (computer, run) => {
+      opened.push({ computer, run });
+      if (options.hereStart instanceof Error) throw options.hereStart;
+      return options.hereStart ?? { status: "started" };
+    },
+    endedHere: async () => options.hereEnd ?? { status: "unknown" },
+    endedThere: async () => options.thereEnd ?? { status: "unknown" },
     tell: (wake) => told.push(wake),
   };
   const steps = new TerminalSteps(host);
   const press = JSON.stringify({ task: "task-1", generation: 2, on: options.on });
-  return { steps, host, step, press, said, offered, told, completed, opened };
+  return { steps, host, step, press, said, offered, told, completed, opened, kept };
 }
 
 describe("Run in Terminal", () => {
@@ -95,7 +115,7 @@ describe("Run in Terminal", () => {
     expect(f.steps.check(f.press, "task-1")).toEqual({
       refused: "words",
       words:
-        "Press Run in Terminal in Infinitary's window on Build box. Your terminal shows this command again and runs it only when you press Return.",
+        "Press Run here in Infinitary on a computer to run it in this card, or Run in Terminal on Build box. Either shows this command again and runs it only when you press Return.",
     });
   });
 
@@ -114,7 +134,7 @@ describe("Run in Terminal", () => {
     const f = setup({
       on: ["dev-1"],
       front: ["dev-1"],
-      computers: [{ id: "dev-1", name: "Build box", opens: false }],
+      computers: [{ id: "dev-1", name: "Build box", opens: false, terminals: "older" }],
     });
     expect(f.steps.check(f.press, "task-1")).toEqual({
       refused: "words",
@@ -145,7 +165,11 @@ describe("Run in Terminal", () => {
       "It ran in your terminal on Build box and exited with status 0.\n\nswitched",
     ]);
     expect(f.completed).toEqual([
-      { id: "task-1", generation: 2, ran: { runId: f.opened[0]?.run.runId, computer: "dev-1" } },
+      {
+        id: "task-1",
+        generation: 2,
+        ran: { runId: f.opened[0]?.run.runId, computer: "dev-1", at: expect.any(Number) },
+      },
     ]);
     expect(f.offered).toEqual([]);
     expect(f.told).toEqual([]);
@@ -217,9 +241,12 @@ describe("Run in Terminal", () => {
       opened: () => {},
       offerAgain: () => {},
       say: () => {},
-      computers: () => [{ id: "this-mac", name: "Studio", opens: true }],
+      computers: () => [{ id: "this-mac", name: "Studio", opens: true, terminals: "here" }],
       inFrontOf: () => true,
       open: () => new Promise((resolve) => (finish = resolve)),
+      startHere: () => Promise.reject(new Error("No terminal opens here.")),
+      endedHere: async () => ({ status: "unknown" }),
+      endedThere: async () => ({ status: "unknown" }),
       tell: () => {},
     });
     steps.check(f.press, "task-1");
@@ -240,7 +267,11 @@ describe("Run in Terminal", () => {
     f.steps.check(f.press, "task-1");
     void f.steps.start(f.press);
     await Promise.resolve();
-    expect(f.step.opened).toEqual({ runId: f.opened[0]?.run.runId, computer: "dev-1" });
+    expect(f.step.opened).toEqual({
+      runId: f.opened[0]?.run.runId,
+      computer: "dev-1",
+      at: expect.any(Number),
+    });
     expect(f.offered).toEqual([]);
 
     new TerminalSteps(f.host).lost("task-1");
@@ -263,5 +294,215 @@ describe("Run in Terminal", () => {
     expect(f.step.opened).toBeUndefined();
     new TerminalSteps(f.host).lost("task-1");
     expect(f.offered).toEqual(["task-1"]);
+  });
+});
+
+// docs/required-actions.md, "Opening it" and "The last run": the thread says a
+// terminal opened only on the word of the step's own script, and the step
+// keeps how its last run ended.
+describe("what became of a run in the captain's terminal", () => {
+  const pressed = async (f: ReturnType<typeof setup>) => {
+    expect(f.steps.check(f.press, "task-1")).toBeUndefined();
+    await f.steps.start(f.press);
+  };
+
+  it("never says a terminal opened when none did, and keeps why on the step", async () => {
+    const f = setup({
+      on: ["this-mac"],
+      front: ["this-mac"],
+      told: "nothing",
+      result: { status: "no-terminal" },
+    });
+    await pressed(f);
+    expect(f.said).toEqual([
+      "No terminal opened on Studio. Copy the command and run it there yourself.",
+    ]);
+    expect(f.offered).toEqual(["task-1"]);
+    expect(f.kept).toMatchObject([{ computer: "this-mac", notRun: "no-terminal" }]);
+  });
+
+  it("keeps when each run was started, not when its end was heard", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const [start, end] = [1_000_000, 9_000_000];
+      const f = setup({ on: ["this-mac"], front: ["this-mac"] });
+      // Ends only once the clock moved.
+      const later = async (): Promise<TerminalStepResult> => {
+        vi.setSystemTime(end);
+        return { status: "ran", exit: 3, output: "" };
+      };
+      f.host.open = later;
+      f.host.endedHere = later;
+      vi.setSystemTime(start);
+      await pressed(f);
+      vi.setSystemTime(start);
+      await f.steps.here({
+        task: "task-1",
+        generation: 2,
+        command: COMMAND,
+        computer: "this-mac",
+        cols: 80,
+        rows: 24,
+      });
+      await vi.waitFor(() => expect(f.kept).toHaveLength(2));
+      vi.setSystemTime(start);
+      const ssh = f.steps.remote({
+        kind: "terminal",
+        task: "task-1",
+        generation: 2,
+        card: "card-rebuild",
+      });
+      const ended = ssh?.start("run-ssh");
+      vi.setSystemTime(end);
+      ended?.(3);
+      expect(f.kept.map(({ at }) => at)).toEqual([start, start, start]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("says a computer that cannot tell was asked, never that a terminal opened", async () => {
+    const f = setup({ on: ["dev-1"], front: ["dev-1"], told: "asked" });
+    await pressed(f);
+    expect(f.said).toEqual([
+      "Asked Build box to open this step in your terminal. Nothing runs until you press Return there.",
+      "It ran in your terminal on Build box and exited with status 0.\n\ndone",
+    ]);
+  });
+
+  it("keeps the exit status and the last 20 lines, as plain text, and the thread every line", async () => {
+    const lines = Array.from({ length: 30 }, (_, at) => `\u001b[32mline ${at + 1}\u001b[0m`);
+    const output = `${lines.join("\n")}\n10%\r100%\n\n`;
+    const f = setup({
+      on: ["this-mac"],
+      front: ["this-mac"],
+      result: { status: "ran", exit: 3, output },
+    });
+    await pressed(f);
+    expect(f.kept).toHaveLength(1);
+    expect(f.kept[0]).toMatchObject({ computer: "this-mac", exit: 3 });
+    expect(f.kept[0]?.output?.split("\n")).toEqual([
+      ...Array.from({ length: 19 }, (_, at) => `line ${at + 12}`),
+      "100%",
+    ]);
+    expect(f.said.at(-1)).toContain("line 1\u001b");
+  });
+
+  it("refuses a press for a computer out of reach before its card closes", () => {
+    const f = setup({
+      on: ["dev-1"],
+      front: ["dev-1"],
+      computers: [{ id: "dev-1", name: "Build box", opens: true, terminals: "away" }],
+    });
+    expect(f.steps.check(f.press, "task-1")).toEqual({
+      refused: "words",
+      words: "Build box is out of reach, so nothing ran.",
+    });
+  });
+
+  it("waits again after a restart for a run another computer's service holds", async () => {
+    const f = setup({
+      on: ["dev-1"],
+      front: ["dev-1"],
+      result: "out",
+      computers: [{ id: "dev-1", name: "Build box", opens: true, holds: true, terminals: "here" }],
+      thereEnd: { status: "ran", exit: 0, output: "" },
+    });
+    f.steps.check(f.press, "task-1");
+    void f.steps.start(f.press);
+    expect(f.step.opened).toMatchObject({ computer: "dev-1", held: true });
+    new TerminalSteps(f.host).lost("task-1");
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(f.completed).toMatchObject([{ ran: { runId: f.opened[0]?.run.runId } }]);
+  });
+});
+
+// docs/terminals.md, "A step in its card": the person's Return in the card
+// starts the command that window showed, and how it ends reaches the step as
+// a run in their own terminal does.
+describe("Run here", () => {
+  const ask = { task: "task-1", generation: 2, computer: "dev-1", command: COMMAND };
+  const size = { cols: 90, rows: 20 };
+  const settled = () => new Promise((resolve) => setTimeout(resolve));
+
+  it("starts only the command, generation and computer the window showed", async () => {
+    const f = setup({ on: ["dev-1"], front: [] });
+    for (const other of [
+      { command: "rm -rf build" },
+      { generation: 1 },
+      { computer: "this-mac" },
+      { task: "task-2" },
+    ])
+      expect(await f.steps.here({ ...ask, ...size, ...other })).toEqual({
+        started: false,
+        words: "This step changed while you were reading it, so nothing ran. Read its card again.",
+      });
+    expect(f.opened).toEqual([]);
+  });
+
+  it("completes the step on exit 0, keeping where it ran", async () => {
+    const f = setup({
+      on: ["dev-1"],
+      front: [],
+      hereEnd: { status: "ran", exit: 0, output: "switched" },
+    });
+    const started = await f.steps.here({ ...ask, ...size });
+    await settled();
+    const runId = f.opened[0]?.run.runId;
+    expect(started).toEqual({ started: true, run: runId });
+    expect(f.completed).toEqual([
+      {
+        id: "task-1",
+        generation: 2,
+        ran: { runId, computer: "dev-1", here: true, at: expect.any(Number) },
+      },
+    ]);
+    expect(f.said).toEqual([
+      "It ran in this card on Build box and exited with status 0.\n\nswitched",
+    ]);
+  });
+
+  it("says why nothing ran when the step's folder is gone, and offers the step again", async () => {
+    const f = setup({
+      on: ["dev-1"],
+      front: [],
+      hereStart: { status: "not-run", reason: "folder-missing" },
+    });
+    const answer = await f.steps.here({ ...ask, ...size });
+    expect(answer).toEqual({ started: false, words: f.said[0] });
+    expect(f.step.opened).toBeUndefined();
+    expect(f.offered).toEqual(["task-1"]);
+  });
+
+  it("counts a start whose answer was lost as a run, so a second Return starts no other", async () => {
+    const f = setup({ on: ["dev-1"], front: [], hereStart: new Error("The link dropped.") });
+    f.host.endedHere = () => new Promise(() => {});
+    expect(await f.steps.here({ ...ask, ...size })).toMatchObject({ started: true });
+    expect(await f.steps.here({ ...ask, ...size })).toEqual({
+      started: false,
+      words: "This step is already running in its card on Build box.",
+    });
+    expect(f.opened).toHaveLength(1);
+  });
+
+  it("says why nothing ran when the link dropped before the start could say so", async () => {
+    const f = setup({
+      on: ["dev-1"],
+      front: [],
+      hereStart: new Error("The link dropped."),
+      hereEnd: { status: "not-run", reason: "folder-missing" },
+    });
+    await f.steps.here({ ...ask, ...size });
+    await settled();
+    expect(f.said).toEqual([m.cardRequiredActionTerminalFolderMissing({ computer: "Build box" })]);
+    expect(f.offered).toEqual(["task-1"]);
+  });
+
+  it("waits again after a restart for a run another computer holds", async () => {
+    const f = setup({ on: ["dev-1"], front: [], hereEnd: { status: "ran", exit: 0, output: "" } });
+    f.step.opened = { runId: "run-1", computer: "dev-1", here: true };
+    f.steps.lost("task-1");
+    await settled();
+    expect(f.completed).toMatchObject([{ ran: { runId: "run-1" } }]);
   });
 });

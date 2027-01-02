@@ -1,6 +1,7 @@
 import type { BatchChange, BatchMember, BatchRecord, OpenBatch } from "@shared/batches";
 import type { Said } from "@shared/i18n/said";
 import type { RepoView } from "@shared/repos";
+import { resolvedWorkBranch } from "@shared/workingBranch";
 import {
   BATCH_STORIES_MARKER,
   type Forge,
@@ -18,7 +19,7 @@ import {
   batchDescription,
   batchOfOneDescription,
 } from "./description";
-import { turnRead } from "./turns";
+import { outsideTurn, turnRead } from "./turns";
 import { BATCH_WORDS } from "./words";
 
 /**
@@ -29,11 +30,23 @@ import { BATCH_WORDS } from "./words";
  * over.
  */
 export type StoriesOwner = {
-  options: Pick<BatchesOptions, "note" | "story" | "approved">;
+  options: Pick<BatchesOptions, "note" | "story" | "approved" | "now">;
   record: (repoId: string) => BatchRecord;
+  save: (repoId: string, record: BatchRecord) => BatchRecord;
   stillAt: (repo: RepoView) => boolean;
   label: (repo: RepoView, open: OpenBatch) => string;
+  /** The comments of a pull request just opened are written, or one failed: a pass goes on from there. */
+  written: (repoId: string) => void;
 };
+
+/**
+ * How long a batch's pull request waits for one story as it opens, such as one whose pictures are
+ * not all sent: it opens without, and the next pass writes its words again with every story.
+ */
+const STORY_WAIT_MS = 3_000;
+
+/** A pull request just opened, with what its description does not hold. */
+type Opened = { change: ForgeChange; comments: string[]; uncarried: Uncarried; late: boolean };
 
 /** A host on which the app can read, write and delete its own comments, to keep a batch's stories there. */
 type CommentingForge = Forge &
@@ -84,6 +97,9 @@ export class BatchStories {
   /** What each project still sends ahead, one story after another. */
   private readonly sending = new Map<string, { changes: BatchMember[]; done: Promise<void> }>();
 
+  /** The pull request each project just opened whose stories are still written there, by version. */
+  private readonly writes = new Map<string, { head: string; done: Promise<void> }>();
+
   constructor(private readonly host: StoriesOwner) {}
 
   /**
@@ -133,25 +149,85 @@ export class BatchStories {
     this.sent.delete(`${taskId} ${head}`);
   }
 
-  /** The end of what is being sent ahead for a project, or now with nothing. */
-  settled(repoId: string): Promise<void> {
-    return this.sending.get(repoId)?.done ?? Promise.resolve();
+  /** The end of what is being sent ahead or written for a project, or now with nothing. */
+  async settled(repoId: string): Promise<void> {
+    await Promise.all([this.sending.get(repoId)?.done, this.writes.get(repoId)?.done]);
   }
 
-  async openRequest(
+  /** Whether the stories of the pull request just opened at `head` are still being written there. */
+  writing(repoId: string, head: string): boolean {
+    return this.writes.get(repoId)?.head === head;
+  }
+
+  /**
+   * Write the stories a pull request just opened does not hold in its description, in comments and
+   * beside the project's turn: one write for each comment, which nobody's approval waits for. One
+   * that fails, or a story that came late, is written by the next pass (`describe`).
+   */
+  private follows(repo: RepoView, open: OpenBatch, forge: Forge, opened: Opened): void {
+    const { change, comments, uncarried, late } = opened;
+    if (late || change.number === undefined) return;
+    const number = change.number;
+    if (!comments.length) {
+      this.wrote(repo, open, uncarried);
+      return;
+    }
+    const write = { head: open.head, done: Promise.resolve() };
+    this.writes.set(repo.id, write);
+    write.done = outsideTurn(async () => {
+      try {
+        if (await this.continueIn(forge, number, comments, true)) this.wrote(repo, open, uncarried);
+      } catch (caught) {
+        console.warn(
+          "[batches] writing the stories of a batch just opened:",
+          caught instanceof Error ? caught.message : caught,
+        );
+      }
+      if (this.writes.get(repo.id) === write) this.writes.delete(repo.id);
+      this.host.written(repo.id);
+    });
+  }
+
+  /**
+   * Open the pull request of the batch whose branch is up. The comments that carry the stories
+   * past its description are written beside the turn (`follows`).
+   */
+  async open(repo: RepoView, record: BatchRecord, forge: Forge): Promise<BatchRecord> {
+    let open = record.open as OpenBatch;
+    // A crash between the push and the pull request's confirmation: read before writing.
+    // A wait between finding that pull request and recording it lets a second pass adopt it again.
+    const found = await forge.changeFor(open.branch);
+    const opened = found
+      ? undefined
+      : await this.openRequest(
+          open,
+          forge,
+          await resolvedWorkBranch(repo.workingBranch, () => forge.defaultBranch()),
+        );
+    const change = found ?? (opened as Opened).change;
+    if (change.number === undefined) return record;
+    const { options } = this.host;
+    open = { ...open, number: change.number, url: forge.url(change), pushed: options.now() };
+    const saved = this.host.save(repo.id, { ...record, open });
+    options.note(BATCH_WORDS.formed(repo.name, this.host.label(repo, open), open.members.length));
+    if (opened) this.follows(repo, open, forge, opened);
+    return saved;
+  }
+
+  private async openRequest(
     open: OpenBatch,
     forge: Forge,
     /** The branch the batch is offered onto; absent, the host's default branch. */
     into?: string,
-  ): Promise<{ change: ForgeChange; comments: string[]; uncarried: Uncarried }> {
-    const { body, comments, uncarried } = await this.body(open, forge);
+  ): Promise<Opened> {
+    const { body, comments, uncarried, late } = await this.body(open, forge, false, STORY_WAIT_MS);
     const change = await forge.openChange({
       branch: open.branch,
       title: this.title(open.members),
       body,
       ...(into ? { base: into } : {}),
     });
-    return { change, comments, uncarried };
+    return { change, comments, uncarried, late };
   }
 
   /**
@@ -169,6 +245,9 @@ export class BatchStories {
     trial = false,
   ): Promise<void> {
     if (!forge.updateChangeBody || open.number === undefined) return;
+    // Two writers of the same comments would each post one the other just did.
+    const writes = this.writes.get(repo.id);
+    if (writes) await turnRead(() => writes.done);
     const held = await forge.changeFor(open.branch, { number: open.number });
     if (!held || held.number !== open.number || held.headSha !== open.head) return;
     const { body, comments, uncarried } = await this.body(open, forge, trial);
@@ -276,30 +355,51 @@ export class BatchStories {
     open: OpenBatch,
     forge: Forge,
     trial = false,
-  ): Promise<{ body: string; comments: string[]; uncarried: Uncarried }> {
+    /** How long one story may take before the words go without it. */
+    waitMs?: number,
+  ): Promise<{ body: string; comments: string[]; uncarried: Uncarried; late: boolean }> {
+    let late = false;
+    let stop = () => {};
+    const waited = new Promise<undefined>((resolve) => {
+      if (waitMs === undefined) return;
+      const timer = setTimeout(() => {
+        late = true;
+        resolve(undefined);
+      }, waitMs);
+      stop = () => clearTimeout(timer);
+    });
     const stories = await turnRead(() =>
       Promise.all(
-        open.members.map((member) => this.host.options.story(member, forge).catch(() => undefined)),
+        open.members.map((member) =>
+          Promise.race([this.host.options.story(member, forge).catch(() => undefined), waited]),
+        ),
       ),
     );
-    // Named by number, so the host links the batch from each outside pull request it carries.
-    const outside = open.members.flatMap((member) =>
-      member.fork !== undefined && member.number !== undefined
-        ? [
-            forge.label({
-              number: member.number,
-              branch: member.branch,
-              headSha: member.head,
-              url: null,
-            }),
-          ]
-        : [],
-    );
+    stop();
+    // Named by number, so the host links the batch from each pull request it carries whole.
+    const carried = (projectBranch: boolean) =>
+      open.members.flatMap((member) =>
+        member.fork !== undefined &&
+        member.number !== undefined &&
+        (member.projectBranch === true) === projectBranch
+          ? [
+              forge.label({
+                number: member.number,
+                branch: member.branch,
+                headSha: member.head,
+                url: null,
+              }),
+            ]
+          : [],
+      );
+    const outside = carried(false);
+    const own = carried(true);
     const kept = open.members.flatMap((member) =>
       member.generatedKept?.length ? [{ title: member.title, files: member.generatedKept }] : [],
     );
     const notes = [
       ...(outside.length ? [BATCH_DESCRIPTION_WORDS.outside(outside)] : []),
+      ...(own.length ? [BATCH_DESCRIPTION_WORDS.projectBranch(own)] : []),
       ...(kept.length ? [BATCH_DESCRIPTION_WORDS.generatedKept(kept)] : []),
     ];
     if (open.members.length === 1) {
@@ -309,6 +409,7 @@ export class BatchStories {
         this.limits(forge).description,
       );
       return {
+        late,
         body,
         comments: [],
         uncarried: {
@@ -327,6 +428,7 @@ export class BatchStories {
       notes,
     );
     return {
+      late,
       body,
       comments,
       uncarried: {

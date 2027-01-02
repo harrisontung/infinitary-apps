@@ -13,6 +13,7 @@ import { keptRecoveryWaySchema, workWaitSchema } from "./recovery";
 import { requiredActionRevisionInputSchema } from "./requiredActions";
 import { SQL_LIMITS, sqlAnswerSchema } from "./sql";
 import { placedCardAnswerSchema, placedCardSchema } from "./workCards";
+import { WORKFLOW_RUNS_A_READ } from "./workflowRuns";
 import { asked } from "./workIdentity";
 import { knowledgeReadInputSchema, recordKnowledgeInputSchema } from "./workKnowledge";
 
@@ -52,6 +53,33 @@ export const handoverFileSchema = z.object({
   sha256: z.string().regex(/^[0-9a-f]{64}$/),
 });
 export type HandoverFile = z.infer<typeof handoverFileSchema>;
+
+/**
+ * A `tasks` read as its caller typed it, which the home reads and shortens
+ * itself (`read-tasks.md`). `card` stays out: `inf:work:read-card` reads one.
+ */
+export const tasksReadSchema = z.object({
+  project: z.string().optional(),
+  status: z.enum(["open", "active", "done", "dropped", "live", "closed"]).optional(),
+  key: z.string().optional(),
+  field: z.string().optional(),
+  offset: z.number().int().min(1).optional(),
+  text: z.string().optional(),
+  tag: z.string().optional(),
+  parent: z.string().optional(),
+  side_effect: z.boolean().optional(),
+  marker: z.string().optional(),
+  marker_prefix: z.string().optional(),
+  limit: z.number().int().min(1).max(100).optional(),
+  // Moments, not days back or a bare date: those are the asking computer's clock and time zone.
+  since: z.string().optional(),
+  until: z.string().optional(),
+  projects: z.boolean().optional(),
+  batches: z.boolean().optional(),
+  skip: z.number().int().nonnegative().optional(),
+  next: z.string().optional(),
+});
+export type TasksRead = z.infer<typeof tasksReadSchema>;
 
 /** One tool's request, as `WORK_TOOL_REQUESTS` declares it. */
 export type WorkToolRequest = {
@@ -183,6 +211,8 @@ export const WORK_TOOL_REQUESTS = {
               owner: z.enum(CREW_STOP_OWNERS).optional(),
             })
             .optional(),
+          /** What its cloud sandbox is missing (`leave-sandbox.md`); the home refuses it for a task in none. */
+          sandboxLacks: z.string().optional(),
         })
         .optional(),
     }),
@@ -229,6 +259,16 @@ export const WORK_TOOL_REQUESTS = {
     request: asked({ cardId: z.string().min(1) }),
     response: toolTextSchema,
   },
+  /** A `tasks` read answered in the words it shows (`read-tasks.md`); an older home lacks it. */
+  "inf:work:read-tasks": {
+    tool: "tasks",
+    slot: "onReadTasks",
+    carries: ["read"],
+    effect: "read",
+    request: asked({ read: tasksReadSchema }),
+    response: toolTextSchema,
+  },
+  /** The whole rows behind a read, for a side without `read-tasks.md`. */
   "inf:work:tasks": {
     tool: "tasks",
     slot: "onQueryTasks",
@@ -249,6 +289,8 @@ export const WORK_TOOL_REQUESTS = {
         ids: z.array(z.string()).max(100).optional(),
         // Every project and its folder instead of tasks (`project-folders.md`).
         projects: z.boolean().optional(),
+        // What the Batches panel shows instead of tasks (`tasks-batches.md`).
+        batches: z.boolean().optional(),
         // With key: which tag names first_tag counts (`tasks-tag.md`).
         tag: z.string().optional(),
         // Only side-effect tasks, or none of them (`tasks-side-effect.md`).
@@ -276,6 +318,10 @@ export const WORK_TOOL_REQUESTS = {
               .optional(),
           }),
         )
+        .optional(),
+      // A line per fact, under its project and part (`tasks-batches.md`).
+      batches: z
+        .array(z.object({ project: z.string(), part: z.string(), text: z.string() }))
         .optional(),
       order: z.array(z.string()).optional(),
       // A review window's first page (`review-window-reads.md`).
@@ -328,12 +374,18 @@ export const WORK_TOOL_REQUESTS = {
     request: asked({
       input: z.object({
         runId: z.number().int().positive(),
-        // Omitted for the run's short read, which saves the home's run watch (since 8.5).
+        // Every run of a read of several, `runId` the first (`read-many-runs.md`).
+        runIds: z.array(z.number().int().positive()).min(1).max(WORKFLOW_RUNS_A_READ).optional(),
+        // Omitted for the run's short read, which may save the home's run watch (since 8.5).
         jobId: z.number().int().positive().optional(),
         offset: z.number().int().positive().optional(),
         limit: z.number().int().min(1).max(500).optional(),
         // Saves the job's whole log into task evidence (`save-job-log.md`).
         save: z.boolean().optional(),
+        // Watches a running run that is not the task's own (`read-workflow-watch.md`).
+        watch: z.boolean().optional(),
+        // The branches the task created through this computer's git endpoint (`read-workflow-watch.md`).
+        created: z.array(z.string()).optional(),
       }),
     }),
     response: toolTextSchema,

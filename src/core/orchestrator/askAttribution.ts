@@ -1,7 +1,7 @@
 import { formatRefusalList } from "@shared/refusalList";
 import { type TObject, Type } from "typebox";
 import type { BoundTool } from "../session/tools";
-import type { AskCapture } from "./askCapture";
+import type { AskCapture, AskSource, TurnOrigin } from "./askCapture";
 import { type HeldRead, unnamedAuthority } from "./turnSources";
 
 /** Withdrawal must see a named message before even a bad origin can refuse the call. */
@@ -263,7 +263,10 @@ export function withAskAttribution<Tool extends BoundTool>(
   unreadSteers: () => readonly string[] = () => [],
   besideSources: () => string | undefined = () => undefined,
   held: () => HeldSources = () => NONE_HELD,
-): AttributedTool<Tool> {
+): AttributedTool<Tool> & {
+  /** The call's own parameters and the source it names, refused as the call is; it waits on nothing. */
+  attribute(params: unknown): { input: Record<string, unknown>; source?: AskSource };
+} {
   const parameters = {
     ...tool.parameters,
     properties: {
@@ -277,62 +280,66 @@ export function withAskAttribution<Tool extends BoundTool>(
       origin: tool.name === "create_task" ? ORIGIN : ORIGIN_BARE,
     },
   };
+  const attribute = (params: unknown): { input: Record<string, unknown>; source?: AskSource } => {
+    if (!ATTRIBUTING_TOOLS.has(tool.name)) return { input: params as Record<string, unknown> };
+    const { ask_id: given, ...rest } = params as Record<string, unknown>;
+    const filing = FILING_TOOLS.has(tool.name);
+    const { origin: named, ...input } = rest;
+    const list =
+      Array.isArray(given) && (tool.name === ANSWERING_TOOL || WORK_TOOLS.has(tool.name));
+    if (
+      given !== undefined &&
+      typeof given !== "string" &&
+      !(list && given.length > 0 && given.every((id) => typeof id === "string" && id !== ""))
+    )
+      throw new Error("ask_id must name a read message, or be empty for unrelated work.");
+    const { messages: declaredIds, namesOrigin, omitted } = callSource(params);
+    for (const declared of declaredIds) {
+      if (witnessed(declared)) continue;
+      const refusal = nameRefusal(declared);
+      if (refusal) throw new Error(refusal);
+    }
+    const [first, ...also] = declaredIds;
+    const answered = typeof named === "string" && named ? capture.readOrigin(named) : undefined;
+    if (answered?.origin.kind === "automation" && declaredIds.length > 0)
+      throw new Error(BOTH_NAMED);
+    // A named origin is the work's source in place of the turn's latest message.
+    const askId = omitted ? capture.current()?.id : first;
+    const sourceOf = (origin: TurnOrigin | undefined, left: boolean): AskSource => ({
+      askId,
+      ...(origin ? { origin } : {}),
+      ...(declaredIds.length > 0 ? { named: true } : {}),
+      ...(also.length ? { also } : {}),
+      ...(left ? { omitted: true } : {}),
+    });
+    if (!namesOrigin) {
+      const steers = filing && given === undefined ? unreadSteers() : [];
+      if (steers.length > 0 && capture.hasReadOrigins())
+        throw new Error(steerBesideSourceRefusal(steers, capture.readSourceNames()));
+      const runs = filing && !askId ? capture.severalRuns() : [];
+      if (runs.length > 0) throw new Error(severalRunsRefusal(capture.runNames()));
+      const sources = filing && !askId ? capture.unnamedRunSources() : [];
+      if (sources.length > 0) throw new Error(unnamedRunRefusal(sources));
+      const besideRun = filing && askId && given === undefined ? capture.runNames() : [];
+      if (askId && besideRun.length > 0) throw new Error(messageBesideRunRefusal(askId, besideRun));
+      const beside = given === undefined ? besideSources() : undefined;
+      if (beside) throw new Error(beside);
+      return { input, source: sourceOf(undefined, omitted) };
+    }
+    const runs = answered || !filing ? [] : capture.severalRuns();
+    if (runs.length > 0) throw new Error(severalRunsRefusal(capture.runNames()));
+    if (!answered)
+      throw new Error(unknownOriginRefusal(named, held(), capture, filing, declaredIds));
+    return { input, source: sourceOf(answered, false) };
+  };
   return {
     ...tool,
+    attribute,
     parameters: ATTRIBUTING_TOOLS.has(tool.name) ? parameters : tool.parameters,
     run: (params: Parameters<Tool["run"]>[0], signal?: AbortSignal) => {
       if (!ATTRIBUTING_TOOLS.has(tool.name)) return tool.run(params, signal);
-      const { ask_id: given, ...rest } = params as Record<string, unknown>;
-      const filing = FILING_TOOLS.has(tool.name);
-      const { origin: named, ...input } = rest;
-      const list =
-        Array.isArray(given) && (tool.name === ANSWERING_TOOL || WORK_TOOLS.has(tool.name));
-      if (
-        given !== undefined &&
-        typeof given !== "string" &&
-        !(list && given.length > 0 && given.every((id) => typeof id === "string" && id !== ""))
-      )
-        throw new Error("ask_id must name a read message, or be empty for unrelated work.");
-      const { messages: declaredIds, namesOrigin, omitted } = callSource(params);
-      for (const declared of declaredIds) {
-        if (witnessed(declared)) continue;
-        const refusal = nameRefusal(declared);
-        if (refusal) throw new Error(refusal);
-      }
-      const [first, ...also] = declaredIds;
-      const answered = typeof named === "string" && named ? capture.readOrigin(named) : undefined;
-      if (answered?.origin.kind === "automation" && declaredIds.length > 0)
-        throw new Error(BOTH_NAMED);
-      // A named origin is the work's source in place of the turn's latest message.
-      const askId = omitted ? capture.current()?.id : first;
-      const declares = declaredIds.length > 0;
-      if (!namesOrigin) {
-        const steers = filing && given === undefined ? unreadSteers() : [];
-        if (steers.length > 0 && capture.hasReadOrigins())
-          throw new Error(steerBesideSourceRefusal(steers, capture.readSourceNames()));
-        const runs = filing && !askId ? capture.severalRuns() : [];
-        if (runs.length > 0) throw new Error(severalRunsRefusal(capture.runNames()));
-        const sources = filing && !askId ? capture.unnamedRunSources() : [];
-        if (sources.length > 0) throw new Error(unnamedRunRefusal(sources));
-        const besideRun = filing && askId && given === undefined ? capture.runNames() : [];
-        if (askId && besideRun.length > 0)
-          throw new Error(messageBesideRunRefusal(askId, besideRun));
-        const beside = given === undefined ? besideSources() : undefined;
-        if (beside) throw new Error(beside);
-        return capture.withAsk(
-          askId,
-          () => tool.run(input, signal),
-          undefined,
-          declares,
-          also,
-          omitted,
-        );
-      }
-      const runs = answered || !filing ? [] : capture.severalRuns();
-      if (runs.length > 0) throw new Error(severalRunsRefusal(capture.runNames()));
-      if (!answered)
-        throw new Error(unknownOriginRefusal(named, held(), capture, filing, declaredIds));
-      return capture.withAsk(askId, () => tool.run(input, signal), answered, declares, also);
+      const { input, source } = attribute(params);
+      return capture.withSource(source, () => tool.run(input, signal));
     },
-  } as unknown as AttributedTool<Tool>;
+  } as unknown as ReturnType<typeof withAskAttribution<Tool>>;
 }

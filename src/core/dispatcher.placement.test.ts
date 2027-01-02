@@ -4,9 +4,8 @@ import { HERE, placesAs } from "@shared/deviceNames";
 import { englishOf } from "@shared/i18n/said";
 import { AUTOMATIC_COMPUTER } from "@shared/placement";
 import { expect, it, vi } from "vitest";
-import { fakeHost } from "../../tests/helpers/bootedCore";
+import { fakeHost, startCore } from "../../tests/helpers/bootedCore";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
-import { startCore } from "./index";
 import { catalogRefreshesSettled } from "./pi/modelRuntime";
 import { git } from "./workspace/git";
 
@@ -65,15 +64,19 @@ it("records and broadcasts a project's move from automatic placement to this com
         }),
       ).rejects.toThrow("The project changed since this card was written.");
       expect(core.services.repos.get(repo.id)?.name).toBe(repo.name);
-      // Only an exact-change card can change where an existing project lives.
-      await expect(
-        core.dispatch("inf:repos:configure", [repo.id, { origin }], {
-          kind: "firstmate",
-          wake: "captain",
-          action: "project-settings",
-          evidence: "Change the project location",
-        }),
-      ).rejects.toThrow("Where a project lives changes only on the app’s exact-change card.");
+      // Only an exact-change card can change where an existing project lives
+      // or whether its work goes to the original project or the fork.
+      for (const changes of [{ origin }, { contributionDestination: "fork" as const }])
+        await expect(
+          core.dispatch("inf:repos:configure", [repo.id, changes], {
+            kind: "firstmate",
+            wake: "captain",
+            action: "project-settings",
+            evidence: "Change the project location",
+          }),
+        ).rejects.toThrow(
+          "Where a project lives or contributes changes only on the app’s exact-change card.",
+        );
     } finally {
       detach();
     }

@@ -60,7 +60,7 @@ A `pushes.json` or `push-fcm.json` that cannot be read is never written over, an
 
 A second `CardNotifier` (`src/core/notifications.ts`) sits beside the Mac's own on the same `inf:cards` broadcast seam (`cardNotifiers`, `src/core/phonePush.ts`), so a phone hears exactly the moments the Mac's notifications show: a new card on the stage, or a card whose author answered the captain's reply.
 A body revision, an ended card and the cards found at start are not news, but an ended card standing in for its task's closing note is, once (`CardEnded.note`).
-Nor is a note Infinitary writes from its own copy: the startup note and the first crewmate's note (`Card.appNote`, #656).
+Nor is a note Infinitary writes from its own copy (`Card.appNote`, #656; `docs/saved-data/card-app-note.md` lists those notes).
 Such a note asks nothing of the person, so neither notifier shows its arrival.
 The first mate's answer to a reply under it is news as under any card.
 A paired browser that allows notifications is sent the same moments, held by the same rule, to its own push service instead of the relay (`docs/browser-door.md`, "Notifications").
@@ -74,6 +74,11 @@ The phone apps need no change for this: their alerts come from these pushes, and
   ended or left the stage,
   the same test a withdrawal uses (`withdrawable`);
   an ended card standing in for a closing note keeps its moment until it is read or closed.
+  It asks that of the stack as it stands (`EndedCards.stack`) each time a moment goes, never of the last broadcast:
+  a read reaches the broadcast up to 60 ms later,
+  and a person can leave right after reading.
+  A push that goes once more under a renewed registration ("Letters") asks it again.
+  `src/core/phoneHold.read.bounded.test.ts` runs every order of those events for a phone and a paired browser.
   Held moments live in memory only, so a first mate that ends forgets them.
 - Someone is at a computer while that computer's window program says so (`SomeoneHere`, `src/core/someoneHere.ts`).
   Each program reads its own computer (`Attendance`, `src/main/attendance.ts`): someone is there while no away reason holds (the screen off, locked, the screen saver or another person's session; `docs/ambient-music.md`, "When nobody is at the computer"), the keyboard or mouse was touched in the last five minutes, and the program would show a card there, in a window in front or a notification it posts itself.

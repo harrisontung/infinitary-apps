@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "phone-panels-tab-never-freezes",
+      "kind": "fix",
+      "area": "devices",
+      "title": "The Panels tab no longer freezes the phone app",
+      "body": "With a long task history, opening the Panels tab on an iPhone or iPad froze the whole app for a moment a few seconds later, and again every few seconds while tasks changed. What a panel or a card reads from your computer is now prepared out of the app's way, on Android too, so the app keeps answering your touch while panels refresh.",
+      "noPicture": "This removes time the phone app spends busy; nothing on screen changes.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

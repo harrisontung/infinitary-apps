@@ -7,6 +7,8 @@ import { COMMAND_WAIT_MS, STILL_RUNNING_DETAILS } from "../session/stillRunning"
 import type { BoundTool, ToolOutput } from "../session/tools";
 import { FIRSTMATE_RECIPIENT, type InboxStore } from "../storage/inboxStore";
 import type { SettingsStore } from "../storage/settingsStore";
+import { logSlow, noting } from "../waitedOn";
+import { holdOf } from "./commandHolds";
 import {
   COMMAND_ANSWERED_REF,
   type CommandAnsweredFacts,
@@ -29,6 +31,8 @@ type Outcome = { output: ToolOutput } | { error: unknown };
 type Call<Turn> = LeftCommand & {
   /** What its turn held when it left; set once it has. */
   turn?: Turn;
+  /** The signal it runs with, which names what holds it (`commandHolds.ts`). */
+  signal?: AbortSignal;
 };
 
 /** Where a late command and its answer are saved. */
@@ -108,6 +112,21 @@ function commandName(tool: string, params: unknown): string {
   return tool === "app_change" && typeof action === "string" ? `${name} ${action}` : name;
 }
 
+/** What a call does, by a key a repeat of it shares, its name and an excerpt of what it was given. */
+export function callOf(
+  tool: string,
+  params: unknown,
+): Pick<LeftCommand, "key" | "command" | "given"> {
+  const does = sorted(doing(tool, params));
+  return {
+    key: createHash("sha256")
+      .update(JSON.stringify([tool, does]))
+      .digest("hex"),
+    command: commandName(tool, params),
+    given: cutText(JSON.stringify(does), GIVEN_CHARS),
+  };
+}
+
 function seconds(ms: number): number {
   return Math.max(0, Math.round(ms / 1000));
 }
@@ -145,6 +164,11 @@ export class CommandWaits<Turn> {
   /** The turn a late command belongs to; undefined while its own turn still waits on it. */
   lateTurn(): Turn | undefined {
     return this.scope.getStore()?.turn;
+  }
+
+  /** Runs work in the turn it was asked in, as a late command's goes on in its own. */
+  inTurn<T>(turn: Turn, work: () => T): T {
+    return this.scope.run({ turn } as Call<Turn>, work);
   }
 
   /** Runs a turn outside any command, whose late work may have started it. */
@@ -226,10 +250,7 @@ export class CommandWaits<Turn> {
 
   private async run(tool: BoundTool, params: unknown, signal?: AbortSignal): Promise<ToolOutput> {
     signal?.throwIfAborted();
-    const does = sorted(doing(tool.name, params));
-    const key = createHash("sha256")
-      .update(JSON.stringify([tool.name, does]))
-      .digest("hex");
+    const { key, command, given } = callOf(tool.name, params);
     const running = this.left.get(key);
     if (running) return this.stillRunning(running, true);
     const answered = this.store.unread().find(({ facts }) => facts.key === key);
@@ -237,8 +258,8 @@ export class CommandWaits<Turn> {
     const call: Call<Turn> = {
       id: randomUUID(),
       key,
-      command: commandName(tool.name, params),
-      given: cutText(JSON.stringify(does), GIVEN_CHARS),
+      command,
+      given,
       asks: [],
       startedAt: this.host.now(),
     };
@@ -253,7 +274,10 @@ export class CommandWaits<Turn> {
   ): Promise<ToolOutput> {
     // The turn's own signal would stop a command its turn no longer waits on.
     const stop = new AbortController();
-    const run = this.scope.run(call, async () => tool.run(params, stop.signal));
+    call.signal = stop.signal;
+    const { done: run, waited } = noting(() =>
+      this.scope.run(call, async () => tool.run(params, stop.signal)),
+    );
     return new Promise((resolve, reject) => {
       const leave = () => {
         if (!this.waited.has(call)) return;
@@ -277,6 +301,7 @@ export class CommandWaits<Turn> {
         if (stopped) stop.abort();
       });
       const settle = (outcome: Outcome) => {
+        logSlow(call.command, this.host.now() - call.startedAt, waited() ?? holdOf(stop.signal));
         if (!this.waited.delete(call)) return this.answer(call, outcome);
         release();
         if ("error" in outcome) reject(outcome.error);
@@ -334,9 +359,10 @@ export class CommandWaits<Turn> {
     const lead = again
       ? `Nothing was run: this same command has been running for ${since} seconds.`
       : `Still running after ${since} seconds: ${call.command} has not answered yet, and it goes on by itself.`;
+    const hold = call.signal && holdOf(call.signal);
     return {
       // i18n-exempt: served to the first mate in English
-      text: `${lead} Its answer arrives as a message once it has one. Do not run it again, and do not say it worked or failed before then. Go on with anything that does not need its answer, or end your turn.`,
+      text: `${lead}${hold ? ` ${hold}` : ""} Its answer arrives as a message once it has one. Do not run it again, and do not say it worked or failed before then. Go on with anything that does not need its answer, or end your turn.`,
       details: { ...STILL_RUNNING_DETAILS },
     };
   }

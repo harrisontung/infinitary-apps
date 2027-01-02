@@ -11,6 +11,9 @@ and a card on screen draws again only when it changes.
   works out each new card's title,
   labels and endings there (`PhoneCardWorded`),
   and keeps a card equal to the one the session holds.
+- The rule covers what answers a page's ask as well as what arrives:
+  what a read brought a panel's or a card's page is written as text on a worker thread (`postRead`) and only posted on the UI thread,
+  and `scripts/page-answers.ts`, in `pnpm check`, refuses a write of it there.
 - A card's page is skipped only while everything it takes is the same object,
   since Compose compares the kit's classes by identity:
   the session shows an equal card as the object it already showed,
@@ -46,6 +49,8 @@ While a card moves, from the touch that takes it until the next card is in place
 - The page after it is made once the deck has lain still for 450 ms,
   in two frames,
   its body last (`DeckBuilt`);
+  the right arrow's page, when it is another card's, follows it the same way,
+  on a phone with room for a neighbour's body;
   until then its edge is drawn.
   A throw that comes sooner makes the page at its touch.
 
@@ -65,6 +70,14 @@ nothing drawn by a finger's step past the decide line,
 and no card change applied while the card moves;
 and in every order of three swipes,
 swipes as a card arrives and Undos the choice goes to the card that was swiped.
+On a stack of new and read cards it checks that the page made at rest is the new card that comes up,
+twice in a row and after a card was read elsewhere,
+that the right arrow's page is made before it is pressed,
+that a phone short of memory makes no page for it,
+that a new card arriving on a read stack makes only its own page,
+that the card a turn left keeps its page for the turn back,
+that a turn right after a landing still leaves the next page ready,
+and that a card whose sighting the computer refused does not come up again.
 `PhonePushHoldTest` runs every order of up to six steps through the hold.
 `PhoneGlanceSavesTest` runs every order of up to four changes to the widget's record against the record the same changes made at once would leave.
 The timed run on request is the `cardArrives`,

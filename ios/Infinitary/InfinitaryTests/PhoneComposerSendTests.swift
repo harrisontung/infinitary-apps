@@ -35,10 +35,10 @@ import XCTest
         private let session: ReadOnlySession
         init(_ session: ReadOnlySession) { self.session = session; read(); watch() }
         private func read() {
-            for intent in session.ledger.intents { if case let .send(text, _) = intent.kind { words[intent.id] = text } }
+            for intent in session.drawnIntents { if case let .send(text, _) = intent.kind { words[intent.id] = text } }
         }
         private func watch() {
-            withObservationTracking { _ = session.ledger } onChange: { [weak self] in
+            withObservationTracking { _ = session.drawnIntents } onChange: { [weak self] in
                 Task { @MainActor in self?.read(); self?.watch() }
             }
         }

@@ -2,9 +2,10 @@ import { rmSync } from "node:fs";
 import type { Card } from "@shared/cards";
 import Database from "better-sqlite3";
 import { afterEach, expect, it, vi } from "vitest";
-import { fakeHost } from "../../tests/helpers/bootedCore";
+import { overlapsBackgroundWork } from "../../tests/helpers/backgroundEnds";
+import { fakeHost, startCore } from "../../tests/helpers/bootedCore";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
-import { type Core, startCore } from "./index";
+import type { Core } from "./index";
 import { catalogRefreshesSettled } from "./pi/modelRuntime";
 import { CardStore } from "./storage/cardStore";
 import { openDatabase } from "./storage/db";
@@ -90,6 +91,7 @@ function seedRecord(dir: string): void {
 // tasks and a new row through the same statements so reuse never returns an
 // old result or binding.
 it("prepares no statement on a repeated task-detail read or ready sweep", async () => {
+  overlapsBackgroundWork("it reads the ready tasks before the app's queue tries to start them");
   vi.stubEnv("PI_OFFLINE", "1");
   userDataDir = scratchDir("core-repeat-reads-");
   seedRecord(userDataDir);

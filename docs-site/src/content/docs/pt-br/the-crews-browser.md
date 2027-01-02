@@ -18,7 +18,8 @@ Se o computador de trabalho estiver desconectado quando o computador principal d
 ## O navegador próprio de uma tarefa {#a-tasks-own-browser}
 
 O navegador roda no computador onde a tarefa roda e pertence só a essa tarefa.
-Ele começa vazio e sem login em nada, separado do seu próprio navegador, então nunca usa os logins, o histórico ou as senhas salvas do seu navegador.
+Ele começa vazio e sem login em nada, separado do seu próprio navegador, então não usa os logins, o histórico nem as senhas salvas do seu navegador.
+Só quando você ativa [Seu próprio Chrome](#your-own-chrome) as tarefas desse computador abrem sites no Chrome que você usa, com o seu login.
 Quando o Google Chrome ou o Microsoft Edge está instalado nesse computador, o navegador da tarefa roda nele, separado da mesma forma; caso contrário, usa o do próprio Infinitary.
 O Google recusa o login em um navegador embutido em um app, então entrar no Google no navegador de uma tarefa precisa do Google Chrome nesse computador; sem ele, a linha abaixo do campo de endereço diz isso.
 Em um computador que sua organização gerencia, o administrador pode exigir o Chrome ou o Edge: então cada navegador começa com um perfil novo sob a política de navegador da organização e, se nenhum puder ser usado, o navegador não abre, e o tripulante e a aba Navegador dizem por quê.
@@ -138,7 +139,8 @@ O cartão some, o tripulante continua, e as palavras que ficaram no campo do car
 
 Quando um tripulante pede que você faça login ou crie uma conta, aquilo em que você fez login fica no perfil de navegador desse computador.
 O login vale para o site inteiro, então um login feito na página de login separada de example.com também serve para as outras páginas dele, como developer.example.com.
-Quando você aperta **Devolver o controle**, uma pergunta acima da página pede o que as próximas tarefas podem fazer, como “Seu login em example.com fica neste computador. Próximas tarefas:”:
+Em uma página local, como localhost:5173, um login mantido só funciona na porta exata para a qual você o manteve, então um app local que muda de porta precisa de um novo login.
+Quando você aperta **Devolver o controle**, uma pergunta acima da página pede o que as próximas tarefas podem fazer, como “Seu login em example.com é mantido por este computador. Próximas tarefas:”:
 
 - **Usar sem perguntar** vem primeiro e já vem escolhido para um site novo.
   Uma próxima tarefa abre o site com login feito, sem cartão, e a Atividade dela avisa isso a cada vez.
@@ -150,7 +152,7 @@ Uma regra vale para as tarefas de todos os projetos nesse computador.
 Um navegador que usa um site com login feito abre com login só esse site e as páginas de login pelas quais ele passou; qualquer outro site abre sem login.
 Uma tarefa mantém os sites com login que pode usar quando o navegador dela para sozinho ou o app reinicia, até você apertar **Parar o navegador** ou a tarefa ser encerrada.
 Quando você faz login por qualquer outro motivo, como depois de apertar **Assumir o controle** por conta própria, o login normalmente dura só até esse navegador parar.
-A linha abaixo da página diz qual é o caso, como “temporário · guarda o que você fez login até parar”.
+A linha abaixo da página diz qual é o caso, como “temporário guarda o que você fez login até parar”.
 
 Cada computador guarda os próprios logins, e nenhum é copiado para outro computador ou para um arquivo.
 Eles ficam no perfil de navegador desse computador, não no armazenamento protegido, então são tão seguros quanto o login e o disco desse computador.
@@ -179,6 +181,42 @@ A lista fica em **Sites privados**, em Ajustes → **Integrações**, e vale em 
 Um site da lista abre por https ou http, a partir de qualquer página, como em um navegador comum.
 Ele nunca alcança um programa que escuta apenas dentro do próprio computador.
 Um link para um site da lista em um cartão ou na conversa dele também abre no seu navegador padrão, por https ou http ([Links em um cartão](/pt-br/cards-and-decisions/#links-in-a-card)).
+
+## Seu próprio Chrome {#your-own-chrome}
+
+As tarefas podem abrir sites no Google Chrome que você já usa, com o seu login, em vez de em um navegador só delas.
+Cada computador tem o próprio interruptor, desativado até você ativar, em **Seu próprio Chrome**, em Ajustes → **Integrações**.
+O interruptor poderá ser usado quando a extensão do Infinitary estiver na Chrome Web Store; até lá, a caixa diz que ainda não está disponível.
+
+1. Ative **Usar o meu próprio Chrome para tarefas** e leia o que isso alcança e o que o Infinitary não consegue garantir.
+2. Aperte **Adicionar ao Chrome** e adicione a extensão na página que abre no seu Chrome.
+
+As tarefas desse computador passam então a abrir sites públicos no seu Chrome, sem um cartão para cada site.
+Uma tarefa pode usar todo site em que você está com login feito ali, mas só em abas que ela mesma abre: nunca as suas outras abas nem as suas senhas salvas.
+É a regra do Infinitary que a limita a essas abas; o Chrome não limita.
+No Windows e no Linux, outros programas que você executa ali, incluindo os comandos da tripulação, podem ler a chave com que o Infinitary chega ao seu Chrome e poderiam chegar também; em um Mac, as Chaves perguntam a você antes.
+Enquanto uma tarefa trabalha ali, todas as janelas do Chrome mostram uma barra dizendo que o Infinitary começou a depurar o navegador, e as páginas entram no seu histórico do Chrome.
+As páginas que um projeto serve, os seus sites privados e os sites sem https ficam no navegador do Infinitary.
+Quando o Chrome está fechado, as tarefas também usam o navegador do Infinitary.
+O Infinitary nunca inicia o seu Chrome sozinho; um cartão que pede o seu login oferece **Abrir o Chrome**.
+
+A mesma caixa guarda as suas escolhas:
+
+- **Usar em** escolhe os projetos cujas tarefas usam o seu Chrome.
+- **Onde as abas dela abrem** as coloca em um grupo de abas na sua janela ou em uma janela própria.
+- **Sites que perguntam antes** lista os sites que uma tarefa só abre no seu Chrome depois que você permite no cartão dessa tarefa.
+- **Perfis do Chrome** serve para quem tem mais de um perfil do Chrome: adicione a extensão em cada um e ative o que as tarefas usam.
+
+Qualquer uma destas ações encerra na hora o uso do seu Chrome por uma tarefa:
+
+- apertar Cancelar na barra do Chrome;
+- fechar a aba da tarefa ou o grupo de abas dela;
+- apertar **Parar o navegador** na aba **Navegador** da tarefa;
+- desativar o interruptor;
+- remover a extensão do Chrome.
+
+As abas que continuam abertas ficam sendo suas, e a tarefa segue no navegador do Infinitary até você permitir de novo o seu Chrome no cartão dela.
+**Assumir o controle** solta a aba, então o Infinitary não vê nem registra o que você faz ali até você apertar **Devolver o controle**.
 
 ## Compras e reservas são decisão sua {#purchases-and-bookings-are-yours}
 
@@ -212,3 +250,23 @@ Você a acompanha e assume o controle de qualquer janela, como faria com um nave
 Aquele computador guarda os próprios sites com login feito, e a lista de [sites privados](#private-sites) também vale lá.
 Uma página de lá que pede um arquivo enquanto você tem o controle espera pelo tripulante, já que o seletor de arquivos do Infinitary não alcança aquele computador.
 Veja [Seus outros computadores](/pt-br/your-other-computers/).
+
+## Do seu celular ou tablet {#from-your-phone-or-tablet}
+
+Os apps do Infinitary para iPhone, iPad e Android também mostram o navegador de uma tarefa, então você pode fazer login em um site só com o celular à mão.
+Aperte o botão de um cartão de pedido, como “Abrir o navegador e fazer login”, ou **Abrir navegador** em um cartão, ou escolha **Navegador** no registro da tarefa.
+
+Cada vez que você assume o controle, o celular pede antes o Face ID, a sua digital ou o seu código.
+Se você assumiu o controle em outra tela, o celular mostra a página e pede isso uma vez antes de você poder usá-la ali.
+Depois a página se ajusta ao seu celular:
+
+- toque para apertar, arraste com um dedo para rolar e faça o movimento de pinça para ampliar a imagem;
+- toque em um campo para digitar, com o teclado e as senhas salvas do seu celular;
+- mantenha um dedo na página para copiar e colar.
+
+**Devolver o controle** pergunta o que as próximas tarefas podem fazer, como no seu computador, e o tripulante continua.
+
+Se você sair do app, o controle continua com você, e qualquer uma das suas janelas pode devolvê-lo.
+O seletor de apps não mostra a página, e o seu celular não salva as imagens da página nem o que você digita.
+Para usar uma chave de acesso ou dar um arquivo à página, assuma o controle em um computador.
+Se um site também aceita login com um código curto, o tripulante pode oferecer isso no cartão dele.

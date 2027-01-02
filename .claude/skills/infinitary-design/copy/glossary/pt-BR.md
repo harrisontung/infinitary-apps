@@ -15,11 +15,13 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | a panel by <name> | um painel de <nome> | |
 | A phone (the item under Devices) | Um celular |  |
 | a stronger model | um modelo mais forte | |
+| Abandon (a plan card's button) | Abandonar | Closes the plan and files none of it; never the word for Cancel. |
 | About (the phone's Settings row) | Sobre | Under This phone; holds the app's version and the privacy policy. |
 | account | conta | |
 | administrative template (Windows) | modelo administrativo | Windows' own Brazilian word; the Group Policy editor's folder is “Modelos Administrativos”. |
-| administrator password | Senha de administrador | The account password for sudo, not a password to sign in over SSH. |
+| administrator password | Senha de administrador | The account password for that computer’s SSH sign-in and sudo. |
 | advice (on a review's findings) | conselho | The Advise button: "Aconselhar". |
+| adviser (the model an Advise press asks) | conselheiro | On its finding card's Advice block. |
 | agent plugins | plugins de agente | Only the plugins turned on in the person's coding agent; a panel stays "painel". |
 | AI-powered agent (what Google's Gmail and Calendar servers serve) | agente com IA | "agentes de IA" for AI agents in general. |
 | Allow for this task (secrets approval button) | Permitir nesta tarefa | Lets any program in one task use the secret until the task closes. |
@@ -27,8 +29,10 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | allowance reading (one measurement of an allowance) | leitura | “Sem leitura”, “nenhuma leitura diz…”. |
 | Always allow (secrets approval button) | Sempre permitir | Sets the secrets its run names to Always allowed. |
 | Always allowed (a secret's or an integration action's setting) | “Sempre permitida” | Quoted mid-sentence; the status line writes it bare. |
+| any device (who the web address's switch lets in to the page) | qualquer dispositivo | Devices outside the person's own Tailscale network too; never Funnel. |
 | app | app | Short and common in Brazil; "o app". |
 | Appearance | Aparência | |
+| Approve and build / Save and defer (a plan card's buttons) | Aprovar e construir / Salvar e adiar | |
 | Approves secret uses (switch) | Aprova usos de segredos | The computer's Settings → Devices should show the same words. |
 | Ask first | Perguntar antes | a Crew actions mode |
 | Asks you (the other choice of that setting) | “Pergunta a você” | |
@@ -48,7 +52,7 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | builder (the crewmate whose change a review reads) | quem construiu a mudança | The crewmate whose change a review reads; "o provedor de quem construiu a mudança". |
 | built in place | feito no local | |
 | cache mark (what Short adds to a prompt so Claude behind a gateway caches it) | marca de cache | |
-| Calendar, Drive, Docs, Sheets (Google's products) | Agenda, Drive, Documentos, Planilhas | Google's own Brazilian names; Gmail stays Gmail. |
+| Calendar, Drive, Docs, Sheets (Google's products) | Agenda, Drive, Documentos, Planilhas | Google's own Brazilian names; Gmail and Google Chat stay as they are. |
 | call (a voice call with the first mate) | ligação | The Brazilian everyday word for a phone call, kept apart from "chamada", one request an integration sends. |
 | call (one request an integration action sends) | chamada | "O {place} parou a chamada". |
 | camera (a computer's own, which a card may ask for) | câmera | Feminine. |
@@ -59,10 +63,12 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | certificate (the HTTPS certificate Tailscale gives a computer's name) | certificado | "certificado HTTPS", as the Tailscale rows already say. |
 | certificate log (public, where certificates are recorded) | registro de certificados | "registros públicos de certificados". |
 | Chat (card button) | Chat | The established word in Brazilian software; pages name it as the button shows. |
+| Chrome profile (one of several a person keeps in Chrome) | perfil do Chrome | As Chrome itself names it. |
 | CI's queue (where a check run waits) | fila do seu CI | As the app says it: “aguardando na fila do seu CI”; CI is masculine. |
 | claim (a recorded relationship) | afirmação | "Afirmação registrada". |
 | clipboard | área de transferência | Where Copy value puts a secret's value. |
 | clone | clonar | "clonado", never "copiado". |
+| cloud sandbox (a provider's, where a task's commands run) | sandbox na nuvem | Masculine, plural "sandboxes na nuvem". |
 | code host (where a project's repositories live, such as GitHub) | host de código | Masculine; matches "o host do projeto". |
 | collector (an organization's OpenTelemetry collector) | coletor | "coletor OpenTelemetry"; the product keeps its name, OpenTelemetry Collector. |
 | command search | busca de comandos | |
@@ -84,6 +90,7 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | Crew use (a secret's label for Always allowed or Asks you) | Uso pela tripulação | |
 | crew's browser (a task's own browser) | navegador da tripulação | |
 | crewmate | tripulante | Masculine by default ("o tripulante"). |
+| critic (the model a Critique press asks) | crítico | On its plan card's Critique block. |
 | critique (a plan's) | crítica |  |
 | custom API | API personalizada | Feminine: "uma API personalizada". |
 | Decision cards (a project's setting) / Ask me / Recommend defaults / Decide automatically | Cartões de decisão / Me perguntar / Recomendar padrões / Decidir automaticamente | |
@@ -118,6 +125,7 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | folder picker (the computer's own) | seletor de pastas | What Work in a folder on my computer opens; as the file picker is "seletor de arquivos". |
 | font (Settings → Appearance) | fonte | |
 | forget (a computer, on the phone) | Esquecer | Pairs with "Sair" for Leave. |
+| forward (another computer's connection passed on) | encaminhamento | In the administrator guide's section on remote access by kind. |
 | frame (a frame inside a web page) | quadro | In the administrator guide's section on the crew's browser. |
 | Full access | Acesso total | a Crew actions mode |
 | gate | crivo | What work passes before it merges: "passar por um crivo"; never "verificações", which are the checks. |
@@ -125,6 +133,7 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | Graphics chip | chip gráfico | The part of a computer that draws and runs local models, apart from its processors; the word a task's Use line shows its share by. |
 | Group Policy (Windows) | Política de Grupo | Windows' own Brazilian word. |
 | guest (an anonymous viewer of a shared card) | convidado | "Convidado 3"; masculine default. |
+| guidance (a direction you have not confirmed) | orientação | "como orientação"; approves nothing. |
 | guidance (words held for a crewmate) | orientação |  |
 | hand-over folder | pasta de repasse |  |
 | harness (what the first mate and crew run in) | harness | Kept in English, as Brazilian developer writing about agents keeps it; masculine ("o harness"). |
@@ -176,7 +185,9 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | middle half (Usage, Cost per task) | metade central | The band between the quarter and three-quarter marks of a week's tasks. |
 | Mine (Community's tab, and the mark on the person's own item) | Meus | What the person made, whether or not it is shared; the mark on one item in Find is "Meu". |
 | model | modelo | |
+| Most added (an order of Community's Find) | Mais adicionados | How often people added an item, never how good it is. |
 | mount (a FUSE file system's, on Linux) | montagem | "limite de montagens" for FUSE's limit. |
+| mounted (a disk or folder, inside another folder) | montado | A disk or folder attached inside another folder. |
 | Move to a computer (the button on a task's record) | Mover para um computador | Opens the picker beside Mover para; its confirm button is Mover. |
 | Move without it (a task's move, when the computer it runs on is out of reach) | Mover sem isso | The record's button beside Cancel move; "it" is what stays behind on the other computer. |
 | Mute / Unmute / End call (a call's controls) | Silenciar / Ativar microfone / Encerrar ligação | The buttons a call shows by the message box. |
@@ -184,7 +195,9 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | note (a comment pointed at part of a card) | nota | The queued comment, feminine: "Não enviada", "Enviar 2 notas". |
 | Notifications (the phone's Settings row) | Notificações | Under This phone. |
 | On demand / Hard / Normal / Simple (a task's level), Difficulty | Sob demanda / Difícil / Normal / Simples, Dificuldade | How hard the task is, never a reasoning word; On demand is the level the person asks for. |
+| one-use code (what connects a browser) | código de uso único | |
 | Only this time (secrets approval button) | Só desta vez | Gives the secret to one run. |
+| Order (the menu that sorts Community's Find) | Ordem | Its choices read as orders or as what comes first, whichever the language's own shops use. |
 | out of reach | fora de alcance | |
 | Override (a merge card's state where your words pass a hold) | Exceção | An exception your words make to a hold. |
 | Overruled (the Wrapped number) | Corrigidas | |
@@ -266,6 +279,8 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | Settings | Ajustes | Follows Apple's Brazilian Portuguese; macOS's own is "Ajustes do Sistema". |
 | sign (a commit), signing key | assinar, chave de assinatura | "commits assinados". |
 | sign-in / sign in | login, fazer login | "seu login do GitHub", "faça login de novo". |
+| Sites that ask first | Sites que perguntam antes | |
+| spending limit (one the person set at the provider itself, such as OpenRouter) | limite de gastos | Never the word for a spending budget, which Infinitary keeps. |
 | squash (the host's merge method) | squash | Kept as GitHub's method name. |
 | Stable, Alpha (the update channels) | Estável, Alfa | Quoted in a sentence, as in: no canal “Estável”. |
 | standing reply (your words kept on a task, which pass its holds) | resposta permanente | Feminine. |
@@ -288,7 +303,7 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | Take back (a listing the person shared) | Retirar | Ends the listing only; copies people added stay, so it never reads as deleting. |
 | Take control / Return control (browser) | Assumir o controle / Devolver o controle | Matches the command "Assumir ou devolver o controle do navegador". |
 | task | tarefa | Feminine, so feed lines agree: "Iniciada", "Concluída", "Mesclada". |
-| task board / its lanes | quadro de tarefas / Aguardando você, Backlog, Na fila, Trabalhando, Concluídas · 7 d | |
+| task board / its lanes | quadro de tarefas / Aguardando você, Backlog, Na fila, Trabalhando, Concluídas, últimos 7 dias | |
 | task status (Backlog / Queued / Starting / Working / Idle / Interrupted / Waiting on you / Done / Dropped) | Backlog / Na fila / Iniciando / Trabalhando / Ociosa / Interrompida / Aguardando você / Concluída / Abandonada | The word beside a task's status mark, on the desktop and the phone alike. |
 | tenant (a Microsoft Entra tenant) | locatário | Microsoft's own Portuguese word ("restrições de locatário"); in the administrator guide's section on the crew's browser. |
 | test call (a live voice model's) | ligação de teste | The one short call that checks a live voice model when it is picked. |
@@ -314,10 +329,12 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | user (another user account on this computer) | usuário | "as {user}" is "como {user}", as in "Rodando como outro usuário". |
 | version (replaces SHA, hash) | versão | Feminine, and a bare {version} takes the article: "a {version}", "uma versão mais nova". |
 | video generation, video (Settings > Intelligence list) | geração de vídeos, vídeo | A video a crewmate makes as part of its work; a card's own recording keeps the demo words. |
+| virtual machine (Runs in) | máquina virtual | Tart and its systems keep their own names. |
 | vote (on a shared card's options) | voto, votar | Voting is "a votação". |
 | waiting on others (sub-line under Working) | aguardando outras pessoas | |
 | warm working copy | cópia de trabalho já preparada |  |
 | watch (on a crewmate's change while its checks run) | acompanhamento, acompanhar | "A mudança é acompanhada", "o acompanhamento termina". |
+| web address (where a browser opens the first mate) | endereço web | Control from a web browser's panel; its words never say certificate, HTTPS or DNS. |
 | web search (Settings > Intelligence list) | pesquisa na web | Exa Free keeps its own name. |
 | where the project lives | onde o projeto fica | "o host do projeto" where the English says the project's host. |
 | window wash | véu da janela | The theme color laid over the blurred background. |
@@ -328,5 +345,6 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | Wrapped (the Usage view) | Wrapped | The feature's name, never translated. |
 | yes (a person's yes at a computer before another device drives it) | permissão | Pairs with the Permitir button; "Encerrar todas as permissões" for End every yes. |
 | Your asks (the task board view of your messages that started work) | Seus pedidos | |
+| Your own Chrome (the Chrome a person browses with) | Seu próprio Chrome | |
 | your plan's allowance | a franquia do seu plano | "franquia" is the everyday Brazilian word for what a plan allows; avoids "cota" and "limite de uso". |
 | your project | seu projeto | |

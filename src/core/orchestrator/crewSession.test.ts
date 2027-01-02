@@ -31,9 +31,25 @@ import {
   crewmateTempDir,
 } from "../paths";
 import { catalogRefreshesSettled, createModelRuntime } from "../pi/modelRuntime";
-import { CREWMATE_LOAD_LINE } from "../pi/piResources";
+import {
+  CREWMATE_LOAD_LINE,
+  CREWMATE_WINDOWS_LOAD_LINE,
+  crewApprovalNote,
+  noPushToWords,
+} from "../pi/piResources";
 import { createPiSessionFactory } from "../pi/sessionFactory";
 import { languageCompletionHeadings } from "../prompts/captainLanguage";
+import {
+  ASK_COVERS_STEPS,
+  KEYCHAIN_ASKS_FIRST,
+  NAMED_SIGN_IN,
+  NEVER_UNDO_NEWER_WORK,
+  NOTHING_ELSE_GRANTS_A_MERGE,
+  ONLY_THE_MERGE_CARD,
+  SECRETS_STAY_HIDDEN,
+  SENSITIVE_ASKS_FIRST,
+  THE_CAPTAIN_SIGNS_IN,
+} from "../prompts/protectedWords";
 import {
   CREWMATE_SECRETS_CATALOG_LINE,
   CREWMATE_SECRETS_LINE,
@@ -325,6 +341,48 @@ it("stamps a crewmate's conversation with the prompt and tools it serves, the sa
   const changed = crewmateContractStamp(`${first.instructions.base} Reworded.`, reworded);
   expect(changed.promptSha).not.toBe(stamp?.promptSha);
   expect(changed.tools?.generate_image).not.toBe(stamp?.tools?.generate_image);
+});
+
+// Outside request #4018: a helper reads none of its crewmate's instructions.
+it("hands a Claude crewmate's helpers the consent rules as its own text words them, and no other session's", () => {
+  const root = scratchDir("crew-helpers-");
+  const spec = (binding: Parameters<typeof crewmateSessionSpec>[2], fenced = false) =>
+    crewmateSessionSpec(
+      appPathsFor(root),
+      {
+        machineId: LOCAL_MACHINE_ID,
+        taskId: "task-1",
+        cwd: root,
+        workBranch: "inf/task-1",
+        approvalMode: "ask",
+        helperDirections: () => "The captain's standing directions",
+        ...(fenced ? { fenced: true as const } : {}),
+      },
+      binding,
+    );
+  const claude = { backend: "claude", accountId: "acct_claude" } as const;
+  const { helpers, instructions } = spec(claude);
+  expect(helpers?.directions?.(new AbortController().signal)).toBe(
+    "The captain's standing directions",
+  );
+  for (const rule of [
+    SENSITIVE_ASKS_FIRST,
+    NAMED_SIGN_IN,
+    KEYCHAIN_ASKS_FIRST,
+    ASK_COVERS_STEPS,
+    THE_CAPTAIN_SIGNS_IN,
+    noPushToWords("inf/task-1", undefined),
+    ONLY_THE_MERGE_CARD,
+    NOTHING_ELSE_GRANTS_A_MERGE,
+    NEVER_UNDO_NEWER_WORK,
+    SECRETS_STAY_HIDDEN,
+    crewApprovalNote("ask"),
+  ]) {
+    expect(instructions.base).toContain(rule);
+    expect(helpers?.rules).toContain(rule);
+  }
+  expect(spec(claude, true).helpers).toBeUndefined();
+  expect(spec(fakeBinding("test-account")).helpers).toBeUndefined();
 });
 
 it("tells a crewmate in a new conversation why, where its record is, and its brief", () => {
@@ -820,3 +878,28 @@ it.each([
   expect(session.tools.some((tool) => tool.name === "generate_video")).toBe(served);
   expect(session.instructions.base.includes(CREWMATE_VIDEOS_LINE)).toBe(served);
 });
+
+it.each(["pi", "claude"] as const)(
+  "a %s session on a Windows computer reads that a run declares committed memory",
+  (backend) => {
+    // #3556: its author declared the memory the work touches, while Windows refuses by what it commits.
+    const root = scratchDir("crew-windows-load-");
+    const open = (loadOnWindows?: true) =>
+      crewmateSessionSpec(
+        appPathsFor(root),
+        {
+          machineId: LOCAL_MACHINE_ID,
+          taskId: "windows-task",
+          cwd: root,
+          load: true,
+          ...(loadOnWindows ? { loadOnWindows } : {}),
+          shell: { path: [root], env: {} },
+        },
+        backend === "pi" ? fakeBinding("test-account") : { backend, accountId: "test-account" },
+      ).instructions.base;
+    expect(open(true)).toContain(CREWMATE_WINDOWS_LOAD_LINE);
+    expect(open(true)).not.toContain(CREWMATE_LOAD_LINE);
+    expect(open()).toContain(CREWMATE_LOAD_LINE);
+    expect(open()).not.toContain("committed memory");
+  },
+);

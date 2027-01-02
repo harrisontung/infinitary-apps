@@ -1,12 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import { createApi } from "./api";
 import { readableRequest } from "./readableRequest";
 
 // A card's Save shows its refusal in the file's row, as act and reply show theirs (INF-3757).
-const channels = ["inf:cards:act", "inf:cards:reply", "inf:cards:save-file"] as const;
+// A task's press shows its refusal on the row or record it was made from, in the home's words.
+const channels = [
+  "inf:cards:act",
+  "inf:cards:reply",
+  "inf:cards:save-file",
+  "inf:task:pin",
+] as const;
 const FALLBACKS = {
   "inf:cards:act": /^Could not use this choice\. Please try again\.$/,
   "inf:cards:reply": /^Could not send this reply\. Please try again\.$/,
+  "inf:task:pin": /^Could not apply this change\. Please try again\.$/,
   "inf:cards:save-file": /^Could not save this file\. Please try again\.$/,
 } as const;
 
@@ -163,5 +171,95 @@ describe("inf:accounts:custom:address", () => {
         throw new Error(`Error invoking remote method '${channel}': Error: `);
       }),
     ).rejects.toMatchObject({ message: "Could not reach this server." });
+  });
+});
+
+// The approved plan for instant presses: a refusal puts the control back with the home's words beside
+// it. Each of these is a press whose refusal the window shows as it came.
+describe("a refused press says the home's own words", () => {
+  const REFUSAL = "Studio is out of reach, so nothing was sent.";
+  const api = createApi(
+    {
+      invoke: async (channel) => {
+        throw new Error(`Error invoking remote method '${channel}': Error: ${REFUSAL}`);
+      },
+      on: () => {},
+      off: () => {},
+    },
+    { pathForFile: () => "", pressForSound: () => {} },
+  );
+  const {
+    app,
+    automation,
+    browser,
+    cardLinks,
+    devices,
+    forges,
+    integrations,
+    models,
+    plugins: { personal: panels },
+    projects,
+    settings,
+    update,
+    voice,
+  } = api;
+  it.each<[string, () => Promise<unknown>]>([
+    ["a sign-in on another computer", () => forges.signIn("github.com", "studio")],
+    ["a sign-in here", () => forges.signIn("github.com")],
+    ["a website's rule", () => browser.allowAutomaticSignIn("example.com", "id", true)],
+    ["a website's removal", () => browser.removeSignIn("example.com", "studio")],
+    ["every website's removal", () => browser.removeAllSignIns()],
+    [
+      "the local model",
+      () => settings.setLocalOrchestrator({ enabled: true, baseUrl: "", model: "" }),
+    ],
+    ["the usage connection", () => settings.removeUsageConnection()],
+    ["live voice off", () => models.setLiveVoice({ pick: null })],
+    ["live voice's style", () => models.setLiveVoiceStyle({ pace: "slower" })],
+    ["live voice's key", () => models.removeLiveVoiceKey()],
+    ["a computer's ability", () => devices.setAbility("studio", "work", true)],
+    ["a computer's scheduler", () => devices.setScheduler("studio", true)],
+    ["keeping a computer", () => devices.keep("studio")],
+    ["a computer's work carried on", () => devices.carryOn("studio", "mini")],
+    ["a computer's work fixed", () => devices.fixWork("studio")],
+    ["a computer's app update", () => devices.updateApp("studio")],
+    ["a computer's update later", () => devices.updateLater("studio")],
+    ["a computer's restart", () => devices.restart("studio")],
+    ["a computer's Tailscale", () => devices.setTailscale(true, "studio")],
+    ["a computer's Tailscale sign-out", () => devices.logoutTailscale("studio")],
+    ["the first mate's computer's update", () => update.home.install()],
+    ["the first mate's computer's update later", () => update.home.later()],
+    ["the project tag check", () => projects.tagCheck({ op: "stop", projectId: "project" })],
+    ["the app's reset", () => app.reset()],
+    ["a standby copy", () => devices.standby.name("studio", true)],
+    ["hooks", () => settings.changeHooks({ kind: "enabled", enabled: true })],
+    ["crew actions", () => settings.setCrewActions("ask")],
+    ["a kept program's check", () => automation.checkKept("job")],
+    ["a kept program's removal", () => automation.removeKept("job")],
+    ["a kept program forgotten", () => automation.forgetKept("job")],
+    ["an action's rule", () => integrations.rule("id", "action", true)],
+    ["a group's rule", () => integrations.groupRule("id", "reads", true)],
+    ["an allowed place", () => integrations.forgetPlace("id", "action", "scope")],
+    ["an integration's removal", () => integrations.remove("id")],
+    ["an integration's check", () => integrations.check("id")],
+    ["an integration's key", () => integrations.secret("id", "slot", "value")],
+    ["a pasted return address", () => integrations.signInReturn("id", "http://localhost/")],
+    ["the inbox's link", () => integrations.linkInbox()],
+    ["the sign-in page", () => integrations.openSignInPage()],
+    ["a sign-in's cancel", () => integrations.cancelSignIn()],
+    ["a task browser's Stop", () => browser.stop("task")],
+    ["a task browser's Open again", () => browser.reopen("task")],
+    ["End on another device's call", () => voice.callEnd("call")],
+    ["a stopped panel's Try again", () => panels.retry("growth")],
+    ["a paused panel's Update", () => panels.update("growth")],
+    ["a panel's Allow", () => panels.allow("growth")],
+    ["a failing panel's Ask the first mate", () => panels.askFirstmate("growth")],
+    ["a panel's Ask again", () => panels.askAgain("growth", "github", "list")],
+    ["the share panel's posts switch", () => cardLinks.postSwitch(true)],
+    ["the share panel's Show decision", () => cardLinks.showDecision("link", true)],
+    ["Remove on a reader's note", () => cardLinks.removeNote("card", "note")],
+    ["Pause all automations", () => automation.pauseAll()],
+  ])("%s", async (_press, ask) => {
+    await expect(ask()).rejects.toMatchObject({ message: REFUSAL });
   });
 });

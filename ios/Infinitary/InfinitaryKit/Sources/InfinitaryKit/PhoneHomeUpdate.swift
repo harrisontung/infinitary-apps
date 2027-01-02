@@ -14,6 +14,9 @@ public struct PhoneHomeUpdate: Decodable, Equatable, Sendable {
     public var step: String
     public var percent: Double?
     public var waitingFor: [String]
+    /// The update waits until the words written or dictated on the computer are sent or cleared; absent otherwise, and from
+    /// a computer without `update-waits-for-words`.
+    public var words: Bool?
     public var stops: Stops
     /// The computer's own words for why it cannot update from here, or what went wrong.
     public var problem: String?
@@ -28,7 +31,11 @@ public struct PhoneHomeUpdate: Decodable, Equatable, Sendable {
         public var jobs: Int
         /// Whose background jobs the restart stops, by task title; absent from an older computer, which says only the count.
         public var jobsBy: [JobsBy]?
-        public init(tasks: [String], jobs: Int, jobsBy: [JobsBy]? = nil) { self.tasks = tasks; self.jobs = jobs; self.jobsBy = jobsBy }
+        /// The steps whose open terminals the update ends, by title; absent from an older computer.
+        public var terminals: [String]?
+        public init(tasks: [String], jobs: Int, jobsBy: [JobsBy]? = nil, terminals: [String]? = nil) {
+            self.tasks = tasks; self.jobs = jobs; self.jobsBy = jobsBy; self.terminals = terminals
+        }
     }
 
     public struct JobsBy: Decodable, Equatable, Sendable {
@@ -48,10 +55,10 @@ public struct PhoneHomeUpdate: Decodable, Equatable, Sendable {
     }
 
     public init(version: String, channel: String = "alpha", offered: String?, step: String, percent: Double? = nil,
-                waitingFor: [String] = [], stops: Stops = Stops(tasks: [], jobs: 0), problem: String? = nil,
+                waitingFor: [String] = [], words: Bool? = nil, stops: Stops = Stops(tasks: [], jobs: 0), problem: String? = nil,
                 checkedAt: Double? = nil, followers: [Follower]? = nil) {
         self.version = version; self.channel = channel; self.offered = offered; self.step = step
-        self.percent = percent; self.waitingFor = waitingFor; self.stops = stops; self.problem = problem
+        self.percent = percent; self.waitingFor = waitingFor; self.words = words; self.stops = stops; self.problem = problem
         self.checkedAt = checkedAt; self.followers = followers
     }
 
@@ -64,7 +71,7 @@ public struct PhoneHomeUpdate: Decodable, Equatable, Sendable {
     /// Update starts the offered version: a newer one is offered, or the last try failed and it still is.
     public var offersUpdate: Bool { offered != nil && (step == "offered" || step == "failed") }
 
-    /// Update later lets the update go while it waits on running work, as the computer's own notice does.
+    /// Update later lets the update go while it waits on running work or unsent words, as the computer's own notice does.
     public var offersLater: Bool { step == "saving" }
 
     /// When the computer's release source last answered, as the desktop's row says it: "Checked 3h ago."
@@ -88,6 +95,7 @@ public struct PhoneHomeUpdate: Decodable, Equatable, Sendable {
         case "starting": return PhoneMessages.viewHomeUpdateStarting(name: name)
         case "downloading": return offered.map { PhoneMessages.viewHomeUpdateDownloading(name: name, version: $0) }
         case "saving":
+            if words == true { return PhoneMessages.viewHomeUpdateWaitingWords(name: name) }
             let saving = PhoneMessages.viewHomeUpdateSaving(name: name)
             guard !waitingFor.isEmpty else { return saving }
             return saving + " " + PhoneMessages.settingsHomeUpdateWaitingCount(count: waitingFor.count)
@@ -125,8 +133,8 @@ public struct PhoneHomeUpdate: Decodable, Equatable, Sendable {
     }
 
     /// What Update confirms against (the captain: "this gigantic text blob is bad UX that needs improvement"): the open
-    /// lines say only how many tasks finish first and how many background jobs stop, the computers that follow, and that
-    /// nothing undoes it from afar; the names wait in `tasks` and `jobsBy`, which the confirmation lists closed.
+    /// lines say only how many tasks finish first and how many background jobs stop, the computers that follow, the open
+    /// terminals it ends, and that nothing undoes it from afar; the names wait in `tasks` and `jobsBy`, which the confirmation lists closed.
     public func confirm(name: String) -> Confirm {
         var lines = [stops.tasks.isEmpty
             ? PhoneMessages.viewHomeUpdateConfirmNoTasks()
@@ -136,6 +144,9 @@ public struct PhoneHomeUpdate: Decodable, Equatable, Sendable {
         let following = following
         if !following.isEmpty {
             lines.append(PhoneMessages.settingsHomeUpdateConfirmFollowers(count: following.count, names: PhoneFormats.list(following)))
+        }
+        if let terminals = stops.terminals, !terminals.isEmpty {
+            lines.append(PhoneMessages.updateEndsTerminals(names: PhoneFormats.list(terminals)))
         }
         lines.append(PhoneMessages.viewHomeUpdateConfirmNoUndo(name: name))
         return Confirm(title: PhoneMessages.viewHomeUpdateConfirmTitle(name: name, version: offered ?? version),

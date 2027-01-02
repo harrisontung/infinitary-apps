@@ -1,18 +1,13 @@
+import { isPlayableBody, REVISION_TARGETS_MAX } from "@shared/cardBodyShape";
 import {
   cardNavigationParts,
   type NavigationPart,
   normalizedCardMarkup,
   unmatchedParts,
 } from "@shared/cardParts";
-import {
-  type Card,
-  type CardRevisionLinks,
-  isPlayableBody,
-  REVISION_TARGETS_MAX,
-  type RevisionTarget,
-} from "@shared/cards";
+import type { Card, CardRevisionLinks, RevisionTarget } from "@shared/cards";
 import { englishOf, type Said, said } from "@shared/i18n/said";
-import { actionsKey } from "@shared/quietRevision";
+import { choicesChanged } from "@shared/quietRevision";
 import { cutText } from "@shared/textCut";
 import { regionLinkSaid } from "@shared/threadLines";
 import { mediaOf } from "./cardChanges";
@@ -93,7 +88,7 @@ export function revisionPlaces(
       });
     }
   }
-  if (actionsKey(previous.actions) !== actionsKey(next.actions)) places.push({ kind: "buttons" });
+  if (choicesChanged(previous, next)) places.push({ kind: "buttons" });
   return { places, removed };
 }
 

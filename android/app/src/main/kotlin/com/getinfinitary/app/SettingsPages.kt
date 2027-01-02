@@ -76,11 +76,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.getinfinitary.kit.FACT_GAP
 import com.getinfinitary.kit.PhoneAutomationPage
 import com.getinfinitary.kit.PhoneChoice
 import com.getinfinitary.kit.PhoneDotTone
 import com.getinfinitary.kit.PhoneFact
 import com.getinfinitary.kit.PhoneIntelligencePage
+import com.getinfinitary.kit.PhoneSubscriptions
 import com.getinfinitary.kit.PhoneJson
 import com.getinfinitary.kit.PhoneMessages
 import com.getinfinitary.kit.PhoneProjectsPage
@@ -111,7 +113,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * on a computer whose accounts wait for a sign-in or that is out of reach. It only shows.
  */
 @Composable
-internal fun IntelligencePage(page: PhoneIntelligencePage) {
+internal fun IntelligencePage(page: PhoneIntelligencePage, subscriptions: PhoneSubscriptions?) {
     val palette = LocalPalette.current
     // The computer shown while the page offers a pick: the first mate's computer until one is chosen.
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
@@ -121,7 +123,7 @@ internal fun IntelligencePage(page: PhoneIntelligencePage) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(page.summary, style = PhoneFonts.callout, color = palette.secondary,
                 modifier = Modifier.weight(1f).testTag("intelligence-summary"))
-            page.asOf?.let { Text(it, style = PhoneFonts.mono, color = palette.muted, modifier = Modifier.testTag("intelligence-as-of")) }
+            page.asOf?.let { Text(it, style = PhoneFonts.caption, color = palette.muted, modifier = Modifier.testTag("intelligence-as-of")) }
         }
         page.computers?.let { name ->
             Box(Modifier.semantics { contentDescription = name }) {
@@ -136,20 +138,30 @@ internal fun IntelligencePage(page: PhoneIntelligencePage) {
         for (group in shown) {
             Column(Modifier.testTag("intelligence-group-${group.id}"), verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
                 // The pick names the computer shown, so its group says only why it is away.
-                if (picking) group.note?.let { Text(it, style = PhoneFonts.micro, color = palette.warning, modifier = Modifier.testTag("intelligence-away-${group.id}")) }
+                if (picking) group.note?.let { Text(it, style = PhoneFonts.caption, color = palette.warning, modifier = Modifier.testTag("intelligence-away-${group.id}")) }
                 else group.label?.let { label ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f)) { SectionLabel(label) }
-                        group.note?.let { Text(it, style = PhoneFonts.micro, color = palette.warning, modifier = Modifier.testTag("intelligence-away-${group.id}")) }
+                        group.note?.let { Text(it, style = PhoneFonts.caption, color = palette.warning, modifier = Modifier.testTag("intelligence-away-${group.id}")) }
                     }
                 }
                 group.line?.let { Text(it, style = PhoneFonts.caption, color = palette.secondary) }
                 val empty = group.empty
                 if (empty != null) NoteLine(empty, palette.muted)
                 else Rows(group.rows) { row ->
-                    // A row is a stop of its own so the arrows read each account in turn; it presses nothing.
-                    AccountRow(row, Modifier.focusable().testTag("intelligence-account-${row.id}"))
+                    // A row is a stop of its own so the arrows read each account in turn; it opens what this phone may do with it.
+                    val opens = page.add != null
+                    val stop = if (!opens) Modifier.focusable() else Modifier.clickable(role = Role.Button) {
+                        subscriptions?.manage(row.id, group.device, PhoneSubscriptions.Place.Settings)
+                    }
+                    AccountRow(row, opens, stop.testTag("intelligence-account-${row.id}"))
                 }
+            }
+        }
+        page.add?.let { words ->
+            // The computer the page shows alone is where the next subscription is connected.
+            PhoneButton(words, tag = "intelligence-add") {
+                subscriptions?.connect(device = if (picking) shown.firstOrNull()?.device else null, from = PhoneSubscriptions.Place.Settings)
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
@@ -164,19 +176,22 @@ internal fun IntelligencePage(page: PhoneIntelligencePage) {
     }
 }
 
+/** The computer a group's accounts are on; null is the first mate's. */
+private val PhoneIntelligencePage.Group.device: String? get() = id.takeIf { it != "home" }
+
 /** A mark beside an account's name: the crew's preferred account in the accent, the first mate's as a small tag. */
 @Composable
 private fun AccountMark(mark: String) {
     val palette = LocalPalette.current
     if (mark.length == 1) Text(mark, style = PhoneFonts.callout, color = palette.accent)
     else Text(
-        mark, style = PhoneFonts.micro, color = palette.secondary,
+        mark, style = PhoneFonts.caption, color = palette.secondary,
         modifier = Modifier.border(1.dp, palette.line, CircleShape).padding(horizontal = 6.dp, vertical = 2.dp),
     )
 }
 
 @Composable
-private fun AccountRow(row: PhoneIntelligencePage.Row, modifier: Modifier) {
+private fun AccountRow(row: PhoneIntelligencePage.Row, opens: Boolean, modifier: Modifier) {
     val palette = LocalPalette.current
     Row(modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(horizontal = PhoneTheme.space4)) {
         row.group?.let { seat ->
@@ -191,13 +206,13 @@ private fun AccountRow(row: PhoneIntelligencePage.Row, modifier: Modifier) {
                 for (mark in row.marks) AccountMark(mark)
                 Spacer(Modifier.weight(1f))
                 row.verdict?.let { verdict ->
-                    Text(verdict.text, style = PhoneFonts.mono, color = verdictColor(verdict.tone), textAlign = TextAlign.End,
+                    Text(verdict.text, style = PhoneFonts.caption, color = verdictColor(verdict.tone), textAlign = TextAlign.End,
                         modifier = Modifier.testTag("intelligence-verdict-${row.id}"))
                 }
             }
-            row.group?.caption?.let { Text(it, style = PhoneFonts.micro, color = palette.muted, modifier = Modifier.testTag("intelligence-caption-${row.id}")) }
+            row.group?.caption?.let { Text(it, style = PhoneFonts.caption, color = palette.muted, modifier = Modifier.testTag("intelligence-caption-${row.id}")) }
             Column(Modifier.alpha(if (row.group?.dimmed == true) 0.62f else 1f), verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
-                Text(if (row.sub.isEmpty()) PhoneWords.apart(row.name) else PhoneWords.led(row.name, row.sub, " · "), style = PhoneFonts.mono,
+                Text(if (row.sub.isEmpty()) PhoneWords.apart(row.name) else PhoneWords.led(row.name, row.sub, FACT_GAP), style = PhoneFonts.caption,
                     color = palette.secondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 for (meter in row.meters) AllowanceMeter(meter)
             }
@@ -207,6 +222,7 @@ private fun AccountRow(row: PhoneIntelligencePage.Row, modifier: Modifier) {
             }
             row.signIn?.let { Text(it, style = PhoneFonts.callout, color = palette.text, modifier = Modifier.testTag("intelligence-sign-in-${row.id}")) }
         }
+        if (opens) Box(Modifier.padding(start = PhoneTheme.space2, top = PhoneTheme.space3 + 3.dp)) { RowChevron() }
     }
 }
 
@@ -265,31 +281,33 @@ private fun AllowanceMeter(meter: PhoneIntelligencePage.Meter) {
     // The label's and figure's columns grow with the text size, so 200% text still reads whole and the bars line up.
     val scale = LocalDensity.current.fontScale
     val label = 64.dp * scale
-    Column(
+    Row(
         Modifier.semantics(mergeDescendants = true) { contentDescription = listOfNotNull(meter.label, meter.text, meter.reset).joinToString(", ") }
             .testTag("intelligence-meter-${meter.id}"),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2), verticalAlignment = Alignment.CenterVertically) {
-            Text(meter.label, style = PhoneFonts.micro, color = palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.width(label))
-            Canvas(Modifier.weight(1f).height(8.dp)) {
-                val track = 4.dp.toPx()
-                val top = (size.height - track) / 2
-                val radius = CornerRadius(track / 2)
-                fun x(at: Float) = if (rtl) size.width - at else at
-                drawRoundRect(palette.line, Offset(0f, top), Size(size.width, track), radius)
-                val fill = size.width * (meter.fill / 100).toFloat().coerceIn(0f, 1f)
-                drawRoundRect(bar, Offset(if (rtl) size.width - fill else 0f, top), Size(fill, track), radius)
-                meter.clock?.let { clock ->
-                    val tick = 1.5.dp.toPx()
-                    val at = minOf(size.width - tick, size.width * (clock / 100).toFloat())
-                    drawRect(palette.text, Offset(if (rtl) x(at) - tick else at, 0f), Size(tick, size.height))
+        // The name wraps and is never cut: "session (Gemini)" and "session (Claude, GPT)" differ only past the column's width.
+        Text(meter.label, style = PhoneFonts.caption, color = palette.secondary, modifier = Modifier.width(label).alignByBaseline())
+        Column(Modifier.weight(1f).alignByBaseline(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2), verticalAlignment = Alignment.CenterVertically) {
+                Canvas(Modifier.weight(1f).height(8.dp)) {
+                    val track = 4.dp.toPx()
+                    val top = (size.height - track) / 2
+                    val radius = CornerRadius(track / 2)
+                    fun x(at: Float) = if (rtl) size.width - at else at
+                    drawRoundRect(palette.line, Offset(0f, top), Size(size.width, track), radius)
+                    val fill = size.width * (meter.fill / 100).toFloat().coerceIn(0f, 1f)
+                    drawRoundRect(bar, Offset(if (rtl) size.width - fill else 0f, top), Size(fill, track), radius)
+                    meter.clock?.let { clock ->
+                        val tick = 1.5.dp.toPx()
+                        val at = minOf(size.width - tick, size.width * (clock / 100).toFloat())
+                        drawRect(palette.text, Offset(if (rtl) x(at) - tick else at, 0f), Size(tick, size.height))
+                    }
                 }
+                Text(meter.text, style = PhoneFonts.mono, color = figure, textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.width(40.dp * scale))
             }
-            Text(meter.text, style = PhoneFonts.mono, color = figure, textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.width(40.dp * scale))
+            meter.reset?.let { Text(it, style = PhoneFonts.caption, color = palette.muted) }
         }
-        meter.reset?.let { Text(it, style = PhoneFonts.micro, color = palette.muted, modifier = Modifier.padding(start = label + PhoneTheme.space2)) }
     }
 }
 
@@ -301,7 +319,7 @@ internal fun AutomationPage(page: PhoneAutomationPage, settings: PhoneSettings, 
     val changing by settings.changing.collectAsState()
     val problem by settings.problem.collectAsState()
     var confirming by remember { mutableStateOf(false) }
-    val canPauseAll = page.pauseAll.enabled && changes && PhoneSettings.PAUSE_ALL !in changing
+    val canPauseAll = page.pauseAll.enabled && changes
     fun act(id: String, action: PhoneRuleAction) {
         if (!changes || id in changing) return
         val commit = action.commit
@@ -317,7 +335,7 @@ internal fun AutomationPage(page: PhoneAutomationPage, settings: PhoneSettings, 
         page.empty?.let { NoteLine(it, palette.muted, tag = "automation-empty") }
         if (page.rules.isNotEmpty()) {
             Rows(page.rules) { rule ->
-                RuleRow(rule, enabled = changes, open = { open(rule.id) }) { action -> act(rule.id, action) }
+                RuleRow(rule, enabled = changes, working = rule.id in changing, open = { open(rule.id) }) { action -> act(rule.id, action) }
             }
             Row {
                 PhoneButton(page.pauseAll.label, enabled = page.pauseAll.enabled && changes, tag = "automation-pause-all") { if (canPauseAll) confirming = true }
@@ -350,14 +368,14 @@ internal fun AutomationPage(page: PhoneAutomationPage, settings: PhoneSettings, 
  * in a left-to-right language) from a rule rests on its action and the start key goes back.
  */
 @Composable
-private fun RuleRow(rule: PhoneAutomationPage.Rule, enabled: Boolean, open: () -> Unit, act: (PhoneRuleAction) -> Unit) {
+private fun RuleRow(rule: PhoneAutomationPage.Rule, enabled: Boolean, working: Boolean, open: () -> Unit, act: (PhoneRuleAction) -> Unit) {
     val palette = LocalPalette.current
     val ruleFocus = remember { FocusRequester() }
     val actionFocus = remember { FocusRequester() }
     val action = rule.action
     val button: @Composable (Boolean) -> Unit = { live ->
         if (action != null) PhoneButton(
-            action.label, primary = action.id == "review" || action.id == "apply", enabled = enabled && live,
+            action.label, primary = action.id == "review" || action.id == "apply", enabled = enabled && live, working = working,
             tag = if (live) "automation-${action.id}-${rule.id}" else null,
         ) { if (live) act(action) }
     }
@@ -429,7 +447,7 @@ internal fun RulePage(page: PhoneRulePage, settings: PhoneSettings, changes: Boo
         Facts(page.facts, "rule")
         page.action?.let { action ->
             Row {
-                PhoneButton(action.label, primary = action.id != "pause", enabled = changes, tag = "rule-${action.id}") {
+                PhoneButton(action.label, primary = action.id != "pause", enabled = changes, working = page.id in changing, tag = "rule-${action.id}") {
                     if (!changes || page.id in changing) return@PhoneButton
                     val commit = action.commit
                     when {
@@ -464,7 +482,7 @@ private fun RunRow(run: PhoneRulePage.Run, ledTo: String, open: Boolean, toggle:
             Dot(run.tone)
             Text(run.state, style = PhoneFonts.body, color = palette.text)
         }
-        Text(run.line, style = PhoneFonts.mono, color = palette.secondary)
+        Text(run.line, style = PhoneFonts.caption, color = palette.secondary)
         run.note?.let { Text(it, style = PhoneFonts.caption.ownDirectionFromLeading(), color = palette.secondary) }
         if (run.led.isNotEmpty()) {
             Text(ledTo, style = PhoneFonts.caption, color = palette.muted, modifier = Modifier.padding(top = 2.dp))
@@ -520,7 +538,7 @@ internal fun UsagePage(page: PhoneUsagePage, settings: PhoneSettings) {
         Column(verticalArrangement = Arrangement.spacedBy(PhoneTheme.space3)) {
             Pills(page.periods, page.period, tag = "usage-period") { scope.launch { settings.setUsagePeriod(it) } }
             Pills(page.units, page.unit, tag = "usage-unit") { scope.launch { settings.setUsageUnit(it) } }
-            Text(page.label, style = PhoneFonts.mono, color = palette.muted, modifier = Modifier.testTag("usage-label"))
+            Text(page.label, style = PhoneFonts.caption, color = palette.muted, modifier = Modifier.testTag("usage-label"))
         }
         val empty = page.empty
         if (empty != null) {
@@ -608,9 +626,9 @@ private fun Daily(daily: PhoneUsagePage.Daily) {
     Column(Modifier.focusable().testTag("usage-daily"), verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { SectionLabel(daily.title) }
-            Text(daily.note, style = PhoneFonts.micro, color = palette.muted)
+            Text(daily.note, style = PhoneFonts.caption, color = palette.muted)
         }
-        Text(daily.peak, style = PhoneFonts.micro, color = palette.muted)
+        Text(daily.peak, style = PhoneFonts.caption, color = palette.muted)
         Canvas(Modifier.fillMaxWidth().height(72.dp)) {
             val bars = daily.bars
             if (bars.isEmpty()) return@Canvas
@@ -687,13 +705,9 @@ internal fun ProjectsPage(page: PhoneProjectsPage, open: (String) -> Unit) {
 internal fun ProjectPage(project: PhoneProjectsPage.Project, settings: PhoneSettings, changes: Boolean) {
     val palette = LocalPalette.current
     val scope = rememberCoroutineScope()
-    val changing by settings.changing.collectAsState()
     val problem by settings.problem.collectAsState()
-    // Its controls stay on while a change is on its way, as a switch's do, so a keyboard's focus stays where it was;
-    // `configure` ignores a press until the computer answers.
-    val canChange = changes && project.id !in changing
     fun configure(vararg patch: Pair<String, kotlinx.serialization.json.JsonElement>) {
-        if (canChange) scope.launch { settings.configure(project.id, PhoneJson.obj(*patch)) }
+        if (changes) scope.launch { settings.configure(project.id, PhoneJson.obj(*patch)) }
     }
     Column(verticalArrangement = Arrangement.spacedBy(PhoneTheme.space5)) {
         Column(verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
@@ -757,21 +771,21 @@ internal fun ProjectPage(project: PhoneProjectsPage.Project, settings: PhoneSett
             if (fixed != null) Text(fixed, style = PhoneFonts.callout, color = palette.muted)
             else Pills(project.rigor.choices, project.rigor.value, enabled = changes, tag = "project-rigor") { configure("rigor" to JsonPrimitive(it)) }
         }
-        project.cost?.let { cost -> CostLimit(project.id, cost, changes, canChange, ::configure) }
+        project.cost?.let { cost -> CostLimit(project.id, cost, changes, ::configure) }
         ProblemLine(problem)
     }
 }
 
 @Composable
-private fun CostLimit(id: String, cost: PhoneProjectsPage.Cost, changes: Boolean, canChange: Boolean, configure: (Array<out Pair<String, kotlinx.serialization.json.JsonElement>>) -> Unit) {
+private fun CostLimit(id: String, cost: PhoneProjectsPage.Cost, changes: Boolean, configure: (Array<out Pair<String, kotlinx.serialization.json.JsonElement>>) -> Unit) {
     val palette = LocalPalette.current
     var amount by rememberSaveable(id) { mutableStateOf(amountWords(cost.usd)) }
     var editing by remember { mutableStateOf(false) }
     LaunchedEffect(cost.usd) { if (!editing) amount = amountWords(cost.usd) }
     val entered = amount.replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it > 0 }
     fun save() {
-        // While another change of the project is on its way the typed amount stays, to save once that change settles.
-        if (!canChange) return
+        // Out of reach the typed amount stays, to save once the computer is back.
+        if (!changes) return
         if (entered == null || entered == cost.usd) { amount = amountWords(cost.usd); return }
         configure(arrayOf("costLimit" to PhoneJson.obj("usd" to JsonPrimitive(entered))))
     }
@@ -1066,7 +1080,7 @@ internal fun PageName(words: String) {
 
 @Composable
 internal fun SectionLabel(words: String) {
-    Text(words.uppercase(), style = PhoneFonts.micro.copy(letterSpacing = PhoneFonts.micro.fontSize * 0.06f).ownDirectionFromLeading(), color = LocalPalette.current.secondary,
+    Text(words, style = PhoneFonts.caption.ownDirectionFromLeading(), color = LocalPalette.current.secondary,
         modifier = Modifier.semantics { heading() })
 }
 

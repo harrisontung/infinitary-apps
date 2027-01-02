@@ -1,6 +1,6 @@
 import { type Tool, type ToolCall, validateToolArguments } from "@earendil-works/pi-ai";
 import type { ToolDefinition } from "@earendil-works/pi-coding-agent";
-import { coerceLikePi, type JsonSchema, validateToolArgs } from "../session/toolArgs";
+import { coerceLikePi, commandSchema, validateToolArgs } from "../session/toolArgs";
 import { type BoundTool, toolContent } from "../session/tools";
 
 /**
@@ -44,7 +44,8 @@ export function piToolOf(tool: BoundTool): ToolDefinition {
   const piSchemaTool: Tool = {
     name: tool.name,
     description: tool.description,
-    parameters: tool.parameters,
+    // Coerced and checked by the whole shape, so a field served open takes the same loose values.
+    parameters: commandSchema(tool) as Tool["parameters"],
   };
   // defineTool is the SDK's parameter-inference identity helper. This adapter
   // already has a concrete return type: declaring data must not boot the SDK.
@@ -68,19 +69,24 @@ export function piToolOf(tool: BoundTool): ToolDefinition {
       // Let Pi's coercing validator decide pass or fail first so calls Pi
       // accepts after coercion (optional nulls, numeric strings, single items)
       // still run unchanged.
+      let accepted: Record<string, unknown>;
       try {
-        return validateToolArguments(piSchemaTool, {
+        accepted = validateToolArguments(piSchemaTool, {
           type: "toolCall",
           id: "",
           name: tool.name,
           arguments: args as ToolCall["arguments"],
         });
       } catch (piError) {
-        const coerced = coerceLikePi(tool.parameters as JsonSchema, args);
+        const coerced = coerceLikePi(commandSchema(tool), args);
         const checked = validateToolArgs(tool, coerced);
         if (!checked.ok) throw new Error(checked.message);
         throw piError;
       }
+      // Pi lets a field inside an object through unread, so the app's own check names it.
+      const checked = validateToolArgs(tool, accepted);
+      if (!checked.ok) throw new Error(checked.message);
+      return accepted;
     },
     execute: async (_toolCallId, params) => {
       const output = await tool.run(params);

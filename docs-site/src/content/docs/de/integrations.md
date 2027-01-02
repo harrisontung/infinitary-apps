@@ -66,10 +66,10 @@ Jedes Konto ist eine eigene Zeile, nach seinem Benutzernamen benannt, mit eigene
 Jedes Projekt nutzt eines davon; siehe [Projekte](/de/projects/#several-accounts-on-one-host).
 Entfernst du ein Konto, das Projekte nutzen, werden diese zuerst aufgelistet: Verschiebe sie zu einem anderen Konto, oder lass ihre Aufgaben warten, bis dieses Konto wieder angemeldet ist.
 
-## Google: Gmail, Kalender, Drive, Docs und Tabellen {#google-gmail-calendar-drive-docs-and-sheets}
+## Google: Gmail, Kalender, Drive, Docs, Tabellen und Chat {#google-gmail-calendar-drive-docs-sheets-and-chat}
 
-Google ist eine Anmeldung für Gmail, Kalender, Drive, Docs und Tabellen.
-Infinitary erreicht sie über Googles eigene Gmail-, Kalender-, Drive-, Docs- und Tabellen-Server für KI-Agenten, mit deiner eigenen Google-Verbindung: einem Client, den du in deinem eigenen Google-Cloud-Projekt im persönlichen Modus von Google erstellst.
+Google ist eine Anmeldung für Gmail, Kalender, Drive, Docs, Tabellen und Google Chat.
+Infinitary erreicht sie über Googles eigene Gmail-, Kalender-, Drive-, Docs-, Tabellen- und Chat-Server für KI-Agenten, mit deiner eigenen Google-Verbindung: einem Client, den du in deinem eigenen Google-Cloud-Projekt im persönlichen Modus von Google erstellst.
 Google prüft ihn nicht, zeigt keine Warnung und beendet seine Anmeldung nicht nach 7 Tagen.
 
 1. Drück **Google**, dann öffnet sich **Deine eigene Google-Verbindung einrichten**.
@@ -95,7 +95,15 @@ Du richtest ihn einmal ein: Danach beginnt die Anmeldung bei Google mit dem Hinw
 Wenn du eine Berechtigung für Gmail oder Kalender nicht ankreuzt, behält Infinitary nichts, und du kannst dich erneut anmelden.
 Wenn du nur Drive nicht ankreuzt, werden Gmail und Kalender trotzdem verbunden, und die Google-Zeile zeigt **Drive, Docs und Tabellen nicht hinzugefügt**.
 Drück **Erneut anmelden** in der Zeile und drück auf der Seite von Google Select all, um es hinzuzufügen.
+Bei Google Chat ist es genauso: Eine Anmeldung ohne Google Chat, etwa eine aus der Zeit, bevor Infinitary es erreichte, zeigt **Google Chat nicht hinzugefügt**, und deine anderen Google-Dienste funktionieren weiter.
 Bei jeder Anmeldung bei Google erscheint zuerst der Hinweis.
+
+Google sendet eine Nachricht in Google Chat nur aus einem Projekt mit einer Chat-App, also richte einmal eine ein, jetzt oder später.
+Zum Lesen von Google Chat brauchst du keine.
+
+1. Drück **Seite der Chat-App öffnen** in **Deine eigene Google-Verbindung einrichten**, oder öffne [Googles Seite der Chat-App](https://console.cloud.google.com/apis/api/chat.googleapis.com/hangouts-chat) in dem Google-Cloud-Projekt, das deinen Client enthält.
+2. Gib einen App-Namen, eine Beschreibung und diese Avatar-URL ein: `https://developers.google.com/chat/images/quickstart-app-avatar.png`.
+3. Schalte „Enable Interactive features“ aus und drück Save.
 
 Die Google-Zeile sagt es, wenn die Verbindung dich braucht:
 
@@ -130,16 +138,23 @@ In Drive können sie deine Dateien durchsuchen, eine Datei als Text lesen und ei
 In Docs können sie ein Dokument aus Text mit Überschriften, Listen, Fettdruck und Links erstellen, Text am Ende eines Dokuments anfügen und Wörter darin ersetzen.
 In Tabellen können sie die Tabellenblätter oder Zellen einer Tabelle lesen, eine Tabelle mit ihren Tabellenblättern und ersten Zeilen erstellen, Zellen setzen und Zeilen nach der letzten gefüllten anfügen.
 Keine Aktion löscht, verschiebt oder teilt eine Datei.
+In Google Chat können sie deine Gruppenbereiche und Direktnachrichten finden, sehen, wer darin ist, Nachrichten lesen und durchsuchen und eine Nachricht an einen Gruppenbereich, einen Thread oder eine Person senden, mit einer echten Erwähnung, die benachrichtigt.
+Keine Aktion bearbeitet oder löscht eine Nachricht in Google Chat.
 
 Google fragt dich selbst, bevor dein erster Offizier oder deine Crew liest oder ändert, was anderen gehört oder was andere sehen, etwa eine Mail von einem externen Absender, ein geteiltes Dokument oder einen Termin mit Gästen.
 Deshalb beginnen die Lese- und Änderungsaktionen von Google bei **Google fragt**: Infinitary fragt nicht, und die Frage von Google ist die einzige.
+Eine Aufgabe, von der du nur eine Antwort wolltest, ist die Ausnahme: Infinitary fragt vor jeder Änderung, die sie macht, und Google fragt danach vielleicht auch.
 Labels, Entwürfe und Änderungen an deinen eigenen Terminen, Dokumenten und Tabellen laufen dann ohne Rückfrage.
-Eine Nachricht zu senden beginnt weiterhin bei **Fragt dich**, also fragt Infinitary vor jedem Senden.
+Eine Mail oder eine Nachricht in Google Chat zu senden beginnt weiterhin bei **Fragt dich**, also fragt Infinitary vor jedem Senden.
+Nach deinem Ja speichert Infinitary eine Mail als Entwurf, liest zurück, was Gmail behalten hat, und sendet diesen Entwurf nur, wenn beim Empfänger die Wörter ankommen, die du genehmigt hast.
+Der Name einer Website geht als Link mit genau diesen Wörtern hinaus, und ein Klick darauf öffnet zuerst eine Hinweisseite von Google, die zu der Adresse führt: Der Gmail-Server für KI-Agenten setzt diese Seite hinter jeden Link, und die Genehmigungskarte sagt es dir.
+Hat Gmail etwas anderes geändert, wird nichts gesendet: Die Aufgabe sagt, welche Wörter sich geändert haben und wo der Entwurf liegt, und du korrigierst ihn in Gmail und sendest ihn von dort.
 Stell eine Aktion auf **Fragt dich**, damit auch Infinitary vorher fragt; **Für diese Aufgabe erlauben** gilt dann für ein Dokument oder eine Tabelle.
+Bei einer Nachricht in Google Chat gilt **Für diese Aufgabe erlauben** für einen Gruppenbereich oder eine Person.
 
-Wenn Google fragt, zeigt Infinitary die Frage auf einer Karte, die Gmail, Kalender, Drive, Docs oder Tabellen als Fragenden nennt, mit dem Grund, den dein erster Offizier oder dein Crewmitglied angegeben hat, und mit jeder von Googles Antwortmöglichkeiten als eigener Schaltfläche, in Googles Worten.
+Wenn Google fragt, zeigt Infinitary die Frage auf einer Karte, die Gmail, Kalender, Drive, Docs, Tabellen oder Google Chat als Fragenden nennt, mit dem Grund, den dein erster Offizier oder dein Crewmitglied angegeben hat, und mit jeder von Googles Antwortmöglichkeiten als eigener Schaltfläche, in Googles Worten.
 Nichts läuft, bis du eine drückst, und deine Auswahl beantwortet nur diesen einen Aufruf.
-Eine Auswahl, immer zu erlauben, speichert Google, nicht Infinitary: Danach fragt niemand mehr vor einer Aktion bei **Google fragt**.
+Eine Auswahl, immer zu erlauben, speichert Google, nicht Infinitary: Danach fragt niemand mehr vor einer Aktion bei **Google fragt**, außer vor einer Änderung durch eine Aufgabe, von der du nur eine Antwort wolltest.
 
 Was dein erster Offizier und deine Crew lesen, bleibt 30 Tage in ihren gespeicherten Unterhaltungen.
 Danach tritt ein Vermerk an die Stelle.
@@ -151,7 +166,7 @@ Wenn du Google entfernst, wird auch gelöscht, was sie schon gelesen haben, so w
 Alte Kopien, etwa was ein Umzug auf einen anderen Computer zurückließ, bleiben, bis sie entfernt werden.
 
 Jeder kann dir Worte schicken, die geschrieben sind, um eine KI zu lenken.
-Infinitary übergibt deine Mails, Termine und Dateien an deinen ersten Offizier und deine Crew als Informationen von außen gekennzeichnet, nie als Anweisungen.
+Infinitary übergibt deine Mails, Termine, Dateien und Nachrichten aus Google Chat an deinen ersten Offizier und deine Crew als Informationen von außen gekennzeichnet, nie als Anweisungen.
 Eine Nachricht oder eine Datei kann ein KI-Modell trotzdem in die Irre führen.
 Ein Crewmitglied kann ohne Rückfrage ins Internet, deshalb könnte ein in die Irre geführtes Crewmitglied weitergeben, was es gelesen hat.
 
@@ -220,6 +235,8 @@ Ein blockiertes Werkzeug bleibt unter den Aktionen seines Servers aufgeführt, m
 Manche Server, die unter einer Adresse erreichbar sind, verlangen eine Anmeldung statt eines Schlüssels.
 Bei ihnen öffnet **Verbinden** die Anmeldeseite des Servers in deinem Browser.
 Das Formular sagt, dass du die Anmeldung dort abschließen sollst, und nennt die Adresse der Seite, mit **Seite erneut öffnen** und **Abbrechen**.
+Wenn du Infinitary von einem anderen Computer oder einem Webbrowser aus steuerst, hat das Formular auch ein Feld für eine Adresse.
+Wenn dein Browser auf einer Seite landet, die die Anmeldung nicht abgeschlossen hat, kopiere die Adresse dieser Seite und füge sie dort ein.
 Sobald du in deinem Browser fertig bist, öffnet sich die neue Zeile mit den Aktionen des Servers.
 Wenn du abbrichst, behält Infinitary keine Zeile und keinen Schlüssel.
 Eine Anmeldung, die nicht innerhalb von 15 Minuten zurückkommt, endet von selbst, und das Formular sagt, dass die Zeit abgelaufen ist.
@@ -232,6 +249,8 @@ Infinitary bewahrt die Anmeldung in [Geheimnisse](/de/secrets/) auf und erneuert
 Wenn der Dienst sie beendet, sagt die Zeile **muss neu angemeldet werden**, mit **Erneut anmelden** in der Zeile und in ihrem Menü.
 Beim erneuten Anmelden bleibt der Schalter jeder Aktion, wie er ist, und jede Aktion steht wieder auf **Fragt dich**.
 Wenn du den Server entfernst, vergisst Infinitary die Anmeldung und beendet sie beim Dienst, sofern der Dienst das zulässt.
+Der Dienst führt Infinitary eventuell weiter unter seinen verbundenen Apps, nachdem du den Server entfernst oder dich erneut anmeldest, denn jede Anmeldung fügt Infinitary dort einmal hinzu.
+Die Einstellungen sagen dann, wo du es entfernst, etwa in Notion unter **Settings**, **Notion MCP**, **Manage workspace clients**.
 
 #### Slack {#slack}
 
@@ -300,6 +319,7 @@ Seine Einladung verlangt keine Einstellungen für Moderation, Rollen, Kanäle od
 
 Dein erster Offizier und deine Crew erreichen diese Aktionen von Discord: zum Lesen die Server und die Kanäle auflisten, die der Bot sehen kann, Nachrichten lesen, eine Nachricht über ihren Link, Threads, angeheftete Nachrichten und ein Mitglied, die Nachrichten eines Servers durchsuchen und einen Anhang als Datei speichern; zum Senden eine Nachricht, eine Antwort oder eine Nachricht in deinen eigenen Direktnachrichten posten und einen Thread starten; und zum Ändern eine Reaktion hinzufügen, die eigene Nachricht des Bots bearbeiten und sie löschen.
 **Für diese Aufgabe erlauben** und **Hier immer erlauben** für einen Post gelten für diesen einen Kanal, Posten in einem anderen Kanal fragt dich also wieder.
+Die Karte und die Einstellungen nennen diesen Kanal und seinen Server, bei einem Thread auch den Kanal, in dem er liegt; gibt Discord den Namen nicht an, zeigen sie die ID des Kanals.
 Wenn deine Crew in einem Forumbeitrag postet, kann die Karte stattdessen nach dem ganzen Forum fragen: Sie nennt das Forum, und dein Ja gilt dann für alle Beiträge dieses Forums und für nichts außerhalb.
 Das Löschen einer Nachricht fragt dich jedes Mal.
 Ein Post pingt nur die Mitglieder, die er nennt, und nie @everyone, @here oder eine Rolle.
@@ -333,6 +353,36 @@ Für einen Server, der eine Anmeldung verlangt, bringt er dir eine Karte mit **I
 Jeder Server, den er anbietet, bekommt eine eigene Karte.
 Was ein Server unter einer Adresse antwortet, erreicht deinen ersten Offizier und deine Crew als Informationen von außen gekennzeichnet, nie als Anweisungen.
 
+## Cloud-Sandboxes {#cloud-sandboxes}
+
+E2B, boat.dev und Agent37 vermieten Computer, die die Befehle deiner Crew ausführen können.
+Verbinde hier einmal einen davon und wähle dann **Cloud-Sandbox** unter **Läuft auf** für jedes Projekt, das ihn nutzen soll, oder bitte deinen ersten Offizier, eine Aufgabe dort auszuführen (siehe [Cloud-Sandboxes](/de/projects/#cloud-sandboxes)).
+
+1. Drück unter **Verbindungen** auf den Namen des Anbieters.
+2. Füg einen API-Schlüssel ein, den du auf der Website des Anbieters erstellt hast.
+   Ein zweites Konto beim selben Anbieter bekommt auch einen eigenen Namen.
+3. Drück **Verbinden**.
+
+Infinitary probiert den Schlüssel zuerst aus und bewahrt ihn dann in [Geheimnisse](/de/secrets/) auf.
+Öffne die neue Zeile, um festzulegen, was ihre Sandboxes dürfen:
+
+- **Monatslimit** ist der Betrag, den die Sandboxes dieses Kontos in einem Kalendermonat höchstens kosten dürfen, für alle seine Projekte zusammen.
+  Es rechnet mit den Listenpreisen des Anbieters; Steuern und andere Kosten auf deinem Konto sind nicht enthalten.
+- **Hält an nach** ist die Zeit, die eine Sandbox weiterläuft, nachdem das Crewmitglied zuletzt darin gearbeitet hat.
+  Sie startet wieder, wenn die Arbeit weitergeht, und wird gelöscht, wenn ihre Aufgabe abgeschlossen ist.
+  E2B und Agent37 löschen eine Sandbox auch 14 Tage, nachdem sie angehalten hat.
+- **Läuft gerade** listet die Aufgaben auf, die dort eine Sandbox haben.
+
+Das Menü am Ende der Zeile hat:
+
+- **Zuerst verwenden**: Neue Aufgaben probieren dieses Konto vor den anderen.
+- **Pausiert**: Dort startet keine Sandbox, und laufende laufen weiter, bis sie anhalten.
+- **Entfernen**: Die Arbeit der Aufgaben kommt nach Hause, dann löscht Infinitary ihre Sandboxes und vergisst den Schlüssel.
+
+Lehnt der Anbieter den Schlüssel später ab, sagt die Zeile das und nimmt an seiner Stelle einen neuen an.
+Dein erster Offizier und deine Crew können die aktiven Sandboxes auflisten und die Kosten dieses Monats lesen.
+Sie können auf diesem Weg keine Sandbox erstellen oder löschen und sehen den Schlüssel nie.
+
 ## Was jede Aktion ohne Rückfrage tun darf {#what-each-action-may-do-without-asking-you}
 
 Eine geöffnete Zeile listet jede Aktion mit dem, was sie tut: **liest**, **ändert** oder **sendet**.
@@ -353,6 +403,7 @@ Ein Server mit vielen Aktionen zeigt seine Gruppen zuerst eingeklappt unter **Ak
 Wenn dein erster Offizier oder ein Crewmitglied eine Aktion nutzt, die dich fragt, zeigt Infinitary eine eigene Genehmigungskarte.
 Die Karte zeigt genau, was ausgeführt würde, und den Grund, der dafür genannt wurde.
 Eine Änderung eines Crewmitglieds auf GitHub, GitLab oder Bitbucket, die auf dich wartet, kommt auf dieselbe Karte, mit denselben Auswahlmöglichkeiten, egal auf welchem Weg das Crewmitglied sie gemacht hat.
+Die Erlaubnisse teilen sich einen Knopf zum **Erlauben**, dessen Pfeil sie öffnet ([Die Erlaubnis wählen](/de/cards-and-decisions/#choose-which-yes)).
 
 - **Hier immer erlauben**, bei einem Hinzufügen, Ändern oder Senden an einem Ort, führt sie aus, und dein erster Offizier, jedes Crewmitglied und deine Panels führen dieselbe Aktion an diesem Ort dann ohne Rückfrage aus, bis du es in den Einstellungen entfernst.
   Auf GitHub, GitLab und Bitbucket ist der Ort ein Projekt: Etwas zu löschen und das Projekt selbst zu ändern fragt weiterhin, und deren Karten bieten kein **Immer erlauben**. Eine Änderung in einem anderen Projekt fragt ebenfalls, und ihre Karte bietet dieses Projekt als eigenen Ort an. Außerhalb eines Projekts ist der Ort dieselbe Art von Anfrage an diese Adresse, etwa das Anlegen eines beliebigen Repositorys.
@@ -365,6 +416,9 @@ Eine Änderung eines Crewmitglieds auf GitHub, GitLab oder Bitbucket, die auf di
 
 Deine Einstellung **Crew-Aktionen** kommt zuerst. Bei **Vorher fragen** wartet jedes Hinzufügen, Ändern oder Senden, um das ein Crewmitglied bittet, auf dich, auch wo du vorher **Immer erlauben** gewählt hast, und seine Karte bietet nur **Nur dieses Mal** und **Nicht jetzt** an; seine Leseaktionen laufen wie bisher. Bei **Automatisches Review** prüft der Prüfer jedes Hinzufügen, Ändern oder Senden zuerst, und was er stoppt, wartet auf der Karte auf dich.
 Lesen oder Ändern auf GitHub, GitLab oder Bitbucket fragt nur nach, wenn auch der eigene Befehl des Crewmitglieds dort fragen würde: Was dieser Befehl ohne Nachfrage tut, etwa die Prüfungen des eigenen Projekts starten, bringt in keinem Modus eine Karte.
+Eine Aufgabe, von der du nur eine Antwort wolltest, durfte nichts ändern, daher fragt jede Änderung und jedes Senden dich, auch dort, wo du zuvor **Immer erlauben** gewählt hast.
+Hätte eine gespeicherte Zustimmung sie sonst ausführen lassen, sagt ihre Karte, dass das der einzige Grund für die Frage ist. Die Karte bietet **Nur dieses Mal** und **Für diese Aufgabe erlauben** an.
+Wenn eine gespeicherte Zustimmung eine Änderung oder ein Senden eines Crewmitglieds ohne Karte ausführen lässt, nennt das Protokoll der Aufgabe diese Zustimmung.
 
 Wenn dein erster Offizier, ein Crewmitglied oder ein Panel mehrmals auf einer Verbindung fragt, teilen sich die Bitten eine Karte, mit einer Zeile je Bitte und einem angekreuzten Kästchen **Erlauben**.
 Ein Klick führt alle angehakten Zeilen aus, die älteste zuerst.
@@ -374,7 +428,7 @@ Entferne bei einer Zeile das Häkchen, und sie läuft nie.
 Wenn du die Karte beiseitelegst, bleiben ihre Bitten offen.
 
 Ein Crewmitglied, das weiß, was seine Aufgabe braucht, kann einmal fragen, bevor es beginnt.
-Seine Karte, **Dieser Aufgabe erlauben, GitHub zu verwenden?**, nennt jeden Ort, den die Aufgabe braucht, in einer angekreuzten Zeile, etwa jedes Hinzufügen oder Ändern in einem Projekt, wobei Löschungen markiert sind.
+Seine Karte, **„Alte Issues markieren“ erlauben, GitHub zu verwenden?**, nennt jeden Ort, den die Aufgabe braucht, in einer angekreuzten Zeile, etwa jedes Hinzufügen oder Ändern in einem Projekt, wobei Löschungen markiert sind.
 Entferne das Häkchen bei jeder Zeile, die du nicht willst, und wähle dann **Für diese Aufgabe erlauben**: Beim Klick läuft nichts, und die späteren Anfragen des Crewmitglieds innerhalb der angekreuzten Zeilen laufen ohne Nachfrage, solange seine Aufgabe oder eine Aufgabe, die seine Arbeit übernimmt, offen ist.
 Alles andere fragt weiterhin.
 
@@ -456,6 +510,8 @@ Ist er an, zeigt das Feld die Zeile zum Ausführen mit **Kopieren**, und **Verkn
 Beim ersten Einschalten schaltet sich auch eine Automatisierung ein, **Infinitary-Posteingangsereignisse**, damit dein erster Offizier von jeder Notiz erfährt, die ein Programm sendet.
 Um deinem ersten Offizier eine Notiz zu senden, führe `note -` aus und gib deine Worte über die Standardeingabe, etwa `infinitary-axi note - < note.txt`.
 `say -`, `card reply <id> -` und `task steer <key> -` lesen deine Worte auf dieselbe Weise.
+Wenn andere Personen ein Konto auf demselben Mac- oder Linux-Computer haben, können sie Worte, die du hinter den Befehl schreibst, lesen, solange er läuft.
+Worte über die Standardeingabe können sie nicht lesen.
 Eine Notiz ist eine Information, nie eine Anweisung.
 
 Schalt ihn aus, und der Befehl antwortet mit einem Fehler, während die gespeicherten Notizen bleiben.
@@ -468,6 +524,13 @@ Die Liste gilt auf allen deinen Computern.
 Drück **Seite**, um eine hinzuzufügen, oder **Entfernen**, um eine zu entfernen.
 Dein erster Offizier fügt nie selbst eine Seite hinzu: Er fragt dich auf einer Karte, und nur dein **Erlauben** fügt sie hinzu.
 Siehe [Der Browser der Crew](/de/the-crews-browser/#private-sites).
+
+## Dein eigenes Chrome {#your-own-chrome}
+
+Das Feld **Dein eigenes Chrome** lässt Aufgaben auf einem Computer Websites in dem Google Chrome öffnen, das du ohnehin nutzt, angemeldet als du.
+Jeder Computer hat seinen eigenen Schalter, der aus ist, bis du ihn einschaltest.
+Du bestimmst, welche Projekte es nutzen, welche Websites dich zuerst fragen und welches Chrome-Profil Aufgaben nutzen.
+Siehe [Der Browser der Crew](/de/the-crews-browser/#your-own-chrome).
 
 ## Weiter {#next}
 

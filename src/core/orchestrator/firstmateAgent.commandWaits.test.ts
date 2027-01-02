@@ -3,7 +3,7 @@ import { heldTools } from "../../../tests/helpers/fakeSession";
 import { fakeClockEachTest, setup, tick, toolsOf } from "../../../tests/helpers/firstmateHarness";
 import { turnTimeoutErrorMessage } from "../session/bounds";
 import { COMMAND_WAIT_MS } from "../session/stillRunning";
-import { inboxBackoffMs } from "../storage/inboxStore";
+import { inboxBackoffMs } from "../storage/laneHolds";
 import { ANSWER_MISSING_OPENING } from "./captainWakes";
 import { FIRSTMATE_FAILURE_CARD_ID } from "./hostCards";
 import { FIRSTMATE_TURN_TIMEOUT_MS } from "./seat";

@@ -369,6 +369,8 @@ describe("a started task's move", () => {
           reason: { m: "recordMoveOutOfReach", a: { computer: "Spare MacBook Pro" } },
         },
       },
+      // Out of reach refused nothing, so a move of the first mate asks again (INF-24173).
+      unanswered: true,
     });
     expect(await h.supervisor.moves.requestComputerMove("nope", MINI, "captain")).toEqual({
       ok: false,
@@ -628,6 +630,27 @@ describe("a started task's move", () => {
     });
     expect(h.supervisor.moves.eligibility.moveWouldWaitFor("t1")).toEqual([
       "your first mate answers its independent review",
+    ]);
+  });
+
+  // #2386: findings go to the builder whatever else the review's report asks.
+  it("says a review with findings still has to finish, even when its report asked the first mate", async () => {
+    const h = await withComputers();
+    started(h, "t1");
+    seedTask(h.tasks, {
+      id: "r1",
+      title: "Review the meter fix",
+      parentId: "t1",
+      status: "idle",
+      shape: { kind: "review" },
+    });
+    h.tasks.turns.recordReport("r1", {
+      text: "The unit is wrong on an empty meter.",
+      declared: { needsFirstmate: "File a follow-up: the meter page still names the old unit." },
+    });
+    h.tasks.delivery.recordChangeEvidence("t1", { reviewVerdict: "findings" });
+    expect(h.supervisor.moves.eligibility.moveWouldWaitFor("t1")).toEqual([
+      "its independent review finishes",
     ]);
   });
 

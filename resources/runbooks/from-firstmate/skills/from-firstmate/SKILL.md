@@ -72,6 +72,18 @@ A project the captain declined is out of the move: offer none of its work.
 A project that failed to add stays on your card as not added, with the reason, and its work is offered again only once it is on the list.
 A clone refused for a sign-in is the captain's step: your card names the host and Settings → Integrations.
 
+GitHub hides an organization's private projects from an app the organization has not approved, so one organization can hold back many projects at once.
+Group those projects by organization on your card, and declare one step in `required_actions` for each organization, never one for each project.
+Take the organization and its page from the outcome the first mate gave you, and name both ways on in that one step:
+
+- one of the organization's owners approves Infinitary on GitHub's page for it, where a member can ask them to;
+- or the captain chooses Use GitHub CLI in Settings → Integrations, on the computer the projects run on. Infinitary asks GitHub CLI for its sign-in only once they choose it.
+
+An organization that wants its single sign-on has one way: the captain signs in on the page the outcome names. That page works for an hour, so say in the step that the first mate gets a new one after that.
+Where GitHub named no organization, say only that GitHub does not open the project to this sign-in; never guess a block from the address.
+Until GitHub opens a project, its queued work and its work in flight stay in kunchenguid/firstmate: say so beside the organization, with the count, and offer none of it on this card.
+Name each organization and its projects in your report, so the first mate offers them again once that step is done; a second move then brings their work.
+
 ## Step 3: your card
 
 One card shows the whole move and asks what else comes over.
@@ -83,7 +95,7 @@ Draw one figure: the kunchenguid/firstmate folder on the left, Infinitary on the
 Then ask, each question in its own section, each with a recommended option, the first three optional so the card can be approved as it stands:
 
 1. **Queued work, per project.** "Queued work for shop (7)": all of it, none of it, or the captain's words. Recommend all. List the rows under the question, each with its kunchenguid/firstmate id, its title, and a hold or dependency in a few words.
-2. **Standing preferences.** One tick box per preference you rewrote as a direction, each with `value="d:<new-id>"` (a fresh lowercase kebab-case id so the host enforces that only ticked directions are heard), showing the direction's exact words and, folded, the bullet it came from. Recommend the ones that are plainly about how the captain wants work done. See `mapping.md`, "Preferences", for what never becomes a direction, and offer personal facts in a separate list.
+2. **Standing preferences.** One tick box per preference you rewrote as a direction, each with `value="d:<new-id>"` (a fresh lowercase kebab-case id so the host enforces that only ticked directions are cited), showing the direction's exact words in a `<figure data-inf-wording>` whose `data-inf-reach` names where it applies and whose `data-inf-accept` is that tick's value, so a tick confirms them, and, folded, the bullet it came from. Recommend the ones that are plainly about how the captain wants work done. See `mapping.md`, "Preferences", for what never becomes a direction, and offer personal facts in a separate list.
 3. **Secrets files.** One tick box per file that exists, by path. A tick starts a bring in a task of its own; you never read the file.
 4. **Work in flight**, only when there is some, per project. Recommend that kunchenguid/firstmate finishes it. See `live-work.md`, "Work in flight".
 

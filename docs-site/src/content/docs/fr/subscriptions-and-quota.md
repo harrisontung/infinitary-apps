@@ -38,6 +38,8 @@ Un compte Claude ajouté avant cela continue d’utiliser la connexion Claude de
 Votre propre configuration de Claude Code, comme vos instructions, vos skills et vos plugins, vient toujours de votre dossier Claude Code.
 
 Quand un compte Claude a épuisé son quota, ses tâches passent d’elles-mêmes, entre deux tours, au compte Claude qui a le plus de quota restant et que leur projet peut utiliser, et chaque conversation continue là.
+Une tâche qui exécute encore une commande en arrière-plan reste sur le compte jusqu’à la fin de la commande ou jusqu’à ce que quelque chose attende la tâche, comme un message de votre part ; elle peut donc rester un moment sur un compte épuisé.
+Quand un passage arrête bien une commande, la chronologie de la tâche la nomme, et l’équipier apprend où se trouve sa sortie.
 Votre second fait de même, uniquement vers un compte réglé sur **Tous les projets**, et Activité le signale à chaque fois ; rien ne revient en arrière quand le premier compte est réinitialisé.
 Lorsque vous déplacez votre second vers un autre fournisseur depuis une carte de pause, une carte propose de revenir dès que le compte d’origine peut à nouveau servir ; choisissez **Rester sur** pour garder le fournisseur actuel afin que les reprises suivantes ne reposent plus la question.
 Si aucun compte que le projet peut utiliser n’a de quota, le travail attend la réinitialisation.
@@ -95,8 +97,10 @@ Infinitary demande à Antigravity quels modèles votre forfait propose juste apr
 Les modèles Orchestrator d’Antigravity sont écartés, car les réglages propres à Antigravity choisissent leur planificateur, leur exécutant et leurs niveaux de raisonnement, et Infinitary ne peut ni les choisir ni les afficher.
 Les modèles Claude de votre forfait démarrent dans **Inutilisés** dans **Modèles**, donc votre équipage ne dépense l’allocation Claude de votre forfait qu’une fois que vous en placez vous-même un à un niveau.
 Sur le tableau **Modèles**, le menu de raisonnement de chaque modèle Antigravity liste les niveaux qu’Antigravity propose pour ce modèle, **Très élevé** et **Max.** compris, et un modèle qui n’en propose aucun affiche **Celui du modèle**.
-Son quota est lu toutes les cinq minutes pendant que votre équipage travaille dessus, et quand vous ouvrez **Intelligence** ou appuyez sur **Actualiser**.
-Google donne à chaque groupe de modèles sa propre allocation hebdomadaire, donc la ligne affiche une jauge pour les modèles Gemini et une pour les modèles Claude et GPT.
+Son quota est lu au démarrage d’Infinitary puis toutes les cinq minutes, comme pour Claude et Codex, et quand vous ouvrez **Intelligence** ou appuyez sur **Actualiser**.
+Sur un Mac, la lecture à ce rythme demande Antigravity CLI 1.6.1 ou plus récent ; avec une version plus ancienne, seule la lecture programmée est omise.
+Google donne à chaque groupe de modèles sa propre allocation hebdomadaire et, avec certains forfaits, une allocation de cinq heures.
+La ligne affiche une jauge pour chaque allocation, en séparant les modèles Gemini des modèles Claude et GPT.
 Quand un groupe est épuisé, seuls les équipiers sur les modèles de ce groupe se mettent en pause jusqu’à sa réinitialisation, et l’autre groupe continue de travailler.
 
 ## Lire l’allocation de votre forfait {#read-your-plans-allowance}
@@ -172,7 +176,9 @@ Ses réglages viennent en premier, chacun avec un interrupteur qui montre s’il
 - **Privilégier pour le travail de l’équipage** fait utiliser ce compte en premier par votre équipage.
   Quand il lui reste 10 % ou moins et qu’un autre compte de votre équipage chez ce fournisseur a davantage, le nouveau travail de l’équipage utilise l’autre, et Activité le signale une fois.
   Un ✱ le signale.
-- **En pause** arrête tout travail sur ce compte tant que son interrupteur est activé.
+- **En pause** n’envoie aucun nouveau travail à ce compte tant que son interrupteur est activé.
+  Un membre d’équipage qui y travaille déjà s’arrête à son prochain point sûr et reprend dès que vous désactivez l’interrupteur.
+  Votre second termine la réponse qu’il est en train de donner et n’en commence pas d’autre sur ce compte.
 - **Utiliser pour** fixe les projets qui peuvent utiliser ce compte : **Tous les projets**, par défaut, ou **Projets choisis**, que vous cochez dans une liste qui s’ouvre sous la ligne.
   Un compte limité indique combien, par exemple **2 projets**.
   Cherchez par le nom ou la clé d’un projet, ou utilisez **Choisir tous ceux affichés**.
@@ -184,6 +190,8 @@ Quand aucun compte ne peut faire tourner un projet, son travail attend, et une l
 
 Quand vous avez au moins deux comptes du fournisseur qu’utilise votre second, les Réglages vous laissent choisir celui sur lequel votre second répond.
 Une étiquette **second** signale ce compte.
+Le travail de l’équipage utilise ce compte en dernier.
+Le nouveau travail de l’équipage ne le prend que si aucun autre compte de ce fournisseur ne peut s’en charger, ou tant qu’il reste 10 % ou moins à tous les autres qui le peuvent et plus de 15 % à celui-ci.
 
 ## Nouveaux modèles {#new-models}
 
@@ -194,12 +202,17 @@ Les connexions Amazon Bedrock et d’API personnalisée ne sont pas vérifiées 
 Pour vérifier un compte tout de suite, ouvrez son menu **⋯** et choisissez **Rechercher de nouveaux modèles**.
 Cela n’utilise pas l’allocation, et la ligne indique ensuite **Vérifié à l’instant** ou pourquoi la vérification n’a pas pu se faire.
 La vérification a lieu même pendant que votre second ou votre équipage travaillent sur ce compte ; elle n’attend que pendant la mise à jour de la connexion du compte, puis vérifie de nouveau d’elle-même.
+Pour un compte Antigravity, elle attend aussi la fin d’une lecture de l’allocation lancée par Infinitary selon son propre rythme, puis vérifie.
 Pour un compte Codex ou Grok, la ligne donne aussi la date de la liste des modèles qu’Infinitary peut utiliser.
 Pour un compte Codex, elle indique la version de Codex sous laquelle Infinitary a demandé, tout modèle proposé par votre compte qu’Infinitary ne peut pas encore utiliser, et tout modèle qui ne fonctionne jamais avec un compte ChatGPT, comme GPT-5.5.
 Pour un compte Claude, elle indique la version de Claude Code qui a répondu.
 Pour tout compte, elle nomme chaque modèle nouveau sur le tableau des modèles et où il se trouve, ou indique qu’il n’y a aucun nouveau modèle.
 Un compte connecté sur un autre de vos ordinateurs qui exécute du travail propose la même option sous le nom de cet ordinateur, et la vérification se fait sur cet ordinateur.
 Si l’Infinitary de cet ordinateur est plus ancien, l’option vous demande d’abord de mettre Infinitary à jour là-bas.
+
+Dès que vous changez vous-même le niveau d’un modèle dans **Modèles**, un modèle classé dans **Inutilisés** n’est plus jamais choisi de lui-même.
+Quand aucun modèle de vos niveaux n’est disponible, parce que ses comptes sont en pause, déconnectés ou sans session ouverte, le travail de l’équipage et les revues attendent en disant pourquoi jusqu’au retour de l’un d’eux, et les questions de décision d’Infinitary restent sans réponse.
+Un modèle que vous nommez pour une tâche fonctionne toujours.
 
 ## Vitesse de l’équipage {#crew-speed}
 
@@ -257,6 +270,7 @@ Si la revérification ne trouve aucun changement, la carte propose aussi de rée
 Certains fournisseurs peuvent continuer à répondre avec des crédits que vous avez configurés chez eux.
 Pour un compte Claude, Codex ou OpenCode Go, le menu propose **Continuer avec les crédits**.
 Votre équipage ne dépense alors des crédits qu’après toutes les allocations incluses.
+Tant que cette option est désactivée, un membre d’équipage sur un compte dont l’allocation est épuisée s’arrête à son prochain point sûr au lieu de dépenser des crédits.
 Infinitary n’achète jamais de crédits et ne fixe pas leur limite ; c’est le site du fournisseur qui le fait.
 OpenCode Go dépense votre solde OpenCode, dès lors que **Use balance** est activé sur opencode.ai.
 OpenCode n’indique pas s’il est activé, Infinitary l’apprend donc de sa réponse : s’il est désactivé, ou si votre solde ou votre budget est épuisé, OpenCode refuse et votre équipage cesse d’utiliser ce compte jusqu’à la réinitialisation de son allocation.
@@ -266,7 +280,7 @@ Une fois ce réglage modifié sur opencode.ai, appuyez sur **Actualiser** dans R
 
 ChatGPT peut donner à un compte Codex des réinitialisations enregistrées.
 Chacune renouvelle une allocation avant qu’elle ne se réinitialise d’elle-même.
-La ligne du compte indique combien il en détient et où en utiliser une, comme « 1 réinitialisation enregistrée · à utiliser sur chatgpt.com ».
+La ligne du compte indique combien il en détient et où en utiliser une, comme « 1 réinitialisation enregistrée à utiliser sur chatgpt.com ».
 
 Tant que l’une d’elles peut être utilisée maintenant, le menu du compte propose **Utiliser une réinitialisation enregistrée**.
 La carte qui indique qu’une allocation est épuisée le dit aussi, avec le même bouton et un lien vers la page d’utilisation sur chatgpt.com.
@@ -313,8 +327,8 @@ Si aucun **Profil de raisonnement** ne convient, laissez **Détecter lors de la 
 L’enregistrement garde un réglage après avoir observé un changement dans le raisonnement et vérifié les niveaux proposés, ou, pour les niveaux que votre serveur liste, une fois que le serveur les accepte, comme décrit ci-dessous. Il peut envoyer jusqu’à quatre courtes requêtes de détection par modèle, que le serveur peut facturer.
 S’il trouve un réglage, la ligne indique **Suit votre niveau de raisonnement** ou **Raisonnement actif à tous les niveaux** si le serveur n’a qu’un interrupteur.
 Si la liste des modèles de votre serveur indique les niveaux de raisonnement d’un modèle, sa ligne affiche **Le serveur liste** et ces niveaux, et l’enregistrement essaie exactement ceux-là, **Très élevé** et **Max.** compris, avec deux courtes requêtes chacun. Le modèle ne propose ensuite que les niveaux listés que le serveur a acceptés ; un niveau refusé est nommé sur la ligne après **Non proposé : le serveur a refusé**.
-Si aucune réponse ne montre que le réglage change le raisonnement du modèle, comme sur un serveur qui le masque, le modèle propose quand même les niveaux listés que le serveur a acceptés, et sa ligne affiche **Niveau envoyé · raisonnement non visible**.
-Choisissez **Celui du modèle · rien n’est envoyé** pour ignorer la détection. Avec ce choix ou si rien n’est trouvé, Infinitary n’envoie aucun réglage.
+Si aucune réponse ne montre que le réglage change le raisonnement du modèle, comme sur un serveur qui le masque, le modèle propose quand même les niveaux listés que le serveur a acceptés, et sa ligne affiche **Niveau envoyé, raisonnement non visible**.
+Choisissez **Celui du modèle, rien n'est envoyé** pour ignorer la détection. Avec ce choix ou si rien n’est trouvé, Infinitary n’envoie aucun réglage.
 Le tableau **Modèles** affiche alors son raisonnement comme **Celui du modèle** : le modèle raisonne, ou non, selon son serveur.
 Si **Enregistrer** voit le modèle raisonner malgré tout, sa ligne affiche **Raisonne de lui-même**.
 Si votre serveur refuse les réglages qu’envoie le **Profil de raisonnement** d’un modèle mais répond sans eux, **Enregistrer** l’indique sous le raisonnement de ce modèle et garde le profil choisi.
@@ -342,12 +356,15 @@ Définissez-le depuis le menu du compte avec **Budget de dépenses**, depuis le 
 Un jour commence à minuit, une semaine le lundi et un mois le 1er, à l’heure de l’ordinateur où vit votre second.
 Infinitary compte ce que le compte a dépensé sur cette période à partir du prix de chaque modèle, sur n’importe lequel de vos ordinateurs, et votre équipage pèse le compte comme il pèse l’allocation d’un abonnement.
 Tant que les dépenses sont en retard sur un rythme régulier jusqu’à la fin de la période, l’équipage utilise davantage le compte ; dès qu’elles sont en avance, l’équipage utilise d’abord d’autres comptes.
-Quand le budget est dépensé, le compte est mis en pause jusqu’au début du jour, de la semaine ou du mois suivant.
+La réponse qui épuise le budget arrête le compte : un membre d’équipage qui travaille dessus s’arrête à son prochain point sûr, et son travail attend le début du jour, de la semaine ou du mois suivant, ou que vous augmentiez ou retiriez le budget.
+Votre second termine la réponse qu’il est en train de donner ; une carte nomme ensuite le budget et propose de l’augmenter.
 Avec deux comptes OpenRouter ou Amazon Bedrock ou plus, donnez un budget à chacun : tant qu’ils n’en ont pas tous un, tous sont pondérés comme sans budget.
 Une API personnalisée a d’abord besoin d’un prix ou de **Gratuit** sur chaque modèle, et une API personnalisée dont tous les modèles sont **Gratuit** n’a rien à compter.
 Quand des réponses n’avaient pas de prix ou pas de nombre de jetons, la ligne indique que son montant est au moins celui affiché ; sans aucune réponse avec un prix pour l’instant, le compte est pesé comme sans budget.
 Un lecteur d’allocation, s’il est défini, l’emporte sur un budget.
 **Why this model** et la carte d’une allocation épuisée nomment le budget.
+Un plafond que vous fixez chez OpenRouter même fonctionne aussi : quand il est épuisé, le travail de votre équipage sur ce compte s’arrête et attend, et votre second vous le dit.
+Le travail reprend dès que le plafond se réinitialise ou que vous l’augmentez chez OpenRouter, sans nouvelle connexion.
 
 ### Connexions depuis un fichier {#connections-from-a-file}
 

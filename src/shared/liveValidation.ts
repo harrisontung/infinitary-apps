@@ -352,9 +352,19 @@ export const validationPermissionSchema = z.object({
       offer: z.string(),
       action: z.string(),
       lifecycle: z.string().optional(),
+      /** When the request first went up on this card; a revision keeps it. Absent on a record kept before. */
+      at: z.number().optional(),
     })
     .optional(),
-  answer: z.object({ at: z.number(), action: z.string(), label: z.string() }).optional(),
+  answer: z
+    .object({
+      at: z.number(),
+      action: z.string(),
+      label: z.string(),
+      /** The card whose own words the standing override's are, as `ValidationAllowance.wordsCard`. */
+      wordsCard: z.string().optional(),
+    })
+    .optional(),
   outcome: words.optional(),
   /**
    * INF-16179: the version a validation write started at when it is not the
@@ -410,6 +420,24 @@ export function validationEffectActsAt(permission: ValidationPermission, head: s
     return request.head === head;
   if (permission.state === "requested" || permission.state === "approved") return true;
   return (permission.startHead ?? request.head) === head;
+}
+
+/** The card whose own words `validationConsentWords` quotes; undefined for a direction and words the captain typed. */
+export function validationConsentCard(permission: ValidationPermission): string | undefined {
+  const { yes, answer } = permission;
+  if (!yes || yes.startsWith("d:")) return undefined;
+  return yes === STANDING_WORDS_FROM ? answer?.wordsCard : yes;
+}
+
+/**
+ * The card the captain's answer to a request is from: the one they clicked, or
+ * the one a kept yes was given on. Null where a direction's words answer it,
+ * and undefined where the standing override's do and it keeps no card.
+ */
+export function validationAnswerCard(permission: ValidationPermission): string | null | undefined {
+  const { yes, decision } = permission;
+  if (yes?.startsWith("d:")) return null;
+  return yes ? validationConsentCard(permission) : decision?.card;
 }
 
 /** Private audit words; the allowance id remains in the typed record. */
@@ -643,7 +671,18 @@ export function changedShownCheck(
 export type ValidationAllowance = {
   card: string;
   at: number;
+  /**
+   * When the captain's click confirmed the standing direction this yes is, or
+   * rests on; absent on any other yes. `at` is when the yes was saved, which
+   * can be long after.
+   */
+  heardAt?: number;
   revision?: number;
+  /**
+   * The card whose own words the standing override's are (`HoldOverride.card`),
+   * absent where the captain typed them; any other yes names its own in `card`.
+   */
+  wordsCard?: string;
   /** The checks this yes lists, when its card listed them; it covers no other. */
   checks?: readonly ListedCheck[];
 };
@@ -675,6 +714,31 @@ export function yesListsCheck(
   );
 }
 
+/**
+ * The newest unanswered request for this same check, by `yesListsCheck`'s
+ * match, whose card still asks it. `asks` says whether a card does.
+ */
+export function waitingCheckQuestion(
+  state: LiveValidation,
+  scenario: ValidationScenario,
+  asks: (decision: NonNullable<ValidationPermission["decision"]>) => boolean,
+): { request: string; card: string; at: number } | undefined {
+  let newest: { request: string; card: string; at: number } | undefined;
+  for (const { request, scenario: shown, state: now, decision, at } of state.permissions) {
+    const wentUp = decision?.at ?? at;
+    if (
+      request.kind === "check" &&
+      now === "requested" &&
+      decision &&
+      asks(decision) &&
+      yesListsCheck([listedCheck(shown)], scenario) &&
+      (!newest || wentUp > newest.at)
+    )
+      newest = { request: request.id, card: decision.card, at: wentUp };
+  }
+  return newest;
+}
+
 export function checkApproval(
   state: LiveValidation,
   scenario: ValidationScenario,
@@ -692,7 +756,8 @@ export function checkApproval(
             entry.card === permission.yes &&
             (entry.checks
               ? yesListsCheck(entry.checks, scenario)
-              : entry.at === permission.answer?.at &&
+              : // `answer.at` may be when a direction's words were given, earlier than its save.
+                entry.at === (permission.allowanceSnapshot?.at ?? permission.answer?.at) &&
                 entry.revision === permission.allowanceSnapshot?.revision),
         )),
   );

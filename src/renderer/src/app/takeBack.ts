@@ -38,13 +38,9 @@ export function revertibleFor(turn: LastTurn | null, now: number): number | null
   return round ? round.sentAt + TAKE_BACK_WINDOW_MS - now + 1 : null;
 }
 
-/** The last turn with the message `askId` marked taken back, wherever it stands. */
-export function markedTakenBack(turn: LastTurn | null, askId: string): LastTurn | null {
-  if (!turn) return turn;
-  if (turn.askId === askId) return { ...turn, takenBack: true };
-  if (turn.previous?.askId === askId)
-    return { ...turn, previous: { ...turn.previous, takenBack: true } };
-  return turn;
+/** Whether a round the window holds waits for Try again after an interrupt. */
+export function waitsForTryAgain(turn: LastTurn | null): boolean {
+  return turn?.reply?.interrupted === true || turn?.previous?.reply?.interrupted === true;
 }
 
 /** A reply line's words: the window's own for a message no turn read or one whose turn the captain interrupted, which the core marks typed. */

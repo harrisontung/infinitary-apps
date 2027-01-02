@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { gzipSync } from "node:zlib";
 import { CARD_FILE_PIECE_BYTES } from "../../../src/shared/cardFiles";
 import { MOVING_BOX_SOUND_MP4, withSpaceBeforeMedia } from "../../helpers/mp4Fixture";
 import type { ScriptedCall } from "../../helpers/scriptedCalls";
@@ -9,6 +8,7 @@ import { writeFilesCalls } from "../crewCards";
 import { DEMO_POSTER } from "../demoFixtures";
 import type { Scenario } from "../mockProvider";
 import { calledTool } from "../providerRequest";
+import { writeZippedFileCall } from "../zippedFile";
 
 /**
  * Marker prompt: the mock crewmate writes the boiler engineer's report, a
@@ -70,22 +70,12 @@ export const CARD_FILES_VIEW = {
 
 const FILES = Object.values(CARD_FILES_VIEW);
 
-/**
- * The files written by the crewmate's shell, the walkthrough sent gzipped:
- * past one piece it is longer than one shell call takes, and its free space
- * is zeros.
- */
+/** The files written by the crewmate's shell; the walkthrough is longer than one plain call takes. */
 function writeCalls(): ScriptedCall[] {
   const { walkthrough } = CARD_FILES_VIEW;
-  const sent = gzipSync(walkthrough.bytes).toString("base64");
   return [
     ...writeFilesCalls(FILES.filter((file) => file !== walkthrough)),
-    {
-      name: "bash",
-      args: {
-        command: `mkdir -p shots && printf '%s' '${sent}' | base64 --decode | gunzip > ${walkthrough.path}`,
-      },
-    },
+    writeZippedFileCall(walkthrough),
   ];
 }
 

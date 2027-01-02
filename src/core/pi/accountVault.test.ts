@@ -326,6 +326,25 @@ describe("AccountVault", () => {
     expect(log).toEqual([`hold ${account.id}`, `release ${account.id}`]);
   });
 
+  it("adds no account when a cancel lands after the provider finished", async () => {
+    const paths = freshPaths();
+    const vault = AccountVault.create(paths);
+    const abort = new AbortController();
+    const late = bridge();
+    const adding = vault.add("openai-codex", "oauth", {
+      ...late,
+      get signal() {
+        // The provider has written its credential by the first read after it.
+        const runtime = fakes.runtimes.at(-1);
+        if (runtime && existsSync(runtime.authPath)) abort.abort();
+        return abort.signal;
+      },
+    });
+    await expect(adding).rejects.toThrow("Sign in cancelled");
+    expect(vault.list()).toEqual([]);
+    expect(AccountVault.create(paths).list()).toEqual([]);
+  });
+
   it("produces bindings that reference only the account's own store and no secret", async () => {
     const paths = freshPaths();
     const vault = AccountVault.create(paths);

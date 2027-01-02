@@ -1,8 +1,7 @@
-import { constants } from "node:os";
 import { setTimeout as pause } from "node:timers/promises";
 import { app } from "electron";
-import koffi from "koffi";
 import { hostPlatform } from "../core/platform";
+import { REMOVED_PROGRAM, runningFile } from "../core/runningFile";
 import { appExecutable } from "./appExecutable";
 import { followInstalledProgram, programIdentity } from "./runCommand";
 
@@ -16,9 +15,6 @@ import { followInstalledProgram, programIdentity } from "./runCommand";
  * and then never answers when asked for the update.
  */
 
-/** What `runningProgram` gives for a program whose own file is deleted: no installed file reads as it. */
-export const REMOVED_PROGRAM = "removed";
-
 /** Marks a start this file made, so a Mac that misreads its files starts the app again once, never in a loop. */
 export const FROM_INSTALLED_ARG = "--from-installed-copy";
 
@@ -28,29 +24,6 @@ const OUT_OF_PLACE_MS = 10_000;
 /** Past the end of an install under way as the window opened: one takes about 9 s here, and a slow Mac longer. */
 const INSTALL_MS = 120_000;
 const READ_EVERY_MS = 1_000;
-
-/** `PROC_PIDPATHINFO_MAXSIZE` (sys/proc_info.h). */
-const PATH_BYTES = 4096;
-
-/** Where the file a program runs is now, followed through a move; `REMOVED_PROGRAM` once deleted, null unread. */
-export function runningFile(pid: number): string | null {
-  // i18n-exempt: a native function signature, never shown to a person.
-  const signature = "int proc_pidpath(int pid, _Out_ void *buffer, uint32_t size)";
-  try {
-    const read = koffi.load("/usr/lib/libSystem.B.dylib").func(signature) as (
-      pid: number,
-      buffer: Buffer,
-      size: number,
-    ) => number;
-    const buffer = Buffer.alloc(PATH_BYTES);
-    const length = read(pid, buffer, PATH_BYTES);
-    if (length > 0) return buffer.toString("utf8", 0, length);
-    return koffi.errno() === constants.errno.ENOENT ? REMOVED_PROGRAM : null;
-  } catch (error) {
-    console.warn(`[app] could not read which file runs: ${(error as Error).message}`);
-    return null;
-  }
-}
 
 /**
  * The app's executable in the copy this process runs, as `programIdentity`

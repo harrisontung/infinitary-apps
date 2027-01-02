@@ -122,7 +122,7 @@ Joining says the same in every place the person reads it:
   It can control your first mate and takes no work.", from the `can` on `device_joined` (`deviceJoinedOnlySaid`), naming this computer as a place (`PLACE_SAID`) so a computer that controls it names the first mate's computer; the link panel's joined line says the same, and asks for no project or sign-in from a computer that only controls.
 - A computer that only controls gets no setup card (below, "Finishing its setup").
 - The first mate's card for a computer the captain asked to only take work or only control opens + A computer with only that switch on (`addFormCan`, `abilityFormOffer`, below, "Asking the first mate").
-- Settings -> Devices' first mates list says of one this computer takes work for but cannot control "Cannot control it · This computer takes work for it",
+- Settings -> Devices' first mates list says of one this computer takes work for but cannot control "Cannot control it This computer takes work for it",
   with no Switch (`docs/view.md`,
   "A computer that cannot control");
   the row of the first mate its window shows says it takes work only once that work is set up.
@@ -184,7 +184,7 @@ The app checks them itself, so they hold whichever decision model answers and wh
   Both go through `inf:devices:set-hours` with a device's id,
   or `"this"` for the first mate's own computer,
   and the hours or null,
-  and each change leaves one Activity line naming who changed it and the computer ("Captain · set the hours Mac mini takes work the app sends it on its own").
+  and each change leaves one Activity line naming who changed it and the computer ("Captain set the hours Mac mini takes work the app sends it on its own").
   A device that runs no work, an id not on the list and a zone the computer does not know are refused.
 - **Where they show.**
   Each computer's row reads "Takes work the app sends it on its own at any time", or "only" followed by its hours in the window's language, naming the zone when it is not the window's own.
@@ -410,7 +410,14 @@ A command that gets Infinitary from this Mac alone keeps ten minutes, and the ex
 `inf:devices:invite` with `command` (`another-mac` or `another-user`) answers the link and the command (`joinCommand`, `src/core/devices/joinCommand.ts`): the command for another Mac carries a link for kind `mac`, and the one for another user a link for kind `work`.
 A Mac joined by its command can open Infinitary there any time to control this one, with no new link (`docs/view.md`, "A Mac that runs work"), and its Terminal says so.
 A Linux computer joins a Mac or a Linux home by the command for another computer, with or without a screen (INF-1181); one with a screen may instead paste a link into its own Infinitary at its first launch (`docs/view.md`, "Joining"), and a Mac joins a Linux home either way: each runs its own system's Infinitary, and its work runs in that system's background (`docs/helper.md`, "In the background").
-On Linux with no display (neither `DISPLAY` nor `WAYLAND_DISPLAY`), Infinitary's window does not start: it says "Infinitary's window needs a screen, and this computer has none." and "To run your first mate's work here, use Run a command there in Devices on your other computer, then run that command here.", and exits 1 (`src/main/noScreen.ts`).
+On Linux with no display (neither `DISPLAY` nor `WAYLAND_DISPLAY`),
+Infinitary's window does not start:
+it says "Infinitary's window needs a screen,
+and this computer has none." and "To run your first mate's work here,
+use Run a command there in Devices on your other computer,
+then run that command here.",
+names `infinitary help` for the commands that start it with no window,
+and exits 1 (`src/main/noScreen.ts`).
 The command for another computer runs on a Mac or on a Linux computer with an x64 or ARM64 chip, and gets Infinitary for that computer's system (below, "Infinitary for another system").
 A Mac with no Infinitary to send for any system - a development run, or an installed one that is no release - refuses to make it at once: "This copy of Infinitary cannot send itself to another computer; only an installed one can."
 A Linux home with none to send still makes it, since a Linux computer with Infinitary installed joins with that copy; on any other computer the command says "MacBook Pro cannot send Infinitary for this computer.", "Install Infinitary here, then run this command again." and "Nothing changed on this computer." once the home answers it has nothing to send.
@@ -427,7 +434,26 @@ A Linux home with none to send still makes it, since a Linux computer with Infin
   The script is the same every time and names no value; every value is its own quoted word after it, so nothing a name holds can change what runs.
   On a system Infinitary does not run on (`uname -s` and `uname -m`: anything but a Mac, or Linux on x64 or ARM64) it stops before anything else: "Infinitary does not run on this computer's system.", "It runs on Macs, and on Linux computers with an x64 or ARM64 chip." and "Nothing changed on this computer."
   On Linux it then looks for Infinitary installed there, in three ways in this order (captain's picks on INF-1181).
-  Where it is installed - the Ubuntu package's program (`UBUNTU_PACKAGE_BIN`) or an `infinitary` on the search path - it downloads nothing: it asks that copy its `work version`, and where it is not this Mac's version it stops with "The Infinitary installed on this computer is not version 0.13.0, which MacBook Pro runs.", then the one line that updates the package where `dpkg-query` knows an `infinitary` package ("Update it with this line, then run this command again:" and `linuxUpdateCommand`'s line), or "Update it to version 0.13.0, then run this command again.", and "Nothing changed on this computer."
+  Where it is installed - the Ubuntu package's program (`UBUNTU_PACKAGE_BIN`) or an `infinitary` on the search path - it downloads nothing:
+  it asks that copy its `work version`,
+  reads the version from the line that starts with "Infinitary " and a digit,
+  past any note printed before it,
+  and where it is not this Mac's version it stops with "The Infinitary installed on this computer is not version 0.13.0,
+  which MacBook Pro runs.",
+  then the one line that updates the package where `dpkg-query` knows an `infinitary` package ("Update it with this line,
+  then run this command again:"
+  and `linuxUpdateCommand`'s line),
+  or "Update it to version 0.13.0,
+  then run this command again.",
+  and "Nothing changed on this computer."
+  A copy that names no version could not start,
+  as in a container that keeps it from making its sandbox,
+  so no update is offered:
+  the command says "The Infinitary installed on this computer could not start.",
+  then "It said:"
+  and what that copy printed,
+  when it printed anything,
+  and "Nothing changed on this computer."
   Otherwise it starts that copy as `work join <link>`, which asks its own yes (`docs/helper.md`, "Joining").
   On Ubuntu 24.04 or 26.04 (`/etc/os-release`, `UBUNTU_PACKAGE_RELEASES`) with none installed, it asks `sudo -n true` before its yes, and an account sudo refuses outright, which is any answer but sudo's words that it needs the password (`SUDO_ASKS_PASSWORD_CASE`, as the look reads them), stops with "Infinitary is not installed on this computer, and this account cannot install software.", "Use an account that can, or install the Infinitary package for this system, then run this command again." and "Nothing changed on this computer."
   After its yes it gets the Ubuntu package from this Mac with the link's code (`package: "deb"` on `FETCH_APP_PATH`), which answers its SHA-256 in `FETCH_APP_SHA256_HEADER`, says "Installing Infinitary, which may ask for this account's password.", and installs it with `sudo apt-get install`, which asks the password on the terminal; a wrong password or a refused install says "Could not install Infinitary on this computer." and "Nothing changed on this computer.".
@@ -449,7 +475,14 @@ A Linux home with none to send still makes it, since a Linux computer with Infin
   Only after a yes does it get Infinitary.
   On a Mac, when this Mac's version is published, the command first asks this Mac whether its code is still open, which sends nothing and spends nothing (`check`, below), then downloads that version there itself from its public release over HTTPS with the instructions a Mac reached by its address runs (`MAC_DOWNLOAD`, below, "Downloading on a Mac reached by its address"): its own curl, the published SHA-256, its own ditto and its own codesign against the release's publisher.
   Its count rewrites one Terminal line in place, "Downloading Infinitary… 200.6 MB of 401.1 MB", or "200.6 MB so far" when the release states no size, and the line ends ", done." once the copy is checked and unpacked.
-  The download stops after two minutes with no byte moving, or once what is left of the link is only what a copy from this Mac needs on a slow network, so that copy and the join still finish in time (captain's choice on INF-369): a minute to unpack it and join, plus the download's stated size at 1 MB a second, since this Mac's copy is the same app, compressed alike.
+  A crawl moves it to GitHub's copy, or ends it for this Mac's copy (below, "Two places for a paired computer's download").
+  The download also stops after two minutes with no byte moving,
+  or once what is left of the link is only what a copy from this Mac needs on a slow network,
+  so that copy and the join still finish in time (captain's choice on INF-369):
+  a minute to unpack it and join,
+  plus the download's stated size at 1 MB a second,
+  since this Mac's copy is the same app,
+  compressed alike.
   One that failed or stopped says "Could not download Infinitary, so getting it from MacBook Pro instead.", and one that did not match its checksum or publisher "The download did not match, so getting Infinitary from MacBook Pro instead.".
   Otherwise - a development or unpublished version, Linux, or after that line - it gets Infinitary from this Mac with the link's code, naming its own system and chip ("Getting Infinitary from MacBook Pro… done."), unpacks it in a temporary folder - a Mac the home's gzipped tar, or a published zip with its own ditto; Linux keeps the AppImage as it came, in its own cache folder rather than a shared `/tmp`.
   Either way it starts that copy as `work join --fetched <app> <link>`, which joins without asking again and keeps the copy (`docs/helper.md`, "Joining").
@@ -599,6 +632,10 @@ A Mac that never asked for one is `password-off`.
 Once the key is in, the look runs again with it and the add goes on as above, with no password.
 A key placed that the Mac still does not let in is `key-not-taken`.
 
+An administrator step from another computer's window types a password through the same askpass (`writeAskpass`) and options,
+on its own order of sign-ins and with no key placed (`docs/required-actions.md`,
+"Running from another computer").
+
 Infinitary's own key is made with `/usr/bin/ssh-keygen` the first time it is needed: ed25519, no passphrase, named `infinitary`, in `devices/ssh-key/`, a 0700 folder that appears whole or not at all, with both halves 0600 (`makeOwnKey`, `src/core/devices/ownKey.ts`).
 The addresses where it is let in are kept in `devices/ssh-key-placed.json`, 0600 (`PairingHostTrust.ownKeyPlacedAt`).
 Every later `ssh` to such an address, the setup's, an update's, a removal's and this Mac's own connection, offers that key first with `-i`, only the keys named (`IdentitiesOnly=yes`) and none added to an agent (`PairingHostTrust.sshOptions`), so the captain's other keys and agent are not needed there.
@@ -683,6 +720,11 @@ Any other computer gets the copy of Infinitary published for its system at this 
 Its SHA-256 is the one the tap's builds file names for this version, written after the release fetched every file back; a version the file no longer names, once a newer one is published, is checked against the `.sha256` its release publishes beside the file.
 The feed says "Getting Infinitary for Studio's system from its published release, and checking it." while it is got, and the row still reads "Preparing Infinitary for Studio…".
 Bytes that do not match are refused as `build-unverified` and kept nowhere; a tap that cannot be reached, or a version with no such build, is `no-build`.
+When the download host crawls or fails,
+this computer gets the file from GitHub's copy by the rule its own update follows,
+one way back included,
+since no other computer holds that build (`docs/alpha.md`,
+"An update that crawls").
 Matching bytes are kept in `devices/builds/<version>/<system>-<chip>/`, checked again against the published checksum each time they are sent, used as they are when the tap cannot be reached, and deleted once another version's are kept.
 The other computer checks the copy against the same SHA-256 when it arrives (`sha256sum`, or a Mac's `shasum`), so a copy cut short is never kept.
 The same build answers a computer that names its system where it gets Infinitary (above, "Getting Infinitary from this Mac"): the command run on a Linux computer, and a computer updated over the connection, which this computer gets and checks before it asks the update order, so its copy starts at once.
@@ -769,9 +811,14 @@ The window asks its first mate for the step with `JoinAtOptions.reach`, and besi
 
 Whether a computer joins from this Mac itself is this Mac's own finding, never the device's word (`onThisMac`, below, "The saved list").
 A connection forwarded through SSH reaches this Mac from its own loopback, so for a Mac added by its address the socket cannot tell; the look tells instead, before the link exists (`placeLocalityChallenge`, `src/core/devices/locality.ts`).
-This Mac leaves a fresh token in a file of its own under `/tmp`, which only this Mac has and which every user on this Mac can read, and the look reads that path there.
+This Mac leaves a fresh token in a file of its own under `/tmp`,
+or a Windows PC in its shared app data folder (`everyUsersFolder`,
+`src/core/platform.ts`),
+which only this computer has and which every user on it can read,
+and the look reads that path there.
 The token read back means the other end is this Mac, as the captain's user or another one; anything else is another Mac.
 The file goes once the look ends, holds no secret, and nothing names this Mac's hardware.
+The files command leaves the same folder for a computer that runs work to list (`docs/files/another-user.md`, "How the home knows").
 The link carries what the look found (`locality`), and pairing reads it in place of where the device's socket dialed from.
 So the user Infinitary runs as on this Mac is still refused (`same-user`), another user here is still this Mac, and another Mac whose user has the same number joins.
 It guards a mistake, as `same-user` always has: code already running as the captain could answer either way.
@@ -786,7 +833,7 @@ How this Mac reaches each computer it set up over Remote Login is kept in `devic
 `connection` is how it reaches this Mac: `ssh` when it reaches this Mac only through this Mac's own SSH connection to `address` (below, "Through the home's SSH"), as every Mac added by its address does, and `network` when it dials this Mac's address itself.
 `cleanups` holds what this Mac has yet to remove on a computer it took off the list (below, "Removing it there"): `{ "<id>": { "address", "name", "at" } }`, bound to that computer's id.
 A computer found again over Remote Login keeps the address that found it, whichever way it was added first, so Match and Remove reach it there; on a home run from source, Match builds its commit over the connection instead ("Matching the home's build").
-Settings -> Devices names it by it ("a computer · sam@mini.local").
+Settings -> Devices names it by it ("a computer sam@mini.local").
 A file that cannot be read leaves every computer on the list and none reached over SSH, and is never written over, so nothing in it is lost; moving it away starts it over.
 
 ### Updating by itself
@@ -965,7 +1012,17 @@ Infinitary at its first launch joins the first mate on another computer by the a
 It signs in there with the person's own SSH, as adding a computer does, and runs one fixed command, `COMPUTER_LINK_COMMAND` in `src/shared/phoneLink.ts`, one line for any login shell under the same rule as the phone's.
 That command asks the same door for `/link?for=computer`, as `infinitary link` does, and prints `infinitary-computer-link 1 answer <json> <status>`, or `infinitary-computer-link 1 none <why>` (`readComputerLinkAnswer`).
 Its reasons are the phone's - no app open, one too old to have a door, or a Linux computer with no curl - and `controls`, a running app that controls another computer: it opens no door, and keeps that computer's grant in `joined/home.json`.
-A door that answers 404 is an Infinitary from before `/link`, read as too old; one that made no link answers its 503, read as refused.
+With no door, two more facts are read first.
+An open Infinitary whose organization closes every network kind leaves its process number in `phone-door-closed`,
+beside the door's folder (`sayDoorClosed`),
+read as `organization` while that process runs.
+An account with no first mate of its own that runs work for one elsewhere (`work/home.json`,
+in an older data folder too while it has not moved) answers `works-for` and that home's public pin,
+and nothing else of the grant.
+A door that answers 404 is an Infinitary from before `/link`,
+read as too old;
+one that made no link answers its 503,
+read as `organization` when the managed policy refused it and as refused otherwise.
 `RemoteLogin.linkAt` runs it with no feed line, and refuses a link that carries this app's own pin.
 The link stays in the main process (`ShellJoins.joinAt`, `src/main/shellJoin.ts`, `inf:devices:join-at`): the window reads only the paste path's question, and `inf:devices:join-held` joins with the held link as a pasted one joins, dialing first the host SSH reached (`linkDialingFirst`).
 Beside a command the window started, the command's first mate runs `RemoteLogin.linkAt` and answers the link over the local door with `inf:devices:link-at`, which only the window's program asks: the window's page is served no such request, and `infinitary-axi` reaches none (`PROGRAM_ONLY_CHANNELS`, `src/shared/ipc.ts`; `docs/run.md`, "Joining another computer").
@@ -973,15 +1030,47 @@ No log, feed line, record entry or file carries it.
 
 ## Setting the first mate up from a first launch
 
-The welcome screen's Another computer sets the first mate up on a computer by its address (`docs/first-launch.md`, "Setting it up from here"), as one core request on this computer alone, `inf:devices:home-at` (`reach: "home"`), asked again with each answer: the key line, the password once, the yes to an `infinitary` account after a root sign-in on Linux, Infinitary already running there, a stop at a step, or the first mate started there.
+The welcome screen's Another computer sets the first mate up on a computer by its address (`docs/first-launch.md`,
+"Setting it up from here"),
+and any window does the same as Set up a new first mate (`docs/view.md`),
+as one core request on this computer alone,
+`inf:devices:home-at` (`reach: "home"`,
+asked by the window's program,
+never its page),
+asked again with each answer:
+the key line,
+the password once,
+the yes to an `infinitary` account after a root sign-in on Linux,
+Infinitary already running there,
+a stop at a step,
+or the first mate started there.
 `RemoteLogin.homeAt` (`src/core/devices/homeAt.ts`) reuses adding a computer's key read, sign-in, look, Ubuntu package and copies; the look also says whether a Linux computer runs systemd (`farSystems.ts`).
 The copy goes into that account's `~/Applications` (`homeReceive`, `src/core/devices/farHome.ts`), then `HOME_START` runs its `start-at-boot` and says whether that computer has a private-network address, the firewall `firewallKeepsOut` would name there, whether a Mac account is logged in and whether a Linux account lingers.
 `MAKE_ACCOUNT` makes the ordinary account, keeps an existing one, adds root's authorized keys to it as that account (`su`), so a link the account placed in its `.ssh` never leads root to another file, stops when the account has no home folder, and turns linger on; the key line said yes to is remembered under the new address too, the look's checks run again as that account, and the Ubuntu package is installed over root's sign-in, since the new account has no `sudo`.
-A look whose account already runs work for a first mate, or whose closed window joined one (`joined`, `windowHome`), stops it as `already-joined`, before an account is made and again as that account.
-The link request that finds Infinitary already running there lets the setup go on only when it answers that none is open; one that controls another computer, an answer with no link or one it cannot read stops it.
+A look whose account already runs work for a first mate,
+or whose closed window joined one (`joined`,
+`windowHome`),
+stops it as `already-joined`,
+before an account is made,
+again as that account and again just before the start,
+and names that first mate by its public pin (`home`,
+`own`;
+`src/core/devices/farLook.ts`).
+The look also asks whether anything answers at the connection port there,
+which stops it as `another-account`,
+and an organization that closes connections stops it as `organization`;
+`start-at-boot --for-window` reads that rule in the sent copy and exits 77 before it starts anything,
+and the copy is deleted.
+The link request that finds Infinitary already running there lets the setup go on only when it answers that none is open;
+one that works for another first mate stops it as `already-joined`,
+and one that controls another computer,
+an answer with no link or one it cannot read stops it.
 An SSH failure while making the account, sending the copy or starting it names its step and port as adding a computer's does (`refusedOver`), and a stop after an account was made or the package went in says so (`changed`), so the window does not say nothing changed there.
-`inf:devices:home-at-cancel` asks it to stop at the next step, deleting the copy it sent when nothing started yet; the window sends it too when the screen goes away mid-setup, and only the run under way clears it.
-It adds no computer here: the window then joins by its address (above), and the feed carries the same setup lines adding a computer does.
+`inf:devices:home-at-cancel` asks it to stop at the next step,
+deleting the copy it sent when nothing started yet;
+the shell sends it when a first launch's screen goes away mid-setup or the app quits,
+and only the run under way clears it.
+It adds no computer here: the shell then joins by its address (above), and the feed carries the same setup lines adding a computer does.
 
 ## One computer, one entry
 
@@ -1070,6 +1159,15 @@ An address the welcome no longer offers is dropped then, and the grant is writte
 Each dial tries the address that answered last alone, then every address the grant keeps at once, then, when none answered with this Mac's key, every address heard announcing Infinitary on the local network at once beside the one that answered last (`dialHome`, `src/core/devices/dial.ts`; above, "Announcing to devices").
 Listening asks the system's Bonjour - macOS's own `dns-sd -B` then `-L`, Avahi's `avahi-browse --resolve` on Linux, Windows' own network browsing on Windows (below), or a development run's `INFINITARY_DNS_SD` stand-in - and sends nothing (`homeFinder`, `src/core/devices/findHome.ts`); a computer with none of them has no last way to try.
 A dial that stops - its connection closed, as when the app quits, or another address came - ends the listening with it and stops each run it started, so none outlives the app (`DialOptions.find`, `HomeLink.close`).
+Each run of a listening program has ten seconds of its own (`RUN_LIMIT_MS`,
+`src/core/devices/findHome.ts`),
+since the next try waits for the listening to end and `avahi-browse --terminate` never ends when a home takes its announcement back,
+as it does when it quits,
+while its address is being looked up.
+A run that passes them is stopped and what it heard until then is dialed;
+on a Mac or Linux one that ignores the stop is killed a second later (`runDnsSd`,
+`src/core/devices/dnsSd.ts`),
+and on Windows the stop itself ends it.
 The first address that answers with this Mac's key wins and the others are closed; one that answers with another key is refused with `HomeKeyMismatchError` and nothing of it is kept, as at the address that answered last, so another computer that took this Mac's old address or announces Infinitary under its name is never taken for it.
 The address that answered is kept as `at`, dialed first from then on.
 How often a device tries again stays as it was (`HomeLink`'s retry steps).
@@ -1142,6 +1240,9 @@ Pairing and its key checks are left as they are: the new home shows the same key
 
 Before the move starts, the switch opens the Ready list under the row: each gap on that computer, asked of it with `inf:home:ready` (`homeMoveFactsSchema`, `src/shared/homeMove.ts`).
 A gap that keeps the move from starting shows in `--warn`: that computer is out of reach or runs a version without the change, the two run different versions, a first mate of its own already answers there, it cannot start the first mate in the background, it offers no address another device could reach, it answers at none of the addresses it offers (below), it lacks the room the move writes, this computer lacks the room to prepare it, or a started task here cannot move now, or cannot move to that computer, and its own reason says why.
+The old home words each line from the catalog in the language it speaks (`HOME_MOVE_WORDS`, `src/core/homeMove/words.ts`).
+A started task's reason is worded from the saved fact its refusal carries (`taskMoveRefusal`, `src/core/homeMove/taskRefusal.ts`).
+A window that controls the old home names it where a line says this computer (`hereAs`).
 Each address that computer offers is checked, not counted: the old home asks it `inf:home:reach` (contract change `home-move-reach`, `src/core/homeMove/reach.ts`), and it listens for 60 seconds at each of them, at that address's port, with TLS 1.3 and the key it joined with, closing each connection once its handshake ends (`ReachListener`).
 It answers each address with why it could not listen there (not its own address now, another program holds the port, or any other refusal), and its own firewall that may keep devices out, read as a home reads its own (below, "A home's firewall").
 With its built-in Tailscale on, that computer also listens on its Tailscale device at the same port for the same 60 seconds, through whichever process holds that device: the helper's dial proxy takes a listen ask (`listen`, `forwardAddr` on loopback) and holds it while the asking connection stays open, forwarding each connection it hears to the asker with the proxy's token (`listenTailscaleProxy`, `src/core/tailscale/tailscaleService.ts`; `handleListen`, `tailscale-helper/bridge.go`).
@@ -1173,6 +1274,8 @@ Such a computer is still asked, but its link stays on this computer's SSH whatev
 Only the Ready list Settings -> Devices reads (`inf:home-move:ready`) asks them: Move now's own read (`start`) asks no device again, since none of these lines blocks, and Ready to take over and Look for space to free read the list without them.
 A computer that stops answering while each started task is read against it, out of reach or its facts unanswered, is one line of its own saying it stopped answering while Infinitary checked it and to try again in a moment (`devicesMoveStoppedAnswering`), and never a reason a task cannot move: a task's refusal carries that fact beside its words (`MoveRefusal`, `src/core/placed/automaticPlacement.ts`; `readMoveOptions`, `src/core/orchestrator/computerMoves.ts`).
 A computer that answers on a version too old to say what it runs keeps its task's own line.
+Move now stays off while that line stands, like any line that blocks.
+When Move now's own read is the first to find that computer silent, the move starts all the same, since its first step asks that computer again before it gives up (below, "What crosses").
 The map shows the destination’s own paired work service as part of Home, not as another computer.
 After the move it is part of Home: the first mate arriving there takes its work over (below, "The work already there").
 A note says what will differ after the move:
@@ -1243,7 +1346,11 @@ While the old home waits for the arrive's answer (below, "The stop"), it asks th
 The ask only reads, and nothing the move decides waits on it: a computer without the change is never asked, and an ask unanswered, refused or out of reach leaves the start as the last answer said; a start with no answer shows a moving stripe in its segment and its time so far.
 Under the bar the panel says when the move began and the time left until the first mate pauses, from the bytes the copy crossed over its last two minutes (`RATE_WINDOW_MS`), counting a wait for the destination inside them as nothing crossed, said once it has copied for a minute (`RATE_AFTER_MS`); from the last copy on it says how long the first mate has paused.
 The core keeps the latest push while a move runs, and a Devices tab opened mid-move reads it at once (`inf:home-move:now`), so it shows where the move stands without waiting for the next push.
+A move that fails after the first mate stopped starts the old home's app again right after its last line, so the window that heard it is gone.
+The core keeps that push (`home-moving/ended.json`, `src/core/homeMove/endedMove.ts`), and the same read answers it in the app's next run.
+It does so from the first time the Devices tab opens until another move starts or the app starts once more.
 The move's own words show on a line inside the panel where a row cannot say them: a wait for the destination, a failure, a cancel or the offer to start the first mate here.
+A destination that cannot take the move back yet counts as such a wait, so the line names the file that holds its undo until that computer answers that the undo is done.
 Failed, cancelled, out of reach, started here and moved keep their words and buttons inside the panel, and a failed or cancelled move shows the Ready list's question and sentences above it again.
 When the Secrets stay on this computer, the panel says so under its rows until the move ends (`secretsStay`), since the Ready list may have said they go.
 A move a relaunch takes up again after the stop (below, "The stop") shows every step before the start done with no count or time, since that launch never saw them, and no time left.
@@ -1252,6 +1359,13 @@ A home on a version without `home-move-steps` sends no steps, and the window sho
 ### What crosses
 
 The move first sends every started task on this computer to the destination, as a captain's move of each would (`requestComputerMove`), so each keeps its key, branch, files and record; a task that cannot move, or whose move waits on a problem or stops, stops the move before anything else crosses.
+A destination that gives no answer about a task, as it is read, as it is asked to move or as its own move asks at its safe pause, refused nothing,
+and neither did one out of reach once that is all a task's move waits for (`waitsForDestination`, `src/core/orchestrator/computerMoveEligibility.ts`):
+the move says that computer is not answering,
+asks again every two seconds,
+a task's waiting move included (`lookAgain`),
+and gives up only once it has stayed silent for a minute (`TASKS_SILENCE_MS`,
+`src/core/homeMove/outgoing.ts`).
 Each project folder outside the data folder, and the local-only repository of tasks with no project (`default-workspace/`), crosses as a git bundle of every ref, with its remotes as saved in its git config (never as a `url.<base>.insteadOf` rule rewrites them, which `git remote get-url` applies), and is cloned there under the same place relative to the home folder or data folder, or in `fleet/` when it lay elsewhere; a folder already there is never written over, and the project lands beside it.
 The destination reads the old home's paths with the old home's own path rules, which the manifest's data folder names (`pathRulesOf`): a Windows home's `C:\...` paths on Linux or a Mac, or a Linux or Mac home's on Windows, so a project lands under its relative place or as `fleet/<its folder's name>`, never in a folder named after its whole old path.
 A project carries at most `MOVED_PROJECT_REMOTES` (32) remotes, which is all a destination reads: origin first, then the project's own remotes, then the app's task remotes (`taskRemoteName`, `infinitary-<branch>`), so a project with 32 or more live tasks still keeps origin and its own remotes, and leaves out task remotes past the limit (`carriedRemoteNames`, `src/core/homeMove/outgoingProjectReads.ts`).
@@ -1332,8 +1446,14 @@ It then leaves the new home a note, `moved-here.json` (`src/core/homeMove/movedT
 An undo puts Start at login back as it was and takes the note away.
 It answers the addresses the new home answers at; asked again while it runs or after it answered, it answers the same and places nothing twice.
 While it runs, `inf:home:arrive-steps` answers which of its four steps it is in, checking the files, putting them in place, cloning the projects or starting the first mate, with the files or the project it reached of all, and null once it answered or was undone.
-Before it changes anything of the destination's own it writes `arriving.json` in the move's folder, saying how far it went; anything that fails from there, the first mate not starting included, is undone before the refusal answers: what it placed goes, and what it set aside comes back.
-What was made again at a path set aside goes aside in turn, in `moved-away/<move>/made-since/`, so the undo deletes nothing.
+Before it changes anything of the destination's own it writes `arriving.json` in the move's folder,
+saying how far it went;
+anything that fails from there,
+the first mate not starting included,
+is undone before the refusal answers:
+what it placed goes,
+and what it set aside comes back ("The app while a move is placed",
+below).
 When that computer already runs work for the same person, the arrive takes that work over after the record is placed and before the first mate starts (below, "The work already there"), and the undo takes that back too.
 An arrive a restart cut short is undone the same way when the old home asks again, unless it had begun to start the first mate: a first mate already answering there is left as it is, one not answering is started again, and a first mate running there is the move arrived.
 Git goes on copying a project after the app that started it stopped,
@@ -1355,8 +1475,77 @@ From then on only the destination's answer decides: while that computer is out o
 A refused arrive is followed by `inf:home:abandon`; an abandon not answered, or refused, is asked again, and one that did not drop the move asks the arrive again, which answers the arrival once it is there.
 The old home starts its first mate again only after the destination answered the abandon with nothing of the move left there, and drops the mark then.
 The destination refuses that abandon while its arrive runs, once it arrived and while a first mate it started runs, so two computers never both run the first mate.
+A destination whose undo is not done answers `held` with the file or folder it cannot move or remove,
+which the old home's line names,
+and once it dropped the move it answers `kept`:
+the folder with what a first mate wrote there,
+or null for nothing (`home-move-undo-kept`).
+The old home says "nothing lost" only when that is null; an older destination answers neither, and the line then only says that the first mate starts again where it was.
 A launch that finds the mark keeps the first mate stopped: the core starts no timer, recovery or quota reading, the connection holds from its start, and the old home asks the destination again as the move would have (`OutgoingHomeMove.resume`).
 The mark goes aside with the record once the old home starts again as a Mac of the new one.
+
+### The app while a move is placed
+
+The destination's work service places the move and takes it back, and the app there may be opened at any moment of that.
+Opened on a record that is half in place it would start a second first mate, and joining the work beside it would stop the service that has to finish.
+So every start of a first mate asks `openArriving` (`src/core/homeMove/arrivingState.ts`) before the record opens and before the join, and a move or a takeover not settled answers one of three ways:
+
+- **It is being placed.**
+  No first mate starts, and a window says your first mate is moving to this computer (`ArrivingHeldError`).
+- **It starts its own first mate** (`starting`).
+  Whichever start comes is that first mate, and it first notes in the move's folder that it opens the record, `opened.json`.
+- **It is being undone** (`undoing`).
+  No first mate starts, and the window says Infinitary is putting this computer back as it was, naming the file that holds it up when there is one.
+
+The undo writes `undoing` before it looks for `opened.json`, and the start writes `opened.json` before it reads `undoing` again, so whichever comes second sees the other.
+The window leaves the work service running, and starts it when nothing holds its folder (`keepWorkGoing`, `src/main/app.ts`).
+A run started by a command or at login says the same words and ends with 1, so its starter tries again.
+
+What an undo does with what stands at the record's places depends on whether a first mate may have written there (`mayBeWrittenOn`):
+
+- With `opened.json`,
+  or on a move an earlier version began,
+  which kept no such note,
+  nothing is deleted:
+  the database goes aside first,
+  then the rest of the record,
+  the placed Claude conversations and the cloned projects,
+  all in `moved-away/<move>/made-since/`,
+  and what a hand-over's step would write over goes to `handed-over/made-since/`.
+  A database a first mate still has open refuses to move on Windows, so the undo stops before it touched anything else.
+- Otherwise only the move wrote there and the old home still has all of it, so it is removed.
+
+What was made again at a path set aside goes aside the same way, numbered when an earlier undo left one there.
+Each part is noted as gone before the next, so an undo cut short anywhere goes on where it stopped and never takes this computer's own record for the placed one.
+
+An undo that cannot move or remove a file names it:
+Windows names only the folder it was asked to move,
+so `heldFile` (`src/core/homeMove/heldFile.ts`) looks under it for the file that refuses to be given its own name,
+for four seconds at most.
+The old home asks again every two seconds,
+and this computer's work service also tries again by itself every 15 seconds,
+after a restart of it too (`IncomingHomeMove.watchUndos`),
+so an old home that is off or gone never keeps its app shut.
+A move undone that way leaves `undone.json`,
+so the old home's next arrive is told the move was cut short instead of being placed anew;
+a takeover,
+which no old home asks after,
+removes its own folder.
+
+`arriving.json` alone says how far a move went,
+so each version of it is on the drive before it takes the last one's place (`keepArriving`),
+and a power cut leaves it whole.
+One that still cannot be read,
+as after damage to the drive,
+keeps the first mate from starting and every undo and later move from touching anything:
+the window and the old home name the file,
+say the undo cannot go on by itself,
+and say to leave it and write for help.
+Once it reads again,
+the undo goes on by itself.
+A plain file beside the moves' folders,
+such as the one Finder leaves,
+is no move and keeps nothing from starting (`movesIn`).
 
 ### A destination that never answers
 
@@ -1393,6 +1582,7 @@ keeps the grant,
 and starts again as a Mac of the new home:
 a window of it that also runs its work (`ShellHome.homeMoved`,
 `src/main/shellHome.ts`).
+A record it cannot set aside is tried again, and the window says which file is held (below, "The computer it leaves").
 Its work keeps the sign-ins the first mate had there (below, "The computer it leaves").
 Run by a command with no window, the old home's run ends for good and forgets its background (`docs/run.md`).
 On the destination, its window starts again as the home itself, never as a window of the first mate it now keeps (`windowFromWork`, `src/core/helper/fromWindow.ts`).
@@ -1421,7 +1611,11 @@ is started as it is,
 never replaced by an older one.
 Start at login and every later start name that copy, and the first mate updates it in place as any copy in Applications.
 Where the copy cannot be placed, the arrive logs why in `work.log` and starts the first mate from the kept copy, as the Ready list warned.
-A first mate already running from a kept copy, moved by a version before this one, stays there until it is installed into Applications and started from there.
+A first mate already running from a kept copy,
+moved by a version before this one,
+stays there until Infinitary is installed into Applications;
+that copy's window then offers to restart the first mate from itself (docs/run.md,
+"A first mate on the work's kept copy").
 
 ### The work already there
 
@@ -1431,6 +1625,12 @@ It runs inside the arrive, after the record is placed and before the first mate 
 
 1. The service stops each conversation it holds where nothing is lost, as before an update (`saveForHandOver`, `src/core/helper/updateSaves.ts`), and from then on loads none and answers only the move's orders.
 2. Its sign-ins move into the first mate's stores (`src/core/homeMove/handOverSignIns.ts`): each subscription keeps its account id and folder, so its Claude folder and saved password item still match; where both stores hold the same provider and login, the first mate's account stays, and the service's id is answered as it.
+   A row's login is what its own side's reads last saved there:
+   a Claude login's digest,
+   and for Codex a hash of the ChatGPT account and user ids its token names,
+   saved by each allowance read (`codexLoginHash`,
+   `src/core/quota/providers/codex.ts`).
+   A row with no login, such as a Codex sign-in whose allowance was never read, is never the same as another, so both rows stay.
    A host where projects live both hold keeps the first mate's sign-in; the service's goes aside with the rest of its folder.
    Its kept browser profiles move where the first mate lacks one, and with them the records of the sites signed in there.
    No sign-in's contents are read: only the account list's rows, which hold none.
@@ -1439,6 +1639,7 @@ It runs inside the arrive, after the record is placed and before the first mate 
    The walk never follows a link (`src/core/files/noFollow.ts`):
    a link moves as a link,
    so a staged skill's link into a working copy or a person's own skill folder never brings that folder's files along.
+   What only reads right together, a database with its log or a git folder, goes aside together before the service's lands ([Files that only read right together](helper/files-that-read-together.md)).
    The stops and keeps the service holds for the task come after the first mate's own for it, so its close here runs or decides them.
    The events its conversation made that the old home never kept for good, such as those after the old home stopped, are kept beside the task's placed ledger in `crewmates/<task>/placed/handed-over-outbox.jsonl` (`carryOutbox`), since no home asks for them again; the conversation that made them holds them too.
 4. Each working copy is re-linked from the service's clone in `work/repos/` to the project folder at the same path the first mate's other tasks use (`src/core/homeMove/handOverCopies.ts`): its branch, every object its index and history log name and the branch's settings are brought into the project, the worktree's own folder is copied there, and the copy must then read the same commit, branch, index tree and working tree.
@@ -1485,7 +1686,11 @@ A hand-over an earlier version began keeps its steps in `arriving.json`, as does
 A working copy whose re-link or unpack falls back takes its own steps back the same way, marking each in the log as soon as it is back.
 A path the undo puts back that was made again meanwhile goes aside first, in `moved-away/<move>/handed-over/made-since/`, under a name no earlier undo left there, so the undo writes over nothing and leaves nothing where it removes the placed record.
 A service that starts again while a hand-over is noted and not settled loads none of its own work first (`IncomingHomeMove.holdsHandOver`): before the first mate began to start, it takes the hand-over back and then loads; after, it holds its work until the move settles, either way.
-A step the undo cannot take back yet, such as a rename refused while a file is open, stays in the move's journal: the placed record and its folders stay where they are, the destination answers the old home's abandon that it has not dropped the move, and its arrive that it is still putting that work back, and the next undo tries that step again; a service starting again holds its work while one is left.
+A step the undo cannot take back yet, such as a rename refused while a file is open, stays in the move's journal, and the next undo tries it again.
+Every older step of the same file or folder waits with it, since a file taken back past it would go aside with what the newer step still has to put there.
+While a step is left, the placed record and its folders stay where they are, and a service starting again holds its work.
+The destination then answers the old home's abandon that it has not dropped the move, and its arrive that it is still putting that work back.
+That answer never counts as why the move failed: an old home that started again meanwhile and heard nothing else gives no reason.
 A takeover hands the work over the same way, since it arrives as a move does (below, "Taking over"); the service's run then ends only once the takeover's answer, which the window reads, is written.
 Once the first mate started and the old home heard it, the service's grant and background start go aside too (`finishHandOver`), so its run ends once the old home lets go, or after ten minutes, and nothing starts it again.
 The old home may sleep, or lose its link, before the arrive's answer reaches it, and only this service answers its next ask, so the last step waits for that hearing: `unheard.json` in the move's folder keeps the move's number from the arrival on, and a restart keeps the service holding its work with its grant and background start in place (`IncomingHomeMove.holdsHandOver`).
@@ -1512,6 +1717,29 @@ and the Antigravity program's own folder goes at the next start (`docs/task-rete
 ### The computer it leaves
 
 The computer the first mate leaves, by a move or by stepping down after a takeover, starts again as a Mac of the new home that runs its work (above, "Every device follows"), and keeps the sign-ins the first mate had there, since a move never carries them.
+It keeps the new home's grant first, so a quit from here on opens as a window of the new home.
+It then closes the record's databases, its knowledge's too, before it sets the record aside,
+since Windows refuses to move a file a program has open,
+its own included (`Core.closeRecord`;
+`putRecordAside`,
+`src/core/homeMove/leaveRecord.ts`).
+A try another program's hold refuses is made again every half second for 15 seconds, and then this computer follows the new home with the record still in place.
+Before the first try it marks the record with the move's id in `record-leaving.json`, which goes aside last, so the mark stands exactly as long as anything of that record is still there.
+While it stands, each of these tries again, once:
+
+- the work run at its start, before it takes the sign-ins below, so a restart finishes it with nobody there;
+- the window of the new home as it opens, as it comes back to the front, and on Try again;
+- a first mate about to start there, which starts only once the record is aside and otherwise says which file is held (`RecordLeftError`), so it never opens the old record as its own.
+
+None of them touches anything while a move arrives there, and a move or a takeover that arrives sets the mark aside with the record.
+Nothing is deleted: what was made again at a path already set aside goes to `made-since/` in the move's folder.
+Until it is done,
+the window says which file could not move,
+with Try again (`recordLeft` on `inf:devices:this-mac`,
+`RecordLeftNotice.tsx`),
+and a run with no window says it as it ends (`RUN_WORDS.recordLeft`).
+A task's stops cross to the work before it starts, from the record in place where it could not go aside.
+A record an earlier version left in place has no mark, and stays.
 A code-host sign-in the first mate kept in Secrets is sealed into its file under this computer's own key at the move's stop, and its entry forgotten, so the work half opens it and the record carries no entry for it; after a step-down it stays an entry the work half cannot open, so it asks for that sign-in again (`docs/forge.md`, "Where a sign-in is kept").
 Its work run takes them at its start, under its folder's lock and before any sign-in loads (`takeSignInsLeftHere`, `src/core/homeMove/leavingSignIns.ts`), with the same steps as the hand-over above the other way (`src/core/homeMove/handOverSignIns.ts`):
 
@@ -1525,6 +1753,11 @@ A computer an earlier version moved the first mate away from is taken the same w
 No sign-in's contents are read: only the account list's rows, which hold none, and the work log names only counts.
 Every change on disk is noted first in the work folder's `taking-sign-ins.json` (`HandOverJournal`): a failure takes all of it back at once, and a run that ended part way takes it back at its next start before it tries again, so the work half starts with all of them or with its own.
 What that next start finds made again where it puts a sign-in back goes to the work folder's `sign-ins-made-since/`, and the files command refuses it, as it refuses the work half's signed-in sites (`docs/files.md`, "What is refused").
+The kept working files the first mate left in the main data folder come into the work folder's `kept-files/` at the same start,
+by the same rules,
+so Settings still lists them and the chosen time and Remove still end them (`takeKeptFilesLeftHere`;
+`docs/task-retention.md`,
+"Kept files on a computer a first mate leaves").
 
 After a move,
 it also keeps the jobs the first mate ran itself there running,
@@ -1694,11 +1927,35 @@ the same `SKIPPED_IN_TASK` the record's walk skips,
 through the watch's own `ignore`,
 so Node's watch never enters them (`openWatches`,
 `src/core/standby/watchThread.ts`).
-On Linux the record's recursive watches run on a thread of their own (`WatchThread`), which sends the paths they name to the main thread once per turn, at most `CHANGED_PER_MESSAGE` in a message: Node watches a folder recursively there with its own code, which goes over every entry it tracks for each entry removed, so a large removal on the main thread held it for minutes and every device's link dropped (#1697).
+On Linux the record's recursive watches run on a thread of their own (`WatchThread`),
+which sends the paths they name to the main thread once per turn,
+and every `TELL_MS`,
+100 ms,
+within a longer one,
+at most `CHANGED_PER_MESSAGE` in a message:
+Node watches a folder recursively there with its own code,
+which goes over every entry it tracks for each entry removed,
+so a large removal on the main thread held it for minutes and every device's link dropped (#1697).
 A watch thread that fails or ends is opened again at the next look, which finds what it missed; so does a look after a change the system's watch queue dropped, since Node reports no such loss.
 A full copy's list of files walks the record in turns on the main thread, giving the rest of the home its turn after every 8 ms of work (`WALK_SLICE_MS`), so a computer that runs work never misses the home's answer to its ping while a large record is listed.
 A full copy and every look wait until that first list is whole: it then reads each file before a full copy does, so a change the watch missed after the full copy read a file still differs from the list at the next look.
 The home keeps the changes on its own disk, in `standby-stream/` beside the record and never part of it, until every copy has them, but never more than a full copy's size.
+The staged copies wait in the same folder,
+which the home clears as it starts,
+with a computer named to keep a copy or none,
+and as the last copy stops.
+A pack Git wrote is read-only and so is its staged copy on Windows,
+where only `removeTreeSync` (`src/core/removeWhole.ts`) removes it.
+What still refuses is logged and waits for the next start,
+so it never stops the first mate from starting,
+Stop keeping a copy or the quit.
+However many changes it lets go of at once,
+such as after full copies failed for days and one succeeded,
+it cuts them from its list in one step and removes their files one after another off the main thread (`ChangeFiles`,
+`src/core/standby/changeFiles.ts`),
+so the app keeps answering.
+When the last copy is turned off, and at the start after a stop, the folder of kept changes is first renamed out of the way as `going-*` and then removed the same way,
+while the staged copies beside it, which are few, go at once.
 
 ### A full copy
 
@@ -1712,8 +1969,8 @@ A small file is read once and a larger one crosses from its clone (`privateCopyA
 `src/core/storage/privateCopyApart.ts`),
 so each file's size and SHA-256 are those of the bytes that crossed,
 which the full copy then names;
-a file gone since it was listed crosses empty,
-and the stream's next change of it says it went.
+a file gone since it was listed is left out of the full copy,
+and so is one that could not be read, which the full copy names ("A file the home cannot read").
 The computer keeps each file as a blob by its hash only once every file of the order matched its size and hash, and refuses the whole order otherwise.
 A blob that crosses in pieces is checked against its hash once its last piece is written, read in pieces, since Node reads no file over 2 GiB whole.
 A computer from before takes each file as a blob of its own with `inf:standby:piece`, several files on their way at once.
@@ -1727,13 +1984,44 @@ renamed `going-` first,
 so it goes on answering the home,
 which drops a computer that misses a ping,
 30 seconds apart.
-One order names at most 1 GiB of files (`FULL_PART_BYTES`, `src/core/standby/stream.ts`), but for one larger file, since a computer from before is held for a whole order.
+One order names at most 1 GiB of files (`FULL_PART_BYTES`, `src/core/standby/copyPacks.ts`), but for one larger file, since a computer from before is held for a whole order.
 A full copy cut short is taken up again: the next one keeps each file already in place whose hash is still the one named, and before the swap removes what only the attempt before named.
 What an earlier run of the app put there is not trusted, and is put in place again from the blobs.
 A copy further behind than the home keeps takes a full copy again, as does one that a change does not fit.
 An order that fails is asked again after two seconds, then twice as long after each failure in a row, up to the minute between looks over the record, and a copy in sync starts the wait over.
 The whole wait holds while the home keeps saving: only the computer coming into or going out of reach, or the copy being stopped, ends it sooner.
 An order whose answer is lost may or may not have been applied, so until the computer says again what it holds, each changed file crosses whole, never as what it added.
+
+### A file the home cannot read
+
+Only an answer that there is no such file counts as gone (`saysGone`, `src/core/files/gone.ts`), and only a file that is gone leaves a copy.
+A read that was refused, found the file busy or failed says nothing of the file, so nothing of it crosses: the copy keeps the version it had, if any, and lacks the file as it is now.
+This holds for a file of any size,
+a folder that cannot be listed,
+a file named as a database that SQLite says is none,
+which crosses as the plain file it is,
+and a file read for a full copy as much as one read for a change.
+
+- **It is named.**
+  The home keeps what each copy lacks (`UnreadPlaces`,
+  `src/core/standby/unread.ts`) and names how many places and the first 20,
+  `RECORD_UNREAD_NAMED`,
+  in the copy's state (`unread`,
+  `recordUnreadSchema`,
+  `src/shared/recordUnread.ts`).
+  A copy that lacks one never reads in sync, and the home's wait before an act goes on without it.
+- **The copy carries its own version over.**
+  A full copy's order names each place the home could not read (`keep`), and the computer puts its own version of it in the new copy, a folder with everything in it.
+  Each order says what the copy lacks once it is applied, and the computer keeps that beside the copy, for a takeover.
+  A computer from before the contract change `standby-unread` hears neither: it drops its version at a full copy, and the home still names the file.
+- **It is tried again.**
+  The home tries each file again after two seconds, then twice as long each time up to the minute between looks, and at each look, whatever its size and time say.
+  Each look also finds a file that lost its read access with its size and time the same, which the watch may miss.
+  On a Windows home a look does not, since Node's access check there ignores the file's access list: the watch, a later change or a full copy, which open the file, find it.
+  A folder is tried at each look; one that no look ever listed, since it could not be read when the copy was taken whole, sends that copy a full copy once it can be.
+- **A long file is compared once.**
+  Comparing a file longer than half a piece clones it first, and macOS tells the watch of that clone as a change to the file.
+  So the home keeps the file's facts on disk from before each comparison (`factsNow`, `src/core/standby/stream.ts`), none of which a clone changes, and clones it again only once one of them differs.
 
 ### On the computer that keeps it
 
@@ -1748,8 +2036,17 @@ A file's hash answers only once the file is closed again (`hashFile`, `src/core/
 ### Where each copy stands
 
 Each named computer's row says where its copy stands: taking a full copy with how much is done, in sync, catching up with how many changes it lacks, out of reach with the time its copy is from, or that its version cannot keep a copy (`inf:standby:views`, `standbyViewSchema`, `src/shared/standby.ts`).
+One that lacks a file the home could not read names it instead, in the warning tone ("A file the home cannot read").
+The button that opens its list then reads "Not ready to take over".
 The home keeps that time beside the record, never in it, so keeping it is no change for a copy to follow (`devices/standby-times.json`): after each full copy and at each look over the record while a copy is in sync, so a home that stopped without closing still shows it when it starts again.
-Its Ready to take over list (`inf:standby:ready`) is the copy's own line, a gap while it is not in sync, then a line for each other copy (below, "Copies that reach each other"), then each line the Ready list for a move there shows ("The Ready list"), since taking over needs what a move there needs, except the line on this computer's own room, since a takeover stages nothing on the home.
+Its Ready to take over list (`inf:standby:ready`) is the copy's own line,
+a gap while it is not in sync that names each file it lacks,
+then a line for each other copy (below,
+"Copies that reach each other"),
+then each line the Ready list for a move there shows ("The Ready list"),
+since taking over needs what a move there needs,
+except the line on this computer's own room,
+since a takeover stages nothing on the home.
 In place of the move's lines on Secrets and sign-ins it shows its own: whether that computer keeps the Secrets (below), and which subscriptions and hosts where projects live the first mate uses that the computer has no sign-in of its own for.
 So a host's sign-in, GitHub's included, is named once, on its own line with its button, and never again among the integrations signed in here only.
 That computer's own sign-ins are made once, from the home's window: the list names each missing one with a button that starts it there, in Settings -> Subscriptions or Settings -> Integrations under that computer, and turning Can run on answers with them too.
@@ -1810,7 +2107,11 @@ When the move asks for a signature, a missing lock, a lost reply or a signature 
 Whenever the Secrets are kept here and do not go along, the move's first step and its last step say that they stay, since the Ready list the captain read may have said they go.
 
 After the stop and before the record's last pass, the owner spends the pass (`sealForMove`): it seals the values as a recovery archive under a fresh key, as for a copy, and that key to the confirmed lock and to each copy's lock, into `devices/standby-secrets.json`, which crosses with the record (`sealSecretsForMove`, `src/core/homeMove/secrets.ts`).
-The pass is spent by the first seal that asks and only for its own move; no file and no other caller names the lock, and the move's lock is never written to `devices/standby-locks.json`.
+The pass is spent by the first seal that asks and only for its own move;
+no file and no other caller names the lock,
+and the move's lock is never kept among the copies' locks;
+the copies' locks the owner hands with the pass are sealed beside the values,
+as a copy's file carries them.
 A move whose values could not be sealed after all finishes with the Secrets on the old home, and its last step says so; one that sealed them says in its last step that they went along, sealed so only that computer opens them.
 The new home takes the values as a first mate that starts from a copy does (below), with that computer's own lock.
 When its keychain is locked or busy, a card there says what to do: unlock it on that computer, then press Try again (below).
@@ -1843,7 +2144,47 @@ A read of the old copy alone cannot do that, and the new lock cannot open that o
 It answers the lock's public half; the home reads its answer every two seconds while the person there has not confirmed, and the line says to confirm there.
 A computer the captain never confirmed on holds no lock for a copy, so no key in the record opens for it; the one exception is a move's destination, which makes its lock when the old home asks for it and the captain confirms where they pressed Move now (above, "Secrets in a move").
 
-The home keeps each confirmed lock in `devices/standby-locks.json` and the sealed values in `devices/standby-secrets.json`, both part of the record (`src/core/standby/sealedSecrets.ts`), so the stream carries them to every copy like any other change.
+The home keeps each confirmed lock in its Secrets' own protected record,
+the authority record whose check and head live in native custody (`Authority.standbyLocks`,
+`src/core/secrets/authority.ts`;
+`docs/secrets.md`,
+"Protected rules"),
+and seals only to the locks that record holds:
+the protected owner hands them to the seal itself (`sealForStandbys`),
+so no file and no other caller names a lock to seal to.
+A program running as the captain that writes the data folder can therefore neither add a lock to this home's list nor swap one for a listed computer's.
+The home writes the same list to `devices/standby-locks.json` for versions from before and puts it back there when the file says anything else;
+it trusts every lock in that file only at a seal that finds neither a list in its record nor marks of one in native custody,
+as at the first seal after the update from a version without the list.
+An older version that saves the record drops the list.
+A mark of each confirmed lock stays in native custody,
+in an item no older version touches (`ConfirmedLocks`,
+`src/core/secrets/confirmedLocks.ts`),
+so the next seal on this version keeps the locks in the file it had confirmed before, with no new prompt,
+and a lock the file gained or changed since is left out until the captain confirms it with Keep Secrets there.
+Every lock in the file is trusted again where the list is dropped and that item does not hold its marks:
+a program deleted or replaced it, before or after the older version's save,
+or the list was only ever held by a version from before the marks, the first being 0.8.24-alpha.303.
+This version cannot tell either from a first update.
+A program that holds the local door's key still asks as the captain (`docs/connection.md`,
+"The local door"),
+so it can press Keep Secrets there for a listed computer with no prompt on the home;
+that computer's own confirmation still decides the lock.
+The sealed values live in `devices/standby-secrets.json`, part of the record (`src/core/standby/sealedSecrets.ts`), so the stream carries them to every copy like any other change.
+The sealed file also carries the list of locks it was sealed to,
+under a key derived from the archive's key and bound to that archive (`sealLocks`,
+`src/core/secrets/carriedLocks.ts`),
+so a first mate that takes the values over saves exactly those locks with them, in the same step as the values, and seals to them;
+a file sealed by a version from before carries none,
+and its taker seals to no other copy until the captain presses Keep Secrets there again for each.
+That list is only as trusted as the file:
+a program that writes the data folder can seal a file of its own to this computer's public lock,
+and a first mate that starts here with no values of its own takes it as a copy's,
+its values and its locks together,
+and with them any approving devices the file carries for a move's lock (`openApprovers` checks only the archive's key and this computer's lock).
+Use the copy's Secrets takes such a file the same way once the person confirms there.
+Such a file replaces every value, so none of the earlier home's Secrets reach that program; only Secrets added here afterwards are sealed to its lock.
+The taken file (`standby-secrets-taken.json`) only keeps a decided file from asking again; it never adds a lock.
 The sealed file is a recovery archive of every value (`sealRecovery`, `docs/secrets.md`, "Recovery boundary"), under a fresh key each time, and that key sealed again to each lock: a one-time X25519 key, HKDF-SHA256 and AES-256-GCM, bound to that exact archive (`StandbySecrets`, `src/core/standby/secrets.ts`).
 The home makes it again when a value, the Secrets home or the list of locks changed, and only while its Secrets are open; it asks no confirmation of its own, since the captain confirmed each lock where it lives.
 A computer that stops keeping a copy, or leaves the list, takes its lock off it, and with no lock left the sealed file goes.
@@ -1851,13 +2192,24 @@ A computer's line says it keeps the Secrets only while the sealed file holds a k
 
 A first mate that starts from a copy - a takeover, or a move to a computer that keeps the Secrets - opens the sealed file with that computer's own lock, read from the same keychain item, and takes the values as a restore would: a new home of Secrets with no saved decisions and no approving devices, and nothing else of the old home's authority (`adoptStandby`, `src/core/secrets/protected.ts`); only a move's own destination starts with the devices it carried (above, "Approving devices in a move").
 It takes them on its own only where Secrets on that computer hold no value of their own, and only once: the file it seals next names it as the source.
-Its own lock leaves the list, since it is the home now, and the values are sealed again for the other copies.
+Its new home of Secrets starts with the locks the file carried, its own lock leaves that list, since it is the home now, and the values are sealed again for the other copies.
+A restore or a start over keeps the locks the home's Secrets held while its record still opens; one from a refused record starts with none.
 When it does not take them, it leaves the sealed file as it was and seals nothing over it, so the other copies keep the values.
 A locked store, its own lock's included, a use under way or a failed step is tried again at the next change of Secrets there that the taking did not announce itself, and the values are taken in that same run once it can.
 Meanwhile one card on that first mate says the Secrets wait for this computer's keychain and to unlock it there, with Try again, which tries at once (`waitingTitle`, `src/core/standby/words.ts`); taking the values replaces the home of Secrets there, which takes the card down.
 The card goes up only for values another home sealed to this computer: the home keeps which exact sealed file it wrote itself beside the record, never in it (`standby-secrets-sealed-here.json`), and writes it again whenever it finds that file already current and its own, so a home that starts with its keychain locked and only its own file for the copies raises none.
 An archive this version cannot open holds for the whole run.
-Secrets of its own there - a computer that was the home before, whose own Secrets a move left in place - keep both sets as they are, and one card on that first mate asks which to use: Use the copy's Secrets takes them as above, replacing this computer's own once the person confirms there again, as a restore asks, and Keep this computer's Secrets seals its own for the other copies in their place (`whichTitle`, `src/core/standby/words.ts`).
+Secrets of its own there - a computer that was the home before,
+whose own Secrets a move left in place - keep both sets as they are,
+and one card on that first mate asks which to use:
+Use the copy's Secrets takes them as above,
+replacing this computer's own once the person confirms there again,
+as a restore asks,
+and Keep this computer's Secrets seals its own for the other copies in their place,
+only to the locks this computer's own Secrets hold (`whichTitle`,
+`src/core/standby/words.ts`):
+the copy's file, which anyone who knows this computer's public lock can make, adds none,
+so a computer only the earlier home confirmed keeps no Secrets until Keep Secrets there is pressed for it again.
 A lock store still locked when the captain answers finishes the answer at the next change of Secrets there, with no restart.
 Until the captain answers, this computer uses its own and nothing is sealed over the copy's.
 It keeps which exact sealed file it took beside the record, never in it (`standby-secrets-taken.json`, by the file's home, what it was made from and when), so a start after one that took the values but stopped before sealing again knows that file as taken and seals them for the other copies, while a later file from the same home is never mistaken for one it took.
@@ -1870,7 +2222,7 @@ It keeps the private key in ML-KEM's 64-byte seed form, so the item fits the 2,5
 A home asks for a half only of a computer in reach whose hello lists the change.
 A new Keep Secrets asks with `hybrid`, and that computer makes its half after the same one confirmation it asks today.
 A computer that kept its lock before the change is asked once per connection with `upgrade`, naming the lock the home holds for it; it answers its half with no confirmation, and only when that is its own lock, so the person's earlier confirmation carries.
-The home keeps the half beside the lock in `devices/standby-locks.json` and counts it in what the sealed file was made from, so it seals again at its next chance with no value changed.
+The home keeps the half beside the lock in its Secrets' record and counts it in what the sealed file was made from, so it seals again at its next chance with no value changed.
 A hybrid entry seals the archive's key under HKDF-SHA256 over the X25519 and ML-KEM shared secrets, salted with the one-time key, the lock and the ML-KEM ciphertext, bound to the archive under its own info string, and carries that ciphertext in `kem` (`sealKeyTo`, `src/core/standby/sealedSecrets.ts`).
 A first mate that starts from a copy reads both items to open a hybrid entry, and a locked store waits as it does for the lock alone.
 
@@ -1887,7 +2239,7 @@ Values sealed before then stay readable to a later break of X25519 in any earlie
 
 ## Taking over
 
-A Mac or Windows PC whose Can run your first mate is on offers Take over under Controlling in Settings -> Devices while the home is out of reach,
+A computer whose Can run your first mate is on offers Take over under Controlling in Settings -> Devices while the home is out of reach,
 and so does one whose Can control is off:
 its window,
 cut from the home,
@@ -1900,7 +2252,25 @@ and a phone can ask it too (below,
 "Taking over";
 contract change `standby-take-over`).
 It says when its copy is from, whether that computer said it went to sleep or that Infinitary quit there, and each other copy as the home last told it, marked as maybe newer when it held more changes.
-Only the captain's click, confirmed with Touch ID or the password on a Mac, or with Windows Hello or the Windows password where Hello is off on a Windows PC, starts it: nothing takes over by itself, and no timer decides.
+Only the captain's click,
+confirmed with Touch ID or the password on a Mac,
+with Windows Hello or the Windows password where Hello is off on a Windows PC,
+or with the person's password through polkit on Linux,
+starts it:
+nothing takes over by itself,
+and no timer decides.
+A Windows PC and a Linux computer confirm it with their own confirmation,
+the one Secrets ask there (`ownAuthentication`,
+`ViewBackend`),
+and a Mac with its approver's;
+each says it in its own system's words (`viewTakeOverWords`,
+`src/main/view/viewTakeOver.ts`).
+Where polkit cannot ask,
+as from an AppImage,
+which installs no policy,
+or a session polkit refuses or that has no authentication agent,
+the click refuses in words that name the package and the session that can,
+and taking over from a phone.
 The window writes the ask in its work folder (`take-over-ask.json`), and that computer's own work answers it (`TakeOverHere`, `src/core/standby/takeOver.ts`).
 Each side hears the other through a watch on that folder and also reads the file again every second, because the system's watch may miss a change.
 The window offers it as `offersTakeOver` says (`ViewTakeOver.offer`).
@@ -1917,8 +2287,66 @@ The copy keeps it in `standby/home.json` beside the copy, and the home tells it 
 The work lays the copy out as a move's files, cloned where the disk can and copied where not, and leaves the copy itself as it was.
 It takes itself off `devices/standbys.json`, writes which takeover this is in `devices/take-over.json`, and arrives as a move's destination does (`IncomingHomeMove.takeOver`), with the next home number: one more than the highest the home or this computer heard.
 Each project is cloned again from its first remote, origin where it has one, or begun empty when it has none, and each remote then pushes where it did on the old home, as after a move (`placeMovedPushes`), so a project set to push to a fork still does.
+A project that cannot be cloned begins empty too, and the takeover goes on.
+Its next task fetches the whole project first,
+sets the host's default branch and,
+while the project's folder holds nothing,
+puts that branch's files there (`StartBases.fillEmpty`,
+`src/core/workspace/startBases.ts`);
+while its host still does not answer,
+that start is refused with words that say so.
 The first mate and its schedules then resume from the copy; sign-ins and Secrets are added again, as after a move ("What stays").
+Each kept job the old home ran itself is listed under its way back, and each task's stops registered there stay its own, so none runs on this computer (`docs/leftover-programs.md`, "A takeover").
 A failure leaves the copy and says why.
+
+### What the takeover brings back
+
+The copy holds the record and no working copy,
+so once the projects are cloned the arrival gives each open task the old home itself ran in a working copy its folder again (`bringBackStartedWork`,
+`src/core/homeMove/startedWork.ts`,
+INF-24034).
+It reads the task's branch from where the task pushes,
+the project's push addresses or the clone,
+and makes the working copy at that commit,
+on the task's own branch with its mark;
+a review,
+whose branch is never pushed,
+starts at the version it reads.
+A folder of the task's own that still stands, as on the first computer when it takes the first mate back, is used as it is, its commits and its edits never committed included (`folderHolding`):
+it is on the task's branch and holds the pushed version and every commit last read as unpushed.
+Otherwise the task keeps its folder path, or takes one beside it when an earlier stay left another folder there, which is never written over.
+Its crewmate hears once that the folder was made again, at which commit and what is missing (`work-brought-back`).
+
+What was never pushed is only on the computer that made it, which is the old home unless an earlier takeover left it behind:
+
+- The commits last read as unpushed there (`TaskDelivery.unpushed`) that the version brought back does not hold are counted on the task's timeline,
+  a pushed branch with no pull request, as on a plain Git host, included (`recordUnpushedUnwatched`, `src/core/orchestrator/checkedOutHead.ts`),
+  with that computer's name and the folder there,
+  and the reading stays,
+  so Merge stays held until a newer version is pushed (`docs/delivery-rigor.md`).
+- A task with nothing to bring back says why: no pushed branch was found, where it was pushed could not be read, its project was not cloned, or its working copy could not be made.
+  Its record then names a folder path where nothing stands, so files an earlier stay left are never taken for its own.
+  A message or a Start on it is refused at once in the same words (`folderGone`, `src/core/orchestrator/missingFolder.ts`), and nothing retries it.
+  A folder that is missing for any other reason may come back, so words for that task wait (`docs/task-record.md`, "A folder that is away").
+- The takeover's note on the task keeps which computer and folder have that work (`lastTakeover`),
+  so a later takeover goes on naming them while the same commits are missing,
+  and a computer that never had the work does not claim it in its own note when it steps down (`workOnlyHere`, `src/core/standby/stepDown.ts`).
+- The answer to Take over names each such task under the computer that has its work,
+  each project that could not be cloned again with how to get it,
+  and each file the copy lacked since the old home could not read it (`withLeft`,
+  `src/core/standby/takeOver.ts`).
+  The offer in that computer's own window names those files before the click; on a phone only the answer after the takeover does.
+  That window starts over as the new first mate's, so it never shows the answer:
+  before any start of that first mate the arrive leaves it a note, `take-over-left.json` (`src/core/homeMove/leftToTell.ts`),
+  and its first start, after a restart in the middle of the takeover too, says each such project and file once in Activity in the answer's words.
+  Each started task left behind has its own line there.
+  An undo takes the note away.
+
+That reading is taken once a turn has ended and, for a working copy inside a virtual machine or a cloud sandbox, once its commits came out of it,
+so a commit made later, as in a turn the old home never saw end, is not counted.
+Edits never committed there are in no record, so nothing counts them.
+Nothing tries again later: a sign-in added after the takeover does not bring back a task it was missing for.
+A task that ran on another computer keeps its working copy there and is left alone.
 
 ### Every device follows
 
@@ -1930,9 +2358,17 @@ A work request not yet answered is asked once of the home that welcomes it, as a
 
 ### Before an act that cannot be undone
 
-Before a merge, a push, a secret use, or telling a computer that runs work what was kept, the home waits until each copy in reach holds every change so far (`SettledBeforeAct`, `src/core/standby/settled.ts`; `StandbyStream.settled`).
-A copy out of reach, or one whose version cannot keep a copy, holds nothing up, and the wait has no timer: it ends when the copies answer or leave reach.
-A computer that takes over then finds the act recorded, and checks it rather than repeating it.
+Before a merge,
+a push,
+a secret use,
+or telling a computer that runs work what was kept,
+the home waits until its own disk and each copy in reach hold every change so far (`SettledBeforeAct`,
+`src/core/standby/settled.ts`;
+`OnDisk.saved`;
+`StandbyStream.settled`).
+A copy out of reach, or one whose version cannot keep a copy, holds nothing up, and the wait has no timer: it ends when the disk and the copies answer or leave reach.
+A disk that refuses is logged and the act goes on, so a failing disk stops no merge or push, though a power cut right then can still forget one.
+The home after a power cut, or a computer that takes over, then finds the act recorded, and checks it rather than repeating it.
 
 ### The goodbye
 
@@ -1945,8 +2381,19 @@ A move carries neither the key nor which takeover made the home (`take-over.json
 Settings never lists it on the home itself; a computer that takes over keeps a copy for it from then on.
 At start, and while any copy is out of its reach, the home dials each such copy at the addresses where a first mate there would answer, as that way back and pinned to its own key, only to hear a welcome (`StepDownWatch`, `src/core/standby/stepDown.ts`).
 It looks again after a second, then five, fifteen and sixty seconds, staying at a minute, and at once when a copy's reach changes; nothing promotes by itself.
-A home there with a higher number took over while this one was away: this home lists the newest task feed lines it saved after that copy's time, which never reached it, beside its record (`never-sent.json`), sets its record aside as after a move, and opens as a Mac of the new home with the way back as its grant, running work and keeping a copy from then on: its Runs your first mate is off and its Can run your first mate and Can control on.
+A home there with a higher number took over while this one was away:
+this home lists the newest task feed lines it saved after that copy's time,
+which never reached it,
+beside its record (`never-sent.json`),
+after each open task whose work is only in its folder there:
+how many commits were never pushed,
+or that no pushed version is on record (`workOnlyHere`);
+it then sets its record aside as after a move,
+and opens as a Mac of the new home with the way back as its grant,
+running work and keeping a copy from then on:
+its Runs your first mate is off and its Can run your first mate and Can control on.
 Controlling in Settings shows what never reached the new home, with each task and time.
+Its work takes each task's stops and keeps from the record it set aside, and the new home runs those stops there (`docs/leftover-programs.md`, "A takeover").
 A home that took over dials as the Mac it was before, whose grant it set aside on arriving, since another copy lists that Mac and not its way back.
 
 ### Two homes with one number
@@ -2156,7 +2603,15 @@ Every route of `Computers.update` - over Remote Login, over the connection and M
   The task's Activity says it paused, and the feed says once that it paused while Infinitary there is updated and carries on once that computer is back.
   No interrupt is recorded, so a kept merge approval stands, and idle, paused or other computers' tasks are not touched.
 - **Settings -> Devices.**
-  While it saves, the row reads "Updating Infinitary on Mac mini…" and, once that computer's own save says what it waits for, one strip says it is saving work there and names each task it waits for, beside a small secondary "Update later", reached with Tab (`updateWork`, `saving`), and says when the limit cuts what still runs (`until`).
+  While it saves,
+  the row reads "Updating Infinitary on Mac mini…" and,
+  once that computer's own save says what it waits for,
+  one strip says it is saving work there and names up to three tasks it waits for and how many more,
+  with a button that opens each on its own row (`docs/named-lists.md`),
+  beside a small secondary "Update later",
+  reached with Tab (`updateWork`,
+  `saving`),
+  and says when the limit cuts what still runs (`until`).
   A computer whose turns are stopped from here shows no strip, since letting the update go could not keep its work running.
   Update later (`inf:devices:update-later`, `Computers.updateLater`) lets the update go before anything there is replaced: the feed says once that the computer was not updated and its work carries on, the computer lets its save go, a turn it had not stopped yet goes on as if never asked, and a turn it stopped carries on as below.
   After the update, until each turn it stopped has started again, the row adds that the computer is resuming work the update paused (`updateWork`, `resuming`; `CrewUpdates.resumingByComputer`, read once for the whole list from the inbox's `turn-resumed` rows alone, `InboxStore.allOfKind`, which keeps them until the next inbox write, since the list is read again on each task write while a task resumes).
@@ -2185,6 +2640,7 @@ Devices and one rewritten feed line say "Mac mini is downloading Infinitary… 2
 If fetching, checking or unpacking fails, this computer immediately sends its own copy, explains the fallback and counts bytes sent for Add and Update.
 The row clears the failed download count and returns to preparing while this computer gets the fallback build, before the sent count begins.
 A development, unpublished or offline version sends its copy directly.
+A crawl moves the download to GitHub's copy, or ends it for this computer's copy (below, "Two places for a paired computer's download").
 Two minutes without byte movement stops a Mac transfer; heartbeats never renew that deadline, and moving transfers have no thirty-minute ceiling.
 The idle clock ends when the transfer finishes, before signature checking, unpacking and start work.
 Preparation, the home's own fallback fetch, and silent start/join work use the existing thirty-minute backstop instead.
@@ -2201,6 +2657,39 @@ For Update from a direct download, the remote instructions wait for the home's a
 The home commits to that start before sending the acknowledgement, so a lost reply cannot trigger a second update.
 Only download/check/unpack failure retries; once that start is acknowledged, its result is never retried as a fetch failure.
 Linux keeps its current delivery path, and a Mac a command added downloads over the connection instead (below, "Downloading over the connection").
+
+### Two places for a paired computer's download
+
+A Mac or Windows PC that downloads Infinitary for itself,
+whether added by its address,
+by a command or updated over the connection,
+has the download host,
+then the same file on GitHub,
+and last the copy this computer sends.
+`src/core/update/updateSource.ts` owns the rule and its numbers (`docs/alpha.md`, "An update that crawls"); its `homeSends` is what differs here:
+
+- **No way back.**
+  A download that moved to GitHub never returns to the download host: a crawl or a failure there ends it, and this computer sends its copy.
+- **A crawl GitHub does not better.**
+  When GitHub tests no faster,
+  or the address has no copy there,
+  the download ends for this computer's copy only where that copy,
+  taken to arrive at 1 MB a second (`HOME_COPY_BYTES_PER_SECOND`),
+  passes the same comparison:
+  three times as fast,
+  and the whole file sooner than the rest of this one.
+  One nearly done therefore finishes where it is, and is looked at again after ten minutes.
+- **What never moves.**
+  A file that does not match its checksum or its publisher, from either place, and a disk that computer cannot write.
+
+Windows runs the rule itself (`downloadWindows`, `src/core/helper/update.ts`).
+A Mac runs it as shell (`MAC_DOWNLOAD`,
+`src/core/devices/remoteDownload.ts`),
+since a Mac being added has no Infinitary yet;
+its numbers are written in from `updateSource.ts`,
+and a test compares its choice with `worthMoving` over a grid of speeds and sizes.
+Each side works out GitHub's address from the one it was given (`githubTwin`), so the download order keeps its shape, and a computer on an earlier version downloads as it did.
+A move starts the count from the beginning, and no row or feed line names the place.
 
 ### Updating over the connection
 
@@ -2249,7 +2738,7 @@ A Windows PC that runs work for another computer and whose hello lists `windows-
 1. Before its crew's work is saved, this computer looks up its version's Windows zip, `Infinitary-<version>-windows-x64.zip`, among the release's downloads (`HomeDevices.download`, `windowsDownload`, `src/core/devices/farBuilds.ts`).
    No zip published says "No Windows copy of Infinitary 0.1.29 is published, so nothing changed there.", downloads it cannot reach say "The downloads of Infinitary 0.1.29 could not be reached, so nothing changed there.", and either says "Update Mac mini again later, once Infinitary 0.1.29 for Windows can be downloaded." under it, with nothing paused or sent.
 2. It asks the download order with the zip's address and SHA-256 (below, "Downloading over the connection"): the PC downloads it itself, checks it and keeps it as a new copy, with the feed counting its download.
-3. A download that failed or did not match falls back to the update order, which sends the same published zip, checked against its SHA-256 here before it is sent (`windowsZip`, `prepare`).
+3. A download that crawled, failed or did not match falls back to the update order, which sends the same published zip, checked against its SHA-256 here before it is sent (`windowsZip`, `prepare`).
 4. Its run ends, Task Scheduler starts the new copy, and the update reads its return as for any other computer; a copy that does not reach this computer in time goes back by itself (below, "A copy that does not start").
 
 The PC's first update keeps its first copy in place of the installed app its work started, and the app open there follows this computer's version by its own installer from then on (`docs/view.md`, "Following the home's version"), which leaves the copy running.
@@ -2345,7 +2834,11 @@ One on an older contract keeps the update order alone, now counted, and takes th
    The row and one feed line rewritten in place say "Mac mini is downloading Infinitary… 200.6 MB of 401.1 MB", or "200.6 MB so far" with no stated size; the first empty count says nothing.
    The download order's own answer carries the last count, so the line ends on it even when a second's asking missed it, and a count that arrives after that answer is not said.
 5. Checked and unpacked, the copy is kept as the update order keeps this Mac's, and that computer answers `{ restarts }` with its last count; only that answer has the feed say "Starting Infinitary on Mac mini.", and its run ends for its background to start it again, as above.
-6. A download that failed, stopped after two minutes with no byte moving, or did not match its checksum or publisher answers `fallback` with nothing there changed, and so does any other failure the download order answers.
+6. A download that failed,
+   crawled with no better place,
+   stopped after two minutes with no byte moving,
+   or did not match its checksum or publisher answers `fallback` with nothing there changed,
+   and so does any other failure the download order answers.
    Heartbeats never renew the two minutes; checking and unpacking what arrived have the update's thirty-minute backstop instead.
    The feed says "Mac mini could not download Infinitary, so this computer is sending its copy." or "Mac mini's download did not match, so this computer is sending its copy.", the row returns to updating, and this Mac asks the update order at once, its send counted as above.
 7. A connection that drops while the download runs does not stop it (captain's choice on INF-369: this Mac reconnects and follows the running download until the new version is up).
@@ -2556,7 +3049,7 @@ A profile keeps devices out while it is on and blocks every incoming connection,
 Windows asks its person when this app first listens and writes a rule from their answer, so the warning names the profiles the answer left closed.
 Settings -> Devices then says "To let them in, run this once in PowerShell as an administrator:" over one line that lets the profile's rules apply where it blocked every incoming connection, removes the rule that blocks this app where one does, and adds one that allows this app's program at the port on those profiles (`windowsFirewallWay`, `src/shared/homeAddresses.ts`).
 It stands in the open link or command panel while one for another computer is open, and otherwise under the ways box; the command for another user on this computer never takes it, since that user dials loopback.
-What it says of browsers stands in the panel of Control from a web browser while its link at the Tailscale app's name is open, and otherwise under the ways box, so the tab names each port once.
+What it says of browsers stands in the panel of Control from a web browser while it shows an address at the Tailscale app's name, and otherwise under the ways box, so the tab names each port once.
 A link at the built-in device's name carries no such line, since it names no port here.
 A server with no window says it from `<app> link`: under a link it prints the same two lines and the way, read the same way on Linux and Windows (`docs/run.md`, "A link by command").
 A Mac never looks: macOS asks its person before its firewall keeps Infinitary out.
@@ -2689,16 +3182,35 @@ The tab after Usage, built to the agreed design in the design skill's `component
   Under home's ways, "Addresses your devices gave" lists each address a window gave this Mac in mono, "added by MacBook Air today 14:06", with Remove (above, "An address a window gave").
   On home, a named standby's inspector reads its saved endpoints by device ID and labels them Last reported for takeover, not as proof of current reach.
   It does not ask a device for addresses or substitute a saved SSH destination for them.
-  A Mac that only controls this first mate (a `view`) reads "a computer · joined today 14:06 · seen just now" with its dot `ok` and "Controlling your first mate now" under it while Infinitary is open there and connected (`controlling` on its row), and "a computer · joined today 14:06 · out of reach since 14:02" with its dot `warn` once its last connection goes.
+  A Mac that only controls this first mate (a `view`) reads "a computer joined today 14:06 seen just now" with its dot `ok` and "Controlling your first mate now" under it while Infinitary is open there and connected (`controlling` on its row),
+  and "a computer joined today 14:06 out of reach since 14:02" with its dot `warn` once its last connection goes.
   The home hears a view come and go through the connection's `onViewDevice`, held by `WorkDevices`, and keeps when it was last seen in `seen.json`, so a restart still says since when.
-  A device that may run work - a Mac, or a computer that only runs work - is drawn in `components/machines/MachineRow`'s shape, and a Mac's summary leads with "Controlling your first mate now" while Infinitary is open there (`controlling`, read as for a view), its dot and state following its work: "Running as Builder" with "another user on this computer · runs work only, while Builder is logged in · seen just now", or another Mac's name with "a computer · joined today 14:06 · seen just now"; then "Runs website and api · Signed in to Codex and GitHub" (or "Runs no project yet", "No sign-ins yet"); its dot `ok` in reach, `idle` while its connection is being made and `warn` out of reach; and on the right "1 task" in the accent, "idle", "connecting" while its SSH connection is being made, or "out of reach" in `--warn`.
+  A device that may run work - a Mac,
+  or a computer that only runs work - is drawn in `components/machines/MachineRow`'s shape,
+  and a Mac's summary leads with "Controlling your first mate now" while Infinitary is open there (`controlling`,
+  read as for a view),
+  its dot and state following its work:
+  "Running as Builder" with "another user on this computer runs work only,
+  while Builder is logged in seen just now",
+  or another Mac's name with "a computer joined today 14:06 seen just now";
+  then "Runs website and api Signed in to Codex and GitHub" (or "Runs no project yet",
+  "No sign-ins yet");
+  its dot `ok` in reach,
+  `idle` while its connection is being made and `warn` out of reach;
+  and on the right "1 task" in the accent,
+  "idle",
+  "connecting" while its SSH connection is being made,
+  or "out of reach" in `--warn`.
   Out of reach it reads "out of reach since 14:02", or "not logged in since this computer restarted" for another user on this Mac nobody has logged in as since.
   Connected on another version of Infinitary, a line under its summary says which, "Has Infinitary 0.1.20, older than this computer's.", with "It takes no new work until it is updated." in `--warn` while it takes none, its dot `warn` and "no new work" on the right; Match stands before Remove (above, "Another version, and updating").
   Under it, each copy's version: "Its app has Infinitary 0.8.3, older than this computer's." in `--warn` while the app open there is behind, "Its work runs Infinitary 0.8.4, as this computer does.", or one line, "Its app and its work run Infinitary 0.8.4, as this computer does.", when both run this computer's; a Mac that only controls and a phone say their app's the same way, a phone's as "Its app has version 0.1.0 (212)."
   (above, "Each copy's version").
   Match on one too old to update from here makes the command for it, for another Mac or for another user on this Mac.
 - **Bringing a computer back**: added by a command and out of reach with `addressChanged`, a computer's row adds "It still looks for this computer at its old address." under its summary, for another Mac with "A new command run there brings it back.", and for another user on this Mac with "A new command run as Builder brings it back."; Make a command opens the command panel for that kind.
-- **Held on the local network**: a computer a command added that macOS holds on the local network (above, "Held on the local network") reads "a computer · joined today 14:06 · out of reach", and adds under its summary "It has not reached this computer since it joined. macOS lets Infinitary on Mac mini use your local network only once someone there allows it.
+- **Held on the local network**:
+  a computer a command added that macOS holds on the local network (above,
+  "Held on the local network") reads "a computer joined today 14:06 out of reach",
+  and adds under its summary "It has not reached this computer since it joined. macOS lets Infinitary on Mac mini use your local network only once someone there allows it.
   Added by its address, this computer reaches it with your SSH key instead.", with a secondary Add it by its address before Remove.
   It opens one question in place: "Where to reach Mac mini" over "The address you use with SSH for it, as sam.
   Remote Login must be on there.", an address field with "sam@mini.local" as its placeholder, Add it and Cancel.
@@ -2706,7 +3218,17 @@ The tab after Usage, built to the agreed design in the design skill's `component
 - **A Mac that has not finished setting up**: a Mac whose window is connected and whose work cannot be set up (above, "A Mac that has not finished setting up") adds its reason under its summary, such as "Its work cannot start: Infinitary on iMac is not allowed to run in the background.
   On a Mac, turn it on there in System Settings › General › Login Items.", with a secondary Fix it, which asks its window to check again, before Add it by its address and Remove.
   Held on the local network it keeps that line instead; while its work is starting it reads "Its work on iMac is starting." with "setting up" on the right and no Fix it.
-- **Reached over your SSH**: a computer added by its address reads "a computer · sam@mini.local · connected using SSH" once its work said hello through the connection (`ssh` on its entry, `SshConnections.state`), "connecting using SSH…" before, and after an operation held it (an update, a change of address, finding it again) or a move of its work's folder, which make the connection again by design (`fresh` on the line, until an attempt fails), "reconnecting using SSH…" while this Mac tries again by itself after a drop, and Devices distinguishes these active attempts from an out-of-reach warning.
+- **Reached over your SSH**:
+  a computer added by its address reads "a computer sam@mini.local connected using SSH" once its work said hello through the connection (`ssh` on its entry,
+  `SshConnections.state`),
+  "connecting using SSH…" before,
+  and after an operation held it (an update,
+  a change of address,
+  finding it again) or a move of its work's folder,
+  which make the connection again by design (`fresh` on the line,
+  until an attempt fails),
+  "reconnecting using SSH…" while this Mac tries again by itself after a drop,
+  and Devices distinguishes these active attempts from an out-of-reach warning.
   Every reader takes one reach value, `reachFrom` (`reachOf` in the core): in reach, connecting, reconnecting, or out of reach.
   `deviceConnecting` is that value being connecting, and published task places, sign-ins and placement explanations carry the reach value instead of compatibility flags.
   Subscriptions' device sign-ins, Projects' Runs on, the device forge rows, Remove's question and the remove-when-back line say "connecting" from it.
@@ -2763,7 +3285,7 @@ The tab after Usage, built to the agreed design in the design skill's `component
   It is out of reach."
   ("It is connecting." while its connection is being made) over "Its unmerged work on website is still there.
   Wait, and it comes here before Mac mini is removed.", with Remove when it is back and a danger Remove now, out of reach.
-  Waiting reads "out of reach · removed when it is back" ("connecting · removed when it is back" while its connection is being made), with Keep it in place of Remove.
+  Waiting reads "out of reach removed when it is back" ("connecting removed when it is back" while its connection is being made), with Keep it in place of Remove.
   A computer connected that takes no new work is asked the same, with "Remove Mac mini?
   It takes no new work." over "… Update it, and its work comes here before Mac mini is removed." and Remove once it is updated, since its work can come here only once it takes work again.
 - **+ A computer** opens the address form at once, with the caret in its field (captain's pick on INF-4926): "The other computer's address" over "The one you use with SSH.
@@ -2784,12 +3306,20 @@ The tab after Usage, built to the agreed design in the design skill's `component
   **+ Running as another user** makes the command for another user on this Mac at once.
   **+ A phone**, offered on every build, opens the scan-code panel (`docs/ios.md`).
   An Add press, or one of the two ways under + A computer, brings the panel it opens into view, since a tab scrolled to its foot holds the top out of sight, and moves focus to its first control: the phone's step row, or Copy link or Copy command, ringed when a key made the press.
-  The link or command stands in a panel at the top of the tab with Copy link or Copy command, "works once · 9:41 left" and Stop it, then reads what joined (`deviceJoinedLine`), and for a computer that runs work "Give it a project in Projects when you want it to run work.", with Done; once that computer has a sign-in the panel goes, and Done dismisses it before then; or "The link expired before any computer used it."
+  The link or command stands in a panel at the top of the tab with Copy link or Copy command,
+  "works once 9:41 left" and Stop it,
+  then reads what joined (`deviceJoinedLine`),
+  and for a computer that runs work "Give it a project in Projects when you want it to run work.",
+  with Done;
+  once that computer has a sign-in the panel goes,
+  and Done dismisses it before then;
+  or "The link expired before any computer used it."
   (or "The command expired…") with Make a new one.
   Making a new one stops the one it replaces.
   The panel lives in the window's memory alone: it outlives a tab switch, and a restart forgets it.
 - **Home addresses**: in the home inspector, Preferred address comes first when available, then Local address and Over the internet.
   Each route has a dot, one line and a state.
+  Over the internet is not open unless the person lets any device open their web address, and then names that address (`docs/browser-door.md`, "Any device").
   The stored SSH destination stays in the peer’s details, separate from takeover addresses.
   The map and list distinguish contact from work readiness and show known setup progress without changing the edge.
   An SSH attempt shows connecting or reconnecting via SSH, and a peer with neither contact nor an attempt shows an out-of-reach warning.
@@ -2809,7 +3339,7 @@ Asked to connect a Mac, or to remove one, the first mate calls `app_change`, and
 | --- | --- | --- |
 | `device-invite { name? }` | "Connect your MacBook Air": "Make a link here, then paste it into Infinitary on your MacBook Air." and "It works once, for ten minutes. Only your click can make it, so I never see it." | Make a link, beside Not now |
 | `device-invite { name?, how: "command" }` | "Add your Mac mini by a command": "Make the command here, then run it once in Terminal on your Mac mini." and "It works once, for ten minutes. Only your click can make it, so I never see it." | Make the command, beside Not now |
-| `device-invite { how: "phone" }` | "Connect your phone": the Devices lead for a phone and "Open Devices here. If no phone has joined yet, it first shows a code to get Infinitary from the App Store, then the code to scan inside Infinitary on your phone. That link works once, for ten minutes. Only your click can make it, so I never see it." | Show the code, beside Not now: the phone panel opens at Get the app, or at Join, which makes the link, when a phone is already listed (`docs/ios.md`, "Joining and trust") |
+| `device-invite { how: "phone" }` | "Connect your phone": the Devices lead for a phone and "Open Devices here. If no phone has joined yet, it first shows a code to get Infinitary from the App Store or Google Play, then the code to scan inside Infinitary on your phone. That link works once, for ten minutes. Only your click can make it, so I never see it." | Show the code, beside Not now: the phone panel opens at Get the app, or at Join, which makes the link, when a phone is already listed (`docs/ios.md`, "Joining and trust") |
 | `device-invite { how: "another-user" }` | "Run work as another user on this computer": "Its work then runs as that user, with sign-ins of its own, and cannot control your first mate.", "That user, like every user on this computer, can read files in your home folder, outside private folders such as Desktop and Documents." and "Make the user in System Settings first. Then make the command here, and run it once as that user." | Make the command, beside Not now |
 | `device-invite { name?, how: "address" }`, with no address | "Add your Mac mini by its address" (or "Add a computer by its address"): "I set it up from this computer over SSH, with your own SSH key, and keep it updated." and "Open the form here, then type its address or pick it from the computers on this network." | Open the form, beside Not now |
 | `device-invite { how: "address", address }` | "Add the computer at sam@mini.local": "Your first mate stays on this computer, and the computer at sam@mini.local runs work for it. Once it is added, I can move your first mate there instead.", "I set it up over SSH, with your own SSH key. Nothing needs to be open on it.", for an address with no account name "This address names no account, so I sign in with your user name on this computer. If your account there has another name, tell me first.", and "Only your click can add a computer, so I ask first." | Add it, beside Not now |
@@ -2866,7 +3396,7 @@ A link that expires with nothing paired stops the listener.
 | A page or a document opens a link | The Mac does not handle the join scheme. The phone treats an opened link as a proposal and requires confirmation before sending it; it always joins as a view, never a computer that runs work. |
 | Someone on the same network sees the announcement | While a phone or a computer that dials this one at an address is on the list, or a direct computer invitation is open, any network this computer is on, public Wi-Fi included, learns that Infinitary runs here, this computer's name and the connection's port. It carries no key and no secret, and learning it joins nothing: a device still needs an open link and the home's pin. A device looking for its home dials what it hears and refuses any computer that does not answer with the home's key, keeping nothing of it. |
 | A device says `system` to change what it becomes | The word can only narrow a link for a Mac to a `view`; it never widens, and a link for another user refuses it. Whether a device is a phone is fixed by the first system it declares (at pairing, or at its first hello for a device paired before systems were kept): a later hello never changes it, and the home reset and Secrets page checks read that kept record. |
-| Work run as another macOS user on this Mac reads the captain's files | Nothing in the app: macOS opens every home folder to every user on the Mac, outside private folders such as Desktop, Documents and Library, so that user reads the rest of the captain's home folder. The card, the Terminal question and Devices say so, and the app changes no permission (the captain's pick on FI3-862, words only). The files command reaches no further: it reads a home file for that user's tasks as that user, never inside those private folders (`docs/files.md`, "Another user on this Mac"). |
+| Work run as another macOS user on this Mac reads the captain's files | Nothing in the app: macOS opens every home folder to every user on the Mac, outside private folders such as Desktop, Documents and Library, so that user reads the rest of the captain's home folder. The card, the Terminal question and Devices say so, and the app changes no permission (the captain's pick on FI3-862, words only). The files command reaches no further: it reads a home file for that user's tasks as that user, never inside those private folders, and no file on any other computer (`docs/files.md`, "Another user on this Mac"). |
 | Work run as the captain on the home Mac | A computer that runs work dialing from this Mac as the home's own macOS user is refused (`same-user`): its work would read and change everything the captain can. Where it dialed from is read off the socket; the user is its own word, so this guards a mistake, and code already running as the captain is out of pairing's reach (below). |
 | Someone else sees a link: on the clipboard, in a message, in a screen share, or pasted into a conversation | It works once, for ten minutes, for the kind set at home; that bound is the guard. If someone else uses it first, the device it was meant for is refused as `used`, and the other one is on the list to Remove. |
 | Guessing a link | Its code is 256 random bits, kept only as a hash and found by lookup. |
@@ -2877,7 +3407,7 @@ A link that expires with nothing paired stops the listener.
 | A computer that runs work reads the stage, or a view runs work | Kind is set at home, checked at the claim, and checked on every request. A `work` device is sent no push, asks only the work requests, as itself, and is answered them only about a task the home runs there; a view is refused them. |
 | A computer that runs work holds the captain's website sign-ins | Each computer keeps only the sites the captain signed in to on its own task browsers, in its own kept browser profile, and nothing of a sign-in crosses between computers (`docs/task-browser.md`, "Signed-in sites"): a computer that runs work learns no other computer's sign-ins, and the home learns none of its. Someone who reads that computer's disk as its macOS user, or runs work there as that user, can use its signed-in sites as the captain; the built-in engine's cookies are encrypted with a key that computer's system keeps for the app. Remove in Settings signs that computer's kept profile out of a site; removing the computer removes what Infinitary set up there, its sign-ins with it. |
 | A prompt-injected first mate | It can neither make a link nor remove a device: it can only offer the host's card, whose words the host writes from the list and whose button only the captain's click runs. `app_change` reads back the list, never a link. |
-| Code running as the captain on the home Mac, such as a crewmate's shell | Out of pairing's reach: the same macOS user can read the local door's key and reach the first mate at once with the captain's own reach, Secrets included (`docs/connection.md`, "The local door"), and can read the home's key and add an entry to the list, which takes effect at the next launch. Crewmate isolation is social (`docs/architecture.md` §2, §4). |
+| Code running as the captain on the home Mac, such as a crewmate's shell | Out of pairing's reach: the same macOS user can read the local door's key and reach the first mate at once with the captain's own reach, Secrets included (`docs/connection.md`, "The local door"), and can read the home's key and add an entry to the list, which takes effect at the next launch. Writing the data folder cannot add or swap a lock on the home's list, since the home seals only to the locks its Secrets' protected record holds; a sealed file of its own, sealed to a computer's public lock, is taken there by a first mate that starts from a copy with no values of its own, or by Use the copy's Secrets once the person confirms there, with its values, its locks and any approving devices it carries; it replaces every value, so only Secrets added there afterwards reach that program (above, "Secrets on a computer that keeps a copy"). Crewmate isolation is social (`docs/architecture.md` §2, §4). |
 | Flooding the home's listener | It listens beyond loopback only while something is paired, a link is open, or a removed computer has yet to hear it (thirty days at most); the local door listens on loopback alone whenever the app runs. A handshake, the request headers and `/pair` each have 10 seconds. `/pair` and `/firstmate` take 4 KiB at most. Frames are capped and slow devices cut (`docs/connection.md`). |
 | Dialing or flooding the listener of a computer that keeps a copy | A computer that runs work listens beyond loopback for the other copies only while it keeps one, at its own addresses (above, "Copies that reach each other"). It speaks TLS 1.3 only, with the key it joined with and no resumed session; a handshake, the request headers and a request each have 10 seconds, and a plain request is answered 404. An upgrade carrying an `Origin`, on another path, on `/copies` from a key its own copy of the record does not name as another computer keeping a copy, or on `/phone` from a key it does not list as a phone, is refused before any order. A link takes frames of 64 KiB at most. Another copy's orders read where a copy stands, the home number and the copy's own files, never anything beyond the copy. A phone's two orders read what Take over rests on and ask the same takeover the window's Take over asks: that computer's own work still refuses it while the home answers, without a whole copy, or when another copy heard a higher number, and an ask sent again with the same id is the same takeover. The phone asks Face ID or the passcode before it asks; the computer cannot see that check and trusts the listed phone's key for it, so whoever holds that key can ask a takeover the computer's own work would accept anyway. A copy dials another only pinned to that copy's key, so a computer answering at its address with another key is never taken for it. |
 | A move sealing every Secret to a lock nobody confirmed on the destination | Only a computer that runs work on the list, asked over its pinned link, answers `inf:home:lock`. The values cross only after fresh confirmation naming the destination on the old home or a signed confirmation on the initiating enrolled computer, sealed to the public half that computer answered for that move; the owner's pass for it lives in memory, is bound to that move and lock, and is spent once. Whoever holds that computer's keychain and the record can open them, as with a copy's lock. A refusal, a cancel or a failed move seals nothing or takes the destination's key out again, and the destination removes a lock it made for that move (above, "Secrets in a move"). |
@@ -2941,6 +3471,25 @@ A link that expires with nothing paired stops the listener.
 - `tests/e2e/home-move-devices.spec.ts`: your other devices check the computer the first mate moves to: the Ready list names a window that reached it, warns in `--warn` of a computer that runs work whose dials there have no answer, naming the address and why, names one not connected as not checked, and Move now still goes ("The Ready list").
 - `tests/e2e/standby-copy.spec.ts`: the captain names two computers to keep a copy by keys; both read in sync, Ready to take over lists the copy first, one stops while the first mate saves and reads its copy's time, starts again and catches up, the three records compare equal after a quiet moment, neither computer holds a first mate's record outside its copy, a home killed in the middle of saving leaves copies that pass SQLite's integrity check, and once the home starts again both follow it and Stop keeping a copy deletes one computer's copy while the other keeps its own (above, "Keeping a copy on another computer").
 - `src/core/standby/standby.test.ts`: the stream and two keepers over real SQLite and files: a full copy then each change of databases, a file that grows, a new and a removed file; a file that grows again and again after its full copy sending each copy only what it added, and nothing once it is touched with its bytes the same; a copy that was away catching up through logs folded back and begun again with no second full copy; one further behind than a full copy taking a full copy again; and an apply cut short finished at the keeper's start, and a copy unnamed deleted there; starting to keep a copy and a home starting with one named each listing the record and looking it over, and a full copy's size read before one was measured, with the main thread measuring none of the record's files, a look asked for while the record is still being listed sending nothing that did not change, and the next look starting a minute after the last one ended, never while one runs; a database SQLite refuses to hold whole in memory reaching the copy in one full copy, one copied over many turns while the home saves reaching it as of the change its full copy names, and a blob over 2 GiB kept once its last piece arrives; a copy turned off at each order of its full copy, with another computer named or the link cut meanwhile, asked nothing more, its drop asked only once nothing else was on its way, and nothing left there, nor a copy time kept; a computer forgotten meanwhile asked no drop; and a computer whose copy was dropped refusing pieces, packs and full parts until the next hello.
+- `src/core/standby/unread.bounded.test.ts`:
+  a bounded check over a real stream, keeper and files that a copy holds each file as the home does, or keeps the last version it read and names it,
+  and reads in sync only while it names nothing,
+  for every order of three steps among writing, refusing, opening, removing and a full copy, each full copy taken both as the home starts anew and while it runs,
+  for a small file, a large one, one named as a database that is none and a folder;
+  a first full copy naming what it lacks and getting it once it opens with its size and time the same;
+  a file that opens again reaching the copy with no look over the record;
+  and a computer from before `standby-unread`.
+- `src/core/standby/unreadClone.integration.test.ts`: on a Mac, a long file touched with its bytes the same is compared once, and its copy reads in sync again.
+- `src/core/standby/letGo.bounded.test.ts`:
+  the stream over a real database and files:
+  100,000 file changes and 2,000 database changes that waited while full copies failed go over many turns of the main thread once one succeeds,
+  and kept changes go so when the failing copy is turned off or the stream begins anew;
+  what a stop left on its way out is removed at the next start;
+  and a bounded check that a kept change is there for every copy that still needs it,
+  for every order of saves,
+  two copies going and coming back,
+  each turned off and on,
+  and a stream begun anew.
 - `src/core/standby/keeper.bounded.test.ts`:
   a bounded check on real files that a full copy after one given up holds exactly what was listed last and keeps no blob it does not name,
   for every pair of six small records,
@@ -2971,8 +3520,15 @@ A link that expires with nothing paired stops the listener.
   SQLite and git:
   the record,
   a task's key and every branch crossing,
-  a commit asked again answered once,
-  the destination's own record set aside,
+  the destination's own record set aside and named on the Ready list,
+  the move's first step said before `start` answers and before anything crosses,
+  no sign-in file crossing,
+  the new home's sign-in cards raised only for what is missing there,
+  a conversation that grew after the stop's walk arriving as it crossed,
+  and a cancel before it,
+  while a task crosses and part-way through a project,
+  which sends none of that project's later pieces.
+- `src/core/homeMove/readyList.test.ts`:
   the Ready list's version,
   task,
   sign-in,
@@ -2981,17 +3537,20 @@ A link that expires with nothing paired stops the listener.
   integrations (a host's own sign-in,
   such as GitHub's,
   named once),
-  uncommitted-project,
-  own-record and out-of-reach gaps with the blocking ones refusing a start,
-  the move's first step said before `start` answers and before anything crosses,
-  a computer that cannot take the move asked nothing,
-  no sign-in file crossing,
-  the new home's sign-in cards raised only for what is missing there,
+  self-update,
+  local server program,
+  uncommitted-project and out-of-reach gaps with the blocking ones refusing a start,
+  the list in the old home's language,
+  and a computer that cannot take the move asked nothing.
+- `src/core/homeMove/arriveOutcome.test.ts`:
+  an arrive that is cut short,
+  refused or never answered,
+  on either side:
+  a commit asked again answered once,
   a failure after the stop restarting here,
-  a conversation that grew after the stop's walk arriving as it crossed,
-  and a cancel before it,
-  while a task crosses and part-way through a project,
-  which sends none of that project's later pieces.
+  a restart of either computer mid-arrive settled once,
+  an abandon asked until the destination drops the move and refused once the first mate arrived,
+  and starting here again offered only once the destination stayed out of reach.
 - `src/core/homeMove/copyingGit.test.ts`:
   a real destination app killed while git clones or fetches a project,
   in a move and in a takeover,
@@ -3008,6 +3567,45 @@ A link that expires with nothing paired stops the listener.
   a working copy re-linked where it is and listed there by the project's git,
   and its `.git` file put back by an undo;
   it runs only on Windows, in the Windows check's tests job (`.github/windows-tests/hand-over-copies.yml`).
+- `src/core/homeMove/arrivingState.test.ts`:
+  with every mix of what earlier moves and other programs leave there and no move under way,
+  a first mate starts,
+  and one move being taken back among them still keeps it from starting;
+  a mark that cannot be read is named in the window.
+- `src/core/homeMove/undoMove.bounded.test.ts`:
+  one real move's arrive ended before each change it makes on disk,
+  its undo ended before each change up to two times over,
+  each file it touches held in turn,
+  and every order of a start's steps beside an undo's:
+  a first mate starts only on a whole record,
+  nothing one wrote is deleted,
+  the computer's own files come back,
+  a held file is named,
+  and each mark of how far a move went is on the drive before it takes its place.
+  `src/core/homeMove/undoAgain.test.ts`: the undo a computer finishes by itself with its old home gone,
+  a takeover's included,
+  a damaged mark changing nothing until it reads again,
+  the old home saying where what was written is kept,
+  and one that started again meanwhile giving no false reason.
+  `src/core/homeMove/heldFile.test.ts`: which file under a folder is named.
+  `src/core/homeMove/undoHeld.windows.integration.test.ts`: a file another program holds open on Windows named,
+  and the undo finished once it lets go;
+  it runs only on Windows, in the Windows check's tests job (`.github/windows-tests/undo-held.yml`).
+  `src/core/homeMove/tasksSilence.bounded.test.ts`:
+  across every run of up to four answers about a started task,
+  each a yes,
+  a silence or a refusal,
+  and then a destination that answers or stays silent,
+  a silence never told as a refusal,
+  asked again each time,
+  and the move given up only on a refusal or a silence that lasts.
+  `src/core/homeMove/leaveRecord.bounded.test.ts`:
+  the old computer's record held at each of its files in turn,
+  and cut off at each step,
+  all of it aside at the next look with nothing deleted,
+  and another first mate's record never touched.
+  `src/core/homeMove/leaveRecord.windows.integration.test.ts`: the same on Windows, over its own open database and a file another program holds (`.github/windows-tests/leave-record.yml`).
+  `tests/e2e/move-undo-refusal.spec.ts`: the window and the command run while a move is placed or taken back.
 - `src/core/homeMove/handOverObjects.property.test.ts`: after every run of up to two pieces of work in a copy, each of a commit, an amend, a dropped commit, a staged edit, a file to add later and a rebase with a conflict, git's own whole check finds nothing missing in the project once the copy is re-linked, nor once the repair ran over what an earlier version left behind; `src/core/homeMove/handOverRepair.test.ts`: git's cleanup stopping in a project an earlier version left short, and finishing after the repair, which is taken again when the clone could not be read; `src/core/core.boot.test.ts`, "a project folder an earlier hand-over left short": the first mate's start runs it.
 - `src/core/standby/leftCopy.bounded.test.ts`:
   across every pairing of a grant,
@@ -3065,7 +3663,28 @@ A link that expires with nothing paired stops the listener.
 - `tests/e2e/devices-links.spec.ts`: the captain asks the first mate to connect a Mac, clicks Make a link on its card, a device joins with the link from the tab, its row says it controls this first mate until it goes, Remove cuts it off, and no card, feed line, record or saved file holds the link.
 - `src/core/devices/homeLink.test.ts` and `tests/e2e/view.spec.ts`: Leave from the device, and the app joining as a view (`docs/view.md`).
 - `src/core/devices/pairing.test.ts`, "joins another Mac as a Mac", "keeps the kind of a computer that finds this Mac again" and "hands Leave from a Mac that runs work to Remove"; `src/core/connection/connection.test.ts`, "lets a Mac hold its window's view and its work at once" and "cuts a device whose hello says it does what its kind never does"; `src/core/devices/computers.test.ts`, a Mac's one row; and `tests/e2e/view.spec.ts`, "a Mac joined at its first launch also runs that Mac's work": the kinds and what each connection may do.
-- `src/core/devices/joinCommand.test.ts`: the command for another Mac run by the Mac's own `/bin/sh`, curl and tar in a UTF-8 locale, against the real pairing and connection and a stand-in bundle - asked first, the app got with the link and started to join, nothing left behind; a no, a Mac out of reach or not that Mac, and a used, expired or stopped command; a name that cannot change what runs; the same command on a stand-in Linux computer, stopped before anything where it cannot make a user namespace and asking as before where it can, naming the one line that installs what it lacks, joining with an installed copy and stopping on another version with or without its update line, installing the Ubuntu package after the yes with a password and installing nothing with a wrong one or an account that cannot, and keeping the work on after logout or printing the sudo line; the command for another user; and `/firstmate` itself, for a work link only and never spending it.
+- `src/core/devices/joinCommand.test.ts`:
+  the command for another Mac run by the Mac's own `/bin/sh`,
+  curl and tar in a UTF-8 locale,
+  against the real pairing and connection and a stand-in bundle - asked first,
+  the app got with the link and started to join,
+  nothing left behind;
+  a no,
+  a Mac out of reach or not that Mac,
+  and a used,
+  expired or stopped command;
+  a name that cannot change what runs;
+  the same command on a stand-in Linux computer,
+  stopped before anything where it cannot make a user namespace and asking as before where it can,
+  naming the one line that installs what it lacks,
+  joining with an installed copy,
+  one that prints a note before its version included,
+  stopping on another version with or without its update line and on a copy that cannot start with its own error,
+  installing the Ubuntu package after the yes with a password and installing nothing with a wrong one or an account that cannot,
+  and keeping the work on after logout or printing the sudo line;
+  the command for another user;
+  and `/firstmate` itself,
+  for a work link only and never spending it.
 - `src/core/devices/pairing.test.ts` also holds `opened`; `src/core/devices/pairingRecords.test.ts` holds last seen, waiting to remove, and listening for a computer removed out of reach; `src/core/placed/placedComputers.test.ts`, "removing a computer that runs work", Remove over the real supervisor, record, Pi and connection - in reach, when back, and now.
 - `src/renderer/src/settings/DevicesTab.test.tsx` the rows, panels and questions; `src/shared/devices.test.ts` the words; `src/core/orchestrator/firstmateAgent.handoffs.test.ts` the command and remove cards.
 - `tests/e2e/devices-command.spec.ts`, the first test: another user joins with a command made from the first mate's card, Devices lists what it runs, out of reach Remove waits and Keep it takes that back, and Remove takes it off with its project run here.
@@ -3080,7 +3699,11 @@ A link that expires with nothing paired stops the listener.
 - `src/core/devices/nearby.test.ts`: Macs nearby against dns-sd's own lines in memory - each Mac asked its name once, four at a time, this Mac left out and nothing listed before its names are read, a Mac gone from every interface taken off, macOS's policy-denied answer said and a Mac that answers after listed, another error or an ended run said as could not look, a browse that ran its time followed by another with no blink, and nothing running once stopped or a minute after the last ask, and the short browse a move's reach check reads macOS's refusal from, anything else reading as not refused; `src/core/devices/dnsSd.test.ts` the same through a stand-in program, every run gone once stopped.
   `src/shared/nearbyMacs.test.ts`: the address a Mac fills in and which Macs read as on your list; `src/renderer/src/settings/DevicesTab.test.tsx`: the list, its states and its keys.
 - `src/core/devices/homeRoutes.test.ts`: against the real pairing and connection on loopback, a device keeps every address the welcome offers and comes back at one once its own is gone, a computer that runs work finds its home by the announcement once no address it keeps answers, and a route answering with another key is refused whether kept or heard, and nothing of it is kept.
-- `src/core/devices/findHome.test.ts`: what dns-sd's browse and lookup and Avahi's resolved lines say of where each computer announcing Infinitary can be reached, and nothing when macOS does not let it look.
+- `src/core/devices/findHome.test.ts`:
+  what dns-sd's browse and lookup and Avahi's resolved lines say of where each computer announcing Infinitary can be reached,
+  nothing when macOS does not let it look,
+  and a program that never ends stopped with what it heard kept;
+  `src/core/devices/dnsSd.test.ts` a run that ignores its stop ended all the same.
 - `tests/e2e/view-home-moved.spec.ts`: a Mac controlling another finds it at its new address by its announcement and refuses another computer announcing Infinitary (`docs/view.md`).
 - `src/core/devices/announce.test.ts`: this Mac announces itself over Bonjour while a phone or a computer that dials it at an address is on the list, or a direct invitation is open, never for one on this computer or on its own SSH, once, under its own name at the connection's port, stops when neither remains, starts again after a run that ended by itself, and starts nothing once disposed, and a Linux home asks `avahi-publish` for the same; `src/core/devices/dnsSd.test.ts` the held run ending dns-sd when stopped.
   `src/core/devices/pairing.test.ts`: a phone joins as a `view` by a link for a Mac or an older `view`, is refused a link for another user here, finds the home again, and is never a computer that runs work.
@@ -3114,6 +3737,16 @@ A link that expires with nothing paired stops the listener.
 - `src/core/devices/computerUpdate.test.ts` and `src/core/devices/computerUpdateTrial.test.ts`: the list saying another version, and Update over the real connection, pairing and work mode composition - the copy got with the computer's own key and kept, its send counted, no saving strip for a computer whose turns are stopped from here, another user here getting nothing, the run started again on this Mac's version, not back in time or by hand, every refusal, and (`computerUpdateTrial.test.ts`) the rename hand-off and a copy that exits at start: the computer goes back to the copy it kept, this Mac names that version once and refuses to send it again, while a copy that reaches this Mac lets the previous one go.
 - `src/core/devices/computerUpdateLimit.test.ts`: the save's limit over the real connection - what still runs there cut at 2 minutes and the computer updated, for an update a click asks and one the app starts by itself; `src/core/devices/packageConnectionUpdate.test.ts`: the same cut before a package installs over the connection.
 - `src/core/devices/computerUpdateDownload.test.ts`: on a Mac, a Mac a command added downloading from a stand-in release over local HTTPS: its count in one line toward the release's size, the downloaded copy kept; a download that does not match its checksum or publisher, cannot be got, or stops with nothing moving falls back to a counted send with nothing left of it; a dropped connection followed to the new version, with the order asked again answering `updating`; an update asked while a download runs following it with no fallback; a run stopped part way coming back on its old version and sent this Mac's copy; one not heard from again said to have maybe updated; and an older contract kept on the update order.
+- `src/core/devices/macDownloadSources.integration.test.ts`:
+  on a Mac,
+  the real instructions with a stand-in curl and clock:
+  every pairing of how the download host and GitHub can answer ends with the published file or with this Mac's copy to send,
+  and the shell's choice agrees with `worthMoving`;
+  `src/core/update/updateSource.test.ts`,
+  "a paired computer's two places":
+  the same pairings of the rule Windows runs;
+  `src/core/devices/windowsWorkCopy.test.ts`:
+  a crawl at both places answers the fallback.
 - `src/core/devices/joinCommand.test.ts`, "when this Mac's version is published": the command downloads it there with its count rewriting one line and joins with it, getting nothing from this Mac; falls back to this Mac's copy when the download does not match or cannot be got, or once only the time a copy of its size needs is left of the link, and downloads while more is left even under two minutes; and says a used or expired command before it downloads anything.
 - `tests/e2e/devices-command.spec.ts`, "a computer on another version": the app brings an older one to this Mac's version by itself, its row following the update and no card asking, and one too old gets the card and, from Match, the command; `tests/e2e/run-work.spec.ts`, "updated over the connection": the built app gets the home's Infinitary with its own key, keeps it and ends for its background.
 - `tests/e2e/devices.spec.ts`, "a Mac a command added downloads its update": Devices' command names the published download, and the update the app starts by itself as the Mac connects on an older version counts the download in its row and one rewritten feed line, or falls back to a counted send when it does not match.
@@ -3163,9 +3796,13 @@ naming those facts in its first reply even when a crewmate checks the rest.
 
 The computer app can join the person's Tailscale network as its own device (`infinitary-<computer>`) via a bundled Go helper (`tailscale-helper/`, `tsnet`, BSD-3-Clause) shipped outside `app.asar` beside bundled git (`Contents/Resources/tailscale/`) and started through `hostEnv()`.
 It is off by default, keeps private state and its shared `enabled.json` on/off store under `userData/tailscale` (mode `0700`), and compiles out Tailscale log upload (`ts_omit_logtail`).
-Turning it on in Settings → Devices (or through the first mate's `device-tailscale` consent card) opens sign-in on Tailscale's own page, never with a typed key.
+Turning it on in Settings → Devices (also with Sign in to Tailscale in Control from a web browser,
+through the first mate's `device-tailscale` consent card,
+or by `infinitary tailscale on` in the home's terminal (`docs/run.md`, "Tailscale by command")) opens sign-in on Tailscale's own page,
+never with a typed key.
 Until Tailscale gives the page's link, its row reads "Waiting for Tailscale's sign-in page…": Tailscale reaches its control service first, and keeps trying on its own when it cannot.
 Once a try fails, Tailscale raises its login-state health warning with the error, which the helper carries on its status line (`loginError`, read from the IPN bus's health state) and the status as `error`, a field a computer on an older version already reads; the row then reads "This computer could not reach Tailscale's sign-in service.", shows Tailscale's own words under What Tailscale said, and offers Try again, which turns it on again so the helper starts over and tries at once.
+Signed in to a network that approves new devices, it reads "starting", with no page, until someone approves this computer there.
 A link or Running drops the error, since Tailscale keeps its last one after a later try brings a link; a control service that takes the connection and never answers raises no error, so its row keeps waiting.
 Every connected desktop computer uses the same flow from the home or any controlling app: a controlling computer has its own built-in Tailscale on its own row in that list, standing alone while that list cannot be read ("Tailscale on this computer", `LocalTailscaleRow`, `ThisComputerAlone`, `inf:devices:local-tailscale:*`), the home computer has its row under Ways to reach, and every connected desktop computer row in Settings → Devices (`DeviceRow`) shows the same switch, Tailscale sign-in link, status, and Sign out button (`DeviceTailscaleHub`, routing to an open controlling window via `ViewWindows` or to a headless work computer via `inf:tailscale:*` work orders, with live status pushed over `inf:view:tailscale` and `inf:work:tailscale` to `inf:devices:tailscale:devices`).
 Each computer keeps one helper per `userData/tailscale` state folder (`owner.json` and `dial-proxy.json`, mode `0600`): the controlling window or home owns the helper while open, and the work helper on that computer (`dirname(dataDir)/tailscale`) reuses the live `dial-proxy.json` when open or starts a single dial-only helper when headless, yielding automatically if a window takes ownership or `enabled.json` turns off, and keeping its watch active for its whole run so it starts its device again once a live window or home owner exits while `enabled.json` is on.
@@ -3186,6 +3823,7 @@ pairing links,
 `TailscaleService.getCertificate()` fetches the device's HTTPS certificate when HTTPS certificates are enabled on the tailnet (the browser door serves it at the device's port 443,
 [the browser door](browser-door.md),
 "At the built-in Tailscale device"),
+`TailscaleService.permissionPage()` names Tailscale's page that enables them where they are not,
 and Settings → Devices shows the account,
 device name,
 key expiry date,

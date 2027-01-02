@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "linux-crew-command-words",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Crew commands run as written on newer Linux systems",
+      "body": "On Linux with systemd 258 or newer, such as Fedora 43 and Ubuntu 26.04, a crewmate's command that held ${name} or $$ could run with those parts emptied or changed, and so write or delete the wrong files. Commands, hooks and page starts now receive exactly what was written.",
+      "noPicture": "This changes what a command receives, not how any view looks.",
+      "noDocsSite": "No page covers how a crewmate's command reaches the system.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

@@ -1,4 +1,5 @@
 import { appPartProblem } from "@shared/appParts";
+import { mergeEffectOf, settleEffectOf } from "@shared/cardActionEffects";
 import {
   bodyHeadings,
   COMPLETION_CARD_HEADINGS,
@@ -16,20 +17,20 @@ import {
   optionValue,
   questionForms,
   selectOptions,
+  wordFields,
 } from "@shared/cardQuestions";
-import {
-  ANYTHING_ELSE_ANSWER,
-  type CardAnswer,
-  mergeEffectOf,
-  settleEffectOf,
-} from "@shared/cards";
+import { ANYTHING_ELSE_ANSWER, type CardAnswer } from "@shared/cards";
 import { hasHook } from "@shared/codeNames";
+import { declaresPlan } from "@shared/planParts";
 import { asksSecondRead } from "@shared/reviewAdvice";
 import type { Rigor } from "@shared/rigor";
+import { cutText } from "@shared/textCut";
 import { tradeoffProblem } from "@shared/tradeoffChart";
 import { ElementType, parseDocument } from "htmlparser2";
 import { inSeatCommands, seatTool } from "../axi/appToolWords";
+import { directionMarksProblem } from "../orchestrator/directionClicks";
 import { languageCompletionHeadings } from "../prompts/captainLanguage";
+import { CardRefusedError } from "../session/tools";
 import type { EmittedCard } from "./cardTool";
 
 /**
@@ -51,6 +52,8 @@ import type { EmittedCard } from "./cardTool";
  * - product fact (D-9): a card with actions (a decision) gives 2 or 3 of
  *   them and marks exactly one `default`, the step the emitter would take;
  * - product fact: figure text draws at 11 px or more in the usual card;
+ * - product fact: a text field carries a name, by which alone its words are
+ *   sent and kept (`unnamedFieldRefusal`);
  * - typed fact: a body that arrived entity-escaped (`&lt;p&gt;` for `<p>`)
  *   is named as such, because it would render as literal tags - the Sep 15
  *   Claude crewmates that sent one were told they had "3 sentences" instead
@@ -171,7 +174,7 @@ const DECISION_ACTIONS_MAX = 3;
 
 function decisionActionsRefusal(all: EmittedCard["actions"]): string | undefined {
   // The host's Review carefully rides beside its merge and discard
-  // (INF-562), its Critique beside a ready plan's choices (#426) and its
+  // (INF-562), its Critique beside a plan card's choices (#426) and its
   // Advise beside a review finding's: each is the app's offer, never a choice the author counts.
   const actions = all.filter((action) => !action.care && !asksSecondRead(action));
   const count = actions.length;
@@ -408,16 +411,53 @@ export function preansweredQuestions(body: string): PreansweredQuestion[] {
  * (`data-inf-write-in`) and a select's empty Choose option are no options:
  * one card can end a question with the row and another mark it options-only.
  */
-export type CardChoiceQuestion = { name: string; legend: string; values: string[] };
+export type CardChoiceQuestion = {
+  name: string;
+  legend: string;
+  values: string[];
+  /** The words bound to each of `values`, or the value itself where none are. */
+  labels: string[];
+  /** Whether it holds several values at once: a checkbox group or a multiple select. */
+  several: boolean;
+  /** Whether it takes an answer in the captain's own words (`data-inf-write-in`). */
+  writeIn: boolean;
+};
+
+/** Whether two questions are the same one asked again: the same control name with exactly the same option values. */
+export function sameChoiceQuestion(
+  a: Pick<CardChoiceQuestion, "name" | "values">,
+  b: Pick<CardChoiceQuestion, "name" | "values">,
+): boolean {
+  return (
+    a.name === b.name &&
+    a.values.length === b.values.length &&
+    a.values.every((value, index) => value === b.values[index])
+  );
+}
 
 /** Every choice question in a body, by name, its values sorted and distinct. */
 export function cardChoiceQuestions(body: string): CardChoiceQuestion[] {
   const document = parseDocument(body, { decodeEntities: true });
-  const questions = new Map<string, { legend: string; values: Set<string> }>();
-  const add = (name: string, legend: string, value: string | undefined) => {
-    const entry = questions.get(name) ?? { legend, values: new Set<string>() };
+  type Entry = { legend: string; labels: Map<string, string>; several: boolean; writeIn: boolean };
+  const labelOf = labelReader(document.children as unknown as DomNode[]);
+  const questions = new Map<string, Entry>();
+  const add = (
+    name: string,
+    legend: string,
+    option: { value: string; label: string } | undefined,
+    shape: { several?: boolean; writeIn?: boolean } = {},
+  ) => {
+    const entry = questions.get(name) ?? {
+      legend,
+      labels: new Map<string, string>(),
+      several: false,
+      writeIn: false,
+    };
     if (!entry.legend) entry.legend = legend;
-    if (value !== undefined && value !== "") entry.values.add(value);
+    if (option && option.value !== "" && !entry.labels.has(option.value))
+      entry.labels.set(option.value, option.label || option.value);
+    entry.several ||= shape.several === true;
+    entry.writeIn ||= shape.writeIn === true;
     questions.set(name, entry);
   };
   const legendOf = (fieldset: ControlNode): string => {
@@ -436,29 +476,58 @@ export function cardChoiceQuestions(body: string): CardChoiceQuestion[] {
       if (tag === "input" && name && attrs.disabled === undefined) {
         const type = (attrs.type ?? "text").toLowerCase();
         if (type !== "radio" && type !== "checkbox") continue;
-        add(
-          name,
-          legend,
-          attrs["data-inf-write-in"] === undefined ? (attrs.value ?? "on") : undefined,
-        );
+        const writeIn = attrs["data-inf-write-in"] !== undefined;
+        const option = { value: attrs.value ?? "on", label: labelOf(node) };
+        add(name, legend, writeIn ? undefined : option, { several: type === "checkbox", writeIn });
         continue;
       }
       if (tag === "select" && name && attrs.disabled === undefined) {
-        add(name, legend, undefined);
+        add(name, legend, undefined, { several: attrs.multiple !== undefined });
         for (const { option } of selectOptions(node))
           if (option.attribs?.["data-inf-write-in"] === undefined)
-            add(name, legend, optionValue(option));
+            add(name, legend, { value: optionValue(option), label: wordsOf(option) });
+          else add(name, legend, undefined, { writeIn: true });
         continue;
       }
       walk(node.children ?? [], tag === "fieldset" ? legendOf(node) || legend : legend);
     }
   };
   walk(document.children as unknown as DomNode[], "");
-  return [...questions].map(([name, entry]) => ({
-    name,
-    legend: entry.legend,
-    values: [...entry.values].sort(),
-  }));
+  return [...questions].map(([name, entry]) => {
+    const values = [...entry.labels.keys()].sort();
+    return {
+      name,
+      legend: entry.legend,
+      values,
+      labels: values.map((value) => entry.labels.get(value) ?? value),
+      several: entry.several,
+      writeIn: entry.writeIn,
+    };
+  });
+}
+
+const wordsOf = (node: DomNode): string => textOf(node).replace(/\s+/g, " ").trim();
+
+/** Reads the words bound to a control: a `<label for>` naming it, else the label around it, empty when none. */
+function labelReader(nodes: DomNode[]): (control: ControlNode) => string {
+  const labelFor = new Map<string, string>();
+  const collect = (within: DomNode[]): void => {
+    for (const node of within as ControlNode[]) {
+      if (!ELEMENT_TYPES.has(node.type)) continue;
+      if (node.name?.toLowerCase() === "label" && node.attribs?.for)
+        labelFor.set(node.attribs.for, wordsOf(node));
+      collect(node.children ?? []);
+    }
+  };
+  collect(nodes);
+  return (control) => {
+    const id = control.attribs?.id;
+    const bound = id ? labelFor.get(id) : undefined;
+    if (bound) return bound;
+    for (let up = control.parent; up; up = up.parent)
+      if (up.name?.toLowerCase() === "label") return wordsOf(up);
+    return "";
+  };
 }
 
 /**
@@ -481,25 +550,7 @@ export function recommendedAnswers(body: string): CardAnswer[] | undefined {
     marked: { value: string; label: string }[];
   };
   const questions = new Map<string, Entry>();
-  const labelFor = new Map<string, string>();
-  const words = (node: DomNode) => textOf(node).replace(/\s+/g, " ").trim();
-  const collectLabels = (nodes: DomNode[]): void => {
-    for (const node of nodes as ControlNode[]) {
-      if (!ELEMENT_TYPES.has(node.type)) continue;
-      if (node.name?.toLowerCase() === "label" && node.attribs?.for)
-        labelFor.set(node.attribs.for, words(node));
-      collectLabels(node.children ?? []);
-    }
-  };
-  collectLabels(document.children as unknown as DomNode[]);
-  const labelOf = (control: ControlNode): string => {
-    const id = control.attribs?.id;
-    const bound = id ? labelFor.get(id) : undefined;
-    if (bound) return bound;
-    for (let up = control.parent; up; up = up.parent)
-      if (up.name?.toLowerCase() === "label") return words(up);
-    return "";
-  };
+  const labelOf = labelReader(document.children as unknown as DomNode[]);
   const question = (name: string): Entry => {
     const known = questions.get(name);
     if (known) return known;
@@ -540,13 +591,13 @@ export function recommendedAnswers(body: string): CardAnswer[] | undefined {
           for (const { option } of options) {
             const value = optionValue(option);
             if (value !== "" && hasHook(option.attribs, "recommended"))
-              entry.marked.push({ value, label: words(option) || value });
+              entry.marked.push({ value, label: wordsOf(option) || value });
           }
           for (const option of openingOptions(node).options) {
             const value = optionValue(option);
             if (value === "" || hasHook(option.attribs, "write-in")) continue;
             entry.values.push(value);
-            entry.labels.push(words(option) || value);
+            entry.labels.push(wordsOf(option) || value);
           }
           continue;
         }
@@ -747,6 +798,23 @@ function anythingElseRefusal(body: string): string | undefined {
   return `the name "${ANYTHING_ELSE_ANSWER}" ${ANYTHING_ELSE_TAKEN_WORDS}, which the app draws above the buttons and sends with the button the captain clicks; rename your control or setting, or drop it if it only asked for further comments.`;
 }
 
+/** A refusal's words for a text field no answer can come from. */
+// i18n-exempt: served to the authoring model alone
+export const UNNAMED_FIELD_WORDS = "is a text field with no name";
+
+/**
+ * A product fact (outside request #3711): the app sends and follows a
+ * field's words by its name alone, so what the person types in a field with
+ * none reaches no one.
+ */
+function unnamedFieldRefusal(body: string): string | undefined {
+  const { unnamed, settings } = wordFields(body);
+  const field = unnamed[0];
+  if (!field || settings) return undefined;
+  // i18n-exempt: a refusal served to the authoring model alone, which stays English
+  return `${cutText(field, 120)} ${UNNAMED_FIELD_WORDS}, so what the captain types there never reaches you; give it a name of its own, keep that name when you revise the card, or mark it readonly when nothing is to be typed there. A preview's own control stays unnamed when its setting rides a named hidden field or inf.stage.`;
+}
+
 /**
  * A product fact: the bridge draws a `figure[data-inf-compare]` as one Before
  * and After picture only when it holds exactly two pictures and no
@@ -856,6 +924,10 @@ export function lintCardShape(card: ShapedCard): string | undefined {
   // A product fact: no figure text under 11 px, in a preview too.
   const figureRefusal = figureTypeRefusal(card.body);
   if (figureRefusal) return figureRefusal;
+  // A product fact: a figure whose words a click makes the captain's standing
+  // direction is drawn with the app's line only from its structure.
+  const direction = directionMarksProblem(card.body, card.actions);
+  if (direction) return direction;
   const unpaired = unpairedCompare(card.body);
   if (unpaired !== undefined) return unpairedCompareRefusal(unpaired);
   // A named control is a question on every card, whatever its shape
@@ -864,6 +936,8 @@ export function lintCardShape(card: ShapedCard): string | undefined {
   // carrying them in a hidden field, which no rule below reads.
   const escaped = escapedBodyRefusal(card.body);
   if (escaped) return escaped;
+  const unnamed = unnamedFieldRefusal(card.body);
+  if (unnamed) return unnamed;
 
   if (decision) {
     const preanswered = preansweredRefusal(card.body);
@@ -1232,4 +1306,45 @@ export function lintCrewmateCard(
     return COMPLETION_PICTURES_REFUSAL;
   }
   return undefined;
+}
+
+/**
+ * Whether a card's tool leaves its buttons' lines to the app, which draws a
+ * plan card's own. A card with an effect, such as a merge that files steps, is
+ * no plan: its author owes its other buttons' lines at once.
+ */
+export function leavesFollowsToApp(
+  declared: Parameters<typeof declaresPlan>[0],
+  actions: readonly { effect?: unknown }[],
+): boolean {
+  return declaresPlan(declared) && !actions.some((action) => action.effect);
+}
+
+/**
+ * Refuses a card with a button that does not say what follows its press. The
+ * app words the line of an action whose effect or put-off it carries out
+ * (`appFollowsOf`), and every button of a plan card (`planCards.ts`), so only
+ * an action that returns to its author owes one. The tool asks it, and the
+ * home only of a card whose own computer's tool took it for a plan, so a
+ * computer on an older version still gets its cards up.
+ */
+export function refuseMissingFollows(
+  actions: readonly {
+    id: string;
+    label?: string;
+    effect?: unknown;
+    until?: unknown;
+    follows?: string;
+  }[],
+): void {
+  const silent = actions.filter(
+    (action) => !action.effect && !action.until && !action.follows?.trim(),
+  );
+  if (silent.length === 0) return;
+  const named = silent
+    .map((action) => `"${action.label?.trim() || action.id}" (${action.id})`)
+    .join(", ");
+  // i18n-exempt: a refusal served only to the model that emits the card
+  const why = `${silent.length === 1 ? "button" : "buttons"} ${named} ${silent.length === 1 ? "has" : "have"} no follows. Give each one its own line of at most 20 words: what the press starts, what stays as it is, what waits and what brings it back.`;
+  throw new CardRefusedError(`Card refused: ${why}`, "shape", why);
 }

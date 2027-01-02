@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "card-recordings-play-to-the-end-anywhere",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A card's recordings play to the end on all your computers",
+      "body": "Press Play on a card's recording or sound in a window on any of your computers, and it now plays all the way through. Before, one larger than about 1 MB stopped early when the window was on a different computer from your first mate.",
+      "noPicture": "The player looks as before; what changed is that playback goes on past the first seconds, which a still picture cannot show.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -17,11 +17,26 @@ export const work = (say: string, reply: string, overlap = false): SpokenRequest
   reply,
   ...(overlap ? { overlap } : {}),
 });
+/** Work whose reply calls the person by the name they asked for. */
+export const named = (say: string, reply: string, name: string): SpokenRequest => ({
+  ...work(say, reply),
+  name,
+});
 export const press = (say: string, expected: ExpectedPress): SpokenRequest => ({
   say,
   route: "press",
   reply: "That was on the card in front of you.",
   press: expected,
+});
+
+/** Words that put the card in front off: it goes aside or the next one shows, `upNext` in front, and no button is pressed. */
+export const putOff = (say: string, upNext: string): SpokenRequest =>
+  press(say, { acts: ["cards.minimize", "cards.next", "cards.next-new"], noChoice: true, upNext });
+
+/** The choices on the card in front only read aloud, which answers nothing. */
+export const readAloud = (say: string): SpokenRequest => ({
+  ...talk(say),
+  press: { acts: [], noChoice: true },
 });
 
 /** A turn that runs past the captain's next words, as one that reads the board first can. */

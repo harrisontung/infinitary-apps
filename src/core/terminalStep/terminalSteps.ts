@@ -2,14 +2,17 @@ import { randomUUID } from "node:crypto";
 import type { AdminSource } from "@shared/adminStep";
 import { formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
-import type { CaptainAction, StepReceipt } from "@shared/requiredActions";
+import type { CaptainAction, StepLastRun, StepReceipt } from "@shared/requiredActions";
 import {
+  lastLines,
+  type RequiredActionTerminal,
   TERMINAL_HOME_ID,
   type TerminalStepPress,
   type TerminalStepResult,
   type TerminalStepRun,
   terminalStepPressSchema,
 } from "@shared/terminalStep";
+import type { TerminalStart, TerminalStepStart, TerminalStepStarted } from "@shared/terminals";
 import type { TypedWake } from "../orchestrator/wakes";
 
 /** Why a press opens nothing: not the step its card shows now, or words naming what to do instead. */
@@ -21,6 +24,10 @@ export type TerminalStepComputer = {
   name: string;
   /** False for a computer that runs work on an Infinitary from before terminal steps. */
   opens: boolean;
+  /** Its service says when the step's terminal opened, and holds the run across a lost link. */
+  holds?: boolean;
+  /** Whether a terminal of the app's own can run there (docs/terminals.md). */
+  terminals: "here" | "older" | "away";
 };
 
 export type TerminalStepsHost = {
@@ -30,8 +37,8 @@ export type TerminalStepsHost = {
   ) => { key: string; status: string; action: CaptainAction | undefined } | undefined;
   ready: (id: string) => boolean;
   complete: (id: string, generation: number, ran: StepReceipt) => boolean;
-  /** Keeps the run still out on the step, or drops it once heard (`CaptainAction.opened`). */
-  opened: (id: string, run: StepReceipt | undefined) => void;
+  /** Keeps the run still out on the step, or drops it once heard, with how it ended (`CaptainAction.lastRun`). */
+  opened: (id: string, run: StepReceipt | undefined, last?: StepLastRun) => void;
   /** Offers the step's card again, as It failed does. */
   offerAgain: (id: string) => void;
   /** A host line in the card's thread. */
@@ -39,11 +46,45 @@ export type TerminalStepsHost = {
   computers: () => readonly TerminalStepComputer[];
   /** Whether the window that pressed stands in front of a computer, by id. */
   inFrontOf: (computerId: string) => boolean;
-  /** Opens the step on the home, or sends the order to a computer that runs work. */
-  open: (computerId: string, run: TerminalStepRun) => Promise<TerminalStepResult>;
+  /**
+   * Opens the step on the home, or sends the order to a computer that runs work, and answers how it
+   * ended. `told` hears that the step's own script started in a terminal, or only that a computer
+   * which cannot say so was asked; a run that answers `no-terminal` was never told opened.
+   */
+  open: (
+    computerId: string,
+    run: TerminalStepRun,
+    told: (how: "opened" | "asked") => void,
+  ) => Promise<TerminalStepResult>;
+  /** How a run another computer's service holds ended, asked again after a restart here. */
+  endedThere: (computerId: string, runId: string) => Promise<TerminalStepResult>;
+  /** Runs the step in a terminal of the app's own on that computer (docs/terminals.md). */
+  startHere: (
+    computerId: string,
+    run: TerminalStepRun,
+    size: Pick<TerminalStepStart, "cols" | "rows">,
+  ) => Promise<TerminalStart>;
+  /** How that terminal's command ended, or why its start ran nothing. */
+  endedHere: (computerId: string, runId: string) => Promise<TerminalStepResult>;
   /** Tells the first mate a run that did not complete the step. */
   tell: (wake: TypedWake) => void;
 };
+
+/** What the step keeps of a run that ended, for its card. */
+function lastRun(run: StepReceipt, result: TerminalStepResult): StepLastRun {
+  const output = result.status === "ran" ? lastLines(result.output) : "";
+  return {
+    runId: run.runId,
+    computer: run.computer,
+    ...(run.ssh ? { ssh: true } : {}),
+    ...(run.here ? { here: true } : {}),
+    at: run.at ?? Date.now(),
+    ...(result.status === "ran" ? { exit: result.exit } : {}),
+    ...(result.status === "not-run" ? { notRun: result.reason } : {}),
+    ...(result.status === "no-terminal" ? { notRun: "no-terminal" } : {}),
+    ...(output ? { output } : {}),
+  };
+}
 
 /**
  * Run in Terminal on a step's card (docs/required-actions.md, "A step that
@@ -98,13 +139,7 @@ export class TerminalSteps {
     )
       return { refused: "changed" };
     const open = this.running.get(press.task);
-    if (open)
-      return {
-        refused: "words",
-        words: (open.ssh ? m.cardRequiredActionSshOpen : m.cardRequiredActionTerminalOpen)({
-          computer: this.name(open.computer),
-        }),
-      };
+    if (open) return { refused: "words", words: this.openWords(open) };
     const here = terminal.on.find((id) => this.host.inFrontOf(id));
     if (!here)
       return {
@@ -120,8 +155,87 @@ export class TerminalSteps {
         refused: "words",
         words: m.cardRequiredActionTerminalOlder({ computer: computer.name }),
       };
+    if (computer.terminals === "away")
+      return {
+        refused: "words",
+        words: m.cardRequiredActionHereAway({ computer: computer.name }),
+      };
     this.chosen.set(press.task, here);
     return undefined;
+  }
+
+  private openWords(run: StepReceipt): string {
+    const words = run.here
+      ? m.cardRequiredActionHereOpen
+      : run.ssh
+        ? m.cardRequiredActionSshOpen
+        : m.cardRequiredActionTerminalOpen;
+    return words({ computer: this.name(run.computer) });
+  }
+
+  /**
+   * Runs the step in a terminal inside its card, after the person's Return
+   * at its prompt (docs/terminals.md, "A step in its card"): only the step
+   * and command that window showed, on a computer the step names. The card
+   * stays up with the run until its command ends.
+   */
+  async here(ask: TerminalStepStart): Promise<TerminalStepStarted> {
+    const refused = (words: string) => ({ started: false as const, words });
+    const task = this.host.task(ask.task);
+    const action = task?.action;
+    const terminal = action?.requirements.find((entry) => entry.action.terminal)?.action.terminal;
+    if (
+      !task ||
+      !action ||
+      !terminal ||
+      task.status !== "open" ||
+      action.generation !== ask.generation ||
+      action.presentedGeneration !== ask.generation ||
+      terminal.command !== ask.command ||
+      !terminal.on.includes(ask.computer) ||
+      !this.host.ready(ask.task)
+    )
+      return refused(m.cardRequiredActionHereChanged());
+    const open = this.running.get(ask.task) ?? action.opened;
+    if (open) return refused(this.openWords(open));
+    const computer = this.host.computers().find((entry) => entry.id === ask.computer);
+    if (!computer) return refused(m.cardRequiredActionHereChanged());
+    if (computer.terminals !== "here")
+      return refused(
+        computer.terminals === "older"
+          ? m.cardRequiredActionTerminalOlder({ computer: computer.name })
+          : m.cardRequiredActionHereAway({ computer: computer.name }),
+      );
+    const run = this.runOf(ask.task, task.key, action, terminal);
+    const receipt = {
+      runId: run.runId,
+      computer: ask.computer,
+      at: Date.now(),
+      here: true,
+    } as const;
+    this.running.set(ask.task, receipt);
+    this.host.opened(ask.task, receipt);
+    let start: TerminalStart;
+    try {
+      start = await this.host.startHere(ask.computer, run, { cols: ask.cols, rows: ask.rows });
+    } catch {
+      // The order may have arrived before its link dropped: that computer says what became of it.
+      start = { status: "started" };
+    }
+    if (start.status === "started") {
+      void this.follow(ask.task, action, receipt);
+      return { started: true, run: run.runId };
+    }
+    this.running.delete(ask.task);
+    return refused(this.heard(ask.task, action, ask.generation, receipt, start) ?? "");
+  }
+
+  private async follow(taskId: string, action: CaptainAction, run: StepReceipt): Promise<void> {
+    this.running.set(taskId, run);
+    const ended = run.here ? this.host.endedHere : this.host.endedThere;
+    const end = await ended(run.computer, run.runId).catch(() => ({ status: "unknown" }) as const);
+    this.running.delete(taskId);
+    this.heard(taskId, action, action.generation, run, end);
   }
 
   /** A remote run shares the local run's exclusion, durable receipt and completion writer. */
@@ -144,7 +258,7 @@ export class TerminalSteps {
     return {
       terminal,
       start: (runId: string) => {
-        const receipt = { runId, computer: TERMINAL_HOME_ID, ssh: true } as const;
+        const receipt = { runId, computer: TERMINAL_HOME_ID, at: Date.now(), ssh: true } as const;
         this.running.set(task, receipt);
         this.host.opened(task, receipt);
         return (exit: number | null) => {
@@ -178,23 +292,24 @@ export class TerminalSteps {
     const terminal = action?.requirements.find((entry) => entry.action.terminal)?.action.terminal;
     if (!computerId || !task || !action || !terminal || action.generation !== press.generation)
       return;
-    const run: TerminalStepRun = {
-      runId: randomUUID(),
-      task: press.task,
-      generation: press.generation,
-      title: action.requirements[0]?.action.title ?? task.key,
-      command: terminal.command,
-      ...(terminal.folder ? { folder: terminal.folder } : {}),
-      ...(terminal.version ? { version: terminal.version } : {}),
-    };
+    const run = this.runOf(press.task, task.key, action, terminal);
     const computer = this.name(computerId);
-    const receipt = { runId: run.runId, computer: computerId };
+    const held = this.host.computers().find((entry) => entry.id === computerId)?.holds;
+    const receipt: StepReceipt = {
+      runId: run.runId,
+      computer: computerId,
+      at: Date.now(),
+      ...(held ? { held: true } : {}),
+    };
     this.running.set(press.task, receipt);
     this.host.opened(press.task, receipt);
-    this.host.say(action.cardId, m.cardRequiredActionTerminalOpened({ computer }));
     let result: TerminalStepResult;
     try {
-      result = await this.host.open(computerId, run);
+      result = await this.host.open(computerId, run, (how) => {
+        const words =
+          how === "opened" ? m.cardRequiredActionTerminalOpened : m.cardRequiredActionTerminalAsked;
+        this.host.say(action.cardId, words({ computer }));
+      });
     } catch {
       result = { status: "unknown" };
     } finally {
@@ -203,24 +318,48 @@ export class TerminalSteps {
     this.heard(press.task, action, run.generation, receipt, result);
   }
 
+  private runOf(
+    taskId: string,
+    key: string,
+    action: CaptainAction,
+    terminal: RequiredActionTerminal,
+  ): TerminalStepRun {
+    return {
+      runId: randomUUID(),
+      task: taskId,
+      generation: action.generation,
+      title: action.requirements[0]?.action.title ?? key,
+      command: terminal.command,
+      ...(terminal.folder ? { folder: terminal.folder } : {}),
+      ...(terminal.version ? { version: terminal.version } : {}),
+    };
+  }
+
   /**
    * A run a start found still out: the app that waited for it is gone, so its
    * result can no longer arrive, and the step is offered again as unknown.
+   * One another computer's service holds runs on there, in the card's terminal
+   * or the person's own, and is waited for again.
    */
   lost(taskId: string): void {
     const action = this.host.task(taskId)?.action;
     if (!action?.opened) return;
+    if ((action.opened.here || action.opened.held) && action.opened.computer !== TERMINAL_HOME_ID) {
+      void this.follow(taskId, action, action.opened);
+      return;
+    }
     this.heard(taskId, action, action.generation, action.opened, { status: "unknown" });
   }
 
+  /** Says how a run ended and what follows; answers the words when nothing ran. */
   private heard(
     taskId: string,
     action: CaptainAction,
     generation: number,
     run: StepReceipt,
     result: TerminalStepResult,
-  ): void {
-    this.host.opened(taskId, undefined);
+  ): string | undefined {
+    this.host.opened(taskId, undefined, lastRun(run, result));
     const computer = this.name(run.computer);
     const say = (text: string) => this.host.say(action.cardId, text);
     const completes = action.requirements.every(
@@ -232,13 +371,19 @@ export class TerminalSteps {
     const state = this.host.task(taskId)?.action?.state;
     const finished = state === "confirmed" || state === "checked";
     if (result.status === "ran") {
-      const line = (run.ssh ? m.cardRequiredActionSshRan : m.cardRequiredActionTerminalRan)({
+      const ran = run.here
+        ? m.cardRequiredActionHereRan
+        : run.ssh
+          ? m.cardRequiredActionSshRan
+          : m.cardRequiredActionTerminalRan;
+      const line = ran({
         computer,
         exit: formatNumber(result.exit, { useGrouping: false }),
       });
       say(result.output ? `${line}\n\n${result.output}` : line);
-      if (finished) return;
-      if (result.exit === 0 && completes && this.host.complete(taskId, generation, run)) return;
+      if (finished) return undefined;
+      if (result.exit === 0 && completes && this.host.complete(taskId, generation, run))
+        return undefined;
       this.host.offerAgain(taskId);
       if (result.exit !== 0)
         this.tellFailed(
@@ -247,7 +392,7 @@ export class TerminalSteps {
           computer,
           run.ssh ? { exit: result.exit, ssh: true } : { exit: result.exit, output: result.output },
         );
-      return;
+      return undefined;
     }
     if (result.status === "not-run") {
       const words = {
@@ -258,7 +403,7 @@ export class TerminalSteps {
         "folder-edits": m.cardRequiredActionTerminalFolderEdits(),
       }[result.reason];
       say(words);
-      if (finished) return;
+      if (finished) return words;
       this.host.offerAgain(taskId);
       // The person's own no needs nothing from the first mate; a folder that is not ready does.
       if (result.reason !== "closed" && result.reason !== "declined")
@@ -266,16 +411,17 @@ export class TerminalSteps {
           refused: result.reason,
           ...(result.head ? { head: result.head } : {}),
         });
-      return;
+      return words;
     }
     // Both lines tell the captain what to do next, which a finished step no longer asks.
-    if (finished) return;
-    say(
+    if (finished) return undefined;
+    const words =
       result.status === "no-terminal"
         ? m.cardRequiredActionTerminalNoTerminal({ computer })
-        : m.cardRequiredActionTerminalUnknown({ computer }),
-    );
+        : m.cardRequiredActionTerminalUnknown({ computer });
+    say(words);
     this.host.offerAgain(taskId);
+    return words;
   }
 
   private tellFailed(

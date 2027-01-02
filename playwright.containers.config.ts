@@ -10,6 +10,9 @@ export default defineConfig({
   testDir: "tests/containers",
   tsconfig: "./tsconfig.node.json",
   timeout: 60_000,
+  // As the journey suite's: a choice pressed on a card waits 4 seconds with Undo before it is sent
+  // (primitives/predicted-changes.md), and Playwright's own 5 seconds would leave it one.
+  expect: { timeout: 10_000 },
   workers: 1,
   reporter: [["list"]],
   outputDir: "test-results/containers",

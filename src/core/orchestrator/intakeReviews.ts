@@ -89,6 +89,48 @@ export class IntakeReviews {
   }
 
   /**
+   * The change a review was asked for, as the app's record names it, refused
+   * as the review itself refuses it. It waits on nothing, so a saved
+   * review's first step asks it (`savedAsks.ts`).
+   */
+  reviewOnRecord(reviewOf: string, repoId?: string): TaskRecord {
+    const { builder } = this.reviewBuilder(reviewOf);
+    this.reviewAllowed(builder, repoId);
+    return builder;
+  }
+
+  private reviewBuilder(reviewOf: string): { builder: TaskRecord; handle: string } {
+    const builder = this.resolveTaskRef(reviewOf, "review_of");
+    const handle = builder.key || builder.id;
+    if (builder.kind !== "work") {
+      throw new Error(
+        `${handle} is not crewmate work, so there is no change to review. review_of names the task whose branch an independent reviewer should read.`,
+      );
+    }
+    if (builder.status === "done" || builder.status === "dropped") {
+      throw new Error(
+        `${handle} is already ${describeStatus(builder)}; there is nothing left to review.`,
+      );
+    }
+    return { builder, handle };
+  }
+
+  private reviewAllowed(builder: TaskRecord, repoId: string | undefined): void {
+    const handle = builder.key || builder.id;
+    const open = this.host.openReviewOf(builder.id);
+    if (open) {
+      throw new Error(
+        `${handle} already has a review open: ${open.key || open.id} "${open.title}". Steer it to re-review at the new head instead of spawning another.`,
+      );
+    }
+    if (repoId && repoId !== builder.repoId) {
+      throw new Error(
+        `review_of ${handle} is on another repository than repo_id "${repoId}"; pass the builder's repo_id or omit it.`,
+      );
+    }
+  }
+
+  /**
    * Commission the independent reviewer of a task's change (delivery rigor
    * phase 2; a review at any care since INF-1875). Every refusal is a loud
    * tool error before a row exists: the builder must be crewmate work that
@@ -131,41 +173,26 @@ export class IntakeReviews {
     started?: Promise<void>;
     review: ReviewAssigned;
   }> {
-    const builder = this.resolveTaskRef(reviewOf, "review_of");
-    const handle = builder.key || builder.id;
-    if (builder.kind !== "work") {
-      throw new Error(
-        `${handle} is not crewmate work, so there is no change to review. review_of names the task whose branch an independent reviewer should read.`,
-      );
-    }
-    if (builder.status === "done" || builder.status === "dropped") {
-      throw new Error(
-        `${handle} is already ${describeStatus(builder)}; there is nothing left to review.`,
-      );
-    }
+    const { builder, handle } = this.reviewBuilder(reviewOf);
     // A review is an operation on a change at a version (INF-1875): any
     // change with commits can be reviewed on request, at any care. Care is
     // a name the record carries; what it asks for is runbook guidance.
     const delivery = this.host.taskDelivery(builder.id) ?? "local-only";
+    // A review after an earlier pass reads only what changed since that
+    // pass (INF-401), and only the live proof at the passed version itself
+    // (INF-2672): the passed version rides the brief and this review's own
+    // record, so its later turns keep the same scope.
+    const passedHead =
+      builder.delivery?.reviewVerdict === "pass" ? builder.delivery.reviewSha : undefined;
     // The reviewer reads the commit the builder's working copy has checked
     // out and its evidence, including unpublished repairs to an existing PR.
-    const facts = await this.host.reviews.reviewFacts(builder);
+    const facts = await this.host.reviews.reviewFacts(builder, { passed: passedHead });
     const { headSha, prUrl } = facts;
     if (input.passAnswers) {
       const pass = await this.passCovering(builder, headSha, facts.changeReading);
       if (pass) throw new Error(`${NOTHING_SPAWNED} ${pass}`);
     }
-    const open = this.host.openReviewOf(builder.id);
-    if (open) {
-      throw new Error(
-        `${handle} already has a review open: ${open.key || open.id} "${open.title}". Steer it to re-review at the new head instead of spawning another.`,
-      );
-    }
-    if (input.repoId && input.repoId !== builder.repoId) {
-      throw new Error(
-        `review_of ${handle} is on another repository than repo_id "${input.repoId}"; pass the builder's repo_id or omit it.`,
-      );
-    }
+    this.reviewAllowed(builder, input.repoId);
     // A review of the same work reads the builder's words when the spawn
     // carries none (INF-1939 friction 5).
     const intent: SpawnIntent = {
@@ -173,12 +200,6 @@ export class IntakeReviews {
       userWords: input.intent.userWords || builder.intent?.userWords || "",
       goal: `Review the change for "${builder.title}" and report findings.`,
     };
-    // A review after an earlier pass reads only what changed since that
-    // pass (INF-401), and only the live proof at the passed version itself
-    // (INF-2672): the passed version rides the brief and this review's own
-    // record, so its later turns keep the same scope.
-    const passedHead =
-      builder.delivery?.reviewVerdict === "pass" ? builder.delivery.reviewSha : undefined;
     const brief = renderReviewBrief(
       intent,
       delivery,
@@ -234,30 +255,33 @@ export class IntakeReviews {
             `${handle} already has a review open: ${raced.key || raced.id} "${raced.title}". Steer it to re-review at the new head instead of spawning another.`,
           );
         }
-        this.options.tasks.create({
-          id: taskId,
-          kind: "work",
-          title,
-          prompt: brief,
-          intent,
-          repoId: builder.repoId,
-          difficulty: routed?.bucket ?? tierFor(shape).bucket ?? null,
-          shape,
-          status: "active",
-          // The review is the builder's own delivery machinery: a CHILD of the
-          // builder (the one stored join), host-fenced against re-parenting,
-          // excluded from the children-open close gate, and retired by the
-          // builder's close whatever its direction (`retireDeliveryChildren`).
-          parentId: builder.id,
-          ...(input.priority !== undefined ? { priority: input.priority } : {}),
-        });
-        this.options.tasks.placement.setDevice(taskId, builder.deviceId ?? null);
-        this.options.tasks.delivery.recordChangeEvidence(taskId, {
-          headSha,
-          ...(facts.changeReading ? { reviewChange: facts.changeReading } : {}),
-          ...(facts.changeLines ? { reviewLines: facts.changeLines } : {}),
-          ...(passedHead ? { passedHead } : {}),
-          validationAssignment: validationAssignment(builder.delivery?.liveValidation, headSha),
+        // The review and the version it reads are saved as one.
+        this.options.tasks.together(() => {
+          this.options.tasks.create({
+            id: taskId,
+            kind: "work",
+            title,
+            prompt: brief,
+            intent,
+            repoId: builder.repoId,
+            difficulty: routed?.bucket ?? tierFor(shape).bucket ?? null,
+            shape,
+            status: "active",
+            // The review is the builder's own delivery machinery: a CHILD of the
+            // builder (the one stored join), host-fenced against re-parenting,
+            // excluded from the children-open close gate, and retired by the
+            // builder's close whatever its direction (`retireDeliveryChildren`).
+            parentId: builder.id,
+            ...(input.priority !== undefined ? { priority: input.priority } : {}),
+          });
+          this.options.tasks.placement.setDevice(taskId, builder.deviceId ?? null);
+          this.options.tasks.delivery.recordChangeEvidence(taskId, {
+            headSha,
+            ...(facts.changeReading ? { reviewChange: facts.changeReading } : {}),
+            ...(facts.changeLines ? { reviewLines: facts.changeLines } : {}),
+            ...(passedHead ? { passedHead } : {}),
+            validationAssignment: validationAssignment(builder.delivery?.liveValidation, headSha),
+          });
         });
         storeFilesTree(this.options.tasks, builder.id, headSha, facts.filesTree);
         // A review assigned at a repair's version its crewmate declared unknown settles that repair.
@@ -308,6 +332,33 @@ export class IntakeReviews {
     return { ...(await start()), review };
   }
 
+  /** The plan a critique was asked for, as `reviewOnRecord` reads a review's change. */
+  critiqueOnRecord(plannerRef: string, constraints?: readonly SpawnConstraint[]) {
+    const planner = this.resolveTaskRef(plannerRef, "review_of");
+    const handle = planner.key || planner.id;
+    // An operation constraint would make the critique's record an operation
+    // (`deliverableFor` reads it before read-only), and a critique makes no effect.
+    if (constraints?.some((constraint) => constraint.kind === "operation"))
+      throw new Error(
+        `${NOTHING_SPAWNED} A critique of ${handle}'s plan reads it and changes nothing, so it takes no operation constraint. The same call without operation starts the critique; pass what the critic should weigh as a free constraint.`,
+      );
+    const record = planCritiqueOf(planner);
+    const shown = record?.shown;
+    const card = shown ? this.host.cards.get(shown.cardId) : undefined;
+    if (!shown || !card || card.taskId !== planner.id)
+      throw new Error(
+        `${NOTHING_SPAWNED} ${handle} has no plan card up, so there is no plan to critique. A critique reads a card that declares parts, or a planning task's card that declares required_actions, once it is up; a card that only asks a question or only shows a design is not one.`,
+      );
+    const open = this.options.tasks.graph
+      .children(planner.id)
+      .find((child) => isPlanCritique(child.shape) && !TaskService.isClosed(child));
+    if (open)
+      throw new Error(
+        `${NOTHING_SPAWNED} ${handle} already has a critique running: ${open.key || open.id} "${open.title}". Its findings reach the planner once it reports.`,
+      );
+    return { planner, handle, shown, card };
+  }
+
   /**
    * A plan's critique (#426, docs/delivery-rigor.md "Critiquing a plan"): a
    * review child of a planning task that reads its plan card as shown, the
@@ -318,7 +369,7 @@ export class IntakeReviews {
    * and record keep beside the critique's own read-only one. Refused before
    * a row exists when the planner has no plan card up, a critique already
    * runs or that spawn asks for an operation; with no model to take it,
-   * nothing starts and the line says so.
+   * nothing starts and the block says so.
    */
   async commissionCritique(
     plannerRef: string,
@@ -344,33 +395,12 @@ export class IntakeReviews {
       deliveryNote?: string;
     },
   ): Promise<{ taskId: string; crewmate: string; started?: Promise<void> }> {
-    const planner = this.resolveTaskRef(plannerRef, "review_of");
-    const handle = planner.key || planner.id;
-    // An operation constraint would make the critique's record an operation
-    // (`deliverableFor` reads it before read-only), and a critique makes no effect.
-    if (input.constraints?.some((constraint) => constraint.kind === "operation"))
-      throw new Error(
-        `${NOTHING_SPAWNED} A critique of ${handle}'s plan reads it and changes nothing, so it takes no operation constraint. The same call without operation starts the critique; pass what the critic should weigh as a free constraint.`,
-      );
+    const { planner, handle, shown, card } = this.critiqueOnRecord(plannerRef, input.constraints);
     // A bare read-only is the critique's own constraint already.
     const constraints = (input.constraints ?? []).filter(
       (constraint) => constraint.kind !== "read-only" || constraint.text?.trim(),
     );
     const deliveryNote = input.deliveryNote?.trim();
-    const record = planCritiqueOf(planner);
-    const shown = record?.shown;
-    const card = shown ? this.host.cards.get(shown.cardId) : undefined;
-    if (!shown || !card || card.taskId !== planner.id)
-      throw new Error(
-        `${NOTHING_SPAWNED} ${handle} has no ready plan card up, so there is no plan to critique. A critique reads a planning task's plan card once it is up and asks nothing more.`,
-      );
-    const open = this.options.tasks.graph
-      .children(planner.id)
-      .find((child) => isPlanCritique(child.shape) && !TaskService.isClosed(child));
-    if (open)
-      throw new Error(
-        `${NOTHING_SPAWNED} ${handle} already has a critique running: ${open.key || open.id} "${open.title}". Its findings reach the planner once it reports.`,
-      );
     const taskId = randomUUID().slice(0, 8);
     const { facts, files } = critiqueFacts(
       this.options,
@@ -423,26 +453,28 @@ export class IntakeReviews {
           .children(planner.id)
           .find((child) => isPlanCritique(child.shape) && !TaskService.isClosed(child));
         if (raced) return;
-        this.options.tasks.create({
-          id: taskId,
-          kind: "work",
-          title,
-          prompt: brief,
-          intent: {
-            // i18n-exempt: served to the critic crewmate as its goal
-            goal: `Critique the plan "${planner.title}" and report one typed verdict.`,
-            userWords: planner.intent?.userWords ?? "",
-            constraints: [{ kind: "read-only" }, ...constraints],
-            ...(deliveryNote ? { deliveryNote } : {}),
-          },
-          repoId: planner.repoId,
-          difficulty: routed?.bucket ?? tierFor(shape).bucket ?? null,
-          shape,
-          status: "active",
-          // Delivery machinery of the planner, retired by its close (`retireDeliveryChildren`).
-          parentId: planner.id,
+        this.options.tasks.together(() => {
+          this.options.tasks.create({
+            id: taskId,
+            kind: "work",
+            title,
+            prompt: brief,
+            intent: {
+              // i18n-exempt: served to the critic crewmate as its goal
+              goal: `Critique the plan "${planner.title}" and report one typed verdict.`,
+              userWords: planner.intent?.userWords ?? "",
+              constraints: [{ kind: "read-only" }, ...constraints],
+              ...(deliveryNote ? { deliveryNote } : {}),
+            },
+            repoId: planner.repoId,
+            difficulty: routed?.bucket ?? tierFor(shape).bucket ?? null,
+            shape,
+            status: "active",
+            // Delivery machinery of the planner, retired by its close (`retireDeliveryChildren`).
+            parentId: planner.id,
+          });
+          this.options.tasks.placement.setDevice(taskId, planner.deviceId ?? null);
         });
-        this.options.tasks.placement.setDevice(taskId, planner.deviceId ?? null);
       })
       .finally(() => forgetTaskProject(this.options.tasks, taskId));
     const created = this.options.tasks.get(taskId);
@@ -454,7 +486,7 @@ export class IntakeReviews {
     const kept = run?.state === "running" && run.version === shown.version ? run : undefined;
     if (!created) {
       const notRun = unserved(routed) ? "no-model" : "failed";
-      // i18n-exempt: an English why the record keeps; the card's line words it from notRun
+      // i18n-exempt: an English why the record keeps; the card's block words it from notRun
       const why =
         notRun === "no-model"
           ? "no model can take it now"

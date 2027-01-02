@@ -44,7 +44,7 @@ extension PhoneJourney {
         reach("Live", timeout: 20)
         tab("Panels", repeatDiscarded: false)
         XCTAssertTrue(header.waitForPresence(timeout: 20), app.debugDescription)
-        XCTAssertTrue(header.label.contains("TALLY"), "Its title: \(header.label)")
+        XCTAssertTrue(header.label.contains("Tally"), "Its title: \(header.label)")
         // The owner word would sit in its own fold button beside the title, so look for it in any element.
         XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] %@", "yours")).firstMatch.exists,
                        "The captain's own panel names no owner")
@@ -157,7 +157,11 @@ extension PhoneJourney {
         let retry = app.buttons["panel-status-phone-tally/retry"]
         XCTAssertTrue(retry.waitForPresence(timeout: 20), app.debugDescription)
         picture("panels-stopped-details")
-        tapOnPhone(retry, repeatDiscarded: false)
+        // INF-20467's plan: only the computer can restart the work, so Retry shows it is working until the answer.
+        try await whileHeld("inf:plugins:retry", press: { tapOnPhone(retry, repeatDiscarded: false) }, shows: {
+            waitUntilWorking(retry, "Retry shows it is working at the tap")
+            picture("panels-retry-working")
+        })
         XCTAssertTrue(mark.waitForAbsence(timeout: 30), app.debugDescription)
         let retried = try await home("panel-state", method: "GET")
         XCTAssertTrue(retried["stopped"] is NSNull, "Retry lifted the stop on the computer")
@@ -203,7 +207,7 @@ extension PhoneJourney {
         try await pressPhoneKey("4", modifiers: .command, in: app)
         let automation = app.buttons["panel-header-automation"]
         XCTAssertTrue(automation.waitForPresence(timeout: 20), app.debugDescription)
-        XCTAssertTrue(automation.label.contains("AUTOMATION"), "Its title: \(automation.label)")
+        XCTAssertTrue(automation.label.contains("Automation"), "Its title: \(automation.label)")
         XCTAssertFalse(automation.label.contains("yours"), "No owner word: \(automation.label)")
         // The panel draws each rule as one row button whose label leads with the rule's name.
         let rule = app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Morning summary")).firstMatch

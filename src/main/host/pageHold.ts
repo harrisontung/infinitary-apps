@@ -1,5 +1,8 @@
 import { randomUUID } from "node:crypto";
+import { namedScript } from "./namedScripts";
 import type { ProtocolPage, ProtocolState } from "./pageProtocol";
+
+export { answerScript, holdScript } from "./pageScripts";
 
 /**
  * Whether the captain holds the page's browser, so its documents may write
@@ -34,29 +37,6 @@ export function newHolding(): Holding {
     capturing: new Set(),
     queue: Promise.resolve(),
   };
-}
-
-/**
- * Tells a document's guard (`pickerGuard`) whether the captain holds the
- * browser. `window` is the one name for the document's own global the
- * page's script cannot replace, so the key never reaches that script.
- */
-export function holdScript(answerName: string, holdKey: string, held: boolean): string {
-  return `try { window[${JSON.stringify(answerName)}]("hold", ${held}, ${JSON.stringify(holdKey)}); } catch {}`;
-}
-
-/**
- * The host's answer to a document's ask (`pickerGuard`, docs/task-browser.md,
- * "A site's asks"), by the ask's number, with the key as a hold has it: a
- * page that finds the answer function and calls it itself answers nothing.
- */
-export function answerScript(
-  answerName: string,
-  hostKey: string,
-  n: number,
-  allow: boolean,
-): string {
-  return `try { window[${JSON.stringify(answerName)}](${n}, ${allow}, ${JSON.stringify(hostKey)}); } catch {}`;
 }
 
 /**
@@ -110,7 +90,7 @@ function holdSessions(
 ): Promise<void> {
   const holding = state.holding;
   const script = (held: boolean): Record<string, unknown> => ({
-    source: holdScript(state.answerName, holding.key, held),
+    source: namedScript("hold", page.grants.answerName, holding.key, held),
     runImmediately: true,
   });
   holding.queue = holding.queue.then(async () => {

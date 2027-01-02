@@ -38,6 +38,8 @@ export const auditBodySchema = z.discriminatedUnion("name", [
     outcome: z.enum(["opened", "refused"]),
     /** Why the browser refused it, as the policy names it (`RequestDecision.kind`). */
     refusal: z.string().max(64).optional(),
+    /** The page was in a tab of the person's own Chrome. */
+    ownChrome: z.literal(true).optional(),
   }),
   z.object({
     name: z.literal("browser.download"),
@@ -52,6 +54,8 @@ export const auditBodySchema = z.discriminatedUnion("name", [
       .optional(),
     /** How it ended; `not-saved` where the evidence folder could not take it. */
     outcome: z.enum(["completed", "cancelled", "interrupted", "not-saved"]).optional(),
+    /** It came from a page in the person's own Chrome. */
+    ownChrome: z.literal(true).optional(),
   }),
   z.object({
     name: z.literal("integration.call"),

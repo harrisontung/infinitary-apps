@@ -323,6 +323,7 @@ extension PhoneJourney {
             let cardTitle = try XCTUnwrap(card["title"] as? String)
             XCTAssertTrue(cardHeading(cardTitle).waitForPresence(timeout: 10), app.debugDescription)
             let reply = app.textFields["card-reply"]
+            waitForShownBodyRevealed()
             reveal(reply); focusForPhoneTyping(reply, in: app); reply.typeText(words)
             let send = app.buttons["send-reply"]
             reveal(send)
@@ -427,6 +428,43 @@ extension PhoneJourney {
         }
         try await verifyConversationCards()
         try await verifyTakeBack(try XCTUnwrap(fixture["takeBackWords"] as? String))
+        try await verifyInterrupt(try XCTUnwrap(fixture["hangWords"] as? String), answer: try XCTUnwrap(fixture["hangAnswer"] as? String))
+    }
+
+    /// The approved plan for interrupting the first mate: the button stands just before Send while a turn hangs, a press
+    /// keeps the draft, and the message waits marked Interrupted until Try again brings its answer.
+    /// Data: the test home's mock first mate, which never answers these words the first time.
+    /// Resources: this part's own simulator.
+    private func verifyInterrupt(_ words: String, answer: String) async throws {
+        let draft = "Then check the tide table"
+        let input = app.textFields["message-box"]
+        focusForPhoneTyping(input, in: app); input.typeText(words)
+        tapOnPhone(app.buttons["send-message"])
+        _ = try await ask(words, takenBack: false)
+        let interrupt = app.buttons["interrupt-first-mate"]
+        XCTAssertTrue(interrupt.waitForPresence(timeout: 15), "A turn that reads the message offers Interrupt: \(app.debugDescription)")
+        focusBoxForLastTurn()
+        try await appearances("interrupt-offered", showing: interrupt, typing: boxShowingLastTurn)
+        focusForPhoneTyping(input, in: app)
+        let oneLine = input.frame.height
+        input.typeText(draft)
+        XCTAssertLessThan(interrupt.frame.maxX, app.buttons["send-message"].frame.minX + 1, "Interrupt stands before Send")
+        picture("interrupt-draft")
+        tapOnPhone(interrupt)
+        let tryAgain = app.buttons["try-again"]
+        XCTAssertTrue(tryAgain.waitForPresence(timeout: 15), "The interrupted message offers Try again: \(app.debugDescription)")
+        XCTAssertTrue(interrupt.waitForAbsence(timeout: 10), "The button leaves with its turn")
+        XCTAssertEqual(input.value as? String, draft, "The press keeps the draft")
+        XCTAssertEqual(waitForPhonePredicate(NSPredicate { _, _ in abs(input.frame.height - oneLine) < 1 }, object: input, timeout: 5), .completed,
+                       "The draft that fits one line again gets one line: \(input.frame), \(oneLine) before")
+        picture("interrupted")
+        tapOnPhone(tryAgain)
+        let answered = app.buttons["last-turn-reply"]
+        XCTAssertEqual(waitForPhonePredicate(NSPredicate(format: "label CONTAINS %@", answer), object: answered, timeout: 20), .completed,
+                       "Try again brings the message's answer: \(app.debugDescription)")
+        let state = try await ask(words, takenBack: false)
+        let presses = try XCTUnwrap(state["writes"] as? [[String: Any]]).compactMap { $0["channel"] as? String }.filter { $0.hasPrefix("inf:firstmate:") }
+        XCTAssertEqual(presses, ["inf:firstmate:interrupt", "inf:firstmate:try-again"])
     }
 
     /// The approved plan to open a waiting photo, with two in the box: the viewer opens at the one tapped and pages the

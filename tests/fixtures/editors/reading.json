@@ -1,0 +1,2069 @@
+{
+  "engine": "Chromium 150.0.7871.250",
+  "page": "<!doctype html>\n<title>Release checklist</title>\n<style>.box:empty::before { content: attr(data-hint) }</style>\n<h1 id=\"title\" contenteditable>Release checklist</h1>\n<div role=\"tablist\"><div id=\"tab\" role=\"tab\" tabindex=\"0\">Draft <input id=\"rename\" aria-label=\"Rename\" value=\"Spring\" /></div></div>\n<div id=\"body\" contenteditable aria-label=\"Page\">\n  <p>Ship on <a href=\"/calendar\">Thursday</a></p>\n  <div id=\"card\" contenteditable=\"false\">Caption <span id=\"caption\" contenteditable>Harbor crane</span> <button type=\"button\">Expand</button></div>\n</div>\n<table><tr><th>Owner</th><td id=\"owner\" contenteditable>Sam Rivera</td></tr></table>\n<ul><li id=\"step\" contenteditable>Call the printer</li></ul>\n<div role=\"combobox\" aria-expanded=\"false\" aria-label=\"City\"><input id=\"city\" value=\"Lisbon\" /></div>\n<h2 id=\"reply-label\">Reply</h2>\n<div id=\"reply\" contenteditable aria-labelledby=\"reply-label\"></div>\n<p>Comment</p>\n<div id=\"comment\" class=\"box\" contenteditable data-hint=\"Write a comment\"></div>\n<button type=\"button\">Post</button>\n<div id=\"archived\" contenteditable=\"false\">Archived on 3 March</div>\n",
+  "tree": [
+    {
+      "nodeId": "2",
+      "role": {
+        "value": "RootWebArea"
+      },
+      "name": {
+        "value": "Release checklist",
+        "sources": [
+          {
+            "type": "relatedElement",
+            "attribute": "aria-labelledby"
+          },
+          {
+            "type": "attribute",
+            "attribute": "aria-label"
+          },
+          {
+            "type": "attribute",
+            "attribute": "aria-label",
+            "superseded": true
+          },
+          {
+            "type": "relatedElement",
+            "value": {
+              "type": "computedString",
+              "value": "Release checklist"
+            },
+            "nativeSource": "title"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "focusable",
+          "value": {
+            "type": "booleanOrUndefined",
+            "value": true
+          }
+        },
+        {
+          "name": "focused",
+          "value": {
+            "type": "booleanOrUndefined",
+            "value": true
+          }
+        },
+        {
+          "name": "url",
+          "value": {
+            "type": "string",
+            "value": "https://forum.example/fixture"
+          }
+        }
+      ],
+      "childIds": ["3"],
+      "backendDOMNodeId": 2
+    },
+    {
+      "nodeId": "3",
+      "ignored": true,
+      "role": {
+        "value": "none"
+      },
+      "childIds": ["7"],
+      "backendDOMNodeId": 3
+    },
+    {
+      "nodeId": "7",
+      "ignored": true,
+      "role": {
+        "value": "none"
+      },
+      "childIds": ["8", "9", "13", "19", "24", "26", "29", "30", "31", "32", "33", "34"],
+      "backendDOMNodeId": 7
+    },
+    {
+      "nodeId": "8",
+      "role": {
+        "value": "heading"
+      },
+      "name": {
+        "value": "",
+        "sources": [
+          {
+            "type": "relatedElement",
+            "attribute": "aria-labelledby"
+          },
+          {
+            "type": "attribute",
+            "attribute": "aria-label"
+          },
+          {
+            "type": "placeholder",
+            "attribute": "aria-placeholder"
+          },
+          {
+            "type": "attribute",
+            "attribute": "title"
+          }
+        ]
+      },
+      "value": {
+        "value": "Release checklist"
+      },
+      "properties": [
+        {
+          "name": "focusable",
+          "value": {
+            "type": "booleanOrUndefined",
+            "value": true
+          }
+        },
+        {
+          "name": "editable",
+          "value": {
+            "type": "token",
+            "value": "richtext"
+          }
+        },
+        {
+          "name": "level",
+          "value": {
+            "type": "integer",
+            "value": 1
+          }
+        }
+      ],
+      "childIds": ["35"],
+      "backendDOMNodeId": 8
+    },
+    {
+      "nodeId": "9",
+      "role": {
+        "value": "tablist"
+      },
+      "name": {
+        "value": "",
+        "sources": [
+          {
+            "type": "relatedElement",
+            "attribute": "aria-labelledby"
+          },
+          {
+            "type": "attribute",
+            "attribute": "aria-label"
+          },
+          {
+            "type": "attribute",
+            "attribute": "title"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "multiselectable",
+          "value": {
+            "type": "boolean",
+            "value": false
+          }
+        },
+        {
+          "name": "orientation",
+          "value": {
+            "type": "token",
+            "value": "horizontal"
+          }
+        }
+      ],
+      "childIds": ["10"],
+      "backendDOMNodeId": 9
+    },
+    {
+      "nodeId": "13",
+      "role": {
+        "value": "generic"
+      },
+      "name": {
+        "value": "Page",
+        "sources": [
+          {
+            "type": "relatedElement",
+            "attribute": "aria-labelledby"
+          },
+          {
+            "type": "attribute",
+            "attribute": "aria-label",
+            "value": {
+              "type": "computedString",
+              "value": "Page"
+            },
+            "attributeValue": {
+              "type": "string",
+              "value": "Page"
+            }
+          },
+          {
+            "type": "placeholder",
+            "attribute": "aria-placeholder",
+            "superseded": true
+          },
+          {
+            "type": "attribute",
+            "attribute": "title",
+            "superseded": true
+          }
+        ]
+      },
+      "value": {
+        "value": "Ship on Thursday\n\nCaption Harbor crane Expand"
+      },
+      "properties": [
+        {
+          "name": "focusable",
+          "value": {
+            "type": "booleanOrUndefined",
+            "value": true
+          }
+        },
+        {
+          "name": "editable",
+          "value": {
+            "type": "token",
+            "value": "richtext"
+          }
+        }
+      ],
+      "childIds": ["14", "16"],
+      "backendDOMNodeId": 13
+    },
+    {
+      "nodeId": "19",
+      "role": {
+        "value": "table"
+      },
+      "name": {
+        "value": "",
+        "sources": [
+          {
+            "type": "relatedElement",
+            "attribute": "aria-labelledby"
+          },
+          {
+            "type": "attribute",
+            "attribute": "aria-label"
+          },
+          {
+            "type": "relatedElement",
+            "nativeSource": "tablecaption"
+          },
+          {
+            "type": "attribute",
+            "attribute": "summary"
+          },
+          {
+            "type": "attribute",
+            "attribute": "title"
+          }
+        ]
+      },
+      "childIds": ["20"],
+      "backendDOMNodeId": 19
+    },
+    {
+      "nodeId": "24",
+      "role": {
+        "value": "list"
+      },
+      "name": {
+        "value": "",
+        "sources": [
+          {
+            "type": "relatedElement",
+            "attribute": "aria-labelledby"
+          },
+          {
+            "type": "attribute",
+            "attribute": "aria-label"
+          },
+          {
+            "type": "attribute",
+            "attribute": "title"
+          }
+        ]
+      },
+      "childIds": ["25"],
+      "backendDOMNodeId": 24
+    },
+    {
+      "nodeId": "26",
+      "role": {
+        "value": "combobox"
+      },
+      "name": {
+        "value": "City",
+        "sources": [
+          {
+            "type": "relatedElement",
+            "attribute": "aria-labelledby"
+          },
+          {
+            "type": "attribute",
+            "attribute": "aria-label",
+            "value": {
+              "type": "computedString",
+              "value": "City"
+            },
+            "attributeValue": {
+              "type": "string",
+              "value": "City"
+            }
+          },
+          {
+            "type": "attribute",
+            "attribute": "title",
+            "superseded": true
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "hasPopup",
+          "value": {
+            "type": "token",
+            "value": "listbox"
+          }
+        },
+        {
+          "name": "required",
+          "value": {
+            "type": "boolean",
+            "value": false
+          }
+        },
+        {
+          "name": "expanded",
+          "value": {
+            "type": "booleanOrUndefined",
+            "value": false
+          }
+        }
+      ],
+      "childIds": ["27"],
+      "backendDOMNodeId": 26
+    },
+    {
+      "nodeId": "29",
+      "role": {
+        "value": "heading"
+      },
+      "name": {
+        "value": "Reply",
+        "sources": [
+          {
+            "type": "relatedElement",
+            "attribute": "aria-labelledby"
+          },
+          {
+            "type": "attribute",
+            "attribute": "aria-label"
+          },
+          {
+            "type": "contents",
+            "value": {
+              "type": "computedString",
+              "value": "Reply"
+            }
+          },
+          {
+            "type": "attribute",
+            "attribute": "title",
+            "superseded": true
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "level",
+          "value": {
+            "type": "integer",
+            "value": 2
+          }
+        }
+      ],
+      "childIds": ["48"],
+      "backendDOMNodeId": 29
+    },
+    {
+      "nodeId": "30",
+      "role": {
+        "value": "generic"
+      },
+      "name": {
+        "value": "Reply",
+        "sources": [
+          {
+            "type": "relatedElement",
+            "attribute": "aria-labelledby",
+            "value": {
+              "type": "computedString",
+              "value": "Reply"
+            },
+            "attributeValue": {
+              "type": "idrefList",
+              "value": "reply-label",
+              "relatedNodes": [
+                {
+                  "backendDOMNodeId": 29
+                }
+              ]
+            }
+          },
+          {
+            "type": "attribute",
+            "attribute": "aria-label",
+            "superseded": true
+          },
+          {
+            "type": "placeholder",
+            "attribute": "aria-placeholder",
+            "superseded": true
+          },
+          {
+            "type": "attribute",
+            "attribute": "title",
+            "superseded": true
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "focusable",
+          "value": {
+            "type": "booleanOrUndefined",
+            "value": true
+          }
+        },
+        {
+          "name": "editable",
+          "value": {
+            "type": "token",
+            "value": "richtext"
+          }
+        },
+        {
+          "name": "labelledby",
+          "value": {
+            "type": "nodeList",
+            "relatedNodes": [
+              {
+                "backendDOMNodeId": 29
+              }
+            ]
+          }
+        }
+      ],
+      "backendDOMNodeId": 30
+    },
+    {
+      "nodeId": "31",
+      "role": {
+        "value": "paragraph"
+      },
+      "name": {
+        "value": "",
+        "sources": [
+          {
+            "type": "relatedElement",
+            "attribute": "aria-labelledby"
+          },
+          {
+            "type": "attribute",
+            "attribute": "aria-label"
+          }
+        ]
+      },
+      "childIds": ["49"],
+      "backendDOMNodeId": 31
+    },
+    {
+      "nodeId": "32",
+      "role": {
+        "value": "generic"
+      },
+      "name": {
+        "value": "",
+        "sources": [
+          {
+            "type": "relatedElement",
+            "attribute": "aria-labelledby"
+          },
+          {
+            "type": "attribute",
+            "attribute": "aria-label"
+          },
+          {
+            "type": "placeholder",
+            "attribute": "aria-placeholder"
+          },
+          {
+            "type": "attribute",
+            "attribute": "title"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "focusable",
+          "value": {
+            "type": "booleanOrUndefined",
+            "value": true
+          }
+        },
+        {
+          "name": "editable",
+          "value": {
+            "type": "token",
+            "value": "richtext"
+          }
+        }
+      ],
+      "childIds": ["50"],
+      "backendDOMNodeId": 32
+    },
+    {
+      "nodeId": "33",
+      "role": {
+        "value": "button"
+      },
+      "name": {
+        "value": "Post",
+        "sources": [
+          {
+            "type": "relatedElement",
+            "attribute": "aria-labelledby"
+          },
+          {
+            "type": "attribute",
+            "attribute": "aria-label"
+          },
+          {
+            "type": "relatedElement",
+            "nativeSource": "label"
+          },
+          {
+            "type": "contents",
+            "value": {
+              "type": "computedString",
+              "value": "Post"
+            }
+          },
+          {
+            "type": "attribute",
+            "attribute": "title",
+            "superseded": true
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "invalid",
+          "value": {
+            "type": "token",
+            "value": "false"
+          }
+        },
+        {
+          "name": "focusable",
+          "value": {
+            "type": "booleanOrUndefined",
+            "value": true
+          }
+        }
+      ],
+      "childIds": ["51"],
+      "backendDOMNodeId": 33
+    },
+    {
+      "nodeId": "34",
+      "role": {
+        "value": "generic"
+      },
+      "name": {
+        "value": "",
+        "sources": [
+          {
+            "type": "relatedElement",
+            "attribute": "aria-labelledby"
+          },
+          {
+            "type": "attribute",
+            "attribute": "aria-label"
+          }
+        ]
+      },
+      "childIds": ["52"],
+      "backendDOMNodeId": 34
+    },
+    {
+      "nodeId": "35",
+      "role": {
+        "value": "StaticText"
+      },
+      "name": {
+        "value": "Release checklist",
+        "sources": [
+          {
+            "type": "contents",
+            "value": {
+              "type": "computedString",
+              "value": "Release checklist"
+            }
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "editable",
+          "value": {
+            "type": "token",
+            "value": "richtext"
+          }
+        }
+      ],
+      "childIds": [],
+      "backendDOMNodeId": 35
+    },
+    {
+      "nodeId": "10",
+      "role": {
+        "value": "tab"
+      },
+      "name": {
+        "value": "Draft Spring",
+        "sources": [
+          {
+            "type": "relatedElement",
+            "attribute": "aria-labelledby"
+          },
+          {
+            "type": "attribute",
+            "attribute": "aria-label"
+          },
+          {
+            "type": "contents",
+            "value": {
+              "type": "computedString",
+              "value": "Draft Spring"
+            }
+          },
+          {
+            "type": "attribute",
+            "attribute": "title",
+            "superseded": true
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "focusable",
+          "value": {
+            "type": "booleanOrUndefined",
+            "value": true
+          }
+        },
+        {
+          "name": "selected",
+          "value": {
+            "type": "booleanOrUndefined",
+            "value": false
+          }
+        }
+      ],
+      "childIds": ["36", "11"],
+      "backendDOMNodeId": 10
+    },
+    {
+      "nodeId": "14",
+      "role": {
+        "value": "paragraph"
+      },
+      "name": {
+        "value": "",
+        "sources": [
+          {
+            "type": "relatedElement",
+            "attribute": "aria-labelledby"
+          },
+          {
+            "type": "attribute",
+            "attribute": "aria-label"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "editable",
+          "value": {
+            "type": "token",
+            "value": "richtext"
+          }
+        }
+      ],
+      "childIds": ["38", "15"],
+      "backendDOMNodeId": 14
+    },
+    {
+      "nodeId": "16",
+      "role": {
+        "value": "generic"
+      },
+      "name": {
+        "value": "",
+        "sources": [
+          {
+            "type": "relatedElement",
+            "attribute": "aria-labelledby"
+          },
+          {
+            "type": "attribute",
+            "attribute": "aria-label"
+          }
+        ]
+      },
+      "childIds": ["40", "17", "18"],
+      "backendDOMNodeId": 16
+    },
+    {
+      "nodeId": "20",
+      "ignored": true,
+      "role": {
+        "value": "none"
+      },
+      "childIds": ["21"],
+      "backendDOMNodeId": 20
+    },
+    {
+      "nodeId": "21",
+      "role": {
+        "value": "row"
+      },
+      "name": {
+        "value": "",
+        "sources": [
+          {
+            "type": "relatedElement",
+            "attribute": "aria-labelledby"
+          },
+          {
+            "type": "attribute",
+            "attribute": "aria-label"
+          },
+          {
+            "type": "attribute",
+            "attribute": "title"
+          }
+        ]
+      },
+      "childIds": ["22", "23"],
+      "backendDOMNodeId": 21
+    },
+    {
+      "nodeId": "25",
+      "role": {
+        "value": "listitem"
+      },
+      "name": {
+        "value": "",
+        "sources": [
+          {
+            "type": "relatedElement",
+            "attribute": "aria-labelledby"
+          },
+          {
+            "type": "attribute",
+            "attribute": "aria-label"
+          },
+          {
+            "type": "placeholder",
+            "attribute": "aria-placeholder"
+          },
+          {
+            "type": "attribute",
+            "attribute": "title"
+          }
+        ]
+      },
+      "value": {
+        "value": "Call the printer"
+      },
+      "properties": [
+        {
+          "name": "focusable",
+          "value": {
+            "type": "booleanOrUndefined",
+            "value": true
+          }
+        },
+        {
+          "name": "editable",
+          "value": {
+            "type": "token",
+            "value": "richtext"
+          }
+        },
+        {
+          "name": "level",
+          "value": {
+            "type": "integer",
+            "value": 1
+          }
+        }
+      ],
+      "childIds": ["45", "46"],
+      "backendDOMNodeId": 25
+    },
+    {
+      "nodeId": "27",
+      "role": {
+        "value": "textbox"
+      },
+      "name": {
+        "value": "",
+        "sources": [
+          {
+            "type": "relatedElement",
+            "attribute": "aria-labelledby"
+          },
+          {
+            "type": "attribute",
+            "attribute": "aria-label"
+          },
+          {
+            "type": "relatedElement",
+            "nativeSource": "label"
+          },
+          {
+            "type": "attribute",
+            "attribute": "title"
+          },
+          {
+            "type": "placeholder",
+            "attribute": "placeholder"
+          },
+          {
+            "type": "placeholder",
+            "attribute": "aria-placeholder"
+          },
+          {
+            "type": "attribute",
+            "attribute": "title"
+          }
+        ]
+      },
+      "value": {
+        "value": "Lisbon"
+      },
+      "properties": [
+        {
+          "name": "invalid",
+          "value": {
+            "type": "token",
+            "value": "false"
+          }
+        },
+        {
+          "name": "focusable",
+          "value": {
+            "type": "booleanOrUndefined",
+            "value": true
+          }
+        },
+        {
+          "name": "editable",
+          "value": {
+            "type": "token",
+            "value": "plaintext"
+          }
+        },
+        {
+          "name": "settable",
+          "value": {
+            "type": "booleanOrUndefined",
+            "value": true
+          }
+        },
+        {
+          "name": "multiline",
+          "value": {
+            "type": "boolean",
+            "value": false
+          }
+        },
+        {
+          "name": "readonly",
+          "value": {
+            "type": "boolean",
+            "value": false
+          }
+        },
+        {
+          "name": "required",
+          "value": {
+            "type": "boolean",
+            "value": false
+          }
+        }
+      ],
+      "childIds": ["28"],
+      "backendDOMNodeId": 27
+    },
+    {
+      "nodeId": "48",
+      "role": {
+        "value": "StaticText"
+      },
+      "name": {
+        "value": "Reply",
+        "sources": [
+          {
+            "type": "contents",
+            "value": {
+              "type": "computedString",
+              "value": "Reply"
+            }
+          }
+        ]
+      },
+      "childIds": [],
+      "backendDOMNodeId": 48
+    },
+    {
+      "nodeId": "49",
+      "role": {
+        "value": "StaticText"
+      },
+      "name": {
+        "value": "Comment",
+        "sources": [
+          {
+            "type": "contents",
+            "value": {
+              "type": "computedString",
+              "value": "Comment"
+            }
+          }
+        ]
+      },
+      "childIds": [],
+      "backendDOMNodeId": 49
+    },
+    {
+      "nodeId": "50",
+      "ignored": true,
+      "role": {
+        "value": "none"
+      },
+      "childIds": ["-1000000017"],
+      "backendDOMNodeId": 50
+    },
+    {
+      "nodeId": "-1000000017",
+      "role": {
+        "value": "StaticText"
+      },
+      "name": {
+        "value": "Write a comment",
+        "sources": [
+          {
+            "type": "contents",
+            "value": {
+              "type": "computedString",
+              "value": "Write a comment"
+            }
+          }
+        ]
+      },
+      "childIds": []
+    },
+    {
+      "nodeId": "51",
+      "role": {
+        "value": "StaticText"
+      },
+      "name": {
+        "value": "Post",
+        "sources": [
+          {
+            "type": "contents",
+            "value": {
+              "type": "computedString",
+              "value": "Post"
+            }
+          }
+        ]
+      },
+      "childIds": [],
+      "backendDOMNodeId": 51
+    },
+    {
+      "nodeId": "52",
+      "role": {
+        "value": "StaticText"
+      },
+      "name": {
+        "value": "Archived on 3 March",
+        "sources": [
+          {
+            "type": "contents",
+            "value": {
+              "type": "computedString",
+              "value": "Archived on 3 March"
+            }
+          }
+        ]
+      },
+      "childIds": [],
+      "backendDOMNodeId": 52
+    },
+    {
+      "nodeId": "36",
+      "role": {
+        "value": "StaticText"
+      },
+      "name": {
+        "value": "Draft ",
+        "sources": [
+          {
+            "type": "contents",
+            "value": {
+              "type": "computedString",
+              "value": "Draft "
+            }
+          }
+        ]
+      },
+      "childIds": [],
+      "backendDOMNodeId": 36
+    },
+    {
+      "nodeId": "11",
+      "role": {
+        "value": "textbox"
+      },
+      "name": {
+        "value": "Rename",
+        "sources": [
+          {
+            "type": "relatedElement",
+            "attribute": "aria-labelledby"
+          },
+          {
+            "type": "attribute",
+            "attribute": "aria-label",
+            "value": {
+              "type": "computedString",
+              "value": "Rename"
+            },
+            "attributeValue": {
+              "type": "string",
+              "value": "Rename"
+            }
+          },
+          {
+            "type": "relatedElement",
+            "superseded": true,
+            "nativeSource": "label"
+          },
+          {
+            "type": "attribute",
+            "attribute": "title",
+            "superseded": true
+          },
+          {
+            "type": "placeholder",
+            "attribute": "placeholder",
+            "superseded": true
+          },
+          {
+            "type": "placeholder",
+            "attribute": "aria-placeholder",
+            "superseded": true
+          },
+          {
+            "type": "attribute",
+            "attribute": "title",
+            "superseded": true
+          }
+        ]
+      },
+      "value": {
+        "value": "Spring"
+      },
+      "properties": [
+        {
+          "name": "invalid",
+          "value": {
+            "type": "token",
+            "value": "false"
+          }
+        },
+        {
+          "name": "focusable",
+          "value": {
+            "type": "booleanOrUndefined",
+            "value": true
+          }
+        },
+        {
+          "name": "editable",
+          "value": {
+            "type": "token",
+            "value": "plaintext"
+          }
+        },
+        {
+          "name": "settable",
+          "value": {
+            "type": "booleanOrUndefined",
+            "value": true
+          }
+        },
+        {
+          "name": "multiline",
+          "value": {
+            "type": "boolean",
+            "value": false
+          }
+        },
+        {
+          "name": "readonly",
+          "value": {
+            "type": "boolean",
+            "value": false
+          }
+        },
+        {
+          "name": "required",
+          "value": {
+            "type": "boolean",
+            "value": false
+          }
+        }
+      ],
+      "childIds": ["12"],
+      "backendDOMNodeId": 11
+    },
+    {
+      "nodeId": "38",
+      "role": {
+        "value": "StaticText"
+      },
+      "name": {
+        "value": "Ship on ",
+        "sources": [
+          {
+            "type": "contents",
+            "value": {
+              "type": "computedString",
+              "value": "Ship on "
+            }
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "editable",
+          "value": {
+            "type": "token",
+            "value": "richtext"
+          }
+        }
+      ],
+      "childIds": [],
+      "backendDOMNodeId": 38
+    },
+    {
+      "nodeId": "15",
+      "role": {
+        "value": "link"
+      },
+      "name": {
+        "value": "Thursday",
+        "sources": [
+          {
+            "type": "relatedElement",
+            "attribute": "aria-labelledby"
+          },
+          {
+            "type": "attribute",
+            "attribute": "aria-label"
+          },
+          {
+            "type": "contents",
+            "value": {
+              "type": "computedString",
+              "value": "Thursday"
+            }
+          },
+          {
+            "type": "attribute",
+            "attribute": "title",
+            "superseded": true
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "editable",
+          "value": {
+            "type": "token",
+            "value": "richtext"
+          }
+        },
+        {
+          "name": "url",
+          "value": {
+            "type": "string",
+            "value": "https://forum.example/calendar"
+          }
+        }
+      ],
+      "childIds": ["39"],
+      "backendDOMNodeId": 15
+    },
+    {
+      "nodeId": "40",
+      "role": {
+        "value": "StaticText"
+      },
+      "name": {
+        "value": "Caption ",
+        "sources": [
+          {
+            "type": "contents",
+            "value": {
+              "type": "computedString",
+              "value": "Caption "
+            }
+          }
+        ]
+      },
+      "childIds": [],
+      "backendDOMNodeId": 40
+    },
+    {
+      "nodeId": "17",
+      "role": {
+        "value": "generic"
+      },
+      "name": {
+        "value": "",
+        "sources": [
+          {
+            "type": "relatedElement",
+            "attribute": "aria-labelledby"
+          },
+          {
+            "type": "attribute",
+            "attribute": "aria-label"
+          },
+          {
+            "type": "placeholder",
+            "attribute": "aria-placeholder"
+          },
+          {
+            "type": "attribute",
+            "attribute": "title"
+          }
+        ]
+      },
+      "value": {
+        "value": "Harbor crane"
+      },
+      "properties": [
+        {
+          "name": "focusable",
+          "value": {
+            "type": "booleanOrUndefined",
+            "value": true
+          }
+        },
+        {
+          "name": "editable",
+          "value": {
+            "type": "token",
+            "value": "richtext"
+          }
+        }
+      ],
+      "childIds": ["41"],
+      "backendDOMNodeId": 17
+    },
+    {
+      "nodeId": "18",
+      "role": {
+        "value": "button"
+      },
+      "name": {
+        "value": "Expand",
+        "sources": [
+          {
+            "type": "relatedElement",
+            "attribute": "aria-labelledby"
+          },
+          {
+            "type": "attribute",
+            "attribute": "aria-label"
+          },
+          {
+            "type": "relatedElement",
+            "nativeSource": "label"
+          },
+          {
+            "type": "contents",
+            "value": {
+              "type": "computedString",
+              "value": "Expand"
+            }
+          },
+          {
+            "type": "attribute",
+            "attribute": "title",
+            "superseded": true
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "invalid",
+          "value": {
+            "type": "token",
+            "value": "false"
+          }
+        },
+        {
+          "name": "focusable",
+          "value": {
+            "type": "booleanOrUndefined",
+            "value": true
+          }
+        }
+      ],
+      "childIds": ["42"],
+      "backendDOMNodeId": 18
+    },
+    {
+      "nodeId": "22",
+      "role": {
+        "value": "rowheader"
+      },
+      "name": {
+        "value": "Owner",
+        "sources": [
+          {
+            "type": "relatedElement",
+            "attribute": "aria-labelledby"
+          },
+          {
+            "type": "attribute",
+            "attribute": "aria-label"
+          },
+          {
+            "type": "contents",
+            "value": {
+              "type": "computedString",
+              "value": "Owner"
+            }
+          },
+          {
+            "type": "attribute",
+            "attribute": "title",
+            "superseded": true
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "readonly",
+          "value": {
+            "type": "boolean",
+            "value": false
+          }
+        },
+        {
+          "name": "required",
+          "value": {
+            "type": "boolean",
+            "value": false
+          }
+        }
+      ],
+      "childIds": ["43"],
+      "backendDOMNodeId": 22
+    },
+    {
+      "nodeId": "23",
+      "role": {
+        "value": "cell"
+      },
+      "name": {
+        "value": "",
+        "sources": [
+          {
+            "type": "relatedElement",
+            "attribute": "aria-labelledby"
+          },
+          {
+            "type": "attribute",
+            "attribute": "aria-label"
+          },
+          {
+            "type": "placeholder",
+            "attribute": "aria-placeholder"
+          },
+          {
+            "type": "attribute",
+            "attribute": "title"
+          }
+        ]
+      },
+      "value": {
+        "value": "Sam Rivera"
+      },
+      "properties": [
+        {
+          "name": "focusable",
+          "value": {
+            "type": "booleanOrUndefined",
+            "value": true
+          }
+        },
+        {
+          "name": "editable",
+          "value": {
+            "type": "token",
+            "value": "richtext"
+          }
+        }
+      ],
+      "childIds": ["44"],
+      "backendDOMNodeId": 23
+    },
+    {
+      "nodeId": "45",
+      "role": {
+        "value": "ListMarker"
+      },
+      "name": {
+        "value": "• ",
+        "sources": [
+          {
+            "type": "contents",
+            "value": {
+              "type": "computedString",
+              "value": "• "
+            }
+          }
+        ]
+      },
+      "childIds": ["-1000000012"],
+      "backendDOMNodeId": 45
+    },
+    {
+      "nodeId": "46",
+      "role": {
+        "value": "StaticText"
+      },
+      "name": {
+        "value": "Call the printer",
+        "sources": [
+          {
+            "type": "contents",
+            "value": {
+              "type": "computedString",
+              "value": "Call the printer"
+            }
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "editable",
+          "value": {
+            "type": "token",
+            "value": "richtext"
+          }
+        }
+      ],
+      "childIds": [],
+      "backendDOMNodeId": 46
+    },
+    {
+      "nodeId": "28",
+      "role": {
+        "value": "generic"
+      },
+      "name": {
+        "value": "",
+        "sources": [
+          {
+            "type": "relatedElement",
+            "attribute": "aria-labelledby"
+          },
+          {
+            "type": "attribute",
+            "attribute": "aria-label"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "editable",
+          "value": {
+            "type": "token",
+            "value": "plaintext"
+          }
+        }
+      ],
+      "childIds": ["47"],
+      "backendDOMNodeId": 28
+    },
+    {
+      "nodeId": "12",
+      "role": {
+        "value": "generic"
+      },
+      "name": {
+        "value": "",
+        "sources": [
+          {
+            "type": "relatedElement",
+            "attribute": "aria-labelledby"
+          },
+          {
+            "type": "attribute",
+            "attribute": "aria-label"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "editable",
+          "value": {
+            "type": "token",
+            "value": "plaintext"
+          }
+        }
+      ],
+      "childIds": ["37"],
+      "backendDOMNodeId": 12
+    },
+    {
+      "nodeId": "39",
+      "role": {
+        "value": "StaticText"
+      },
+      "name": {
+        "value": "Thursday",
+        "sources": [
+          {
+            "type": "contents",
+            "value": {
+              "type": "computedString",
+              "value": "Thursday"
+            }
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "editable",
+          "value": {
+            "type": "token",
+            "value": "richtext"
+          }
+        }
+      ],
+      "childIds": [],
+      "backendDOMNodeId": 39
+    },
+    {
+      "nodeId": "41",
+      "role": {
+        "value": "StaticText"
+      },
+      "name": {
+        "value": "Harbor crane",
+        "sources": [
+          {
+            "type": "contents",
+            "value": {
+              "type": "computedString",
+              "value": "Harbor crane"
+            }
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "editable",
+          "value": {
+            "type": "token",
+            "value": "richtext"
+          }
+        }
+      ],
+      "childIds": [],
+      "backendDOMNodeId": 41
+    },
+    {
+      "nodeId": "42",
+      "role": {
+        "value": "StaticText"
+      },
+      "name": {
+        "value": "Expand",
+        "sources": [
+          {
+            "type": "contents",
+            "value": {
+              "type": "computedString",
+              "value": "Expand"
+            }
+          }
+        ]
+      },
+      "childIds": [],
+      "backendDOMNodeId": 42
+    },
+    {
+      "nodeId": "43",
+      "role": {
+        "value": "StaticText"
+      },
+      "name": {
+        "value": "Owner",
+        "sources": [
+          {
+            "type": "contents",
+            "value": {
+              "type": "computedString",
+              "value": "Owner"
+            }
+          }
+        ]
+      },
+      "childIds": [],
+      "backendDOMNodeId": 43
+    },
+    {
+      "nodeId": "44",
+      "role": {
+        "value": "StaticText"
+      },
+      "name": {
+        "value": "Sam Rivera",
+        "sources": [
+          {
+            "type": "contents",
+            "value": {
+              "type": "computedString",
+              "value": "Sam Rivera"
+            }
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "editable",
+          "value": {
+            "type": "token",
+            "value": "richtext"
+          }
+        }
+      ],
+      "childIds": [],
+      "backendDOMNodeId": 44
+    },
+    {
+      "nodeId": "-1000000012",
+      "ignored": true,
+      "role": {
+        "value": "none"
+      }
+    },
+    {
+      "nodeId": "47",
+      "role": {
+        "value": "StaticText"
+      },
+      "name": {
+        "value": "Lisbon",
+        "sources": [
+          {
+            "type": "contents",
+            "value": {
+              "type": "computedString",
+              "value": "Lisbon"
+            }
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "editable",
+          "value": {
+            "type": "token",
+            "value": "plaintext"
+          }
+        }
+      ],
+      "childIds": [],
+      "backendDOMNodeId": 47
+    },
+    {
+      "nodeId": "37",
+      "role": {
+        "value": "StaticText"
+      },
+      "name": {
+        "value": "Spring",
+        "sources": [
+          {
+            "type": "contents",
+            "value": {
+              "type": "computedString",
+              "value": "Spring"
+            }
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "editable",
+          "value": {
+            "type": "token",
+            "value": "plaintext"
+          }
+        }
+      ],
+      "childIds": [],
+      "backendDOMNodeId": 37
+    }
+  ],
+  "snapshot": {
+    "documents": [
+      {
+        "nodes": {
+          "nodeName": [
+            4, 5, 6, 11, 12, 13, 13, 15, 13, 13, 17, 18, 13, 13, 23, 23, 13, 30, 13, 23, 13, 39, 13,
+            41, 13, 13, 23, 13, 48, 13, 13, 52, 13, 13, 13, 56, 57, 58, 59, 13, 61, 13, 13, 64, 65,
+            67, 13, 13, 23, 30, 13, 76, 13, 13, 23, 13, 39, 13, 13, 23, 87, 13, 52, 13, 13, 23, 13,
+            13
+          ],
+          "nodeValue": [
+            -1, -1, -1, -1, -1, 1, 14, -1, 16, 14, -1, -1, 1, 14, -1, -1, 29, -1, 14, -1, 38, -1,
+            40, -1, 44, 38, -1, 47, -1, 50, 51, -1, 55, 14, 14, -1, -1, -1, -1, 60, -1, 63, 14, -1,
+            -1, -1, 70, 14, -1, -1, 14, -1, 78, 14, -1, 14, -1, 81, 14, -1, -1, 14, -1, 89, 14, -1,
+            91, 14
+          ],
+          "backendNodeId": [
+            2, 53, 3, 4, 5, 54, 55, 6, 56, 57, 7, 8, 35, 58, 9, 10, 36, 11, 59, 13, 60, 14, 38, 15,
+            39, 61, 16, 40, 17, 41, 62, 18, 42, 63, 64, 19, 20, 21, 22, 43, 23, 44, 65, 24, 25, 45,
+            46, 66, 26, 27, 67, 29, 48, 68, 30, 69, 31, 49, 70, 32, 50, 71, 33, 51, 72, 34, 52, 73
+          ],
+          "attributes": [
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [19, 20, 21, -1],
+            [],
+            [],
+            [24, 25],
+            [19, 26, 24, 26, 27, 28],
+            [],
+            [19, 31, 32, 33, 34, 35],
+            [],
+            [19, 36, 21, -1, 32, 37],
+            [],
+            [],
+            [],
+            [42, 43],
+            [],
+            [],
+            [19, 45, 21, 46],
+            [],
+            [19, 49, 21, -1],
+            [],
+            [],
+            [53, 54],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [19, 62, 21, -1],
+            [],
+            [],
+            [],
+            [19, 66, 21, -1],
+            [],
+            [],
+            [],
+            [24, 71, 72, 46, 32, 73],
+            [19, 74, 34, 75],
+            [],
+            [19, 77],
+            [],
+            [],
+            [19, 79, 21, -1, 80, 77],
+            [],
+            [],
+            [],
+            [],
+            [19, 82, 83, 84, 21, -1, 85, 86],
+            [],
+            [],
+            [53, 54],
+            [],
+            [],
+            [19, 90, 21, 46],
+            [],
+            []
+          ],
+          "parentIndex": [
+            -1, 0, 0, 2, 3, 4, 3, 3, 7, 3, 2, 10, 11, 10, 10, 14, 15, 15, 10, 10, 19, 19, 21, 21,
+            23, 19, 19, 26, 26, 28, 26, 26, 31, 19, 10, 10, 35, 36, 37, 38, 37, 40, 10, 10, 43, 44,
+            44, 10, 10, 48, 10, 10, 51, 10, 10, 10, 10, 56, 10, 10, 59, 10, 10, 62, 10, 10, 65, 10
+          ],
+          "inputValue": {
+            "index": [17, 49],
+            "value": [35, 75]
+          },
+          "textValue": {
+            "index": [],
+            "value": []
+          },
+          "contentDocumentIndex": {
+            "index": [],
+            "value": []
+          }
+        },
+        "layout": {
+          "nodeIndex": [
+            0, 2, 10, 11, 12, 14, 15, 16, 17, 19, 21, 22, 23, 24, 26, 27, 28, 29, 30, 31, 32, 35,
+            36, 37, 38, 39, 40, 41, 43, 44, 45, 45, 46, 48, 49, 51, 52, 54, 56, 57, 59, 60, 60, 62,
+            63, 64, 65, 66
+          ],
+          "bounds": [
+            [0, 0, 1280, 800],
+            [0, 0, 1280, 471.59375],
+            [8, 21.4375, 1264, 442.15625],
+            [8, 21.4375, 1264, 37],
+            [8, 21.4375, 230.15625, 37],
+            [8, 79.875, 1264, 21],
+            [8, 79.875, 1264, 21],
+            [8, 80.875, 37.765625, 18],
+            [45.765625, 79.875, 153, 21],
+            [8, 116.875, 1264, 55],
+            [8, 116.875, 1264, 18],
+            [8, 116.875, 53.203125, 18],
+            [61.203125, 116.875, 60.296875, 18],
+            [61.203125, 116.875, 60.296875, 18],
+            [8, 150.875, 1264, 21],
+            [8, 151.875, 54.671875, 18],
+            [62.671875, 151.875, 83.953125, 18],
+            [62.671875, 151.875, 83.953125, 18],
+            [146.625, 151.875, 4, 18],
+            [150.625, 150.875, 61.21875, 21],
+            [158.625, 153.875, 45.21875, 15],
+            [8, 171.875, 132.203125, 24],
+            [10, 173.875, 128.203125, 20],
+            [10, 173.875, 128.203125, 20],
+            [10, 173.875, 49.109375, 20],
+            [11, 174.875, 47.109375, 18],
+            [61.109375, 173.875, 77.09375, 20],
+            [62.109375, 174.875, 75.09375, 18],
+            [8, 211.875, 1264, 18],
+            [48, 211.875, 1224, 18],
+            [31, 211.875, 7, 18],
+            [31, 211.875, 7, 18],
+            [48, 211.875, 96.859375, 18],
+            [8, 245.875, 1264, 21],
+            [8, 245.875, 153, 21],
+            [8, 286.78125, 1264, 28],
+            [8, 286.78125, 60, 28],
+            [8, 334.6875, 1264, 18],
+            [8, 372.59375, 1264, 18],
+            [8, 372.59375, 63.109375, 18],
+            [8, 406.59375, 1264, 18],
+            [8, 406.59375, 110.4375, 18],
+            [8, 406.59375, 110.4375, 18],
+            [8, 424.59375, 42.6875, 21],
+            [16, 427.59375, 26.6875, 15],
+            [0, 0, 0, 0],
+            [8, 445.59375, 1264, 18],
+            [8, 445.59375, 137.296875, 18]
+          ],
+          "styles": [
+            [],
+            [7, 8, 9, 10],
+            [7, 8, 9, 10],
+            [7, 8, 9, 22],
+            [7, 8, 9, 22],
+            [7, 8, 9, 10],
+            [7, 8, 9, 10],
+            [7, 8, 9, 10],
+            [7, 8, 9, 10],
+            [7, 8, 9, 22],
+            [7, 8, 9, 22],
+            [7, 8, 9, 22],
+            [7, 8, 9, 22],
+            [7, 8, 9, 22],
+            [7, 8, 9, 10],
+            [7, 8, 9, 10],
+            [7, 8, 9, 22],
+            [7, 8, 9, 22],
+            [7, 8, 9, 10],
+            [7, 8, 9, 10],
+            [7, 8, 9, 10],
+            [7, 8, 9, 10],
+            [7, 8, 9, 10],
+            [7, 8, 9, 10],
+            [7, 8, 9, 10],
+            [7, 8, 9, 10],
+            [7, 8, 9, 22],
+            [7, 8, 9, 22],
+            [7, 8, 9, 10],
+            [7, 8, 9, 22],
+            [7, 8, 9, 22],
+            [7, 8, 9, 22],
+            [7, 8, 9, 22],
+            [7, 8, 9, 10],
+            [7, 8, 9, 10],
+            [7, 8, 9, 10],
+            [7, 8, 9, 10],
+            [7, 8, 9, 22],
+            [7, 8, 9, 10],
+            [7, 8, 9, 10],
+            [7, 8, 9, 22],
+            [7, 8, 9, 22],
+            [7, 8, 9, 22],
+            [7, 8, 9, 10],
+            [7, 8, 9, 10],
+            [7, 8, 9, 10],
+            [7, 8, 9, 10],
+            [7, 8, 9, 10]
+          ],
+          "text": [
+            -1, -1, -1, -1, 1, -1, -1, 29, -1, -1, -1, 40, -1, 44, -1, 47, -1, 50, 51, -1, 55, -1,
+            -1, -1, -1, 60, -1, 63, -1, -1, -1, 68, 70, -1, -1, -1, 78, -1, -1, 81, -1, -1, 86, -1,
+            89, 14, -1, 91
+          ]
+        },
+        "scrollOffsetX": 0,
+        "scrollOffsetY": 0
+      }
+    ],
+    "strings": [
+      "https://forum.example/fixture",
+      "Release checklist",
+      "UTF-8",
+      "C899B5133EBA54DF5ED9FD85E202E2BB",
+      "#document",
+      "html",
+      "HTML",
+      "visible",
+      "1",
+      "none",
+      "read-only",
+      "HEAD",
+      "TITLE",
+      "#text",
+      "\n",
+      "STYLE",
+      ".box:empty::before { content: attr(data-hint) }",
+      "BODY",
+      "H1",
+      "id",
+      "title",
+      "contenteditable",
+      "read-write",
+      "DIV",
+      "role",
+      "tablist",
+      "tab",
+      "tabindex",
+      "0",
+      "Draft ",
+      "INPUT",
+      "rename",
+      "aria-label",
+      "Rename",
+      "value",
+      "Spring",
+      "body",
+      "Page",
+      "\n  ",
+      "P",
+      "Ship on ",
+      "A",
+      "href",
+      "/calendar",
+      "Thursday",
+      "card",
+      "false",
+      "Caption ",
+      "SPAN",
+      "caption",
+      "Harbor crane",
+      " ",
+      "BUTTON",
+      "type",
+      "button",
+      "Expand",
+      "TABLE",
+      "TBODY",
+      "TR",
+      "TH",
+      "Owner",
+      "TD",
+      "owner",
+      "Sam Rivera",
+      "UL",
+      "LI",
+      "step",
+      "::marker",
+      "• ",
+      "marker",
+      "Call the printer",
+      "combobox",
+      "aria-expanded",
+      "City",
+      "city",
+      "Lisbon",
+      "H2",
+      "reply-label",
+      "Reply",
+      "reply",
+      "aria-labelledby",
+      "Comment",
+      "comment",
+      "class",
+      "box",
+      "data-hint",
+      "Write a comment",
+      "::before",
+      "before",
+      "Post",
+      "archived",
+      "Archived on 3 March"
+    ]
+  }
+}

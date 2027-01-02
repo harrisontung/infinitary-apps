@@ -25,6 +25,7 @@ extension ReadOnlySession {
         let channel = push["channel"] as? String
         if channel == "inf:app:sign-in-page", !replayed, let page = PhoneSignInPage(push["payload"]) { onSignInPage?(page) }
         if channel == "inf:app:sign-in-ended", let id = (push["payload"] as? [String: Any])?["id"] as? String { onSignInEnded?(id) }
+        if channel == PhoneRequest.authFlow.rawValue, let flow = push["payload"].flatMap({ try? PhoneJSON.read($0) }) { onSignInFlow?(flow) }
     }
 }
 

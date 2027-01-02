@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { KeptContainer } from "./cleanUp";
 import { helperWords } from "./words";
 
 /**
@@ -121,6 +122,47 @@ describe("what a person reads in Terminal", () => {
     expect(helperWords.cleanedUp(["/work/t1"], ["/work/t1"])).toEqual([
       "Infinitary removed what it set up here, with its sign-ins.",
       "Infinitary could not read the work history in /work/t1, so it kept that folder and the projects it needs here.",
+    ]);
+  });
+
+  // The plan after outside report #3591, point a: what stays is named apart from unmerged work.
+  it("names what it left because it cannot tell that it made it", () => {
+    expect(
+      helperWords.cleanedUp([], [], [], {
+        left: ["/work/worktrees/my.notes", "/work/tasks/mine"],
+        needed: ["/work/repos"],
+      }),
+    ).toEqual([
+      "Infinitary removed what it set up here, with its sign-ins.",
+      "Infinitary left what it cannot tell it made, in /work/worktrees/my.notes, /work/tasks/mine.",
+      "Infinitary kept its copies of projects in /work/repos, because a folder it left here needs them.",
+    ]);
+  });
+
+  it("names each container that stays, why, and the folder that stays with it", () => {
+    const containers: KeptContainer[] = [
+      { at: { runtime: "docker", name: "env-t1" }, holds: "tools/kit", folder: "/work/t1" },
+      { at: { runtime: "tart-linux", name: "env-t2" }, folder: "/work/t2" },
+      { folder: "/work/t3" },
+      { at: { runtime: "wsl", name: "env-t5" }, folder: "/work/t5", gone: true },
+    ];
+    const said = helperWords.cleanUpSaid({
+      kept: ["/work/t1", "/work/t2", "/work/t3", "/work/t4", "/work/t5"],
+      containers,
+    });
+    expect(said).toEqual([
+      "Infinitary removed what it set up here, with its sign-ins.",
+      "Unmerged work it could not bring home stays here, in /work/t4.",
+      "The container or virtual machine env-t1 in Docker holds work that cannot come out, so it stays: tools/kit. The rest of that work is in /work/t1.",
+      "Infinitary could not read what the container or virtual machine env-t2 in Tart holds, so it stays, with its working copy in /work/t2.",
+      "Infinitary could not read which container or virtual machine ran the task in /work/t3, so both stay.",
+      "Infinitary could not read what the container or virtual machine env-t5 in WSL holds, and its working copy is gone, so it stays.",
+    ]);
+    // `status` names them too, as a removal in the background is heard by nobody.
+    expect(helperWords.left("MacBook Pro", null, "removed", false, containers)).toEqual([
+      "MacBook Pro removed this user.",
+      "This user has not joined Infinitary since.",
+      ...said.slice(2),
     ]);
   });
 

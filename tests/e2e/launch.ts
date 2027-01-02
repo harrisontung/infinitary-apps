@@ -10,6 +10,7 @@ import {
 } from "@playwright/test";
 import { CONNECTION_PORT } from "@shared/connection";
 import type { PresetId } from "@shared/keyPresets";
+import { requireInstalledBrowsers } from "../../scripts/installed-browser";
 import { withoutAwsEnvironment } from "../../src/shared/awsEnvironment";
 import { markActiveToday } from "../helpers/activeMark";
 import { budgetTimer } from "../helpers/budgets";
@@ -136,12 +137,15 @@ export function packagedEntry(appDir = builtAppDir(), devFlavor = false, version
   return entry;
 }
 
-/**
- * A test-only main entry that removes Playwright's
- * `BoundaryEventDispatchTracksNodeRemoval` override (microsoft/playwright#38568)
- * so Chromium dispatches pointer boundary events on node removal as the
- * installed app does.
- */
+/** What Playwright turns off in Chromium that a journey needs as the installed app has it. */
+const SHIPPED_FEATURES = [
+  // Pointer boundary events on node removal (microsoft/playwright#38568).
+  "BoundaryEventDispatchTracksNodeRemoval",
+  // What a site stores inside another site's page, kept apart from its own (microsoft/playwright#32230).
+  "ThirdPartyStoragePartitioning",
+];
+
+/** A test-only main entry that starts Chromium with `SHIPPED_FEATURES` on again. */
 export function shippedChromiumEntry(appDir = builtAppDir()): string {
   const entry = join(scratchDir("infinitary-shipped-chromium-entry-"), "entry.mjs");
   writeFileSync(
@@ -151,7 +155,7 @@ export function shippedChromiumEntry(appDir = builtAppDir()): string {
     const kept = app.commandLine
       .getSwitchValue("disable-features")
       .split(",")
-      .filter((feature) => feature && feature !== "BoundaryEventDispatchTracksNodeRemoval");
+      .filter((feature) => feature && !${JSON.stringify(SHIPPED_FEATURES)}.includes(feature));
     app.commandLine.appendSwitch("disable-features", kept.join(","));
     app.setAppPath(${JSON.stringify(appDir)});
     await import(${JSON.stringify(pathToFileURL(join(appDir, "out/main/index.js")).href)});
@@ -331,12 +335,11 @@ const CLOSE_GRACE_MS = 20_000;
 /**
  * How long Playwright's close gets to finish once the app's process has
  * ended, in load time (`budgetTimer`). That close also waits for every pipe
- * to the process to close and for the app's debugging connection to drop. On
- * Linux a program the app started inherits the app's own descriptors, those
- * pipes and that connection among them, so a program left running, such as
- * an approved Secrets run (docs/secrets.md, "Journal and reconciliation"),
- * would hold the close until it ended by itself. A Mac's pipes are let go
- * sooner (`MAC_PIPES_MS`).
+ * to the process to close and for the app's debugging connection to drop, so
+ * another process that still holds one would hold the close until it ended by
+ * itself. A program the app starts on Linux holds neither
+ * (src/core/programDescriptors.ts); a Mac's crash handler holds the pipes,
+ * which are let go sooner there (`MAC_PIPES_MS`).
  */
 const AFTER_EXIT_MS = 2_000;
 
@@ -552,6 +555,13 @@ async function connectionPort(userDataDir: string): Promise<number> {
   return port;
 }
 
+/** The task browsers' engine: the built-in one, unless this run asked for Google Chrome and may start it here. */
+function taskBrowserEngine(): "chrome" | "built-in" {
+  if (process.env.INFINITARY_TASK_BROWSER_ENGINE !== "chrome") return "built-in";
+  requireInstalledBrowsers("A journey with INFINITARY_TASK_BROWSER_ENGINE=chrome");
+  return "chrome";
+}
+
 /**
  * The environment every hermetic start of the app runs in, whatever starts
  * it: a throwaway data folder and HOME, Pi offline, and every reach to this
@@ -597,9 +607,7 @@ export function hermeticEnv(input: {
     // next turn (docs/inbox.md, "Routine reports ride along"). A spec that
     // reads the shipped wait names an empty setting.
     INFINITARY_REPORT_HOLD_MS: "3000",
-    // Only an explicit Chrome trial may use an installed browser.
-    INFINITARY_TASK_BROWSER_ENGINE:
-      process.env.INFINITARY_TASK_BROWSER_ENGINE === "chrome" ? "chrome" : "built-in",
+    INFINITARY_TASK_BROWSER_ENGINE: taskBrowserEngine(),
     // The computer's size is the common 16 GB, eight-processor one's, never
     // the runner's own (src/core/browser/browserLimit.ts): it runs four task
     // browsers, where a small runner would run one or two. A spec names

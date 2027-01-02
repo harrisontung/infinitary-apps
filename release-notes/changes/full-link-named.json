@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "full-link-named",
+      "kind": "improvement",
+      "area": "crewmates",
+      "title": "See which task's download fills a computer's connection",
+      "body": "When one task's download keeps the connection of a computer you use full for a minute, the task's Use line says so with its speed. Its crewmate hears it once, so it can start the download again in a way that leaves you room, or wait until nobody is there. Panels can also show how fast each computer receives and sends. On Windows, only downloads started to give way can be named.",
+      "noPicture": "A few words join the task's Use line, and only while its download fills the connection",
+      "docsSite": ["your-other-computers"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

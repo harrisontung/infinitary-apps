@@ -6,6 +6,7 @@ import {
 } from "@shared/attachments";
 import type { CardResolutionHow } from "@shared/cardLeave";
 import {
+  type Card,
   type CardAnswer,
   type CardDecisionContext,
   type ChoiceCarriedRecord,
@@ -16,6 +17,7 @@ import { reportSummary } from "@shared/feed";
 import { englishOf, said, saidLine } from "@shared/i18n/said";
 import type { LastTurn, LastTurnReply } from "@shared/lastTurn";
 import type { ConversationWindowInput } from "@shared/reviewWindow";
+import { taskChangeOf } from "@shared/taskFacts";
 import { savedTaskTitle } from "@shared/taskTitle";
 import { messageThroughNow, THROUGH_THE_VOICE, throughNow } from "../askedFromTheCommand";
 import {
@@ -34,11 +36,14 @@ import {
   type AskTypedUnder,
   askReceipt,
 } from "../storage/askStore";
+import { CardStore } from "../storage/cardStore";
+import { ORIGIN_CARD_KEY } from "../storage/choiceLine";
 import { readConversation } from "../storage/conversationRead";
 import { readConversationWindow } from "../storage/conversationWindow";
 import { steerReceipt } from "../storage/sentFiles";
 import type { TaskEvent, TaskEventActor } from "../storage/taskEventStore";
 import type { TaskCoverageFields, TaskRecord } from "../storage/taskRecords";
+import type { TaskReferenceKind } from "../storage/taskReferenceFields";
 import { AskThreads, CARRIED_VIA, type ThreadCoverage } from "./askThreads";
 import { capturedGate, liveGate, liveGates } from "./taskHolds";
 import {
@@ -142,12 +147,19 @@ export type FileDecisionInput = {
  */
 export class TaskCapture {
   private readonly threads: AskThreads;
+  private readonly cards: CardStore;
 
   constructor(
     private readonly writer: TaskWriter,
     private readonly tasks: TaskService,
   ) {
     this.threads = new AskThreads(writer, tasks);
+    this.cards = new CardStore(writer.db);
+  }
+
+  /** A card as the record holds it, for whose words an agent is served from it (`servedCaptainWords.ts`). */
+  card(id: string): Card | undefined {
+    return this.cards.get(id);
   }
 
   getAsk(id: string): AskRecord | undefined {
@@ -185,11 +197,16 @@ export class TaskCapture {
    * line and what the captain already allowed (`sameWorkLineage`) read it.
    */
   handedOver(taskId: string): string[] {
+    return this.workFrom(taskId, ["retry-of", "branch-source"]);
+  }
+
+  /** The tasks this one took over (`replaced-by`), then those its references of these kinds name. */
+  private workFrom(taskId: string, kinds: readonly TaskReferenceKind[]): string[] {
     return [
       ...this.writer.links.listTo(taskId, "replaced-by").map((link) => link.fromId),
       ...this.writer.references
         .list(taskId)
-        .filter((entry) => entry.kind === "retry-of" || entry.kind === "branch-source")
+        .filter((entry) => kinds.includes(entry.kind))
         .flatMap((entry) => this.tasks.graph.referenceTarget(entry)?.id ?? []),
     ];
   }
@@ -227,13 +244,10 @@ export class TaskCapture {
             .listFrom(taskId, "discovered-from")
             .filter((link) => link.actor !== "host" || filedBy.has(link.toId))
             .filter((link) => link.actor !== "crewmate" || !crewFound(taskId))
+            .filter((link) => this.tasks.graph.namedFound(taskId, link.toId) === undefined)
             .map((link) => link.toId);
         },
-        foundOn: (taskId) =>
-          this.writer.links
-            .listFrom(taskId, "discovered-from")
-            .filter((link) => link.actor === "crewmate" && crewFound(taskId))
-            .map((link) => link.toId),
+        foundOn: (taskId) => this.foundOn(taskId),
         // The app files a merge's step and links it to that merge in one
         // write (`TaskDeliveries.activateAfterMergeSteps`).
         filedAtMerge: (taskId) => this.tasks.graph.mergesThatFiled(taskId).length > 0,
@@ -394,6 +408,7 @@ export class TaskCapture {
         data: {
           ...(run ? { [RUN_NOTE_KEY]: run } : {}),
           ...(marked ? { [HOST_MARK_KEY]: true } : {}),
+          ...(origin.kind === "chose" ? { [ORIGIN_CARD_KEY]: origin.cardId } : {}),
           said: line.said,
         },
         feed: false,
@@ -460,11 +475,61 @@ export class TaskCapture {
 
   /** The task whose crewmate's report this task's work came from, when it saved one (INF-2326). */
   reportOrigin(id: string): string | undefined {
-    for (const event of this.writer.events.listFor(id)) {
+    for (const event of this.writer.events.listOriginEvents(id)) {
       const saved = savedOriginOf(event);
       if (saved) return saved.kind === "report" ? saved.taskId : undefined;
     }
     return undefined;
+  }
+
+  /**
+   * Whether this task came, however many steps back, out of a task that put
+   * up a change of its own: filed after that task's report, or found by its
+   * crewmate outside that work. A report or a find of a change is about the
+   * change, no longer about what the automation run it keeps
+   * (`automationRunKept`) had found. A task that replaces or retries the one
+   * it was filed from does the same work, so that one's change is its own.
+   * A task Start again made came from what its dropped task came from, and a
+   * program's part from what its program did: it is a step of that work.
+   */
+  cameFromAChange(id: string): boolean {
+    const seen = new Set<string>();
+    const walk = (taskId: string): boolean => {
+      if (seen.has(taskId)) return false;
+      seen.add(taskId);
+      const reporter = this.reportOrigin(taskId);
+      const from = [...(reporter ? [reporter] : []), ...this.foundOn(taskId)];
+      const sameWork = new Set(this.workFrom(taskId, ["retry-of"]));
+      if (from.some((source) => (!sameWork.has(source) && this.ownChange(source)) || walk(source)))
+        return true;
+      const [task, dropped] = this.tasks.graph.startAgainLine(taskId);
+      if (dropped && walk(dropped.id)) return true;
+      return !!task?.shape?.program_part && !!task.parentId && walk(task.parentId);
+    };
+    return walk(id);
+  }
+
+  /**
+   * The tasks this one was found on: whose crewmate found it outside their own
+   * work (`file_followup`), never a program it started for it, or whose change
+   * the first mate named when filing it (`TaskGraph.namedFound`).
+   */
+  private foundOn(id: string): string[] {
+    const crewFound = !this.writer.store.get(id)?.shape?.program;
+    return this.writer.links
+      .listFrom(id, "discovered-from")
+      .filter(
+        (link) =>
+          (link.actor === "crewmate" && crewFound) ||
+          this.tasks.graph.namedFound(id, link.toId) === true,
+      )
+      .map((link) => link.toId);
+  }
+
+  /** Whether a task put up a change of its own, never one it only selected to check (`checkTarget`). */
+  private ownChange(id: string): boolean {
+    const delivery = this.writer.store.get(id)?.delivery;
+    return !!delivery && !delivery.checkTarget && taskChangeOf(delivery) !== null;
   }
 
   /**
@@ -1399,6 +1464,8 @@ export class TaskCapture {
       actor?: TaskEventActor;
       /** The captain's answers to the body's own questions (contract 4.22). */
       answers?: CardAnswer[];
+      /** The card asked a permission of its own crewmate's (`asksPermission`); `besidesPermissions` says who else reads the answer. */
+      permission?: true;
       /**
        * The card evidence's observation of the same choice or close: the
        * explicit alias the unified timeline folds this event into.
@@ -1423,6 +1490,7 @@ export class TaskCapture {
           action: input.action,
           ...(input.how ? { how: input.how } : {}),
           ...(input.answers ? { answers: input.answers } : {}),
+          ...(input.permission ? { permission: true } : {}),
           ...(input.observation ? { observation: input.observation } : {}),
           ...(input.carried ? { carried: input.carried } : {}),
         },

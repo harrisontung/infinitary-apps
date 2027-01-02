@@ -2,42 +2,63 @@ import type { DeviceView } from "@shared/devices";
 import { wordedDeviceLabel } from "@shared/devices";
 import * as m from "@shared/i18n/messages.generated";
 import type { StandbyReady, StandbyView, StandbyViews } from "@shared/standby";
-import { useEffect, useState } from "react";
+import { unreadNames } from "@shared/standbyUnread";
+import { useCallback, useEffect, useState } from "react";
 import { Button } from "../design";
 import { useHereAs } from "../devices/useFirstMatePlace";
 import { sinceWhen } from "../devices/viewWords";
 import { LookForSpace, ReachTried } from "./HomeMove";
+import { pendingWhile } from "./PressedButton";
 import { SignInsThere } from "./SignInsThere";
+import { useSettingSave } from "./useSettingSave";
+
+const NO_COPIES: StandbyViews = { standbys: [] };
 
 /**
  * Keeping a copy of the first mate on other computers (design skill
  * `components/devices/DevicesTab`, "Keeping a copy"): where each copy
- * stands, by computer, as the first mate pushes it.
+ * stands, and a second home that answers with this one's number, as the
+ * first mate pushes them, with the writer that starts and stops a copy.
  */
-/** Where each copy stands, and a second home that answers with this one's number, as the first mate pushes them. */
-export function useStandbyViews(): StandbyViews {
-  const [views, setViews] = useState<StandbyViews>({ standbys: [] });
+export function useStandbySave() {
+  const save = useSettingSave<StandbyViews>(() => window.infinitary.devices.standby.list());
+  const { apply, refresh, save: write, send, orSay } = save;
   useEffect(() => {
     const standby = window.infinitary?.devices?.standby;
     if (!standby) return;
-    let current = true;
-    const stop = standby.onViews((next) => {
-      // An answer to the initial read must not undo a newer push.
-      current = false;
-      setViews(next);
-    });
-    standby
-      .list()
-      .then((next) => {
-        if (current) setViews(next);
-      })
-      .catch(() => {});
-    return () => {
-      current = false;
-      stop();
-    };
-  }, []);
-  return views;
+    const stop = standby.onViews(apply);
+    void refresh();
+    return stop;
+  }, [apply, refresh]);
+  const keep = useCallback(
+    (deviceId: string, on: boolean): Promise<void> => {
+      const { standby } = window.infinitary.devices;
+      const name = async () => {
+        const answer = await standby.name(deviceId, on);
+        if (!answer.ok) throw new Error(answer.text);
+      };
+      // How a new copy stands is the home's to say, so its switch works until the list says it.
+      const start = async () => {
+        await name();
+        return standby.list();
+      };
+      const without = (views: StandbyViews): StandbyViews => ({
+        ...views,
+        standbys: views.standbys.filter((view) => view.deviceId !== deviceId),
+      });
+      return orSay(
+        on ? write(start, undefined, deviceId) : send(name, without, deviceId),
+        deviceId,
+      );
+    },
+    [write, send, orSay],
+  );
+  return {
+    views: save.value ?? NO_COPIES,
+    saved: save.saved ?? NO_COPIES,
+    asked: save.working,
+    keep,
+  };
 }
 
 export function StandbyLine({ view, now }: { view: StandbyView; now: number }) {
@@ -45,8 +66,9 @@ export function StandbyLine({ view, now }: { view: StandbyView; now: number }) {
     view.state === "copying" && view.total && view.done !== undefined
       ? `${Math.min(100, Math.floor((view.done / view.total) * 100))}%`
       : null;
-  const text =
-    view.state === "copying"
+  const text = view.unread
+    ? m.settingsDevicesStandbyUnread({ files: unreadNames(view.unread, 1) })
+    : view.state === "copying"
       ? m.settingsDevicesStandbyCopying()
       : view.state === "in-sync"
         ? m.settingsDevicesStandbyInSync()
@@ -61,7 +83,8 @@ export function StandbyLine({ view, now }: { view: StandbyView; now: number }) {
     <span
       className="fm-devices-version"
       data-standby={view.state}
-      data-tone={view.state === "needs-update" ? "warn" : undefined}
+      data-unread={view.unread ? "" : undefined}
+      data-tone={view.state === "needs-update" || view.unread ? "warn" : undefined}
     >
       {text}
       {count && <span className="fm-devices-move-count">{count}</span>}
@@ -77,11 +100,14 @@ export function StandbyLine({ view, now }: { view: StandbyView; now: number }) {
 export function StandbyQuestion({
   device,
   view,
+  onStop,
   onClose,
 }: {
   device: DeviceView;
   /** Its copy's line, so the list is read again once its secrets moved. */
   view?: StandbyView | undefined;
+  /** Stops keeping it; rejects with why not. */
+  onStop: () => Promise<void>;
   onClose: () => void;
 }) {
   const here = useHereAs();
@@ -89,10 +115,11 @@ export function StandbyQuestion({
   const [ready, setReady] = useState<StandbyReady | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
+  const [asking, setAsking] = useState<"secrets" | "stop" | null>(null);
   const secrets = view?.secrets;
-  // The list is read again when the copy's own state or its secrets move, so
-  // a line read while a change was on its way does not stay.
-  const copyState = view?.state;
+  // The list is read again when the copy's own state, the files it lacks or
+  // its secrets move, so a line read while a change was on its way does not stay.
+  const copyState = `${view?.state} ${view?.unread ? unreadNames(view.unread) : ""}`;
   useEffect(() => {
     let current = true;
     // Once the computer answered, its own line says where its secrets stand.
@@ -112,23 +139,25 @@ export function StandbyQuestion({
   }, [device.id, label, secrets, copyState]);
   const keepSecrets = () => {
     setProblem(null);
+    setAsking("secrets");
     void window.infinitary.devices.standby
       .keepSecrets(device.id)
       .then((answer) => {
         if (answer.ok) setSaid(answer.text);
         else setProblem(answer.text);
       })
-      .catch(() => setProblem(m.settingsDevicesMoveCouldNot({ device: label })));
+      .catch(() => setProblem(m.settingsDevicesMoveCouldNot({ device: label })))
+      .finally(() => setAsking(null));
   };
   const stop = () => {
     setProblem(null);
-    void window.infinitary.devices.standby
-      .name(device.id, false)
-      .then((answer) => {
-        if (answer.ok) onClose();
-        else setProblem(answer.text);
-      })
-      .catch(() => setProblem(m.settingsDevicesMoveCouldNot({ device: label })));
+    setAsking("stop");
+    onStop().then(onClose, (caught: unknown) => {
+      setAsking(null);
+      setProblem(
+        caught instanceof Error ? caught.message : m.settingsDevicesMoveCouldNot({ device: label }),
+      );
+    });
   };
   return (
     <div className="fm-devices-aside" data-standby-ready={device.id}>
@@ -149,7 +178,12 @@ export function StandbyQuestion({
               <LookForSpace deviceId={device.id} label={label} gap={gap} />
               {gap.id === "secrets" && gap.level === "blocks" && secrets !== "asking" && (
                 <div className="fm-devices-aside-actions">
-                  <Button variant="ghost" size="sm" onClick={keepSecrets}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    {...pendingWhile(asking === "secrets")}
+                    onClick={keepSecrets}
+                  >
                     {m.settingsDevicesStandbyKeepSecrets()}
                   </Button>
                 </div>
@@ -172,7 +206,7 @@ export function StandbyQuestion({
         </div>
       )}
       <div className="fm-devices-aside-actions">
-        <Button variant="ghost" size="sm" onClick={stop}>
+        <Button variant="ghost" size="sm" {...pendingWhile(asking === "stop")} onClick={stop}>
           {m.settingsDevicesStandbyStop()}
         </Button>
         <Button variant="ghost" size="sm" autoFocus onClick={onClose}>

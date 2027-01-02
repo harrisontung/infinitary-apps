@@ -51,6 +51,8 @@ const RULES = {
   textLookup: "A page-wide lookup by typed words or a card's title",
   regionLookup: "A region found by its name across the page or the stage",
   msBudget: "A duration budget in an end-to-end spec",
+  // Not an assertion rule: where a journey's own browser keeps its files (docs/testing/journey-browser-temp-files.md).
+  ownBrowserTemp: "A journey's own browser leaves temporary files",
 } as const;
 type Rule = keyof typeof RULES;
 
@@ -191,6 +193,12 @@ const FIXTURE: readonly (readonly [string, Rule | null])[] = [
   ['page.locator(SHOWN_ENTRY).getByRole("region", { name, exact: true });', "regionLookup"],
   ['const highlights = body.getByRole("region", { name: "Highlights" });', null],
   ['await expect(page.getByRole("button", { name: "Close" })).toBeVisible();', null],
+  ["browser = await chromium.launch();", "ownBrowserTemp"],
+  ["browser = await chromium.launch({ env: { NO_PROXY: NAME } });", "ownBrowserTemp"],
+  ["context = await chromium.launchPersistentContext(profile);", "ownBrowserTemp"],
+  ["browser = await chromium.launch(chromiumLaunchOptions({}));", null],
+  ["browser = await chromium.launch({ env: { ...chromiumTempEnv(), NO_PROXY: NAME } });", null],
+  ["const native = await chromium.connectOverCDP(address);", null],
 ];
 
 type Diagnostic = {

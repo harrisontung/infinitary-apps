@@ -22,6 +22,9 @@ import { claudeStarter } from "./starters";
  * fuller account, rather than going to another provider; Activity names both
  * accounts once as the switch starts, not per task nor after a restart
  * (docs/quota.md, "Which account serves").
+ *
+ * The same with the first mate on the fuller account: crew work shares it
+ * above 15% and leaves Claude at 15%.
  */
 
 const FULLER: OtherClaude = { id: "acct_claude_second", label: "Personal B", percentRemaining: 94 };
@@ -49,7 +52,9 @@ const CATALOG: CatalogModelView[] = [
     id: FIRSTMATE_MODEL_KEY.slice(MOCK_KEY_PROVIDER_ID.length + 1),
     label: "OpenAI: GPT Luna Latest",
     effectivePercentRemaining: 50,
-    spendPriority: -0.3,
+    // Below any score the Claude readings here give, so only a Claude account
+    // with 10% or less loses the work to it.
+    spendPriority: -2,
     lastsThroughReset: false,
   },
 ];
@@ -86,6 +91,16 @@ async function startTask(app: LaunchedApp, title: string) {
   return chosen();
 }
 
+/** The reasons the account decisions that picked `accountId` saved. */
+const reasonsFor = (userDataDir: string, accountId: string) =>
+  readSavedData(userDataDir, (db) =>
+    (
+      db
+        .prepare("SELECT reasons_json FROM decisions WHERE kind = 'account' AND account_id = ?")
+        .all(accountId) as { reasons_json: string }[]
+    ).flatMap((row) => JSON.parse(row.reasons_json) as string[]),
+  );
+
 const shown = (page: Page) => feedLine(page, LINE);
 
 test("crew work leaves a nearly spent preferred Claude account for the fuller one, and Activity says so once", async () => {
@@ -115,14 +130,7 @@ test("crew work leaves a nearly spent preferred Claude account for the fuller on
   );
   expect(await startTask(launched, "Oil the capstan")).toEqual(onFuller);
   // The start's own account decision says why the preferred account was passed over.
-  const reasons = readSavedData(userDataDir, (db) =>
-    (
-      db
-        .prepare("SELECT reasons_json FROM decisions WHERE kind = 'account' AND account_id = ?")
-        .all(FULLER.id) as { reasons_json: string }[]
-    ).flatMap((row) => JSON.parse(row.reasons_json) as string[]),
-  );
-  expect(reasons).toContain(
+  expect(reasonsFor(userDataDir, FULLER.id)).toContain(
     "pin Personal is nearly spent (5% left); giving way to an account with more",
   );
   await expect(shown(launched.page)).toHaveCount(1);
@@ -137,3 +145,36 @@ test("crew work leaves a nearly spent preferred Claude account for the fuller on
   const accounts = await launched.page.evaluate(() => window.infinitary.accounts.list());
   expect(accounts.find((account) => account.id === CLAUDE_CREW_ACCOUNT)?.pinned).toBe(true);
 });
+
+for (const { left, stays } of [
+  { left: 94, stays: true },
+  { left: 15, stays: false },
+])
+  test(`with the other Claude account nearly spent, crew work ${stays ? "shares" : "leaves"} the first mate's account at ${left}%`, async () => {
+    test.setTimeout(2 * 60_000);
+    mockProvider = await startMockProvider();
+    launched = await launchClaudeCrew({
+      reuseMockProvider: mockProvider,
+      allowance: { percentRemaining: 5 },
+      otherClaude: { ...FULLER, percentRemaining: left },
+      firstmateOnOther: true,
+      catalog: CATALOG,
+    });
+    await launched.page.evaluate(
+      (key) => window.infinitary.models.setSlotMembership(key, "high", true),
+      FIRSTMATE_MODEL_KEY,
+    );
+    expect(
+      await launched.page.evaluate(() => window.infinitary.settings.getFirstmateAccount()),
+    ).toBe(FULLER.id);
+    const start = await startTask(launched, "Oil the capstan");
+    if (stays) {
+      expect(start).toEqual({
+        accountId: FULLER.id,
+        model: expect.stringMatching(/^anthropic-claude\//),
+      });
+      expect(reasonsFor(launched.userDataDir, FULLER.id)).toContain(
+        "picked Personal B: the first mate's account, shared while every other account has 10% or less left (94% left)",
+      );
+    } else expect(start?.model).toBe(FIRSTMATE_MODEL_KEY);
+  });

@@ -25,6 +25,7 @@
   "updateDownloadUnreachable": "Infinitary가 다운로드에 연결할 수 없습니다. 연결을 확인한 후 다시 시도하세요.",
   "updateDownloading": "{version} 다운로드 중",
   "updateDownloadingButton": "다운로드 중…",
+  "updateEndsTerminals": "터미널은 해당 컴퓨터가 업데이트되거나 다시 시작되면 종료돼요. 지금 열려 있는 항목: {names}.",
   "updateFromTerminal": "이 설치본은 터미널에서 업데이트해요.",
   "updateInstallAsksPassword": "“설치”를 누르면 암호를 물어본 다음 Infinitary가 다시 시작돼요.",
   "updateInstallReplaces": "“설치”를 누르면 이 사본을 바꾼 다음 Infinitary가 다시 시작돼요.",
@@ -41,6 +42,8 @@
   "updateMacNotInstalled": "업데이트를 설치하지 못했어요. 다시 시도하거나 릴리스 페이지에서 디스크 이미지를 다운로드하세요.",
   "updateMacNotStaged": "업데이트를 다운로드했지만 이 사본을 대체할 준비를 하지 못해 아무것도 바뀌지 않았어요. 다시 시도하거나 릴리스 페이지에서 디스크 이미지를 다운로드하세요.",
   "updateMacTooOld": "앱 안에서 업데이트하려면 macOS Monterey 이상에 Infinitary를 설치하세요.",
+  "updateNixConfiguration": "이 사본은 Nix 구성이 설치해요. 구성에서 레시피를 바꾼 다음 다시 빌드하세요.",
+  "updateNixNotInProfile": "이 계정의 Nix 프로필에 Infinitary가 없어서 아무것도 바뀌지 않았어요.",
   "updateNoRelease": "이 채널에는 아직 사용할 수 있는 릴리스가 없어요.",
   "updateNoneToInstall": "이 앱이 직접 설치할 수 있는 업데이트가 없어요.",
   "updateNotFollowed": "이 앱은 더 이상 그 버전을 따르지 않아서 아무것도 설치하지 않았어요.",
@@ -102,6 +105,7 @@
   "updateUpToDate": "“{channel}” 채널의 최신 버전이에요.",
   "updateUpdatingButton": "업데이트 중…",
   "updateViewRelease": "릴리스 보기",
+  "updateWaitingButton": "대기 중…",
   "updateWindowsChannelNotPutBack": "Infinitary가 이전에 따르던 업데이트 채널로 되돌릴 수 없습니다. 설정 → 일반에서 채널을 확인하세요.",
   "updateWindowsInstallFailed": "설치 프로그램이 완료되기 전에 멈춰 이 사본을 그대로 유지했습니다.",
   "updateWindowsNoCopy": "Infinitary가 업데이트 후 다시 열리지 않았습니다. {page}에서 설치 프로그램을 다운로드해 실행하세요. 작업과 설정은 그대로 유지됩니다.",
@@ -112,5 +116,6 @@
   },
   "updateWorkSaving": "업데이트하기 전에 작업을 저장하고 있어요. 실행 중인 작업을 먼저 마치므로 잃는 것이 없어요.",
   "updateWorkUpdating": "업데이트하고 있어요. Infinitary가 새 사본을 확인하고 다시 시작해요.",
-  "updateWorkWaitingFor": "“{task}” 작업이 실행 중인 일을 마치기를 기다리고 있어요."
+  "updateWorkWaitingFor": "“{task}” 작업이 실행 중인 일을 마치기를 기다리고 있어요.",
+  "updateWorkWaitingWords": "입력하거나 받아쓰는 중인 메시지나 답장을 보내거나 지울 때까지 업데이트가 기다려요."
 }

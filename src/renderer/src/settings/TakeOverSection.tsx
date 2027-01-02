@@ -1,5 +1,7 @@
 import type { SteppedDown, TakeOverOffer } from "@shared/devices";
+import { FACT_GAP } from "@shared/factGap";
 import * as m from "@shared/i18n/messages.generated";
+import { unreadNames } from "@shared/standbyUnread";
 import { useState } from "react";
 import { Button } from "../design";
 import { thisDesktop } from "../design/core/desktop";
@@ -95,6 +97,14 @@ export function TakeOverSectionView({ alone = false, ...row }: TakeOverSectionVi
   );
 }
 
+/** The question in this computer's own system's words: what its Take over then asks. */
+function takeOverAsk(): string {
+  const desktop = thisDesktop();
+  if (desktop.windows) return m.settingsTakeOverAskWindows();
+  if (desktop.linux) return m.settingsTakeOverAskLinux();
+  return m.settingsTakeOverAsk();
+}
+
 /**
  * Take over's row: why it is offered, every other copy, and the button,
  * which asks in place. The section holds it, and so does a kept first
@@ -144,14 +154,17 @@ export function TakeOverRowView({
             )}
           </span>
         ))}
+        {offer.unread && (
+          <span className="fm-devices-question" data-take-over-unread="">
+            {m.settingsTakeOverLacks({ name, files: unreadNames(offer.unread) })}
+          </span>
+        )}
         {!offer.ready && (
           <span className="fm-devices-question">{m.settingsTakeOverNeverTold({ name })}</span>
         )}
         {asking && (
           <>
-            <span className="fm-devices-question">
-              {thisDesktop().windows ? m.settingsTakeOverAskWindows() : m.settingsTakeOverAsk()}
-            </span>
+            <span className="fm-devices-question">{takeOverAsk()}</span>
             <span className="fm-devices-question">{m.settingsTakeOverAfter({ name })}</span>
           </>
         )}
@@ -223,6 +236,11 @@ export function TakeOverCopyLines({
       <span className="fm-devices-detail" data-take-over-copy-at="">
         {m.settingsTakeOverSay({ name, when: joinedWhen(offer.copyAt, now) })}
       </span>
+      {offer.unread && (
+        <span className="fm-devices-question" data-take-over-unread="">
+          {m.settingsTakeOverLacks({ name, files: unreadNames(offer.unread) })}
+        </span>
+      )}
       {!offer.ready && (
         <span className="fm-devices-question">{m.settingsTakeOverNeverTold({ name })}</span>
       )}
@@ -389,7 +407,9 @@ export function SteppedDownNote({ steppedDown, now }: { steppedDown: SteppedDown
               <span className="fm-devices-text">
                 <span className="fm-devices-name">{line.task}</span>
                 <span className="fm-devices-detail">
-                  {line.text} · {joinedWhen(line.at, now)}
+                  {line.text}
+                  {FACT_GAP}
+                  {joinedWhen(line.at, now)}
                 </span>
               </span>
             </div>

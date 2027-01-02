@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { secretName as nameOf } from "@shared/secretNames";
 import {
   SECRETS_WORDS,
@@ -13,21 +14,27 @@ import {
   type RemoteDecision,
   ROWS_DECISION_ALWAYS,
   ROWS_DECISION_FORMAT,
+  ROWS_DECISION_PROJECT,
   ROWS_DECISION_SHORT,
   ROWS_DECISION_TASK,
   type RowsDecisionKind,
 } from "./approvals";
 import type { SecretEnrollments } from "./enrollments";
 import {
+  KEYRING_FROM_PHONE,
   SECRET_APPROVER_FROM_CONTROLLER,
   type SecretChangeElsewhere,
   SIGNED_SECRET_SETTINGS,
 } from "./fromAWindow";
+import { type StoreHost, storeNeeds } from "./keyringFromAWindow";
 import type { ProtectedSecrets } from "./protected";
 import { receiptView } from "./receiptView";
 import type { SecretRequests, UseReceipt } from "./requests";
 import { savedIdentities, withUse } from "./settingsUseView";
 import { cardGroupOf, type UseCards } from "./useCards";
+
+/** How long a phone waits for a Linux store's reading before it is told how the store last stood. */
+export const STORE_ANSWER_MS = 3_000;
 
 /** What a device's approvals read of Secrets' protected owner (`SecretsSettings`' own). */
 type Owner = { protected: ProtectedSecrets; requests: SecretRequests };
@@ -35,7 +42,8 @@ type Owner = { protected: ProtectedSecrets; requests: SecretRequests };
 /** What `SecretsSettings` lends its remote decisions. */
 export type RemoteDecisionsHost = {
   /** The controller's options (`SecretsSettingsOptions`, where each is described). */
-  options: {
+  options: StoreHost & {
+    changed: () => void;
     open?: (initialize: boolean) => Promise<ProtectedSecrets>;
     approvingMac?: (paired: string) => boolean;
     alwaysOff?: () => boolean;
@@ -56,6 +64,8 @@ export type RemoteDecisionsHost = {
   enrollments: Pick<SecretEnrollments, "isAsked" | "confirmHere">;
   /** Uses whose approval card is up. */
   useCards: UseCards;
+  /** The restart lock's id, while Secrets waits locked since this computer started. */
+  restartLock: () => string | undefined;
   /** Who asks and what runs, from the use's checked facts. */
   ask: (owner: Owner, request: string) => SecretAsk;
   /** Takes down a use's card once it no longer waits. */
@@ -75,6 +85,9 @@ export type RemoteDecisionsHost = {
  * code card is `SecretEnrollments`'.
  */
 export class SecretRemoteDecisions {
+  /** The last settled reading a phone was given, while a Linux store keeps Secrets shut. */
+  private stood: SecretApprovals | undefined;
+
   constructor(private readonly host: RemoteDecisionsHost) {}
 
   private signingComputer() {
@@ -90,12 +103,60 @@ export class SecretRemoteDecisions {
    * Only an enrolled device gets the challenge it signs; no value or rule crosses, and of
    * the other devices only their labels, while this computer cannot confirm the person.
    */
-  async approvals(device: string): Promise<SecretApprovals> {
+  approvals(device: string): Promise<SecretApprovals> {
+    const reading = this.readApprovals(device);
+    if (!this.host.options.keyringPassword || !askingViewLists(KEYRING_FROM_PHONE)) return reading;
+    return this.soon(reading);
+  }
+
+  /**
+   * A Linux store's first start can hold a reading for as long as the bus
+   * waits, so past `STORE_ANSWER_MS` the phone is told how the store last
+   * stood, and hears once the reading settles as something else. Once
+   * storage opened, the reading itself is waited for: it carries the uses.
+   */
+  private async soon(reading: Promise<SecretApprovals>): Promise<SecretApprovals> {
+    const settled = reading.then((answer) => {
+      this.stood = answer;
+      return answer;
+    });
+    if (this.stood?.availability === "available") return settled;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<"late">((resolve) => {
+      timer = setTimeout(() => resolve("late"), STORE_ANSWER_MS);
+    });
+    const first = await Promise.race([settled, late]).finally(() => clearTimeout(timer));
+    if (first !== "late") return first;
+    const told: SecretApprovals = {
+      availability: this.stood?.availability ?? "unavailable",
+      store: this.stood?.store ?? { state: "checking", takesPassword: false },
+      home: null,
+      device: null,
+      offered: false,
+      waiting: [],
+      brings: [],
+    };
+    const same = (answer: SecretApprovals) =>
+      answer.availability === told.availability && isDeepStrictEqual(answer.store, told.store);
+    settled.then(
+      (answer) => {
+        if (!same(answer)) this.host.options.changed();
+      },
+      () => {},
+    );
+    return told;
+  }
+
+  private async readApprovals(device: string): Promise<SecretApprovals> {
     const view = askingView();
     const owner = await this.host.ready().catch(() => undefined);
     const authority = owner?.protected.authority();
     const enrolled = authority?.devices.find((one) => one.device === device);
-    const saved = owner ? await savedIdentities(owner) : [];
+    // The saved secrets only tell a waiting use's names apart, so with no use waiting none is read.
+    const waits = owner?.requests
+      .receipts()
+      .some(({ request }) => owner.requests.pending(request) !== undefined);
+    const saved = owner && waits ? await savedIdentities(owner) : [];
     const nonceFor: ChallengeNonce = (request, digest, expires) =>
       (enrolled && owner?.protected.challenge(request, digest, expires)?.nonce) || null;
     const waiting = owner
@@ -132,12 +193,21 @@ export class SecretRemoteDecisions {
           ];
         })
       : [];
+    const availability = owner
+      ? await owner.protected.status()
+      : this.host.options.open
+        ? "unavailable"
+        : "not-enabled";
+    const store =
+      owner && askingViewLists(KEYRING_FROM_PHONE)
+        ? await storeNeeds(this.host.options, owner.protected, availability)
+        : undefined;
+    const restart = this.host.restartLock();
     return {
-      availability: owner
-        ? await owner.protected.status()
-        : this.host.options.open
-          ? "unavailable"
-          : "not-enabled",
+      availability,
+      ...(store
+        ? { store: { ...store, ...(restart && store.state !== "empty" ? { restart } : {}) } }
+        : {}),
       home: authority?.home ?? null,
       device: enrolled
         ? { label: enrolled.label, generation: enrolled.generation, key: enrolled.publicKey }
@@ -154,7 +224,9 @@ export class SecretRemoteDecisions {
             formats: [
               ROWS_DECISION_FORMAT,
               ROWS_DECISION_TASK,
-              ...(this.signingComputer() ? [ROWS_DECISION_ALWAYS, ROWS_DECISION_SHORT] : []),
+              ...(this.signingComputer()
+                ? [ROWS_DECISION_ALWAYS, ROWS_DECISION_SHORT, ROWS_DECISION_PROJECT]
+                : []),
             ],
           }
         : {}),
@@ -193,7 +265,9 @@ export class SecretRemoteDecisions {
    * still one the card offers, so no row joined after the person saw it.
    * Signed as Allow for this task, the pass must be that answer's, so the
    * card offered it for every row, and each row's task then holds the
-   * allowance this computer's own Allow for this task grants.
+   * allowance this computer's own Allow for this task grants; signed as For
+   * this project, by a computer alone, each row's project holds its yes once
+   * that row's run began.
    * The rows it signs and the rows it read unticked must name every row the
    * card shows now, each once, or nothing is allowed or refused. Every signed
    * row is checked again first; one whose facts changed ends `invalidated`
@@ -210,8 +284,10 @@ export class SecretRemoteDecisions {
     // offers down, so no row can join in between.
     const kind = input.allows ?? "once";
     const computer = this.signingComputer();
-    if ((kind === "always" || kind === "short") && !computer) return { state: "waiting" };
-    if (kind === "always" && this.host.options.alwaysOff?.()) return { state: "waiting" };
+    const lasting = kind === "always" || kind === "short" || kind === "project";
+    if (lasting && !computer) return { state: "waiting" };
+    if ((kind === "always" || kind === "project") && this.host.options.alwaysOff?.())
+      return { state: "waiting" };
     if (!this.host.offers(cardGroupOf(input.card), input.pass, kind)) return { state: "waiting" };
     const listed = this.host.useCards.on(input.card).filter((one) => owner.requests.pending(one));
     const signed = input.uses.map((use) => use.request);
@@ -252,7 +328,7 @@ export class SecretRemoteDecisions {
         if (owner.requests.status(request)?.state === "waiting") await owner.requests.deny(request);
       if (
         computer &&
-        (kind === "always" || kind === "short") &&
+        lasting &&
         signed.every((request) => {
           const state = owner.requests.status(request)?.state;
           return state === "executing" || state === "completed";
@@ -273,7 +349,12 @@ export class SecretRemoteDecisions {
           secret: await this.host.namesOf(owner, checked.refs),
           kind: "decision",
           window: computer,
-          decision: kind === "always" ? SECRETS_WORDS.always : SECRETS_WORDS.short,
+          decision:
+            kind === "always"
+              ? SECRETS_WORDS.always
+              : kind === "project"
+                ? SECRETS_WORDS.project
+                : SECRETS_WORDS.short,
         });
       }
     });

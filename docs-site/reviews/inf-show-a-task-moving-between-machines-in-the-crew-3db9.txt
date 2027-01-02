@@ -1,0 +1,11 @@
+reviewed ar/your-other-computers.md #move-a-task-to-another-computer read=9669b3814ab6aa8d lines=d9966578,e9dd8f8a
+reviewed de/your-other-computers.md #move-a-task-to-another-computer read=9669b3814ab6aa8d lines=d9966578,e9dd8f8a
+reviewed es/your-other-computers.md #move-a-task-to-another-computer read=9669b3814ab6aa8d lines=d9966578,e9dd8f8a
+reviewed fr/your-other-computers.md #move-a-task-to-another-computer read=9669b3814ab6aa8d lines=d9966578,e9dd8f8a
+reviewed ja/your-other-computers.md #move-a-task-to-another-computer read=9669b3814ab6aa8d lines=d9966578,e9dd8f8a
+reviewed ko/your-other-computers.md #move-a-task-to-another-computer read=9669b3814ab6aa8d lines=d9966578,e9dd8f8a
+reviewed pt-br/your-other-computers.md #move-a-task-to-another-computer read=9669b3814ab6aa8d lines=d9966578,e9dd8f8a
+reviewed ru/your-other-computers.md #move-a-task-to-another-computer read=9669b3814ab6aa8d lines=d9966578,e9dd8f8a
+reviewed vi/your-other-computers.md #move-a-task-to-another-computer read=9669b3814ab6aa8d lines=d9966578,e9dd8f8a
+reviewed zh-hans/your-other-computers.md #move-a-task-to-another-computer read=9669b3814ab6aa8d lines=d9966578,e9dd8f8a
+reviewed zh-hant/your-other-computers.md #move-a-task-to-another-computer read=9669b3814ab6aa8d lines=d9966578,e9dd8f8a

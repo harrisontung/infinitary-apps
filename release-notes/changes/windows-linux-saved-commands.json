@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "windows-linux-saved-commands",
+      "kind": "fix",
+      "area": "projects",
+      "title": "A task in WSL or Hyper-V finds its folders when Infinitary runs a command for it",
+      "body": "On a Windows PC, a task in WSL or Hyper-V can leave Infinitary a command to run later, such as one that starts its page or cleans up as the task closes. When that command named one of the task's own folders, it failed, because the folder has another name inside Linux. Infinitary now uses the right name.",
+      "noPicture": "Nothing on screen changes; a command that failed now works.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

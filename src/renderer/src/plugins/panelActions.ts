@@ -11,10 +11,14 @@ import {
   PANEL_SERVER_ACTION,
   type PanelBodySaid,
 } from "@shared/plugins/frameDocument";
-import { PANEL_KEY_CLICK_ACTION } from "@shared/plugins/panelActionIds";
+import { PANEL_KEY_CLICK_ACTION, PANEL_REST_ACTION } from "@shared/plugins/panelActionIds";
 import { z } from "zod";
 import { remindOfPanelClick } from "../app/keyReminderState";
+import { sendChange } from "../app/predictedCards";
+import type { TaskChange } from "../app/useTaskChange";
 import { frameHoldsFocus } from "./frames/frameFocus";
+import type { FramePage } from "./frames/pageSettling";
+import { panelAskPlace, sendPanelAsk } from "./panelAsks";
 import { framePanelCardAction, PANEL_CARD_ACTIONS, PANEL_CARD_VIEW_ACTIONS } from "./panelCards";
 import {
   framePointAction,
@@ -23,11 +27,18 @@ import {
   PANEL_OPEN_SETTINGS_ACTION,
   PANEL_POINT_ACTIONS,
   panelPoint,
+  restOnTask,
 } from "./panelPoint";
 import { frameRailAction, PANEL_RAIL_ACTIONS } from "./panelRail";
 import { frameSettingsAction, PANEL_SETTINGS_ACTION } from "./panelSettingChange";
 import { panelSettings } from "./panelSettings";
-import { frameTasksAction, PANEL_TASKS_ACTIONS, panelTasks } from "./panelTasks";
+import {
+  frameTasksAction,
+  PANEL_TASKS_ACTIONS,
+  panelTasks,
+  pinForReal,
+  runForReal,
+} from "./panelTasks";
 
 /**
  * Everything a page of a panel may ask the host, declared from what the
@@ -53,11 +64,12 @@ import { frameTasksAction, PANEL_TASKS_ACTIONS, panelTasks } from "./panelTasks"
 export type FramePanelPage = {
   /** The panel; `own` for one of the app's own, which names no panel on a task's record. */
   panel: { id: string; title: string; own?: boolean };
-  frame: () => HTMLIFrameElement | null;
   /** Set for a card's own page: the card it draws. */
   card?: string;
   reads: readonly string[];
   moves: boolean;
+  /** Sends its moves and pins for a page that can go before the answer; absent, the page alone hears it. */
+  change?: TaskChange;
   /** The settings it was granted to change (`actions`); empty for none. */
   settings?: readonly string[];
   /** Its own code decides whether it shows (`presence` `{ "code": true }`). */
@@ -65,11 +77,11 @@ export type FramePanelPage = {
   /** Its background work, which `invoke` reaches; absent for a panel with none. */
   server?: (action: string, input: unknown) => Promise<unknown>;
   /**
-   * Shows a file its background work kept in the app's own viewer
-   * (`files.show`), false when it keeps no such file; absent for a panel
+   * Shows a file its background work kept in the app's own viewer, asked
+   * from `frame` (`files.show`), false when it keeps no such file; absent for a panel
    * with none, which keeps no file.
    */
-  showFile?: (fileId: string) => Promise<boolean>;
+  showFile?: (fileId: string, frame: HTMLIFrameElement | null) => Promise<boolean>;
   /**
    * Its calls on the captain's integrations (docs/integrations.md,
    * "Panels"); absent for one of the app's own, which reaches none.
@@ -117,26 +129,15 @@ const never = async () => false;
 
 export function framePanelActions(page: FramePanelPage): {
   actions: readonly string[];
-  onAction: (id: string, value: unknown) => Promise<unknown>;
+  /** `made` is the page that asks; without it no gesture counts as the captain's. */
+  onAction: (id: string, value: unknown, made?: FramePage) => Promise<unknown>;
 } {
-  const { panel, frame, card, draft } = page;
-  // The captain's own click or key holds this page only while its frame holds the window's focus.
-  const gate = draft ? never : () => frameHoldsFocus(frame);
-  const cardActions = draft ? draftCardAction : framePanelCardAction(panel.id, frame, card);
+  const { panel, card, draft } = page;
   const points = page.reads.includes("tasks.board");
   // Where its rail, pointing and moves are kept: its own panel's, or its draft's copy.
   const drawn = draft?.id ?? panel.id;
-  const point = framePointAction(
-    panelPoint(drawn, {
-      reads: page.reads,
-      ...(card === undefined ? {} : { card }),
-      gate,
-      frame,
-    }),
-  );
-  const tasks = frameTasksAction(panelTasks(panel, gate));
+  const change: TaskChange = page.change ?? ((_task, send) => sendChange(send));
   const changes = (page.settings?.length ?? 0) > 0;
-  const settings = frameSettingsAction(panelSettings(panel, gate));
   const rail = frameRailAction(drawn, page.decides);
   const { server, onBody, integrations, showFile } = page;
   const onPage = card === undefined;
@@ -158,19 +159,26 @@ export function framePanelActions(page: FramePanelPage): {
   ];
   return {
     actions,
-    onAction: async (id, value) => {
+    onAction: async (id, value, made) => {
+      // A panel can have two pages at once, the newer one out of sight, so focus
+      // is looked for in the frame of the page that asks (docs/ui-plugins.md).
+      const frame = made?.frame ?? (() => null);
+      const gate = draft ? never : () => frameHoldsFocus(frame);
+      const ask = <T>(send: () => Promise<T>): Promise<T> =>
+        draft ? send() : sendPanelAsk(frame(), panelAskPlace(panel.id, card), send);
       if (id === PANEL_SERVER_ACTION && server) {
         const call = serverCallSchema.parse(value);
-        return server(call.action, call.input);
+        return ask(() => server(call.action, call.input));
       }
       if (id === PANEL_FILES_SHOW_ACTION && showFile) {
         const { id: fileId } = fileShowSchema.parse(value);
         // The viewer covers the window: only the captain's own click or key in this page opens it.
         if (!(await gate())) return false;
-        return showFile(fileId);
+        return showFile(fileId, frame());
       }
       if (id === PANEL_INTEGRATIONS_ACTION && integrations) {
-        return integrations(panelIntegrationsRequestSchema.parse(value));
+        const request = panelIntegrationsRequestSchema.parse(value);
+        return ask(() => integrations(request));
       }
       if (id === PANEL_KEY_CLICK_ACTION && !draft) {
         const command = keyClickSchema.parse(value);
@@ -182,11 +190,29 @@ export function framePanelActions(page: FramePanelPage): {
         onBody(panelBodySaidSchema.parse(value));
         return undefined;
       }
-      if (id.startsWith("point.")) return point(id, value);
-      if (id.startsWith("tasks.")) return tasks(id, value);
-      if (id === PANEL_SETTINGS_ACTION && changes) return settings(value);
-      if (id.startsWith("rail.")) return rail(id, value);
-      return cardActions(id, value);
+      if (id === PANEL_REST_ACTION) {
+        // A draft is out of the captain's sight, so nobody points at its rows.
+        if (!draft) restOnTask(value, { reads: page.reads, frame });
+        return undefined;
+      }
+      if (id.startsWith("point.")) {
+        const from = { reads: page.reads, ...(card === undefined ? {} : { card }), gate, frame };
+        return framePointAction(panelPoint(drawn, from))(id, value);
+      }
+      if (id.startsWith("tasks."))
+        return frameTasksAction(
+          panelTasks(
+            panel,
+            gate,
+            (...move) => change(move[0], () => runForReal(...move)),
+            (...pin) => change(pin[0], () => pinForReal(...pin)),
+          ),
+        )(id, value);
+      if (id === PANEL_SETTINGS_ACTION && changes)
+        return ask(() => frameSettingsAction(panelSettings(panel, gate))(value));
+      if (id.startsWith("rail.")) return rail(id, value, made);
+      if (draft) return draftCardAction(id, value);
+      return framePanelCardAction(panel.id, frame, card)(id, value);
     },
   };
 }

@@ -43,9 +43,30 @@ export type LandingCheck = { refused?: LandingRefusal };
  * and the clone it lands in hold at least. A repository that cannot be
  * read needs nothing counted.
  */
-export async function workNeedBytes(repoDir: string | undefined): Promise<number> {
-  if (!repoDir) return 0;
-  const counted = await git(repoDir, ["count-objects", "-v"]).catch(() => "");
+export function workNeedBytes(repoDir: string | undefined, now = Date.now()): Promise<number> {
+  if (!repoDir) return Promise.resolve(0);
+  const known = sizes.get(repoDir);
+  if (known && now - known.at < SIZE_KEPT_MS) return known.bytes;
+  const bytes = countedBytes(repoDir);
+  const entry = { at: now, bytes: bytes.catch(() => 0) };
+  sizes.set(repoDir, entry);
+  // A folder that could not be read is read again for the next move.
+  bytes.catch(() => {
+    if (sizes.get(repoDir) === entry) sizes.delete(repoDir);
+  });
+  return entry.bytes;
+}
+
+/**
+ * Counting a large project's objects takes Git half a minute and more, and a
+ * line of moves asks it for each: one reading serves every move of the hour,
+ * in which a project's size hardly changes.
+ */
+const SIZE_KEPT_MS = 60 * 60_000;
+const sizes = new Map<string, { at: number; bytes: Promise<number> }>();
+
+async function countedBytes(repoDir: string): Promise<number> {
+  const counted = await git(repoDir, ["count-objects", "-v"]);
   // count-objects answers sizes in KiB.
   const kib = [...counted.matchAll(/^(?:size|size-pack): (\d+)$/gm)].reduce(
     (sum, match) => sum + Number(match[1]),

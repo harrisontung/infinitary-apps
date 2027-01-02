@@ -7,8 +7,7 @@
  * command fetches with the key every child carries (`gitRouteEnv`).
  */
 
-/** Options of `git push` that take the next argument as their value. */
-const PUSH_VALUE_OPTIONS = new Set(["-o", "--push-option", "--repo", "--receive-pack", "--exec"]);
+import { PUSH_VALUE_OPTIONS } from "../../workspace/folderRemotes";
 
 /** The command `args` runs, past the `-c` settings and `-C` folder before it. */
 export function gitCommandOf(args: readonly string[]): { command: string | undefined; at: number } {

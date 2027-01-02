@@ -269,6 +269,35 @@ describe("selectAccount - crew allowance bands (INF-1714)", () => {
   });
 });
 
+// #921's approved plan: crew work shares the first mate's account above 15%
+// while every other account has 10% or less. One on credits has spent its
+// included allowance; `preferredGivesWay.bounded.test.ts` holds the rest.
+describe("selectAccount shares the first mate's account beside one on credits", () => {
+  it("counts an account on credits as one with 10% or less left", () => {
+    const decision = selectAccount({
+      providerId: "anthropic-claude",
+      candidates: [
+        candidate({
+          accountId: "low",
+          effectivePercentRemaining: 5,
+          spendPriority: -1.5,
+          lastsThroughReset: false,
+        }),
+        candidate({ accountId: "credits", effectivePercentRemaining: 0, onCredits: true }),
+        candidate({
+          accountId: "firstmate",
+          effectivePercentRemaining: 94,
+          spendPriority: 2.2,
+          lastsThroughReset: true,
+        }),
+      ],
+      bands: true,
+      protect: { accountId: "firstmate" },
+    });
+    expect(decision.accountId).toBe("firstmate");
+  });
+});
+
 // The captain's ask: each account is used on All projects or on Selected
 // projects, never kept apart by its plan's kind (docs/subscriptions-tab.md,
 // "Use on").

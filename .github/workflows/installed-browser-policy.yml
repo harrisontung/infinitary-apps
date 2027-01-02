@@ -9,10 +9,17 @@ name: Installed browser policy
 # it. Then Chrome and Edge beside a stand-in desktop they must never reach
 # (docs/task-browser.md, "Installed browser engines"):
 # chromeEngine.linuxDesktop.integration.test.ts, since Edge on Linux is x64
-# alone. So this runs only on GitHub's own throwaway Ubuntu, never on a
-# machine of the fleet, and only when asked for: a change to the Chrome
-# engine or its policy reader requests it on the change's version
+# alone, and the rows a page makes clickable, clicked in both:
+# chromeRows.integration.test.ts. So this runs only on GitHub's own throwaway
+# Ubuntu, never on a machine of the fleet, and only when asked for: a change to
+# the Chrome engine or its policy reader requests it on the change's version
 # (docs/testing.md, "The installed browser policy check on request").
+
+# Beside it, a task's pages in the person's own Chrome (docs/task-browser.md,
+# "The person's own Chrome") on Linux and Windows:
+# ownChrome.integration.test.ts starts Chrome for Testing with the app's
+# extension, and on Windows names the relay in the account's own registry, so
+# it too runs only on a throwaway machine.
 
 # It checks the branch it is started on, as android.yml's request does, so it
 # never checks out a version no branch of the project holds.
@@ -29,9 +36,58 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
+      # A checkout GitHub refuses or leaves hanging ends here, waits until
+      # GitHub takes the job's token, then runs once more (docs/testing.md,
+      # "A checkout GitHub refuses or leaves hanging").
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &policy-checkout
           persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: &wait-for-token |
+          # A checkout stopped at its time limit leaves its git running on Linux and
+          # a Mac, where the runner ends only the program it started. End that git
+          # first, or it writes into the folder the next checkout fills.
+          for pid in $(pgrep '^git' 2> /dev/null || true); do
+            folder="$({ readlink "/proc/$pid/cwd" || lsof -a -p "$pid" -d cwd -Fn | sed -n 's/^n//p'; } 2> /dev/null || true)"
+            if [[ "$folder/" == "$(cd "$GITHUB_WORKSPACE" && pwd -P)/"* ]]; then
+              echo "Ending git process $pid, which the stopped checkout left running"
+              kill "$pid" 2> /dev/null || true
+            fi
+          done
+          # Asks the address the checkout's fetch reads, with the job's token
+          # as the checkout sends it, every 15 seconds for up to 10 minutes,
+          # then lets the checkout try once more. A failure GitHub's token did
+          # not cause, such as a hung fetch or a missing commit, is tried again
+          # at once.
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/info/refs?service=git-upload-pack"
+          patience="${CHECKOUT_PATIENCE_SECONDS:-600}"
+          pause="${CHECKOUT_PAUSE_SECONDS:-15}"
+          started=$SECONDS
+          while :; do
+            # The token reaches curl on its input, never on its command line.
+            answer="$(printf 'user = "x-access-token:%s"\n' "$TOKEN" |
+              curl --silent --location --output /dev/null --write-out '%{http_code}' \
+                --connect-timeout 30 --max-time 60 --config - --url "$url")" || true
+            if [[ "$answer" == 2?? ]]; then exit 0; fi
+            waited=$((SECONDS - started))
+            if ((waited >= patience)); then
+              echo "::warning title=GitHub still refuses the job's token::It answered $answer after ${waited}s; the checkout tries once more."
+              exit 0
+            fi
+            echo "GitHub answered $answer to the job's token after ${waited}s; asking again in ${pause}s"
+            sleep "$pause"
+          done
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *policy-checkout
       - uses: ./.github/actions/pnpm
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -41,7 +97,6 @@ jobs:
       - uses: ./.github/actions/electron-download
       - run: pnpm install --frozen-lockfile
         env:
-          INFINITARY_PHONE_FILES: skip
           NPM_PACKAGE_CONFIG_NODE_GYP_NODEDIR: ${{ env.INFINITARY_NODE_HEADERS }}
       - name: Install the virtual screen
         timeout-minutes: 10
@@ -50,6 +105,8 @@ jobs:
       - name: Drive Chrome under its managed policy
         env:
           INFINITARY_INSTALLED_BROWSER_POLICY: "1"
+        # A session of its own (docs/testing/step-own-session.md).
+        shell: &own-session setsid --wait bash --noprofile --norc -eo pipefail {0}
         run: |
           Xvfb :99 -screen 0 1920x1200x24 -ac -displayfd 1 > "$RUNNER_TEMP/xvfb-display" &
           export DISPLAY=:99
@@ -76,7 +133,103 @@ jobs:
       # every Chrome on the computer.
       - name: Drive Chrome and Edge beside a desktop
         if: ${{ !cancelled() }}
+        shell: *own-session
         run: |
           google-chrome --version
           microsoft-edge --version
           pnpm exec vitest run src/main/host/chrome/chromeEngine.linuxDesktop.integration.test.ts
+      # The same Chrome and Edge, clicking the rows a page makes clickable
+      # (docs/task-browser.md, "What a crewmate reads"): the branch check's
+      # Linux drives Chrome alone, since its Edge is not repaired.
+      - name: Click the rows a page makes clickable in Chrome and Edge
+        if: ${{ !cancelled() }}
+        shell: *own-session
+        run: pnpm exec vitest run src/main/host/chrome/chromeRows.integration.test.ts
+
+  own-chrome:
+    name: Manual request · The person's own Chrome (${{ matrix.platform }}, GitHub-hosted)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: Linux
+            machine: ubuntu-24.04
+          - platform: Windows
+            machine: windows-2025
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: *policy-checkout
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *policy-checkout
+      - uses: ./.github/actions/pnpm
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: pnpm
+      - if: ${{ matrix.platform == 'Linux' }}
+        uses: ./.github/actions/node-headers
+      - uses: ./.github/actions/electron-download
+      - run: pnpm install --frozen-lockfile
+        timeout-minutes: 20
+        env:
+          NPM_PACKAGE_CONFIG_NODE_GYP_NODEDIR: ${{ env.INFINITARY_NODE_HEADERS }}
+      # Google's own Chrome loads no extension from a folder; Chrome for
+      # Testing, which Playwright's lockfile version names, is the same browser
+      # and does.
+      - name: Install Chrome for Testing
+        timeout-minutes: 10
+        run: pnpm exec playwright install --no-shell chromium
+      # The app's own windows need Electron's sandbox helper set up too.
+      - if: ${{ matrix.platform == 'Linux' }}
+        uses: ./.github/actions/linux-desktop
+      - if: ${{ matrix.platform == 'Linux' }}
+        uses: ./.github/actions/window-recorder
+      - if: ${{ matrix.platform == 'Linux' }}
+        uses: ./.github/actions/demo-encoder
+      - name: Install the window manager of its screen
+        if: ${{ matrix.platform == 'Linux' }}
+        timeout-minutes: 10
+        run: scripts/apt-install.sh openbox
+      # Chrome starts the built app's own `chrome-relay`, as it does a person's.
+      - run: pnpm build
+        timeout-minutes: 15
+      - id: chrome
+        name: Name the Chrome it drives
+        run: |
+          chrome="$(node --input-type=module -e 'import { chromium } from "@playwright/test"; console.log(chromium.executablePath())')"
+          test -e "$chrome"
+          # A person's Chrome has windows, which draw a page no one looks at unlike a headless one.
+          {
+            echo "INFINITARY_TEST_OWN_CHROME=$chrome"
+            echo "INFINITARY_TEST_OWN_CHROME_WINDOW=1"
+            echo "INFINITARY_TEST_OWN_CHROME_APP=$GITHUB_WORKSPACE"
+          } >> "$GITHUB_ENV"
+      - name: Drive a task's pages in it
+        run: |
+          # A screen with a window manager, without which no window can be put away, and a session of its own
+          # (docs/testing/step-own-session.md); Windows has no setsid and needs none of them.
+          screen=()
+          [ "$RUNNER_OS" = Windows ] || screen=(setsid --wait xvfb-run -a -s "-screen 0 1280x1024x24" bash -c 'openbox & exec "$@"' screen)
+          "${screen[@]}" pnpm exec vitest run src/main/host/ownChrome/ownChrome.integration.test.ts
+      - name: Drive the whole app with it
+        if: ${{ !cancelled() && steps.chrome.outcome == 'success' }}
+        run: |
+          screen=()
+          [ "$RUNNER_OS" = Windows ] || screen=(setsid --wait xvfb-run -a -s "-screen 0 1280x1024x24" bash -c 'openbox & exec "$@"' screen)
+          "${screen[@]}" pnpm exec playwright test tests/e2e/own-chrome-joined.spec.ts --no-deps

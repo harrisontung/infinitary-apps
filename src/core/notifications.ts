@@ -1,3 +1,4 @@
+import { mergeEffectOf } from "@shared/cardActionEffects";
 import {
   COMPLETION_CARD_HEADINGS,
   type DomNode,
@@ -6,14 +7,7 @@ import {
   NON_COPY,
   textOf,
 } from "@shared/cardHeadings";
-import {
-  type Card,
-  type CardMessage,
-  cardPresentation,
-  isStoryNote,
-  mergeEffectOf,
-  onStage,
-} from "@shared/cards";
+import { type Card, type CardMessage, cardPresentation, isStoryNote, onStage } from "@shared/cards";
 import { endedLineWords } from "@shared/endedCard";
 import * as m from "@shared/i18n/messages.generated";
 import { cutText } from "@shared/textCut";
@@ -245,7 +239,8 @@ const NOT_GIST = new Set([
 /**
  * The app's own lines on a card: its facts strip, its follow-ups, its merge
  * line, and a plan card's "When each part and step starts" and its steps
- * only the captain can do, which sit among the author's words.
+ * only the captain can do, which sit among the author's words, a finding card's
+ * Advice block and a plan card's Critique block, which open them.
  */
 const HOST_MARKS = [
   "data-facts",
@@ -253,6 +248,8 @@ const HOST_MARKS = [
   "data-merge-line",
   "data-inf-plan-parts",
   "data-inf-plan-steps",
+  "data-inf-review-advice-block",
+  "data-inf-plan-critique-block",
 ];
 /** Elements whose text is one prose block. */
 const BLOCKS = new Set(["p", "li", "blockquote", "dd", "dt", "pre", "figcaption"]);

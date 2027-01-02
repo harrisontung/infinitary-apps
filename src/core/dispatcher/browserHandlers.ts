@@ -82,6 +82,11 @@ export function browserHandlers(
 
     "inf:browser:sign-ins:remove-all": async (deviceId) =>
       readBrowserData()?.removeAllSavedSignIns(deviceId) ?? { ok: false, text: NO_TASK_BROWSERS },
+
+    "inf:browser:own-chrome": async () => readBrowserData()?.ownChromeView() ?? { computers: [] },
+
+    "inf:browser:own-chrome:change": async (change, where) =>
+      readBrowserData()?.changeOwnChrome(change, where) ?? { ok: false, text: NO_TASK_BROWSERS },
     ...privateSiteChannels(() => readBrowserData()?.privateSites, NO_TASK_BROWSERS),
     "inf:browser:private-sites:add": (site) =>
       services.policy.current().effective.disableBrowser

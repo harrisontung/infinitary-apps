@@ -1,10 +1,19 @@
 import { join } from "node:path";
+import type { UnremovedMounts } from "@shared/folderMounts";
 import { saidLine, saidPart } from "@shared/i18n/said";
 import { cutText } from "@shared/textCut";
-import type { WorkOrderChannel, WorkOrderRequest, WorkOrderResponse } from "@shared/work";
+import {
+  followsProjectAddress,
+  type WorkOrderChannel,
+  type WorkOrderRequest,
+  type WorkOrderResponse,
+} from "@shared/work";
+import { FolderHoldsMount } from "../folderMounts";
 import type { ModelSession } from "../session/session";
 import { HANDOVER_IN_DIR_NAME } from "../tasks/handoverFiles";
+import { CopyInUse } from "../workspace/copyInUse";
 import { ForgeAuthRequiredError, OrganizationBlocksError } from "../workspace/forgeAuth";
+import type { FolderLeft } from "../workspace/ownCopy";
 import type { MovedFolders } from "../workspace/workMove";
 import type { PlacedTaskState, PlacedTasks } from "./placedTasks";
 import { RuntimeNotReady, type WorkingCopies } from "./workingCopies";
@@ -33,6 +42,8 @@ export type WorkingCopyHost<H extends CopyingConversation> = {
   busy(held: H): boolean;
   /** Lets go of the open conversation without closing it, so it can open again. */
   releaseConversation(held: H): Promise<void>;
+  /** Ends the container a task's commands ran in here, if it still has one. */
+  endContainer(task: string): Promise<void>;
 };
 
 /**
@@ -162,6 +173,7 @@ export async function workingCopyOrder<H extends CopyingConversation>(
             prepare.workingBranch,
             prepare.local,
             prepare.runsIn,
+            followsProjectAddress(fields.orderId),
           );
         } catch (caught) {
           // The host wants this computer's own sign-in: a typed answer, so
@@ -193,15 +205,18 @@ export async function workingCopyOrder<H extends CopyingConversation>(
       case "inf:working-copy:install":
         answer = await copies.install(held.task);
         break;
-      case "inf:working-copy:keep":
+      case "inf:working-copy:keep": {
         // Its conversation is closed for good first, so nothing changes the copy after.
         if (held.session || held.opening || held.state.running)
           throw new Error("This task's conversation is still open here.");
-        answer = await copies.keep(
-          held.task,
-          (request as WorkOrderRequest<"inf:working-copy:keep">)[0].always === true,
-        );
+        const [keep] = request as WorkOrderRequest<"inf:working-copy:keep">;
+        try {
+          answer = await copies.keep(held.task, keep.always === true);
+        } catch (caught) {
+          return { kept: null, mounts: mountsAsked(keep, caught) };
+        }
         break;
+      }
       case "inf:working-copy:adopt-branch": {
         const [adopt] = request as WorkOrderRequest<"inf:working-copy:adopt-branch">;
         await copies.adoptBranch(held.task, adopt.from, adopt.to, adopt.restore === true);
@@ -210,13 +225,27 @@ export async function workingCopyOrder<H extends CopyingConversation>(
       }
       case "inf:working-copy:retire": {
         const [retire] = request as WorkOrderRequest<"inf:working-copy:retire">;
+        let left: FolderLeft;
         if (retire.discard) {
           // As a keep's: nothing may change the copy while it goes.
           if (held.session || held.opening || held.state.running)
             throw new Error("This task's conversation is still open here.");
-          await copies.discard(held.task);
-        } else await copies.retire(held.task, retire.kept);
-        answer = { ok: true };
+          left = await copies.discard(held.task);
+        } else {
+          try {
+            left = await copies.retire(held.task, retire.kept);
+          } catch (caught) {
+            // Never kept as the order's answer: the home asks again under the
+            // same id once the program may have ended.
+            if (caught instanceof CopyInUse && retire.tellInUse)
+              return { refused: "in-use", reason: caught.reason };
+            return { ok: true, mounts: mountsAsked(retire, caught) };
+          }
+        }
+        // One its close left for what the copy held holds nothing anybody waits for now. It stays
+        // when another folder stands in its clone's place, unless this was the person's discard.
+        await host.endContainer(held.task);
+        answer = { ok: true, ...(left ? { left: true } : {}) };
         break;
       }
       case "inf:working-copy:move-out": {
@@ -263,6 +292,16 @@ export async function workingCopyOrder<H extends CopyingConversation>(
   } finally {
     held.copying.delete(fields.orderId);
   }
+}
+
+/**
+ * Why a copy stays, for a home that asked to be told what is mounted in it;
+ * any other failure, and every one to an older home, fails the order. Never
+ * final, so its caller answers it unremembered: the next contact asks again.
+ */
+function mountsAsked(order: { sayMounts?: true }, caught: unknown): UnremovedMounts {
+  if (!order.sayMounts || !(caught instanceof FolderHoldsMount)) throw caught;
+  return caught.mounts;
 }
 
 /** The task's own folders a move carries, here (`workMove.ts`). */

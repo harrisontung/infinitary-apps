@@ -40,6 +40,14 @@ An existing Codex policy is written again in Infinitary's, and until it is, a Co
   "Served as commands").
   Where its sandbox lets no command out, the sandbox refuses the call a crewmate's command makes to the app on 127.0.0.1, so a Claude crewmate is then served its commands through one tool of the app's own, with no sandbox setting loosened (`docs/axi-commands.md`, "Under a sandbox policy").
   The app carries those commands out in its own process, as it does a shell's, so the task's browser, integrations and the files a command names stay outside the sandbox's network and file rules, and the tool refuses each command that would have the app start a program outside the sandbox, as does every other way the crewmate holds to start a program there.
+  A call the client sends on to a tool that works inside a task's container is not judged as the tier means by its rules about single calls:
+  a `deny` rule with content, an `ask` rule, a `PreToolUse`, `PermissionRequest`, `PostToolUse` or `PostToolUseFailure` hook, or a sandbox.
+  The client skips a rule with content, a hook limited by an `if` rule and its sandbox for such a call;
+  it runs every other hook, but names it the app's tool, such as `mcp__inside__Bash`, which a hook that reads the name does not know.
+  So a Claude session whose working copy is inside its container does not open under such a policy (`judgesCalls`,
+  `refusePolicyEscape`);
+  one whose container shares the folder keeps the client's own tools,
+  and with them those rules.
 - **Antigravity** runs its own agent loop and answers to the person's Google account and Google's terms (`docs/antigravity-client.md`); a crewmate's program asks before every call, and Infinitary answers each question through the action gate, with allow-once or a refusal (`docs/action-gate.md`, "Antigravity"); whatever the program refuses on its own stays refused.
 
 A program's policy that breaks the crew is named in Settings, never loosened: Infinitary passes no setting that weakens a company's managed tier, and never runs a refused action another way.

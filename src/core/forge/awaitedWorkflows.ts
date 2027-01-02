@@ -1,5 +1,12 @@
 import type { ForgeCheck } from "./forge";
 
+/**
+ * How long a version just marked ready may still read as a draft before that counts as a person
+ * returning it to one: a host's reads can trail its writes. A run ready started is not kept as one
+ * of the draft's then, nor the click that sent it taken as undone.
+ */
+export const READY_SETTLES_MS = 60_000;
+
 /** A workflow a version's checks ran, by the host's id for it and the event that started it. */
 export type HostWorkflow = { workflow: number; event: string; name: string };
 
@@ -32,25 +39,30 @@ export function awaitingWorkflows<T extends ForgeCheck>(
   since: number,
   now: number,
 ): (T | ForgeCheck)[] {
-  if (!expected?.length || !mayStillRegister(since, now)) return [...items];
-  const missing = expected.filter(
-    (workflow, at) =>
+  return mayStillRegister(since, now)
+    ? [...items, ...lackingWorkflows(items, expected, "pending")]
+    : [...items];
+}
+
+/** One row in `state` for each workflow `expected` names that has no run among `items`. */
+export function lackingWorkflows(
+  items: readonly ForgeCheck[],
+  expected: readonly HostWorkflow[] | undefined,
+  state: "pending" | "failure",
+): ForgeCheck[] {
+  const missing = (expected ?? []).filter(
+    (workflow, at, all) =>
       !items.some((item) => same(item, workflow)) &&
-      expected.findIndex((other) => same(other, workflow)) === at,
+      all.findIndex((other) => same(other, workflow)) === at,
   );
-  return [
-    ...items,
-    ...missing.map(
-      (workflow): ForgeCheck => ({
-        // i18n-exempt: a check row named as the host's own unfinished run rows are
-        name: `${workflow.name} (not started)`,
-        state: "pending",
-        awaited: true,
-        summary: true,
-        workflow: workflow.workflow,
-        workflowName: workflow.name,
-        event: workflow.event,
-      }),
-    ),
-  ];
+  return missing.map((workflow) => ({
+    // i18n-exempt: a check row named as the host's own unfinished run rows are
+    name: `${workflow.name} (not started)`,
+    state,
+    awaited: true,
+    summary: true,
+    workflow: workflow.workflow,
+    workflowName: workflow.name,
+    event: workflow.event,
+  }));
 }

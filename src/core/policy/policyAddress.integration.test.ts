@@ -110,6 +110,7 @@ const ALL_ON = {
   disableClaudePluginSkills: true,
   disableRepositorySkills: true,
   disableBuiltInBrowserEngine: true,
+  disableComputerUse: true,
   disableSecretsWithoutAsking: true,
   // An unreadable address allows no kind of remote connection (docs/managed-policy.md).
   allowRemoteAccess: [],
@@ -133,6 +134,7 @@ const ALL_ON = {
   browserRequestHeaders: [],
   disableBrowserDownloads: true,
   disableBrowserHttpOverride: true,
+  disableOwnChrome: true,
 };
 
 /** The one address source of a policy. */
@@ -500,7 +502,9 @@ describe("a computer's own Stable lock, checked as an update arrives", () => {
     });
     expect(await check()).toBe(true);
 
-    expect(server.seen.map((seen) => seen.headers["user-agent"])).toEqual(Array(4).fill(VERSION));
+    expect(server.seen.map((seen) => seen.headers["user-agent"])).toEqual(
+      new Array(4).fill(VERSION),
+    );
     expect(readdirSync(at.kept)).toEqual([]);
   });
 

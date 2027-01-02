@@ -8,7 +8,7 @@ import {
   WORKFLOWS,
 } from "../scripts/failed-checks.mjs";
 import { ACCEPTED, NEEDS_TRIAGE, REQUIRED, WAITING } from "../scripts/intake-labels.mjs";
-import { loadYamlFile, workflowString } from "./helpers/releaseWorkflows";
+import { firstTry, loadYamlFile, workflowString } from "./helpers/releaseWorkflows";
 
 // Piece H of INF-6057's approved plan (the captain's pick "A job on GitHub,
 // within minutes, naming each failed check"): an outside pull request whose
@@ -577,6 +577,19 @@ describe("the failed-check note", () => {
       expect(await note(ci.id, "success")).toBe("cleared");
     });
 
+    it("clears nothing while the version's Mac run is still held", async () => {
+      const held = {
+        id: 45095093701,
+        name: "contributors-mac",
+        event: "pull_request",
+        status: "completed",
+        conclusion: "action_required",
+      };
+      const { api, said } = await namedThenRerun({ runs: [{ ...forkCi }, held] });
+      expect(said).toBe("still running");
+      expect(api.labels.get(35)?.has(WAITING)).toBe(true);
+    });
+
     it("puts its label back when a later run of that version fails", async () => {
       const { api } = await namedThenRerun();
       api.setJobs({ [forkCi.id]: forkCiJobs });
@@ -754,6 +767,16 @@ describe("the failed-check note", () => {
       Object.assign(docsSite, { status: "completed", conclusion: "success" });
       expect(await passed(api)).toBe("cleared after the crew's update");
       expect(api.labels.get(519)?.has(WAITING)).toBe(false);
+    });
+
+    // outside-start.yml deletes the Mac run of an update that needs none only once its other runs passed.
+    it("waits while the update's Mac run is still held", async () => {
+      const runs = [passing(51026309556, "ci"), passing(51026309589, "contributors")];
+      const held = { ...passing(51026309590, "contributors-mac"), conclusion: "action_required" };
+      const api = crewUpdated({ runs: [...runs, held] });
+      expect(await passed(api)).toBe("no failed checks");
+      expect(api.labels.get(519)?.has(WAITING)).toBe(true);
+      expect(await passed(crewUpdated({ runs }))).toBe("cleared after the crew's update");
     });
 
     it("keeps the label for marks from an account that cannot write", async () => {
@@ -1032,6 +1055,7 @@ describe("failed-checks.yml", () => {
     for (const [file, name] of [
       ["ci.yml", "ci"],
       ["contributors.yml", "contributors"],
+      ["contributors-mac.yml", "contributors-mac"],
       ["docs-site.yml", "docs-site"],
     ])
       expect((loadYamlFile(`.github/workflows/${file}`) as { name: string }).name).toBe(name);
@@ -1049,7 +1073,7 @@ describe("failed-checks.yml", () => {
 
   it("checks out only its scripts from the default branch, on GitHub's machines", () => {
     expect(Object.values(workflow.jobs).map((each) => each["runs-on"])).toEqual(["ubuntu-24.04"]);
-    const checkouts = steps.filter((step) => step.uses?.startsWith("actions/checkout@"));
+    const checkouts = firstTry(steps).filter((step) => step.uses?.startsWith("actions/checkout@"));
     expect(checkouts).toHaveLength(1);
     for (const step of checkouts) {
       expect(Object.keys(step.with ?? {}).toSorted()).toEqual([
@@ -1065,7 +1089,7 @@ describe("failed-checks.yml", () => {
         "scripts/intake-labels.mjs",
       ]);
     }
-    expect(steps.filter((step) => step.run)).toEqual([]);
+    expect(firstTry(steps).filter((step) => step.run)).toEqual([]);
   });
 
   it("holds only action reads and issue and pull request writes, and no secret", () => {

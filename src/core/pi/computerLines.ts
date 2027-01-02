@@ -1,6 +1,6 @@
 import { runsNoCommand } from "@shared/load";
 import { RUNS_ON_THIS_MAC } from "@shared/repos";
-import { type ComputerResourcesView, memoryHeld } from "@shared/resources";
+import { type ComputerResourcesView, type LinkFilledBy, memoryHeld } from "@shared/resources";
 import { disksUnderPressure } from "../placed/diskWarning";
 
 /**
@@ -43,6 +43,14 @@ function shareWords({ cpuCores, graphicsFraction, ...share }: Share): string {
     `${gb(memoryHeld(share))} GB`,
     ...(graphicsFraction === undefined ? [] : [`graphics ${percent(graphicsFraction)}`]),
   ].join(" ");
+}
+
+// i18n-exempt: units, served to the first mate, a model
+const speed = (bytesPerSecond: number): string => `${(bytesPerSecond / 1e6).toFixed(1)} MB/s`;
+
+function fillsLinkWords({ receivedBytesPerSecond, part, lateMs, paced }: LinkFilledBy): string {
+  // i18n-exempt: served to the first mate, a model, never shown
+  return `fills the link, ${speed(receivedBytesPerSecond)}, ${percent(part)} of what arrives, answers ${Math.round(lateMs)} ms late${paced ? ", already gives way" : ""}`;
 }
 
 // i18n-exempt: units, served to the first mate, a model
@@ -91,7 +99,7 @@ function waitingWords(runs: readonly Run[]): string[] {
 }
 
 function readingWords({ observation, memoryUsedBytes, disks, ageMs }: Reading): string[] {
-  const { cpu, memory, graphics, disk, processes, someoneUsing } = observation;
+  const { cpu, memory, graphics, network, disk, processes, someoneUsing } = observation;
   const warned = disksUnderPressure(disk?.volumes ?? []);
   const growing = disk?.volumes.flatMap((volume) => volume.growth).length ?? 0;
   // i18n-exempt: served to the first mate, a model, never shown
@@ -100,6 +108,11 @@ function readingWords({ observation, memoryUsedBytes, disks, ageMs }: Reading): 
     `processors ${percent(1 - cpu.idleFraction)} busy of ${cpu.logicalCpus}`,
     `memory ${memoryUsedBytes === undefined ? "use unknown" : `${gb(memoryUsedBytes)} GB used`} of ${gb(memory.totalBytes)} GB${memory.memoryPressure ? `, pressure ${memory.memoryPressure}` : ""}${memory.swapUsedBytes === undefined ? "" : `, ${gb(memory.swapUsedBytes)} GB swapped`}`,
     ...(graphics ? [`graphics ${percent(graphics.busyFraction)} busy`] : []),
+    ...(network
+      ? [
+          `net ${speed(network.receivedBytesPerSecond)} in, ${speed(network.sentBytesPerSecond)} out${network.link ? `, in is ${percent(network.link.receivedShare)} of the ${speed(network.link.bytesPerSecond)} it got while its link was full` : ""}`,
+        ]
+      : []),
     ...(disks ?? []).map(
       ({ name, freeBytes, totalBytes }) =>
         `disk ${name} ${gb(freeBytes)} GB free of ${gb(totalBytes)} GB`,
@@ -140,6 +153,7 @@ function lineWords(load: NonNullable<Computer["load"]>): string[] {
 function computerLines({ computerId, label, reading, load }: Computer): string[] {
   const processes = reading.status === "fresh" ? reading.observation.processes : undefined;
   const sampled = processes?.status === "sampled" ? processes : undefined;
+  const filledBy = reading.status === "fresh" ? reading.observation.network?.filledBy : undefined;
   const shares = new Map(sampled?.tasks.map((task) => [task.taskId, task]));
   const runs = new Map<string, Run[]>();
   for (const run of load?.runs ?? []) runs.set(run.taskId, [...(runs.get(run.taskId) ?? []), run]);
@@ -157,16 +171,19 @@ function computerLines({ computerId, label, reading, load }: Computer): string[]
       ({ kind, name, taskIds, ...share }) =>
         `- machine ${kind}${name ? ` ${name}` : ""} of ${taskIds.join(", ")}: ${shareWords(share)}`,
     ),
-    ...[...new Set([...shares.keys(), ...runs.keys()])].map((taskId) => {
-      const share = shares.get(taskId);
-      const own = runs.get(taskId) ?? [];
-      const words = [
-        ...(share ? [shareWords(share)] : []),
-        ...own.filter((run) => run.state !== "waiting").map(runningWords),
-        ...waitingWords(own.filter((run) => run.state === "waiting")),
-      ];
-      return `- ${taskId}: ${words.join("; ")}`;
-    }),
+    ...[...new Set([...shares.keys(), ...runs.keys(), ...(filledBy ? [filledBy.taskId] : [])])].map(
+      (taskId) => {
+        const share = shares.get(taskId);
+        const own = runs.get(taskId) ?? [];
+        const words = [
+          ...(share ? [shareWords(share)] : []),
+          ...(filledBy?.taskId === taskId ? [fillsLinkWords(filledBy)] : []),
+          ...own.filter((run) => run.state !== "waiting").map(runningWords),
+          ...waitingWords(own.filter((run) => run.state === "waiting")),
+        ];
+        return `- ${taskId}: ${words.join("; ")}`;
+      },
+    ),
   ];
 }
 

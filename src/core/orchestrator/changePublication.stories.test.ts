@@ -34,6 +34,7 @@ import {
 } from "../forge";
 import { stageChangePresentation } from "../pi/changePresentation";
 import type { MergeAuthorization } from "../storage/taskRecords";
+import { reportFromStory } from "./storyReport";
 
 // Integration cohort (docs/test-cohorts.md): real git at the run's own
 // priority, the slowest test (a stale story merged under an override) 0.63 s
@@ -879,6 +880,9 @@ describe("shared story delivery boundaries", () => {
       const answer = await at.service.publication.preparePresentation("ab12cd34", story);
       expect(answer).toContain("Prepared presentation");
       expect(answer).toContain(`${hosted.fullName} ${said}`);
+      // The approved short text for builders leaves these to this answer.
+      expect(answer).toContain("no address, clock time, time zone, other project or record of");
+      expect(answer).toContain("Name a person who must act by their handle");
     },
   );
 
@@ -1158,6 +1162,7 @@ describe("shared story delivery boundaries", () => {
       // the branch by name), the card calls follow the current change.
       checkout.now = { branch: null, head: original };
       expect(await at.service.mergeCard.walk("ab12cd34")).toEqual({
+        branch: named,
         did: [],
         ready: { revision: 1, title, head: original, selectedRequest: at.forge.change?.number },
       });
@@ -1263,6 +1268,7 @@ describe("shared story delivery boundaries", () => {
       expect(at.tasks.delivery.changePresentation("ab12cd34", phone)?.revisions).toHaveLength(1);
       expect(opens(at)).toBe(1);
       expect(await at.service.mergeCard.walk("ab12cd34")).toEqual({
+        branch: phone,
         did: [],
         ready: { revision: 1, title: story.title, head: original, selectedRequest: 1413 },
       });
@@ -1375,6 +1381,7 @@ describe("shared story delivery boundaries", () => {
       expect((await at.service.mergeCard.walk("ab12cd34")).stop).toMatchObject({ step: "proof" });
       seedDelivery(at.tasks, "ab12cd34", { override: { ...override, head: original } });
       expect(await at.service.mergeCard.walk("ab12cd34")).toEqual({
+        branch: phone,
         did: [],
         ready: { revision: 1, title: story.title, head: original },
       });
@@ -1432,6 +1439,9 @@ describe("shared story delivery boundaries", () => {
         headSha: original,
         body: region,
       };
+      const report = vi.fn(() => "");
+      const tell = () => reportFromStory(at.tasks, "ab12cd34", { branch: phone }, report);
+      await tell();
       seedDelivery(at.tasks, "ab12cd34", { liveValidation: noSurfaceProof(original) });
       const walk = await at.service.mergeCard.walk("ab12cd34");
       expect(walk.ready).toEqual({ revision: 2, title: story.title, head: original });
@@ -1445,7 +1455,13 @@ describe("shared story delivery boundaries", () => {
         liveValidation: { verdict: "no-surface" },
       });
       expect(ledger?.published?.revision).toBe(2);
+      // docs/forge.md, "The change story": one report for the same words at the same version,
+      // though the ledger keeps no copy of the revision reported once the next is published.
+      expect(ledger?.revisions.map(({ revision }) => revision)).toEqual([2]);
+      expect((await tell()).said).toContain("Story revision 2 is your report");
+      expect(report).toHaveBeenCalledTimes(1);
       expect(await at.service.mergeCard.walk("ab12cd34")).toEqual({
+        branch: phone,
         did: [],
         ready: { revision: 2, title: story.title, head: original, selectedRequest: 1413 },
       });
@@ -1483,6 +1499,7 @@ describe("shared story delivery boundaries", () => {
       ]);
       expect(opens(at)).toBe(0);
       expect(await at.service.mergeCard.walk("ab12cd34")).toEqual({
+        branch: phone,
         did: [],
         ready: { revision: 1, title: story.title, head: original },
       });

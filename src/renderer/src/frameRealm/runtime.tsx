@@ -25,6 +25,7 @@ import {
   frameView,
   noteStrayLetters,
 } from "./panelProps";
+import { followRowRest } from "./rowRest";
 
 /**
  * The frame realm's runtime (one plugin vehicle, Phase A item 4; captain's
@@ -83,7 +84,7 @@ export async function bootPanel(
     root.render(<PanelStoppedLine card={config?.card !== undefined} />);
     return;
   }
-  const props = framePanelProps(config, bridge);
+  const props = framePanelProps(config, bridge, undefined, followRowRest(doc, bridge));
   // A mouse click on a control marked with one of its commands names that
   // command's key at the bottom of the window.
   followKeyClicks(doc, bridge);

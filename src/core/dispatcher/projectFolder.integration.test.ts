@@ -6,10 +6,10 @@ import * as m from "@shared/i18n/messages.generated";
 import { englishOf, said } from "@shared/i18n/said";
 import Database from "better-sqlite3";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { fakeHost, quotaFixture } from "../../../tests/helpers/bootedCore";
+import { fakeHost, quotaFixture, startCore } from "../../../tests/helpers/bootedCore";
 import { REPOSITORY_GONE } from "../../../tests/helpers/repositoryGone";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { type Core, startCore } from "../index";
+import type { Core } from "../index";
 import { catalogRefreshesSettled } from "../pi/modelRuntime";
 import { seedTask, type TaskSeed } from "../tasks/seedTask";
 import { git } from "../workspace/git";
@@ -245,12 +245,12 @@ describe("a project whose folder moved, told where it is", () => {
       actor: "captain",
     });
     // Nothing could be saved while the folder was gone, so the close kept the copy.
-    expect(await closing.retireWorkspace("iota0001", { noteKept: false })).toBe("kept");
+    expect(await closing.retireWorkspace("iota0001")).toBe("kept");
     expect(readFileSync(join(copy.cwd, "reading.txt"), "utf8")).toBe("two\n");
 
     await p.follow(moved);
 
-    expect(await closing.retireWorkspace("iota0001", { noteKept: false })).toBe("removed");
+    expect(await closing.retireWorkspace("iota0001")).toBe("removed");
     const saved = (await git(moved, ["for-each-ref", "--format=%(refname)"]))
       .split("\n")
       .filter((ref) => ref.startsWith("refs/infinitary") && ref.includes("iota0001"));

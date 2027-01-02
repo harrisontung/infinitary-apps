@@ -1,5 +1,5 @@
 import type { StoreValue } from "@shared/personal/contracts";
-import type { PersonalStoreRequest } from "@shared/personal/manifest";
+import type { PersonalStoreRequest } from "@shared/personal/storeRequest";
 import type { HostMessage } from "@shared/plugins/bridge";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { panelSettling } from "../../../../../ios/Infinitary/CardRuntime/panelSettling";

@@ -66,6 +66,7 @@ export function copiesThere(options: {
             remember: (conversation, orderId, answer) => conversation.orders.set(orderId, answer),
             busy: () => false,
             releaseConversation: async () => {},
+            endContainer: async () => {},
           },
           channel,
           args,

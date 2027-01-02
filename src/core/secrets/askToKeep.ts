@@ -3,10 +3,12 @@ import { type Card, FIRSTMATE_CARD_META } from "@shared/cards";
 import { HOME } from "@shared/deviceNames";
 import {
   SECRET_ASK_CARD_WORDS,
+  SECRETS_KEYRING_WORDS,
   type SecretKeep,
   type SecretKeepInput,
   type SecretKeepOffer,
 } from "@shared/secrets";
+import type { SecretsStillLocked, SecretsUnlock } from "@shared/secretsUnlock";
 import { hostPlatform } from "../platform";
 import { secretAllowsWhere } from "./approvalCard";
 import { secretAskBody, secretAskCardId, secretAskTitle } from "./askCard";
@@ -23,7 +25,7 @@ import {
 } from "./asks";
 import { namedSecrets } from "./authority";
 import { SECRET_ASK_WORDS } from "./commandWords";
-import type { CustodySetup } from "./custody";
+import type { CustodySetup, KeyringPassword } from "./custody";
 import type { ProtectedSecrets } from "./protected";
 import { newReference } from "./references";
 
@@ -35,7 +37,7 @@ type AskOwner = { protected: ProtectedSecrets };
  * first key needs (`CustodySetup`); a `still-` reading follows a press that
  * left it so. Each of these holds its step in Save's place.
  */
-type Standing = "locked" | "stillLocked" | CustodySetup | `still-${CustodySetup}`;
+type Standing = "locked" | CustodySetup | `still-${CustodySetup}`;
 type Trouble = Standing | "recovery" | "unavailable" | "stale";
 
 /** The store's own reading of what it lacks, from the card's step. */
@@ -70,9 +72,11 @@ export type AskHost = {
   /** The controller's options (`SecretsSettingsOptions`, where each is described). */
   options: {
     open?: (initialize: boolean) => Promise<ProtectedSecrets>;
-    unlock?: () => Promise<boolean>;
+    unlock?: () => Promise<SecretsUnlock>;
     screen?: () => Promise<boolean>;
+    keyringPassword?: KeyringPassword;
     homeName?: () => string | undefined;
+    appDownload?: string;
     raise: (card: Omit<Card, "author" | "priority" | "status" | "createdAt">) => void;
     withdraw: (id: string, reason: string) => void;
     changed: () => void;
@@ -97,6 +101,8 @@ export type AskHost = {
 export class SecretAsks {
   /** The asks waiting for the captain to keep a secret, by the asker and its id. */
   private readonly asks: SecretAskBook;
+  /** The asks whose card stands on what the store needs, so its opening draws them again. */
+  private readonly onStore = new Map<string, Standing>();
   /** Each ask's latest raise, so one that waited on the screen reading yields to a newer one. */
   private readonly raises = new Map<string, number>();
   /**
@@ -128,6 +134,8 @@ export class SecretAsks {
     const waiting = this.asks.get(key);
     if (waiting) {
       await this.raiseAsItStands(waiting);
+      // A phone draws the keyring's password field from its own reading, so it reads again with the card.
+      this.host.options.changed();
       return { ask: copied.id, state: "waiting" };
     }
     // Nothing new a crewmate could use is asked for where no use can be
@@ -222,6 +230,23 @@ export class SecretAsks {
     await Promise.all(raised);
   }
 
+  /**
+   * The store opened, locked or gained a keyring: each card that stood on
+   * its last reading is drawn by this one. Where the computer has no screen,
+   * such a card keeps its fields under the notice and is drawn again with a
+   * new pass once the store opens: its fields keep their ids, so a value
+   * being typed stays.
+   */
+  async storeChanged(): Promise<void> {
+    if (!this.onStore.size) return;
+    const now = await standing(await this.host.ready().catch(() => undefined));
+    for (const ask of this.asks.all()) {
+      const stood = this.onStore.get(ask.key);
+      if (stood && setupOf(stood) !== setupOf(now)) await this.raiseAsk(ask, now);
+      else if (stood === "locked" && now !== "locked") await this.raiseAsk(ask, now);
+    }
+  }
+
   /** A restore or Start over replaced the home: what each waiting ask replaces is read again. */
   homeReplaced(): void {
     for (const ask of this.asks.all()) void this.reaskAfterReplace(ask);
@@ -249,8 +274,8 @@ export class SecretAsks {
    * spends, with the values; Don't save is an ordinary one-time pass.
    * While storage is locked and this computer can unlock it, Unlock is the
    * card's step: a warning heads the body saying what to do, and Unlock takes
-   * Save's place, fields and all, until storage opens (`stillLocked` after an
-   * Unlock that left it locked). A store lacking what a first key needs
+   * Save's place, fields and all, until storage opens (`still` is what an
+   * Unlock that left it locked came to). A store lacking what a first key needs
    * does the same with its own step (docs/secrets.md, "When the store needs
    * setting up"): Set up keyring, which makes the keyring through the
    * store's own prompt, or Check again with what to install, which runs no
@@ -258,23 +283,32 @@ export class SecretAsks {
    * a Save's own is `answered`: Save's answer already says it in the window
    * or phone that pressed it, so the body does not say it again.
    */
-  private async raiseAsk(ask: WaitingSecretAsk, trouble?: Trouble, answered = false) {
+  private async raiseAsk(
+    ask: WaitingSecretAsk,
+    trouble?: Trouble,
+    answered = false,
+    still?: SecretsStillLocked,
+  ) {
     const raise = (this.raises.get(ask.key) ?? 0) + 1;
     this.raises.set(ask.key, raise);
     const setup = setupOf(trouble);
-    const locked = trouble === "locked" || trouble === "stillLocked";
+    const locked = trouble === "locked";
     // Where the store's prompt has no screen, the card opens none: it says so instead.
-    // The reading waits on systemctl, so it comes before the passes change, and
+    // These readings wait on systemctl and the bus, so they come before the passes change, and
     // a raise that a newer one overtook meanwhile, or an ask that ended, raises nothing.
     const screen = this.host.options.screen;
     const noScreen =
       (locked || setup === "no-keyring") && screen !== undefined && !(await screen());
+    const byPassword = noScreen && (await this.host.options.keyringPassword?.offered()) === true;
     if (this.raises.get(ask.key) !== raise || !this.asks.get(ask.key)) return;
+    if (locked || setup) this.onStore.set(ask.key, trouble as Standing);
+    else this.onStore.delete(ask.key);
     const group = `ask-${ask.key}`;
     for (const [id, offer] of this.host.offers)
       if (offer.group === group) this.host.offers.delete(id);
     const words = SECRET_ASK_CARD_WORDS;
     const mac = hostPlatform() === "darwin";
+    const computer = this.host.options.homeName?.();
     const dont = randomUUID();
     this.host.offers.set(dont, {
       group,
@@ -289,20 +323,21 @@ export class SecretAsks {
         place: "card",
         run: async () => {
           // With no store, Check again only reads it again: no prompt can help.
-          const unlocked = setup === "no-store" ? false : await this.host.options.unlock?.();
-          const now = unlocked
-            ? undefined
-            : await standing(await this.host.ready().catch(() => undefined));
+          const unlocked =
+            setup === "no-store" ? "locked" : ((await this.host.options.unlock?.()) ?? "locked");
+          const now =
+            unlocked === "opened"
+              ? undefined
+              : await standing(await this.host.ready().catch(() => undefined));
           const current = this.asks.get(ask.key);
           if (!current) return;
           // The same reading after the press is said as still so; a new one as itself.
-          const still =
-            now === "locked" && locked
-              ? "stillLocked"
-              : now && now === setup
-                ? (`still-${now}` as const)
-                : now;
-          await this.raiseAsk(current, still);
+          await this.raiseAsk(
+            current,
+            now && now === setup ? (`still-${now}` as const) : now,
+            false,
+            locked && unlocked !== "opened" ? unlocked : undefined,
+          );
         },
       });
     const keep = unlock ? undefined : randomUUID();
@@ -318,18 +353,21 @@ export class SecretAsks {
           : {}),
       })),
     };
-    let lock: { title: string; how: string } | undefined;
+    let lock: Parameters<typeof secretAskBody>[3];
     let notice: string | undefined;
     if (setup) {
       lock = words.setup(setup, trouble?.startsWith("still-") === true);
       if (!unlock && !answered) notice = lock.title;
     } else if (locked) {
-      lock = words.lock(trouble === "stillLocked", mac);
+      lock = words.lock(still, mac, computer ?? HOME.the, this.host.options.appDownload);
       // Where nothing can unlock it, the card says so and keeps Save, as before.
       if (!unlock && !answered) notice = lock.title;
     } else if (trouble && !answered)
       notice = words[trouble as "recovery" | "unavailable" | "stale"];
-    if (noScreen) notice = words.noScreen(this.host.options.homeName?.() ?? HOME.The);
+    if (noScreen)
+      notice = byPassword
+        ? words.noScreen(computer ?? HOME.The)
+        : SECRETS_KEYRING_WORDS.screenThere(computer ?? HOME.the);
     const taskTitle = ask.task ? (this.host.options.taskTitle?.(ask.task) ?? null) : null;
     // Whoever asked answers a reply under the card, and its head names them:
     // a crewmate's ask heads with its task, the first mate's with the first mate.
@@ -353,8 +391,10 @@ export class SecretAsks {
               {
                 id: unlock,
                 label: setup ? words.setup(setup, false).button : words.unlock,
-                default: true,
-                variant: "primary" as const,
+                // No Unlock works in a damaged copy, so the download leads instead.
+                ...(still === "app-damaged"
+                  ? { variant: "secondary" as const }
+                  : { default: true, variant: "primary" as const }),
                 effect: { kind: "host" as const, op: "secrets-decision" as const, arg: unlock },
               },
             ]
@@ -383,6 +423,7 @@ export class SecretAsks {
     const ask = this.asks.drop(key);
     if (!ask) return;
     this.ended.set(key, ended);
+    this.onStore.delete(key);
     const group = `ask-${key}`;
     for (const [id, offer] of this.host.offers)
       if (offer.group === group) this.host.offers.delete(id);

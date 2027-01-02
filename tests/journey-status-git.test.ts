@@ -12,7 +12,9 @@ vi.setConfig({ testTimeout: 60_000 });
 const SCRIPTS = [
   "affected-journeys.ts",
   "change-status.ts",
+  "journey-imports.ts",
   "journey-status.ts",
+  "journey-words.ts",
   "screen-journeys.ts",
   "window-messages.ts",
 ];

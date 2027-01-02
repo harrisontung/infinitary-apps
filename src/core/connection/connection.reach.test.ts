@@ -259,6 +259,31 @@ describe("the home's connection", () => {
     ]);
   });
 
+  // docs/secrets.md, "From a phone": the keyring password is a phone's own request; a window has its Secrets page.
+  it("takes a keyring password from a phone that lists the change, never from a window or an older phone", async () => {
+    const at = await home();
+    const grant = await at.join("view");
+    const changes = ["keyring-from-phone"];
+    const ask = [{ value: "invented", create: false }] as [{ value: string; create: boolean }];
+    for (const system of ["ios", "android"] as const) {
+      const phone = await connectClient(grant, { changes, system: { system } });
+      await expect(phone.invoke("inf:secrets:keyring", ask)).rejects.toThrow("malformed request");
+    }
+    const older = await connectClient(grant, { system: { system: "ios" } });
+    const window = await connectClient(await at.join("view"), {
+      changes,
+      system: { system: "macos" },
+    });
+    for (const device of [older, window])
+      await expect(device.invoke("inf:secrets:keyring", ask)).rejects.toThrow(
+        `answered only on ${HOME.the}`,
+      );
+    expect(at.asked.map((one) => one.channel)).toEqual([
+      "inf:secrets:keyring",
+      "inf:secrets:keyring",
+    ]);
+  });
+
   // docs/private-details.md, "Showing a secret": only the app's own Crewmate tab and task record ask for a hidden
   // secret's value; a phone, which has no bar to press, cannot.
   it("answers a hidden secret's value to a computer's window, never to a phone", async () => {

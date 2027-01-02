@@ -1,7 +1,9 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import type { PullDiff } from "../../src/shared/upstreamChangeLines";
 import { STUB_LOGIN, startGitHubStub } from "./githubStub";
 
+/** @journey-area src/core/forge/ */
 /** Host-owned fork facts for the contribution journey, beside the shared ordinary forge. */
 export async function startContributionForge() {
   const base = await startGitHubStub();
@@ -31,6 +33,8 @@ export async function startContributionForge() {
   let created = false;
   let createCalls = 0;
   let openedNumber: number | undefined;
+  let pullDiff: ((head: string) => Promise<PullDiff>) | undefined;
+  const reads: string[] = [];
   let branchHead: ((project: string, branch: string) => string) | undefined;
   const writes: { method: string; path: string; body: Record<string, unknown> }[] = [];
   const server = createServer(async (req, res) => {
@@ -41,6 +45,7 @@ export async function startContributionForge() {
       const raw = Buffer.concat(chunks).toString();
       const method = req.method ?? "GET";
       const body = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+      if (method === "GET") reads.push(`${url.pathname}${url.search}`);
       if (method !== "GET") writes.push({ method, path: url.pathname, body });
       const send = (value: unknown, status = 200) => {
         res.writeHead(status, { "content-type": "application/json" });
@@ -89,6 +94,24 @@ export async function startContributionForge() {
         };
         value = Array.isArray(value) ? value.map(source) : source(value);
       }
+      if (
+        method === "GET" &&
+        /^\/repos\/[^/]+\/[^/]+\/pulls\/\d+$/.test(url.pathname) &&
+        pullDiff &&
+        value &&
+        typeof value === "object" &&
+        "head" in value
+      ) {
+        const pull = value as { head: { sha: string }; base: { ref: string } };
+        const diff = await pullDiff(pull.head.sha);
+        value = {
+          ...pull,
+          base: { ...pull.base, sha: diff.target, repo: { id: upstream.id } },
+          additions: diff.added,
+          deletions: diff.deleted,
+          changed_files: diff.files,
+        };
+      }
       send(value, answer.status);
     } catch (error) {
       res.writeHead(500);
@@ -102,6 +125,10 @@ export async function startContributionForge() {
     upstream,
     fork,
     writes,
+    reads,
+    diffOf: (read: (head: string) => Promise<PullDiff>) => {
+      pullDiff = read;
+    },
     createCalls: () => createCalls,
     headOf: (read: (project: string, branch: string) => string) => {
       branchHead = read;

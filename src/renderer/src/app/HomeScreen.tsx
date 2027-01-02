@@ -1,6 +1,7 @@
 import { showsStageGreeting } from "@shared/firstRun";
 import { memo, useCallback, useRef, useState } from "react";
-import { FirstRunGate } from "./FirstRunGate";
+import { useFollowPointedCard, usePointedCard } from "../plugins/point/pointedCard";
+import { FirstRunGate, useGateUp } from "./FirstRunGate";
 import { useListening } from "./HomeMate";
 import { useCardUp } from "./LastTurn";
 import { StageGreeting } from "./StageGreeting";
@@ -15,13 +16,16 @@ import { useShellStore } from "./store";
  */
 export const HomeScreen = memo(function HomeScreen() {
   const firstRun = useShellStore((s) => s.firstRun);
-  const gateOpen = firstRun?.gateOpen === true;
+  const gateUp = useGateUp();
   const showCards = useCardUp();
   const greetingShown = showsStageGreeting(firstRun, showCards);
   // The card layer outlives the stack by the last card's drop (CardLayer's `onEmptied`).
   const [layerUp, setLayerUp] = useState(showCards);
   if (showCards && !layerUp) setLayerUp(true);
   const emptied = useCallback(() => setLayerUp(false), []);
+  // The layer also stands, unseen, while it prepares the card pointed at on an empty stage.
+  const pointed = usePointedCard() !== null;
+  useFollowPointedCard();
   const listening = useListening();
   const screenLabel = showCards ? "Working" : listening ? "Listening" : "Null state"; // i18n-exempt: not shown, screen name for the design tools
   return (
@@ -29,9 +33,9 @@ export const HomeScreen = memo(function HomeScreen() {
       data-screen-label={screenLabel}
       style={{ position: "absolute", inset: 0, pointerEvents: showCards ? "auto" : "none" }}
     >
-      {!showCards && !greetingShown && <GateLayer open={gateOpen} />}
+      {!showCards && !greetingShown && <GateLayer open={gateUp} />}
       {greetingShown && <StageGreeting />}
-      {(showCards || layerUp) && <CardLayer onEmptied={emptied} />}
+      {(showCards || layerUp || pointed) && <CardLayer onEmptied={emptied} />}
     </div>
   );
 });

@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { CardService } from "../../src/core/orchestrator/cardService";
 import { appPathsFor, crewmateSessionsDir } from "../../src/core/paths";
 import { CardStore } from "../../src/core/storage/cardStore";
@@ -8,10 +8,11 @@ import { openDatabase } from "../../src/core/storage/db";
 import { seedTask } from "../../src/core/tasks/seedTask";
 import { TaskService } from "../../src/core/tasks/taskService";
 import type { CheckSnapshot } from "../../src/shared/checkSnapshot";
+import { FACT_GAP } from "../../src/shared/factGap";
 import * as m from "../../src/shared/i18n/messages.generated";
 import { scratchDir } from "../helpers/scratchDirs";
 import { launchApp } from "./launch";
-import { resizeWindow } from "./layout";
+import { atRest, resizeWindow } from "./layout";
 import {
   expandDock,
   nowFrame,
@@ -498,6 +499,242 @@ test("a task's Timeline tells why it waited, and a step only you can do waits on
       });
       expect(waits["waiting-on-work"]).toBeGreaterThanOrEqual(120);
     });
+  } finally {
+    await launched.close();
+  }
+});
+
+/**
+ * A finished task of short turns, one every `every` minutes with a quiet gap
+ * after each, so Working and Nothing recorded each list `count` stretches. It
+ * ended a quarter of an hour ago, however long it ran, so the window still lists
+ * it. Finished, because an open task's clock and start notices redraw its card
+ * on their own.
+ */
+function seedManyTurns(
+  userDataDir: string,
+  { count, every }: { count: number; every: number },
+): { id: string; key: string } {
+  const db = openDatabase(userDataDir);
+  const from = 105 - count * every;
+  let clock = at(from);
+  const tasks = new TaskService({ db, strict: true, now: () => clock });
+  const task = seedTask(tasks, {
+    id: "tides",
+    title: "Log the tides",
+    intent: { goal: "Log the tides.", userWords: "Log the tides for me." },
+    status: "queued",
+  });
+  tasks.starts.dispatch(task.id, {
+    workspace: { repoDir: "", worktreeDir: "", branch: "log-tides" },
+    accountId: null,
+    assignee: "crewmate 7",
+  });
+  const sessions = crewmateSessionsDir(appPathsFor(userDataDir), task.id);
+  mkdirSync(sessions, { recursive: true });
+  const line = (minutes: number, role: "user" | "assistant", text: string) => ({
+    type: "message",
+    timestamp: new Date(at(minutes)).toISOString(),
+    message: { role, content: [{ type: "text", text }] },
+  });
+  const turns = Array.from({ length: count }, (_, turn) => [
+    line(from + turn * every, "user", "Read the next tide."),
+    line(from + turn * every + every / 2, "assistant", "Read."),
+  ]);
+  writeFileSync(
+    join(sessions, `${new Date(at(from)).toISOString().replace(/[:.]/g, "-")}_pi-tides.jsonl`),
+    `${[{ type: "session", version: 3, id: "pi-tides", cwd: "/work/tides" }, ...turns.flat()]
+      .map((entry) => JSON.stringify(entry))
+      .join("\n")}\n`,
+  );
+  clock = at(105);
+  tasks.close(task.id, { status: "done", reason: "answered", actor: "host" });
+  db.close();
+  return { id: task.id, key: task.key };
+}
+
+/**
+ * Issue #1643: "The detail stays steady while the pointer rests on a lane, and
+ * the lane list does not move." The window is tall enough that the card sits
+ * centred below its full height, where a list that grew it moved another lane
+ * under the resting pointer, which closed the list and began again.
+ */
+test("resting the pointer on a Timeline lane opens its list once and moves no lane", async () => {
+  const userDataDir = scratchDir("infinitary-task-timeline-hover-");
+  const task = seedManyTurns(userDataDir, { count: 26, every: 4 });
+  const launched = await launchApp({ userDataDir });
+  try {
+    const { app, page } = launched;
+    await resizeWindow(app, page, { width: 1728, height: 1080 });
+    await expandDock(page, "now");
+    await nowFrame(page)
+      .locator('[data-now-group-header="landed"]')
+      .evaluate((el) => (el as HTMLElement).click());
+    await openRecord(page, task.key, task.id);
+    await runFromSearch(app, page, "cards.show-timeline");
+    await expect(timeline(page)).toBeVisible();
+    await atRest(timeline(page));
+
+    // Each lane with the stretches `seedManyTurns` gives it.
+    for (const [name, stretches] of [
+      ["working", 26],
+      ["waiting-on-you", 0],
+      ["nothing-recorded", 26],
+    ] as const) {
+      await test.step(name, async () => {
+        const row = lane(page, name);
+        const box = await row.boundingBox();
+        if (!box) throw new Error(`the ${name} lane is not on screen`);
+        // Watching starts before the pointer moves, so no frame after it arrives is missed.
+        const watch = await row.evaluateHandle((el) => {
+          const root = el.closest("[data-task-timeline]");
+          const list = root?.querySelector("[data-time-stretches]");
+          const tops = new Set([el.getBoundingClientRect().top]);
+          const lists = [list?.textContent ?? ""];
+          const arrived = new Promise((enter) => {
+            el.addEventListener("mouseenter", enter, { once: true });
+          });
+          const rested = arrived.then(async () => {
+            for (let frame = 0; frame < 30; frame += 1) {
+              await new Promise((drawn) => requestAnimationFrame(drawn));
+              tops.add(el.getBoundingClientRect().top);
+              const listed = list?.textContent ?? "";
+              if (listed !== lists.at(-1)) lists.push(listed);
+            }
+            return { places: tops.size, openings: lists.length - 1, listed: lists.at(-1) ?? "" };
+          });
+          return { rested };
+        });
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        const { places, openings, listed } = await watch.evaluate(({ rested }) => rested);
+        expect(places).toBe(1);
+        expect(openings).toBeLessThanOrEqual(1);
+        expect(listed.split(FACT_GAP).filter(Boolean)).toHaveLength(stretches);
+      });
+    }
+  } finally {
+    await launched.close();
+  }
+});
+
+/**
+ * The maintainers' review of pull request #3071: "keep room for about eight
+ * lines at most, with the rows still never moving, and keep the whole of a
+ * longer list readable with the pointer and with the keyboard."
+ */
+test("a Timeline list longer than its room scrolls there to its end, by pointer and by keys", async () => {
+  const userDataDir = scratchDir("infinitary-task-timeline-long-");
+  const task = seedManyTurns(userDataDir, { count: 60, every: 40 });
+  const launched = await launchApp({ userDataDir });
+  try {
+    const { app, page } = launched;
+    await resizeWindow(app, page, { width: 1728, height: 1080 });
+    await expandDock(page, "now");
+    await openGroup(page, "landed");
+    await openRecord(page, task.key, task.id);
+    await runFromSearch(app, page, "cards.show-timeline");
+    await expect(timeline(page)).toBeVisible();
+    await atRest(timeline(page));
+
+    const list = timeline(page).locator("[data-time-stretches]");
+    const working = lane(page, "working");
+    const nothing = lane(page, "nothing-recorded");
+    const boxOf = async (at: Locator) => {
+      const box = await at.boundingBox();
+      if (!box) throw new Error("not on screen");
+      return box;
+    };
+    const rest = await boxOf(working);
+    const room = await boxOf(list);
+    /** How many stretches are listed, and whether the last line is the one in view. */
+    const reading = () =>
+      list.evaluate(
+        (el, gap) => ({
+          stretches: (el.textContent ?? "").split(gap).filter(Boolean).length,
+          atEnd: el.scrollTop > 0 && el.scrollTop + el.clientHeight >= el.scrollHeight - 1,
+        }),
+        FACT_GAP,
+      );
+    const rowsStill = async () => {
+      expect(await boxOf(working)).toEqual(rest);
+      expect(await boxOf(list)).toEqual(room);
+    };
+
+    await test.step("at rest the room is eight lines at most", async () => {
+      const line = await list.evaluate((el) => Number.parseFloat(getComputedStyle(el).lineHeight));
+      expect(room.height).toBeLessThanOrEqual(8 * line);
+    });
+
+    await test.step("a pressed lane's list stays its own past the other lanes, and the wheel reaches its end", async () => {
+      await working.click();
+      await expect.poll(reading).toEqual({ stretches: 60, atEnd: false });
+      const words = await list.textContent();
+      const below = await boxOf(nothing);
+      await page.mouse.move(below.x + below.width / 2, below.y + below.height / 2);
+      await expect(list).not.toHaveText(words ?? "");
+      await page.mouse.move(room.x + room.width / 2, room.y + room.height / 2);
+      await expect(list).toHaveText(words ?? "");
+      await page.mouse.wheel(0, 5000);
+      await expect.poll(reading).toEqual({ stretches: 60, atEnd: true });
+      await rowsStill();
+    });
+
+    await test.step("Tab goes from a lane into its list, and End reaches the list's end", async () => {
+      await page.mouse.move(5, 300);
+      await focusOn(working);
+      await page.keyboard.press("ArrowDown");
+      await expect.poll(reading).toEqual({ stretches: 0, atEnd: false });
+      await page.keyboard.press("Home");
+      await expect.poll(reading).toEqual({ stretches: 60, atEnd: false });
+      await page.keyboard.press("Tab");
+      await expect(list).toBeFocused();
+      await page.keyboard.press("End");
+      await expect.poll(reading).toEqual({ stretches: 60, atEnd: true });
+      await rowsStill();
+    });
+
+    await test.step("another app coming to the front leaves the list open where it was", async () => {
+      // Playwright holds the page's focus, so the event Chromium sends here is given by hand:
+      // the focused element blurs to nothing and stays the document's active one.
+      await list.evaluate((el) => el.dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
+      await page.evaluate(() => new Promise((drawn) => requestAnimationFrame(drawn)));
+      expect(await reading()).toEqual({ stretches: 60, atEnd: true });
+    });
+  } finally {
+    await launched.close();
+  }
+});
+
+/**
+ * The same review's "with the keyboard", for a list that fits its room when it
+ * opens and outgrows it while it shows: Tab still reaches it, and End its end.
+ */
+test("a Timeline list that outgrows its room as the card narrows becomes a Tab stop", async () => {
+  const userDataDir = scratchDir("infinitary-task-timeline-narrow-");
+  const task = seedManyTurns(userDataDir, { count: 22, every: 4 });
+  const launched = await launchApp({ userDataDir });
+  try {
+    const { app, page } = launched;
+    await resizeWindow(app, page, { width: 1728, height: 1080 });
+    await expandDock(page, "now");
+    await openGroup(page, "landed");
+    await openRecord(page, task.key, task.id);
+    await runFromSearch(app, page, "cards.show-timeline");
+    const list = timeline(page).locator("[data-time-stretches]");
+    const outgrown = () => list.evaluate((el) => el.scrollHeight > el.clientHeight + 1);
+    await focusOn(lane(page, "working"));
+    await expect(list).not.toBeEmpty();
+    expect(await outgrown()).toBe(false);
+    await expect(list).toHaveAttribute("tabindex", "-1");
+
+    await resizeWindow(app, page, { width: 1280, height: 1080 });
+    await expect.poll(outgrown).toBe(true);
+    await page.keyboard.press("Tab");
+    await expect(list).toBeFocused();
+    await page.keyboard.press("End");
+    await expect
+      .poll(() => list.evaluate((el) => el.scrollTop + el.clientHeight >= el.scrollHeight - 1))
+      .toBe(true);
   } finally {
     await launched.close();
   }

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { checkSnapshotSchema, mainCheckEvidenceSchema } from "./checkSnapshot";
 import { reviewFindingSchema, reviewRiskSchema, reviewVerdictSchema } from "./rigor";
 import { taskClosedReasonSchema } from "./tasks";
+import { upstreamChangeLinesSchema } from "./upstreamChangeLines";
 
 /**
  * The host's typed record of one change (INF-1868 piece 1; `docs/task-record.md`,
@@ -35,6 +36,7 @@ export const changeChecksSchema = z.object({
   lines: z
     .object({ base: z.string(), added: z.number(), deleted: z.number(), at: z.number() })
     .optional(),
+  upstreamLines: upstreamChangeLinesSchema.optional(),
   /** The default branch's newest run of each check the reading found red (INF-1915 fix 1): evidence, never a merge input. */
   main: mainCheckEvidenceSchema.optional(),
 });

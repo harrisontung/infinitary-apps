@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   APP_ACCOUNT,
   id,
+  passed,
   REPO,
   type StandInComment,
   type StandInPull,
@@ -212,4 +213,62 @@ describe("a batch that kept its own copy of generated files a change clashed in"
       ["android/Cards.generated.kt"],
     ]);
   });
+});
+
+// Intent: INF-25886, from the captain's question why starting a batch is not instant: a pull
+// request opens without waiting long for a story, and its comments are written beside the
+// project's turn. Yet no batch merges before the stories it carries are written there.
+describe("a batch whose stories take longer than its opening", () => {
+  it("opens once a story was waited for three seconds, and the next pass writes that story", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const home = approvedBatch(CHANGES.slice(0, 2));
+      const answer = home.slowRead("story");
+      const opening = home.pass();
+      await vi.advanceTimersByTimeAsync(2_900);
+      expect(home.host.pulls.size).toBe(0);
+      await vi.advanceTimersByTimeAsync(200);
+      await vi.waitFor(() => expect(home.host.pulls.size).toBe(1));
+      const pull = home.host.pulls.get(31) as StandInPull;
+      expect(storiesRead(pull)).toEqual([]);
+
+      answer();
+      await opening;
+      await home.pass();
+      expect(storiesRead(pull, home.host.comments.get(31))).toEqual(
+        CHANGES.slice(0, 2).map((change) => change.taskId),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  for (const fails of [false, true])
+    it(`merges only once the writing of its comments ${fails ? "failed and a pass wrote them" : "ended"}, though its checks passed before`, async () => {
+      const home = approvedBatch();
+      const write = home.forge.writeComment?.bind(home.forge) as NonNullable<
+        typeof home.forge.writeComment
+      >;
+      let end = () => {};
+      const held = new Promise<void>((resolve) => (end = resolve));
+      const writing = vi.spyOn(home.forge, "writeComment").mockImplementationOnce(async (...to) => {
+        await held;
+        if (fails) throw new Error("GitHub did not take the comment");
+        return write(...to);
+      });
+      await home.batches.pass(REPO);
+      await vi.waitFor(() => expect(writing).toHaveBeenCalledTimes(1));
+      home.host.report([passed("build")]);
+      home.host.ready("clean");
+      await home.batches.pass(REPO);
+      await home.batches.pass(REPO);
+      expect(home.host.merges).toEqual([]);
+
+      const pull = home.host.pulls.get(31) as StandInPull;
+      end();
+      await vi.waitFor(() => expect(home.host.merges).toHaveLength(1));
+      expect(storiesRead(pull, home.host.comments.get(31))).toEqual(
+        CHANGES.map((change) => change.taskId),
+      );
+    });
 });

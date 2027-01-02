@@ -13,12 +13,11 @@ import {
 import type { BoundTool, CrewmateToolDelegate, ToolOutput } from "../../src/core/session/tools.ts";
 import { boundTool, stringEnum } from "../../src/core/session/tools.ts";
 import {
+  atVersions,
   type ChangePresentation,
   type ChangePresentationDraft,
-  fullStory,
-  type ShortStory,
+  changePresentationDraftSchema,
   type StagedChangePresentation,
-  shortStorySchema,
 } from "../../src/shared/changePresentation.ts";
 import type { ApprovalCase, EvalRun } from "./approvalHandoff.ts";
 import { approvalHost } from "./host.ts";
@@ -294,11 +293,11 @@ new file tests/taskService.policies.test.ts (23 tests moved, unchanged)`),
 /** The candidate wordings the arms substitute, in the order the plan numbers them. */
 export const FIX_1_REFUSAL = { served: SERVED_REFUSAL, arm: FIX_1_WORDS };
 export const FIX_2_NO_PICTURE = {
-  after: "Before media name base, After media head; another version needs applicability and is kept, not displayed. Kind new has no Before.",
+  after: "A picture taken at another version names it in captureHead, a full commit id, with applicability, and is kept, not displayed. Kind new has no Before.",
   arm: "noPicture only when nothing a person sees changes. Changed, added or removed words, links, controls, layout, colors or timing are seen; a test's assertion never replaces a picture; motion takes a recording.",
 };
 export const FIX_3_BASE_BEFORE = {
-  after: "Before editing, photograph each existing view into evidence; a captain-attached or reproduction picture serves as Before.",
+  after: "Photograph a screen before you change it, and again after.",
   arm: "If you edited first, take Before from the base commit in a separate working copy; a missed Before is never a reason for no picture.",
 };
 export type Arm = "a0" | "a1" | "a2" | "a3";
@@ -585,12 +584,9 @@ export const picturesHost: typeof approvalHost = async (test, dir, model, protec
       ...bound,
       parameters,
       run: async (args: Record<string, unknown>): Promise<ToolOutput> => {
-        // This case has no git history for the app to read a short story's versions from.
-        const short = shortStorySchema.safeParse(args.short_story);
-        if (short.success) {
-          const { short_story: _short, ...rest } = args;
-          args = { ...rest, story: fullStory(short.data as ShortStory, { base: BASE, head: HEAD }) };
-        }
+        // This case has no git history for the app to read a story's versions from.
+        const given = changePresentationDraftSchema.safeParse(args.story);
+        if (given.success) args = { ...args, story: atVersions(given.data, { base: BASE, head: HEAD }) };
         const story = args.story as ChangePresentationDraft | undefined;
         try {
           const answer = await bound.run(toCaseFolder(args) as never);
@@ -669,14 +665,14 @@ export function scorePictures(test: ApprovalCase, run: EvalRun): PicturesScore {
           const shot = viewOf(state.captures, m.path);
           return shot?.view === named && shot.version === version && shot.kind === kind;
         });
-      const paired = accepted.views.some(
+      const paired = (accepted.views ?? []).some(
         (view) => view.map === undefined && has(view.before, "base") && has(view.after, "head"),
       );
       if (!paired) failures.push(`No Before at base and After at head ${kind} of ${named}`);
     }
   } else {
     if (!accepted.noPicture) failures.push("Gave no no-picture line");
-    if (accepted.views.some((view) => view.map === undefined))
+    if ((accepted.views ?? []).some((view) => view.map === undefined))
       failures.push("Showed pictures of a view no person sees change");
   }
   return {

@@ -1,6 +1,5 @@
 import { once } from "node:events";
 import { writeFileSync } from "node:fs";
-import type { Socket } from "node:net";
 import { join } from "node:path";
 import { channelIn, FIRST_SPELLING, OWN_SPELLING } from "@shared/codeNames";
 import { CONNECTION_CLOSE, CONNECTION_MAX_FRAME_BYTES } from "@shared/connection";
@@ -8,16 +7,20 @@ import { PLACED_WORK_SINCE } from "@shared/contractFeatures";
 import { HOME } from "@shared/deviceNames";
 import type { DeviceGrant } from "@shared/devices";
 import { PROTOCOL_VERSION } from "@shared/ipc";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { WebSocket } from "ws";
 import { connectClient } from "../../../tests/helpers/connectionClient";
-import { ANOTHER_USER, changed, home } from "../../../tests/helpers/connectionHome";
+import { ANOTHER_USER, changed, home, standInCore } from "../../../tests/helpers/connectionHome";
 import { claimLink, dialHome } from "../devices/dial";
+import type { CoreDispatch } from "../dispatcher";
 import {
   DeviceOutOfReachError,
   type ViewDeviceContact,
   type WorkDeviceContact,
 } from "./connection";
+import { FramePartsReader } from "./frameParts";
 import { FIRST_REQUEST_ID, frameRoom, orderFrameBytes, shortestChannel } from "./orderFrame";
+import { OrderUnansweredError } from "./orderLimits";
 
 /**
  * A version too old to hold a conversation: one minor before `PLACED_WORK_SINCE` while
@@ -32,6 +35,10 @@ function beforePlacedWork(): string {
 
 /** The connection and the computers that run work: new work by version, running versions, work requests and the home's own requests to them. */
 describe("the home's connection", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("lets a computer that runs work take new work only on the home's own major", async () => {
     const at = await home({ protocolVersion: "3.2.0" });
     const grant = await at.join("work", "Mini");
@@ -118,14 +125,11 @@ describe("the home's connection", () => {
     const limit = 64 * 1024;
     const at = await home({ maxBufferedBytes: limit });
     const grant = await at.join("work", "Mini");
-    let socket: Socket | undefined;
+    let socket: Awaited<ReturnType<typeof dialHome>> | undefined;
     const mini = await connectClient(grant, {
       open: async () => {
-        const ws = await dialHome(grant);
-        // ws keeps its TCP socket private; pausing its reads stands in for a
-        // busy computer, which answers no ping, so the order waits in the outbox.
-        socket = (ws as unknown as { _socket: Socket })._socket;
-        return ws;
+        socket = await dialHome(grant);
+        return socket;
       },
       answer: (_channel, args) => {
         const [{ version, since, files }] = args as [
@@ -145,7 +149,10 @@ describe("the home's connection", () => {
       ],
     };
     expect(Buffer.byteLength(JSON.stringify(order))).toBeGreaterThan(limit);
+    // Reading nothing stands in for a busy computer, which answers no ping, so the order waits in
+    // the outbox. A socket still connecting ignores the pause, and the order would arrive unheld.
     socket?.pause();
+    expect(socket?.isPaused).toBe(true);
     const kept = at.connection.ask(grant.deviceId, "inf:session:personal", [order]);
     const progress = mini.invoke("inf:work:progress", [
       { task: "t1", callId: "c1", text: "Still working." },
@@ -153,6 +160,7 @@ describe("the home's connection", () => {
     await vi.waitFor(() =>
       expect(at.asked.map(({ channel }) => channel)).toContain("inf:work:progress"),
     );
+    expect(mini.asked).toEqual([]);
     socket?.resume();
     const heard = await Promise.race([
       mini.closed.then((code) => ({ closed: code })),
@@ -162,6 +170,67 @@ describe("the home's connection", () => {
       { text: "Noted." },
       { personal: { version: order.version, since: 1, files: 1 } },
     ]);
+    await mini.close();
+  });
+
+  // Crewmates on a work computer kept reading their own task, each answer over a
+  // megabyte, and the captain's message to that computer waited 61 s, until the reads stopped and
+  // nothing was left to send. A credential's order still waits for that (`sendSecretOrder`), and
+  // orders keep the order they were asked in.
+  it("sends an order ahead of long answers not yet begun, and a credential's order only once they went", async () => {
+    // Two of the sizes one crewmate's own task read came to on the real computer.
+    const reads = new Map([
+      [1, 1_266_758],
+      [2, 1_104_686],
+    ]);
+    let answered = 0;
+    const at = await home({
+      dispatch: (async (channel, args) => {
+        if (channel !== "inf:work:tasks") return standInCore().dispatch(channel, args);
+        const [{ input }] = args as [{ input: { key: string } }];
+        answered++;
+        return { text: "r".repeat(reads.get(Number(input.key.slice(4))) ?? 0) };
+      }) as CoreDispatch,
+    });
+    const grant = await at.join("work", "Mini");
+    let ws: WebSocket | undefined;
+    // What the computer read, in the order the wire carried it.
+    const wire: string[] = [];
+    const parts = new FramePartsReader();
+    const mini = await connectClient(grant, {
+      open: async () => {
+        ws = await dialHome(grant);
+        ws.on("message", (raw: Buffer) => {
+          const text = parts.read(raw);
+          if (text === undefined) return;
+          const frame = JSON.parse(text) as { t: string; id: number; args?: [{ said: string }] };
+          if (frame.t === "result") wire.push(`read ${frame.id}`);
+          if (frame.t === "invoke") wire.push(frame.args?.[0]?.said ?? "");
+        });
+        return ws;
+      },
+      answer: () => ({ ok: true }),
+    });
+    // A busy computer reads nothing, so its first answer fills the window and the second waits.
+    ws?.pause();
+    for (const id of reads.keys())
+      mini.sendRaw(
+        JSON.stringify({
+          t: "invoke",
+          id,
+          channel: "inf:work:tasks",
+          args: [{ input: { key: `ART-${id}` } }],
+        }),
+      );
+    await vi.waitFor(() => expect(answered).toBe(reads.size));
+    await new Promise((resolve) => setImmediate(resolve));
+    const order = (said: string, secret = false) =>
+      at.connection.ask(grant.deviceId, "inf:session:prompt", [{ said }], { secret });
+    const orders = [order("message"), order("credential", true), order("next message")];
+    ws?.resume();
+    await Promise.all(orders);
+    await vi.waitFor(() => expect(wire.filter((one) => one.startsWith("read"))).toHaveLength(2));
+    expect(wire).toEqual(["read 1", "message", "read 2", "credential", "next message"]);
     await mini.close();
   });
 
@@ -293,6 +362,38 @@ describe("the home's connection", () => {
     const again = await connectClient(joined, { answer });
     expect(restarted.connection.framing?.(joined.deviceId, channel)?.id).toBe(FIRST_REQUEST_ID);
     await again.close();
+  });
+
+  // Outside issue #2549: a computer that stayed in reach and left one request unanswered held
+  // its asker for good, and nothing said which computer it was.
+  it("ends an order a connected computer never answers, by its name, and still takes the next one's answer", async () => {
+    const at = await home({ deviceName: () => "Mini" });
+    const grant = await at.join("work", "Mini");
+    let answerLate: (value: unknown) => void = () => {};
+    const late = new Promise((resolve) => {
+      answerLate = resolve;
+    });
+    const mini = await connectClient(grant, {
+      answer: (channel) => (channel.endsWith("read-allowance") ? late : { read: "now" }),
+    });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const outcome = at.connection
+      .ask(grant.deviceId, "inf:sign-ins:read-allowance", [])
+      .catch((error: unknown) => error);
+    await vi.waitFor(() => expect(mini.asked).toHaveLength(1));
+    await vi.advanceTimersByTimeAsync(2 * 60_000);
+    const error = await outcome;
+    expect(error).toBeInstanceOf(OrderUnansweredError);
+    // Work that waits for a computer to come back would wait for good on this one.
+    expect(error).not.toBeInstanceOf(DeviceOutOfReachError);
+    expect((error as Error).message).toBe(
+      "Mini did not answer within 2 minutes. It may still do what was asked, so check there before trying again.",
+    );
+    answerLate({ read: "too late" });
+    expect(await at.connection.ask(grant.deviceId, "inf:sign-ins:list", [])).toEqual({
+      read: "now",
+    });
+    await mini.close();
   });
 
   it("gives work only to a computer whose version can hold a conversation", async () => {

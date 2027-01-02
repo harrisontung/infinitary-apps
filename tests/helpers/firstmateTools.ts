@@ -77,6 +77,8 @@ export function toolsCrew(saved: Card[] = []): {
  */
 export async function firstmateSeat(crew = toolsCrew()): Promise<{
   tools: BoundTool[];
+  settings: SettingsStore;
+  db: AppDatabase;
   supervisor: CrewSupervisor;
   tasks: TaskService;
   cardStore: CardStore;
@@ -111,7 +113,7 @@ export async function firstmateSeat(crew = toolsCrew()): Promise<{
       give: async (input) => ({ give: input.id, state: "waiting" }),
       cancelGive: async () => false,
     },
-    scheduler: {} as Scheduler,
+    scheduler: { list: () => [] } as unknown as Scheduler,
     letRowsWait: () => () => "not called",
     supervisionLog: () => [],
     flagMissedEscalation: ({ taskId }) => ({ status: "no-outcome", taskId }),
@@ -134,5 +136,5 @@ export async function firstmateSeat(crew = toolsCrew()): Promise<{
     (tool) => tool.name !== SEAT_COMMAND_TOOL_NAME && tool.name !== READ_MORE_TOOL_NAME,
   );
   if (served.length === 0) throw new Error("the Firstmate never attached a session");
-  return { tools: served, supervisor, tasks, cardStore, knowledge };
+  return { tools: served, settings, db, supervisor, tasks, cardStore, knowledge };
 }

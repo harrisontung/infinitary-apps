@@ -9,6 +9,7 @@ import { contributionGitHome } from "./homeFixtures";
 import { launchApp } from "./launch";
 import type { Scenario } from "./mockProvider";
 
+/** @journey-area src/core/workspace/ */
 /** One isolated contributor, a public-looking upstream and a real local fork, with no real sign-ins. */
 export async function startContributionWorld(imported = false, scenarios: Scenario[] = []) {
   const root = scratchDir("infinitary-fork-journey-");
@@ -21,7 +22,8 @@ export async function startContributionWorld(imported = false, scenarios: Scenar
   await git(root, ["clone", "--bare", "--quiet", seed.repoDir, forkDir]);
   // Upstream advanced after the fork: its older main must not become a contribution's base.
   writeFileSync(join(seed.repoDir, "README.md"), "Upstream progressed after the fork.\n");
-  await git(seed.repoDir, ["add", "README.md"]);
+  writeFileSync(join(seed.repoDir, "upstream.txt"), "This file belongs only to upstream.\n");
+  await git(seed.repoDir, ["add", "README.md", "upstream.txt"]);
   await git(seed.repoDir, [
     "-c",
     "commit.gpgsign=false",
@@ -34,6 +36,18 @@ export async function startContributionWorld(imported = false, scenarios: Scenar
   ]);
   await git(seed.repoDir, ["push", "--quiet", upstreamDir, "main"]);
   const forge = await startContributionForge();
+  forge.diffOf(async (head) => {
+    const base = await git(upstreamDir, ["rev-parse", "refs/heads/main"]);
+    const mergeBase = await git(forkDir, ["merge-base", base, head]);
+    const stats = await git(forkDir, ["diff", "--numstat", mergeBase, head]);
+    const files = stats ? stats.split("\n") : [];
+    return {
+      target: base,
+      files: files.length,
+      added: files.reduce((total, row) => total + (Number(row.split("\t")[0]) || 0), 0),
+      deleted: files.reduce((total, row) => total + (Number(row.split("\t")[1]) || 0), 0),
+    };
+  });
   if (imported) forge.setExistingFork();
   contributionGitHome(homeDir, [
     { origin: forge.upstream.clone_url, local: upstreamDir },

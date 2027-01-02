@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "settings-pages-one-state",
+      "reason": "Test-only: the iPhone, iPad and Android checks of Settings, Intelligence read another computer's button and the note below it as one state, so they no longer fail when that computer goes from connecting to out of reach between two reads; no app behavior changes."
+    }
+  ]
+}

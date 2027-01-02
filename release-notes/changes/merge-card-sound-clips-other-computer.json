@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "merge-card-sound-clips-other-computer",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A merge card from another computer plays its sound clips",
+      "body": "When a crewmate working on another computer put a sound clip on a merge card, the clip was never sent, so it could not play on the computer where your first mate lives or on your phone. It is now sent with the card.",
+      "noPicture": "The card looks the same; its Listen button now has a clip to play.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

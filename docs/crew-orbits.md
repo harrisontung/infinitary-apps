@@ -162,8 +162,28 @@ A computer with no crew keeps no seat, so the others close up; its first crewmat
 A seat glides on a spring when the formations around it grow or shrink (each of home's first 24 crew moves both wings about 4.6 px out), a new seat appears in place, and reduced motion settles seats at once.
 The machine name sits 20 px under the cluster's edge and follows its seat.
 
-**The crew layer is the window.**
-With one computer or several, the two crew canvases grow to the window's width and to its height less the room the activity line and the input keep (`sceneBox` in `crewCanvas.ts`), centered on the first mate and never smaller than the home formation's 560 px square or than the scene reaches; they already lie under the rails, their panels, the cards and the message box, and nothing in the app moves or resizes for them.
+**The crew layer is as large as its drawing.**
+With one computer or several,
+the two crew canvases are centered on the first mate and as large as what the frame draws,
+in steps of 32 px and never under 320 px a side (`drawnBox` in `canvasFit.ts`):
+macOS blends the see-through window's changed pixels with the desktop again on every frame,
+a clear canvas's included.
+They grow in the frame that needs more room and shrink, to the most needed meanwhile, after two seconds of needing less (`CanvasFit`).
+A warp,
+the supernova or a meteor fidget takes at least 832 px of width and 960 px of height,
+and the stage's height where that is more;
+the storm's light trails up to 480 px above the first mate,
+past the window's own height in all but tall windows.
+A drawing that reaches further from its point than `drawnBox` counts is cut off,
+so it grows that reach with it;
+`canvasFit.property.test.ts` paints made-up crews and every effect and fails on any ink outside.
+The stage around them stays the window's width,
+and its height less the room the activity line and the input keep (`sceneBox` in `crewCanvas.ts`),
+never smaller than the home formation's 560 px square or than the scene reaches;
+a crewmate's name fits that width.
+The canvases lie under the rails, their panels, the cards and the message box, and nothing in the app moves or resizes for them.
+What they draw past the formation is no box's overflow (`contain: layout` around each canvas, `CrewOrbit.tsx`),
+so nothing around them can scroll to it.
 At rest the scene keeps clear of each rail that reserves room from it (below); a crewmate under a panel or a card takes no pointer and no hover, since the pointer counts only on the stage itself.
 A rail's empty space is stage: only its panels, the create-your-own-panel slot and More take the pointer (`design/styles.css`), so a crewmate under the space above collapsed headers at a rail's foot opens its summary and its task as anywhere else (`tests/browser/crew-under-rail.test.tsx`).
 No box holds a crewmate in (captain, INF-5726: "why can't we just let the crewmates render anywhere without being bounded? two computers' animations can totally overlap"): a companion's circle and a task's moons keep their formation-scaled radii wherever they ride, so they may pass beyond the window's edge, under the top bar or the input, or over another computer's cluster or the first mate, and no cluster's seat moves apart for them.
@@ -218,7 +238,11 @@ Spawns, reports, steers and home departures connect to the one first mate, not t
 `ComputerOrbits` (`character/crew/computers.ts`) retains the original home orbit and adds remote adaptive orbits behind the existing `CrewOrbit` painter.
 The original adaptive orbit remains the unchanged single-computer rendering path, including character size, motion, expressions, model names, empty state, its 560 px formation and its height fit; its width fit and placement follow the room the panels leave, as with several computers.
 A control-only device contributes no cluster; a device explicitly known to be another user on this Mac shares the home cluster.
-The task board and `task_changed` carry `executionDeviceId`, the task's actual execution placement, with null meaning home.
+The task board and `task_changed` carry `executionDeviceId`,
+the task's actual execution placement,
+with null meaning home,
+and `sandbox`,
+the provider of the cloud sandbox it works in ("Crew in cloud sandboxes" below).
 Names and the project's current Runs on never determine identity.
 A paired view of an older home that has not published placement keeps the existing stage rather than inventing groups; clustering begins once the home supplies those facts.
 An unreachable peer remains configured, so it never collapses a multi-computer scene into the single-computer path.
@@ -226,7 +250,7 @@ Its last painted crew positions and spin freeze, with cool dim solids and a line
 That line says why it is away with the word Devices uses (`awayWord`, `docs/devices.md` "Updating"): Updating while its update is followed, Connecting while its connection is being made, both in the name's quiet color, and Out of reach in the warning color otherwise (`tests/browser/crew-remote-away.test.tsx`).
 A removed computer that still owns active work keeps an unavailable cluster until those tasks leave.
 
-Each page shows home and at most five other computers, without limiting tasks or computers.
+Each page shows home and at most five other groups, computers and then cloud sandbox providers, without limiting tasks or computers.
 Previous computers and Next computers are Tab-reachable controls; Previous work computers and Next work computers are commands in command search, with no default shortcut (`tests/browser/crew-orbit-pages.test.ts`).
 Every crew glyph on the page remains keyboard-inspectable even when model names are hidden or unassigned.
 While the crew is browsed from the keyboard, Tab to a crewmate the camera left outside the room moves the scene until it stands inside (`tests/browser/crew-orbit-browse.test.ts`).
@@ -237,11 +261,93 @@ All clusters and their controls hide with the character frame under cards.
 `tests/e2e/computer-clusters.spec.ts` drives actual saved placement through boot, keyboard inspection and record opening, minimum-width fitting and overflow paging, with every remote crewmate clear of the home crew and, at the minimum width, inside the window.
 `src/renderer/src/character/crew/computers.test.ts` holds the single-computer boundary: one computer draws the stage it drew before, with no names or paging.
 
+## Crew in cloud sandboxes
+
+By computer,
+a crewmate whose task works in a cloud sandbox ([Cloud sandboxes](worker-environments.md#cloud-sandboxes)) sits in its provider's group,
+under the provider's own name (`CLOUD_NAMES`:
+E2B,
+boat.dev or Agent37),
+and nobody else sits there.
+
+- Two accounts at one provider share its group.
+- A provider's group takes a free seat after every computer, in the order Settings lists the providers (`CLOUD_PROVIDERS`), and comes and goes with its crew.
+  It looks and moves as a computer's group does.
+- It is never away: the first mate's computer reports what a sandbox does.
+  A phone that loses that computer freezes and dims these groups with that computer's own crew.
+- `TaskView.sandbox` names the provider by its id from the moment one is picked, and never the account.
+  Until then the crewmate sits with the first mate's computer, and so does one at a provider this build does not know (`knownProvider`).
+- A task that changes provider, or leaves its sandbox, changes group in the same update, since `setPlacement` takes the computer and the provider together.
+- Such a task's `executionDeviceId` stays null and its row has no `place`,
+  so a window or phone from before `sandbox` draws the crewmate with the first mate's own computer (`src/shared/contract-changes/task-sandbox.md`).
+- A stopped sandbox changes no light on the stage; the crewmate's summary says it.
+  Its Project line reads "in a sandbox at E2B" after the project, then ", stopped" (`sandboxWords`), and a program's running parts say the same.
+- A program between stages keeps its ring in a provider's group while other crew hold it.
+  Once the group has gone, the ring draws with the first mate, and a program that closes folds there.
+  On the desktop a computer's group without crew gives up its ring the same way.
+
+`crewGroups.test.ts` checks over seeded rosters that a crewmate sits in a provider's group exactly when its task works there,
+and that by project or with No grouping its seat never depends on the sandbox once its project is named.
+Both phones replay the desktop's own readings of such rosters (`scripts/generate-phone-scene.ts`).
+`tests/e2e/computer-clusters.spec.ts` starts from saved accounts and machines and reads the groups, the light, the summary and a stop in the app.
+
+## A task that moves between computers
+
+By computer,
+a started task's move to another work computer,
+from a computer or out of a cloud sandbox,
+shows on the stage as it really stands (the captain's INF-25090 plan).
+`CrewMoves` (`character/crew/crewMoves.ts`) is the whole rule,
+pure and fed only by what each crewmate's record says:
+
+- **Waiting.**
+  While the move waits for a safe pause, the crewmate works on in its own seat.
+  A few of its wires take turns to lift off toward the destination and come back, and nothing opens there.
+  Called off, they ease back to the plain crewmate.
+- **Crossing.**
+  Once its work crosses, the crewmate is two halves of one solid: what has not left yet in its old seat, and what has arrived in a seat that opens in the destination's group, under that group's name.
+  Its wires fly between the two, one by one.
+  A crossing plays for at least `CREW_MOVE.goMs`, so a quick one still shows its wires leave.
+- **Landed.**
+  The record places the task at the destination: the last wires arrive and the crewmate is whole in that seat.
+- **Stayed.**
+  The move ends while the task's place stands: the wires come back, the crewmate is whole in its old seat, and the second seat goes, with the group's name when nobody else sits there.
+
+Landing and staying need no word of their own, since the record's place and the end of its move arrive in one update.
+
+- `TaskView.crewMove` and `task_changed` carry the two ends by id and `waiting` or `moving` (`src/shared/crewMove.ts`,
+  `src/shared/contract-changes/crew-move.md`);
+  cleaning up after a move,
+  or undoing one,
+  sends none.
+- An end this build cannot name, or one that is not the group the crewmate sits in, draws no move.
+- By project or with No grouping no move is drawn; back by computer, a move stands as it is, with no replay, as it does when a window opens during one.
+- Moves between the same two groups share one path, whichever way each goes, and their wires thin from `CREW_MOVE.manyFrom` moves up.
+- A group on another page of computers lies past this page's groups, right for a later page and left for an earlier one, and the crossing fades out, or in, on its way there.
+- An old computer out of reach keeps its frozen, dimmed seat, and the crossing starts there.
+- The crewmate's summary says "waiting to move to" or "moving to" the destination after where it runs, and its accessible name says the same (`src/shared/crewMoveWords.ts`).
+- With reduced motion each state is one still picture, and one cuts to the next.
+- With no move, a frame issues the drawing steps it issued before moves were drawn; each crossing adds about three (`crewMovePaint.ts`).
+
+`crewMoves.property.test.ts` runs seeded move histories on the real stage:
+each crewmate is drawn exactly once, or as one pair of halves while it crosses,
+is whole only in the group its record names,
+the groups named are those its records seat somebody in, each as soon as they sit there,
+and every move that ends leaves no wire, seat or name behind.
+Both phones replay such histories, the wires' places and whole boards from the desktop's own readings (`PhoneCrewMoves.generated.json`, `scripts/generate-phone-scene.ts`).
+`tests/e2e/computer-clusters.spec.ts` reads each state off the stage (`data-crew-moves`), and `tests/e2e/task-move.spec.ts` follows a real move there.
+
 ## Grouping the crew
 
 Settings → Appearance's **Group crew animation** (the captain's INF-6955 and INF-14053 plans) seats the crew By computer (the default), By project, whichever computer runs each crewmate, or with No grouping, every crewmate on the first mate's ring.
 Each device keeps its own choice, so different devices draw different groupings: the computer where the first mate lives keeps its choice in its own settings row (`crew-grouping`, kept only while it is other than By computer) for its windows; a computer that controls the first mate from elsewhere keeps its own in its look (`docs/view.md`); each phone keeps its own beside its Theme and never sends it (`docs/ios.md`, `docs/android.md`, "Grouping the crew").
-The row's line reads "Which crew orbit together in the crew animation" and then "Set on this computer only", and the row shows with two projects of the person's own (the project pill, `docs/project-focus.md`), a second computer that runs work, or a choice other than By computer (`useCrewGroupingShown`); it is one Tab stop of three pills whose left and right arrows move the choice.
+The row's line reads "Which crew orbit together in the crew animation" and then "Set on this computer only",
+and the row shows with two projects of the person's own (the project pill,
+`docs/project-focus.md`),
+a second computer that runs work,
+crew in a cloud sandbox,
+or a choice other than By computer (`useCrewGroupingShown`);
+it is one Tab stop of three pills whose left and right arrows move the choice.
 Command search's Group crew animation by computer, by project and No grouping in crew animation (`crew-grouping.computer`, `crew-grouping.project`, `crew-grouping.none`, no default key) and the first mate's `crew-grouping` appearance action set it on this computer too; a key saved under the retired `crew-grouping.toggle` runs By project.
 A computer or phone without `crew-grouping-none` is never sent No grouping and reads By computer (`src/shared/contract-changes/crew-grouping-none.md`).
 
@@ -252,7 +358,10 @@ The rule is `groupPlanOf` and `groupOf` in `character/crew/crewGroups.ts`, pure 
 - The built-in projects, Scratch and the app's own workspace (`builtInProject`: no repository, or a `personal` one), always sit with the first mate (the captain: "the default built-in projects should always stay with first mate").
 - So does the middle project: the only project of the person's own with crew outside an away computer's frozen group, else the window's focused project, else none (the captain's written-in answer).
 - A starting crewmate takes its project's group from its first frame: its start's change (`task_changed`'s `projectId`) names its project ahead of the board, which is pushed after it, and the stage prefers the change's word (`ComputerOrbits.setProject`).
-- A crewmate whose project nothing names yet, as when an older core's change carries no project and its spawn arrives before its board row, keeps its computer's group until the row arrives; the others keep theirs.
+- A crewmate whose project nothing names yet,
+  as when an older core's change carries no project and its spawn arrives before its board row,
+  keeps the group of its computer or its sandbox's provider until the row arrives;
+  the others keep theirs.
 - A crewmate the board has named a project for keeps the group it sits in, a project group or the first mate's ring, when the board stops naming it, as when a closing task's row goes before its fall home starts, so it falls home from there (`ComputerOrbits.groupOf`); one the board has never named still follows its computer's group, so a late placement moves it.
 - Every other crewmate sits in its project's group, `project:` and the project's id, named for the project and seated in the board's order.
 - The first mate's ring, which now holds crew from every computer, is named for the middle project while that project's crew sit there, and has no name otherwise (the captain's choice; `ComputerOrbits.computers`, `labeled`).
@@ -263,6 +372,7 @@ A project group whose last crewmate is leaving stays on the stage until its fall
 With one group of the person's own, or No grouping, and nothing away, everyone sits on the first mate's ring and the stage is the single-computer one.
 Until the board names any project, as before the first board or with an older home, By project stays grouped by computer.
 By project, while a crewmate's summary is open, the light falls on its computer's crew across every group (the captain's answer: "Its computer's crew, across every group"; `restedLight` with the stage's `computerOf`), in place of its project's.
+For a crewmate in a cloud sandbox that is every crewmate at its provider, and the first mate's own computer's crew dim with the rest.
 `crewGroups.test.ts` holds the rule and the stage: one project across two computers in one group, an away computer's frozen group, a starting crewmate seated in its project's group from its start's change, a crewmate whose project is not named yet and its late placement, one the board stops naming as it closes in a project group or on the first mate's ring, a stage of one group, a program drawn once, a leaving group's fall home, switching off, the rest light, No grouping's single unnamed ring beside an away computer's group, and a seeded check of No grouping's rule over generated rosters on the real stage.
 
 ## Visible seats
@@ -318,7 +428,7 @@ A home that sends no `program` draws no program on a newer view (`src/shared/con
 The mark is a small hollow ring with a seat of its own on the first orbit, the one a lone crewmate takes, so it never jumps when the second opens (INF-999, INF-1179): the first orbit's spacing counts each mark as an occupant beside its crewmates, so a program first draws at the widest gap, a newcomer enters at the widest gap among crew and marks, and every seat re-spaces evenly as programs come and go, each mark gliding on a spring to its new seat.
 With several work computers a program draws a copy of its mark in the group of each computer that runs its parts, each copy with the crewmates running there (INF-1037, the captain's choice A), so every crewmate stays where its work runs.
 Each copy's gem shows the whole program's share finished, read where the program's parts are all known.
-A computer's copy goes once its parts there finish; with none running anywhere, between stages, the marks stay where they were drawn, or one draws at home.
+A computer's copy goes once its parts there finish; with none running anywhere, between stages, the marks stay where they were drawn while those groups are on the stage, or one draws at home.
 Every copy is the same task: pointing at either opens its summary beside it, and the keyboard reaches one (`programMarks`, `markOf`).
 `constellation.test.ts` holds two marks of different tasks on the first orbit more than a glyph's width apart at boot, for a minute of frames, and through a newcomer and a new program; crew on the other planes cross it on screen by design.
 
@@ -340,7 +450,18 @@ A program first draws once one of its parts is underway, and keeps the planes wh
 Reduced motion paints one settled frame, the rings at their start and the gem still, and the pointer's slowdown and pause apply as to every crewmate.
 Every mark names its task (`marks.ts`, INF-999): the mark is pointed at, summarised and opened as a crewmate is, and has a button of its own (`data-crew-mark`) the keyboard reaches, so nothing painted is a mark without a name.
 A part's summary carries a Part of row naming its program's key, which opens the program's record.
-The mark's summary carries the program's parts (INF-1037, the captain: "Add a row such as '20 finished, 5 running, 0 waiting' when pointing at the ring" and "make the hover preview for a ring a bit richer than just the counts"): a Parts row with the count of each state (`programProgress`, `partsCountWords`), one bar with each state's share, and a Running row naming each running part by its key, which opens its record, with the computer it runs on as its Tasks row says it.
+The mark's summary carries the program's parts (INF-1037,
+the captain:
+"Add a row such as '20 finished,
+5 running,
+0 waiting' when pointing at the ring" and "make the hover preview for a ring a bit richer than just the counts"):
+a Parts row with the count of each state (`programProgress`,
+`partsCountWords`),
+one bar with each state's share,
+and a Running row naming each running part by its key,
+which opens its record,
+with the computer or cloud sandbox it runs in,
+as a crewmate's Project line says it.
 A dropped part counts in none.
 The near crew canvas publishes each program's ring count and gem share as `data-constellation` and the parts circling it as `data-constellation-crew`, compare-before-write.
 `constellation.test.ts` checks the program read from a board, the rings and their room between crewmates, the seats, the packets, the gem, the fold home, the settled frame and the summary's counts; `computers.test.ts` checks a mark on each of two computers with only its own crewmates and the whole program's gem, a mark kept between stages, and pointing at either copy; `tests/e2e/program-constellation.spec.ts` seeds a review program beside an umbrella task that draws none, reads its ring and gem off the painted stage, and reads a part's Part of row and the mark's own summary with its counts and running keys, and `tests/e2e/crew-board-delta.spec.ts` links two running parts through board deltas and reads the arrow between them.
@@ -429,11 +550,19 @@ One reader beside the board: the quiet check refresh skips a task whose posture 
 The card-thread Working badge still reads turn activity.
 
 Active means a running turn, a live host/client job, watched checks, deliverable guidance (including retry backoff or a captured captain reply), captured settlement, or a finite automatic wait.
+Guidance that waits for a Start on the lane of a task in the backlog is none of these,
+such as the choice that saved a plan or the app's own notices;
+words sent to that task are,
+until a turn takes them.
 A decision card does not cool a worker while evidenced work continues.
 Host jobs remain active past their two-hour inspection bound; that bound remains a supervision rule, not proof of exit.
 An account cut-off or quota gate pauses queued delivery.
 A question with no continuing work and a dependency with no continuation are idle.
 So is a task only someone outside can move - a contribution once its checks finished, a put-off until an event from something connected, an owner its crewmate declared outside - and a put-off until the captain's word; a put-off until a time is an idle timed wait, and one until another task's close or an event the app tells of a task is a dependency.
+A wait for a time alone, the first mate's hold or a crewmate's check-back, is the exception among the active ones:
+Tasks, the counts, the stage and the phones read it as idle (`waitsForTime`),
+and an interrupted one offers no Continue.
+Its posture stays active, so an older view keeps the task working.
 Paused/unknown postures stay cool; the Tasks dot's tooltip carries the reason.
 
 A background wait is working with a look of its own (captain's INF-676 direction A and INF-1777 plan): waiting on its checks (posture active, reason `checks`: a watched pull request's checks or a hand-started run), or on local work it left running (reason `job`: a host job, a heavy run on a computer, or the Claude client's background list).
@@ -442,7 +571,10 @@ The dashes keep the ring apart from the beacon's full ring below.
 Its wires say where the wait is: ember for local work, because the crew is still somewhat active here, and ice cyan for checks, because the wait is outside; local work outranks checks, as the posture already ranks it.
 It eases in and out on the working blend's own ease, the wires easing between the two colors while the ring stays, and heats back to full ember the moment a turn runs; reduced motion draws the dashed ring whole and still.
 `WAIT_LIGHT` in `crewmate.ts` and `WAIT_ARC_RATE` in `orbit.ts` own the numbers, and `scripts/generate-phone-scene.ts` carries them to the phone's painter as `wait`.
-The shared mark draws it as a dot inside a dashed accent ring, the accent for checks and ember for local work, still reading `Working · Waiting for checks` or `Working · Background work continues`, and a checks row adds the dim word `checks`.
+The shared mark draws it as a dot inside a dashed accent ring,
+the accent for checks and ember for local work,
+still reading `Working Waiting for checks` or `Working Background work continues`,
+and a checks row adds the dim word `checks`.
 `crewSignal.test.ts` and `crewmate.test.ts` check the stage look, `tests/e2e/task-wait-reason.spec.ts` reads the checks ring off the painted stage and the mark off the row and the record, `tests/e2e/work-posture.spec.ts` reads the background command's ember ring, and `PhoneSceneRosterTests` checks the phone's two waits.
 Interrupted turns retain the danger dot unless continuing work is known.
 
@@ -493,7 +625,7 @@ Empty rosters show no names.
 
 A label fades in by opacity alone over `--dur-med` with `--ease-out` each time it shows: a model assigned while its crewmate orbits, a reroute's new name, the return from two orbits to one, a choice other than Off picked, and every time the stage is drawn again (at launch and back from Settings).
 Under reduced motion it keeps an even `--dur-fade`, like the state word; hiding is immediate (captain, FI3-843: "a quick fade in - consistent with our other transitions").
-Labels narrow at the canvas edge and ellipsize, never shrink the type.
+Labels narrow at the stage's edge and ellipsize, never shrink the type.
 The formation’s fit is countered for the text so it remains 11 px even at the minimum window height.
 A label is part of its crewmate: pointing at it, or focusing it from the keyboard, opens that crewmate's summary - which carries the complete model name and title - and pauses the stage like pointing at the crewmate itself; a click or Enter opens its task record, and Esc lets it go.
 The separate full-name plate under the formation is gone (captain, FI3-398: "fold it in").
@@ -565,7 +697,15 @@ It works at every crew size and on both orbits, independent of the model-name sw
 A click on the crewmate being read calls the shell's `openRecord(taskId)` - the record its Tasks row opens - and is not a tap on the character behind it.
 
 **The summary.**
-One DOM panel (`crew/CrewSummary.tsx`, `crew/summary.css`), 130 ms after the pointer lands, in the captain's instrument look: corner brackets round the crewmate, a hairline to the panel, squarer corners, and an uppercase micro label in a side column beside each line (the captain's pick from the FI3-427 mocks, 2026-10-01).
+One DOM panel (`crew/CrewSummary.tsx`,
+`crew/summary.css`),
+130 ms after the pointer lands,
+in the captain's instrument look:
+corner brackets round the crewmate,
+a hairline to the panel,
+squarer corners,
+and a sentence-case micro label in a side column beside each line (the captain's pick from the FI3-427 mocks,
+2026-10-01).
 The model, the task's Difficulty badge, then its pull request with its checks as one state and its time, sit in one row under a hairline, each value under its own label (INF-2528, the captain's direction B: "the preview should remain concise and only the most critical information. more details should be shown in the task card"); the reasoning, its footnote, the check counts and every wait's times are the record's alone.
 Its lines are the shared task facts (FI3-565 piece 2, the design skill's NowPanel "Shared task facts"): one projection, `taskFactsOf` (`src/shared/taskFacts.ts`), drawn by one component (`design/core/TaskFacts.tsx`), which the task record shows too, so one task reads the same values on both; the record adds the details the summary leaves out.
 The record places the fact strip just above its action bar, after its rows.
@@ -760,5 +900,5 @@ A pending batch status on the offered version adds `workPosture.batch` to the ch
 The stage replaces the dashed ring with two accent arcs at 0.8 of the glyph, each 110 degrees, 1.2 px wide and 0.6 alpha.
 Waiting and paused batches hold still; only an active batch turns the gate at 0.5 rad/s, and reduced motion holds it still.
 The crewmate stays banked at idle strength and pace with no tick or halo, in its existing seat.
-The Tasks row shows a dot between the paired arcs and the dim word `batch`, keeps the Working group, and its shared status reads “Working · Waiting for the batch check”.
+The Tasks row shows a dot between the paired arcs and the dim word `batch`, keeps the Working group, and its shared status reads “Working Waiting for the batch check”.
 The phone reads the same optional posture and generated gate tuning for its native scene and Tasks marks.

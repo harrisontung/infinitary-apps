@@ -9,6 +9,8 @@ extension EnvironmentValues {
     @Entry var phoneOpenSettings: @MainActor (PhoneSettingsPlace) -> Void = { _ in }
     /// Opens Settings at Your computer, which the same window supplies; with none, nothing opens.
     @Entry var phoneOpenComputer: @MainActor () -> Void = {}
+    /// Closes Settings and Filter, which the same window presents over Home; with none, nothing closes.
+    @Entry var phoneCloseSheets: @MainActor () -> Void = {}
     /// Leaves the sample for the first screen, which the same window supplies; with none, nothing happens.
     @Entry var phoneLeaveSample: @MainActor () -> Void = {}
     /// Activates the join-error banner's Turn on Tailscale in this app button while shown.
@@ -25,11 +27,23 @@ extension EnvironmentValues {
     var crewBrowsing = false
     var taskID: String?
     /// INF-1517: a card a Tasks row brought back, shown on Home once the computer's stack holds it again.
-    var restoring: String?
+    var restoring: String? { didSet { if restoring != nil { pointTask = nil } } }
     /// INF-1524: a task key pressed on a card, for Tasks to open its record.
-    var openTask: String?
+    var openTask: String? { didSet { if openTask != nil { pointTask = nil } } }
+    /// A task's browser over the whole app, which a card's press or strip opened.
+    var browser: PhoneBrowserOpening?
     /// INF-2935: a closed card a task record's Cards row read again, for Home to show as a past card.
-    var pastCard: String?
+    var pastCard: String? { didSet { if pastCard != nil { pointTask = nil } } }
+    /// The record a past card was opened from by its Builds on row, which hiding that card opens again.
+    private var pastFrom: (card: String, task: String)?
+    func showPast(_ id: String, from task: String? = nil) {
+        pastFrom = task.map { (id, $0) }
+        pastCard = id
+    }
+    func hidPast(_ id: String) {
+        if let pastFrom, pastFrom.card == id { pointTask = .init(id: pastFrom.task, record: true) }
+        pastFrom = nil
+    }
     /// A record tab a call's voice asked for, which the task's record shows once Tasks opens it (`openTask`).
     struct RecordTab: Equatable { let task: String; let tab: String }
     var voiceTab: RecordTab?
@@ -37,11 +51,22 @@ extension EnvironmentValues {
     struct RecordShown: Equatable { let task: String; let tabs: [String]; let tab: String }
     var recordShown: RecordShown?
 
+    /// A call's voice moves a card, so what covers Home closes: Settings, Filter, the Conversation, the summary of a
+    /// crewmate or an Activity line, and a task's record in a sheet. A record in the panel's place covers nothing and
+    /// stays, except when the voice brings a card forward (`forCard`): while a record is open the computer hears of its
+    /// task and not of the card (`fields`).
+    struct HomeCleared: Equatable { var times = 0; var forCard = false }
+    private(set) var homeCleared = HomeCleared()
+    func clearHome(forCard: Bool = false) {
+        homeCleared = HomeCleared(times: homeCleared.times + 1, forCard: forCard)
+        pointTask = nil
+        if forCard { openTask = nil; taskID = nil }
+    }
+
     /// Shows a card on Home: one on the stage comes forward, one put aside comes back first, one held off the stack (a
     /// card away for its critique or advice) is brought forward on the computer first, and an ended one opens as a past card.
     func openCard(_ id: String, in session: ReadOnlySession, beforeShow: (@MainActor () -> Void)? = nil) {
         if let held = session.cards.first(where: { $0.id == id }), held.comesForward(on: session.board) {
-            guard session.canChange else { return }
             Task {
                 guard (try? await session.bringForward(id)) != nil else { return }
                 beforeShow?()
@@ -51,8 +76,9 @@ extension EnvironmentValues {
         }
         if let target = session.cards.first(where: { $0.id == id }), target.awaiting == nil || target.sentBackAt != nil {
             if target.minimized {
-                guard session.canChange else { return }
                 Task { try? await session.change(.bringBack(card: id), .minimize, [.string(id), .bool(false)]) }
+                // Out of reach the session refuses that in words, which show where the captain pressed.
+                guard session.canChange else { return }
             }
             beforeShow?()
             restoring = id
@@ -62,15 +88,17 @@ extension EnvironmentValues {
             try? await session.readPast(id)
             guard session.pastCards.contains(where: { $0.id == id }) else { return }
             beforeShow?()
-            pastCard = id
+            showPast(id)
         }
     }
     /// INF-3830 piece 3: a task a panel pointed at from the captain's own tap, for Tasks to open as a row's tap opens
     /// it, or straight to its record.
+    /// It can wait on the computer, so a record or card the person opens meanwhile, and their leaving Tasks, each drop it.
     struct PointTask: Equatable { let id: String; let record: Bool }
     var pointTask: PointTask?
+    func openedRecord(of id: String) { taskID = id; pointTask = nil }
     /// INF-3830 piece 3: a card Home brings forward, the computer's or one of a panel's own (`PhonePanelsModel`).
-    var showOnHome: String?
+    var showOnHome: String? { didSet { if showOnHome != nil { pointTask = nil } } }
     /// INF-1208's direction C: Tasks shows a record in the panel's place, so the sidebar's picker makes way for its back.
     var recordInPlace = false
     /// The captain's Maximize card: a side panel shares the window with Home, so the shown card offers its size control.
@@ -86,6 +114,17 @@ extension EnvironmentValues {
     var replyTucked = false
     /// INF-1524: a card's draft button, or a panel's `point.draft`, for the message box to take its words, unsent.
     var draft: String?
+    /// What a refused press carried when its card's question is gone, for the message box to put in front of what is typed
+    /// there, unsent and without the keyboard's focus.
+    struct Returned { let id = UUID(); var words: String; var photos: [PhonePhoto] }
+    var returned: Returned?
+    /// One that comes before the box took the last goes in front of it.
+    func takeBack(_ words: String, _ photos: [PhonePhoto]) {
+        returned = Returned(words: Self.ahead(words, of: returned?.words ?? ""), photos: photos + (returned?.photos ?? []))
+    }
+    static func ahead(_ words: String, of typed: String) -> String {
+        [words, typed].filter { !$0.isEmpty }.joined(separator: "\n\n")
+    }
     /// A panel's `point.openSettings`, for Settings to open there.
     var openSettings: PhoneSettingsPlace?
     /// Report pressed on a card or chosen on the first mate's reply, for the workspace's one Report sheet.
@@ -93,6 +132,8 @@ extension EnvironmentValues {
     /// The card whose Share sheet, or From the link sheet, is open (docs/card-links.md, "Sharing from the app").
     var share: PhoneShareOpening?
     var linkInput: PhoneShareOpening?
+    /// The card whose Share new version the View menu asked for, for that card's pane to press (PhoneCardNewVersions.swift).
+    var newVersionAsk: String?
     /// Use in my reply on a card with its own reply field, for that card's pane to put after what is typed there.
     var cardQuote: PhoneCardQuote?
     /// Use in my reply on a past card, for the message box to put after what is typed there.
@@ -138,10 +179,25 @@ extension EnvironmentValues {
     private(set) var chromeEndRoom = false
     /// The top bar, and the lines under it, have stepped aside.
     private(set) var chromeBarHidden = false
+    /// The line under the top bar is out. It follows the bar's own room (`homeTopChanged`), outside the chrome's animation: in
+    /// it, the card's top was drawn 40 points past its place and came back.
+    private(set) var chromeLineHidden = false
+    /// The card whose words the chrome stepped aside for, until its return ends. The edges' moves scroll only that card: a
+    /// card swiped away while it was read left the return to the next one, which then stood 54 points below its top.
+    @ObservationIgnored private var chromeCard: String?
+    func edgesMoveWords(of id: String) -> Bool { chromeCard == nil || chromeCard == id }
     /// At the end of the words, how far the row and the foot have ridden back in, 0 to 1; it follows the finger.
     private(set) var chromeRide: Double = 0
     /// The rest layout's overflow, read while the chrome shows; the chrome's own moves change what the scroller reads.
     @ObservationIgnored private var restOverflow: Double = 0
+    /// The room the end zone keeps besides while the chrome comes back. The scroller's own inset from the screen's edge, 8
+    /// points while hidden, leaves a step before its height does; and the words move by the top bar's room before the
+    /// scroller is any shorter. With less room than both, words at their end stand past it for that moment, where a change as
+    /// small as a third of a point in the card's height has UIKit pull them back for good.
+    var returnRoom: CGFloat { chromeHidden ? 0 : PhoneTheme.space2 + CGFloat(topLift) }
+    /// The height of the shown card's scroller, and what it was as the chrome last stepped aside.
+    @ObservationIgnored var wordsHeight: CGFloat?
+    @ObservationIgnored private var restHeight: CGFloat?
     /// The bottom row's height and the bottom safe area, which the card's end zone rides over.
     var rowHeight: CGFloat = 0
     var bottomSafe: CGFloat = 0
@@ -205,6 +261,7 @@ extension EnvironmentValues {
     func chromeScrolled(offset: Double, travel: Double, zone: Double) {
         let now = CACurrentMediaTime()
         defer { lastReading = (offset, now) }
+        lastWords = .init(offset: offset, travel: travel, overflow: restOverflow, zone: zone, lift: topLift)
         guard besideRow, !keyboardUp, chromeSettling == 0 else { return }
         // The app's own scrolls are no reader's travel. Even after the bar's scroll reports done, the scroller can read a
         // last frame far off its target and then the target, which counted as a 130 point upward run that showed the chrome.
@@ -216,7 +273,26 @@ extension EnvironmentValues {
     }
     @ObservationIgnored private var lastReading: (offset: Double, at: CFTimeInterval)?
     /// The shown card's scroller is under the reader's finger or coasting from it, as its scroll phase says.
-    @ObservationIgnored var readerScrolls = false
+    @ObservationIgnored var readerScrolls = false {
+        didSet { if oldValue && !readerScrolls { chromeRested() } }
+    }
+    /// The last reading, kept while the chrome's own scroll is under way too.
+    @ObservationIgnored private(set) var lastWords: PhoneChrome.Reading?
+    /// The top bar is leaving or coming back. Told by the clock: an animation that finds nothing to move says it completed
+    /// before the bar's own room has changed.
+    var chromeBarMoving: Bool { CACurrentMediaTime() < barMovesUntil }
+    @ObservationIgnored private var barMovesUntil: CFTimeInterval = 0
+
+    /// How far short of their end the words rested inside the end zone, each time they do: the shown card carries them on.
+    private(set) var endShift = PhoneTopShift()
+    /// The reader's scroll came to rest.
+    private func chromeRested() {
+        guard besideRow, !keyboardUp, chromeSettling == 0, chromeHidden else { return }
+        chrome { $0.rested() }
+        guard !chromeHidden, let lastWords else { return }
+        let left = lastWords.travel - lastWords.offset
+        if left > PhoneChrome.endSlack { endShift = PhoneTopShift(count: endShift.count + 1, by: left) }
+    }
 
     /// The card's own scrolls by the room the top bar leaves or takes back that are still under way. They run over the
     /// chrome's animation, one reading a frame, so the rule reads none of them: counted, the 54 or so points of a hide's
@@ -226,7 +302,13 @@ extension EnvironmentValues {
     /// One of those scrolls ended: the next reading measures travel from where it left the words.
     func chromeSettled() {
         chromeSettling = max(0, chromeSettling - 1)
-        if chromeSettling == 0 { chrome { $0.rebase() } }
+        guard chromeSettling == 0 else { return }
+        chrome { $0.rebase() }
+        // A hide close to the end: the readings its own scroll swallowed are made up once.
+        if chromeHidden, let lastWords {
+            chrome { $0.scrolled(lastWords) }
+            if !readerScrolls { chromeRested() }
+        }
     }
 
     /// How far the words' offset drops when the top bar steps aside: Home's top inset while the bar shows, less the
@@ -246,7 +328,13 @@ extension EnvironmentValues {
             topShift = PhoneTopShift(count: topShift.count + 1, by: top - old)
         }
         homeTop = top; self.windowTop = windowTop
+        lineFollowsBar()
         if !chromeBarHidden { topLift = Double(max(0, top - windowTop)) }
+    }
+
+    private func lineFollowsBar() {
+        guard chromeLineHidden != chromeBarHidden else { return }
+        withTransaction(Transaction()) { chromeLineHidden = chromeBarHidden }
     }
 
     /// The curve every chrome move takes: stepping aside over `--dur-med`, coming back over `--dur-quick`, both a fade
@@ -270,11 +358,49 @@ extension EnvironmentValues {
             if ride != chromeRide { chromeRide = ride }
             return
         }
-        if hidden { chromeEndRoom = true }
+        if barHidden != chromeBarHidden { barMovesUntil = CACurrentMediaTime() + chromeSeconds(hiding: hidden) + 0.3 }
+        if hidden {
+            if !chromeEndRoom { restHeight = wordsHeight }
+            chromeEndRoom = true
+            switch card {
+            case .current(let id), .past(let id): chromeCard = id
+            case nil: chromeCard = nil
+            }
+        }
+        chromeMoves += 1
+        let move = chromeMoves, ends = CACurrentMediaTime() + chromeSeconds(hiding: hidden)
         withAnimation(chromeAnimation(hiding: hidden), completionCriteria: .removed) {
             chromeHidden = hidden; chromeBarHidden = barHidden; chromeRide = ride
         } completion: { [weak self] in
-            if let self, !self.chromeHidden { self.chromeEndRoom = false }
+            // With a line under the bar SwiftUI at times says a return completed in its first frame. The room under the words
+            // then left before the edges had moved, and UIKit pulled words at their end back by all of it, 90 points.
+            let left = ends - CACurrentMediaTime()
+            guard left > 0 else { self?.chromeMoved(move); return }
+            Task { try? await Task.sleep(for: .seconds(left)); self?.chromeMoved(move) }
+        }
+    }
+    @ObservationIgnored private var chromeMoves = 0
+    /// A move of the chrome ended, unless a later one took its place.
+    private func chromeMoved(_ move: Int) {
+        guard move == chromeMoves else { return }
+        lineFollowsBar()
+        guard !chromeHidden else { return }
+        Task {
+            await wordsHeightRests(during: move)
+            guard move == chromeMoves else { return }
+            chromeEndRoom = false; chromeCard = nil
+        }
+    }
+    /// A return whose first frames were slow is still shortening the scroller once its clock has run out: the room under the
+    /// words leaving then had UIKit pull words at their end back by what was left. Another card, or a line that came or went
+    /// meanwhile, leaves another height than the one before, so a height that stands still for six looks has come to rest too;
+    /// looks, not time, since a stalled main thread moves no frame either.
+    private func wordsHeightRests(during move: Int) async {
+        var last = wordsHeight, looks = 0
+        while move == chromeMoves, looks < 6, let height = wordsHeight, let restHeight, height > restHeight + 0.5 {
+            looks = height == last ? looks + 1 : 0
+            last = height
+            try? await Task.sleep(for: .milliseconds(16))
         }
     }
     /// The captain's Approve and build on comfortable Apple Pencil input: where the Pencil's move rule puts the message
@@ -358,6 +484,7 @@ struct PhoneWorkspace<Tasks: View, Composer: View>: View {
     @Environment(PhoneAppearance.self) private var appearance: PhoneAppearance?
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.phoneOpenSettings) private var openSettings
+    @Environment(\.phoneCloseSheets) private var closeSheets
     @Environment(\.phoneOpenComputer) private var openComputer
     @Environment(\.phoneGlanceOpening) private var glanceOpening
     @Environment(\.phoneLeaveSample) private var leaveSample
@@ -433,7 +560,7 @@ struct PhoneWorkspace<Tasks: View, Composer: View>: View {
             return appearance?.duoPanelsShown != true && !(messageContext.keyboardUp && messageContext.panelFieldFocused)
         }
         // A task record opened from the card must still have a presenting panel on iPad.
-        guard wide, window.folds.isEmpty, messageContext.taskID == nil else { return false }
+        guard wide, window.folds.isEmpty, messageContext.taskID == nil, messageContext.pointTask == nil else { return false }
         return PhoneLayout.cardNeedsPanelRoom(width: messageContext.cardWidth, stage: viewport.width - sidebarWidth - 1)
     }
     private var sharedFoot: Bool {
@@ -448,7 +575,11 @@ struct PhoneWorkspace<Tasks: View, Composer: View>: View {
         shown == .home && pages == .column && (horizontalSize == .compact || phoneOnItsSide(verticalSize)) && !composerOnTop
             && messageContext.cardShown && composer != nil && !maximized
             // The pager's own width, the same under the card or in the pill, so the answer cannot flip as it moves.
-            && (session.call.on ? messageContext.rowFitsInCall : messageContext.rowFits)
+            && (session.call.onAnywhere ? messageContext.rowFitsInCall : messageContext.rowFits)
+    }
+    /// The line under the bar steps aside with it.
+    private var lineStepsAside: Bool {
+        (shown == .home && messageContext.chromeLineHidden) || (shown == .panels && messageContext.panelsBarHidden)
     }
     /// The top bar steps aside: on Home while a card is read, on Panels while a panel is read.
     private var barStepsAside: Bool {
@@ -635,11 +766,15 @@ struct PhoneWorkspace<Tasks: View, Composer: View>: View {
         .sheet(item: Binding(get: { messageContext.linkInput }, set: { messageContext.linkInput = $0 })) { opening in
             PhoneLinkInputSheet(session: session, opening: opening).environment(messageContext)
         }
+        .fullScreenCover(item: Binding(get: { messageContext.browser }, set: { messageContext.browser = $0 })) { opening in
+            PhoneBrowserScreen(opening: opening, session: session) { messageContext.browser = nil }
+        }
         .modifier(PhoneCardMenus(home: PhoneHomeMenus(session: session, context: messageContext)))
         // The first reading is the layout the workspace opens in, so the bar starts there.
         .onChange(of: paged, initial: true) { old, paged in if old == paged { wideBar = paged } else { settle(paged) } }
         .onChange(of: shown == .home, initial: true) { _, visible in messageContext.cardsVisible = visible; panels.homeVisible = visible }
-        .modifier(PhoneCallInWorkspace(call: session.call, context: messageContext, offered: session.offersCall && !callCovered))
+        .modifier(PhoneCallInWorkspace(call: session.call, context: messageContext, offered: session.offersCall && !callCovered,
+                                       canChange: session.canChange))
         .onChange(of: session.projectFocus, initial: true) { _, focus in messageContext.projectFocus = focus; panels.focus = focus }
         // The message box is Home's alone, so a keyboard typing into it closes with the tab it leaves.
         .onChange(of: shown) { _, tab in if tab != .home { dismissPhoneKeyboard() } }
@@ -655,6 +790,7 @@ struct PhoneWorkspace<Tasks: View, Composer: View>: View {
             messageContext.restoring = id
         }
         .onChange(of: messageContext.showOnHome) { _, id in if id != nil { selection = .home } }
+        .onChange(of: messageContext.homeCleared) { _, _ in closeSheets() }
         // A panel's draft starts the message on Home, whose message box takes the words once it shows.
         .onChange(of: messageContext.draft) { _, draft in if draft != nil { selection = .home } }
         .onChange(of: messageContext.openSettings) { _, place in
@@ -662,10 +798,11 @@ struct PhoneWorkspace<Tasks: View, Composer: View>: View {
             messageContext.openSettings = nil
             openSettings(place)
         }
-        .onChange(of: messageContext.pointTask) { _, point in
-            guard point != nil, tasks != nil else { return }
-            if paged { rail = .tasks; restoreCard() } else { selection = .tasks }
-        }
+        .modifier(PhoneWaitingTask(session: session, context: messageContext, tab: selection, railOnTasks: rail == .tasks,
+                                   room: PhoneTasksRoom(maximize: appearance?.cardMaximized == true,
+                                                        duoShows: appearance?.duoPanelsShown == true, paged: paged,
+                                                        hidden: paged && (maximized || panelsFolded)),
+                                   showTasks: showTasks))
         // INF-7417: a widget's tap on a working task, its message box or anywhere else.
         .onChange(of: glanceOpening, initial: true) { _, opening in
             guard let opening else { return }
@@ -677,7 +814,7 @@ struct PhoneWorkspace<Tasks: View, Composer: View>: View {
             }
         }
         // INF-4794: a card push's tap opens its card on Home, as the pill's tap does.
-        .onChange(of: session.pushOpens) { _, _ in selection = .home }
+        .onChange(of: session.pushOpens) { _, _ in selection = .home; messageContext.pointTask = nil }
         .onChange(of: messageContext.pastCard) { _, id in
             guard let id else { return }
             messageContext.pastCard = nil
@@ -685,8 +822,7 @@ struct PhoneWorkspace<Tasks: View, Composer: View>: View {
         }
         // INF-1524: a card's task key opens its record on Tasks, or in the sidebar beside the stage.
         .onChange(of: messageContext.openTask) { _, key in
-            guard key != nil, tasks != nil else { return }
-            if paged { rail = .tasks; restoreCard() } else { selection = .tasks }
+            if key != nil { showTasks() }
         }
         .onChange(of: paged, initial: true) { _, paged in messageContext.cardSizeOffered = paged }
         .onChange(of: composerOnTop, initial: true) { _, top in messageContext.pencilRoom = top }
@@ -736,6 +872,11 @@ struct PhoneWorkspace<Tasks: View, Composer: View>: View {
         }
     }
 
+    private func showTasks() {
+        guard tasks != nil else { return }
+        if paged { rail = .tasks; restoreCard() } else { selection = .tasks }
+    }
+
     /// A card's task key or a panel's pointing opens the record in the sidebar, so a maximized card gives the split back
     /// for the record to show, as the Mac restores a card for the main message.
     private func restoreCard() {
@@ -759,9 +900,20 @@ struct PhoneWorkspace<Tasks: View, Composer: View>: View {
     private func tab(_ tab: PhoneTab, @ViewBuilder content: () -> some View) -> some View {
         content()
             .safeAreaInset(edge: .top, spacing: 0) {
+                // A card's camera or microphone always shows somewhere: here while its own row does not, the top bar or none.
+                if shown == tab, let capture = PhoneCaptures.shared.running, let on = capture.on, !capture.rowSeen {
+                    CardCaptureChip(capture: capture, on: on).padding(.vertical, 4)
+                }
+            }
+            .safeAreaInset(edge: .top, spacing: 0) {
                 // The focused project's row and the sample's line belong to the top bar, and step aside with it.
-                if !(barStepsAside && shown == tab) { VStack(spacing: 0) {
-                    if session.call.on && callCovered { PhoneCallChip(call: session.call).padding(.bottom, PhoneTheme.space2) }
+                if !(lineStepsAside && shown == tab) { VStack(spacing: 0) {
+                    if callCovered {
+                        if session.call.on { PhoneCallChip(call: session.call).padding(.bottom, PhoneTheme.space2) }
+                        else if let other = session.call.elsewhere {
+                            PhoneOtherCallChip(other: other, session: session).padding(.bottom, PhoneTheme.space2)
+                        }
+                    }
                     reachLine(tab)
                     // INF-2820 piece 2: the focused project's row, under the reach line, across the sidebar and the stage.
                     PhoneFocusRow(session: session).background(tab == .home ? .clear : PhoneTheme.background)
@@ -790,7 +942,7 @@ struct PhoneWorkspace<Tasks: View, Composer: View>: View {
         PhonePagesLayout(pages: pages, composerUnderPanel: composerUnderPanel, composerOnTop: composerOnTop, maximized: maximized,
                          folds: heeded(room).folds, panelsFolded: panelsFolded, openDuo: openDuo,
                          cardWidth: openDuo && !wide ? nil : PhoneLayout.readingWidth(messageContext.cardWidth),
-                         besideRow: besideRow && !messageContext.composerFocused, call: session.call.on,
+                         besideRow: besideRow && !messageContext.composerFocused, call: session.call.onAnywhere,
                          chromeHidden: besideRow && messageContext.chromeHidden, chromeRide: messageContext.chromeRide,
                          chromeSpan: messageContext.chromeSpan, slides: !reduceMotion) {
             if paged {
@@ -883,14 +1035,14 @@ struct PhoneWorkspace<Tasks: View, Composer: View>: View {
     }
 
     private var sampleWords: some View {
-        Text(PhoneMessages.phoneSampleBand()).font(PhoneFont.micro).foregroundStyle(PhoneTheme.secondary)
+        Text(PhoneMessages.phoneSampleBand()).font(PhoneFont.caption).foregroundStyle(PhoneTheme.secondary)
             .multilineTextAlignment(.center)
     }
 
     private var leaveSampleButton: some View {
         // Plain words in the accent, as the reach line's own size, so the line stays one line under the bar.
         Button(PhoneMessages.phoneSampleLeave()) { leaveSample() }
-            .buttonStyle(.plain).font(PhoneFont.micro).foregroundStyle(PhoneTheme.accent)
+            .buttonStyle(.plain).font(PhoneFont.caption).foregroundStyle(PhoneTheme.accent)
             .frame(minHeight: 44).contentShape(Rectangle()).fixedSize()
             .accessibilityIdentifier("leave-sample")
     }
@@ -900,7 +1052,7 @@ struct PhoneWorkspace<Tasks: View, Composer: View>: View {
     /// change taken back says why on its place's own line instead (`ReadOnlySession.takenBack`), until the pill shows it upright.
     /// INF-1524, the captain's pick: on Home a new card is counted beside the pager instead, so only a reply's pill shows there.
     private func noticed(_ content: some View, home: Bool = false) -> some View {
-        content.modifier(PhoneNoticed(session: session, messageContext: messageContext, home: home) { selection = .home })
+        content.modifier(PhoneNoticed(session: session, messageContext: messageContext, home: home) { selection = .home; messageContext.pointTask = nil })
     }
 
     private var activity: some View {
@@ -980,6 +1132,43 @@ private struct PhoneNoticed: ViewModifier {
                 }
             }.animation(.snappy, value: session.notice).animation(.snappy, value: session.changeNotice)
         }
+    }
+}
+
+/// What gives Tasks its room beside Home: the person's Maximize card and Duo choices, and whether its panel is hidden.
+private struct PhoneTasksRoom: Equatable { let maximize, duoShows, paged, hidden: Bool }
+
+/// What brings Tasks forward for a task waiting to open (`PhoneMessageContext.pointTask`), and what drops it.
+/// A modifier with a name of its own, as `PhoneChromeSignals` is, for the main thread's stack (docs/ios.md).
+private struct PhoneWaitingTask: ViewModifier {
+    let session: ReadOnlySession
+    let context: PhoneMessageContext
+    let tab: PhoneTab
+    let railOnTasks: Bool
+    let room: PhoneTasksRoom
+    let showTasks: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: tab) { _, tab in if tab != .tasks { context.pointTask = nil } }
+            .onChange(of: railOnTasks) { _, onTasks in if !onTasks { context.pointTask = nil } }
+            // One reading, since the person's own Maximize or fold drops a waiting task before the hidden panel would
+            // bring it back, while a card that hides the panel by arriving, or a new layout, brings Tasks back for it.
+            .onChange(of: room) { old, now in
+                if (now.maximize && !old.maximize) || (old.duoShows && !now.duoShows) {
+                    context.pointTask = nil
+                } else if context.pointTask != nil, now.hidden || now.paged != old.paged {
+                    showTasks()
+                }
+            }
+            .onChange(of: session.raisedTaskID) { _, id in
+                guard let id else { return }
+                session.raisedTaskID = nil
+                context.pointTask = .init(id: id, record: true)
+            }
+            .onChange(of: context.pointTask) { _, point in
+                if point != nil { showTasks() }
+            }
     }
 }
 
@@ -1073,7 +1262,7 @@ private struct PhoneNoticePill: View {
     var body: some View {
         Button(action: open) {
             HStack(spacing: PhoneTheme.space2) {
-                Text(notice.reply ? PhoneMessages.phoneNoticeReply() : PhoneMessages.phoneNoticeNewCard()).textCase(.uppercase).font(PhoneFont.micro).tracking(PhoneFont.labelTracking)
+                Text(notice.reply ? PhoneMessages.phoneNoticeReply() : PhoneMessages.phoneNoticeNewCard()).font(PhoneFont.caption)
                     .foregroundStyle(PhoneTheme.accent).fixedSize()
                 Text(notice.title).font(PhoneFont.callout).foregroundStyle(PhoneTheme.text).lineLimit(1)
             }
@@ -1154,6 +1343,7 @@ struct PhoneActivity: View {
     /// Whether the list follows new lines: true until the reader leaves the bottom, and again once they come back.
     @State private var pinned = true
     @State private var summary: Summary?
+    @Environment(PhoneMessageContext.self) private var messageContext
 
     private struct Summary: Identifiable { let id: Int; let line: ActivityLine }
 
@@ -1184,6 +1374,7 @@ struct PhoneActivity: View {
         .onChange(of: newest) { if pinned { position.scrollTo(edge: .bottom) } }
         // Lines that came while another tab was shown are followed on the way back, too.
         .onAppear { if pinned { position.scrollTo(edge: .bottom) } }
+        .onChange(of: messageContext.homeCleared) { _, _ in summary = nil }
         .sheet(item: $summary) { shown in
             PhoneActivitySummary(line: shown.line, task: task(shown.line.taskKey), project: project(shown.line.taskKey)) {
                 summary = nil
@@ -1278,7 +1469,7 @@ private struct PhoneActivitySummary: View {
 
     private func fact(_ label: String, _ value: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: PhoneTheme.space3) {
-            Text(label).textCase(.uppercase).font(PhoneFont.micro).tracking(PhoneFont.labelTracking).foregroundStyle(PhoneTheme.muted)
+            Text(label).font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted)
                 .frame(width: 64, alignment: .leading)
             Text(value).font(PhoneFont.callout).foregroundStyle(PhoneTheme.secondary).fixedSize(horizontal: false, vertical: true)
         }

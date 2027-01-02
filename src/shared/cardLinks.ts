@@ -1,7 +1,8 @@
 import { z } from "zod";
 import type { Card } from "./cards";
+import { ALLOW_CLOUD_OP } from "./hostOps";
 import { CHANGE_SETTING_OP } from "./settingPress";
-import { SHARED_NAME_MAX } from "./share/sharedCard";
+import { SHARED_NAME_MAX } from "./share/noteLimits";
 
 /**
  * A card shared as a link, as the app keeps and shows it (docs/card-links.md, "Sharing from the app"): the Share
@@ -274,6 +275,7 @@ const UNSHAREABLE_HOST_OPS: ReadonlySet<string> = new Set([
   CHANGE_SETTING_OP,
   "confirm-required-action",
   "answer-run-card",
+  ALLOW_CLOUD_OP,
 ]);
 
 /**

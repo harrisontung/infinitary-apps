@@ -2,8 +2,8 @@ import React from "react";
 import {StatusDot} from "../core/StatusDot.jsx";
 // The now panel: what IS, on the right side rail (the activity feed on the
 // left says what happened). Minimal by default - a counts line with a
-// search icon, then rows for "waiting on you" and "working", and
-// the other groups (queued, backlog, done · 7d) collapsed to a count.
+// search icon, then rows for "waiting on you", "working" and
+// "queued", and the other groups (backlog, done, 7d) collapsed to a count.
 // A row is a status dot, the task key in dim mono before the title, and
 // nothing after it but, while its computer cannot take work, why (the
 // production row's reach words; this mock leaves them out); one dim word
@@ -11,28 +11,28 @@ import {StatusDot} from "../core/StatusDot.jsx";
 // else in the rail: no chips, meters, models, or ages. Clicking a row is a
 // pointing gesture (it opens the task's record card, or brings its decision
 // card forward); the panel never mutates a task.
-const GROUP_LABEL={waiting:"waiting on you",working:"working",queued:"queued",backlog:"backlog",landed:"done · 7d"};
-const OPEN_BY_DEFAULT={waiting:true,working:true};
+const GROUP_LABEL={waiting:"waiting on you",working:"working",queued:"queued",backlog:"backlog",landed:"done 7d"};
+const STARTS_OPEN={working:true,queued:true};
 export function NowRow({task,onOpen}){
   const depth=Math.min(task.depth||0,3);
-  return <button type="button" onClick={()=>onOpen&&onOpen(task)} title={`${task.key} · ${task.title}`}
+  return <button type="button" onClick={()=>onOpen&&onOpen(task)} title={`${task.key} ${task.title}`}
     style={{display:"grid",gridTemplateColumns:"6px minmax(0,1fr)",alignItems:"center",columnGap:8,width:"100%",boxSizing:"border-box",
       margin:0,padding:"5px 6px",paddingLeft:6+depth*12,border:"none",borderRadius:"var(--radius-s)",background:"transparent",color:"inherit",font:"inherit",textAlign:"left",cursor:"pointer",
       transition:"background var(--dur-fast) var(--ease-out)"}}
     onMouseEnter={(e)=>{e.currentTarget.style.background="var(--bg-3)";}} onMouseLeave={(e)=>{e.currentTarget.style.background="transparent";}}>
     <StatusDot tone={task.tone||"idle"} label={GROUP_LABEL[task.group]||task.group}/>
     <span style={{fontSize:"var(--text-sm)",color:task.group==="waiting"?"var(--fg-1)":"var(--fg-2)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",lineHeight:"var(--leading-body)"}}>
-      <span style={{fontFamily:"var(--font-mono)",fontSize:"var(--text-xs)",color:"var(--fg-3)"}}>{task.key} </span>{task.title}{task.word&&<span style={{color:"var(--fg-3)"}}> · {task.word}</span>}
+      <span style={{fontFamily:"var(--font-mono)",fontSize:"var(--text-xs)",color:"var(--fg-3)"}}>{task.key} </span>{task.title}{task.word&&<span style={{color:"var(--fg-3)"}}> {task.word}</span>}
     </span>
   </button>;
 }
 export function NowGroup({group,rows,open,onToggle,onOpen}){
   if(!rows.length)return null;
-  const collapsible=!OPEN_BY_DEFAULT[group];
+  const collapsible=group!=="waiting";
   return <div data-now-group={group} style={{display:"flex",flexDirection:"column",gap:2}}>
     <button type="button" onClick={collapsible?onToggle:undefined} aria-expanded={collapsible?open:undefined}
       style={{display:"flex",alignItems:"center",gap:8,margin:0,padding:"4px 6px",border:"none",background:"transparent",color:"inherit",font:"inherit",textAlign:"left",cursor:collapsible?"pointer":"default"}}>
-      <span style={{fontSize:"var(--text-xs)",fontWeight:500,letterSpacing:"var(--tracking-label)",textTransform:"uppercase",color:"var(--fg-3)"}}>{GROUP_LABEL[group]}</span>
+      <span style={{fontSize:"var(--text-xs)",fontWeight:500,color:"var(--fg-3)"}}>{GROUP_LABEL[group]}</span>
       {collapsible&&<span style={{fontFamily:"var(--font-mono)",fontSize:"var(--text-xs)",color:"var(--fg-3)"}}>{rows.length}</span>}
       {collapsible&&<span aria-hidden="true" style={{marginLeft:"auto",display:"inline-flex",alignItems:"center",color:"var(--fg-2)",transform:open?"none":"rotate(180deg)",transition:"transform var(--dur-fast) var(--ease-out)"}}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>}
     </button>
@@ -77,7 +77,7 @@ export function NowPanel({counts={waiting:0,working:0},groups={},projects=[],onO
       </div>}
     </div>}
     <div style={{display:"flex",flexDirection:"column",gap:"var(--space-1)",overflowY:"auto",minHeight:0}}>
-      {["waiting","working","queued","backlog","landed"].map((g)=><NowGroup key={g} group={g} rows={(groups[g]||[]).filter(keep)} open={!!open[g]} onToggle={()=>setOpen({...open,[g]:!open[g]})} onOpen={onOpen}/>)}
+      {["waiting","working","queued","backlog","landed"].map((g)=><NowGroup key={g} group={g} rows={(groups[g]||[]).filter(keep)} open={open[g]??!!STARTS_OPEN[g]} onToggle={()=>setOpen({...open,[g]:!(open[g]??!!STARTS_OPEN[g])})} onOpen={onOpen}/>)}
     </div>
   </div>;
 }

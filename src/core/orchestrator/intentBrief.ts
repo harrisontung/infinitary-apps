@@ -8,6 +8,7 @@ import {
   isQuickAnswer,
   type WorkKind,
 } from "@shared/routingPolicy";
+import type { TaskClosedReason, TaskStatus } from "@shared/tasks";
 import { RIGOR_WORDS } from "@shared/vocabulary";
 import { appTool } from "../axi/appToolWords";
 import { ANSWER_CARD_AUTHORING, ANSWER_HANDOFF, BASIS_HANDOFF } from "../prompts/cardContract";
@@ -309,6 +310,11 @@ export type EscalationBriefFacts = {
   previousPullRequest?: { number: number; branch: string; url?: string };
 };
 
+/** The line of a retry's brief naming where the earlier attempt's work is saved. */
+export function previousWorkLine(ref: string): string {
+  return `Its branch is gone, but its work is saved in the repository at ${ref} (\`git log ${ref}\`); read or start from it only if it helps, and do not assume it is right.`;
+}
+
 /**
  * The escalation brief: the ordinary intent template plus one section
  * saying what already failed. The captain's words on that result are the
@@ -335,11 +341,7 @@ export function renderEscalationBrief(
       ? `The previous attempt (${previous}) reported:\n${escalation.previousOutcome}`
       : `The previous attempt (${previous}) finished without a report.`,
   ];
-  if (escalation.previousWork) {
-    lines.push(
-      `Its branch is gone, but its work is saved in the repository at ${escalation.previousWork} (\`git log ${escalation.previousWork}\`); read or start from it only if it helps, and do not assume it is right.`,
-    );
-  }
+  if (escalation.previousWork) lines.push(previousWorkLine(escalation.previousWork));
   const pull = escalation.previousPullRequest;
   if (pull) {
     lines.push(
@@ -516,29 +518,53 @@ export function deliverableFor(
     : "change";
 }
 
+/** What a filing says of its work beyond the intent's own constraints. */
+export type FiledShape = {
+  kind?: WorkKind;
+  in_folder?: boolean;
+  side_effect?: boolean;
+  doer?: string;
+  review_of?: string;
+};
+
 /**
- * Why the first mate's declared kind contradicts what the task delivers, or
- * undefined: an answer kind with neither the read-only nor the operation
- * constraint, nor work in the project's folder (`folder`, an operation as
- * `assertDeliverableConstraints` reads it), would start as a change, told to deliver what its kind says it
- * never ships (#401, INF-10746). Only create_task and spawn_crewmate ask it,
- * at the tool boundary: `deliverableFor` reads saved rows again at start,
- * and a row saved with an answer kind and no constraint keeps starting as
- * it did.
+ * Why a filing by the first mate does not say what it delivers, or
+ * undefined. Two cases would start as a change whose crewmate writes to its
+ * own project with no click:
+ *
+ * - an answer kind with neither the read-only nor the operation constraint,
+ *   nor work in the project's folder, an operation as
+ *   `assertDeliverableConstraints` reads it (#401, INF-10746);
+ * - no kind and no such mark, `unclear` being the reader's abstention rather
+ *   than a kind, where the goal's words may say to post nothing and nothing
+ *   typed does (#3364).
+ *
+ * A filing another typed fact settles needs no kind: a review, whose kind is
+ * the host's; an outside action, whose writes ask already; the first mate's
+ * own work, which no crewmate starts; and the captain's own panels, built in
+ * the personal workspace.
+ *
+ * Only create_task and spawn_crewmate ask it, at the tool boundary:
+ * `deliverableFor` reads saved rows again at start, and a row saved without
+ * a declaration keeps starting as it did.
  */
-export function answerKindRefusal(
-  intent: SpawnIntent,
-  kind: WorkKind | undefined,
-  folder = false,
-): string | undefined {
-  if (!isAnswerKind(kind) || folder) return undefined;
-  const declared = (intent.constraints ?? []).some(
+export function undeclaredWorkRefusal(intent: SpawnIntent, shape: FiledShape): string | undefined {
+  const marked = (intent.constraints ?? []).some(
     (constraint) => constraint.kind === "read-only" || constraint.kind === "operation",
   );
-  return declared
-    ? undefined
-    : // i18n-exempt: served only to the first mate's model at create_task and spawn_crewmate
-      `kind ${kind} is an answer, but no read-only constraint says so, so the task would start as a change that opens a pull request. Add the read-only constraint for work that finds something out and ships nothing, or give a change kind (implement, fix or chore) for work that ships a change.`;
+  if (marked || shape.in_folder) return undefined;
+  const { kind } = shape;
+  if (isAnswerKind(kind))
+    // i18n-exempt: served only to the first mate's model at create_task and spawn_crewmate
+    return `kind ${kind} is an answer, but no read-only constraint says so, so the task would start as a change that opens a pull request. Add the read-only constraint for work that finds something out and ships nothing, or give a change kind (implement, fix or chore) for work that ships a change.`;
+  const settled =
+    shape.review_of?.trim() ||
+    shape.side_effect ||
+    shape.doer === "firstmate" ||
+    intent.kind === "personal-ui";
+  if (settled || (kind && kind !== "unclear")) return undefined;
+  // i18n-exempt: served only to the first mate's model at create_task and spawn_crewmate
+  return "It names neither a kind nor the read-only or operation constraint, so it would start as a change that writes to its project without asking. Add the read-only constraint for work told to post or change nothing, the operation constraint for a named effect, or a change kind (implement, fix or chore) for work that ships a change, a parent of such work included.";
 }
 
 /** Contradictory typed declarations are refused before any task starts (INF-1430). */
@@ -648,10 +674,11 @@ export function renderPicturesSection(pictures: BriefPictures): string {
 /**
  * Which of an answer task's cards closes it (INF-1226): INF-1220's consent
  * card closed its task answered before it signed anything. The crewmate
- * declares the card it goes on from; the host reads only that declaration.
+ * declares the card it goes on from, and the host reads that declaration and
+ * the permission a card's typed fields ask (`asksPermission`), never its words.
  */
 const ANSWER_CONTINUES_CARD =
-  "A card whose choice you go on from rather than your answer, such as a consent before you use something sensitive, declares continues on each revision: that choice comes back to you, and the captain's choice on any other card of yours closes this task as answered, once no other card on it still asks them.";
+  "A card whose choice you go on from rather than your answer, such as a consent before you use something sensitive, declares continues on each revision: that choice comes back to you, as does any choice on a card with allows or validation_request unless you mark that card answering or it offers a plan's parts. The captain's choice on any other card of yours closes this task as answered, once no other card on it still asks them.";
 
 /**
  * A captain-asked answer marks its note for explicit Done; the corner
@@ -670,9 +697,10 @@ export const ANSWER_MARK_WORDS = `Mark the card that is your answer answering on
  * task ships nothing, and the worktree is scratch. A plan is its own step
  * since contract 4.6 (docs/sequences.md): an answer task like any other.
  * Both shapes say which of its cards closes it (INF-1226): the captain's
- * choice on a card its crewmate declared `continues` comes back to the
- * crewmate, and a choice on any other closes the task answered once no
- * other card on it still asks (`DeclaredCloses.closeAnsweredTask`).
+ * choice on a card its crewmate declared `continues`, or one that asks a
+ * permission (#3264), comes back to the crewmate, and a choice on any other
+ * closes the task answered once nothing on it still asks
+ * (`DeclaredCloses.closeAnsweredTask`).
  */
 export function renderAnswerShapeSection(internalStep = false, kind?: WorkKind): string {
   const shape = answerShape(internalStep);
@@ -898,6 +926,23 @@ export function renderBranchFromLine(source: { key: string; title: string; ref: 
 }
 
 /**
+ * The same, for a task whose copy lacks its source's last commit, as when the
+ * source closed after the copy was made and its uncommitted edits were saved:
+ * the copy is at `startedAt`, and `ref` names the later work. The crewmate
+ * brings it in, as it does work carried from another computer. A brief read
+ * again merges nothing twice.
+ */
+export function renderBranchFromEarlierLine(source: {
+  key: string;
+  title: string;
+  ref: string;
+  startedAt: string;
+}): string {
+  // i18n-exempt: served to the task's crewmate in its brief, stays English
+  return `Your working copy starts at commit ${source.startedAt}, which does not hold all of ${source.key} "${source.title}"'s work: its last commit is at ${source.ref}, and your branch lacks it. Your first step, before you read or change anything else: run git merge ${source.ref}, then continue from there. If the merge clashes, keep what ${source.key}'s last commit says.`;
+}
+
+/**
  * The line a task that combines several tasks' work reads (`merge_from`,
  * docs/programs.md, "Parts that combine"): its working copy began at the
  * branch work goes into, and it brings in each listed task's saved commit,
@@ -992,8 +1037,11 @@ export type BasisBriefFacts = {
    */
   taskId?: string;
   title: string;
+  /** How it closed; absent while it is open. */
+  ended?: { status: TaskStatus; reason: TaskClosedReason };
   /** The captain's own words on that task, when the record kept them. */
   userWords?: string;
+  updatedAttachmentLocations?: boolean;
   /** Its report, verbatim. */
   outcome?: string;
   /** Its latest typed result, as the host checked it (INF-799 piece 1). */
@@ -1034,15 +1082,21 @@ export type BasisBriefFacts = {
   elsewhere?: CodeElsewhere;
   /** The complete messages under its card, oldest first. */
   thread?: { who: string; text: string }[];
+  updatedReplyAttachmentLocations?: true;
   /** The action the captain chose on its card when it closed, when it closed on one. */
   choice?: string;
   /** The app chose it and its answers under the Decision cards setting, not the captain. */
   automatic?: true;
   /**
    * The captain's answers to the questions its card's body asked, one line
-   * each, as `cardAnswerLines` words them (contract 4.22).
+   * each, as `cardAnswerLines` words them (contract 4.22): the form a choice
+   * that goes on with the work submitted, kept proposals included.
    */
   answers?: string[];
+  /** Only what the captain changed, sent with a reply or a declining choice: context, never a submission. */
+  settings?: string[];
+  /** What the captain last did across its cards, when that was not a choice to go on with the work. */
+  stance?: CaptainStance;
   /**
    * What the captain sent with that closing choice from the card's field -
    * its files, each note with where it points, and its pictures by name -
@@ -1050,11 +1104,22 @@ export type BasisBriefFacts = {
    */
   carried?: string[];
   /**
-   * The other cards that answered an answer task, newest first, each with its
-   * own choice, when no plan offer names the one this work builds.
+   * The cards the captain turned down, put off or wrote on since they last
+   * went on, then the other cards that answered an answer task when no plan
+   * offer names the one this work builds; each newest first with its own choice.
    */
-  others?: (AnsweredCardFacts & { title: string })[];
+  others?: OtherCardFacts[];
 };
+
+/**
+ * The captain's last act on a source's cards, when it was no choice to go on
+ * (`goesOnWithWork`): words, or a card put off; or a choice that turned that
+ * card down, which may have asked about one part of the work alone.
+ */
+export type CaptainStance = "in-words" | "declined";
+
+/** One more card of a source; `later` when the captain's last say on it is newer than on the first. */
+export type OtherCardFacts = AnsweredCardFacts & { title: string; later?: true };
 
 /** What a source hands over of one answered card. */
 export type AnsweredCardFacts = Pick<
@@ -1064,9 +1129,11 @@ export type AnsweredCardFacts = Pick<
   | "pictures"
   | "recordings"
   | "thread"
+  | "updatedReplyAttachmentLocations"
   | "choice"
   | "automatic"
   | "answers"
+  | "settings"
   | "carried"
 >;
 
@@ -1110,9 +1177,16 @@ export function joinParts(
   return groups.flatMap((group, index) => (index === 0 ? group : [separator, ...group]));
 }
 
+/**
+ * Why a brief names an earlier task: its `basis`; the `origin` it was found
+ * in; the attempt the captain rejected that a stronger model has `retried`;
+ * the one it is the `replacement` of; or the dropped one it `started-again`.
+ */
+export type BasisSource = "basis" | "origin" | "retried" | "replacement" | "started-again";
+
 export function renderBasisSection(
   facts: BasisBriefFacts,
-  source: "basis" | "origin" | "replacement" = "basis",
+  source: BasisSource = "basis",
   builder = true,
 ): string {
   return briefText(basisSectionParts(facts, source, builder));
@@ -1125,29 +1199,43 @@ export function renderBasisSection(
  */
 export function basisSectionParts(
   facts: BasisBriefFacts,
-  source: "basis" | "origin" | "replacement" = "basis",
+  source: BasisSource = "basis",
   builder = true,
   reviewer = false,
 ): BriefPart[] {
   const { taskId } = facts;
+  const builderBasis = source === "basis" && builder;
+  const standing = sourceStanding(facts, source, builder);
+  const replaces = source === "replacement" || source === "started-again";
+  const ending = replaces || builderBasis || source === "retried" ? endingWords(facts) : "";
   // A replacement link can also hand work over without starting the branch at that work.
+  // i18n-exempt: served to a crewmate in its brief, stays English
   const recover =
-    source === "replacement" && (facts.branch || facts.keptRef || facts.startingRef)
+    replaces && standing !== "set-aside" && (facts.branch || facts.keptRef || facts.startingRef)
       ? " Recover its saved work yourself."
       : "";
   const report = (eventId: number, text: string): BriefPart =>
     taskId ? { taskId, eventId, text } : text;
+  // i18n-exempt: served to a crewmate in its brief, stays English
   const lines: BriefPart[] = [
     source === "basis"
-      ? `This work is grounded in ${facts.key} "${facts.title}", whose answer is the spec for it. What that task established:`
-      : source === "replacement"
-        ? `This task starts dropped work ${facts.key} "${facts.title}" again as its replacement, not a stronger-model retry.${recover} What that task recorded:`
-        : `Recorded origin ${facts.key} "${facts.title}" (discovered-from provenance, not inferred approval). What that task recorded:`,
+      ? standing !== "stands"
+        ? `This task names ${facts.key} "${facts.title}" as its basis.${ending} What that task recorded:`
+        : `This work is grounded in ${facts.key} "${facts.title}", whose answer is the spec for it.${ending} What that task established:`
+      : replaces
+        ? `${source === "started-again" ? `This task starts dropped work ${facts.key} "${facts.title}" again as its replacement` : `This task replaces ${facts.key} "${facts.title}"`}, not a stronger-model retry.${ending}${recover} What that task recorded:`
+        : `Recorded origin ${facts.key} "${facts.title}" (discovered-from provenance, not inferred approval).${source === "retried" ? ` It is the earlier attempt the captain rejected.${ending}` : ""} What that task recorded:`,
   ];
   if (facts.userWords) {
-    lines.push("", `What the captain asked of it, verbatim:`, facts.userWords);
+    lines.push(
+      "",
+      facts.updatedAttachmentLocations
+        ? // i18n-exempt: this is the model's brief, with its saved transcript using the same words.
+          "What the captain asked of it, with attachment locations updated:"
+        : "What the captain asked of it, verbatim:",
+      facts.userWords,
+    );
   }
-  const builderBasis = source === "basis" && builder;
   if (builderBasis && facts.carried?.length) lines.push("", APPROVAL_WORDS_LEAD, ...facts.carried);
   // A review's basis is the builder it reads, whose newest report its review
   // assignment carries: the brief names where the rest are, so a conversation
@@ -1218,16 +1306,83 @@ export function basisSectionParts(
   // An unsafe data reader's choice, answers and replies sit inline between reader-data marks.
   if (lines.some((line) => typeof line === "string" && holdsReaderData(line)))
     lines.push("", fencedListReminder(READER_DATA_LABEL));
-  lines.push(
-    "",
-    "Build on it rather than re-deriving it, and say in your report where it turned out to be wrong.",
-  );
-  if (source === "basis" && builder) lines.push("", BUILDER_HANDOFF_WORDS);
+  lines.push("", CLOSING_WORDS[standing]);
+  if (builderBasis && standing !== "set-aside") lines.push("", BUILDER_HANDOFF_WORDS);
   return joinParts(
     lines.map((line) => [line]),
     "\n",
   );
 }
+
+/**
+ * What the record says a source's work is worth to the task that follows it:
+ * it `stands`; the captain's last say on it was no choice to go on, so it is
+ * theirs `to-read`; it was `set-aside`, dropped or discarded; or the captain
+ * asked to start it `again`, which continues it however it ended.
+ */
+type Standing = "stands" | "to-read" | "set-aside" | "again";
+
+type StandingFacts = Pick<BasisBriefFacts, "ended" | "stance">;
+
+function standingOf(facts: StandingFacts): Exclude<Standing, "again"> {
+  // Failed work was stopped by an error, which turns nothing it found down.
+  if (facts.ended?.status === "dropped" && facts.ended.reason !== "failed") return "set-aside";
+  return facts.stance ? "to-read" : "stands";
+}
+
+function sourceStanding(facts: StandingFacts, source: BasisSource, builder: boolean): Standing {
+  switch (source) {
+    case "started-again":
+      return "again";
+    // The captain rejected that attempt, whether or not its record has closed by now.
+    case "retried":
+      return "set-aside";
+    case "replacement":
+      return standingOf(facts);
+    case "basis":
+      return builder ? standingOf(facts) : "stands";
+    case "origin":
+      return "stands";
+  }
+}
+
+// i18n-exempt: served to a crewmate in its brief, stays English
+const CLOSING_WORDS: Record<Standing, string> = {
+  stands:
+    "Build on it rather than re-deriving it, and say in your report where it turned out to be wrong.",
+  "to-read":
+    "The captain's last say on it was no choice to go on, so read what they wrote and chose on its cards first, the newest above all: build on what they accept rather than re-deriving it, leave what they turn down, and say in your report where it turned out to be wrong.",
+  "set-aside":
+    "That work was set aside, so it is no spec and no approval for this task: this task's own goal and words say what is wanted now. Its report, and any saved work named above, are there to read; take from them only what this task still wants, and say in your report what you took.",
+  again:
+    "Starting it again continues that work: go on from what it saved rather than re-deriving it, change what the captain's words above turned down, and say in your report where it turned out to be wrong.",
+};
+
+/** How a source's work ended, one sentence each with a leading space; empty while it is open and not declined. */
+function endingWords(facts: StandingFacts): string {
+  // i18n-exempt: served to a crewmate in its brief, stays English
+  const closed = facts.ended ? ` ${CLOSED_WORDS[facts.ended.reason]}` : "";
+  // i18n-exempt: served to a crewmate in its brief, stays English
+  const declined =
+    facts.stance === "declined"
+      ? " The captain's last choice on its cards turned one of them down."
+      : "";
+  return `${closed}${declined}`;
+}
+
+// i18n-exempt: served to a crewmate in its brief, stays English
+const CLOSED_WORDS: Record<TaskClosedReason, string> = {
+  landed: "It ended with its change landed.",
+  merged: "It ended with its change merged.",
+  released: "It ended with its change released.",
+  answered: "It ended answered.",
+  settled: "It ended settled.",
+  finished: "It ended finished.",
+  cancelled: "It ended dropped, before it was finished.",
+  discarded: "It ended discarded.",
+  failed: "It ended in a failure, before it was finished.",
+  superseded: "It ended when other work took its place.",
+};
 
 /** Where a source's card is, or its body, with the pictures and recordings it shows. */
 function cardBodyLines(facts: AnsweredCardFacts): string[] {
@@ -1262,19 +1417,40 @@ function cardBodyLines(facts: AnsweredCardFacts): string[] {
 function cardAnswerLinesOf(facts: AnsweredCardFacts, answersLead: string): string[] {
   // i18n-exempt: served to a crewmate in its brief, stays English
   return [
-    ...(facts.thread?.length
-      ? [
-          "",
-          "What was said under its card, newest last:",
-          ...facts.thread.map((message) => `- ${message.who}: ${message.text}`),
-        ]
-      : []),
+    ...threadLines(facts),
     ...(facts.choice ? ["", closedByWords(facts)] : []),
     ...(facts.answers?.length
       ? ["", facts.automatic ? AUTOMATIC_ANSWERS_LEAD : answersLead, ...facts.answers]
       : []),
+    ...settingsLines(facts),
     ...(facts.carried?.length ? ["", BRIEF_CARRIED_LEAD, ...facts.carried] : []),
   ];
+}
+
+function threadLines(
+  facts: Pick<AnsweredCardFacts, "thread" | "updatedReplyAttachmentLocations">,
+): string[] {
+  // i18n-exempt: served to a crewmate in its brief, stays English
+  return facts.thread?.length
+    ? [
+        "",
+        facts.updatedReplyAttachmentLocations
+          ? "What was said under its card, newest last, with attachment locations updated:"
+          : "What was said under its card, newest last:",
+        ...facts.thread.map((message) => `- ${message.who}: ${message.text}`),
+      ]
+    : [];
+}
+
+function settingsLines(facts: Pick<AnsweredCardFacts, "settings">): string[] {
+  // i18n-exempt: served to a crewmate in its brief, stays English
+  return facts.settings?.length
+    ? [
+        "",
+        "What the captain changed on that card beside a reply, or a choice that did not go on with the work (context, not permission; questions they left alone are not listed):",
+        ...facts.settings,
+      ]
+    : [];
 }
 
 /** One of several answered cards' own answers, which supersede nothing on the others. */
@@ -1286,7 +1462,9 @@ function otherCardLines(facts: Pick<BasisBriefFacts, "key" | "others">): string[
   // i18n-exempt: served to a crewmate in its brief, stays English
   return (facts.others ?? []).flatMap((other) => [
     "",
-    `Another card answered ${facts.key} too, "${other.title}". What follows is that card's own:`,
+    other.later
+      ? `The captain's newer say on ${facts.key} is on another of its cards, "${other.title}". What follows is that card's own:`
+      : `Another card answered ${facts.key} too, "${other.title}". What follows is that card's own:`,
     ...cardBodyLines(other),
     ...cardAnswerLinesOf(other, CARD_ANSWERS_LEAD),
   ]);
@@ -1317,13 +1495,16 @@ export function renderReviewedPlanSection(builderKey: string, facts: ApprovalFac
  * tasks when its work turns on them.
  */
 export function renderAnswerBasisSection(facts: ApprovalFacts & { pictures?: string[] }): string {
+  const standing = standingOf(facts);
+  const stands = standing === "stands";
   // i18n-exempt: served to the crewmate in its brief, stays English
-  const section = approvalSection(
-    `This work is built on ${facts.key} "${facts.title}". What the captain chose on its card is below; read its reports with ${appTool("tasks")}, key ${facts.key}, when your work turns on them.`,
+  const approval = approvalSection(
+    `This work ${stands ? "is built on" : "names"} ${facts.key} "${facts.title}"${stands ? "" : " as its basis"}.${endingWords(facts)} What the captain ${stands ? "" : "wrote and "}chose on its card is below; read its reports with ${appTool("tasks")}, key ${facts.key}, when your work turns on them.`,
     facts,
     "The captain's latest submitted settings/answers on it (supersede earlier values):",
     APPROVAL_WORDS_LEAD,
   );
+  const section = stands ? approval : `${approval}\n\n${CLOSING_WORDS[standing]}`;
   // i18n-exempt: served to the crewmate in its brief, stays English
   return facts.cardFile && facts.pictures?.length
     ? [
@@ -1337,7 +1518,18 @@ export function renderAnswerBasisSection(facts: ApprovalFacts & { pictures?: str
 
 type ApprovalFacts = Pick<
   BasisBriefFacts,
-  "key" | "title" | "cardFile" | "choice" | "automatic" | "answers" | "carried" | "others"
+  | "key"
+  | "title"
+  | "ended"
+  | "cardFile"
+  | "thread"
+  | "choice"
+  | "automatic"
+  | "answers"
+  | "settings"
+  | "stance"
+  | "carried"
+  | "others"
 >;
 
 /** A source's saved card, the choice that closed it, its answers and what was sent with it. */
@@ -1357,6 +1549,8 @@ function approvalSection(
           `- ${facts.cardFile}`,
         ]
       : []),
+    // An approval speaks by its choice; words no choice settled are the only account of the rest.
+    ...(standingOf(facts) === "stands" ? [] : threadLines(facts)),
     ...(facts.choice ? ["", closedByWords(facts)] : []),
     ...(facts.answers?.length
       ? [
@@ -1365,6 +1559,7 @@ function approvalSection(
           ...facts.answers,
         ]
       : []),
+    ...settingsLines(facts),
     ...(facts.carried?.length ? ["", carriedLead, ...facts.carried] : []),
     ...otherCardLines(facts),
   ];

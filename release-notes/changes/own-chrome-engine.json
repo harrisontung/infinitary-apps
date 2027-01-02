@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "own-chrome-engine",
+      "reason": "Internal: a task's pages can open in the person's own Chrome, but nothing in the app turns it on yet. The switch, its words and the extension's listing come with changes of their own, and no task browser behaves differently today."
+    }
+  ]
+}

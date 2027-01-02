@@ -17,6 +17,7 @@ import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import type { DarwinCustodyApi } from "../host/darwinSecretCustody";
 import type { LibsecretApi } from "../host/linuxSecretCustody";
 import {
+  OWN_CHROME_KEY_NAMES,
   SECRET_APPROVER_NAMES,
   SECRET_STANDBY_NAMES,
   SECRETS_CUSTODY_NAMES,
@@ -50,15 +51,17 @@ function custody(answers: Record<string, CustodyRemove | Error>) {
 }
 
 describe("the password store a reset clears", () => {
-  it("names the flavor's Secrets and standby lock, and its approval key only on a Mac", () => {
+  it("names the flavor's Secrets, standby lock and Chrome key, and its approval key only on a Mac", () => {
     expect(passwordStoreNames("darwin", "release")).toEqual([
       SECRETS_CUSTODY_NAMES.release,
       SECRET_STANDBY_NAMES.release,
+      OWN_CHROME_KEY_NAMES.release,
       SECRET_APPROVER_NAMES.release,
     ]);
     expect(passwordStoreNames("win32", "dev")).toEqual([
       SECRETS_CUSTODY_NAMES.dev,
       SECRET_STANDBY_NAMES.dev,
+      OWN_CHROME_KEY_NAMES.dev,
     ]);
   });
 
@@ -67,6 +70,8 @@ describe("the password store a reset clears", () => {
       root: "removed",
       "authority-head": "absent",
       "task-uses-head": "removed",
+      "project-uses-head": "removed",
+      "standby-locks-head": "removed",
       "post-quantum": "removed",
       "forge-sign-ins": "removed",
     });
@@ -77,6 +82,8 @@ describe("the password store a reset clears", () => {
       "root",
       "authority-head",
       "task-uses-head",
+      "project-uses-head",
+      "standby-locks-head",
       "post-quantum",
       "forge-sign-ins",
     ]);
@@ -89,6 +96,8 @@ describe("the password store a reset clears", () => {
           root: "removed",
           "authority-head": "unavailable",
           "task-uses-head": "absent",
+          "project-uses-head": "absent",
+          "standby-locks-head": "absent",
           "post-quantum": "absent",
           "forge-sign-ins": "absent",
         }).fake,
@@ -100,6 +109,8 @@ describe("the password store a reset clears", () => {
           root: new Error("denied"),
           "authority-head": "absent",
           "task-uses-head": "absent",
+          "project-uses-head": "absent",
+          "standby-locks-head": "absent",
           "post-quantum": "absent",
           "forge-sign-ins": "absent",
         }).fake,

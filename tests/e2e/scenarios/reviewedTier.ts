@@ -1,6 +1,7 @@
 import { REVIEW_BRIEF_OPENING } from "../../../src/core/orchestrator/intentBrief";
 import { REVIEW_HANDOFF_NEXT } from "../../../src/core/orchestrator/reportWakes";
 import { DECIDED_SO_FAR } from "../../../src/core/orchestrator/reviewHistory";
+import { SAVED_ANSWER } from "../../../src/core/orchestrator/savedAsks";
 import { PERSONAL_WORKSPACE_NAME } from "../../../src/core/paths";
 import { checkSnapshotSummary } from "../../../src/shared/checkSnapshot";
 import type { KeptValidationInput } from "../../../src/shared/liveValidation";
@@ -189,7 +190,7 @@ function firstmateMove({
   if (
     reviewedReport &&
     latestUserTail.includes(`recorded checks: ${CHECK_WORDS.green}`) &&
-    !latestUserTail.includes("Recorded task")
+    !latestUserTail.includes(SAVED_ANSWER)
   ) {
     const taskId = latestUserTail.match(/reported on task ([\w-]+)/)?.[1] ?? "missing";
     // The captain's own project, never the personal workspace the app keeps beside it.

@@ -42,7 +42,7 @@ extension PhoneJourney {
     private var rowProbe: XCUIElement { app.descendants(matching: .any).matching(identifier: "card-row-probe").firstMatch }
 
     /// The bodies beside the shown card have drawn behind their edges, so the next swipe brings a card that is ready.
-    private func waitForBodiesBeside() {
+    func waitForBodiesBeside() {
         let drawn = NSPredicate { [rowProbe] _, _ in rowProbe.exists && rowProbe.label.hasPrefix("beside drawn") }
         XCTAssertEqual(waitForPhonePredicate(drawn, object: nil, timeout: 30), .completed,
                        "The bodies beside the shown card never drew: \(rowProbe.label)")
@@ -232,6 +232,7 @@ extension PhoneJourney {
             } catch { print("Card dismissal state could not be read: \(error)") }
         }
         XCTAssertTrue(dismissed, app.debugDescription)
+        try await undoRunsOut(closing: choice)
         let answered = try await home("card-state", method: "GET")
         let past = try XCTUnwrap(answered["choice"] as? [String: Any])
         let answers = try XCTUnwrap(past["answers"] as? [[String: Any]])

@@ -4,11 +4,10 @@ import { join, relative } from "node:path";
 import type { PersonalManifest } from "@shared/personal/contracts";
 import {
   manifestCapabilities,
-  PERSONAL_ID_MAX_LENGTH,
-  PERSONAL_ID_PATTERN,
   PLUGIN_HOST_SUPPORT,
   personalManifestSchema,
 } from "@shared/personal/manifest";
+import { PERSONAL_ID_MAX_LENGTH, PERSONAL_ID_PATTERN } from "@shared/personal/storeRequest";
 import { type PluginCapabilities, unservableGrants } from "@shared/plugins/manifest";
 import { panelCardsProblem } from "@shared/plugins/panelCards";
 import { type RunbookManifest, runbookPanelId } from "@shared/runbooks";
@@ -16,6 +15,7 @@ import { zodRefusal } from "@shared/zodRefusal";
 import { ZodError } from "zod";
 import {
   compilePersonalModule,
+  type ParsedFiles,
   PERSONAL_ENTRY_FILES,
   PersonalCompileError,
 } from "../personal/compiler";
@@ -261,7 +261,10 @@ export async function checkPluginTree(
   dir: string,
   id: string,
   cacheRoot: string,
-  options: PanelTreeOptions = {},
+  options: PanelTreeOptions & {
+    /** The panel's files as its last check parsed them (`ParsedFiles`). */
+    parsed?: ParsedFiles;
+  } = {},
 ): Promise<CheckedPlugin | TreeRefusal> {
   let raw: unknown;
   try {
@@ -360,6 +363,7 @@ export async function checkPluginTree(
       extensionDir: dir,
       kind: "panel",
       cacheRoot,
+      ...(options.parsed ? { parsed: options.parsed } : {}),
     });
     // Every card, button and command it names is one it has.
     const unnamed = panelCardsProblem(manifest, compiled.views, id);

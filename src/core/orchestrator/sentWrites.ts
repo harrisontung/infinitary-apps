@@ -11,10 +11,10 @@ import type { GithubGatewayService, Target } from "./githubGateway";
 
 /** An accepted start or rerun whose run the watch could not take up. */
 function watchNotStarted(): string {
-  return `The write was accepted, but its run watch could not start. Find the run with ${appTool("github_read")}, then call ${appTool("read_workflow")} with runId alone. Do not repeat the write.`;
+  return `The write was accepted, but its run watch could not start. Find the run with ${appTool("github_read")}, then call ${appTool("read_workflow")} with runId alone and watch true. Do not repeat the write.`;
 }
 function noRunNumber(): string {
-  return `The write was accepted, but it supplied no run number to watch. Find the run with ${appTool("github_read")}, then call ${appTool("read_workflow")} with runId alone. Do not repeat the write.`;
+  return `The write was accepted, but it supplied no run number to watch. Find the run with ${appTool("github_read")}, then call ${appTool("read_workflow")} with runId alone and watch true. Do not repeat the write.`;
 }
 
 /** The reading after a rerun may race GitHub queuing the job, so it tries a few times. */
@@ -298,6 +298,8 @@ export const KIND_REST: Record<
   ApiDialect,
   {
     opensChange: string;
+    /** The field of that call that names the source branch. */
+    source: string;
     /** The call that rewrites a change's description: its path, method and the fields that carry it. */
     description: { path: RegExp; method: "PATCH" | "PUT"; fields: string[] };
     startsPipeline?: string;
@@ -311,6 +313,7 @@ export const KIND_REST: Record<
 > = {
   github: {
     opensChange: "pulls",
+    source: "head",
     // GitHub's issues route is an alias for a pull request's description.
     description: { path: /^(?:pulls|issues)\/(\d+)$/, method: "PATCH", fields: ["body"] },
     retryNamesRun: false,
@@ -319,6 +322,7 @@ export const KIND_REST: Record<
   },
   gitlab: {
     opensChange: "merge_requests",
+    source: "source_branch",
     // GitLab's issues are their own, never a merge request's description.
     description: { path: /^merge_requests\/(\d+)$/, method: "PUT", fields: ["description"] },
     startsPipeline: "pipeline",
@@ -330,6 +334,7 @@ export const KIND_REST: Record<
   },
   bitbucket: {
     opensChange: "pullrequests",
+    source: "source.branch.name",
     // Bitbucket keeps a pull request's description in `description` and its `summary`.
     description: {
       path: /^pullrequests\/(\d+)$/,
@@ -350,6 +355,7 @@ export const KIND_REST: Record<
   // Data Center runs no pipelines of its own; its paths name their API first.
   "bitbucket-data-center": {
     opensChange: "api/pull-requests",
+    source: "fromRef.id",
     description: { path: /^api\/pull-requests\/(\d+)$/, method: "PUT", fields: ["description"] },
     retryNamesRun: false,
     commentWrite: /^api\/pull-requests\/\d+\/comments$/,

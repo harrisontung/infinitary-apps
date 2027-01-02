@@ -19,6 +19,7 @@ import {
   RESPONSE_MISSING_OPENING,
 } from "../../src/core/orchestrator/reportWakes";
 import { renderWake } from "../../src/core/orchestrator/wakes";
+import { FIRSTMATE_PERSONA } from "../../src/core/pi/piResources";
 import { CLAUDE_SEAT_TOOL_PREFIX } from "../../src/core/storage/sessionReader";
 import type { TaskListRow } from "../../src/core/tasks/taskQuery";
 import { type CheckSnapshot, checkSnapshotSchema } from "../../src/shared/checkSnapshot";
@@ -566,6 +567,14 @@ function saidIn(content: unknown): string {
  */
 export function sinceLastUser(body: string): { user: string; results: string[]; tail: string } {
   return sinceLastAsked(body, () => false);
+}
+
+/** What the first mate heard of commands answered behind a saved ask, once per step that heard one. */
+export function lateAnswers(bodies: string[]): string[] {
+  return bodies
+    .filter((body) => body.includes(FIRSTMATE_PERSONA))
+    .map((body) => sinceLastUser(body).user)
+    .filter((heard) => heard.includes("The answer you were told to wait for"));
 }
 
 /**

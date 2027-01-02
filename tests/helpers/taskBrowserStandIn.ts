@@ -1,9 +1,13 @@
 import { join } from "node:path";
 import { englishOf } from "@shared/i18n/said";
 import type { TaskBrowserField } from "@shared/taskBrowser";
+import { onTestFinished } from "vitest";
 import { taskBrowserLimit } from "../../src/core/browser/browserLimit";
 import type { ConnectionGuardOptions } from "../../src/core/browser/connectionGuard";
+import type { HostTyped } from "../../src/core/browser/keys";
 import type { BrowserNode } from "../../src/core/browser/outline";
+import type { OwnChromeChoice } from "../../src/core/browser/ownChrome";
+import type { ProjectServer } from "../../src/core/browser/projectServer";
 import {
   type BrowserReturned,
   type BrowserSlotFree,
@@ -12,21 +16,27 @@ import {
   type TaskBrowsersOptions,
 } from "../../src/core/browser/taskBrowsers";
 import type { WebSignIns } from "../../src/core/browser/webSignIns";
-import type {
-  HostBrowserCookies,
-  HostBrowserEngine,
-  HostBrowserFrame,
-  HostBrowserInput,
-  HostBrowserInputAnswer,
-  HostBrowserOpen,
-  HostBrowserPage,
-  HostCookie,
-  HostDialogAnswer,
-  HostEngineRefused,
-  HostLoadOutcome,
-  HostOriginStorage,
-  HostPageStorage,
-  HostTaskBrowser,
+import {
+  type HostBrowserCookies,
+  type HostBrowserEngine,
+  type HostBrowserFrame,
+  type HostBrowserInput,
+  type HostBrowserInputAnswer,
+  type HostBrowserOpen,
+  type HostBrowserPage,
+  type HostChosen,
+  type HostCookie,
+  type HostDialogAnswer,
+  type HostEngineRefused,
+  type HostLoadOutcome,
+  type HostOriginStorage,
+  type HostOwnChrome,
+  type HostOwnChromeGap,
+  type HostOwnChromeOpen,
+  HostOwnChromeRefused,
+  type HostOwnTab,
+  type HostPageStorage,
+  type HostTaskBrowser,
 } from "../../src/core/host";
 import { MAC_16GB } from "./computerSizes";
 import { scratchDir } from "./scratchDirs";
@@ -47,6 +57,44 @@ export const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0
 
 /** The picture a crewmate's capture answers with: the stand-in page's PNG, as it travels. */
 export const PICTURE = { data: Buffer.from(PNG).toString("base64"), mimeType: "image/png" };
+
+/** What a test says the person chose of their own Chrome; the rest stands as `stopsAndYeses` keeps it. */
+type PersonsChoice = Pick<OwnChromeChoice, "uses" | "asksFirst" | "allowed" | "title"> &
+  Partial<OwnChromeChoice>;
+
+/** The stops kept as the real record keeps them (src/core/browser/ownChromeHere.ts), for a test that says nothing of them. */
+function stopsAndYeses() {
+  const stopped = new Set<string>();
+  return {
+    profile: () => 1,
+    ownWindow: () => false,
+    stopped: (taskId: string) => stopped.has(taskId),
+    stop: (taskId: string) => void stopped.add(taskId),
+    allow: (taskId: string) => void stopped.delete(taskId),
+    refuse: (taskId: string, _sites: readonly string[], was: boolean) => {
+      if (was) stopped.add(taskId);
+    },
+    forget: (taskId: string) => void stopped.delete(taskId),
+  } satisfies Partial<OwnChromeChoice>;
+}
+
+function ownTab(page: FakePage): HostOwnTab {
+  return {
+    letGo: async (show) => {
+      page.passed = "held";
+      page.effects.push(show ? "let go in front" : "let go");
+    },
+    takeBack: async () => {
+      page.passed = undefined;
+      page.effects.push("taken back");
+      return page.current;
+    },
+    leave: () => {
+      page.passed = "left";
+      page.closed = true;
+    },
+  };
+}
 
 export function formNodes(): BrowserNode[] {
   return [
@@ -170,6 +218,11 @@ export class FakePage implements HostBrowserPage {
   pendingBox: Promise<void> | undefined;
   /** Who watches the page now: the view's pictures go here. */
   watcher: ((frame: HostBrowserFrame) => void) | undefined;
+  /** What a tab in the person's own Chrome was opened with; nothing for any other page. */
+  inOwnChrome: HostOwnChromeOpen | undefined;
+  /** How that tab passed between its task and the person; `left` stays open in their Chrome, theirs for good. */
+  passed: "held" | "left" | undefined;
+  own: HostOwnTab | undefined;
   /** The size it lays out at: the one it opened at, until the core resizes it. */
   size: { width: number; height: number };
 
@@ -260,6 +313,16 @@ export class FakePage implements HostBrowserPage {
     await this.pendingBox;
     return this.boxes.get(target) ?? null;
   };
+  /** Elements a click has no clear part of, as one whose own controls cover it. */
+  covered = new Set<number>();
+  clearPoint = async (target: number) => {
+    const box = this.boxes.get(target);
+    if (!box) return null;
+    if (this.covered.has(target)) return "covered" as const;
+    const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    this.effects.push(`clear ${target}`);
+    return point;
+  };
   click = async (point: { x: number; y: number }) => {
     this.effects.push(`click ${point.x},${point.y}`);
   };
@@ -269,8 +332,9 @@ export class FakePage implements HostBrowserPage {
   hover = async (point: { x: number; y: number }) => {
     this.effects.push(`hover ${point.x},${point.y}`);
   };
-  drag = async (source: number, destination: number) => {
-    this.effects.push(`drag ${source} ${destination}`);
+  drag = async (source: number, destination: number, options?: { clear?: boolean }) => {
+    if (options?.clear && this.covered.has(source)) return false;
+    this.effects.push(`drag ${source} ${destination}${options?.clear ? " clear" : ""}`);
     return this.boxes.has(source) && this.boxes.has(destination);
   };
   focus = async (target: number, options?: { selectAll?: boolean }) => {
@@ -279,15 +343,26 @@ export class FakePage implements HostBrowserPage {
   insertText = async (text: string) => {
     this.effects.push(`insert ${text}`);
   };
+  /** What stops the next typing at the cursor short, and after how many characters. */
+  typingStops: HostTyped | undefined;
+  /** The time each typing at the cursor was given, in milliseconds. */
+  typingWithin: number[] = [];
+  typeKeys = async (target: number, text: string, withinMs: number): Promise<HostTyped> => {
+    this.typingWithin.push(withinMs);
+    const stops = this.typingStops ?? { typed: Array.from(text).length };
+    const typed = Array.from(text).slice(0, stops.typed).join("");
+    if (typed) this.effects.push(`type ${target} ${typed}`);
+    return stops;
+  };
   press = async (key: string) => {
     this.effects.push(`press ${key}`);
   };
   scroll = async (direction: "up" | "down" | "top" | "bottom") => {
     this.effects.push(`scroll ${direction}`);
   };
-  choose = async (target: number, option: string) => {
+  choose = async (target: number, option: string): Promise<HostChosen> => {
     this.effects.push(`choose ${target} ${option}`);
-    if (target !== 17) return { kind: "not-a-list" as const };
+    if (target !== 17) return { kind: "not-a-list" };
     return option === "Window"
       ? { kind: "chosen" as const }
       : { kind: "no-match" as const, options: ["Aisle", "Window"] };
@@ -405,6 +480,8 @@ export function harness(
     installedOnly?: TaskBrowsersOptions["installedOnly"];
     /** The organization's rules for the browser (docs/task-browser.md, "An organization's rules"); none when absent. */
     rules?: TaskBrowsersOptions["rules"];
+    /** Whether an administrator turned task browsers off (docs/task-browser.md, "When an administrator turns task browsers off"); on when absent. */
+    disabled?: TaskBrowsersOptions["disabled"];
     /** Why no installed browser opens, as the host refuses an open that may use only one; one opens when absent. */
     installedRefusal?: HostEngineRefused;
     /** Which engine the host says draws each browser's first page; none when absent. */
@@ -419,6 +496,14 @@ export function harness(
     session?: string;
     /** The pages' saved starts; none, so `--start` is refused, when absent. */
     starts?: TaskBrowsersOptions["starts"];
+    /** The person's own Chrome (docs/task-browser.md, "The person's own Chrome"), and what they chose of it; none when absent. */
+    ownChrome?: PersonsChoice & {
+      gap?: () => HostOwnChromeGap | undefined;
+      /** What a press that opens Chrome reaches. */
+      way?: HostOwnChrome["way"];
+      /** A real one in place of the stand-in. */
+      host?: HostOwnChrome;
+    };
     /** Runs as each change is told, after it is recorded, so a test can act at that moment. */
     onChange?: (taskId: string) => void;
     /** Where each audit event goes (docs/audit-stream.md); none when absent. */
@@ -429,6 +514,10 @@ export function harness(
     timer?: TaskBrowsersOptions["timer"];
   } = {},
 ) {
+  const { signIns } = options;
+  // The list writes the sites its pages showed after their loads began: past the
+  // file's end, that would make its removed scratch folder again.
+  if (signIns) onTestFinished(async () => void (await signIns.shownSites()));
   const pages: FakePage[] = [];
   const notes: string[] = [];
   const changes: string[] = [];
@@ -450,9 +539,11 @@ export function harness(
   const kept: {
     cookies: FakeJar;
     store: FakeStore;
+    /** What sites stored inside other sites' pages: the storing origin, then the page's. */
+    embedded: [string, string][];
     /** Set to hold Remove all's emptying, as a real profile takes time, or to make it fail. */
     emptying?: () => Promise<void>;
-  } = { cookies: new FakeJar(), store: new FakeStore() };
+  } = { cookies: new FakeJar(), store: new FakeStore(), embedded: [] };
   const host: HostTaskBrowser = {
     open: async (input) => {
       unsignedAtOpen.push(guards.some((guard) => guard.unsigned.some((window) => window.open)));
@@ -464,17 +555,48 @@ export function harness(
       pages.push(page);
       return page;
     },
+    ...(options.ownChrome
+      ? {
+          own: options.ownChrome.host ?? {
+            ready: () => options.ownChrome?.gap?.() === undefined,
+            gap: async () => options.ownChrome?.gap?.(),
+            ...(options.ownChrome.way ? { way: options.ownChrome.way } : {}),
+            open: async (input) => {
+              await options.holdOpen?.();
+              const gap = options.ownChrome?.gap?.();
+              if (gap) throw new HostOwnChromeRefused(gap);
+              const page = new FakePage(input);
+              page.inOwnChrome = input;
+              page.own = ownTab(page);
+              if (input.from instanceof FakePage) {
+                page.current = input.from.current;
+                input.from.closed = true;
+              }
+              const refused = () => Promise.reject(new Error("no storage is read there"));
+              page.storage = { read: refused, write: refused, clear: refused };
+              page.session = page.storage;
+              pages.push(page);
+              return page;
+            },
+          },
+        }
+      : {}),
     ...(options.chooseFiles ? { chooseFiles: options.chooseFiles } : {}),
     ...(options.openApp ? { openApp: options.openApp } : {}),
     kept: {
-      forget: async (pick, origins) => {
+      forget: async (pick, origins, shownIn) => {
         await kept.cookies.remove(pick(kept.cookies.cookies));
         for (const origin of origins) kept.store.origins.delete(origin);
+        // As Chrome does, which clears what a site kept in a page only for a page it is told of.
+        kept.embedded = kept.embedded.filter(
+          ([origin, page]) => !(origins.includes(origin) && shownIn.includes(page)),
+        );
       },
       forgetAll: async () => {
         await kept.emptying?.();
         await kept.cookies.remove([...kept.cookies.cookies]);
         kept.store.origins.clear();
+        kept.embedded = [];
       },
     },
   };
@@ -505,8 +627,10 @@ export function harness(
     ...(options.privateSites ? { privateSites: options.privateSites } : {}),
     ...(options.installedOnly ? { installedOnly: options.installedOnly } : {}),
     ...(options.rules ? { rules: options.rules } : {}),
+    ...(options.disabled ? { disabled: options.disabled } : {}),
     ...(options.audit ? { audit: options.audit } : {}),
     ...(options.auditing ? { auditing: options.auditing } : {}),
+    ...(options.ownChrome ? { ownChrome: { ...stopsAndYeses(), ...options.ownChrome } } : {}),
     guard: async (guardOptions) => {
       const guard = {
         ...guardOptions,
@@ -586,6 +710,34 @@ export function openPopup(opener: FakePage, url: string): FakePage | undefined {
     opener.store,
   );
   page.current = url;
+  page.inOwnChrome = opener.inOwnChrome;
+  if (opener.own) page.own = ownTab(page);
   popup.opened(page);
   return page;
+}
+
+/**
+ * Project folders served as the real server does (`serveProjectFolder`,
+ * src/core/browser/projectServer.ts): each on a loopback port of its own,
+ * with whether it was closed. One `refuse` says yes to is not served.
+ */
+export function folderServers(refuse: () => boolean = () => false) {
+  const served: { folder: string; origin: string; closed: boolean }[] = [];
+  const serve = async (folder: string): Promise<ProjectServer> => {
+    if (refuse()) throw new Error("no port to listen on");
+    const record = {
+      folder,
+      origin: `http://127.0.0.1:${41_000 + served.length}`,
+      closed: false,
+    };
+    served.push(record);
+    return {
+      folder,
+      origin: record.origin,
+      close: () => {
+        record.closed = true;
+      },
+    };
+  };
+  return { served, serve };
 }

@@ -27,8 +27,9 @@ function cut(text: string, max: number): string {
  */
 function facts(entry: CrewStatusEntry): string[] {
   const { cardRefused, gate, away, stalled, waiting, line, job, checkBack, hold } = entry;
-  const { thread, review } = entry;
+  const { thread, review, saved } = entry;
   const named: [string, string | undefined][] = [
+    ["saved", saved],
     ["cardRefused", cardRefused && `${cardRefused.reason}, ${cardRefused.title}`],
     // i18n-exempt: matches the served English words of a stop its crew declared
     ["gate", gate?.startsWith("stopped by ") ? gate : undefined],
@@ -63,7 +64,7 @@ export function crewStatusLines(entries: readonly CrewStatusEntry[]): string {
   const lines: string[] = [];
   const counted = new Map<string, number>();
   for (const entry of entries) {
-    const known = NOT_STARTED.has(entry.status) ? [] : facts(entry);
+    const known = NOT_STARTED.has(entry.status) && !entry.saved ? [] : facts(entry);
     if (!RUNNING.has(entry.status) && !STOPPED_SHORT.has(entry.status) && known.length === 0) {
       counted.set(entry.status, (counted.get(entry.status) ?? 0) + 1);
       continue;

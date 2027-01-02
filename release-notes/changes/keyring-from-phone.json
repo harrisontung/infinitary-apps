@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "keyring-from-phone",
+      "kind": "feature",
+      "area": "devices",
+      "title": "Unlock your Linux server's keyring from your phone",
+      "body": "When your first mate lives on a Linux server with no screen, you can now unlock its GNOME Keyring after a restart, or set one up the first time, from your phone or tablet. Type the keyring password in Settings → Secrets approvals, or on the card that asks for a secret; your device confirms it’s you before it sends anything. If the server has no secret store, the page shows the line to run there.",
+      "picture": {
+        "dark": "keyring-from-phone-dark.webp",
+        "light": "keyring-from-phone-light.webp",
+        "alt": "Secrets approvals on a phone, asking for the keyring password for a server named Studio, which goes there once and is kept nowhere, with a password field and an Unlock button"
+      },
+      "docsSite": ["secrets", "a-computer-with-no-screen"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

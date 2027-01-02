@@ -2,9 +2,11 @@ import { needsOwnSettings, opensSettings, takesTaskBrowser } from "@shared/cardS
 import type { CardAction } from "@shared/cards";
 import type { ComposerNotice } from "@shared/composer";
 import type { JoinOutcome, ThisMac } from "@shared/devices";
-import { formatDate, formatTime } from "@shared/i18n/format";
+import { formatDate, formatNumber, formatTime } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
+import { type ReturnRefusal, SIGN_IN_ADDRESS_MAX } from "@shared/signInAddress";
 import { HERE, hereWords } from "../../../shared/deviceNames";
+import { thisDesktop } from "../design/core/desktop";
 
 /**
  * The words an app controlling Firstmate on another Mac says (design skill
@@ -55,9 +57,15 @@ export function changesOff(thisMac: ThisMac | null): boolean {
  * (`linkBack` rose, however short the drop, so a view can stay in reach
  * throughout), or a view's first mate coming back in reach. What the
  * window asked only once is asked again on each (docs/view.md).
+ *
+ * In a paired browser only `linkBack` says so. What its page asks before the
+ * first welcome waits for that welcome (`DoorLink.invoke`), so reaching the
+ * computer the first time brings every answer, while a computer's window has
+ * those reads refused and must ask again.
  */
 export function linkCameBack(before: ThisMac | null, now: ThisMac | null): boolean {
   if (!now) return false;
+  if (thisDesktop().inBrowser) return (now.linkBack ?? 0) > (before?.linkBack ?? 0);
   if (before?.role === now.role && (now.linkBack ?? 0) > (before.linkBack ?? 0)) return true;
   return (
     isView(now) && now.contact === "in-reach" && !(isView(before) && before.contact === "in-reach")
@@ -125,6 +133,17 @@ export function googleUpdateThereWords(mac: ViewMac): string {
  */
 export const RETURN_PASTE_WORDS = {
   lead: (name: string) => m.viewReturnPasteLead({ name }),
+  /** While this computer still listens for the browser, which may yet end on a page that did not work. */
+  get stuck() {
+    return m.viewReturnPasteStuck();
+  },
+  /** Why the first mate's computer did not take what the browser brought back. */
+  notTaken: (mac: ViewMac, why: ReturnRefusal) =>
+    why === "older-there"
+      ? m.viewReturnOlderThere({ mac: mac.name })
+      : why === "too-long"
+        ? m.viewReturnTooLong({ max: formatNumber(SIGN_IN_ADDRESS_MAX) })
+        : m.viewReturnNotTaken({ mac: mac.name }),
   label: (name: string) => m.viewReturnPasteLabel({ name }),
   get placeholder() {
     return m.viewReturnPastePlaceholder();
@@ -249,9 +268,9 @@ export function sinceWhen(at: number, now: number): string {
 
 /**
  * The top line's parts: the dot, the name, what follows it while this
- * window is not simply live - "· catching up" while missed changes arrive
- * or it reads everything again, "· read only" while the Firstmates are too
- * far apart, or "is out of reach · since" - and the time, in mono, that
+ * window is not simply live - "catching up" while missed changes arrive
+ * or it reads everything again, "read only" while the Firstmates are too
+ * far apart, or "is out of reach since" - and the time, in mono, that
  * names the day when it was not today. Live says nothing more than its `ok`
  * dot, whose words say this window controls that computer.
  */

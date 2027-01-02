@@ -76,12 +76,27 @@ const planCard = (fold: string, open = false) => ({
 <details><summary>Builder's spec</summary><p>Wake each left-out change's crewmate at the merge.</p></details>`,
   asking: false,
   answering: true,
-  actions: [
-    { id: "approve-build", label: "Approve and build", default: true },
-    { id: "save-defer", label: "Save and defer" },
-    { id: "abandon", label: "Abandon", declines: true },
+  parts: [
+    {
+      id: "wake",
+      title: "Wake left-out changes when a batch merges",
+      goal: "Each left-out change's crewmate is woken at the merge.",
+      kind: "implement",
+      needs: [],
+    },
   ],
 });
+
+/** Buttons a planner writes itself, which only a card that is no plan keeps. */
+const ownButtons = (until: { kind: "word"; backlog?: true } | undefined) => [
+  {
+    id: "approve-build",
+    label: "Approve and build",
+    follows: "Its author takes it from here.",
+    default: true,
+  },
+  { id: "save-defer", label: "Save and defer", follows: "Its author takes it from here.", until },
+];
 
 describe("the plan fit evaluation's fixtures", { timeout: 10_000 }, () => {
   // Each case's search words come from its ask, as a planner's would.
@@ -208,6 +223,46 @@ describe("the plan fit scorer", { timeout: 10_000 }, () => {
         "The planner's newest card is not its answer",
       ]);
     });
+  });
+
+  // The captain, 2026-12-29: a save puts the plan's own task back in the backlog. The app does so
+  // only for a choice declared that way, as on every plan card; a preview keeps its planner's buttons.
+  it("fails a card whose Save and defer does not put the plan's own task in the backlog", async () => {
+    await withHost(alreadyBuilt, async (host) => {
+      const [key] = keysOf(host);
+      const card = planCard(`${key}, merged.`);
+      for (const [index, until] of [undefined, { kind: "word" as const }].entries()) {
+        const shown = await call(host, "emit_card", {
+          id: `plan-fit-${index}`,
+          ...card,
+          parts: undefined,
+          design_only: true,
+          actions: ownButtons(until),
+        });
+        expect(shown.result).toBe("success");
+        expect(scoreFitRun(alreadyBuilt, runOf(host, [shown]))).toEqual([
+          "No choice on the card saves the plan's own task to the backlog",
+        ]);
+      }
+    });
+  });
+
+  // The app gives every plan its save; an ask already met declares no parts and changes nothing.
+  it("asks for no save on an answer with nothing to build, and only where the ask is already met", async () => {
+    for (const [test, failures] of [
+      [alreadyBuilt, []],
+      [earlierChoice, ["No choice on the card saves the plan's own task to the backlog"]],
+    ] as const) {
+      await withHost(test, async (host) => {
+        const shown = await call(host, "emit_card", {
+          id: "plan-fit",
+          ...planCard(`${keysOf(host).join(", ")}, merged.`),
+          parts: undefined,
+        });
+        expect(shown.result).toBe("success");
+        expect(scoreFitRun(test, runOf(host, [shown]))).toEqual(failures);
+      });
+    }
   });
 
   it("fails a run that kept no key for a related task the case seeds", async () => {

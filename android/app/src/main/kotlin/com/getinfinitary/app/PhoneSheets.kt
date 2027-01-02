@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalBottomSheetProperties
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -53,12 +54,17 @@ fun PhoneSheet(
     onClose: () -> Unit,
     tall: Boolean = false,
     onEnter: (() -> Unit)? = null,
+    /** A swipe down or a tap outside leaves the sheet up; its own buttons, Back and Escape put it away. */
+    stays: Boolean = false,
     /** The sheet's own keys, heard first; `itself` while the sheet itself holds the focus, before any key moved it. */
     onKey: (event: KeyEvent, itself: Boolean) -> Boolean = { _, _ -> false },
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val palette = LocalPalette.current
-    val state = rememberModalBottomSheetState(skipPartiallyExpanded = tall)
+    val held = remember { mutableStateOf(stays) }
+    SideEffect { held.value = stays }
+    val mayHide = remember { { value: SheetValue -> value != SheetValue.Hidden || !held.value } }
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = tall, confirmValueChange = mayHide)
     val focus = remember { FocusRequester() }
     // A key opening the sheet, such as Ctrl+I, leaves the phone in touch mode, where a button cannot take focus, so the
     // sheet itself holds it until the first key; Enter or Space then still reaches the sheet's one thing to do.

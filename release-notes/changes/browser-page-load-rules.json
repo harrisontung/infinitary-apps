@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "browser-page-load-rules",
+      "reason": "A task's browser asks its address rules about a page as the page's load turns to each address, once and in the same way on every engine, with tests for each kind of move. Pages a task may open look and work as before."
+    }
+  ]
+}

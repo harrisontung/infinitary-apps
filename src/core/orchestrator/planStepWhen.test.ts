@@ -65,7 +65,7 @@ const ANDROID_PLAN = {
 describe("a plan's step with a when", () => {
   it("is left out and named when the answer misses it, and the part that needed it goes with it", async () => {
     const h = await plannerWithPlanCard(ANDROID_PLAN);
-    h.supervisor.cardActions.act(h.plan.id, "build", "chrome", {
+    h.supervisor.cardActions.act(h.plan.id, "approve", "chrome", {
       answers: [{ name: "devices", values: ["emulators"], changed: true }],
     });
     await tick();
@@ -99,7 +99,7 @@ describe("a plan's step with a when", () => {
       parts: [lane, journeys],
       required_actions: [{ ...BILLING, prerequisites: ["lab-lane"], at_merge: true }],
     });
-    h.supervisor.cardActions.act(h.plan.id, "build", "chrome", {
+    h.supervisor.cardActions.act(h.plan.id, "approve", "chrome", {
       answers: [{ name: "devices", values: ["emulators"], changed: true }],
     });
     await tick();
@@ -118,7 +118,7 @@ describe("a plan's step with a when", () => {
 
   it("is filed when the answer holds it, and include files it anyway, its task keeping no when", async () => {
     const h = await plannerWithPlanCard(ANDROID_PLAN);
-    h.supervisor.cardActions.act(h.plan.id, "build", "chrome", {
+    h.supervisor.cardActions.act(h.plan.id, "approve", "chrome", {
       answers: [{ name: "devices", values: ["lab"], changed: true }],
     });
     await tick();
@@ -138,7 +138,7 @@ describe("a plan's step with a when", () => {
     expect(filedStep?.action).not.toHaveProperty("when");
 
     const h2 = await plannerWithPlanCard(ANDROID_PLAN);
-    h2.supervisor.cardActions.act(h2.plan.id, "build", "chrome", {
+    h2.supervisor.cardActions.act(h2.plan.id, "approve", "chrome", {
       answers: [{ name: "devices", values: ["emulators"], changed: true }],
     });
     await tick();
@@ -189,8 +189,13 @@ describe("a plan's step with a when", () => {
         title: "Which guard",
         body: "<p>Which guard should it be?</p>",
         actions: [
-          { id: "strict", label: "Strict", default: true },
-          { id: "loose", label: "Loose" },
+          {
+            id: "strict",
+            label: "Strict",
+            follows: "Its author takes it from here.",
+            default: true,
+          },
+          { id: "loose", label: "Loose", follows: "Its author takes it from here." },
         ],
         required_actions: [BILLING],
       } as never),
@@ -254,5 +259,33 @@ describe("start_plan's answer", () => {
     const chained = await updateTask.run({ task: "chain-plan", start_plan: {} } as never);
     expect(chained.text).toContain("Filed");
     expect(chained.text).not.toContain("no filed part needs it");
+  });
+
+  it("names work still open on the plan, and the field that records what replaced it", async () => {
+    const { tools, tasks } = await firstmateSeat();
+    const updateTask = tools.find((tool) => tool.name === "update_task");
+    if (!updateTask) throw new Error("the first mate has no update_task");
+    seedTask(tasks, {
+      id: "saved-plan",
+      title: "Plan the Gemini sign-in",
+      status: "completed",
+      shape: { kind: "research", deliverable: "answer" },
+    });
+    tasks.delivery.declareRequiredActions("saved-plan", {
+      cardId: "card-saved-plan",
+      offerId: "offer-saved",
+      actions: [],
+      chain: { parts: [GUARD], stepNeeds: {} },
+    });
+    seedTask(tasks, {
+      id: "saved-build",
+      title: "Build the saved plan: Gemini sign-in",
+      status: "queued",
+      shape: { kind: "implement", basis: "saved-plan" },
+    });
+    const { text } = await updateTask.run({ task: "saved-plan", start_plan: {} } as never);
+    expect(text).toMatch(
+      /Still open on .*"Build the saved plan: Gemini sign-in"; drop any .* replaced_by naming a part/,
+    );
   });
 });

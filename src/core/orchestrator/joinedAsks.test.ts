@@ -9,7 +9,7 @@
 import { readdirSync } from "node:fs";
 import { LAST_QUESTION_ANSWER, OPENED_TEXT_ANSWER } from "@shared/cards";
 import { setCurrentLanguage } from "@shared/i18n/current";
-import { ALLOW_VALUE, allowFieldOf, integrationApprovalsTitle } from "@shared/integrations";
+import { ALLOW_VALUE, allowFieldOf } from "@shared/integrations";
 import type { IntegrationAsk } from "@shared/writeAsk";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -162,7 +162,11 @@ describe("an asker's waiting calls share one card (INF-18817)", () => {
       for (const n of NINE) h.ask(asker, email(n));
       const [card, ...others] = h.cards();
       expect(others).toEqual([]);
-      expect(card?.title).toBe(integrationApprovalsTitle(9, "Studio mail"));
+      expect(card?.title).toBe(
+        asker === "crewmate"
+          ? "Let “Invite the guests” take 9 actions on Studio mail?"
+          : "Allow 9 actions on Studio mail?",
+      );
       expect(h.rows(card?.id ?? "")).toEqual(IDS);
       expect(card?.body.match(/type="checkbox"[^>]* checked>/g)).toHaveLength(9);
       for (const n of NINE) expect(card?.body).toContain(`guest${n}@example.com`);

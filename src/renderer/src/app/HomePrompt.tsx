@@ -19,11 +19,16 @@ import { ControlOffNotice } from "./ControlOffNotice";
 import { scrollShownCard } from "./cardStage";
 import { mainInputHeld, recordingIntoMain } from "./composer";
 import { DiagnosticsNotice } from "./DiagnosticsNotice";
+import { useGateUp } from "./FirstRunGate";
 import { focusTakenElsewhere } from "./focusRecovery";
+import { interruptFromField, useMessageBoxInterrupt } from "./interrupt";
+import { KeptCopyNotice } from "./KeptCopyNotice";
 import { useCommandKeys } from "./keyHints";
 import { LastTurn, useCardUp } from "./LastTurn";
 import { usePromptFoot } from "./promptFoot";
 import { lastTurnLane, lastTurnRise, promptFoldsRails, promptShellMax } from "./promptGeometry";
+import { QuietNotice } from "./QuietNotice";
+import { RecordLeftNotice } from "./RecordLeftNotice";
 import { foldRails, useShellLayout } from "./shellLayout";
 import { shownEntry } from "./stack";
 import { useShellStore } from "./store";
@@ -71,6 +76,8 @@ export function inputPlaceholder(input: {
   onCall?: boolean;
   /** The phone layout's own hint: beside a card it asks shortly, as its box there is narrow. */
   phone?: "ask" | "message" | undefined;
+  /** The Interrupt button stands over the empty field's end, which leaves the hint less room. */
+  interrupt?: boolean;
 }): readonly string[] {
   if (input.transcribing) return [m.shellPromptTranscribing(), m.shellPromptTranscribingShort()];
   if (input.firstRun?.gateOpen)
@@ -78,9 +85,10 @@ export function inputPlaceholder(input: {
       input.firstRun.freshCheck ? m.shellPromptCheckConnection() : m.shellPromptConnectFirst(),
     ];
   if (input.onCall) return [m.shellPromptOnCall()];
-  if (input.phone === "ask") return [m.phoneComposerAskPlaceholder()];
-  if (input.phone === "message") return [m.phoneComposerPlaceholder()];
-  const typeOnly = [m.shellPromptMessageFirstMate()];
+  const beside = input.interrupt ? [m.shellPromptMessageShortest()] : [];
+  if (input.phone === "ask") return [m.phoneComposerAskPlaceholder(), ...beside];
+  if (input.phone === "message") return [m.phoneComposerPlaceholder(), ...beside];
+  const typeOnly = [m.shellPromptMessageFirstMate(), ...beside];
   if (input.returnToMessageKey) {
     const key = typedKeys(input.returnToMessageKey);
     return [
@@ -109,6 +117,7 @@ export function inputPlaceholder(input: {
         m.shellPromptVoice({ key }),
         m.shellPromptVoiceShort({ key }),
         m.shellPromptVoiceShortest({ key }),
+        ...beside,
       ];
 }
 
@@ -143,6 +152,52 @@ const PromptRoom = memo(function PromptRoom() {
 });
 
 /**
+ * Whether the phone's message box is used: from focus reaching its field until
+ * focus leaves the whole box. A press that starts in the box holds it, since a
+ * phone's browser may end the typing before the press lands on Add files or Send.
+ */
+function useBoxInUse(
+  dock: RefObject<HTMLElement | null>,
+  phone: boolean,
+  focused: boolean,
+): boolean {
+  const [inUse, setInUse] = useState(false);
+  if (phone && focused && !inUse) setInUse(true);
+  useEffect(() => {
+    const box = dock.current;
+    if (!phone || !inUse || !box) return;
+    let pressed = false;
+    let owed: number | undefined;
+    const settle = () => {
+      window.clearTimeout(owed);
+      owed = window.setTimeout(() => {
+        if (!pressed && !box.contains(document.activeElement)) setInUse(false);
+      }, 0);
+    };
+    const press = () => {
+      pressed = true;
+    };
+    const release = () => {
+      if (!pressed) return;
+      pressed = false;
+      settle();
+    };
+    settle();
+    const quit = new AbortController();
+    const { signal } = quit;
+    box.addEventListener("focusout", settle, { signal });
+    box.addEventListener("pointerdown", press, { signal });
+    window.addEventListener("pointerup", release, { signal });
+    window.addEventListener("pointercancel", release, { signal });
+    return () => {
+      window.clearTimeout(owed);
+      quit.abort();
+    };
+  }, [dock, phone, inUse]);
+  return phone && inUse;
+}
+
+/**
  * Prompt, window-centred (under the card's column side by side), painted
  * above the stage so it stays clickable. `focusHandled` is the last focus
  * request answered, kept by the shell because Settings unmounts the prompt.
@@ -154,6 +209,8 @@ export const HomePrompt = memo(function HomePrompt({
 }) {
   const phone = usePhoneLayout();
   const [focused, setFocused] = useState(false);
+  const dockRef = useRef<HTMLDivElement>(null);
+  const inUse = useBoxInUse(dockRef, phone, focused);
   const cardShift = useShellStore((s) => s.cardColumnShift);
   const inputText = useShellStore((s) => s.inputText);
   const setInputText = useShellStore((s) => s.setInputText);
@@ -179,6 +236,7 @@ export const HomePrompt = memo(function HomePrompt({
   const transcribing = useShellStore((s) => s.transcribing && s.voiceField === null);
   const firstRun = useShellStore((s) => s.firstRun);
   const held = useShellStore(mainInputHeld);
+  const gateUp = useGateUp();
   const typingMark = useTypingMark(!held && !focused);
   const returnToMessageKey = useReturnToMessageKey(focused, held);
   const view = useShellStore((s) => s.view);
@@ -192,12 +250,15 @@ export const HomePrompt = memo(function HomePrompt({
   const turns = useCallTurns();
   const onCall = useAnyCallOn();
   const call = useMessageBoxCall();
+  const interrupt = useMessageBoxInterrupt();
   const lastTurnHeights = useShellStore((s) =>
     shownStrip(s, cardUp, turns).map(stripRoundHeight).join(","),
   );
   const heights = lastTurnHeights ? lastTurnHeights.split(",").map(Number) : [];
-  const laneRise = lastTurnRise(heights);
-  const lane = lastTurnLane(heights);
+  // Beside a card on a phone the box rests on one line with no last turn over it, until it is used.
+  const resting = phone && cardUp && !inUse && !onCall;
+  const laneRise = resting ? 0 : lastTurnRise(heights);
+  const lane = resting ? 0 : lastTurnLane(heights);
   // The whole lane, for what sits above the input and must clear it (the gate).
   useEffect(() => {
     const root = document.documentElement;
@@ -300,7 +361,6 @@ export const HomePrompt = memo(function HomePrompt({
   // header, and while a card is up the header steps aside. A foot the
   // headers lift takes the composer's growth down with it, so its top stays
   // clear of the Firstmate's frame.
-  const dockRef = useRef<HTMLDivElement>(null);
   const noticesRef = useRef<HTMLDivElement>(null);
   const footLift = usePromptFoot(dockRef, noticesRef);
   const outerRef = useRef<HTMLDivElement>(null);
@@ -311,7 +371,8 @@ export const HomePrompt = memo(function HomePrompt({
     <div
       ref={outerRef}
       className={phone ? "phone-foot" : undefined}
-      data-focused={phone && focused ? "" : undefined}
+      data-focused={inUse ? "" : undefined}
+      data-resting={resting ? "" : undefined}
       style={phone ? undefined : { position: "absolute", inset: 0, pointerEvents: "none" }}
     >
       {!phone && <PromptRoom />}
@@ -319,6 +380,8 @@ export const HomePrompt = memo(function HomePrompt({
       <div
         ref={dockRef}
         data-prompt-dock=""
+        // The first launch hides the box while its gate shows (./firstRunGate.css).
+        data-gate-up={gateUp ? "" : undefined}
         data-voice-transcribing={transcribing ? "true" : "false"}
         // One of the window's parts F6 moves between (./regions.ts).
         data-window-region="main-message"
@@ -326,6 +389,7 @@ export const HomePrompt = memo(function HomePrompt({
         // the next Esc does what it always does (docs/composer.md "Recall
         // and a failed send").
         onKeyDownCapture={(event) => {
+          if (inputRef.current && interruptFromField(event, inputRef.current)) return;
           if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
           if (event.target !== inputRef.current) return;
           if (!useShellStore.getState().dropReplacing()) return;
@@ -379,9 +443,11 @@ export const HomePrompt = memo(function HomePrompt({
             transcribing,
             returnToMessageKey,
             onCall,
-            phone: phone ? (cardUp && !focused ? "ask" : "message") : undefined,
+            phone: phone ? (cardUp && !inUse ? "ask" : "message") : undefined,
+            interrupt: interrupt !== undefined,
           })}
           call={call}
+          interrupt={interrupt}
           attachments={attachments}
           onAttach={attachImages}
           onPictureTooBig={() => showComposerNotice("picture-too-big")}
@@ -393,6 +459,7 @@ export const HomePrompt = memo(function HomePrompt({
           onRemoveAttachedFile={removeAttachedFile}
           onCaretChange={setInputCaret}
           files={fileIntake}
+          oneLine={resting}
           onRecall={recallLastSent}
           onScrollCard={scrollShownCard}
           replacing={replacing}
@@ -436,7 +503,10 @@ export const HomePrompt = memo(function HomePrompt({
         <VoiceNotice width={noticeWidth} />
         <DiagnosticsNotice width={noticeWidth} />
         <WorkSetupNotice width={noticeWidth} />
+        <RecordLeftNotice width={noticeWidth} />
         <ControlOffNotice width={noticeWidth} />
+        <KeptCopyNotice width={noticeWidth} />
+        <QuietNotice width={noticeWidth} leavesFocusTo={() => inputRef.current} />
       </div>
     </div>
   );

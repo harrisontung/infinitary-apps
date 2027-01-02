@@ -156,6 +156,43 @@ class PhoneSettingsTest {
         assertEquals(read, readings(h.settings))
     }
 
+    /**
+     * INF-20467's plan: two presses on one page show together and leave in the order made, the second only once the first
+     * is answered. When the connection drops between them the second goes back with words and is never sent.
+     */
+    @Test fun aPressBehindAnotherWaitsItsTurnAndIsNeverSentAfterADrop() = runTest {
+        val h = Harness(this)
+        h.reach("full")
+        val configure = PhoneRequest.`projectConfigure`.raw
+        fun sent() = h.computer.invokes.filter { it["channel"].text == configure }.map { it["args"].list.last() }
+        val rigor = PhoneJson.obj("rigor" to JsonPrimitive("reviewed"))
+        val asks = PhoneJson.obj("autonomy" to JsonPrimitive(true))
+        backgroundScope.launch { h.settings.configure("phone-website", rigor) }
+        backgroundScope.launch { h.settings.configure("phone-website", asks) }
+        runCurrent()
+        assertEquals("Only the first has left", listOf<Any?>(rigor), sent())
+        h.computer.answer(only = configure)
+        runCurrent()
+        assertEquals("The second follows its answer", listOf<Any?>(rigor, asks), sent())
+
+        backgroundScope.launch { h.settings.configure("phone-website", asks) }
+        runCurrent()
+        assertEquals("The third waits behind the second", 2, sent().size)
+        h.lose()
+        assertEquals("It is never sent", 2, sent().size)
+        assertEquals(PhoneMessages.`phoneSessionOutOfReach`(`computer` = "Test Mac mini"), h.settings.problem.value)
+    }
+
+    /** INF-20467's plan, reconnecting: a press made just as the computer went out of reach is refused in words. */
+    @Test fun aPressMadeOutOfReachSaysWhyItWasRefused() = runTest {
+        val h = Harness(this)
+        h.reach("full")
+        h.lose()
+        h.answering { h.settings.setRule("rule-friday", "resume") }
+        assertEquals(PhoneMessages.`phoneSessionOutOfReach`(`computer` = "Test Mac mini"), h.settings.problem.value)
+        assertEquals(emptyList<String>(), h.changesSent)
+    }
+
     private fun readings(settings: PhoneSettings): Map<String, Any?> = mapOf(
         "Intelligence" to settings.intelligence.value, "Automation" to settings.automation.value, "Usage" to settings.usage.value,
         "Projects" to settings.projects.value, "Runbooks" to settings.runbooks.value, "the rule" to settings.rule.value,

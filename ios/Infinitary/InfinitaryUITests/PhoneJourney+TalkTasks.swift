@@ -67,12 +67,29 @@ extension PhoneJourney {
         XCTAssertTrue(held.label.contains(try XCTUnwrap(seeded["startReason"] as? String)), held.label)
         XCTAssertFalse(moveEntry("Start now").exists, "One Start, the row's, in the board's Start now's place")
         picture("task-moves")
+        // INF-20467's plan: Queue it, Back to backlog and Drop task move the row at the tap, before the home runs any.
+        let queued = app.descendants(matching: .any).matching(identifier: "group-queued").firstMatch
+        try await whileHeld("inf:task:run", press: { tapOnPhone(moveEntry("Queue it")) }, shows: {
+            XCTAssertTrue(queued.waitForPresence(timeout: 10), "Queue it lists the row under Queued at the tap\n\(app.debugDescription)")
+            XCTAssertTrue(row.waitForPresence(timeout: 10), app.debugDescription)
+            picture("task-queue-at-tap")
+        })
+        pressRow(row)
+        let back = moveEntry("Back to backlog")
+        XCTAssertTrue(back.waitForPresence(timeout: 10), app.debugDescription)
+        try await whileHeld("inf:task:run", press: { tapOnPhone(back) }, shows: {
+            XCTAssertTrue(queued.waitForAbsence(timeout: 10), "Back to backlog takes the row out of Queued at the tap\n\(app.debugDescription)")
+        })
+        pressRow(row)
+        XCTAssertTrue(drop.waitForPresence(timeout: 10), app.debugDescription)
         tapOnPhone(drop)
         let ask = app.alerts.firstMatch
         XCTAssertTrue(ask.waitForPresence(timeout: 10), app.debugDescription)
         XCTAssertEqual(ask.label, seeded["drop"] as? String, "Drop task asks in the record's words")
         picture("task-drop-ask")
-        tapOnPhone(ask.buttons["Drop task"])
+        try await whileHeld("inf:task:run", press: { tapOnPhone(ask.buttons["Drop task"]) }, shows: {
+            XCTAssertTrue(row.waitForAbsence(timeout: 10), "Drop task takes the row off the open list at the tap\n\(app.debugDescription)")
+        })
         let dropped = try await home("row-moves-dropped")
         let writes = try XCTUnwrap(dropped["writes"] as? [[String: Any]])
         XCTAssertTrue(writes.contains { write in
@@ -135,8 +152,94 @@ extension PhoneJourney {
         XCTAssertFalse(app.staticTexts["task-record-reason"].exists, "The pill says nothing beside it")
         // In light and dark, as the release note's picture pair shows it.
         try await appearances("task-record-could-not-start", showing: notice)
+        try await startAgainWorks()
         tapOnPhone(app.buttons["close-record"])
         XCTAssertTrue(notice.waitForAbsence(timeout: 10), app.debugDescription)
+    }
+
+    /// INF-20467's plan: dropped from its record, the task reads Dropped at the tap. Start again is the computer's to judge,
+    /// so its button shows it working and the record keeps saying Dropped; a refusal ends the working mark with its words.
+    private func startAgainWorks() async throws {
+        tapOnPhone(app.buttons["drop-task"])
+        let confirm = app.buttons["drop-confirm"], again = app.buttons["start-again"]
+        XCTAssertTrue(confirm.waitForPresence(timeout: 10), app.debugDescription)
+        try await whileHeld("inf:task:run", press: { tapOnPhone(confirm) }, shows: {
+            XCTAssertTrue(recordReads("Dropped").waitForPresence(timeout: 10), "The record reads Dropped at the tap\n\(app.debugDescription)")
+        })
+        XCTAssertTrue(again.waitForPresence(timeout: 10), app.debugDescription)
+        waitUntilEnabled(again)
+        let refusal = "This task cannot start again yet."
+        try await whileHeld("inf:task:run", refusedWith: refusal, press: { tapOnPhone(again) }, shows: {
+            waitUntilWorking(again, "Start again shows it is working at the tap")
+            XCTAssertTrue(recordReads("Dropped").exists, "Nothing else changes before the computer judges it")
+            picture("task-start-again-working")
+        })
+        let problem = app.staticTexts["task-problem"]
+        XCTAssertTrue(problem.waitForPresence(timeout: 10), app.debugDescription)
+        XCTAssertEqual(problem.label, refusal)
+        XCTAssertEqual(waitForPhonePredicate(NSPredicate(format: "label == %@", "Start again"), object: again, timeout: 10), .completed, again.label)
+    }
+
+    /// INF-18586: a queued task that waits for room offers Start now from its long press and from its record; each asks
+    /// once, naming the computer and what it is short of, Cancel sends nothing, and the confirm sends the Mac's
+    /// `start-anyway`. The home refuses each start, so the row still waits for the next step.
+    private func startAnyway() async throws {
+        let seeded = try await home("room-wait-fixture")
+        let id = try XCTUnwrap(seeded["id"] as? String)
+        let question = try XCTUnwrap(seeded["ask"] as? String)
+        let refusal = "This task changed on your computer. Look at it again."
+        let refuse = #"{"channel":"inf:task:run","words":"\#(refusal)"}"#
+        func sent() async throws -> Int {
+            let state = try await home("talk-state", method: "GET")
+            let writes = try XCTUnwrap(state["writes"] as? [[String: Any]])
+            return writes.filter { ($0["args"] as? [String]) == [id, "start-anyway"] }.count
+        }
+        let row = app.buttons["task-\(id)"]
+        XCTAssertTrue(row.waitForPresence(timeout: 10), app.debugDescription)
+        pressRow(row)
+        let start = moveEntry("Start now")
+        XCTAssertTrue(start.waitForPresence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(start.isEnabled, "Start now runs on a task that waits for room")
+        picture("task-moves-start-anyway")
+        tapOnPhone(start)
+        let ask = app.alerts.firstMatch
+        XCTAssertTrue(ask.waitForPresence(timeout: 10), app.debugDescription)
+        XCTAssertEqual(ask.label, question, "The ask names the computer and what it is short of")
+        picture("task-start-anyway-ask")
+        _ = try await home("refuse-next-change", body: refuse)
+        tapOnPhone(ask.buttons["Start now"])
+        let notice = app.buttons["change-notice"]
+        XCTAssertTrue(notice.waitForPresence(timeout: 10), app.debugDescription)
+        let fromRow = try await sent()
+        XCTAssertEqual(fromRow, 1, "The row's Start now is the Mac's start-anyway")
+        tapOnPhone(notice)
+        XCTAssertTrue(notice.waitForAbsence(timeout: 10))
+        tapOnPhone(row)
+        let next = app.buttons["start-anyway"]
+        XCTAssertTrue(next.waitForPresence(timeout: 10), app.debugDescription)
+        let pressed = next.frame
+        tapOnPhone(next)
+        let asked = app.staticTexts["start-anyway-question"]
+        XCTAssertTrue(asked.waitForPresence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(app.buttons["start-anyway-cancel"].frame.intersects(pressed), "Cancel takes the pressed spot")
+        XCTAssertFalse(app.buttons["start-anyway-confirm"].frame.intersects(pressed), "A second tap there never starts the task")
+        XCTAssertEqual(asked.label, question, "The record asks in the same words")
+        picture("task-record-start-anyway")
+        tapOnPhone(app.buttons["start-anyway-cancel"])
+        XCTAssertTrue(asked.waitForAbsence(timeout: 10), app.debugDescription)
+        let afterCancel = try await sent()
+        XCTAssertEqual(afterCancel, 1, "Cancel sends nothing")
+        tapOnPhone(next)
+        XCTAssertTrue(asked.waitForPresence(timeout: 10), app.debugDescription)
+        _ = try await home("refuse-next-change", body: refuse)
+        tapOnPhone(app.buttons["start-anyway-confirm"])
+        XCTAssertTrue(app.staticTexts[refusal].waitForPresence(timeout: 10), app.debugDescription)
+        let fromRecord = try await sent()
+        XCTAssertEqual(fromRecord, 2, "The record's Start now is the Mac's start-anyway")
+        tapOnPhone(app.buttons["close-record"])
+        _ = try await home("room-wait-gone")
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "group-queued").firstMatch.waitForAbsence(timeout: 10),
+                      "The queued group goes with its one task")
     }
 
     /// One chip of the search's tag row, by the tag's name its label starts with.
@@ -239,15 +342,17 @@ extension PhoneJourney {
     /// INF-3127, the captain's "when a task is pinned, it always show in a "pinned" section in the tasks panel at the
     /// top, no matter what state it's in": Pin from a row's long press lists it once, under Pinned above every group,
     /// and Unpin lists it under its state again.
-    private func pinRow(_ id: String) {
+    /// INF-20467's plan: both show at the tap, while the home still holds the press.
+    private func pinRow(_ id: String) async throws {
         let row = app.buttons["task-\(id)"]
         let pinned = app.descendants(matching: .any).matching(identifier: "group-pinned").firstMatch
         XCTAssertFalse(pinned.exists, "Nothing is pinned yet")
         pressRow(row)
         let pin = moveEntry("Pin")
         XCTAssertTrue(pin.waitForPresence(timeout: 10), app.debugDescription)
-        tapOnPhone(pin)
-        XCTAssertTrue(pinned.waitForPresence(timeout: 10), app.debugDescription)
+        try await whileHeld("inf:task:pin", press: { tapOnPhone(pin) }, shows: {
+            XCTAssertTrue(pinned.waitForPresence(timeout: 10), "Pin lists the row under Pinned at the tap\n\(app.debugDescription)")
+        })
         XCTAssertTrue(row.waitForPresence(timeout: 10), app.debugDescription)
         XCTAssertLessThan(pinned.frame.minY, app.buttons["group-backlog"].frame.minY, "Pinned sits above every group")
         XCTAssertLessThan(pinned.frame.minY, row.frame.minY, "The row lists under Pinned")
@@ -255,8 +360,9 @@ extension PhoneJourney {
         pressRow(row)
         let unpin = moveEntry("Unpin")
         XCTAssertTrue(unpin.waitForPresence(timeout: 10), app.debugDescription)
-        tapOnPhone(unpin)
-        XCTAssertTrue(pinned.waitForAbsence(timeout: 10), app.debugDescription)
+        try await whileHeld("inf:task:pin", press: { tapOnPhone(unpin) }, shows: {
+            XCTAssertTrue(pinned.waitForAbsence(timeout: 10), "Unpin takes it out of Pinned at the tap\n\(app.debugDescription)")
+        })
         XCTAssertTrue(row.waitForPresence(timeout: 10), "Unpinned, it lists under its state again")
     }
 
@@ -274,7 +380,8 @@ extension PhoneJourney {
         picture("tasks-backlog")
         let seeded = try await rowMoves()
         try await failedStartRecord(seeded)
-        pinRow("phone-work")
+        try await startAnyway()
+        try await pinRow("phone-work")
         pinDoneRow(try XCTUnwrap(seeded["done"] as? String))
         // INF-589 item 9: search waits above the list until it is pulled down, and Find a task opens it by key, as on the Mac.
         let search = app.textFields["task-search"]
@@ -346,6 +453,18 @@ extension PhoneJourney {
         XCTAssertTrue(recordReads("Interrupted").waitForPresence(timeout: 10))
         XCTAssertTrue(app.buttons["continue-task"].waitForPresence(timeout: 10))
         picture("task-interrupted")
+        // INF-20467's plan: stopping a started task shows at the tap, and a refusal takes it back with the computer's words.
+        let refusal = "This task changed on your computer. Look at it again."
+        tapOnPhone(app.buttons["drop-task"])
+        let confirm = app.buttons["drop-confirm"]
+        XCTAssertTrue(confirm.waitForPresence(timeout: 10), app.debugDescription)
+        try await whileHeld("inf:task:run", refusedWith: refusal, press: { tapOnPhone(confirm) }, shows: {
+            XCTAssertTrue(recordReads("Dropped").waitForPresence(timeout: 10), "The stop shows at the tap\n\(app.debugDescription)")
+            picture("task-stop-at-tap")
+        })
+        XCTAssertTrue(recordReads("Interrupted").waitForPresence(timeout: 10), "A refused stop is taken back\n\(app.debugDescription)")
+        XCTAssertTrue(app.staticTexts[refusal].waitForPresence(timeout: 5), "The record says why\n\(app.debugDescription)")
+        waitUntilEnabled(app.buttons["continue-task"])
         tapOnPhone(app.buttons["continue-task"])
         tapOnPhone(crewmateTab)
         XCTAssertTrue(stop.waitForPresence(timeout: 20))

@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "unanswered-consents-beside-words",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Your crew is told which of your answers are still missing",
+      "body": "When a reviewer or your first mate writes to a crewmate that has questions waiting for you, the app now adds which questions nobody has answered yet. Before, a message that wrongly said you had approved something was passed on alone, and the work could start without your yes. A task's timeline also says \"question asked\" when a live validation question goes up, where it said \"decision\".",
+      "noPicture": "The added lines are read by the crew, and on screen one timeline phrase changes.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

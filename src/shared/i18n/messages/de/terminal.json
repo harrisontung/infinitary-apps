@@ -7,6 +7,7 @@
   "terminalStepFolderMissing": "Dieser Ordner ist hier nicht vorhanden, also lief nichts.",
   "terminalStepFolderVersion": "Dieser Ordner ist auf einer anderen Version, also lief nichts. Er ist auf:",
   "terminalStepFrom": "Aus deinem Schritt: {title}",
+  "terminalStepLate": "Dieses Fenster hat sich zu spät geöffnet, also lief nichts. Wähle „Im Terminal ausführen“ auf der Karte des Schritts, um es erneut zu öffnen. Drücke Return, um dieses Fenster zu schließen.",
   "terminalStepNotRun": "Du hast vor Return etwas eingegeben, also lief nichts.",
   "terminalStepPress": "Drücke Return, um ihn auszuführen, oder schließe dieses Fenster, um abzubrechen.",
   "terminalStepVersion": "Auf Version {version}, ohne nicht übernommene Änderungen."

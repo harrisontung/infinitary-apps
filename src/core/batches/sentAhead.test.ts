@@ -9,6 +9,7 @@ import { ForgeBranchMissing } from "../forge";
 import { RepoRegistry } from "../workspace/repoRegistry";
 import { seedProject } from "../workspace/seedProject";
 import { Batches } from "./batches";
+import { pushBatch } from "./combine";
 
 // This file chains real git and is not about the utility-QoS clamp, so what
 // the product spawns runs at this run's own priority (tests/helpers/unclampedQos.ts).
@@ -142,18 +143,33 @@ async function home() {
   /** The tasks whose pictures went up, in order, each once as its receipt keeps it. */
   const pictures: string[] = [];
   /** What happens as a story's pictures go up. */
-  const during: { pictures?: () => void } = {};
+  const during: {
+    pictures?: () => void;
+    reading?: (taskId: string) => Promise<void>;
+    /** As a batch's branch is pushed. */
+    push?: () => void;
+  } = {};
+  let clock = Date.UTC(2026, 11, 26);
   const open = () =>
     new Batches({
       repos,
       forgeFor: () => forge,
-      now: () => Date.UTC(2026, 11, 26),
+      now: () => clock,
       approved: (taskId, head) => approved.has(`${taskId} ${head}`),
       live: () => true,
+      // What a change is built on, as the app reads it from the branch: nothing, here.
+      unnamedBase: async ({ taskId }) => {
+        await during.reading?.(taskId);
+        return undefined;
+      },
       story: async ({ taskId }) => {
         if (!pictures.includes(taskId)) pictures.push(taskId);
         during.pictures?.();
         return { region: `The story of ${taskId}.`, projectText: "" };
+      },
+      push: async (input) => {
+        during.push?.();
+        await pushBatch(input);
       },
       settle: () => {},
       sentBack: () => {},
@@ -177,6 +193,16 @@ async function home() {
     pictures,
     during,
     settled,
+    advance: (ms: number) => {
+      clock += ms;
+    },
+    /** A change approved while the project's turns are taken, so nothing waits for its pass. */
+    joins: (change: BatchChange) => {
+      approved.add(`${change.taskId} ${change.head}`);
+      return batches.enqueue(REPO, change);
+    },
+    pause: () => batches.control(REPO, { control: "pause" }),
+    press: () => batches.control(REPO, { control: "start-now" }),
     record: () => batches.record(REPO),
     approve: async (...changes: BatchChange[]) => {
       for (const one of changes) {
@@ -248,17 +274,17 @@ describe("what waits for a batch, sent ahead of its start", () => {
     expect(app.files()).toEqual(BOTH);
   });
 
-  it("sends no file again in a start whose commits are written again on a default branch that just moved", async () => {
+  it("sends the batch's branch alone, as it was sent ahead, though the default branch just moved", async () => {
     const { at, ...app } = await home();
     await app.approve(page(at, "title", 1_000), page(at, "legend", 2_000));
+    const waiting = run(at.home, "rev-parse", "refs/infinitary/practice/head");
     lands(at);
 
-    const started = await app.start();
-    expect(started.map(({ refs }) => refs.sort())).toEqual([
-      [`refs/heads/${app.forge.batch?.branch}`, ...aheadRefs(at.bare)],
+    expect(await app.start()).toEqual([
+      { refs: [`refs/heads/${app.forge.batch?.branch}`], objects: [] },
     ]);
-    expect([timesSent(at, "title", started), timesSent(at, "legend", started)]).toEqual([0, 0]);
-    expect(app.files()).toEqual(["src/legend.ts", "src/other.ts", ...BOTH.slice(1)]);
+    expect(app.forge.batchHead).toBe(waiting);
+    expect(app.files()).toEqual(BOTH);
   });
 
   it("sends no waiting change's file again after the open batch ahead of it was combined again", async () => {
@@ -270,7 +296,9 @@ describe("what waits for a batch, sent ahead of its start", () => {
     await app.withdraw("task-title");
 
     const since = pushes(at).slice(before);
-    expect(since.map(({ refs }) => refs.length)).toEqual([2, 1]);
+    // The batch's branch goes alone, and the ref that keeps what was sent follows it.
+    expect(since.map(({ refs }) => refs.length)).toEqual(since.map(() => 1));
+    expect(since[0]?.refs[0]).toContain(BRANCH);
     expect(timesSent(at, "rows", since)).toBe(0);
     const [ref] = aheadRefs(at.bare);
     expect(run(at.bare, "ls-tree", "--name-only", ref as string, "src/").split("\n")).toEqual([
@@ -360,12 +388,88 @@ describe("what waits for a batch, sent ahead of its start", () => {
     ]);
   });
 
-  it("starts a batch alone where the host refuses the push that carries the ref beside it", async () => {
+  it("starts a batch in one push where the host came to refuse the ref after it was sent", async () => {
     const { at, ...app } = await home();
     await app.approve(page(at, "title", 1_000), page(at, "legend", 2_000));
     lands(at);
     answers(at, refuses(AHEAD));
-    expect((await app.start()).map(({ refs }) => refs.length)).toEqual([2, 1]);
-    expect(app.files()).toEqual(["src/legend.ts", "src/other.ts", ...BOTH.slice(1)]);
+    expect((await app.start()).map(({ refs }) => refs.length)).toEqual([1]);
+    expect(app.files()).toEqual(BOTH);
+  });
+});
+
+// Intent: INF-25886, from the captain's question why starting a batch is not instant, "whenever we
+// want to start merging a batch, we just start right away": a Start now opens what the waiting
+// batch's branch holds, behind no read a pass waits on and no change still being added, and one
+// that takes over 10 seconds says in the log where its time went.
+describe("a Start now from the waiting batch's branch", () => {
+  it("opens while what a change just approved is built on is still being read, and leaves that change in line", async () => {
+    const { at, during, ...app } = await home();
+    await app.approve(page(at, "title", 1_000), page(at, "legend", 2_000));
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    const reading = vi.fn(() => held);
+    during.reading = reading;
+    await app.joins(page(at, "rows", 3_000));
+    await vi.waitFor(() => expect(reading).toHaveBeenCalledWith("task-rows"));
+
+    expect(await app.press()).toBeUndefined();
+    await vi.waitFor(() => expect(app.forge.batch).toBeDefined(), { timeout: 10_000 });
+    expect(app.files()).toEqual(BOTH);
+    expect(app.record().line.map(({ taskId }) => taskId)).toEqual(["task-rows"]);
+    answer();
+    await app.settled();
+  });
+
+  it("writes each of its steps' seconds to the log once it takes over 10 seconds, and nothing before", async () => {
+    const { at, ...app } = await home();
+    await app.approve(page(at, "title", 1_000));
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const slow = () =>
+      warned.mock.calls.map(([words]) => String(words)).filter((words) => /a start/.test(words));
+    const openChange = app.forge.openChange.bind(app.forge);
+    const opensIn = (ms: number) =>
+      vi.spyOn(app.forge, "openChange").mockImplementationOnce((input) => {
+        app.advance(ms);
+        return openChange(input);
+      });
+    opensIn(9_900);
+    await app.start();
+    expect(slow()).toEqual([]);
+
+    // Its one change left, so that batch ended and the next waits for a start of its own.
+    await app.withdraw("task-title");
+    await app.pause();
+    await app.approve(page(at, "legend", 2_000));
+    opensIn(12_000);
+    await app.start();
+    expect(slow()).toEqual([
+      "[batches] repo-meter: a start took 12.0s: turn 0.0s, approvals 0.0s, branch 0.0s, name 0.0s, push 0.0s, open 12.0s",
+    ]);
+    warned.mockRestore();
+  });
+
+  it("writes the same line for a try whose push was cut, and its next try names what went before and its own push", async () => {
+    const { at, during, ...app } = await home();
+    await app.approve(page(at, "title", 1_000));
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const slow = () =>
+      warned.mock.calls.map(([words]) => String(words)).filter((words) => /a start/.test(words));
+    // Both sends of one try reach their limit, and the next goes through.
+    let cuts = 2;
+    during.push = () => {
+      app.advance(cuts > 0 ? 6_000 : 1_000);
+      if (cuts-- > 0) throw Object.assign(new Error("git push was stopped"), { killed: true });
+    };
+    expect(await app.press()).toBeUndefined();
+    await vi.waitFor(() => expect(slow()).toHaveLength(1), { timeout: 10_000 });
+    app.advance(3_000);
+    await app.settled();
+    expect(app.files()).toEqual(["src/parser.ts", "src/report.ts", "src/title.ts"]);
+    expect(slow()).toEqual([
+      "[batches] repo-meter: a start took 12.0s: turn 0.0s, approvals 0.0s, branch 0.0s, name 0.0s, push 12.0s",
+      "[batches] repo-meter: a start took 16.0s: earlier tries 15.0s, push 1.0s",
+    ]);
+    warned.mockRestore();
   });
 });

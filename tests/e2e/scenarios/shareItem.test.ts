@@ -5,6 +5,7 @@ import { SYNC_CAP_MS } from "../../../src/core/jobs/jobManager";
 import type { ShareAnswer } from "../../../src/core/listings/shareCommand";
 import { renderWake } from "../../../src/core/orchestrator/wakes";
 import { backgroundJobReceipt } from "../../../src/core/pi/bashWords";
+import { renderPreviewText } from "../../../src/core/pi/panelTools";
 import { SHARE_COMMAND } from "../../../src/shared/listingShare";
 import { frameServedInput } from "../../../src/shared/servedFrame";
 import type { ScenarioAnswer } from "../mockProvider";
@@ -21,6 +22,7 @@ import { cardTitles, SHARE_ASKED, shareItem } from "./shareItem";
  * owns the share itself.
  */
 const FOLDER = "/tmp/infinitary-share-app-Xk2/workspace/panels/tokyo-clock";
+const COPY = "/tmp/infinitary-share-app-Xk2/worktree/tokyo-clock";
 const LIST = `${SHARE_COMMAND} list`;
 const STATUS = `${SHARE_COMMAND} status`;
 const LISTED: ShareAnswer = {
@@ -62,6 +64,23 @@ test("a share asked in words reads the folder once a list that became a backgrou
   expect(crewmate.next()).toEqual(bash(STATUS));
   crewmate.result(await printed(["status"], { kind: "earlier", command: "list", answer: LISTED }));
   await draftsTheCopy(crewmate);
+});
+
+test("a share asked in words goes on when its list's end follows the host's question about it", async () => {
+  const crewmate = askedInWords();
+  crewmate.next();
+  crewmate.result(backgroundJobReceipt("d869b7d0"));
+  crewmate.next();
+  const question = renderWake({
+    facts: { kind: "check-back-ask", command: LIST, runMs: 420_000, boundMs: 7_200_000 },
+  });
+  const end = jobEndWords(
+    "d869b7d0",
+    LIST,
+    await printed(["list"], { kind: "answer", answer: LISTED }),
+  );
+  crewmate.said(`${question}\n\n${end}`);
+  copiesAndDrafts(crewmate);
 });
 
 /**
@@ -119,15 +138,44 @@ test("a share whose status says nothing was sent is never reported live", async 
 
 type Crewmate = ReturnType<typeof askedInWords>;
 
-/** From the read list to the command it runs next: the copy of the named folder, and its draft. */
+/** From the read list to the draft it runs: the copy of the named folder, then its pictures. Returns the draft. */
 function copiesAndDrafts(crewmate: Crewmate): string {
-  const command = commandOf(crewmate.next());
-  expect(command.split(" && ")[0]).toBe(`cp -R '${FOLDER}' ./tokyo-clock`);
-  expect(command).toContain(`${SHARE_COMMAND} draft --folder "$PWD/tokyo-clock"`);
-  return command;
+  const copied = commandOf(crewmate.next());
+  expect(copied.split(" && ")[0]).toBe(`cp -R '${FOLDER}' ./tokyo-clock`);
+  expect(copied).not.toContain(`${SHARE_COMMAND} draft`);
+  crewmate.result(`copied: ${COPY}`);
+  expect(crewmate.next()).toEqual({
+    calls: [
+      {
+        name: "capture_panel",
+        args: {
+          folder: COPY,
+          samples: `${COPY}.samples.json`,
+        },
+      },
+    ],
+  });
+  crewmate.result(
+    renderPreviewText({
+      ok: true,
+      cut: false,
+      unanswered: [],
+      images: (["dark", "light"] as const).map((theme) => ({
+        theme,
+        width: 640,
+        height: 360,
+        path: `${COPY}/preview-${theme}.png`,
+        data: "",
+        mimeType: "image/png",
+      })),
+    }),
+  );
+  const draft = commandOf(crewmate.next());
+  expect(draft).toContain(`${SHARE_COMMAND} draft --folder "$PWD/tokyo-clock"`);
+  return draft;
 }
 
-/** The rest of the share once the list is read: the copy of the named folder, its draft and its card. */
+/** The rest of the share once the list is read: the copy of the named folder, its pictures, its draft and its card. */
 async function draftsTheCopy(crewmate: Crewmate) {
   copiesAndDrafts(crewmate);
   crewmate.result(await printed(DRAFT, { kind: "answer", answer: ASK }));
@@ -169,6 +217,11 @@ async function looksAgain() {
 
 /** The message that brings a crewmate its background job's end. */
 function jobEnd(jobId: string, command: string, tail: string): string {
+  const body = jobEndWords(jobId, command, tail);
+  return frameServedInput([{ kind: "wake", origin: "agent", body }]).text;
+}
+
+function jobEndWords(jobId: string, command: string, tail: string): string {
   const facts = {
     kind: "job-exit",
     to: "crewmate",
@@ -178,7 +231,7 @@ function jobEnd(jobId: string, command: string, tail: string): string {
     durationMs: SYNC_CAP_MS + 1000,
     tail,
   } as const;
-  return frameServedInput([{ kind: "wake", origin: "agent", body: renderWake({ facts }) }]).text;
+  return renderWake({ facts });
 }
 
 const stands = (state: string, note: string): ShareReply => ({

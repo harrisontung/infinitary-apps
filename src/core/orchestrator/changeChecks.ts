@@ -16,12 +16,22 @@ import {
   waitsToStart,
 } from "@shared/checkSnapshot";
 import { checksTimes } from "@shared/checksSpan";
-import { type ContributionState, contributesUpstream } from "@shared/contributions";
+import {
+  type ContributionState,
+  contributesUpstream,
+  contributionOriginMatches,
+} from "@shared/contributions";
 import { forgeOf, hasChangeRequests, sameRequestLink } from "@shared/forge";
 import { changePageUrl } from "@shared/forgeKinds";
 import { isForkReview } from "@shared/mergeReview";
 import { reviewHolds } from "@shared/pullReview";
 import type { RepoView } from "@shared/repos";
+import {
+  contributionLinesAt,
+  contributionRequestMatches,
+  displaysPinnedContribution,
+  pinnedContributionKind,
+} from "@shared/upstreamChangeLines";
 import { branchWorkGoesInto } from "@shared/workingBranch";
 import { appTool } from "../axi/appToolWords";
 import {
@@ -43,6 +53,7 @@ import { unstepped } from "../freeze/passSteps";
 import { noteStep } from "../session/requestLimit";
 import { appMergedAt, currentChange } from "../storage/changeProjection";
 import type { CiWatch, TaskDelivery, TaskRecord } from "../storage/taskRecords";
+import { ownRunsWith } from "../tasks/ownRuns";
 import type { TaskService } from "../tasks/taskService";
 import {
   type ChangeContext,
@@ -74,7 +85,7 @@ import { approvalOwner, type MergeIssuer } from "./mergeIssuerWords";
 import { ProjectRuns } from "./projectRuns";
 import { publicationPlace } from "./publicationRepo";
 import { told as toldOfComments } from "./pullComments";
-import { observePullReview } from "./pullReviews";
+import { observeChangeDraft, observePullReview } from "./pullReviews";
 import { ReadingTurns } from "./readingTurns";
 import { watchTimedOut } from "./watchQueue";
 import type { VersionAsk, WatchedPlace, WatchRound } from "./watchRound";
@@ -128,6 +139,22 @@ export function hostChecks<T extends { items: ForgeCheck[] }>(reading: T): T {
   const left = (check: ForgeCheck) => isBatchCheckName(check.name);
   if (!reading.items.some(left)) return reading;
   return { ...reading, items: reading.items.filter((check) => !left(check)) };
+}
+
+class SupersededCheckError extends Error {}
+class OvertakenByWatch extends SupersededCheckError {}
+// i18n-exempt: a diagnostic returned to the model that requested the check
+const CONTRIBUTION_SUPERSEDED = "A newer contribution observation superseded this check reading.";
+
+function numberedPullFor(
+  context: ChangeContext,
+  taskId: string,
+  forge: Forge,
+  { number }: ForgeChange,
+) {
+  if (number === undefined || !forge.pull) return undefined;
+  let pending: Promise<ForgePull> | undefined;
+  return () => (pending ??= context.readPull(taskId, forge, number));
 }
 
 export class ChangeChecks {
@@ -225,7 +252,8 @@ export class ChangeChecks {
   ): Promise<WatchedReading> {
     const located = this.context.locate(taskId);
     if ("said" in located) return { kind: "failed", transient: false, problem: located.said };
-    const { record, forge } = located;
+    const { forge } = located;
+    const record = this.beginContributionRead(located.record, forge.kind, true);
     const project = projectOf(located);
     const current = currentChange(record.delivery, located.branch);
     const branch = current.branch;
@@ -267,22 +295,26 @@ export class ChangeChecks {
         }
       }
       if (!change) {
-        const pull = await inTurn(this.namedPull(forge, current.number));
+        const named = await inTurn(this.namedPull(forge, current.number));
         this.assertCheckTarget(record);
-        if (pull) this.observeContribution(record, forge, pull);
+        const pull = this.observeContribution(record, forge, named);
         this.record(record.id, pull?.merged ? "merged" : "no-pr");
         if (pull?.merged)
           this.options.tasks.delivery.recordChangeEvidence(record.id, { headSha: pull.headSha });
         this.missingOnce.delete(taskId);
         return { kind: "gone", ...branchOnly };
       }
+      observeChangeDraft(this.options.tasks, taskId, change, this.context.now());
       change = await this.readiness.readyPrerequisite(taskId, forge, change);
       const batched = this.batchOf(record, branch);
+      const readPull = numberedPullFor(this.context, taskId, forge, change);
+      const contribution = contributesUpstream(record.delivery?.contribution);
+      const sharedPull = contribution ? readPull : undefined;
       const read = hostChecks(
         await inTurn(
           round && asked
-            ? this.roundChecks(round, asked, record.delivery?.ciWatch, forge, change)
-            : forge.checks(change),
+            ? this.roundChecks(round, asked, record.delivery?.ciWatch, forge, change, sharedPull)
+            : forge.checks(change, undefined, sharedPull),
         ),
       );
       const checks = batched
@@ -290,15 +322,7 @@ export class ChangeChecks {
         : read;
       const main = await inTurn(this.mainEvidence(record, forge, change, checks));
       this.assertCheckTarget(record, change);
-      if (
-        contributesUpstream(record.delivery?.contribution) &&
-        change.number !== undefined &&
-        forge.pull
-      ) {
-        const pull = await inTurn(forge.pull(change.number));
-        this.assertCheckTarget(record, change);
-        this.observeContribution(record, forge, pull);
-      }
+      const contributionPull = contribution && readPull ? await inTurn(readPull()) : undefined;
       const words = changeWords(forge, change);
       // Finished checks are when the merge card goes up: the review that may
       // still hold the merge is read with them (docs/forge.md, "A review the
@@ -330,19 +354,21 @@ export class ChangeChecks {
       // all finished but for a run not created yet reads it as finished checks do.
       const reviewed =
         !checks.problem &&
-        change.number !== undefined &&
-        forge.pull &&
+        readPull &&
         (readDraft ||
           (refresh && noneStarted(checks)) ||
           waitsOnlyForRuns(checks.items) ||
           !this.checksPending(record, { change, forge, ...project }, checks))
-          ? await inTurn(forge.pull(change.number).catch(() => undefined))
+          ? await inTurn(readPull().catch(() => undefined))
           : undefined;
       this.assertCheckTarget(record, change);
       const conflict = conflictsAt(reviewed, change.headSha);
       return shared((): WatchedReading => {
         // The reading's record writes run as one step, after every read came back.
         const observationId = (this.options.step ?? unstepped)("evidence-record", () => {
+          const pull =
+            contributionPull && this.observeContribution(record, forge, contributionPull, change);
+          const named = pull?.baseRepoId && pull.url ? { ...change, url: pull.url } : change;
           if (reviewed) this.observeReview(taskId, reviewed);
           const observed = this.observeChecks(taskId, change.headSha, checks, false);
           // The watch's own reading leaves the watch as it is (`watchAfter`),
@@ -350,7 +376,7 @@ export class ChangeChecks {
           this.record(
             record.id,
             "pending",
-            { change, forge, ...project, ...(conflict ? { conflict: true as const } : {}) },
+            { change: named, forge, ...project, ...(conflict ? { conflict: true as const } : {}) },
             "watch",
             false,
             checks.items,
@@ -408,7 +434,9 @@ export class ChangeChecks {
             : {}),
         };
       });
-    } catch (caught) {
+    } catch (failed) {
+      const caught = this.readingError(record, failed);
+      if (caught instanceof SupersededCheckError) return { kind: "superseded" };
       if (isSignInForgeFailure(caught)) {
         return {
           kind: "failed",
@@ -421,7 +449,7 @@ export class ChangeChecks {
         };
       }
       round?.refused(forge, caught);
-      // A spent allowance is a wait until the host's reset (INF-2149).
+      // A rate limit refusal waits until the host resets the limit (INF-2149).
       const retryAt = allowanceResetOf(caught);
       return {
         kind: "failed",
@@ -447,11 +475,12 @@ export class ChangeChecks {
     watch: CiWatch | undefined,
     forge: Forge,
     change: ForgeChange,
+    readPull?: () => Promise<ForgePull>,
   ): Promise<ForgeChecks> {
     const now = this.context.now();
     const answered = await asked.read;
     if (answered && watch?.head === change.headSha && asked.version === change.headSha) {
-      const checks = await round.through(forge, now, () => answered(change));
+      const checks = await round.through(forge, now, () => answered(change, readPull));
       const items = checks && hostChecks(checks).items;
       if (
         checks &&
@@ -471,7 +500,7 @@ export class ChangeChecks {
       )
         return checks;
     }
-    return round.through(forge, now, () => forge.checks(change));
+    return round.through(forge, now, () => forge.checks(change, undefined, readPull));
   }
 
   /**
@@ -555,12 +584,81 @@ export class ChangeChecks {
     }
   }
 
+  // A probe that supplies no matching merge must not supersede a usable check reading.
+  async readContributionMerge(
+    record: TaskRecord,
+    forge: Forge,
+    request: { number: number; origin: string | null | undefined },
+    read: () => Promise<ForgePull>,
+  ): Promise<ForgePull | undefined> {
+    const route = record.delivery?.contribution;
+    if (
+      !route ||
+      forge.kind !== "github" ||
+      request.number !== record.delivery?.prNumber ||
+      !displaysPinnedContribution(record.delivery, record.branch ?? undefined) ||
+      !contributionOriginMatches(route.upstream, request.origin, forge.kind)
+    )
+      return read();
+    let observation = record;
+    try {
+      const pull = await read();
+      this.assertCheckTarget(observation);
+      if (!pull.merged) return pull;
+      if (!contributionRequestMatches(observation.delivery, pull.number, pull.url, pull.baseRepoId))
+        return undefined;
+      observation = this.beginContributionRead(observation, forge.kind);
+      // Reconciliation already owns the merge wake; this observation must not send another.
+      return this.observeContribution(observation, forge, pull, undefined, false);
+    } catch (caught) {
+      throw this.readingError(observation, caught);
+    }
+  }
+
+  private readingError(record: TaskRecord, caught: unknown): unknown {
+    try {
+      this.assertCheckTarget(record);
+      return caught;
+    } catch (obsolete) {
+      return obsolete;
+    }
+  }
+
+  private beginContributionRead(
+    record: TaskRecord,
+    kind: Forge["kind"],
+    watched = false,
+  ): TaskRecord {
+    if (!record.delivery || !contributesUpstream(record.delivery.contribution)) return record;
+    const contributionRead = {
+      id: randomUUID(),
+      ...(watched ? { watched: true as const } : {}),
+      kind: displaysPinnedContribution(record.delivery, record.branch ?? undefined)
+        ? kind
+        : pinnedContributionKind(
+            record.delivery,
+            record.repoId ? this.options.repos.get(record.repoId)?.host : undefined,
+          ),
+    };
+    this.options.tasks.delivery.recordChangeEvidence(record.id, { contributionRead });
+    return { ...record, delivery: { ...record.delivery, contributionRead } };
+  }
+
   private assertCheckTarget(
     record: NonNullable<ReturnType<TaskService["get"]>>,
     read?: ForgeChange,
   ): void {
     const before = record.delivery;
     const now = this.options.tasks.get(record.id)?.delivery;
+    if (
+      contributesUpstream(record.delivery?.contribution) &&
+      (now?.headSha !== record.delivery?.headSha ||
+        now?.prBase !== record.delivery?.prBase ||
+        now?.prNumber !== record.delivery?.prNumber ||
+        now?.prUrl !== record.delivery?.prUrl ||
+        JSON.stringify(now?.contribution) !== JSON.stringify(record.delivery?.contribution))
+    )
+      throw new SupersededCheckError(CONTRIBUTION_SUPERSEDED);
     if (
       now?.checkTarget?.id !== before?.checkTarget?.id ||
       // open_change made another of the branch's requests current meanwhile (#354).
@@ -569,7 +667,13 @@ export class ChangeChecks {
         now.prNumber !== before.prNumber &&
         now.prNumber !== read?.number)
     )
-      throw new Error("A newer pull request selection superseded this check reading.");
+      throw new SupersededCheckError(
+        "A newer pull request selection superseded this check reading.",
+      );
+    if (now?.contributionRead?.id !== before?.contributionRead?.id) {
+      const Superseded = now?.contributionRead?.watched ? OvertakenByWatch : SupersededCheckError;
+      throw new Superseded(CONTRIBUTION_SUPERSEDED);
+    }
   }
 
   private async checkChange(
@@ -698,10 +802,11 @@ export class ChangeChecks {
     };
   }
 
-  async run(taskId: string, audience: Audience = "firstmate"): Promise<CheckRun> {
+  async run(taskId: string, audience: Audience = "firstmate", retry = true): Promise<CheckRun> {
     const located = this.context.locate(taskId);
     if ("said" in located) return { text: located.said, recorded: false };
-    const { record, forge } = located;
+    const { forge } = located;
+    const record = this.beginContributionRead(located.record, forge.kind);
     const project = projectOf(located);
     const current = currentChange(record.delivery, located.branch);
     const branch = current.branch;
@@ -723,9 +828,9 @@ export class ChangeChecks {
         // The pull request the task names may have been merged or closed
         // outside the app: read it by its number, never guessed from its
         // absence among the open ones (FI3-213).
-        const pull = await this.namedPull(forge, current.number);
+        const named = await this.namedPull(forge, current.number);
         this.assertCheckTarget(record);
-        if (pull) this.observeContribution(record, forge, pull);
+        const pull = this.observeContribution(record, forge, named);
         if (pull?.merged) {
           this.record(record.id, "merged");
           this.options.tasks.delivery.recordChangeEvidence(record.id, { headSha: pull.headSha });
@@ -764,18 +869,19 @@ export class ChangeChecks {
       const batched = this.batchOf(record, branch);
       // i18n-exempt: a step name served to the crewmate and the first mate
       noteStep("reading the change's checks");
-      const read = hostChecks(await forge.checks(change));
+      const readPull = numberedPullFor(this.context, taskId, forge, change);
+      const read = hostChecks(await forge.checks(change, undefined, readPull));
       const checks = batched ? this.withBatchCheck(taskId, batched, change.headSha, read) : read;
       // i18n-exempt: a step name served to the crewmate and the first mate
       noteStep("reading the default branch's run of each failed check");
       const main = await this.mainEvidence(record, forge, change, checks);
       // i18n-exempt: a step name served to the crewmate and the first mate
       noteStep("reading the pull request");
-      const mergeability =
-        change.number !== undefined && forge.pull ? await forge.pull(change.number) : undefined;
+      const mergeability = await readPull?.();
       this.assertCheckTarget(record, change);
       if (mergeability) {
-        this.observeContribution(record, forge, mergeability);
+        const observed = this.observeContribution(record, forge, mergeability, change);
+        if (observed?.baseRepoId && observed.url) change = { ...change, url: observed.url };
         this.observeReview(taskId, mergeability);
       }
       this.observeChecks(taskId, change.headSha, checks, audience === "crewmate");
@@ -854,6 +960,7 @@ export class ChangeChecks {
           ...(held ? [held] : []),
           ...(conflictLine ? [conflictLine] : []),
           ...(checks.items.length > 0 ? lines : ["- no checks reported on the head SHA"]),
+          ...(checks.outsideOnly ? [outsideOnlyWords(checks.outsideOnly)] : []),
           ...(noCheckRan(checks.items) && this.projectRunsNoChecks(checked)
             ? [PROJECT_NO_CHECKS_WORDS]
             : []),
@@ -874,7 +981,9 @@ export class ChangeChecks {
           ? { conflict: { words: conflictWords(forge, mergeability?.base ?? change.base, "card") } }
           : {}),
       };
-    } catch (caught) {
+    } catch (failed) {
+      const caught = this.readingError(record, failed);
+      if (retry && caught instanceof OvertakenByWatch) return this.run(taskId, audience, false);
       const message = await failureWithBlock(forge, caught);
       return {
         text: `Could not check CI for task ${record.id}: ${message}`,
@@ -905,6 +1014,7 @@ export class ChangeChecks {
     if (
       record?.repoId &&
       reviewHolds(pull.review) &&
+      !pull.review?.projectRule &&
       !record.delivery?.checkTarget &&
       record.delivery?.prNumber === pull.number &&
       !contributesUpstream(record.delivery?.contribution)
@@ -918,8 +1028,72 @@ export class ChangeChecks {
   }
 
   /** Keep the latest maintainer reading; only a known change wakes the author. */
-  private observeContribution(record: TaskRecord, forge: Forge, pull: ForgePull): void {
-    if (!contributesUpstream(record.delivery?.contribution)) return;
+  private observeContribution(
+    record: TaskRecord,
+    forge: Forge,
+    pull: ForgePull | undefined,
+    expected?: ForgeChange,
+    notify = true,
+  ): ForgePull | undefined {
+    if (!displaysPinnedContribution(record.delivery, record.branch ?? undefined)) return pull;
+    if (forge.kind === "github") {
+      const current = this.options.tasks.get(record.id)?.delivery;
+      if (!current) return undefined;
+      if (!pull) {
+        this.options.tasks.delivery.recordChangeEvidence(record.id, { upstreamLines: undefined });
+        return undefined;
+      }
+      const binding = expected
+        ? {
+            ...current,
+            prNumber: expected.number,
+            prUrl: expected.url ?? pull.url ?? undefined,
+            prBase: expected.base,
+            headSha: expected.headSha,
+          }
+        : { ...current, headSha: pull.headSha, prBase: pull.base };
+      const matches =
+        contributionRequestMatches(binding, pull.number, pull.url, pull.baseRepoId) &&
+        binding.headSha === pull.headSha &&
+        (!binding.prBase || binding.prBase === pull.base);
+      if (matches)
+        this.noteChange(
+          record.id,
+          {
+            forge,
+            change: {
+              ...expected,
+              number: pull.number,
+              url: pull.url ?? null,
+              branch: expected?.branch ?? record.branch ?? "",
+              base: pull.base,
+              headSha: pull.headSha,
+            },
+          },
+          pull.baseRepoId !== undefined &&
+            (contributionRequestMatches(current, pull.number, current.prUrl) ||
+              (current.prNumber === pull.number &&
+                !!contributionLinesAt(current, current.headSha))),
+        );
+      this.options.tasks.delivery.recordChangeEvidence(record.id, {
+        upstreamLines:
+          matches && forge.kind === "github" && pull.diff && current.contribution
+            ? {
+                ...pull.diff,
+                source: "github",
+                origin: current.contribution.upstream.origin,
+                number: pull.number,
+                baseRepoId: pull.baseRepoId,
+                requestUrl: pull.url,
+                head: pull.headSha,
+                baseBranch: pull.base,
+                at: this.context.now(),
+              }
+            : undefined,
+      });
+      if (!matches) return undefined;
+    }
+    if (!pull) return undefined;
     const next: ContributionState = {
       number: pull.number,
       state: pull.merged ? "merged" : pull.state,
@@ -931,7 +1105,7 @@ export class ChangeChecks {
       before.state === next.state &&
       before.updatedAt === next.updatedAt
     )
-      return;
+      return pull;
     this.options.tasks.delivery.recordChangeEvidence(record.id, { contributionState: next });
     // While comments are read for this crewmate, the comment wake says what a
     // comment changed: only a new state wakes here, so one comment never wakes twice.
@@ -940,6 +1114,7 @@ export class ChangeChecks {
       forge.pullComments !== undefined &&
       toldOfComments(record);
     if (
+      notify &&
       before &&
       (before.state !== next.state ||
         (!comments && before.updatedAt && next.updatedAt && before.updatedAt !== next.updatedAt))
@@ -952,6 +1127,7 @@ export class ChangeChecks {
         },
         once: `contribution:${pull.number}:${next.state}:${next.updatedAt ?? pull.headSha}`,
       });
+    return pull;
   }
 
   /**
@@ -1106,7 +1282,17 @@ export class ChangeChecks {
           headSha: checked.change.headSha,
           ...(checked.change.number !== undefined ? { prNumber: checked.change.number } : {}),
           items: checks.map(
-            ({ name, state, manual, expected, failureAllowed, queued, queuedAt, awaited }) => ({
+            ({
+              name,
+              state,
+              manual,
+              expected,
+              failureAllowed,
+              queued,
+              queuedAt,
+              awaited,
+              onReady,
+            }) => ({
               name,
               state,
               ...(manual ? { manual } : {}),
@@ -1115,6 +1301,7 @@ export class ChangeChecks {
               ...(queued && state === "pending" ? { queued } : {}),
               ...(queued && state === "pending" && queuedAt !== undefined ? { queuedAt } : {}),
               ...(awaited ? { awaited } : {}),
+              ...(onReady ? { onReady } : {}),
             }),
           ),
           absenceDeclared: this.absenceDeclared(task, checked),
@@ -1141,6 +1328,9 @@ export class ChangeChecks {
       checks.some((check) => isRedCheckState(check.state)),
       !dropsTold && !!snapshot && onlyStillRunning(told, snapshot),
     );
+    const failedIn = checks.flatMap(({ state, run }) =>
+      run !== undefined && isRedCheckState(state) ? [run] : [],
+    );
     this.options.tasks.delivery.recordChangeEvidence(
       taskId,
       {
@@ -1148,6 +1338,7 @@ export class ChangeChecks {
         ciAt: at,
         checks: snapshot,
         ...checksTimes(actual, checks),
+        ...(failedIn.length > 0 ? { ownRuns: ownRunsWith(task.delivery, failedIn) } : {}),
         ...(change ? { headSha: change.headSha } : {}),
         ...(change?.base ? { prBase: change.base } : {}),
         mainChecks: main,
@@ -1169,6 +1360,7 @@ export class ChangeChecks {
           }
         : undefined,
     );
+    if (checked) this.options.checksRecorded?.(taskId);
   }
 
   /**
@@ -1179,7 +1371,7 @@ export class ChangeChecks {
    * merge") - so the same write names the new change's head and drops that
    * reading; the number and the head never name two changes (INF-1884 R2).
    */
-  noteChange(taskId: string, checked: CheckedChange): void {
+  noteChange(taskId: string, checked: CheckedChange, sameContribution = false): void {
     const task = this.options.tasks.get(taskId);
     if (!task) return;
     const { change, forge } = checked;
@@ -1190,7 +1382,11 @@ export class ChangeChecks {
       (task.delivery?.prNumber !== undefined ? `#${task.delivery.prNumber}` : undefined);
     const oldURL = task.delivery?.prUrl;
     const replaced =
-      change.number !== undefined && !!url && url !== oldURL && !sameRequestLink(url, oldURL);
+      !sameContribution &&
+      change.number !== undefined &&
+      !!url &&
+      url !== oldURL &&
+      !sameRequestLink(url, oldURL);
     const resetChecks = {
       checks: undefined,
       ci: undefined,
@@ -1237,14 +1433,14 @@ export class ChangeChecks {
   /** An unread observation survives a restart until it reaches the crew's durable inbox. */
   /**
    * The project whose batch carries this branch's version: the task's own
-   * branch, or an outside pull request the task reviewed whose click puts it
+   * branch, or a pull request the task reviewed whose click puts it
    * in line (docs/forge.md, "An outside pull request in a batch"), so the
    * watch follows that batch and wakes the task when it fails.
    */
   private batchOf(record: TaskRecord, branch: string): RepoView | undefined {
     // A contributor's branch may carry the task's own branch name; its review decides.
     const target = record.delivery?.checkTarget;
-    if (target && isForkReview(target))
+    if (target && (target.batch || isForkReview(target)))
       return target.batch && target.branch === branch
         ? this.context.ownBatch(record.id, "own")
         : undefined;
@@ -1345,6 +1541,12 @@ function emptyWords(audience: Audience, branch: boolean): string[] {
   ];
 }
 
+/** Why a pass the host's page shows counts for nothing (`ForgeChecks.outsideOnly`). */
+function outsideOnlyWords(names: string[]): string {
+  // i18n-exempt: check_change's answer, which only a model reads
+  return `Not counted: ${names.join(", ")} passed, but only an outside service reported there. This project runs its own pipeline, and none has run at this version, so none of the project's own checks passed. If one should run, start a pipeline on this branch.`;
+}
+
 /** Some check is still queued or running: the only reading a watch waits on. */
 function running(items: { state: ForgeCheckState }[]): boolean {
   return checksStillRunning({ items });
@@ -1423,7 +1625,7 @@ function explainsBlock(checks: ForgeChecks, pull: ForgePull): boolean {
   return (
     checks.complete === false ||
     checks.problem !== undefined ||
-    reviewHolds(pull.review) ||
+    (reviewHolds(pull.review) && !pull.review?.projectRule) ||
     checks.items.some(
       (check) => check.state === "pending" || waitsToStart(check) || isRedCheckState(check.state),
     )

@@ -1,6 +1,7 @@
 import { EventEmitter } from "node:events";
-import type { FSWatcher } from "node:fs";
+import { type FSWatcher, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { STANDBY_DIR } from "@core/standby/keeper";
 import {
   type FolderWatch,
   readTakeOverAsk,
@@ -41,6 +42,24 @@ afterEach(() => {
 });
 
 describe("the window's Take over", () => {
+  // Intent: #2900. The offer said nothing of a file the copy lacked.
+  it("offers a copy that lacks files with their names, and a whole one with none", () => {
+    const workDir = keptCopy();
+    const view = new ViewTakeOver({
+      workDir,
+      deviceId: "studio",
+      authentication: () => undefined,
+      started: () => {},
+      changed: () => {},
+    });
+    views.push(view);
+    expect(view.offer("lost")).not.toHaveProperty("unread");
+    const state = join(workDir, STANDBY_DIR, "state.json");
+    const unread = { count: 1, paths: ["crewmates/t1/big.log"] };
+    writeFileSync(state, JSON.stringify({ ...JSON.parse(readFileSync(state, "utf8")), unread }));
+    expect(view.offer("lost")).toMatchObject({ ready: true, unread });
+  });
+
   it("ends the click's wait when the window stops waiting, with no answer from the work", async () => {
     const workDir = keptCopy();
     const view = new ViewTakeOver({

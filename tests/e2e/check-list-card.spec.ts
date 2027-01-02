@@ -6,6 +6,7 @@ import type { TaskView } from "../../src/shared/tasks";
 import { scratchDir } from "../helpers/scratchDirs";
 import { cardBody } from "./frames";
 import { type GitHubStub, seedGitHubSignIn, seedRepo, startGitHubStub } from "./githubStub";
+import { keepHighlights } from "./highlights";
 import { type LaunchedApp, launchApp } from "./launch";
 import { resizeWindow } from "./layout";
 import { SPAWN_PROMPT_MARKER } from "./mockProvider";
@@ -103,18 +104,22 @@ async function stored(page: Page, marker: string) {
   return id ? readSavedData(userDataDir, (db) => new TaskStore(db).get(id)?.delivery) : undefined;
 }
 
-/** What the crewmate reported the app answered; the timeline's other row for that report cuts its words. */
+/**
+ * What the crewmate reported the app answered; the timeline's other row for that report cuts its
+ * words. The turn's report joins every report call it made, so the answers are read from their
+ * lead on, past the records reported before them.
+ */
 const answers = (page: Page, marker: string) =>
   page.evaluate(
     async ([mark, lead]) => {
       const { tasks } = await window.infinitary.tasks.board();
       const task = tasks.find((item: TaskView) => item.title.includes(mark as string));
       const detail = task ? await window.infinitary.tasks.detail(task.id) : undefined;
-      return (
+      const text =
         detail?.events.find(
-          (event) => event.kind === "report" && event.text.startsWith(lead as string),
-        )?.text ?? ""
-      );
+          (event) => event.kind === "report" && event.text.includes(lead as string),
+        )?.text ?? "";
+      return text.slice(Math.max(0, text.indexOf(lead as string)));
     },
     [marker, CHECK_ANSWERS_LEAD],
   );
@@ -142,11 +147,10 @@ test("the keys untick one check of three, and the yes covers the other two alone
   await row(CLAUDE_CHECK).press("Tab");
   await untilFocused(row(CODEX_CHECK));
   // A step shows the row it lands on, never the whole list.
+  const highlighted = await keepHighlights(frame);
   await pressWindowKey(app, "J", ["meta"]);
   await untilFocused(row(TARIFF_CHECK));
-  await expect(frame.locator("[data-inf-revision-highlight]")).toHaveAccessibleName(
-    TARIFF_CHECK.action,
-  );
+  await expect(highlighted.place).toHaveAccessibleName(TARIFF_CHECK.action);
 
   // With no row ticked there is nothing to approve, so the click is refused and the card stays.
   for (const check of LISTED_CHECKS) await pressKey(row(check), "Space");

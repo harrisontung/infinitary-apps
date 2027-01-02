@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { RUN_AGENT_ENV } from "@core/helper/background";
+import { takeUpCarriedProxy } from "@core/helper/carriedProxy";
 import { loginAgentFile, sessionAgentFile } from "@core/helper/runAgent";
 import type { Launchctl } from "@core/helper/serviceLifecycle";
 import { stopRequested } from "@core/helper/unaskedStop";
@@ -19,6 +20,7 @@ import {
   readRunTask,
   runTaskFile,
 } from "@core/helper/windowsTask";
+import { BOOT_FOR_WINDOW } from "@shared/bootOptions";
 import * as m from "@shared/i18n/messages.generated";
 import { ALLOW_UPDATES, ALLOW_UPDATES_LINE } from "@shared/passwordFreeUpdates";
 import { describe, expect, it } from "vitest";
@@ -28,10 +30,12 @@ import {
   BOOT_WORDS,
   type BootContext,
   bootAsked,
+  bootForWindow,
   helpWords,
   macHandAgentFile,
   runStartAtBoot,
   startAtBootCommand,
+  startLeft,
 } from "./startAtBoot";
 
 /**
@@ -107,6 +111,7 @@ function context(
     launcher: { executable: "/opt/Infinitary/infinitary", args: [] },
     dataDir: join(root, "data"),
     env: {},
+    proxy: {},
     cwd: root,
     systemctl: fake.systemctl,
     loginctl: fake.loginctl,
@@ -199,7 +204,27 @@ describe("starting at boot on Linux", () => {
     expect(result.code).toBe(0);
     expect(lines(result.out)).toContain("sudo loginctl enable-linger fm");
     expect(lines(result.out)[0]).toBe(BOOT_WORDS.set("fm", false)[0]);
+    // A clean Ubuntu 24.04 server stopped it ten seconds after the person logged out.
+    expect(lines(result.out)).toContain(
+      "Infinitary stops about ten seconds after fm logs out, and nothing starts it when this computer starts.",
+    );
     expect(existsSync(unit)).toBe(true);
+  });
+
+  it("tells a phone's link what is left: no start at login, or the administrator's line", () => {
+    const left = (platform: string, set: boolean, linger?: string) =>
+      startLeft({ platform, user: "fm", set, linger }, "infinitary start-at-boot");
+    for (const platform of ["linux", "darwin", "win32"])
+      expect(left(platform, false).at(-1)).toBe("  infinitary start-at-boot");
+    expect(left("linux", true, "no")).toContain("sudo loginctl enable-linger fm");
+    // Set and lingering, a login manager that did not say, and a Mac or PC, whose start needs no such line.
+    for (const done of [
+      left("linux", true, "yes"),
+      left("linux", true),
+      left("darwin", true),
+      left("win32", true),
+    ])
+      expect(done).toEqual([]);
   });
 
   it("asks for no linger when the user already lingers", async () => {
@@ -840,7 +865,41 @@ describe("starting at sign-in on Windows", () => {
   });
 });
 
+// infinitary-labs/infinitary-apps#2149: a run started at login gets the proxy the command that set it up had.
+describe("the proxy a start at login uses", () => {
+  const HTTPS_PROXY = "http://dev:s3cret@proxy.example.com:8080";
+  const kinds = {
+    Linux: () => context("on").context,
+    "a Mac": () =>
+      context("on", { platform: "darwin", launchctl: launchd({ session: true }).launchctl })
+        .context,
+    Windows: () => windows().context,
+  };
+
+  it.each(Object.entries(kinds))(
+    "is the one it was set up with on %s, until set up without one or undone",
+    async (_, make) => {
+      const c = make();
+      const used = async (off: boolean, proxy: BootContext["proxy"]) => {
+        expect((await runStartAtBoot({ off }, { ...c, proxy })).code).toBe(0);
+        const env: NodeJS.ProcessEnv = {};
+        await takeUpCarriedProxy(c.dataDir, env);
+        return env.HTTPS_PROXY;
+      };
+      expect(await used(false, { HTTPS_PROXY })).toBe(HTTPS_PROXY);
+      expect(await used(false, {})).toBeUndefined();
+      expect(await used(false, { HTTPS_PROXY })).toBe(HTTPS_PROXY);
+      expect(await used(true, { HTTPS_PROXY })).toBeUndefined();
+    },
+  );
+});
+
 describe("the words of the command", () => {
+  it("takes the option a setup from another computer adds apart from the words", () => {
+    expect(bootForWindow([BOOT_FOR_WINDOW])).toEqual({ words: [], forWindow: true });
+    expect(bootForWindow(["--off"])).toEqual({ words: ["--off"], forWindow: false });
+  });
+
   it("reads start-at-boot and its words, and refuses any other", () => {
     expect(
       startAtBootCommand(["/opt/Infinitary/infinitary", "start-at-boot", "--off"], false),

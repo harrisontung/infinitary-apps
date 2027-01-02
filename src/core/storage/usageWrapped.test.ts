@@ -1,9 +1,6 @@
 import type { Card, CardAnswer } from "@shared/cards";
-import {
-  type UsageWrapped,
-  type UsageWrappedQuery,
-  usageWrappedSchema,
-} from "@shared/usageWrapped";
+import type { UsageWrappedQuery } from "@shared/usageReadArgs";
+import { type UsageWrapped, usageWrappedSchema } from "@shared/usageWrapped";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { seedTask } from "../tasks/seedTask";

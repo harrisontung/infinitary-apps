@@ -31,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
@@ -45,6 +46,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.getinfinitary.kit.FACT_GAP
 import com.getinfinitary.kit.PhoneApprovals
 import com.getinfinitary.kit.PhoneCard
 import com.getinfinitary.kit.PhoneMessages
@@ -55,6 +57,7 @@ import com.getinfinitary.kit.PhoneSession
 import com.getinfinitary.kit.PhoneWords
 import com.getinfinitary.kit.flag
 import com.getinfinitary.kit.get
+import com.getinfinitary.kit.list
 import com.getinfinitary.kit.text
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonElement
@@ -148,55 +151,69 @@ private fun Note(words: String, tag: String? = null) {
  * A Secrets use the computer raised: an enrolled phone allows it with its confirmation and signature, any phone may refuse
  * it, and one it cannot make here says where (docs/secrets.md, "Remote decisions"). The phone keeps every choice the
  * computer's card carries; a choice only the computer makes is a small link beside the note, so the choices made here
- * keep one row.
+ * keep one row, or a dim row of the Allow button's menu where the card draws one. Until the computer's list names the
+ * `use`, the note says the phone is still reading and only Not now takes a press.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ApprovalFoot(
     card: PhoneCard,
-    use: PhoneApprovals.Use,
+    use: PhoneApprovals.Use?,
     secrets: PhoneSecrets,
     computer: String,
     enabled: Boolean,
-    onChoose: (JsonElement, PhoneSecrets.Choice) -> Unit,
+    onChoose: (JsonElement) -> Unit,
+    /** The menu on the Allow button `card` draws in place of its yeses. */
+    allow: AllowChoices? = null,
 ) {
     val palette = LocalPalette.current
-    val names = use.secrets.map(use::named)
-    // A title already naming one or two secrets keeps the names, rather than the foot saying them twice.
+    val names = use?.let { it.secrets.map(it::named) }.orEmpty()
+    // A title already naming one or two secrets keeps the names, rather than the foot saying them twice. A home that
+    // draws the Allow menu names the title's secrets on its actions instead (`yes.named`).
     val phrases = when (names.size) {
         1 -> listOf("the ${names[0]} secret to ") // i18n-exempt: matched in the computer's own title, not shown
         2 -> listOf("the ${names[0]} and ${names[1]} secrets to ", "the ${names[1]} and ${names[0]} secrets to ") // i18n-exempt: matched in the computer's own title, not shown
         else -> emptyList()
     }
-    val titleNames = phrases.any { card.title.contains(it) }
+    val titled = card.actions.map { action -> action["yes"]["named"].list.mapNotNull { it.text } }.firstOrNull { it.isNotEmpty() }.orEmpty()
+    val titleNames = titled.toSet() == names.toSet() || phrases.any { card.title.contains(it) }
     val choices = card.actions.sortedBy { if (it["variant"].text == "ghost") 0 else if (it["default"].flag) 2 else 1 }
         .map { it to secrets.choice(it["id"].text, use) }
     Column(Modifier.fillMaxWidth().padding(horizontal = PhoneTheme.space4, vertical = PhoneTheme.space2), verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
-        if (!titleNames) for (secret in use.secrets) {
+        if (use != null && !titleNames) for (secret in use.secrets) {
             Column(Modifier.semantics { contentDescription = use.named(secret) }.testTag("approval-secret-${secret.ref}")) {
                 Text(secret.label, style = PhoneFonts.headline.ownDirectionFromLeading(), color = palette.text)
                 use.detail(secret).takeIf { it.isNotEmpty() }?.let {
-                    Text(it.joinToString(" · "), style = PhoneFonts.mono.ownDirectionFromLeading(), color = palette.secondary) // i18n-exempt: a separator between a secret's details
+                    Text(it.joinToString(FACT_GAP), style = PhoneFonts.caption.ownDirectionFromLeading(), color = palette.secondary) // i18n-exempt: a separator between a secret's details
                 }
             }
         }
         secrets.note(use, computer)?.let {
-            Text(it, style = PhoneFonts.caption, color = palette.secondary, modifier = Modifier.testTag("approval-note"))
+            Text(it, style = PhoneFonts.caption, color = palette.secondary, modifier = Modifier.testTag(if (use == null) "approval-reading" else "approval-note"))
         }
-        for ((action, choice) in choices.filter { it.second == PhoneSecrets.Choice.OnComputer }) {
+        for ((action, choice) in choices.filter { PhoneSecrets.aside(it.second, it.first["id"].text) }) {
             Text(
                 card.label(action) ?: PhoneMessages.`phoneCardsChooseFallback`(), style = PhoneFonts.caption.ownDirectionFromLeading(), color = palette.accent,
-                modifier = Modifier.clickable(enabled = enabled, role = Role.Button) { onChoose(action, choice) }
+                modifier = Modifier.alpha(if (choice == PhoneSecrets.Choice.Reading) 0.5f else 1f)
+                    .clickable(enabled = enabled && choice != PhoneSecrets.Choice.Reading, role = Role.Button) { onChoose(action) }
                     .padding(vertical = PhoneTheme.space2).testTag(choice.tag(action["id"].text)),
             )
         }
+        allow?.let { AllowReach(it.menu) }
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2, Alignment.End)) {
-            for ((action, choice) in choices.filter { it.second != PhoneSecrets.Choice.OnComputer }) {
+            for ((action, choice) in choices.filterNot { PhoneSecrets.aside(it.second, it.first["id"].text) }) {
+                if (allow != null && action["id"] == allow.menu.drawn["id"]) {
+                    AllowButton(
+                        card.label(action) ?: PhoneMessages.`phoneCardsChooseFallback`(), allow, tag = choice.tag(action["id"].text),
+                        muted = false, enabled = enabled && choice != PhoneSecrets.Choice.Reading, armed = false,
+                    ) { onChoose(action) }
+                    continue
+                }
                 PhoneButton(
                     card.label(action) ?: PhoneMessages.`phoneCardsChooseFallback`(),
                     primary = action["default"].flag, danger = action["danger"].flag,
-                    enabled = enabled, tag = choice.tag(action["id"].text),
-                ) { onChoose(action, choice) }
+                    enabled = enabled && choice != PhoneSecrets.Choice.Reading, tag = choice.tag(action["id"].text),
+                ) { onChoose(action) }
             }
         }
     }
@@ -260,7 +277,7 @@ internal fun SecretAskFields(ask: PhoneSecretAsk, values: Map<String, String>, e
 internal fun BringRows(bring: PhoneSecretBring, ticks: Set<String>, note: String?, enabled: Boolean, onTick: (PhoneSecretBring.Row) -> Unit) {
     val palette = LocalPalette.current
     Column(Modifier.fillMaxWidth().padding(horizontal = PhoneTheme.space4, vertical = PhoneTheme.space2), verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
-        Text(PhoneMessages.`secretsBringPicks`(), style = PhoneFonts.micro, color = palette.secondary)
+        Text(PhoneMessages.`secretsBringPicks`(), style = PhoneFonts.caption, color = palette.secondary)
         for (row in bring.rows) {
             val on = row.id in ticks
             val open = row.cannot == null
@@ -283,7 +300,7 @@ internal fun BringRows(bring: PhoneSecretBring, ticks: Set<String>, note: String
                 Column(Modifier.weight(1f)) {
                     Row {
                         Text(row.name, style = PhoneFonts.mono.ownDirectionFromLeading(), color = if (open) palette.text else palette.secondary)
-                        row.place?.let { Text(" · ${PhoneWords.apart(it)}", style = PhoneFonts.callout, color = palette.secondary) } // i18n-exempt: a separator between a name and its place
+                        row.place?.let { Text("${FACT_GAP}${PhoneWords.apart(it)}", style = PhoneFonts.callout, color = palette.secondary) } // i18n-exempt: a separator between a name and its place
                     }
                     row.note?.let { Text(it, style = PhoneFonts.caption.ownDirectionFromLeading(), color = palette.secondary) }
                 }

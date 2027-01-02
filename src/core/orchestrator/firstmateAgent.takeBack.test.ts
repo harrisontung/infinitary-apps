@@ -1,7 +1,9 @@
 import { setCurrentLanguage } from "@shared/i18n/current";
 import { SOURCE_LANGUAGE } from "@shared/i18n/languages";
 import { describe, expect, it, vi } from "vitest";
+import { deferred } from "../../../tests/helpers/deferred";
 import {
+  carriedOut,
   drained,
   fakeClockEachTest,
   setup,
@@ -35,7 +37,7 @@ describe("FirstmateAgent taking back a message", () => {
   const createTask = (f: Fixture, params: Record<string, unknown>) =>
     toolsOf(f.specs)
       .get("create_task")
-      ?.execute("t", { goal: `${params.title} is done.`, ...params });
+      ?.execute("t", { goal: `${params.title} is done.`, ...params, kind: "fix" });
   const textOf = (result: { content: { text?: string }[] } | undefined) =>
     result?.content[0]?.text ?? "";
   const lane = (f: Fixture) => new InboxStore(f.db).allFor(FIRSTMATE_RECIPIENT);
@@ -258,11 +260,20 @@ describe("FirstmateAgent taking back a message", () => {
     const ask = newest(f);
     await createTask(f, { title: "Old logs", ask_id: "" });
     const filed = f.tasks.list().find((task) => task.title === "Old logs");
-    const settling = toolsOf(f.specs)
+    const held = deferred<void>();
+    const { settle } = f.supervisor.settling;
+    const settleTask = settle.settleTaskDetailed.bind(settle);
+    const settling = vi.spyOn(settle, "settleTaskDetailed").mockImplementation(async (...args) => {
+      await held.promise;
+      return settleTask(...args);
+    });
+    await toolsOf(f.specs)
       .get("settle_task")
       ?.execute("t", { task_id: filed?.id, mode: "discard", closing_sentence: "Dropped it." });
+    await vi.waitFor(() => expect(settling).toHaveBeenCalled());
     expect(f.agent.takeBack(ask.id)).toEqual({ outcome: "stopping" });
-    await settling;
+    held.resolve();
+    await carriedOut(f);
     expect(f.tasks.get(filed?.id ?? "")?.status).toBe("dropped");
     await finish(f);
     await drained(f.session, 2);

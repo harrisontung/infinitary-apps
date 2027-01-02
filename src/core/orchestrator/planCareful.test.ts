@@ -36,9 +36,13 @@ const shownBody = (h: Awaited<ReturnType<typeof plannerWithPlanCard>>) =>
 const section = (body: string) => body.slice(0, body.indexOf("</section>"));
 /** The English of each saved fact in a card body, in order. */
 const lines = (body: string) =>
-  [...body.matchAll(/<(?:p|span|div)[^>]*data-inf-said="[^"]*"[^>]*>([^<]*)</g)].map((hit) =>
-    (hit[1] ?? "").replaceAll("&quot;", '"'),
+  [...body.matchAll(/<(?:p|span|div)[^>]*data-inf-said(?:-sentence)?="[^"]*"[^>]*>([^<]*)</g)].map(
+    (hit) => (hit[1] ?? "").replaceAll("&quot;", '"'),
   );
+
+/** What the tick changes, said beside it (its approved line of what follows). */
+const CAREFUL_LINE =
+  "Ticked, an independent crewmate checks this part before it merges. Unticked, the project's usual care applies.";
 
 describe("careful review on a plan card's part rows", () => {
   // The captain's pick on INF-7994: careful review sits on each part's row, beside the answer
@@ -64,18 +68,22 @@ describe("careful review on a plan card's part rows", () => {
     expect(rows.map((row) => row[1])).toEqual(["guard", "phone"]);
     // Each row's words, before the chart's track beside them.
     const [guard, phone] = rows.map((row) => (row[2] ?? "").split('<span class="inf-gantt"')[0]);
-    expect(guard).toContain('<input type="checkbox" name="careful" value="guard">');
+    expect(guard).toContain(
+      '<input type="checkbox" name="careful" value="guard" aria-describedby="inf-plan-careful-rest-1">',
+    );
     expect(lines(guard ?? "")).toEqual([
       "Starts when you approve this plan",
       "Build part 1 with a careful review",
+      CAREFUL_LINE,
     ]);
     expect(phone).toContain(
-      '<input type="checkbox" name="careful" value="phone" checked data-inf-recommended>',
+      '<input type="checkbox" name="careful" value="phone" checked data-inf-recommended aria-describedby="inf-plan-careful-rest-2">',
     );
     expect(lines(phone ?? "")).toEqual([
       "Starts after part 1 merges",
       "Only if you choose “Draw it”",
       "Build part 2 with a careful review",
+      CAREFUL_LINE,
     ]);
     expect(phone).toContain(`<p class="inf-plan-careful-why">${PHONE.review}</p>`);
     // The ticks are one question, labelled apart from the body's own questions.
@@ -94,14 +102,17 @@ describe("careful review on a plan card's part rows", () => {
     const { h, strip } = await plan();
     const rows = [...strip.matchAll(/<li[^>]*data-inf-plan-part="([^"]+)"[^>]*>([\s\S]*?)<\/li>/g)];
     expect(rows.map((row) => row[1])).toEqual(["guard"]);
-    expect(rows[0]?.[2]).toContain('<input type="checkbox" name="careful" value="guard">');
+    expect(rows[0]?.[2]).toContain(
+      '<input type="checkbox" name="careful" value="guard" aria-describedby="inf-plan-careful-rest-1">',
+    );
     expect(lines(rows[0]?.[2] ?? "")).toEqual([
       "Starts when you approve this plan",
       "Build part 1 with a careful review",
+      CAREFUL_LINE,
     ]);
     const rigorOf = (one: typeof h) =>
       one.tasks.policiesOf(one.tasks.get(byTitle(one, GUARD.title)?.id ?? ""))?.rigor.value;
-    h.supervisor.cardActions.act(h.plan.id, "build", "chrome", {
+    h.supervisor.cardActions.act(h.plan.id, "approve", "chrome", {
       answers: [{ name: "careful", values: ["guard"], changed: true }],
     });
     await tick();
@@ -111,7 +122,7 @@ describe("careful review on a plan card's part rows", () => {
     expect(rigorOf(h)).toBe("reviewed");
 
     const { h: plain } = await plan();
-    plain.supervisor.cardActions.act(plain.plan.id, "build", "chrome", { answers: [] });
+    plain.supervisor.cardActions.act(plain.plan.id, "approve", "chrome", { answers: [] });
     await tick();
     const unticked = plain.supervisor.startPlan(plain.taskId);
     if ("refused" in unticked) throw new Error(unticked.refused);
@@ -139,7 +150,7 @@ describe("careful review on a plan card's part rows", () => {
       needs: [{ on: "guard" }],
     };
     const h = await plannerWithPlanCard({ parts: [GUARD, DRAW, LIST], required_actions: [] });
-    h.supervisor.cardActions.act(h.plan.id, "build", "chrome", {
+    h.supervisor.cardActions.act(h.plan.id, "approve", "chrome", {
       answers: [
         { name: "show-chain", values: ["list"], changed: true },
         { name: "careful", values: ["phone", "list"], changed: true },
@@ -160,7 +171,7 @@ describe("careful review on a plan card's part rows", () => {
   // nothing at Careful, even when the approach question's values happen to be part ids.
   it("files no part at Careful when the captain clears every tick, whatever the approach answer", async () => {
     const h = await plannerWithPlanCard({ parts: [GUARD, PRIVACY], required_actions: [] });
-    h.supervisor.cardActions.act(h.plan.id, "build", "chrome", {
+    h.supervisor.cardActions.act(h.plan.id, "approve", "chrome", {
       answers: [
         { name: "first", values: ["guard", "privacy-page"], changed: true },
         { name: "careful", values: [], changed: true },
@@ -210,7 +221,7 @@ describe("careful review on a plan card's part rows", () => {
       return h;
     };
     const h = await saved();
-    h.supervisor.cardActions.act(h.plan.id, "build", "chrome", {
+    h.supervisor.cardActions.act(h.plan.id, "approve", "chrome", {
       answers: [
         { name: "build-phone", values: ["build-careful"], changed: true },
         { name: "review", values: ["guard"], changed: true },
@@ -228,7 +239,7 @@ describe("careful review on a plan card's part rows", () => {
     );
 
     const h2 = await saved();
-    h2.supervisor.cardActions.act(h2.plan.id, "build", "chrome", {
+    h2.supervisor.cardActions.act(h2.plan.id, "approve", "chrome", {
       answers: [{ name: "build-phone", values: ["build"], changed: true }],
     });
     await tick();
@@ -311,7 +322,7 @@ describe("careful review on a plan card's part rows", () => {
         chain: { ...kept, parts: [{ ...GUARD, when: { question: "careful", values: ["build"] } }] },
       },
     });
-    h.supervisor.cardActions.act(h.plan.id, "build", "chrome", {
+    h.supervisor.cardActions.act(h.plan.id, "approve", "chrome", {
       answers: [{ name: "careful", values: ["build"], changed: true }],
     });
     await tick();

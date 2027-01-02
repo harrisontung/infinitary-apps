@@ -1,10 +1,12 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { requiredActionTerminalSchema } from "@shared/terminalStep";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { readyNodePty } from "../../../scripts/ready-node-pty";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { hostEnv } from "../hostEnv";
+import { spawnPty } from "../terminals/pty";
 import {
   posixWrapper,
   powershellQuote,
@@ -30,6 +32,7 @@ const WORDS: WrapperWords = {
   notRun: "Nothing ran.",
   exited: "Done. Exit status:",
   close: "Press Return to close this window.",
+  late: "Nothing ran. Infinitary stopped waiting for this window.",
 };
 
 function stepFolder() {
@@ -316,4 +319,121 @@ describe.runIf(process.platform === "win32")("a terminal step's PowerShell wrapp
       expect(readFileSync(join(root, "output"), "utf8"), label).toBe(`${text}\n`);
     }
   });
+
+  it("ends without running the command when it cannot write its pid", () => {
+    const root = scratchDir("infinitary-terminal-step-");
+    const gone = join(root, "gone");
+    const marker = join(root, "ran");
+    const wrapper = join(root, "step.ps1");
+    writeFileSync(
+      wrapper,
+      powershellWrapper({
+        dir: gone,
+        command: `Set-Content -LiteralPath ${powershellQuote(marker)} -Value ran`,
+        words: WORDS,
+      }),
+    );
+    const result = spawnSync(
+      "powershell.exe",
+      ["-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", wrapper],
+      { input: "\r\n", env: hostEnv(), encoding: "utf8", timeout: 15_000 },
+    );
+    expect(result.error).toBeUndefined();
+    expect(result.status).toBe(0);
+    expect(existsSync(marker)).toBe(false);
+    expect(result.stdout).not.toContain(WORDS.press);
+  });
+});
+
+// docs/required-actions.md, "Opening it", in a real terminal of each system's:
+// what is typed while the command runs never answers the closing prompt, and a
+// window the app gave up, before it started or while it waited, runs nothing.
+describe("a terminal step's wrapper in a terminal", () => {
+  beforeAll(() => readyNodePty());
+  const windows = process.platform === "win32";
+
+  async function window(command: string, folder: string) {
+    const wrapper = join(scratchDir("infinitary-terminal-step-"), windows ? "step.ps1" : "step");
+    const write = windows ? powershellWrapper : posixWrapper;
+    writeFileSync(wrapper, write({ dir: folder, command, words: WORDS }), { mode: 0o700 });
+    const env = hostEnv({ SHELL: "/bin/sh" });
+    const pty = await spawnPty(
+      windows
+        ? {
+            program: "powershell.exe",
+            args: ["-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", wrapper],
+            cwd: folder,
+            env,
+          }
+        : { program: "/bin/sh", args: [wrapper], cwd: folder, env },
+      // Wide enough that no line these tests wait for wraps.
+      { cols: 200, rows: 40 },
+    );
+    let shown = "";
+    let ended = false;
+    pty.onData((data) => {
+      shown += data;
+    });
+    const end = new Promise<void>((resolve) =>
+      pty.onExit(() => {
+        ended = true;
+        resolve();
+      }),
+    );
+    const until = (words: string) =>
+      expect.poll(() => shown, { timeout: 20_000, interval: 50 }).toContain(words);
+    return { pty, until, end, ended: () => ended };
+  }
+
+  it("keeps the window open for its result when Return is typed while the command runs", {
+    timeout: 60_000,
+  }, async () => {
+    const folder = scratchDir("infinitary-terminal-step-");
+    const { pty, until, end, ended } = await window(
+      windows
+        ? "Write-Output started; Start-Sleep -Seconds 2; Write-Output finished"
+        : "echo started; sleep 2; echo finished",
+      folder,
+    );
+    await until(WORDS.press);
+    pty.write("\r");
+    await expect
+      .poll(() => existsSync(join(folder, "running")), { timeout: 20_000, interval: 50 })
+      .toBe(true);
+    pty.write("\r\r");
+    await until(WORDS.close);
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    expect(ended()).toBe(false);
+    expect(readFileSync(join(folder, "status"), "utf8")).toBe("ran 0\n");
+    pty.write("\r");
+    await end;
+  });
+
+  it.each(["before it started", "while it waited for Return"])(
+    "runs nothing once the app gave it up %s",
+    { timeout: 60_000 },
+    async (when) => {
+      const folder = scratchDir("infinitary-terminal-step-");
+      const marker = join(scratchDir("infinitary-terminal-step-"), "ran");
+      const before = when === "before it started";
+      if (before) writeFileSync(join(folder, "pid"), "");
+      const { pty, until, end } = await window(
+        windows
+          ? `Set-Content -LiteralPath ${powershellQuote(marker)} -Value ran`
+          : `: > '${marker}'`,
+        folder,
+      );
+      if (!before) {
+        await until(WORDS.press);
+        rmSync(join(folder, "pid"));
+        pty.write("\r");
+      }
+      await until(WORDS.late);
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      pty.write("\r");
+      await end;
+      expect(existsSync(marker)).toBe(false);
+      expect(existsSync(join(folder, "status"))).toBe(false);
+    },
+  );
 });

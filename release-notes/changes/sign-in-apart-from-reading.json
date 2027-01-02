@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "sign-in-apart-from-reading",
+      "kind": "fix",
+      "area": "firstmate",
+      "title": "Your first mate no longer mistakes a missed usage check for a lost sign-in",
+      "body": "When Infinitary could not check how much was left on a subscription, your first mate could ask you to sign in to it again though you still were. It now sees whether each account is signed in apart from when its usage was last checked. When a sign-in is lost, only Infinitary's own card asks for it.",
+      "noPicture": "What your first mate knows changed; no screen looks different.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -1,5 +1,6 @@
 import { englishOf, type Said, said, saidLine } from "@shared/i18n/said";
 import type { DropEffects } from "@shared/tasks";
+import { effectTook } from "../askEffect";
 import { seatTool } from "../axi/appToolWords";
 import type { TaskEventActor } from "../storage/taskEventStore";
 import type {
@@ -221,6 +222,7 @@ export class RecordCloses {
     const line =
       given === undefined ? saidLine(defaultCloseSaid(input)) : { text: given, said: input.said };
     const run = this.writer.write(() => {
+      effectTook("close", id);
       const record = this.writer.mustGet(id);
       const action = record.delivery?.captainAction;
       if (

@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -10,7 +10,7 @@ import { WorkspaceService } from "./workspaceService";
 
 vi.mock("../utilityQos", async (importOriginal) => unclampedQos(importOriginal));
 
-// Slowest measured case was 260 ms; five times that rounds up to the 5 s floor.
+// Slowest measured case but the slow fetch was 550 ms; five times that is under the 5 s floor.
 vi.setConfig({ testTimeout: 5_000 });
 
 const git = (dir: string, args: string[]) =>
@@ -38,6 +38,25 @@ describe("dispatchBase working branch", () => {
     return dir;
   }
 
+  /** A host whose work starts from trunk, and a maker of projects left empty that fetch from it. */
+  function emptyProjects() {
+    const host = isolated();
+    git(host, ["init", "-q", "-b", "main"]);
+    git(host, ["commit", "-q", "--allow-empty", "-m", "old"]);
+    git(host, ["checkout", "-q", "-b", "trunk"]);
+    writeFileSync(join(host, "read.md"), "trunk\n");
+    git(host, ["add", "."]);
+    git(host, ["commit", "-q", "-m", "trunk"]);
+    const trunk = git(host, ["rev-parse", "HEAD"]);
+    const empty = () => {
+      const dir = isolated();
+      git(dir, ["init", "-q", "-b", "main"]);
+      git(dir, ["remote", "add", "origin", host]);
+      return dir;
+    };
+    return { trunk, empty };
+  }
+
   it("starts from staging and refuses a name that is not a branch", async () => {
     const dir = isolated();
     git(dir, ["init", "-q", "-b", "main"]);
@@ -52,6 +71,44 @@ describe("dispatchBase working branch", () => {
     expect((await at("staging").dispatchBase(dir)).sha).toBe(staging);
     expect((await at(undefined).dispatchBase(dir)).sha).toBe(main);
     await expect(at("absent").dispatchBase(dir)).rejects.toThrow(/absent/);
+  });
+
+  // Intent: #2900. A takeover leaves a project it could not clone empty; its
+  // next task fetched only a guessed branch, and git's own words refused it.
+  it("fetches a project still empty here whole, from the branch its host starts from, and never over files in its folder", async () => {
+    const { trunk, empty } = emptyProjects();
+    const workspace = new WorkspaceService({} as never, { pool: false });
+
+    const dir = empty();
+    expect(await workspace.dispatchBase(dir)).toEqual({
+      sha: trunk,
+      ref: "origin/trunk",
+      fetch: "fetched",
+    });
+    expect(readFileSync(join(dir, "read.md"), "utf8")).toBe("trunk\n");
+    expect(git(dir, ["status", "--porcelain", "--branch"])).toBe("## trunk...origin/trunk");
+
+    const held = empty();
+    writeFileSync(join(held, "read.md"), "the person's own\n");
+    expect((await workspace.dispatchBase(held)).sha).toBe(trunk);
+    expect(readFileSync(join(held, "read.md"), "utf8")).toBe("the person's own\n");
+  });
+
+  // The app gives one branch's fetch a short limit; a whole project's takes longer.
+  // The fetch sleeps 4 s of a 4.3 s run; five times that, rounded up to a whole 5 s.
+  it("lets the fetch of a whole project outlast the limit of one branch's fetch", {
+    timeout: 25_000,
+  }, async () => {
+    const { trunk, empty } = emptyProjects();
+    const slow = empty();
+    const asked = join(isolated(), "asked");
+    git(slow, [
+      "config",
+      "remote.origin.uploadpack",
+      `sh -c 'test -e "$0" && sleep 4; : > "$0"; exec git upload-pack "$1"' "${asked.replaceAll("\\", "/")}"`,
+    ]);
+    const stated = new WorkspaceService({} as never, { pool: false, fetchTimeoutMs: 3_000 });
+    expect((await stated.dispatchBase(slow)).sha).toBe(trunk);
   });
 
   // A repository's own .infinitary files are read from its default branch

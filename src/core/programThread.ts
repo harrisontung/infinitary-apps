@@ -1,6 +1,11 @@
 import { spawn } from "node:child_process";
 import { Worker } from "node:worker_threads";
 import { hostEnv } from "./hostEnv";
+import {
+  descriptorsForThread,
+  endAfterKoffi,
+  THREAD_DESCRIPTORS_SOURCE,
+} from "./programDescriptors";
 
 /**
  * The thread that runs the programs the app starts often and reads to their
@@ -34,9 +39,17 @@ import { hostEnv } from "./hostEnv";
 export type Program = {
   file: string;
   args: readonly string[];
+  /** The folder it starts in; the app's own when unnamed. */
+  cwd?: string;
   env: NodeJS.ProcessEnv;
   /** The most bytes kept of each of stdout and stderr; more stops the program. */
   maxBuffer: number;
+  /**
+   * Keeps only the lines of stdout this matches, each read without its
+   * newline, and drops the rest on the thread before they count toward
+   * `maxBuffer`. An expression because a function cannot cross threads.
+   */
+  keepLines?: RegExp;
   /** What it reads on its standard input. */
   input?: string;
   /** Leads a process group of its own, which a stop then ends whole. */
@@ -44,7 +57,8 @@ export type Program = {
   /**
    * How long it may run, in milliseconds, before it is stopped as `late`.
    * Counted where it runs: time the main thread is held is never the
-   * program's, and a program that answered meanwhile keeps its answer.
+   * program's, and a program that answered meanwhile keeps its answer. One
+   * that ended but left another program holding its output is answered then.
    */
   limitMs?: number;
 };
@@ -68,7 +82,7 @@ export type ProgramEnd = {
 export type ProgramRun = {
   /** Its end, a failed one included: this never rejects. */
   ended: Promise<ProgramEnd>;
-  /** Ends it with SIGTERM; nothing once it ended or was stopped. */
+  /** Ends it with SIGTERM; once it ended, only stops waiting for programs that still hold its output. */
   stop(): void;
 };
 
@@ -115,13 +129,64 @@ function programs(spawn, answer) {
       if (error) Object.assign(end, { error, facts: { ...error } });
       answer(end);
     }
+    function tooMuch(stream) {
+      over = over || stream;
+      end();
+    }
+    function write(stream, chunk) {
+      const room = order.maxBuffer - bytes[stream];
+      bytes[stream] += chunk.length;
+      written[stream].push(chunk.length > room ? chunk.subarray(0, Math.max(room, 0)) : chunk);
+      if (bytes[stream] > order.maxBuffer) tooMuch(stream);
+    }
+    // The start of a line whose newline has not arrived.
+    let arriving = [];
+    let arrivingBytes = 0;
+    function writeKept(lines) {
+      const text = lines.toString("utf8");
+      let kept = "";
+      for (let start = 0, next; start < text.length; start = next) {
+        const newline = text.indexOf("\\n", start);
+        const stop = newline === -1 ? text.length : newline;
+        next = stop + 1;
+        // Unlike test(), search() starts at the line's start whatever the expression's flags.
+        if (text.slice(start, stop).search(order.keepLines) !== -1) kept += text.slice(start, next);
+      }
+      if (kept) write("stdout", Buffer.from(kept, "utf8"));
+    }
+    // A newline byte is never part of a longer UTF-8 character, so whole lines decode whole.
+    function writeLines(chunk) {
+      const whole = chunk.lastIndexOf(10) + 1;
+      if (whole > 0) {
+        writeKept(Buffer.concat([...arriving, chunk.subarray(0, whole)]));
+        arriving = [];
+        arrivingBytes = 0;
+      }
+      if (whole === chunk.length) return;
+      arriving.push(chunk.subarray(whole));
+      arrivingBytes += chunk.length - whole;
+      // Held whole until it can be judged, so it is bounded too.
+      if (arrivingBytes > order.maxBuffer) tooMuch("stdout");
+    }
     // A start refused for want of file descriptors leaves no pipes at all.
     function letGo() {
       for (const stream of ["stdout", "stderr"]) if (child[stream]) child[stream].destroy();
     }
+    // What a program wrote before it ended is still to be read. A turn of the
+    // loop that brings nothing more says all of it was.
+    function letGoOnceRead(read) {
+      const now = bytes.stdout + bytes.stderr;
+      if (over || now === read) letGo();
+      else setImmediate(letGoOnceRead, now);
+    }
     function end() {
-      if (ending || child.exitCode !== null || child.signalCode !== null) return false;
+      if (ending) return false;
       ending = true;
+      if (child.exitCode !== null || child.signalCode !== null) {
+        // Only a program it left running can still hold the pipes, for as long as that one lives.
+        letGoOnceRead();
+        return false;
+      }
       // Programs it started hold these pipes too: the run ends when it does.
       letGo();
       try {
@@ -133,7 +198,8 @@ function programs(spawn, answer) {
       return true;
     }
     try {
-      child = spawn(order.file, order.args, { env: order.env, detached: order.ownGroup === true });
+      const { cwd, env } = order;
+      child = spawn(order.file, order.args, { cwd, env, detached: order.ownGroup === true });
     } catch (error) {
       settle(null, null, error);
       return undefined;
@@ -159,7 +225,11 @@ function programs(spawn, answer) {
       letGo();
       settle(null, null, error);
     });
-    child.once("close", (code, signal) => settle(code, signal));
+    child.once("close", (code, signal) => {
+      // A stopped program's last line may be cut, so only one that ended by itself is judged.
+      if (!ending && arrivingBytes > 0) writeKept(Buffer.concat(arriving));
+      settle(code, signal);
+    });
     if (order.input !== undefined && child.stdin) {
       // A program that ended before it read all of it breaks the pipe; its exit says why.
       child.stdin.on("error", () => {});
@@ -169,15 +239,8 @@ function programs(spawn, answer) {
       if (!child[stream]) continue;
       // Unheard, a pipe that fails would end this thread and every program's run with it.
       child[stream].on("error", () => {});
-      child[stream].on("data", (chunk) => {
-        const room = order.maxBuffer - bytes[stream];
-        bytes[stream] += chunk.length;
-        written[stream].push(chunk.length > room ? chunk.subarray(0, Math.max(room, 0)) : chunk);
-        if (bytes[stream] > order.maxBuffer) {
-          over = over || stream;
-          end();
-        }
-      });
+      const byLine = stream === "stdout" && order.keepLines;
+      child[stream].on("data", (chunk) => (byLine ? writeLines(chunk) : write(stream, chunk)));
     }
     return child.pid;
   }
@@ -238,7 +301,13 @@ export class ProgramThread {
 
   /** `ended` hears once that this thread takes no more programs. */
   constructor(ended: () => void) {
-    this.thread = new Worker(`${CORE}\n${THREAD}`, { eval: true, env: hostEnv() });
+    const descriptors = descriptorsForThread();
+    this.thread = new Worker(`${THREAD_DESCRIPTORS_SOURCE}\n${CORE}\n${THREAD}`, {
+      eval: true,
+      env: hostEnv(),
+      workerData: { descriptors },
+    });
+    endAfterKoffi(this.thread, descriptors);
     this.thread.on("message", (answer: Answer) => {
       const settle = this.waiting.get(answer.id);
       if (!settle) return;

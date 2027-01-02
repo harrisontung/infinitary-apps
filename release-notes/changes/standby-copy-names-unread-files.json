@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "standby-copy-names-unread-files",
+      "kind": "fix",
+      "area": "devices",
+      "title": "A kept copy never hides a file it could not read",
+      "body": "A computer that keeps a copy of your first mate no longer says it is in sync while a file could not be read: Settings names the file, the copy keeps its last good version, and your first mate tries again by itself. On a Mac, a large file is no longer compared over and over, which kept its copy from reading in sync. If that computer takes over, its answer names each missing file and each project it could not clone, and such a project is fetched with its next task.",
+      "picture": {
+        "dark": "standby-copy-names-unread-files-dark.webp",
+        "light": "standby-copy-names-unread-files-light.webp",
+        "alt": "A computer in Settings, Devices that keeps a copy of your first mate: its row reads Copy incomplete: could not read, with the file's name, and its button reads Not ready to take over"
+      },
+      "provenance": {
+        "origin": "change"
+      },
+      "docsSite": [
+        "your-other-computers"
+      ]
+    }
+  ],
+  "exclusions": []
+}

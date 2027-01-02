@@ -1,9 +1,9 @@
 import { rmSync } from "node:fs";
 import type { FmEvent } from "@shared/events";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { fakeHost, quotaFixture } from "../../tests/helpers/bootedCore";
+import { fakeHost, quotaFixture, startCore } from "../../tests/helpers/bootedCore";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
-import { type Core, startCore } from "./index";
+import type { Core } from "./index";
 import { createAppTools } from "./pi/appTools";
 import { catalogRefreshesSettled } from "./pi/modelRuntime";
 

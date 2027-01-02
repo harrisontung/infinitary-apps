@@ -2,14 +2,14 @@ import { createHash, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import type { ChangeRecord } from "@shared/change";
 import { contributorDisclosureLine } from "@shared/contributorDisclosure";
-import { sameRequestLink } from "@shared/forge";
+import { sameRequestLink, withoutSignIn } from "@shared/forge";
 import type { HeldAccount } from "@shared/forgeAccounts";
 import { type ChangeRequestKind, changeRequestKind } from "@shared/forgeKinds";
 import { notSignedInText } from "@shared/forges";
 import { acceptedValidation } from "@shared/liveValidation";
 import { MERGE_REVIEW_CAP, type MergeReview, type PullAuthor } from "@shared/mergeReview";
 import type { PullReview } from "@shared/pullReview";
-import { deliveryForRecord, opensPullRequest, type RepoView } from "@shared/repos";
+import { deliveryForRecord, opensPullRequest, type RepoView, reviewGateOn } from "@shared/repos";
 import type { CheckedOut, Unpushed } from "@shared/workCopies";
 import {
   branchWorkGoesInto,
@@ -35,12 +35,14 @@ import type { StepRunner } from "../freeze/passSteps";
 import { currentChange, openedByTask, storyNumberOf } from "../storage/changeProjection";
 import type { TaskRecord } from "../storage/taskRecords";
 import type { TaskService } from "../tasks/taskService";
+import { resolveCommit } from "../workspace/changeReading";
 import { checkoutOf, git, REMOTE_TIMEOUT_MS } from "../workspace/git";
 import type { RepoRegistry } from "../workspace/repoRegistry";
 import type { WorkspaceService } from "../workspace/workspaceService";
 import type { ChangePresentations } from "./changePresentations";
 import { carriedReview, type LineageFacts, type LineageQuestion } from "./mergeAuthorization";
 import { publicationRepo, requestAtRepo, savedRequestAtRepo } from "./publicationRepo";
+import { projectReviewed } from "./pullReviews";
 import { reviewCoversHead, sameFilesOf } from "./reviewCarry";
 import type { TheirStories } from "./theirStory";
 import type { TypedWake } from "./wakes";
@@ -88,6 +90,11 @@ export type ChangeDeliveryOptions = {
    */
   holdUpdates?: () => () => void;
   prepareContribution?: (taskId: string) => Promise<string | undefined>;
+  /**
+   * Hears each reading of a pushed version's checks once it is on the record,
+   * so what a merge card shows of that version can be read before the card.
+   */
+  checksRecorded?: (taskId: string) => void;
   tasks: TaskService;
   repos: RepoRegistry;
   /**
@@ -335,7 +342,8 @@ export class ChangeContext {
    */
   locate(
     taskId: string,
-    purpose: "check" | "open" = "check",
+    /** `close` reaches a pull request the task still has after its delivery moved to local-only. */
+    purpose: "check" | "open" | "close" = "check",
     on: "current" | "own" | "new-request" | { repoId?: string } = "current",
   ): { said: string; stop?: "identity" } | Located {
     const record = this.options.tasks.get(taskId.trim());
@@ -353,7 +361,10 @@ export class ChangeContext {
       return { said: `Task ${record.id}'s repository is no longer registered; cannot check CI.` };
     }
     const delivery = deliveryForRecord(record, repo?.delivery, repo);
-    if (!opensPullRequest(delivery)) {
+    if (
+      !opensPullRequest(delivery) &&
+      !(purpose === "close" && record.delivery?.prNumber !== undefined)
+    ) {
       return {
         said:
           purpose === "open"
@@ -407,7 +418,7 @@ export class ChangeContext {
       destination &&
       (identity
         ? !requestAtRepo(destination, identity)
-        : purpose === "check" &&
+        : purpose !== "open" &&
           on !== "new-request" &&
           ownNumber !== undefined &&
           !savedRequestAtRepo(record, destination, ownNumber, record.branch, ownURL))
@@ -545,6 +556,33 @@ export class ChangeContext {
     return forge.pull(prNumber);
   }
 
+  /**
+   * Pull request `prNumber` of the task's own project as its merge and its
+   * card read it. The crew's review draft, while the project's merges need a
+   * review, is read with its approvals, and its review fact then waits for
+   * one whatever the host requires (`projectReviewed`). Every reader that
+   * keeps the review or decides a merge reads it here, so none sees the
+   * host's looser answer.
+   */
+  async readPull(taskId: string, forge: Forge, prNumber: number): Promise<ForgePull> {
+    if (!forge.pull) return this.pullOf(forge, prNumber);
+    if (!this.needsProjectReview(taskId, prNumber)) return forge.pull(prNumber);
+    return projectReviewed(await forge.pull(prNumber, { approvals: true }));
+  }
+
+  /** Whether the project's own rule asks for an approval on this pull request, whatever its host requires. */
+  needsProjectReview(taskId: string, prNumber: number): boolean {
+    const record = this.options.tasks.get(taskId);
+    const target = record?.delivery?.checkTarget;
+    // Another project's pull request may carry the same number.
+    if (target?.number === prNumber && target.repoId && target.repoId !== record?.repoId)
+      return false;
+    return (
+      record?.delivery?.reviewDraft?.number === prNumber &&
+      reviewGateOn(record.repoId ? this.options.repos.get(record.repoId) : undefined)
+    );
+  }
+
   /** A placed task's branch, brought here before this Mac's git reads it. */
   async branchHome(record: { id: string; deviceId?: string | null }): Promise<void> {
     if (record.deviceId) await this.options.bringBranchHome?.(record.id);
@@ -555,21 +593,18 @@ export class ChangeContext {
    * project's folder `dir` from the host's own ref of its pull request's
    * head when it is no commit there: the crew's update on the contributor's
    * branch lives in their repository and, for a task on a computer that
-   * runs work, in that computer's working copy, so neither the task's branch
+   * runs work, in that computer's working copy, and so does one on a branch
+   * of the project that is not the task's own, so neither the task's branch
    * nor `branchHome` brings it here (docs/forge.md, "A requested merge").
    * Answers that host ref when its fetch failed, else undefined.
    */
   async reviewHeadHome(record: TaskRecord, dir: string, head: string): Promise<string | undefined> {
     const review = record.delivery?.checkTarget;
-    if (!review || !isForkReview(review)) return undefined;
+    if (!review || !(review.batch || isForkReview(review))) return undefined;
     const ref = REQUEST_HEAD_REFS[review.kind]?.(review.number);
     const id = head.trim();
     if (!ref || !id) return undefined;
-    const here = await git(dir, ["cat-file", "-e", `${id}^{commit}`]).then(
-      () => true,
-      () => false,
-    );
-    if (here) return undefined;
+    if (await resolveCommit(dir, id)) return undefined;
     return git(
       dir,
       ["fetch", "--quiet", "--no-tags", "origin", `+${ref}:${REQUEST_HEAD_REF}${review.number}`],
@@ -630,10 +665,7 @@ export class ChangeContext {
     // Another task's branch at the exact commit a repair declared carries that repair's
     // declaration, and is measured from the version that repair was verified on.
     const hasBound = Boolean(record?.repairSet?.fixes.some((f) => f.boundCommit));
-    const at =
-      hasBound || kept.length
-        ? await git(dir, ["rev-parse", "--verify", "--quiet", `${head}^{commit}`]).catch(() => head)
-        : head;
+    const at = hasBound || kept.length ? ((await resolveCommit(dir, head)) ?? head) : head;
     const repair = record && fixOf ? declarationOf(record, { taskId: fixOf, head: at }) : undefined;
     // The held version verified for this exact version, in line or in the batch, comes first,
     // as the combine reads it (`carried`): another version of the task lends it none.
@@ -731,7 +763,12 @@ export class ChangeContext {
           ...(pin ? { env: { INFINITARY_RANGE_ORIGIN: origin } } : {}),
         },
       ).catch(() => undefined);
-      if (configured !== origin || this.approvedOrigin(task.id) !== origin)
+      // The checkout's own address may hold the person's sign-in, which the approved one never does.
+      if (
+        configured === undefined ||
+        withoutSignIn(configured) !== origin ||
+        this.approvedOrigin(task.id) !== origin
+      )
         throw new Error(
           "The checkout does not use the approved project address. Update its origin and try again.",
         );

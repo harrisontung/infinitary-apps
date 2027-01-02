@@ -1313,7 +1313,7 @@ it("lets the first mate seat name the message its served turn carries, and still
 it("starts the work from the one command line the first mate's fixed text shows, whole words and all", async () => {
   const { seat, project, command, block } = await firstmateSeatFor(SHAKEDOWN_WORDS);
   try {
-    const shown = /infinitary-crew-axi spawn (?:--[a-z-]+ "<[a-z_]+>" ?)+/.exec(
+    const shown = /infinitary-crew-axi spawn (?:--[a-z-]+ (?:"<[a-z_]+>"|'\{[^']+\}') ?)+/.exec(
       seat.spec.instructions?.base ?? "",
     )?.[0];
     expect(shown?.match(/--[a-z-]+/g)).toEqual([
@@ -1321,12 +1321,14 @@ it("starts the work from the one command line the first mate's fixed text shows,
       "--short-title",
       "--goal",
       "--repo-id",
+      "--shape",
       "--ask-id",
     ]);
     const line = (shown ?? "")
       .replace("<title>", "Default new intake tasks to Start now")
       .replace("<short_title>", "Intake start now")
       .replace("<goal>", "New tasks on the intake round card default to Start now.")
+      .replace("<fix, implement or chore>", "implement")
       .replace('--repo-id "<id>"', `--repo-id "${project.id}"`)
       .replace('--ask-id "<id>"', `--ask-id "${block.open_asks?.[0]?.ask_id}"`);
     await command.run({ command: line });

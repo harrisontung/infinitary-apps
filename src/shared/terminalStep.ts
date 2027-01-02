@@ -15,6 +15,11 @@ export const TERMINAL_OUTPUT_LINES = 200;
 /** Characters of the run's output the step's thread keeps, from its end. */
 export const TERMINAL_OUTPUT_CHARS = 16_000;
 
+/** Lines of the run's output the step's card shows. */
+export const TERMINAL_CARD_LINES = 20;
+/** Characters of the run's output the step's card shows, from its end. */
+const TERMINAL_CARD_CHARS = 4_000;
+
 /** Unicode's default-ignorable characters, which a terminal or a card draws as nothing or not at all. */
 const INVISIBLE = /^\p{Default_Ignorable_Code_Point}$/u;
 
@@ -162,8 +167,28 @@ export const terminalStepPressSchema = z.object({
   generation: z.number().int().positive(),
   /** The computers the button may show on, so each window can drop it elsewhere. */
   on: z.array(computerId).min(1),
+  /** The command already exited 0, so a window that draws Run here leaves this second run button out. */
+  again: z.literal(true).optional(),
 });
 export type TerminalStepPress = z.infer<typeof terminalStepPressSchema>;
+
+/**
+ * The host op the step's Run here button carries (`TerminalHerePress` as
+ * JSON): the window opens a terminal in the card with it and sends nothing
+ * until the person's Return (docs/terminals.md, "A step in its card").
+ */
+export const TERMINAL_HERE_OP = "run-step-here" as const;
+export const terminalHerePressSchema = z.object({
+  task: z.string().min(1),
+  generation: z.number().int().positive(),
+  command: z.string().min(1),
+  folder: z.string().min(1).optional(),
+  /** Each computer the step names, in its order. */
+  computers: z.array(z.object({ id: computerId, name: z.string() })).min(1),
+  /** The step goes on after its command, so where neither run button shows, its completion button leads. */
+  byHand: z.literal(true).optional(),
+});
+export type TerminalHerePress = z.infer<typeof terminalHerePressSchema>;
 
 /** The order the home sends a computer that runs work to open a step there. */
 export const TERMINAL_STEP_ORDER = "inf:computer:terminal-step";
@@ -178,6 +203,13 @@ export const terminalStepRunSchema = z.object({
 });
 export type TerminalStepRun = z.infer<typeof terminalStepRunSchema>;
 
+export const terminalStepNotRunSchema = z.object({
+  status: z.literal("not-run"),
+  reason: z.enum(["declined", "closed", "folder-missing", "folder-version", "folder-edits"]),
+  /** What the folder was at, for a folder off its version. */
+  head: z.string().max(64).optional(),
+});
+
 /**
  * How a run ended, as the computer that opened it read its private folder:
  * the command's exit status and the end of its output, or why nothing ran.
@@ -188,21 +220,40 @@ export const terminalStepResultSchema = z.discriminatedUnion("status", [
     exit: z.number().int(),
     output: z.string().max(TERMINAL_OUTPUT_CHARS),
   }),
-  z.object({
-    status: z.literal("not-run"),
-    reason: z.enum(["declined", "closed", "folder-missing", "folder-version", "folder-edits"]),
-    /** What the folder was at, for a folder off its version. */
-    head: z.string().max(64).optional(),
-  }),
+  terminalStepNotRunSchema,
   z.object({ status: z.literal("no-terminal") }),
   z.object({ status: z.literal("unknown") }),
 ]);
 export type TerminalStepResult = z.infer<typeof terminalStepResultSchema>;
 
+/**
+ * The same order in two, for a computer whose service keeps its runs
+ * (`step-terminal-opened.md`): one start, which answers once the step's own
+ * script started in a terminal there or why none did, and one wait for its
+ * end, asked again after a lost link or a restart.
+ */
+export const TERMINAL_STEP_START_ORDER = "inf:computer:terminal-step-start";
+export const TERMINAL_STEP_ENDED_ORDER = "inf:computer:terminal-step-ended";
+export const terminalStepOpenedSchema = z.union([
+  z.object({ status: z.literal("opened") }),
+  terminalStepResultSchema,
+]);
+export type TerminalStepOpened = z.infer<typeof terminalStepOpenedSchema>;
+
 export const terminalStepOrders = {
   [TERMINAL_STEP_ORDER]: {
     effect: "change",
     request: z.tuple([terminalStepRunSchema]),
+    response: terminalStepResultSchema,
+  },
+  [TERMINAL_STEP_START_ORDER]: {
+    effect: "change",
+    request: z.tuple([terminalStepRunSchema]),
+    response: terminalStepOpenedSchema,
+  },
+  [TERMINAL_STEP_ENDED_ORDER]: {
+    effect: "read",
+    request: z.tuple([z.string().min(1).max(64)]),
     response: terminalStepResultSchema,
   },
 } as const;
@@ -212,4 +263,32 @@ export function outputTail(output: string): string {
   const lines = output.replace(/\r\n/g, "\n").replace(/\n$/, "").split("\n");
   const tail = lines.slice(-TERMINAL_OUTPUT_LINES).join("\n");
   return tail.length > TERMINAL_OUTPUT_CHARS ? tail.slice(-TERMINAL_OUTPUT_CHARS) : tail;
+}
+
+// Color and cursor codes, and a title or link a program sets, as a terminal reads them.
+const TERMINAL_CODES = new RegExp(
+  [
+    String.raw`\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)`,
+    String.raw`\u001b\[[0-?]*[ -/]*[@-~]`,
+    String.raw`\u001b[ -/]*[0-~]`,
+  ].join("|"),
+  "g",
+);
+
+/**
+ * The last lines of `output` as plain text a card can show: a terminal's
+ * codes are gone, a line drawn over itself is what it ended as, and a
+ * character that hides or reorders text shows as one that was there.
+ */
+export function lastLines(output: string): string {
+  const lines = output
+    .replace(TERMINAL_CODES, "")
+    .replace(/\r+\n/g, "\n")
+    .split("\n")
+    .map((line) => line.replace(/\r+$/, "").split("\r").at(-1) ?? "");
+  while (lines.length && lines.at(-1)?.trim() === "") lines.pop();
+  let text = "";
+  for (const char of lines.slice(-TERMINAL_CARD_LINES).join("\n"))
+    text += refusedCharacter(char.codePointAt(0) as number, true) ? "\ufffd" : char;
+  return text.slice(-TERMINAL_CARD_CHARS);
 }

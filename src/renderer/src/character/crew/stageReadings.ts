@@ -96,6 +96,17 @@ export function publishFormation(canvas: HTMLCanvasElement, frame: OrbitFrame): 
     .map((link) => `${link.kind}:${link.fromId}>${link.toId}`)
     .join(" ");
   if (canvas.dataset.crewArrows !== arrows) canvas.dataset.crewArrows = arrows;
+  // Each crewmate in a move, by where its move stands and the two groups it crosses between.
+  const moves = [
+    ...frame.crew.filter((c) => c.hop).map((c) => `${c.id}=waiting`),
+    ...(frame.moves ?? []).map(
+      ({ id, draw: { move } }) => `${id}=${move.phase}:${move.from}>${move.to}`,
+    ),
+  ].join(" ");
+  if ((canvas.dataset.crewMoves ?? "") !== moves) {
+    if (moves) canvas.dataset.crewMoves = moves;
+    else delete canvas.dataset.crewMoves;
+  }
   // The fixed stars that have reached their places (INF-3634), so a journey reads the pin off the stage.
   const stars = frame.crew
     .filter((c) => (c.star ?? 0) > 0.99)

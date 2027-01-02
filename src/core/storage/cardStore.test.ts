@@ -1,8 +1,8 @@
 import { replyWithSettings } from "@shared/cardAnswerLines";
-import type { Card, CardAnswer } from "@shared/cards";
+import { type Card, type CardAnswer, cardSchema } from "@shared/cards";
 import { cardWordsMark, said } from "@shared/i18n/said";
 import { RISK_DIMENSIONS, type RiskDeclaration } from "@shared/risk";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { CardStore } from "./cardStore";
 import { openInMemoryDatabase } from "./db";
 
@@ -568,4 +568,62 @@ it("leaves an unreadable revision association unavailable during close-out", () 
   db.prepare("UPDATE card_messages SET revision_json = ? WHERE id = ?").run("{broken", row.id);
   expect(store.messages(card.id)[0]?.revision).toBeUndefined();
   expect(store.releaseRevisions(card.id, "life")).toBe(false);
+});
+
+/**
+ * Bug: every active task's posture asks for its own put-off cards several times
+ * a pass, and each ask decoded every put-off card kept, whichever task it was
+ * on: on a record of 128 active tasks and six put-off cards that was three
+ * quarters of the pass's time on the main thread.
+ */
+describe("a task's put-off cards", () => {
+  const until = { kind: "word" } as const;
+  const put = (store: CardStore, id: string, createdAt: number, task?: string) => {
+    store.upsert({ ...card, id, taskId: "asker", createdAt });
+    store.resolve(id, "later");
+    store.keepPutOff(id, { action: "later", at: createdAt, until, ...(task ? { task } : {}) });
+  };
+
+  it("are the ones their put-off names, oldest first, less an open card and an unreadable put-off", () => {
+    const db = openInMemoryDatabase();
+    const store = new CardStore(db);
+    put(store, "newer", 3000, "waiting");
+    put(store, "older", 1000, "waiting");
+    put(store, "on another task", 2000, "other");
+    put(store, "on no task", 2500);
+    put(store, "unreadable", 2600, "waiting");
+    db.prepare("UPDATE cards SET put_off_json = '{broken' WHERE id = 'unreadable'").run();
+    store.upsert({ ...card, id: "open", createdAt: 500 });
+    store.keepPutOff("open", { action: "later", at: 500, task: "waiting", until });
+
+    const idsOn = (task: string) => store.listPutOffOn(task).map((entry) => entry.card.id);
+    expect(idsOn("waiting")).toEqual(["older", "newer"]);
+    expect(idsOn("other")).toEqual(["on another task"]);
+    // The task whose card it was, which no put-off names.
+    expect(idsOn("asker")).toEqual([]);
+    expect(store.listPutOff().map((entry) => entry.card.id)).toEqual([
+      "older",
+      "on another task",
+      "on no task",
+      "newer",
+    ]);
+    db.close();
+  });
+
+  it("are read without decoding another task's", () => {
+    const db = openInMemoryDatabase();
+    const store = new CardStore(db);
+    for (const n of [1, 2, 3, 4, 5]) put(store, `other ${n}`, n, "other");
+    put(store, "own", 6, "waiting");
+    const decoded = vi.spyOn(cardSchema, "safeParse");
+    try {
+      expect(store.listPutOffOn("asker")).toEqual([]);
+      expect(decoded).not.toHaveBeenCalled();
+      expect(store.listPutOffOn("waiting")).toHaveLength(1);
+      expect(decoded).toHaveBeenCalledTimes(1);
+    } finally {
+      decoded.mockRestore();
+      db.close();
+    }
+  });
 });

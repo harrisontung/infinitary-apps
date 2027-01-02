@@ -1,8 +1,9 @@
-import { lstat, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Options, Settings } from "@anthropic-ai/claude-agent-sdk";
 import { processAlive } from "../helper/lock";
+import { removeFolder, removeLeftFolders } from "../storage/leftFolders";
 
 /** Each file's own folder in the temporary folder: this, the app's process number, a random name. */
 const FOLDER = "infinitary-claude-settings-";
@@ -26,39 +27,22 @@ export type HandedSettings = {
  */
 export async function handedSettings(settings: Options["settings"] = {}): Promise<HandedSettings> {
   if (typeof settings === "string" || !settings.env) return { settings, remove: async () => {} };
-  await removeLeftFolders();
+  await removeStopped();
   const folder = await mkdtemp(join(tmpdir(), `${FOLDER}${process.pid}-`));
   const file = join(folder, "settings.json");
   try {
     await writeFile(file, JSON.stringify(settings), { mode: 0o600 });
   } catch (caught) {
-    await remove(folder);
+    await removeFolder(folder);
     throw caught;
   }
-  return { settings: file, remove: () => remove(folder) };
+  return { settings: file, remove: () => removeFolder(folder) };
 }
 
-/**
- * Removes what an app that stopped before its clients ended left behind. The
- * temporary folder can be one all users share, where another user's folder is
- * for that user's app to remove.
- */
-async function removeLeftFolders(): Promise<void> {
-  const user = process.getuid?.();
-  const names = await readdir(tmpdir()).catch(() => []);
-  await Promise.all(
-    names.map(async (name) => {
-      if (!name.startsWith(FOLDER)) return;
-      const pid = Number.parseInt(name.slice(FOLDER.length), 10);
-      if (!(pid > 0) || processAlive(pid)) return;
-      const folder = join(tmpdir(), name);
-      const owner = await lstat(folder).catch(() => undefined);
-      if (user === undefined || owner?.uid === user) await remove(folder);
-    }),
-  );
-}
-
-/** A folder that cannot be removed now is left for a later start. */
-async function remove(folder: string): Promise<void> {
-  await rm(folder, { recursive: true, force: true }).catch(() => {});
+/** Removes what an app that stopped before its clients ended left behind. */
+function removeStopped(): Promise<void> {
+  return removeLeftFolders(FOLDER, (name) => {
+    const pid = Number.parseInt(name.slice(FOLDER.length), 10);
+    return pid > 0 && !processAlive(pid);
+  });
 }

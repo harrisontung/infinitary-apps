@@ -1,11 +1,14 @@
 import type { CardFile } from "@shared/cardFiles";
 import type { Card } from "@shared/cards";
+import { formatDateTime } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
-import { said, saidMark } from "@shared/i18n/said";
-import type { CaptainAction, RequiredAction } from "@shared/requiredActions";
+import { cardWordsMark, englishOf, type Said, said, saidMark } from "@shared/i18n/said";
+import type { CaptainAction, RequiredAction, StepLastRun } from "@shared/requiredActions";
 import {
   type RequiredActionTerminal,
+  TERMINAL_HERE_OP,
   TERMINAL_STEP_OP,
+  type TerminalHerePress,
   type TerminalStepPress,
 } from "@shared/terminalStep";
 import type { CardStore } from "../storage/cardStore";
@@ -89,6 +92,9 @@ function stepFiles(action: CaptainAction, provenance?: RequiredActionProvenance)
   return [...files.values()];
 }
 
+/** The button that puts a step off, worded in the reader's language where its card is drawn. */
+const NOT_NOW = said("cardRequiredActionNotNow");
+
 /** Instructions stay inert; completion and deferral alone carry host lifecycle effects. */
 export function requiredActionCard(
   taskId: string,
@@ -107,18 +113,24 @@ export function requiredActionCard(
   const byHand = requirements.every((entry) => entry.action.completion.kind !== "device-version");
   const terminal = terminalOf(action);
   const site = crewBrowserSite(action);
+  const last = terminal ? action.lastRun : undefined;
+  // A step that goes on after its command asks for what is left once a run
+  // exited 0 (docs/required-actions.md, "The last run").
+  const goesOn = terminal !== undefined && byHand && !ranCompletes;
+  const onlyRest = goesOn && last?.succeeded === true;
+  const runLeads = terminal !== undefined && byHand && !site && !onlyRest;
+  const confirmLeads = byHand && !site && !runLeads;
   const confirm = {
     id: "confirm",
-    // One button for every step that carries a command, whichever completes it.
-    label: terminal
-      ? m.cardRequiredActionTerminalIRanIt()
-      : first.action.completion.kind === "manual"
-        ? first.action.completion.label
-        : "I completed it",
-    // Where its exit completes the step, Run in Terminal stays its default,
-    // and on a website step the crew's browser is.
-    variant: ranCompletes || site ? ("secondary" as const) : ("primary" as const),
-    ...(ranCompletes || site ? {} : { default: true }),
+    // One button for every step whose command is still to run, whichever completes it.
+    label:
+      terminal && !onlyRest
+        ? m.cardRequiredActionTerminalIRanIt()
+        : first.action.completion.kind === "manual"
+          ? first.action.completion.label
+          : "I completed it",
+    variant: confirmLeads ? ("primary" as const) : ("secondary" as const),
+    ...(confirmLeads ? { default: true } : {}),
     effect: {
       kind: "host" as const,
       op: "confirm-required-action" as const,
@@ -150,10 +162,11 @@ export function requiredActionCard(
       (ended?.apart ?? [])
         .map((apart) => `<p>${saidMark(said("cardRequiredActionMergedApart", apart))}</p>`)
         .join("") +
+      (last ? lastRunBlock(last, name, onlyRest ? confirm.label : undefined) : "") +
       requirements
         .map(
           ({ action: entry, source, corrections }) =>
-            `<section><p>${e(entry.consequence)}</p>${entry.whyOnlyYou ? saidMark(said("cardWhyOnlyYou", { reason: entry.whyOnlyYou }), "p") : ""}<p>On ${e(entry.target)}</p><ol>${entry.instructions.map((instruction) => `<li>${e(instruction)}</li>`).join("")}</ol>${entry.terminal ? terminalBlock(entry.terminal, name) : ""}<p>Complete when: ${e(entry.criterion)}</p>${provenance ? provenanceLines(provenance.filedFrom(source), corrections ?? []) : ""}</section>`,
+            `<section><p>${e(entry.consequence)}</p>${entry.whyOnlyYou ? saidMark(said("cardWhyOnlyYou", { reason: entry.whyOnlyYou }), "p") : ""}<p>On ${e(entry.target)}</p><ol>${entry.instructions.map((instruction) => `<li>${e(instruction)}</li>`).join("")}</ol>${entry.terminal ? terminalBlock(entry.terminal, name, !onlyRest) : ""}<p>Complete when: ${e(entry.criterion)}</p>${provenance ? provenanceLines(provenance.filedFrom(source), corrections ?? []) : ""}</section>`,
         )
         .join("") +
       (provenance?.waitingOn?.(taskId) ?? [])
@@ -164,11 +177,12 @@ export function requiredActionCard(
         ? saidMark(said("cardRequiredActionTerminalCompletes"), "p")
         : byHand
           ? "<p>Your confirmation runs nothing.</p>"
-          : "<p>Your first mate will check a fresh connection from its own computer. Opening Settings does not complete this action.</p>"),
+          : "<p>Your first mate will check a fresh connection from its own computer. Opening Settings does not complete this action.</p>") +
+      cardWordsMark([NOT_NOW]),
     actions: [
       {
         id: "defer",
-        label: "Not now",
+        label: englishOf(NOT_NOW),
         variant: "secondary",
         effect: { kind: "host", op: "defer-required-action", arg: taskId },
       },
@@ -188,16 +202,15 @@ export function requiredActionCard(
             },
           ]
         : []),
-      ...(ranCompletes ? [confirm] : []),
+      ...(runLeads ? [confirm] : []),
       // Each window drops it unless it stands in front of one of `on`
       // (`terminalStepPress`); the step's own press, not a confirmation.
       ...(terminal
         ? [
             {
               id: REQUIRED_ACTION_TERMINAL,
-              label: m.cardRequiredActionTerminalRun(),
-              variant: ranCompletes ? ("primary" as const) : ("secondary" as const),
-              ...(ranCompletes ? { default: true } : {}),
+              label: onlyRest ? m.cardRequiredActionRunAgain() : m.cardRequiredActionTerminalRun(),
+              variant: "secondary" as const,
               effect: {
                 kind: "host" as const,
                 op: TERMINAL_STEP_OP,
@@ -205,12 +218,33 @@ export function requiredActionCard(
                   task: taskId,
                   generation: action.generation,
                   on: terminal.on,
+                  ...(onlyRest ? { again: true as const } : {}),
                 } satisfies TerminalStepPress),
+              },
+            },
+            // It leads in every window that draws it; in any other, `terminalStepFor`
+            // hands its place on.
+            {
+              id: REQUIRED_ACTION_HERE,
+              label: onlyRest ? m.cardRequiredActionRunAgain() : m.cardRequiredActionHere(),
+              variant: runLeads ? ("primary" as const) : ("secondary" as const),
+              ...(runLeads ? { default: true } : {}),
+              effect: {
+                kind: "host" as const,
+                op: TERMINAL_HERE_OP,
+                arg: JSON.stringify({
+                  task: taskId,
+                  generation: action.generation,
+                  command: terminal.command,
+                  ...(terminal.folder ? { folder: terminal.folder } : {}),
+                  computers: terminal.on.map((id) => ({ id, name: name(id) })),
+                  ...(goesOn ? { byHand: true as const } : {}),
+                } satisfies TerminalHerePress),
               },
             },
           ]
         : []),
-      ...(ranCompletes
+      ...(runLeads
         ? []
         : byHand
           ? [confirm]
@@ -229,6 +263,7 @@ export function requiredActionCard(
 
 export const REQUIRED_ACTION_CREW_BROWSER = "crew-browser";
 export const REQUIRED_ACTION_TERMINAL = "run-in-terminal";
+export const REQUIRED_ACTION_HERE = "run-here";
 
 /** The step's terminal command: shared requirements of one step declare the same one. */
 export function terminalOf(action: CaptainAction | undefined): RequiredActionTerminal | undefined {
@@ -244,6 +279,7 @@ export function terminalOf(action: CaptainAction | undefined): RequiredActionTer
 function terminalBlock(
   terminal: NonNullable<RequiredAction["terminal"]>,
   name: (id: string) => string,
+  toRun: boolean,
 ): string {
   const e = escapeCardText;
   const computers = terminal.on.map(name).join(", ");
@@ -251,7 +287,7 @@ function terminalBlock(
     `<figure data-inf-terminal-command aria-label="${e(terminal.command.split("\n")[0] ?? "")}">` +
     `<pre class="inf-mono" data-inf-copy>${e(terminal.command)}</pre>` +
     "</figure>" +
-    saidMark(said("cardRequiredActionTerminalWhere", { computers }), "p") +
+    (toRun ? saidMark(said("cardRequiredActionTerminalWhere", { computers }), "p") : "") +
     (terminal.folder
       ? saidMark(said("cardRequiredActionTerminalFolder", { folder: terminal.folder }), "p")
       : "") +
@@ -263,6 +299,62 @@ function terminalBlock(
         )
       : "")
   );
+}
+
+/**
+ * How the command's last run ended, where and when, with the end of what it
+ * printed (docs/required-actions.md, "The last run"). `rest` names the button
+ * that completes a step whose command is done and whose rest is not.
+ */
+function lastRunBlock(
+  last: StepLastRun,
+  name: (id: string) => string,
+  rest: string | undefined,
+): string {
+  const computer = name(last.computer);
+  const fills = {
+    computer,
+    when: formatDateTime(last.at, { dateStyle: "medium", timeStyle: "short" }),
+  };
+  const where =
+    last.exit === undefined
+      ? said("cardRequiredActionLastTried", fills)
+      : last.here
+        ? said("cardRequiredActionLastHere", fills)
+        : last.ssh
+          ? said("cardRequiredActionLastSsh", fills)
+          : said("cardRequiredActionLastTerminal", fills);
+  return (
+    "<section data-inf-last-run>" +
+    `<p><strong>${saidMark(howItEnded(last, computer))}</strong><br>${saidMark(where, "span", 'class="inf-muted"')}</p>` +
+    (last.output
+      ? `<figure><pre class="inf-mono" data-inf-copy>${escapeCardText(last.output)}</pre></figure>`
+      : "") +
+    (rest ? saidMark(said("cardRequiredActionRest", { label: rest }), "p") : "") +
+    "</section>"
+  );
+}
+
+function howItEnded(last: StepLastRun, computer: string): Said {
+  if (last.exit !== undefined)
+    // A status is a name, never a count, so no language groups its digits.
+    return said("cardRequiredActionLastExit", { exit: String(last.exit) });
+  switch (last.notRun) {
+    case "declined":
+      return said("cardRequiredActionTerminalDeclined");
+    case "closed":
+      return said("cardRequiredActionTerminalClosed");
+    case "folder-missing":
+      return said("cardRequiredActionTerminalFolderMissing", { computer });
+    case "folder-version":
+      return said("cardRequiredActionTerminalFolderVersion");
+    case "folder-edits":
+      return said("cardRequiredActionTerminalFolderEdits");
+    case "no-terminal":
+      return said("cardRequiredActionTerminalNoTerminal", { computer });
+    case undefined:
+      return said("cardRequiredActionTerminalUnknown", { computer });
+  }
 }
 
 /**

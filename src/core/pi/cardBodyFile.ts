@@ -1,6 +1,7 @@
 import { open, realpath, stat } from "node:fs/promises";
-import { isAbsolute, relative, resolve } from "node:path";
+import { resolve } from "node:path";
 import { servedNumber } from "@shared/i18n/format";
+import { isInsideFolder } from "../files/insideFolder";
 
 /** The existing card limit is in JS characters, not encoded bytes. */
 export const MAX_CARD_BODY_LENGTH = 65_536;
@@ -17,8 +18,7 @@ export async function readCardBodyFile(path: string, dir?: string): Promise<stri
   } catch {
     throw new Error("Card body file refused: file not found in the task's card body folder.");
   }
-  const rel = relative(root, file);
-  if (!rel || rel === ".." || rel.startsWith("../") || isAbsolute(rel)) {
+  if (!isInsideFolder(root, file)) {
     throw new Error("Card body file refused: path must stay inside the task's card body folder.");
   }
   if (!(await stat(file)).isFile()) {

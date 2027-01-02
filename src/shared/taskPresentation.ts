@@ -1,9 +1,11 @@
 import { answerWaitWords } from "./cardLeave.ts";
+import { FACT_GAP } from "./factGap.ts";
 import { formatDate, formatTime } from "./i18n/format.ts";
 import * as m from "./i18n/messages.generated.ts";
-import { type RequiredActionStatus, stepAsksCaptain, stepWayBackWords } from "./requiredActions.ts";
+import type { RequiredActionStatus } from "./requiredActions.ts";
+import { stepAsksCaptain, stepWayBackWords } from "./stepWaits.ts";
 import type { TaskView } from "./tasks";
-import { workPostureLabel } from "./workPosture";
+import { waitsForTime, workPostureLabel } from "./workPostureWords";
 
 export type TaskStatus =
   | "backlog"
@@ -72,8 +74,10 @@ export type TaskStatusInput = Pick<
       | "waitChain"
       | "waitingCardMerges"
       | "queueWait"
+      | "savedAsk"
       | "backlogSince"
       | "backlogStop"
+      | "savedPlan"
       | "answerNoteId"
       | "answerSince"
       | "partsStatus"
@@ -82,6 +86,8 @@ export type TaskStatusInput = Pick<
     >
   > & {
     closedReason: string | null;
+    /** A stop this window sent and the home has not shown yet (./taskIntents.ts). */
+    stopping?: true | undefined;
   };
 
 /**
@@ -131,6 +137,15 @@ const words: Record<TaskStatus, () => string> = {
  * decision keep their own reading.
  */
 export function taskStatusOf(task: TaskStatusInput, now = Date.now()): TaskStatusReading {
+  const reading = standingStatusOf(task, now);
+  if (!task.savedAsk || reading.mark === "done" || reading.mark === "dropped") return reading;
+  // What the app is doing to it now is the reason, whatever its status waits on.
+  const { wait: _wait, since: _since, waitsOn: _waitsOn, ...kept } = reading;
+  return { ...kept, reason: task.savedAsk.line };
+}
+
+/** The reading a task's own state gives it, whatever is being done to it. */
+function standingStatusOf(task: TaskStatusInput, now: number): TaskStatusReading {
   const reading = (mark: TaskStatus, reason: string): TaskStatusReading => {
     const word = words[mark]();
     return { mark, word, reason: reason === word ? "" : reason };
@@ -210,6 +225,7 @@ export function taskStatusOf(task: TaskStatusInput, now = Date.now()): TaskStatu
   ) {
     return reading("starting", "");
   }
+  if (task.status === "active" && task.stopping) return reading("working", m.crewmateStopping());
   // A switch to another model between its turns (docs/task-record.md,
   // "Switching a started task to another model"): working, on the switch.
   if (task.status === "active" && task.modelSwitch?.state === "switching")
@@ -218,11 +234,13 @@ export function taskStatusOf(task: TaskStatusInput, now = Date.now()): TaskStatu
   if (task.status === "active" && task.backlogSince !== undefined) {
     // A stop its crew declared names who stopped it and why (#357).
     const stop = task.backlogStop;
-    const reason = !stop
-      ? m.taskStatusStartedInBacklog()
-      : stop.by === "review"
-        ? m.taskStatusStoppedByReview({ review: stop.review ?? "", why: stop.why })
-        : m.taskStatusStoppedByCrewmate({ why: stop.why });
+    const reason = task.savedPlan
+      ? m.taskStatusSavedPlan()
+      : !stop
+        ? m.taskStatusStartedInBacklog()
+        : stop.by === "review"
+          ? m.taskStatusStoppedByReview({ review: stop.review ?? "", why: stop.why })
+          : m.taskStatusStoppedByCrewmate({ why: stop.why });
     return { ...reading("backlog", reason), since: task.backlogSince };
   }
   if (task.startNotice && (task.status === "open" || task.status === "active")) {
@@ -281,7 +299,7 @@ export function taskStatusOf(task: TaskStatusInput, now = Date.now()): TaskStatu
             ? m.taskStatusWorkInterrupted()
             : m.taskPostureInactive();
   if (
-    task.workPosture?.state === "active" ||
+    (task.workPosture?.state === "active" && !waitsForTime(task.workPosture)) ||
     (!task.workPosture && (task.activity === "running" || task.activity === "starting"))
   ) {
     if (away) return awayReading("working", null);
@@ -292,7 +310,9 @@ export function taskStatusOf(task: TaskStatusInput, now = Date.now()): TaskStatu
       ? { ...reading("working", reason), wait }
       : reading("working", reason);
   }
-  if (task.activity === "interrupted") return reading("interrupted", reason);
+  // A task waiting for a time offers no Continue: its wait ends by itself.
+  if (task.activity === "interrupted" && !waitsForTime(task.workPosture))
+    return reading("interrupted", reason);
   if (away) return awayReading("idle", null);
   if (!dependency) return reading("idle", reason);
   const since = waits.length === 1 ? task.blockedSince?.[waits[0] ?? ""] : undefined;
@@ -329,8 +349,9 @@ export function waitChainWords(
 }
 
 /**
- * When a wait was recorded, in the person's local time: the time of day,
- * with the date in front when it was not today. Never when work stopped.
+ * When a wait was recorded or an automation's run fired, in the person's
+ * local time: the time of day, with the date in front when it was not
+ * today. Never when work stopped.
  */
 export function waitRecordedTime(at: number, now: number): string {
   const date = new Date(at);
@@ -340,7 +361,7 @@ export function waitRecordedTime(at: number, now: number): string {
 }
 
 export function taskStatusLabel(reading: TaskStatusReading): string {
-  return reading.reason ? `${reading.word} · ${reading.reason}` : reading.word;
+  return reading.reason ? `${reading.word}${FACT_GAP}${reading.reason}` : reading.word;
 }
 
 /**

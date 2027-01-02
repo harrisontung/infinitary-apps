@@ -8,6 +8,7 @@ import { presentationContentHash } from "../forge/presentation";
 import { AskEnding } from "../orchestrator/askEnding";
 import { afterMergeWords } from "../orchestrator/deliveryWakes";
 import { renderAfterMergeFacts } from "../orchestrator/intentBrief";
+import { CardStore } from "../storage/cardStore";
 import type { ProjectRecord } from "../storage/projectStore";
 import type { MergeAuthorization } from "../storage/taskRecords";
 import { seedProject } from "../workspace/seedProject";
@@ -115,6 +116,21 @@ const DOP299_STEP = [
     why: "INF-2779 split the Mac check into three jobs; the queue variable still names only the old journeys size, so the split jobs wait for a runner that never takes them.",
   },
 ];
+
+/** The merge card the captain clicked, as the record keeps it. */
+const clickedCard = (db: ReturnType<typeof freshDatabase>, id: string, taskId: string) =>
+  new CardStore(db).upsert({
+    id,
+    author: "crewmate",
+    taskId,
+    priority: 30,
+    title: "Place the split Mac jobs",
+    meta: "crewmate 1",
+    body: "<p>The split jobs run side by side.</p>",
+    actions: [],
+    status: "ready",
+    createdAt: 1,
+  });
 
 const continueTasks = (tasks: TaskService) =>
   tasks.list().filter((record) => record.title.startsWith("Continue: "));
@@ -789,6 +805,30 @@ describe("after-merge steps that hold the rest's waiters", () => {
     expect(tasks.capture.originAbout(storage.id)).toEqual(line);
   });
 
+  // The same coverage for a task the first mate filed for what this change left open and the
+  // change then names as its next step: the merge's link takes the place of the finding's, and the
+  // task still reads as found there.
+  it("covers a found task a step starts, which still names the change it was found on", () => {
+    const { tasks, slice } = secrets(() => []);
+    tasks.capture.openAsk({ id: "ask", text: "Move the integration secrets." });
+    tasks.capture.attachAsk("ask", slice.id, "tool:spawn_crewmate");
+    const found = seedTask(tasks, {
+      id: "inf16591",
+      title: "Clear the old secrets file",
+      repoId: "infinitary",
+      status: "queued",
+      startPolicy: "on-request",
+    });
+    tasks.graph.linkFound(found.id, slice.id, true);
+    declare(tasks, slice, [{ task: found.key }]);
+
+    tasks.close(slice.id, { status: "done", reason: "merged", actor: "host" });
+
+    expect(tasks.capture.askCoverage(["ask"]).work.map((task) => task.id)).toContain(found.id);
+    expect(tasks.graph.discoveredFrom(slice.id).map((task) => task.id)).toEqual([found.id]);
+    expect(tasks.capture.originAbout(found.id)).toMatchObject({ kind: "from", key: slice.key });
+  });
+
   // Review finding named-step-joins-late: a task filed before the message
   // joins its work only when the merge links it, and a wait can hold its
   // start, so the message stays underway until that task is done.
@@ -957,7 +997,8 @@ describe("a step the app files at a merge", () => {
   };
 
   it("records the captain's own merge click as a yes for what the step said it would use", () => {
-    const { tasks, origin } = setup([PULL_STEP, CLEANUP_STEP]);
+    const { db, tasks, origin } = setup([PULL_STEP, CLEANUP_STEP]);
+    clickedCard(db, shownOffer.cardId, origin.id);
     seedDelivery(tasks, origin.id, {
       completionOffers: [shownOffer],
       mergeAuthorization: mergedBy("captain"),
@@ -1002,7 +1043,8 @@ describe("a step the app files at a merge", () => {
   it("records the captain's own click on a merge with no kept approval, and only theirs", () => {
     const click = { cardId: shownOffer.cardId, offerId: shownOffer.offerId, at: 1 };
     const merge = (actor: "captain" | "host" | "firstmate", offer = shownOffer) => {
-      const { tasks, origin } = setup([PULL_STEP]);
+      const { db, tasks, origin } = setup([PULL_STEP]);
+      clickedCard(db, shownOffer.cardId, origin.id);
       seedDelivery(tasks, origin.id, { completionOffers: [offer], mergeClick: click });
       tasks.close(origin.id, { status: "done", reason: "landed", actor });
       const [filed] = continueTasks(tasks);

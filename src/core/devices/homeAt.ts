@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { BOOT_CLOSED_EXIT, BOOT_FOR_WINDOW } from "@shared/bootOptions";
 import { CONNECTION_PORT } from "@shared/connection";
 import type {
   HomeAtAnswer,
@@ -16,26 +17,29 @@ import {
   type RemoteLoginReach,
   remoteLoginSaid,
 } from "@shared/remoteLogin";
+import { type AddressSignIn, RemoteLoginRefusedError, type SignInTrust } from "./addressSignIn";
 import { copyCount } from "./appArchive";
-import type { FarBuilds } from "./farBuilds";
-import { HOME_ACCOUNT, HOME_START, homeReceive, MAKE_ACCOUNT, readHomeStarted } from "./farHome";
-import { farSystemOf } from "./farSystems";
-import { placeLocalityChallenge } from "./locality";
+import { type FarBuilds, sendCopy } from "./farBuilds";
 import {
-  type Look,
-  type RemoteLogin,
-  type RemoteLoginOptions,
-  RemoteLoginRefusedError,
-  sendCopy,
-} from "./remoteLogin";
-import type { RemoteLoginUbuntu } from "./remoteLoginUbuntu";
+  HOME_ACCOUNT,
+  HOME_START,
+  homeReceive,
+  MAKE_ACCOUNT,
+  PORT_LOOK,
+  readHomeStarted,
+} from "./farHome";
+import type { Look, LookAnswer } from "./farLook";
+import { farSystemOf } from "./farSystems";
+import { type LocalityChallenge, placeLocalityChallenge } from "./locality";
+import type { UbuntuInstaller } from "./remoteLoginUbuntu";
+import type { SetupSteps } from "./setupSteps";
 import { runSsh, SSH_FAILED } from "./ssh";
 import { sshRefusal } from "./sshRefusal";
 import { UBUNTU_PACKAGE_BIN, ubuntuPackageRelease } from "./ubuntuPackage";
 
 /**
- * Setting the first mate up on another computer over SSH, from the welcome
- * screen's Another computer (docs/first-launch.md, "Setting it up from
+ * Setting a first mate up on another computer over SSH, from the welcome
+ * screen's Another computer, the switcher or Settings (docs/first-launch.md, "Setting it up from
  * here"): the first five of its seven steps, one call each time the person
  * answers, as Join by its address asks. Steps 1 to 4 are adding a computer
  * by its address (`RemoteLogin.addOrAsk`): its key line, a sign-in with the
@@ -44,7 +48,7 @@ import { UBUNTU_PACKAGE_BIN, ubuntuPackageRelease } from "./ubuntuPackage";
  * `work join`, the copy kept in that account's Applications folder runs its
  * own `start-at-boot`, which starts a first mate there with the record that
  * account already has, or a fresh one. Nothing there joins this computer's
- * first mate; the window joins the one there after (`inf:devices:join-at`).
+ * first mate; the shell's run joins the one there after (`src/main/setUpRun.ts`).
  *
  * A root sign-in on Linux makes an ordinary account named `infinitary` once
  * the person agreed, carrying the keys root's SSH lets in, and goes on as
@@ -52,20 +56,42 @@ import { UBUNTU_PACKAGE_BIN, ubuntuPackageRelease } from "./ubuntuPackage";
  * the copy sent is removed.
  */
 
-/** What a setup reaches of `RemoteLogin`, which keeps its SSH trust and builds. */
+/** What a setup reaches of whoever runs it (`HomeSetUp`), which keeps its SSH trust and builds. */
 export type HomeReach = {
-  options: RemoteLoginOptions;
+  options: {
+    pairing: Pick<
+      SignInTrust,
+      "rememberedHost" | "rememberHost" | "ownKeyPlacedIn" | "ownKeyPlacedAt"
+    > & {
+      /** The account this computer's Infinitary runs as; none on Windows. */
+      ownUid?: number | undefined;
+    };
+    here?: (() => LocalityChallenge) | undefined;
+    /**
+     * This computer's own first mate's public pin; none where it has no first
+     * mate of its own. Asked only for a first mate found there: reading it
+     * makes the key, which a new install must not have before its first link.
+     */
+    self?: (() => string) | undefined;
+    /** The port a first mate answers at there; `CONNECTION_PORT` unless a test's stands in. */
+    connectionPort?: number | undefined;
+    lookTimeoutMs?: number | undefined;
+    sendTimeoutMs?: number | undefined;
+    copyEveryMs?: number | undefined;
+  };
   builds: FarBuilds;
   /** Setups the person cancelled, by the address as asked. */
   cancels: Set<string>;
-  confirmHost: RemoteLogin["confirmHost"];
-  look: RemoteLogin["look"];
-  withPassword: RemoteLogin["withPassword"];
-  refusedOver: RemoteLogin["refusedOver"];
-  installUbuntu: RemoteLoginUbuntu["installUbuntu"];
-  askLink: RemoteLogin["askLink"];
-  sshFor: RemoteLogin["sshFor"];
-  stepper: (address: string) => ReturnType<RemoteLogin["stepper"]>;
+  confirmHost: AddressSignIn["confirmHost"];
+  look: (address: string, here: string) => Promise<LookAnswer>;
+  withPassword: AddressSignIn["withPassword"];
+  refusedOver: AddressSignIn["refusedOver"];
+  installUbuntu: UbuntuInstaller["installUbuntu"];
+  askLink: AddressSignIn["askLink"];
+  sshFor: AddressSignIn["sshFor"];
+  /** Runs one fixed command there; `runSsh` unless a check stands in its own. */
+  run?: typeof runSsh;
+  stepper: (address: string) => SetupSteps;
   once: <T>(key: string, run: () => Promise<T>) => Promise<T>;
 };
 
@@ -95,6 +121,13 @@ export async function homeAt(
     ...more,
   });
   const asked = typed;
+  const run = reach.run ?? runSsh;
+  const finds = options.finds === true;
+  /** Whose work that account runs, for a program that reads it. */
+  const worksFor = (home: string | null | undefined) =>
+    finds && home
+      ? { home, ...(home === reach.options.self?.() ? { own: true as const } : {}) }
+      : {};
   const cancelled = () => reach.cancels.has(asked);
   try {
     // Only the run that holds this address clears its cancel: a second call
@@ -110,6 +143,29 @@ export async function homeAt(
   } catch (error) {
     if (error instanceof RemoteLoginRefusedError) return stop(error.refusal, reachOf(error.reach));
     throw error;
+  }
+
+  /** Whether another first mate holds its port there already (`PORT_LOOK`); false where it could not be read. */
+  async function portLook(
+    address: string,
+    account = "",
+  ): Promise<{ busy: boolean; account: boolean }> {
+    const looked = await run({
+      ...reach.sshFor(address),
+      command: [
+        "/bin/sh",
+        "-c",
+        PORT_LOOK,
+        "firstmate",
+        String(reach.options.connectionPort ?? CONNECTION_PORT),
+        account,
+      ],
+      timeoutMs: reach.options.lookTimeoutMs ?? LOOK_TIMEOUT_MS,
+    });
+    return {
+      busy: looked.stdout.includes("infinitary:port=busy"),
+      account: looked.stdout.includes("infinitary:account=yes"),
+    };
   }
 
   async function setUp(typedAddress: string): Promise<HomeAtAnswer> {
@@ -137,16 +193,20 @@ export async function homeAt(
     if (!far || !chip) return stop("other-system");
     if (signedIn.locality === "this-mac" && look.uid === pairing.ownUid) return stop("same-user");
     const packageRelease = reach.builds.readsPublished() ? ubuntuPackageRelease(look) : null;
-    const checked = lookStop(look, packageRelease !== null, far, chip, reach.builds);
+    const checked = lookStop(look, packageRelease !== null, far, chip, reach.builds, worksFor);
     if (checked) return stop(...checked);
     // The Ubuntu package goes in over the sign-in that may install software.
     const installer = { address, look };
     if (look.uid === 0) {
       if (far.system !== "linux") return stop("root");
+      // A first mate of another account there is found before an account is made for a new one;
+      // the account this setup makes may be the one it runs as, which is asked below.
+      const taken = finds ? await portLook(address, HOME_ACCOUNT) : null;
+      if (taken?.busy && !taken.account) return stop("another-account");
       if (!options.account) return { asks: "account", address, name: computer };
       // From here an account may be part made, so a stop no longer says nothing changed.
       changed = true;
-      const made = await runSsh({
+      const made = await run({
         ...reach.sshFor(address),
         command: ["/bin/sh", "-c", MAKE_ACCOUNT, "firstmate", HOME_ACCOUNT],
         timeoutMs: reach.options.lookTimeoutMs ?? LOOK_TIMEOUT_MS,
@@ -176,17 +236,25 @@ export async function homeAt(
       if (!("os" in again)) return "asks" in again ? stop("key-not-taken") : stop(...again.stop);
       if (again.uid === 0) return stop("failed");
       // What root may do there says nothing of what the account may: check it again as the account.
-      const recheck = lookStop(again, packageRelease !== null, far, chip, reach.builds);
+      const recheck = lookStop(again, packageRelease !== null, far, chip, reach.builds, worksFor);
       if (recheck) return stop(...recheck);
       look = again;
     }
     // Infinitary open there already answers this computer with a link: connect to it instead.
     const link = await reach.askLink(address);
     if ("refusal" in link) return stop(link.refusal, reachOf(link.reach));
-    if ("link" in link || link.none === COMPUTER_LINK_NONE.tooOld)
+    if (finds && "none" in link && link.none === COMPUTER_LINK_NONE.organization)
+      return stop("organization");
+    if (
+      "link" in link ||
+      link.none === COMPUTER_LINK_NONE.tooOld ||
+      link.none === COMPUTER_LINK_NONE.organization
+    )
       return { asks: "runs", address, name: computer };
     // Only an account with no Infinitary open goes on: any other answer means one may run there.
-    if (link.none !== COMPUTER_LINK_NONE.notOpen) return stop(linkNoneStop(link.none));
+    if (link.none !== COMPUTER_LINK_NONE.notOpen)
+      return stop(linkNoneStop(link.none), worksFor(link.home));
+    if (finds && (await portLook(address)).busy) return stop("another-account");
     if (cancelled()) return stop("cancelled");
     // 4. Infinitary: the Ubuntu package, or the copy for its system kept in its Applications folder.
     at = "send";
@@ -228,18 +296,18 @@ export async function homeAt(
       if ("refusal" in build) return stop(build.refusal);
       const receive = homeReceive(far, build.form);
       if (!receive) return stop("failed");
-      const run = { id: `copy-${randomUUID()}` };
+      const counted = { id: `copy-${randomUUID()}` };
       const shown = computer;
       const copy = copyCount(
         (bytes) =>
           step.say("setting-up", remoteLoginSaid.sending(shown, bytes), {
             name: shown,
             copy: { state: "sending", sent: bytes },
-            run,
+            run: counted,
           }),
         reach.options.copyEveryMs ?? 1_000,
       );
-      const sent = await runSsh({
+      const sent = await run({
         ...reach.sshFor(address),
         command: [
           "/bin/sh",
@@ -260,15 +328,36 @@ export async function homeAt(
       if (sent.stopped || sent.code !== 0 || !kept || !KEPT_PATH.test(kept)) return stop("failed");
       program = kept;
     }
+    // While nothing runs there yet, a stop deletes the copy sent.
+    const unsend = async () => {
+      if (!kept) return;
+      await run({
+        ...reach.sshFor(address),
+        command: ["/bin/rm", "-rf", kept],
+        timeoutMs: reach.options.lookTimeoutMs ?? LOOK_TIMEOUT_MS,
+      }).catch(() => undefined);
+    };
     if (cancelled()) {
-      // Nothing runs there yet: the copy sent goes too.
-      if (kept)
-        await runSsh({
-          ...reach.sshFor(address),
-          command: ["/bin/rm", "-rf", kept],
-          timeoutMs: reach.options.lookTimeoutMs ?? LOOK_TIMEOUT_MS,
-        }).catch(() => undefined);
+      await unsend();
       return stop("cancelled");
+    }
+    // Sending takes minutes, in which another first mate may have taken that account for its work.
+    if (finds) {
+      const now = await reach.look(address, "/dev/null");
+      const stopped =
+        "refusal" in now
+          ? stop(now.refusal, reachOf(now.reach))
+          : now.joined || now.windowHome
+            ? stop("already-joined", worksFor(now.home ?? now.windowHome))
+            : null;
+      if (stopped) {
+        await unsend();
+        return stopped;
+      }
+      if (cancelled()) {
+        await unsend();
+        return stop("cancelled");
+      }
     }
     // 5. Its own start-at-boot starts a first mate there, with that account's record or a fresh one.
     at = "start";
@@ -276,9 +365,9 @@ export async function homeAt(
       name: computer,
       copy: { state: "starting" },
     });
-    const started = await runSsh({
+    const started = await run({
       ...reach.sshFor(address),
-      command: ["/bin/sh", "-c", HOME_START, "firstmate", program],
+      command: ["/bin/sh", "-c", HOME_START, "firstmate", program, finds ? BOOT_FOR_WINDOW : ""],
       timeoutMs: reach.options.lookTimeoutMs ?? LOOK_TIMEOUT_MS,
     });
     if (started.code === SSH_FAILED) {
@@ -286,6 +375,11 @@ export async function homeAt(
       return stop(refused.refusal, reachOf(refused.reach));
     }
     const said = readHomeStarted(started.stdout);
+    // Only the copy there reads that computer's own rules: its organization keeps this window out.
+    if (finds && said.boot === BOOT_CLOSED_EXIT) {
+      await unsend();
+      return stop("organization");
+    }
     if (said.boot !== 0) return stop("not-started");
     return {
       started: true,
@@ -311,9 +405,11 @@ function lookStop(
   far: Parameters<FarBuilds["canSend"]>[0],
   chip: Parameters<FarBuilds["canSend"]>[1],
   builds: FarBuilds,
+  worksFor: (home: string | null | undefined) => Pick<HomeAtRefused, "home" | "own">,
 ): [HomeAtRefusal, Partial<Omit<HomeAtRefused, "refused" | "step">>] | null {
   // A first mate started beside a work grant, or a closed window's, would share that account's record with another first mate.
-  if (look.joined || look.windowHome) return ["already-joined", {}];
+  if (look.joined || look.windowHome)
+    return ["already-joined", worksFor(look.home ?? look.windowHome)];
   if (!ubuntuPackage) {
     if (look.needs.length > 0)
       return ["needs-tools", { missing: look.needs, installs: look.installs }];
@@ -331,6 +427,8 @@ function linkNoneStop(none: ComputerLinkNone): HomeAtRefusal {
       return "no-curl";
     case COMPUTER_LINK_NONE.controls:
       return "controls";
+    case COMPUTER_LINK_NONE.worksFor:
+      return "already-joined";
     default:
       return "no-link";
   }

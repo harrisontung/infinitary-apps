@@ -4,10 +4,11 @@ import SwiftUI
 /// Settings → Intelligence on the phone: every account the computer's Intelligence lists, in its order and its words,
 /// grouped by the computer it is signed in on, each with its allowance windows and its one verdict. With more than one
 /// computer, a pick above shows one computer's accounts at a time, as the computer's tabs do, the first mate's computer
-/// first. It only shows: signing in, pausing and removing stay on the computer, and a row that waits for a sign-in
-/// says where.
+/// first. Pressing an account opens what this phone may do with it, and the button under them connects another
+/// (docs/ios.md, "Subscriptions from the phone"); a phone that may not says where instead.
 struct PhoneIntelligenceView: View {
     let page: PhoneIntelligencePage
+    let subscriptions: PhoneSubscriptions?
     let back: () -> Void
     /// The computer whose accounts show while the page offers a pick: the first mate's computer until one is chosen.
     @State private var chosen: String?
@@ -21,8 +22,20 @@ struct PhoneIntelligenceView: View {
 
     private var stops: [PhoneStop] {
         let pick = page.computers == nil ? [] : [PhoneStop(id: Self.pickStop, step: { step($0) })]
-        return pick + shown.flatMap { group in group.rows.map { PhoneStop(id: Self.stop(group, $0)) } }
+        return pick + shown.flatMap { group in group.rows.map { row in PhoneStop(id: Self.stop(group, row), press: { manage(group, row) }) } }
+            + (page.add == nil ? [] : [PhoneStop(id: Self.addStop, press: add)])
     }
+    private static let addStop = "intelligence-add"
+
+    /// The computer the page shows alone, for a subscription connected there; nil is the first mate's.
+    private func device(_ group: PhoneIntelligencePage.Group?) -> String? {
+        group.flatMap { $0.id == "home" ? nil : $0.id }
+    }
+    private func manage(_ group: PhoneIntelligencePage.Group, _ row: PhoneIntelligencePage.Row) {
+        guard page.add != nil else { return }
+        subscriptions?.manage(row.id, device: device(group), from: .settings)
+    }
+    private func add() { subscriptions?.connect(device: page.computers == nil ? nil : device(shown.first), from: .settings) }
 
     private static func stop(_ group: PhoneIntelligencePage.Group, _ row: PhoneIntelligencePage.Row) -> String {
         "account-\(group.id)-\(row.id)"
@@ -37,13 +50,14 @@ struct PhoneIntelligenceView: View {
     }
 
     var body: some View {
-        PhoneStopsPage(stops: stops, back: back) { ring in
+        // The steps' sheet over this page has fields of its own, which keep the keys while it is up.
+        PhoneStopsPage(stops: stops, active: subscriptions?.step == nil, back: back) { ring in
             HStack(alignment: .firstTextBaseline) {
                 Text(page.summary).font(PhoneFont.callout).foregroundStyle(PhoneTheme.secondary)
                     .accessibilityIdentifier("intelligence-summary")
                 Spacer(minLength: PhoneTheme.space3)
                 if let asOf = page.asOf {
-                    Text(asOf).font(PhoneFont.data).foregroundStyle(PhoneTheme.muted).accessibilityIdentifier("intelligence-as-of")
+                    Text(asOf).font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted).accessibilityIdentifier("intelligence-as-of")
                 }
             }
             if let name = page.computers {
@@ -54,14 +68,14 @@ struct PhoneIntelligenceView: View {
                 VStack(alignment: .leading, spacing: PhoneTheme.space2) {
                     // The pick names the computer shown, so its group says only why it is away.
                     if page.computers != nil, let note = group.note {
-                        Text(note).font(PhoneFont.micro).foregroundStyle(PhoneTheme.warning)
+                        Text(note).font(PhoneFont.caption).foregroundStyle(PhoneTheme.warning)
                             .accessibilityIdentifier("intelligence-away-\(group.id)")
                     } else if page.computers == nil, let label = group.label {
                         HStack(alignment: .firstTextBaseline) {
                             PhoneSectionLabel(label)
                             Spacer(minLength: PhoneTheme.space3)
                             if let note = group.note {
-                                Text(note).font(PhoneFont.micro).foregroundStyle(PhoneTheme.warning)
+                                Text(note).font(PhoneFont.caption).foregroundStyle(PhoneTheme.warning)
                                     .accessibilityIdentifier("intelligence-away-\(group.id)")
                             }
                         }
@@ -75,7 +89,18 @@ struct PhoneIntelligenceView: View {
                     } else {
                         PhoneList {
                             ForEach(group.rows) { row in
-                                PhoneAccountRow(row: row).phoneStop(Self.stop(group, row), ring)
+                                Group {
+                                    if page.add == nil { PhoneAccountRow(row: row, opens: false) } else {
+                                        // The button lies behind the row, so VoiceOver still reads each meter by itself.
+                                        PhoneAccountRow(row: row, opens: true).allowsHitTesting(false).background {
+                                            Button { manage(group, row) } label: { Color.clear.contentShape(Rectangle()) }
+                                                .buttonStyle(PhoneRowStyle())
+                                                .accessibilityLabel(PhoneWords.row([row.provider, row.name].filter { !$0.isEmpty }).joined())
+                                                .accessibilityIdentifier("intelligence-open-\(row.id)")
+                                        }
+                                    }
+                                }
+                                    .phoneStop(Self.stop(group, row), ring)
                                     .accessibilityElement(children: .contain)
                                     .accessibilityIdentifier("intelligence-account-\(row.id)")
                             }
@@ -83,6 +108,12 @@ struct PhoneIntelligenceView: View {
                     }
                 }
                 .accessibilityElement(children: .contain).accessibilityIdentifier("intelligence-group-\(group.id)")
+            }
+            if let words = page.add {
+                PhoneChoiceRow {
+                    Button(words, action: add).buttonStyle(PhoneChoiceStyle(.secondary)).phoneStop(Self.addStop, ring)
+                        .accessibilityIdentifier("intelligence-add")
+                }
             }
             VStack(alignment: .leading, spacing: PhoneTheme.space2) {
                 ForEach(page.marks, id: \.mark) { mark in
@@ -137,7 +168,7 @@ private struct PhoneAccountMark: View {
         if mark.count == 1 {
             Text(mark).font(PhoneFont.callout).foregroundStyle(PhoneTheme.accent)
         } else {
-            Text(mark).font(PhoneFont.micro).foregroundStyle(PhoneTheme.secondary)
+            Text(mark).font(PhoneFont.caption).foregroundStyle(PhoneTheme.secondary)
                 .padding(.horizontal, 6).padding(.vertical, 2)
                 .overlay { Capsule().strokeBorder(PhoneTheme.line) }
         }
@@ -146,12 +177,15 @@ private struct PhoneAccountMark: View {
 
 private struct PhoneAccountRow: View {
     let row: PhoneIntelligencePage.Row
+    let opens: Bool
 
     var body: some View {
         HStack(alignment: .top, spacing: PhoneTheme.space3) {
             if let seat = row.group { PhoneOneActiveRail(seat: seat).accessibilityIdentifier("intelligence-stop-\(row.id)") }
             facts
+            if opens { PhoneSymbol.rowChevron.foregroundStyle(PhoneTheme.muted).accessibilityHidden(true) }
         }
+        .multilineTextAlignment(.leading).contentShape(Rectangle())
         // The rail fills the row's height, so the row takes its facts' own height first.
         .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, PhoneTheme.space4).padding(.vertical, PhoneTheme.space3)
@@ -168,17 +202,17 @@ private struct PhoneAccountRow: View {
                 ForEach(row.marks, id: \.self) { mark in PhoneAccountMark(mark: mark) }
                 Spacer(minLength: PhoneTheme.space2)
                 if let verdict = row.verdict {
-                    Text(verdict.text).font(PhoneFont.data).foregroundStyle(Self.tone(verdict.tone))
+                    Text(verdict.text).font(PhoneFont.caption).foregroundStyle(Self.tone(verdict.tone))
                         .multilineTextAlignment(.trailing).accessibilityIdentifier("intelligence-verdict-\(row.id)")
                 }
             }
             if let caption = row.group?.caption {
-                Text(caption).font(PhoneFont.micro).foregroundStyle(PhoneTheme.muted)
+                Text(caption).font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted)
                     .accessibilityIdentifier("intelligence-caption-\(row.id)")
             }
             Group {
                 Text(PhoneWords.row([row.name, row.sub].filter { !$0.isEmpty }).joined())
-                    .font(PhoneFont.data).foregroundStyle(PhoneTheme.secondary).lineLimit(2)
+                    .font(PhoneFont.caption).foregroundStyle(PhoneTheme.secondary).lineLimit(2)
                 ForEach(row.meters) { meter in PhoneAllowanceMeter(meter: meter) }
             }
             .opacity(row.group?.dimmed == true ? 0.62 : 1)
@@ -232,29 +266,35 @@ private struct PhoneOneActiveRail: View {
 /// reset clock stands as a tick on the bar, and when it resets. The colors are the computer's own tones.
 private struct PhoneAllowanceMeter: View {
     let meter: PhoneIntelligencePage.Meter
+    @ScaledMetric(relativeTo: .caption) private var nameColumn: CGFloat = 64
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: PhoneTheme.space2) {
-                Text(meter.label).font(PhoneFont.micro).foregroundStyle(PhoneTheme.secondary)
-                    .frame(width: 64, alignment: .leading).lineLimit(1).minimumScaleFactor(0.8)
-                GeometryReader { box in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(PhoneTheme.line)
-                        Capsule().fill(Self.bar(meter.bar)).frame(width: box.size.width * meter.fill / 100)
-                        if let clock = meter.clock {
-                            Rectangle().fill(PhoneTheme.text).frame(width: 1.5, height: 8)
-                                .offset(x: min(box.size.width - 1.5, box.size.width * clock / 100))
+        HStack(alignment: .firstTextBaseline, spacing: PhoneTheme.space2) {
+            // The name wraps and is never cut: "session (Gemini)" and "session (Claude, GPT)" differ only past the column's width.
+            Text(meter.label).font(PhoneFont.caption).foregroundStyle(PhoneTheme.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                // Past twice its width the column would leave the bar no room on a narrow phone.
+                .frame(width: min(nameColumn, 128), alignment: .leading)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: PhoneTheme.space2) {
+                    GeometryReader { box in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(PhoneTheme.line)
+                            Capsule().fill(Self.bar(meter.bar)).frame(width: box.size.width * meter.fill / 100)
+                            if let clock = meter.clock {
+                                Rectangle().fill(PhoneTheme.text).frame(width: 1.5, height: 8)
+                                    .offset(x: min(box.size.width - 1.5, box.size.width * clock / 100))
+                            }
                         }
+                        .frame(height: box.size.height)
                     }
-                    .frame(height: box.size.height)
+                    .frame(height: 4).frame(height: 8)
+                    Text(meter.text).font(PhoneFont.data).foregroundStyle(Self.figure(meter.figure))
+                        .frame(width: 40, alignment: .trailing)
                 }
-                .frame(height: 4).frame(height: 8)
-                Text(meter.text).font(PhoneFont.data).foregroundStyle(Self.figure(meter.figure))
-                    .frame(width: 40, alignment: .trailing)
-            }
-            if let reset = meter.reset {
-                Text(reset).font(PhoneFont.micro).foregroundStyle(PhoneTheme.muted).padding(.leading, 64 + PhoneTheme.space2)
+                if let reset = meter.reset {
+                    Text(reset).font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted)
+                }
             }
         }
         .accessibilityElement(children: .ignore)

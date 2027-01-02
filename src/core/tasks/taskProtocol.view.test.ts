@@ -1,3 +1,5 @@
+import type { TaskSandbox } from "@shared/cloudSandboxes";
+import type { CrewMoveFact } from "@shared/crewMove";
 import { recordAttentionOf } from "@shared/recordAttention";
 import { type TaskPlace, taskDetailSchema } from "@shared/tasks";
 import type { WorkPosture } from "@shared/workPosture";
@@ -128,6 +130,52 @@ describe("the task protocol (task-system P3)", () => {
     });
   });
 
+  // The approved plan for the crew animation's provider groups (INF-24136): the provider goes out on
+  // the row and its change together, and "executionDeviceId stays null, so older windows and phones
+  // keep today's picture", which a place would change.
+  it("publishes a task's cloud sandbox provider on the board and its change, naming no computer or place", () => {
+    let sandbox: TaskSandbox | undefined;
+    const { tasks, protocol, events } = taskProtocolFixture({ sandbox: () => sandbox });
+    tasks.create({ id: "cloudy", title: "Cloud crew", prompt: "p", repoId: "r1" });
+    const row = () => protocol.board().tasks.find((task) => task.id === "cloudy");
+    const change = () => events.findLast((event) => event.type === "task_changed");
+    expect(row()).not.toHaveProperty("sandbox");
+    expect(change()).toMatchObject({ taskId: "cloudy", sandbox: null });
+    for (const next of [{ provider: "e2b" }, { provider: "e2b", stopped: true as const }]) {
+      sandbox = next;
+      tasks.refreshPresentation(["cloudy"]);
+      expect(row()).toMatchObject({ sandbox: next, executionDeviceId: null });
+      expect(row()).not.toHaveProperty("place");
+      expect(change()).toMatchObject({ sandbox: next, executionDeviceId: null });
+    }
+    sandbox = undefined;
+    tasks.refreshPresentation(["cloudy"]);
+    expect(row()).not.toHaveProperty("sandbox");
+    expect(change()).toMatchObject({ sandbox: null });
+  });
+
+  // The approved plan for a move in the crew animation (INF-25090): "Carry the move's ids and state
+  // on the board row and task_changed as optional fields."
+  it("publishes a started task's move on the board and its change together, and its end with them", () => {
+    let crewMove: CrewMoveFact | undefined;
+    const { tasks, protocol, events } = taskProtocolFixture({ crewMove: () => crewMove });
+    tasks.create({ id: "mover", title: "Move crew", prompt: "p", repoId: "r1" });
+    const row = () => protocol.board().tasks.find((task) => task.id === "mover");
+    const change = () => events.findLast((event) => event.type === "task_changed");
+    expect(row()).not.toHaveProperty("crewMove");
+    expect(change()).toMatchObject({ taskId: "mover", crewMove: null });
+    for (const state of ["waiting", "moving"] as const) {
+      crewMove = { from: "cloud:e2b", to: "this-mac", state };
+      tasks.refreshPresentation(["mover"]);
+      expect(row()).toMatchObject({ crewMove });
+      expect(change()).toMatchObject({ crewMove });
+    }
+    crewMove = undefined;
+    tasks.refreshPresentation(["mover"]);
+    expect(row()).not.toHaveProperty("crewMove");
+    expect(change()).toMatchObject({ crewMove: null });
+  });
+
   it("shows a crew filing as found on its origin, new until the captain opens it", () => {
     const { tasks, protocol } = taskProtocolFixture();
     tasks.create({ id: "origin", title: "Origin", prompt: "p", repoId: "r1" });
@@ -152,6 +200,27 @@ describe("the task protocol (task-system P3)", () => {
     tasks.markOpened(record.id);
     expect(protocol.board().tasks.find((task) => task.id === record.id)?.filingNew).toBe(false);
     expect(taskDetailSchema.safeParse(protocol.detail(record.id)).success).toBe(true);
+  });
+
+  // INF-21966's approved plan, part filed-list: "The card and the task then both show it."
+  it("shows a task the first mate filed for a change as found on it, and one that already existed as it was", () => {
+    const { tasks, protocol } = taskProtocolFixture();
+    tasks.create({ id: "change", title: "Change", prompt: "p", repoId: "r1" });
+    for (const id of ["filed", "held"])
+      tasks.create({ id, title: id, prompt: "p", repoId: "r1", status: "open" });
+    tasks.graph.linkFound("filed", "change", true);
+    tasks.graph.linkFound("held", "change", false);
+    const key = tasks.get("change")?.key;
+    const row = (id: string) => protocol.board().tasks.find((task) => task.id === id);
+    expect(row("filed")?.foundOn).toBe(key);
+    // Only a crewmate's filing asks to be looked at, so this one is never marked new.
+    expect(row("filed")?.filingNew).toBeUndefined();
+    expect(protocol.detail("filed").filing).toBeUndefined();
+    expect(row("held")?.foundOn).toBeUndefined();
+    for (const id of ["filed", "held"])
+      expect(protocol.detail(id).events.map((event) => event.text)).toContain(
+        `holds what "Change" (${key}) left open`,
+      );
   });
 
   // INF-2546 R5, under the captain's "close the task when its finishing

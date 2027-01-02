@@ -16,7 +16,7 @@ import { asked, carriedOut, START_TRIES_MS, withoutFailure } from "./asks";
 import type { BatchesOptions } from "./batches";
 import { carried, pausedAt, reopened, resumed } from "./line";
 import type { BatchMerges } from "./merge";
-import type { BatchTurns } from "./turns";
+import { type BatchTurns, type Phases, startPhases } from "./turns";
 import { BATCH_WORDS } from "./words";
 
 /** What the controls reach of `Batches`, the owner of each project's record and its turns. */
@@ -37,6 +37,8 @@ export type BatchControlsOwner = {
   atBatchAddress: (repo: RepoView, open: OpenBatch) => boolean;
   closeAndReadBack: BatchMerges["closeAndReadBack"];
   resumePush: (repo: RepoView, record: BatchRecord) => Promise<BatchRecord>;
+  /** Open the next batch from the branch kept of it; the record as it was where that holds none. */
+  startFromTip: (repo: RepoView, record: BatchRecord, phases: Phases) => Promise<BatchRecord>;
   recombine: (repo: RepoView, record: BatchRecord, join: "none") => Promise<BatchRecord>;
   clashesEnded: (repoId: string) => void;
 };
@@ -106,7 +108,11 @@ export class BatchControls {
           return "unread" as const;
         });
       if (closed === "unread") return BATCH_WORDS.stopUnread(label);
-      if (closed === "ended") return BATCH_WORDS.stopEnded;
+      // Merged at a version the app does not know, it holds instead of ending.
+      if (closed === "ended")
+        return this.owner.record(repoId).open?.hold
+          ? BATCH_WORDS.stopHeld(label)
+          : BATCH_WORDS.stopEnded;
       if (closed === "still-open") return BATCH_WORDS.stopStillOpen(label);
       settled = [...open.members, ...record.line].map((change) => change.taskId);
       stopped = { repo, open };
@@ -144,10 +150,15 @@ export class BatchControls {
     const { turns } = this.owner;
     // Outside the ask's own request, whose limit would end the work it has already answered for.
     void this.outsideAsks(() =>
-      (ask.control === "start-now"
-        ? turns.job(repoId, () => this.carry(repoId))
-        : turns.take(repoId, "write", () => this.carry(repoId, false))
-      ).catch((caught: unknown) => this.owner.turnFailed(repoId, caught)),
+      turns
+        .take(repoId, "write", () =>
+          this.carry(repoId, ask.control === "start-now" ? "from-tip" : "none"),
+        )
+        // A start the kept branch does not answer combines the line itself, which takes long.
+        .then((rest) =>
+          rest ? turns.job(repoId, async () => void (await this.carry(repoId))) : undefined,
+        )
+        .catch((caught: unknown) => this.owner.turnFailed(repoId, caught)),
     );
     return undefined;
   }
@@ -161,17 +172,19 @@ export class BatchControls {
    * Carry out every saved ask, oldest first, inside a turn at the project's record. Each leaves
    * the saved list only after what it asked for is on the record, so one cut short by the app
    * closing is carried out again, which changes nothing twice. A Start now whose push was cut
-   * throws and stays, and the asks behind it with it. A start combines, so only a turn that can
-   * start over carries one (`starts`): the pass that runs or waits as it is pressed, or a job.
+   * throws and stays, and the asks behind it with it. A start opens the branch kept of the next
+   * batch in the write's turn its press takes (`from-tip`). One that combines takes minutes, so
+   * only a turn that can start over carries it: a pass or a job (`any`). Answers whether a start
+   * is left for one.
    */
-  async carry(repoId: string, starts = true): Promise<void> {
+  async carry(repoId: string, starts: "any" | "from-tip" | "none" = "any"): Promise<boolean> {
     for (;;) {
       const repo = this.owner.options.repos.get(repoId);
       const ask = repo?.batchAsks?.waiting[0];
-      if (!repo || !ask) return;
+      if (!repo || !ask) return false;
       if (ask.control === "start-now") {
-        if (!starts) return;
-        await this.carryStart(repo, ask);
+        if (starts === "none") return false;
+        if (!(await this.carryStart(repo, ask, starts === "from-tip"))) return true;
         continue;
       }
       const record = this.owner.record(repoId);
@@ -202,20 +215,33 @@ export class BatchControls {
       repos.recordBatchAsks(repoId, { ...withoutFailure(asks), waiting });
   }
 
-  /** Form the batch a saved Start now asked for; one already open, as from an earlier try, answers it. */
-  private async carryStart(repo: RepoView, ask: BatchAsk): Promise<void> {
+  /**
+   * Form the batch a saved Start now asked for; one already open, as from an earlier try, answers
+   * it. Answers false, with the ask left waiting, where `fromTip` allows only the kept branch and
+   * that does not answer it.
+   */
+  private async carryStart(repo: RepoView, ask: BatchAsk, fromTip: boolean): Promise<boolean> {
     let failed: Pick<NonNullable<BatchAsks["failed"]>, "reason" | "said"> | undefined;
     const said = (words: Said) => ({ reason: englishOf(words), said: words });
     const waiting = this.owner.record(repo.id).line.map((change) => change.taskId);
+    const phases = startPhases(repo.id, () => this.owner.options.now(), ask.at);
+    // With a push kept, what came before this try was the tries that kept it.
+    // i18n-exempt: for the app's log, never shown to a person
+    phases.lap(this.owner.record(repo.id).pushing ? "earlier tries" : "turn");
     try {
       if (repo.delivery !== "queue-pr") failed = said(BATCH_WORDS.controlNotBatched(repo.name));
       else {
         let record = this.owner.save(repo.id, resumed(this.owner.record(repo.id)));
-        record = await this.owner.resumePush(repo, record);
+        record = await this.owner.startFromTip(repo, record, phases);
+        if (!record.open && fromTip) return false;
+        if (record.pushing)
+          record = await this.owner.resumePush(repo, record).finally(() => phases.lap("push"));
         if (!record.open && !this.canStart(record))
           failed = said(BATCH_WORDS.startEmpty(repo.name));
         else if (!record.open) {
-          record = await this.owner.recombine(repo, record, "none");
+          record = await this.owner
+            .recombine(repo, record, "none")
+            .finally(() => phases.lap("combine"));
           this.owner.clashesEnded(repo.id);
           if (!record.open) {
             failed = said(BATCH_WORDS.startNone);
@@ -226,20 +252,25 @@ export class BatchControls {
     } catch (caught) {
       const record = this.owner.record(repo.id);
       if (!record.open) {
-        if (record.pushing && this.owner.options.now() - ask.at < START_TRIES_MS) throw caught;
+        if (record.pushing && this.owner.options.now() - ask.at < START_TRIES_MS) {
+          phases.end();
+          throw caught;
+        }
         failed = whyFailed(caught);
       } else this.owner.turnFailed(repo.id, caught);
     }
+    phases.end();
     const [first] = this.owner.options.repos.get(repo.id)?.batchAsks?.waiting ?? [];
     // The batch it formed answered it as it opened (`opened`): what waits now was asked since.
-    if (first?.control !== "start-now" || first.at !== ask.at) return;
+    if (first?.control !== "start-now" || first.at !== ask.at) return true;
     const at = this.owner.options.now();
     // A second press while this one ran joined it, and may have added the first mate's mark.
     const { wake } = first;
     this.askDone(repo.id, failed ? { at, ...failed } : undefined);
-    if (!failed) return;
+    if (!failed) return true;
     this.owner.options.note(BATCH_WORDS.startFailed(repo.name, failed.said ?? failed.reason));
     if (wake) this.owner.options.startFailed?.({ repo, reason: failed.reason, at });
+    return true;
   }
 
   private askDone(repoId: string, failed?: BatchAsks["failed"]): void {

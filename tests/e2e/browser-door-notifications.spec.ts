@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Browser, chromium, expect, type Page, test } from "@playwright/test";
 import * as m from "@shared/i18n/messages.generated";
+import { chromiumLaunchOptions } from "../helpers/browserChromiumTemp";
 import { startedPushService } from "../helpers/browserPushService";
 import { claimedPort } from "../helpers/claimedPort";
 import { scratchDir } from "../helpers/scratchDirs";
@@ -63,7 +64,7 @@ test("a paired browser is notified of a card while its page is closed, opens it 
   let browser: Browser | undefined;
   try {
     const { page } = launched;
-    browser = await chromium.launch();
+    browser = await chromium.launch(chromiumLaunchOptions({}));
     const context = await browser.newContext();
     const stood = service.browser();
     await standInBrowserPush(context, stood.subscription);
@@ -71,7 +72,7 @@ test("a paired browser is notified of a card while its page is closed, opens it 
     const pushes = await workerPushes(beside, origin);
 
     const tab = await context.newPage();
-    await pairTab(page, tab);
+    await pairTab(launched.app, page, tab);
     const row = page.locator("[data-browser-row]");
     await expect(row).toContainText(m.devicesBrowserNotifyOff());
 

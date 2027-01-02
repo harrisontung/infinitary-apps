@@ -1,4 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
+import type { CardDraft } from "@shared/cardDrafts";
+import { FILES_WAITING } from "@shared/filesWaiting";
 import {
   CORE_INVOKE_CHANNELS,
   type CoreInvokeChannel,
@@ -10,11 +12,13 @@ import { cutText } from "@shared/textCut";
 import { zodRefusal } from "@shared/zodRefusal";
 import { z } from "zod";
 import { asTheCommand } from "../askedFromTheCommand";
+import { CONTRACT_CHANGES } from "../connection/contractChanges";
 import { EventJournal, type JournalEntry, type JournalLimits } from "../connection/journal";
+import { draftFor, draftsFor } from "../connection/reviewModelDraftCompatibility";
 import { type CoreDispatch, VIEWER_CHANNELS } from "../dispatcher";
 import type { CoreEventBus } from "../events";
 import { INFINITARY_COMMAND, type Inbox } from "../integrations";
-import { loopbackCaller } from "../placed/loopbackCaller";
+import { type CallerReading, loopbackCaller } from "../placed/loopbackCaller";
 import type { ShellGroup, ShellGroups } from "../placed/shellGroups";
 import { type AxiChannel, CaptainInvalid, type CaptainTool } from "./channel";
 import type { CaptainOpInput } from "./protocol";
@@ -53,14 +57,80 @@ import type { CaptainOpInput } from "./protocol";
  * with `reloaded`.
  */
 
-export const CREW_REFUSED = `${INFINITARY_COMMAND} is for you, never for the crew, and a program Infinitary started asked, so nothing was sent.`;
+const crewRefused = (command: string) =>
+  `${command} is for you, never for the crew, and a program Infinitary started asked, so nothing was sent.`;
+
+export const CREW_REFUSED = crewRefused(INFINITARY_COMMAND);
 
 const CALLER_UNREAD = `Infinitary could not tell which program asked, so nothing was sent.`;
 
 /** A refusal `person` answers: its words, and a help line when there is a next step. */
 type Refusal = { refused: string; help?: string };
 
-const UNREAD: Refusal = { refused: CALLER_UNREAD, help: `Run ${INFINITARY_COMMAND} again` };
+const unread = (command: string): Refusal => ({
+  refused: CALLER_UNREAD,
+  help: `Run ${command} again`,
+});
+
+/**
+ * The refusal on a Linux computer whose /proc hides other accounts' programs
+ * (`loopbackCaller`): every request reads the same, so asking again never helps.
+ */
+export const HIDDEN_CALLERS: Refusal = {
+  // i18n-exempt: the command answers in English, as its usage line does
+  refused: `Infinitary could not tell which program asked, because this computer hides other accounts' programs (the hidepid option on /proc), so nothing was sent.`,
+  // i18n-exempt: the command answers in English, as its usage line does
+  help: `Ask this computer's administrator to mount /proc without hidepid, or with gid= naming a group your account is in`,
+};
+
+/** The refusal a caller reading answers `command`, if any (`callerRefusalOf`). */
+export function callerRefusal(
+  reading: CallerReading,
+  command: string = INFINITARY_COMMAND,
+): Refusal | undefined {
+  if (reading.status === "checked")
+    return reading.crew ? { refused: crewRefused(command) } : undefined;
+  if (reading.status === "unsupported") return undefined;
+  return reading.hidden ? HIDDEN_CALLERS : unread(command);
+}
+
+/** Whose programs a person's command refuses, and how it reads who asked. */
+export type CallerCheck = {
+  /**
+   * The app's own process: a program it started, directly or not, is the
+   * crew's and refused. This process unless named.
+   */
+  appPid?: number;
+  /** The crewmate shell that started a process group, while its task is open (`ShellGroups`). */
+  crewShell?: (group: number) => ShellGroup | undefined;
+  /** Reads who holds the asking end; the system's process table unless a test stands in. */
+  caller?: typeof loopbackCaller;
+};
+
+/**
+ * The refusal for a request the crew made, whatever its shell carries -
+ * a program this app started, or one left in a crewmate shell's group
+ * while its task is open - or for one whose caller the system could not
+ * name. A system the app cannot read callers on leaves the command's own
+ * check, of a task shell's key, as the only one: `infinitary-axi`'s launcher
+ * and `infinitary tailscale` (src/main/tailscaleCommand.ts) each make it.
+ */
+export async function callerRefusalOf(
+  request: IncomingMessage,
+  { appPid = process.pid, crewShell, caller = loopbackCaller }: CallerCheck,
+  command: string = INFINITARY_COMMAND,
+): Promise<Refusal | undefined> {
+  const { remotePort, localPort } = request.socket;
+  try {
+    const reading = await caller(
+      { clientPort: Number(remotePort), serverPort: Number(localPort) },
+      { appPid, ...(crewShell ? { shells: crewShell } : {}) },
+    );
+    return callerRefusal(reading, command);
+  } catch {
+    return unread(command);
+  }
+}
 
 /** Whether `infinitary-axi` reaches a core request at all, read or change. */
 export function commandReaches(channel: CoreInvokeChannel): boolean {
@@ -75,6 +145,9 @@ export function commandReaches(channel: CoreInvokeChannel): boolean {
     !PERSON_HERE_CHANNELS.has(channel)
   );
 }
+
+/** Every change but the one that says what waits in a card's field on another screen. */
+const NOT_WAITING = CONTRACT_CHANGES.names.filter((name) => name !== FILES_WAITING);
 
 /** The pushes `watch` never prints: Secrets stay the window's alone. */
 function watchSees(channel: string): boolean {
@@ -183,15 +256,8 @@ export type CommandDoorOptions = {
   events: Pick<CoreEventBus, "subscribe">;
   /** The inbox, whose switch is the command's and whose notes `note` drops. */
   inbox: Pick<Inbox, "on" | "kept" | "door">;
-  /**
-   * The app's own process: a program it started, directly or not, is the
-   * crew's and refused. This process unless named.
-   */
-  appPid?: number;
-  /** The crewmate shell that started a process group, while its task is open (`ShellGroups`). */
-  crewShell?: (group: number) => ShellGroup | undefined;
   now?: () => number;
-};
+} & CallerCheck;
 
 export class CommandDoor {
   private readonly now: () => number;
@@ -208,8 +274,12 @@ export class CommandDoor {
   constructor(private readonly options: CommandDoorOptions) {
     this.now = options.now ?? Date.now;
     this.on = options.inbox.on;
-    this.detach = options.events.subscribe((channel, payload) => {
+    this.detach = options.events.subscribe((channel, pushed) => {
       if (!watchSees(channel)) return;
+      // What waits in a card's field on another screen is a window's to read, never a program's.
+      const payload =
+        channel === "inf:cards:draft" ? draftFor(pushed as CardDraft, NOT_WAITING) : pushed;
+      if (payload === null) return;
       if (channel === "inf:integrations") this.on = options.inbox.on;
       // Off, a push is numbered and nothing is kept, so a cursor from before reloads.
       const { on } = this;
@@ -228,45 +298,25 @@ export class CommandDoor {
    * started asked, else as the captain while the switch is on.
    */
   readonly serve = (request: IncomingMessage, response: ServerResponse): void => {
-    void this.crewRefusal(request)
-      .catch(() => UNREAD)
-      .then((refusal) => {
-        const { inbox } = this.options;
-        return this.options.channel.person(
-          request,
-          response,
-          refusal ??
-            (inbox.on
-              ? { captain: this.tool, inbox: inbox.door }
-              : {
-                  refused: `${INFINITARY_COMMAND} is off in Settings → Integrations.`,
-                  // Notes stay only while they are kept: never before the first
-                  // turn-on, nor after Delete in Data (the captain's answer on F17).
-                  help: inbox.kept
-                    ? "Turn it on in Settings → Integrations; your saved notes stay"
-                    : "Turn it on in Settings → Integrations",
-                }),
-        );
-      });
+    void callerRefusalOf(request, this.options).then((refusal) => {
+      const { inbox } = this.options;
+      return this.options.channel.person(
+        request,
+        response,
+        refusal ??
+          (inbox.on
+            ? { captain: this.tool, inbox: inbox.door }
+            : {
+                refused: `${INFINITARY_COMMAND} is off in Settings → Integrations.`,
+                // Notes stay only while they are kept: never before the first
+                // turn-on, nor after Delete in Data (the captain's answer on F17).
+                help: inbox.kept
+                  ? "Turn it on in Settings → Integrations; your saved notes stay"
+                  : "Turn it on in Settings → Integrations",
+              }),
+      );
+    });
   };
-
-  /**
-   * The refusal for a request the crew made, whatever its shell carries -
-   * a program this app started, or one left in a crewmate shell's group
-   * while its task is open - or for one whose caller the system could not
-   * name. A system the app cannot read callers on leaves the launcher's own
-   * check, of a task shell's key, as the only one.
-   */
-  private async crewRefusal(request: IncomingMessage): Promise<Refusal | undefined> {
-    const { remotePort, localPort } = request.socket;
-    const { crewShell } = this.options;
-    const reading = await loopbackCaller(
-      { clientPort: Number(remotePort), serverPort: Number(localPort) },
-      { appPid: this.options.appPid ?? process.pid, ...(crewShell ? { shells: crewShell } : {}) },
-    );
-    if (reading.status === "checked") return reading.crew ? { refused: CREW_REFUSED } : undefined;
-    return reading.status === "unreadable" ? UNREAD : undefined;
-  }
 
   /** The app quits: nothing more is kept, and a waiting watch answers now. */
   close(): void {
@@ -303,7 +353,7 @@ export class CommandDoor {
     const value = await asTheCommand(() =>
       this.options.dispatch(channel, parsed.data, { kind: "captain" }),
     );
-    return { value: value as unknown };
+    return { value: draftsFor(channel, value, NOT_WAITING) };
   }
 
   private channels(input: CaptainOpInput["captain.channels"]): Record<string, unknown> {

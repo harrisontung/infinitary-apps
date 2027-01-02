@@ -11,7 +11,7 @@ import {
   cardPlaceWords,
 } from "@shared/cardPlace";
 import { type QuestionForm, questionForms } from "@shared/cardQuestions";
-import { ANYTHING_ELSE_ANSWER, type CardAnswer, type TaskLifecycleOp } from "@shared/cards";
+import { ANYTHING_ELSE_ANSWER, type CardAnswer } from "@shared/cards";
 import { inLanguage } from "@shared/i18n/current";
 import {
   NOW_GROUP_LABELS,
@@ -23,9 +23,10 @@ import {
   workingRestOf,
 } from "@shared/nowPanel";
 import type { QuotaProviderView, QuotaSnapshotView, QuotaWindowView } from "@shared/quota";
-import { classifyProviderWindows } from "@shared/quotaSignals";
+import { classifyProviderWindows, currentWindows } from "@shared/quotaSignals";
 import { dropReviewKeys } from "@shared/recordDrop";
 import { foldForSearch } from "@shared/searchText";
+import type { TaskLifecycleOp } from "@shared/taskLifecycleOps";
 import { closedPastWeek, type DropEffects } from "@shared/tasks";
 import { cutText } from "@shared/textCut";
 import { encode } from "@toon-format/toon";
@@ -226,6 +227,7 @@ type TaskRow = Parameters<typeof nowGroupOf>[0] & {
   activity: string | null;
   closedAt?: number | null;
   outcomeSummary?: string;
+  savedPlan?: true;
   blockedBy?: string[];
 };
 
@@ -319,8 +321,11 @@ type Snapshot = Pick<QuotaSnapshotView, "providers"> | null;
  * would otherwise come first. A provider with no account-wide window reads its
  * narrower ones the same way.
  */
-function planWindowOf(provider: QuotaProviderView): QuotaWindowView | undefined {
-  const { bounding, scoped } = classifyProviderWindows(provider.provider, provider.windows);
+function planWindowOf(provider: QuotaProviderView, now: number): QuotaWindowView | undefined {
+  const { bounding, scoped } = classifyProviderWindows(
+    provider.provider,
+    currentWindows(provider, now),
+  );
   const plan = bounding.length > 0 ? bounding : [...scoped.values()].flat();
   let pick: QuotaWindowView | undefined;
   for (const window of plan) {
@@ -339,8 +344,9 @@ function planWindowOf(provider: QuotaProviderView): QuotaWindowView | undefined 
 }
 
 function allowanceRows(snapshot: Snapshot): Record<string, unknown>[] {
+  const now = Date.now();
   return (snapshot?.providers ?? []).map((provider) => {
-    const window = planWindowOf(provider);
+    const window = planWindowOf(provider, now);
     return {
       provider: provider.label,
       left:
@@ -748,13 +754,13 @@ async function cardMove(
     verb === "aside" ? [id, true] : [id],
   );
   const now = (await placesNow()).get(id) ?? was;
-  // A card waiting off the stack, or ended, stays where it is. One waiting
+  // A card waiting off the stack, or ended on it with nothing unsent, stays where it is. One waiting
   // for its author's answer arrives on the stack, since that answer clears a
   // put aside (docs/card-threads.md, "Moving a card"); one waiting for a
   // merge or a close-out arrives as the move saved it, read from the stack
   // the window draws.
   const waits = own(now);
-  const stays = waits.place === "waiting" || now.place === "ended";
+  const stays = waits.place === "waiting" || (now.place === "ended" && was.place === "ended");
   const arrives =
     waits.place !== "waiting"
       ? undefined
@@ -915,7 +921,7 @@ async function taskChange(
   // Nothing to do is an answer: a stopped task stopped again, a running one started again.
   if (
     (button === "stop" && detail.status !== "active") ||
-    (button === "start" && detail.status === "active")
+    (button === "start" && detail.status === "active" && detail.backlogSince === undefined)
   )
     return printed(args, { task: key, [TASK_DONE[button]]: "already" }, []);
   // A drop sends what it affects, as the window's review shows it, and the answer names them.
@@ -931,7 +937,7 @@ async function taskChange(
     args,
     {
       task: key,
-      [TASK_DONE[button]]: "yes",
+      [button === "start" && detail.savedPlan ? "reopened" : TASK_DONE[button]]: "yes",
       ...(review && review.waiting.length > 0 ? { waiting_on_it: review.waiting } : {}),
       ...(review && review.underway.length > 0 ? { underway: review.underway } : {}),
     },
@@ -1515,7 +1521,7 @@ async function home(connection: CaptainConnection): Promise<Record<string, unkno
   const rests = WORKING_RESTS.flatMap((rest) => {
     const resting = (lanes.get("working") ?? []).filter((one) => workingRestOf(one) === rest);
     return resting.length > 0
-      ? [` · ${resting.length} ${inLanguage("en", () => WORKING_REST_TITLES[rest])}`]
+      ? [` · ${resting.length} ${inLanguage("en", () => WORKING_REST_TITLES[rest]).toLowerCase()}`]
       : [];
   }).join("");
   const working = moving.slice(0, 10);

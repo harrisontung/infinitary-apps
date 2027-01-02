@@ -98,6 +98,19 @@ abstract class Journey {
     }
 
     /**
+     * INF-20467's plan, a press shows at the tap: presses while the home holds every request on `channel`, so what `shows`
+     * reads was drawn before the home ran or answered anything. With `refusedWith`, the home then refuses the press.
+     */
+    protected fun whileHeld(channel: String, refusedWith: String? = null, press: () -> Unit, shows: () -> Unit) {
+        refusedWith?.let { home("refuse-next-change", body = """{"channel":"$channel","words":"$it"}""") }
+        home("hold-card-action", body = """{"channel":"$channel"}""")
+        press()
+        home("card-action-held")
+        shows()
+        home("release-card-action")
+    }
+
+    /**
      * The app's own screen: launched fresh, from the launcher, with no earlier join (the runner uninstalls it). A launch
      * clears the app's task, so a window the app already showed closes while the new one opens, and for a moment both
      * are on the screen: a node found on the closing one goes stale once its activity is destroyed, a second later on a
@@ -313,7 +326,22 @@ abstract class Journey {
     /** True once something matches, without waiting longer than the app takes to draw. */
     protected fun exists(selector: BySelector): Boolean = device.hasObject(selector)
 
+    /**
+     * Waits out Undo after a tapped choice, Got it or Done has taken its card away: the press is sent only as Undo
+     * leaves, 4 seconds on. A test that then reads the computer names the card, and this waits until it closed there too.
+     */
+    protected fun undoRunsOut(closing: String? = null) {
+        assertTrue("Undo never ran out\n${dump()}", waitForGone(By.res("swipe-undo")))
+        closing?.let { home("closed-wait", body = it) }
+    }
+
     protected fun tap(selector: BySelector, timeout: Long = WAIT_MS): UiObject2 = tapRedrawn(selector, timeout)
+
+    /** The record's Timeline tab makes the tab strip wider than a 320 dp screen, so it scrolls toward a tab before the tap. */
+    protected fun recordTab(tag: String, toward: Direction) {
+        runCatching { requireVisible(By.res("record-tabs"), "the record's tabs").scroll(toward, 1f) }
+        tap(By.res(tag))
+    }
 
     /**
      * Brings back the top bar and the bottom row where reading a card's words stepped them aside, as a person does with a
@@ -572,6 +600,16 @@ abstract class Journey {
             scrollSheet()
         }
         return requireVisible(selector, why)
+    }
+
+    /** Picks `id` (a project's id, or `all`) in the Filter sheet, which closes on the pick. */
+    protected fun pickInFilter(id: String) {
+        tap(By.res("project-filter"))
+        requireVisible(By.res("filter-sheet"), "Filter opens")
+        val row = By.res("filter-$id")
+        // A small screen shows the sheet's first rows alone.
+        sheetRow(row, "the Filter sheet's row for $id").tapWhenStill()
+        if (!waitForGone(row)) fail("A pick closes the sheet\n${dump()}")
     }
 
     /**

@@ -13,6 +13,7 @@ import { assignedToFirstmate } from "@shared/routingPolicy";
 import { appTool, inSeatCommands, seatTool } from "../axi/appToolWords";
 import { repairUnanswered } from "../batches/line";
 import type { ForgePull } from "../forge/forge";
+import { CLOSING_CARD_KEY, wordsCardFact } from "../storage/choiceLine";
 import { mergeResult } from "../storage/mergeReceipt";
 import type { TaskRecord } from "../storage/taskRecords";
 import { FIRSTMATE_TASK_CLOSE_WORDS } from "../tasks/firstmateTasks";
@@ -24,7 +25,8 @@ import { cardEmitter } from "./cardEmit";
 import type { DeclaredCloses } from "./declaredCloses";
 import { gateOwnerWords } from "./gateOwner";
 import { asksOnlyPages, waitingPages } from "./integrationAsks";
-import { cardAskingCaptain } from "./keepsOpen";
+import { cardAskingCaptain, worksPastTurn } from "./keepsOpen";
+import { openPullsOf } from "./openPulls";
 import { ownPullNumbers, ownWork } from "./reviewCopy";
 import type { SettleServiceHost } from "./settleHost";
 import type { SettleLocks } from "./settleLocks";
@@ -50,6 +52,8 @@ export type DoneCloseInput = {
    * are his: they pass every soft hold, and the close keeps them.
    */
   captainWords?: string;
+  /** The card whose own words those are, where the captain pressed its button (`HoldOverride.card`). */
+  captainWordsCard?: string;
   /**
    * The captain pressed Close as done on the task's record (INF-3169's
    * plan, piece 3): the close is the captain's, from the task card, and the press is
@@ -89,6 +93,8 @@ export type DoneCloseResult = {
   /** The fact `text` was worded from, on a refusal the record's own press can meet. */
   said?: Said;
   refusal?: SettleRefusal;
+  /** Its text says more than that it took effect, which the first mate hears (`savedAsks.ts`). */
+  besides?: true;
 };
 
 /** Whether two tasks deliver through the same pull request or pushed branch. */
@@ -151,7 +157,11 @@ function ownOpenWords(record: TaskRecord, number: number, upstream: boolean): st
     : `its own pull request ${name} is still open. Its merge card merges it: steer its crewmate with ${seatTool("steer_crewmate")} to show it. ${carried}`;
 }
 
-/** What the task's working copy holds, which the close saves. */
+/**
+ * What the task's working copy holds, worded as kept: the close answers
+ * before that is saved, and a copy whose save fails stays, so kept is true
+ * from the answer on.
+ */
 function copySaid(work: { dirty: boolean; unlandedCommits: number }): Said {
   const count = work.unlandedCommits;
   if (count > 0)
@@ -197,50 +207,60 @@ export class DoneClose {
     private readonly declared: DeclaredCloses,
   ) {}
 
-  async close(taskRef: string, input: DoneCloseInput): Promise<DoneCloseResult> {
+  /**
+   * What the app's own record says of this close, before anything is read
+   * from Git or the project's host: why it refuses, or what the close goes
+   * on with. It waits on nothing, so a saved close's first step asks it too
+   * (`savedAsks.ts`).
+   */
+  onRecord(taskRef: string, input: DoneCloseInput) {
     const record = this.host.resolveTaskRef(taskRef, "task_id");
     const handle = `${record.key || record.id} "${record.title}"`;
     const refuse = (why: string): DoneCloseResult => ({
       ok: false,
       text: `Cannot close ${handle} as done: ${why}`,
     });
+    const no = (why: string) => ({ refused: refuse(why) });
     // The real limits.
     const stepRefusal = refuseStepDone(record);
-    if (stepRefusal) return stepRefusal;
-    if (assignedToFirstmate(record)) return this.closeFirstmateTask(record, input, refuse);
-    if (record.kind !== "work") return refuse("it is not crew work.");
+    if (stepRefusal) return { refused: stepRefusal };
+    if (assignedToFirstmate(record)) return { record, refuse, byFirstmate: true as const };
+    if (record.kind !== "work") return no("it is not crew work.");
     const pending = this.locks.holder(record.id);
     if (pending || record.pendingSettle)
-      return { ok: false, ...closeDoneUnderwayRefusal(record.key || record.id, record.title) };
-    if (TaskService.isClosed(record)) return refuse(`it is already ${describeStatus(record)}.`);
+      return {
+        refused: {
+          ok: false,
+          ...closeDoneUnderwayRefusal(record.key || record.id, record.title),
+        },
+      };
+    if (TaskService.isClosed(record)) return no(`it is already ${describeStatus(record)}.`);
 
     const words =
       input.captainWords?.trim() || (input.fromRecord ? CLOSE_AS_DONE_PRESS : undefined);
     const why = input.why;
     if (!why && !words)
-      return refuse(
-        "name why it is done with why, or pass the captain's words that ask this close.",
-      );
+      return no("name why it is done with why, or pass the captain's words that ask this close.");
     const carriedBy = input.carriedBy?.trim();
     if (why === "carried_on" && !carriedBy)
-      return refuse("carried_on needs carried_by, the task carrying this task's work.");
+      return no("carried_on needs carried_by, the task carrying this task's work.");
     const carrier = carriedBy ? this.host.resolveTaskRef(carriedBy, "carried_by") : undefined;
     if (carrier) {
       const refusal = this.host.tasks.graph.carrierRefusal(record.id, carrier.id, {
         partsStayOpen: true,
       });
-      if (refusal) return { ok: false, text: refusal };
+      if (refusal) return { refused: { ok: false, text: refusal } };
     }
     const evidence = input.evidence?.trim() || undefined;
     if (why === "released" && !evidence)
-      return refuse("released needs evidence: the release and what shows it delivered the work.");
+      return no("released needs evidence: the release and what shows it delivered the work.");
     if (why === "finished" && !evidence)
-      return refuse("finished needs evidence: the completed result and what verifies it.");
+      return no("finished needs evidence: the completed result and what verifies it.");
     const named = namedDelivery(input.deliveredIn);
-    if (named && "invalid" in named) return refuse(named.invalid);
+    if (named && "invalid" in named) return no(named.invalid);
     const ownNumber = record.delivery?.prNumber;
     if (why === "merged" && !named && ownNumber === undefined)
-      return refuse(
+      return no(
         "merged needs delivered_in, the pull request or the commit on the main branch that holds its work.",
       );
 
@@ -255,13 +275,20 @@ export class DoneClose {
           )
         : undefined;
     const working = busy(record);
-    if (working) return working;
+    if (working) return { refused: working };
 
     // The soft holds: the captain's words pass every one; the first mate
     // alone meets each its recorded override does not pass.
     const held = words ? undefined : this.heldOnRecord(record, input.why, carrier, drop);
-    if (held) return held.refusal ? held : refuse(held.text);
+    if (held) return { refused: held.refusal ? held : refuse(held.text) };
+    return { record, carrier, why, words, evidence, named, drop, handle, refuse, busy };
+  }
 
+  async close(taskRef: string, input: DoneCloseInput): Promise<DoneCloseResult> {
+    const asked = this.onRecord(taskRef, input);
+    if ("refused" in asked) return asked.refused;
+    if ("byFirstmate" in asked) return this.closeFirstmateTask(asked.record, input, asked.refuse);
+    const { record, carrier, why, words, evidence, named, drop, handle, refuse, busy } = asked;
     const lease = this.locks.claim(record.id, "a close as done");
     try {
       const [read] = await Promise.all([
@@ -293,10 +320,24 @@ export class DoneClose {
       const closed = await this.closeWith(
         record,
         handle,
-        { why, carrier, words, evidence, fromRecord: input.fromRecord === true },
+        {
+          why,
+          carrier,
+          words,
+          wordsCard: input.captainWordsCard,
+          evidence,
+          fromRecord: input.fromRecord === true,
+        },
         read,
       );
-      return lead ? { ...closed, text: `${lead}${closed.text}` } : closed;
+      return {
+        ...closed,
+        ...(lead ? { text: `${lead}${closed.text}` } : {}),
+        // Edits nobody committed, or a fact the app could not read, is news to whoever asked the close.
+        ...(read.work?.dirty || read.facts.some(({ basis }) => basis === "unread")
+          ? { besides: true as const }
+          : {}),
+      };
     } catch (caught) {
       if (caught instanceof TaskGraphRefusal) return refuse(caught.message);
       throw caught;
@@ -467,8 +508,7 @@ export class DoneClose {
     if (record.status === "open") return undefined;
     if (
       this.crewmateWorking(record) ||
-      this.host.hasRunningJobs?.(record.id) ||
-      record.delivery?.checkBack
+      worksPastTurn(record, (id) => this.host.hasRunningJobs?.(id) === true)
     )
       return "its crewmate is still working; wait for its report.";
     // Guidance still queued for the crewmate is work it has not done; work
@@ -512,8 +552,18 @@ export class DoneClose {
         : why === "merged" && !named
           ? record.delivery?.prNumber
           : undefined;
+    const onBranches = await openPullsOf(this.host, record);
+    const listedOpen = new Set(onBranches.open.map((pull) => pull.number));
+    // The host's answer by branch comes first: a number the record names
+    // nowhere cannot be read by itself (`pullState`).
+    const pullNow = async (number: number) =>
+      listedOpen.has(number)
+        ? ({ state: "open", merged: false } as const)
+        : this.readPull(record, number);
+    let namedOpen = false;
     if (namedPull !== undefined) {
-      const pull = await this.readPull(record, namedPull);
+      const pull = await pullNow(namedPull);
+      namedOpen = pull?.state === "open" && !pull.merged;
       const change = changeName(record, namedPull);
       if (!pull) add("pull-request", "unread", said("recordDeliveredPullUnread", { change }));
       else if (pull.merged) {
@@ -555,12 +605,19 @@ export class DoneClose {
       }
     }
     // The task's own pull requests: left open, and the record says so.
-    for (const number of ownPullNumbers(record, {
+    const own = ownPullNumbers(record, {
       tasks: this.host.tasks,
       batch: this.batchOf(record)?.open?.number,
-    })) {
-      if (number === namedPull) continue;
-      const pull = await this.readPull(record, number);
+      onBranches: onBranches.open,
+    });
+    for (const branch of onBranches.unread)
+      add("pull-request", "unread", said("recordDeliveredBranchPullsUnread", { branch }));
+    for (const number of own) {
+      if (number === namedPull) {
+        if (namedOpen) read.ownOpen.push(number);
+        continue;
+      }
+      const pull = await pullNow(number);
       const change = changeName(record, number);
       if (!pull) {
         add("pull-request", "unread", said("recordDeliveredOwnPullUnread", { change }));
@@ -578,7 +635,7 @@ export class DoneClose {
         );
       }
     }
-    // The working copy: what it holds is saved by the close.
+    // The working copy: what it holds is saved behind the close, before the copy goes.
     if (record.worktreeDir || record.branch || record.deviceId) {
       const copies = this.host.copiesOf?.(record.deviceId ?? null);
       const work = await (async () =>
@@ -711,7 +768,11 @@ export class DoneClose {
       data: {
         firstmateTask: true,
         ...(evidence ? { completionEvidence: evidence } : {}),
-        ...(words ? { captainWords: words } : {}),
+        ...(words
+          ? { captainWords: words, [CLOSING_CARD_KEY]: input.captainWordsCard ?? null }
+          : {}),
+        // With no evidence the line quotes the captain's words themselves.
+        ...(evidence ? {} : wordsCardFact(input.captainWordsCard)),
         ...(input.fromRecord ? { via: TASK_CARD_VIA } : {}),
       },
     });
@@ -731,8 +792,6 @@ export class DoneClose {
     carrier: TaskRecord | undefined,
     read: ReadFacts,
   ): string | undefined {
-    if (why === "merged" && !read.merged)
-      return "the pull request or commit it names does not read merged on the main branch.";
     const open = read.ownOpen[0];
     if (open !== undefined && why !== "carried_on")
       return ownOpenWords(
@@ -743,6 +802,8 @@ export class DoneClose {
           record.repoId ? this.host.repos.get(record.repoId) : undefined,
         ),
       );
+    if (why === "merged" && !read.merged)
+      return "the pull request or commit it names does not read merged on the main branch.";
     const batch = why === "carried_on" ? undefined : this.unansweredBatch(record);
     if (batch)
       // i18n-exempt: served to the first mate as the close's refusal, never shown to a person
@@ -769,6 +830,7 @@ export class DoneClose {
       why: DoneWhy | undefined;
       carrier: TaskRecord | undefined;
       words: string | undefined;
+      wordsCard: string | undefined;
       evidence: string | undefined;
       fromRecord: boolean;
     },
@@ -778,7 +840,9 @@ export class DoneClose {
     const { facts } = read;
     // A press on the record is the captain's own close, from the task card.
     const actor = fromRecord ? ("captain" as const) : ("firstmate" as const);
-    const byWord = words ? { captainWords: words, onWord: true } : {};
+    const byWord = words
+      ? { captainWords: words, [CLOSING_CARD_KEY]: asked.wordsCard ?? null, onWord: true }
+      : {};
     const recorded = {
       why: why ?? "word",
       deliveryFacts: facts,
@@ -795,13 +859,14 @@ export class DoneClose {
       this.host.tasks.graph.link(record.id, carrier.id, "replaced-by", "firstmate");
       const end = this.host.tasks.graph.carrierOf(record.id);
       const shared = [carrier, end].some((next) => next && sameChange(record, next));
-      const pullRequest = shared ? "" : (await this.closing.closeOpenPullRequest(record.id)).text;
+      const pull = shared ? undefined : await this.closing.closeOpenPullRequest(record.id);
       const close = carriedOnClose(carrier, actor);
       await this.closing.closeTask(record.id, { ...close, data: { ...close.data, ...recorded } });
       this.declared.placeHeldOutcome(record.id);
       return {
         ok: true,
-        text: `Closed ${handle} as done: ${carrier.key || carrier.id} carries on its work.${pullRequest ? ` ${pullRequest}` : ""}${lineOf(facts.filter((fact) => fact.kind !== "carrier"))}`,
+        text: `Closed ${handle} as done: ${carrier.key || carrier.id} carries on its work.${pull?.text ? ` ${pull.text}` : ""}${lineOf(facts.filter((fact) => fact.kind !== "carrier"))}`,
+        ...(pull?.problem ? { besides: true as const } : {}),
       };
     }
     if (why === "merged" && read.merged) {
@@ -836,7 +901,11 @@ export class DoneClose {
         },
         recorded,
       );
-      return { ok: merged.ok, text: `Closed ${handle} as done. ${merged.text}${factLine}` };
+      return {
+        ok: merged.ok,
+        text: `Closed ${handle} as done. ${merged.text}${factLine}`,
+        ...(merged.besides ? { besides: true as const } : {}),
+      };
     }
     const close = { ...this.reasonOf(record, why, evidence, read), actor };
     await this.closing.closeTask(
@@ -848,6 +917,22 @@ export class DoneClose {
       ok: true,
       text: `Closed ${handle} as ${close.reason}${words ? " on the captain's word" : ""}.${factLine}`,
     };
+  }
+
+  /** A saved plan whose parts were filed on the captain's words, answered as their own approval leaves one. */
+  async closeApprovedPlan(planId: string): Promise<void> {
+    const record = this.host.resolveTaskRef(planId, "task_id");
+    await this.closing.closeTask(
+      planId,
+      this.reasonOf(record, "answered", undefined, {
+        facts: [],
+        ownOpen: [],
+        merged: undefined,
+        work: undefined,
+        held: undefined,
+      }),
+      { recordBeforeStop: true },
+    );
   }
 
   /** The close reason and its text for a why that is not carried on or merged. */

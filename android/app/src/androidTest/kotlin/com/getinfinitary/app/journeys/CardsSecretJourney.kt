@@ -90,16 +90,4 @@ class CardsSecretJourney : SecretsJourney() {
         assertEquals(0, kept.getInt("asks"))
         picture("3-secret-ask-kept")
     }
-
-    /**
-     * Fills the masked field, its caret placed by a press, and returns to save unless told not to. The words go in whole,
-     * as the join screen's link does, since a password keyboard can repeat what `input text` types.
-     */
-    private fun type(card: String, tag: String, words: String, enter: Boolean = true) {
-        onCard(card, tag, "the masked field $tag").tapWhenStill()
-        eventually("The masked field never took the caret") { device.findObject(By.res(tag))?.isFocused == true }
-        device.findObject(By.res(tag)).text = words
-        eventually("The masked field never held the typed words") { device.findObject(By.res(tag))?.text?.length == words.length }
-        if (enter) device.pressEnter()
-    }
 }

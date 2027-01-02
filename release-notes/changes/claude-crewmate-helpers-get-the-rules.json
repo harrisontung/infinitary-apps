@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "claude-crewmate-helpers-get-the-rules",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A Claude crewmate's helpers now follow your rules",
+      "body": "When a crewmate on Claude hands part of its work to a helper, that helper now gets the project's instruction file, your own instructions when Global instructions and skills is on, your standing directions and the app's rules on when to ask you first. Before, a helper started with none of them. Helpers are also no longer offered Claude Code skills the app keeps from the crewmate, such as the one that changes Claude Code's settings.",
+      "noPicture": "No screen changes: it is what a crewmate's helper is told.",
+      "noDocsSite": "The site does not describe a crewmate's helpers, and what it says about instructions now holds for them too.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

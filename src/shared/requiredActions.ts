@@ -1,9 +1,10 @@
 import { z } from "zod";
 import * as m from "./i18n/messages.generated.ts";
-import { englishOf, type Said, type SaidPart, said, saidPart, wordSaid } from "./i18n/said.ts";
+import { englishOf, type Said, said } from "./i18n/said.ts";
 import { type PlanEvent, planEventSchema } from "./planEvent.ts";
 import type { PlanChain } from "./planParts";
 import { type RequiredActionTerminal, requiredActionTerminalSchema } from "./terminalStep.ts";
+import { terminalRunSchema } from "./terminals.ts";
 
 const whyOnlyYou = z
   .string()
@@ -190,9 +191,40 @@ export type RequiredActionRevisionInput = z.infer<typeof requiredActionRevisionI
 const stepReceipt = z.object({
   runId: z.string(),
   computer: z.string(),
+  /** When it was started; absent on a receipt saved before its time was kept. */
+  at: z.number().optional(),
   ssh: z.literal(true).optional(),
+  /** It runs in a terminal inside the card, which stays up with it (docs/terminals.md). */
+  here: z.literal(true).optional(),
+  /** Another computer's service holds the run and can say how it ended after this app starts again. */
+  held: z.literal(true).optional(),
+  /** The step's command changed while this run was out, so its end says nothing of the step's own. */
+  changed: z.literal(true).optional(),
 });
 export type StepReceipt = z.infer<typeof stepReceipt>;
+
+/**
+ * How the last run of a step's command ended, as its card shows it
+ * (docs/required-actions.md, "The last run"). With neither `exit` nor
+ * `notRun`, the result never came back.
+ */
+const stepLastRun = z.object({
+  runId: z.string(),
+  computer: z.string(),
+  ssh: z.literal(true).optional(),
+  here: z.literal(true).optional(),
+  /** When it was started, or when its end was heard for a run whose receipt kept no time. */
+  at: z.number(),
+  exit: z.number().int().optional(),
+  notRun: z
+    .enum(["declined", "closed", "folder-missing", "folder-version", "folder-edits", "no-terminal"])
+    .optional(),
+  /** The end of what it printed (`lastLines`). */
+  output: z.string().optional(),
+  /** This run, or an earlier one of the same command, exited with status 0. */
+  succeeded: z.literal(true).optional(),
+});
+export type StepLastRun = z.infer<typeof stepLastRun>;
 
 export const captainActionSchema = z.object({
   requirements: z.array(
@@ -230,6 +262,8 @@ export const captainActionSchema = z.object({
    * start can no longer arrive, so that start offers the step again.
    */
   opened: stepReceipt.optional(),
+  /** The last run of the command the step has now; a changed command starts with none. */
+  lastRun: stepLastRun.optional(),
 });
 export type CaptainAction = z.infer<typeof captainActionSchema>;
 export type RequiredActionOffer = {
@@ -259,10 +293,11 @@ export function captainActionResult(action: CaptainAction): string {
  */
 export function captainActionDoneSaid(
   done: "confirmed" | "checked",
-  ran: Pick<StepReceipt, "ssh"> | undefined,
+  ran: Pick<StepReceipt, "ssh" | "here"> | undefined,
 ): Said {
   if (done === "checked") return said("recordClosedTaskCheckedByFirstmate");
   if (!ran) return said("recordClosedTaskConfirmedByYou");
+  if (ran.here) return said("cardRequiredActionHereResult");
   return ran.ssh ? said("cardRequiredActionSshResult") : said("recordClosedTaskRanInTerminal");
 }
 
@@ -279,45 +314,13 @@ export const stepWayBackSchema = z.discriminatedUnion("kind", [
 ]);
 export type StepWayBack = z.infer<typeof stepWayBackSchema>;
 
-/** What brings a step's card up, in the reader's language; undefined when nothing is set to. */
-export function stepWayBackWords(wayBack: StepWayBack): string | undefined {
-  const back = stepWayBackSaid(wayBack);
-  return back && wordSaid(back);
-}
-
-/** `stepWayBackWords` as a fact, worded where it is shown; undefined when nothing is set to. */
-export function stepWayBackSaid(wayBack: StepWayBack): SaidPart | undefined {
-  switch (wayBack.kind) {
-    case "event":
-      return saidPart("taskStatusStepBackOnEvent", { event: wayBack.event });
-    case "work":
-      return saidPart("taskStatusStepBackOnWork", { tasks: wayBack.work.join(", ") });
-    case "tag":
-      return wayBack.tag
-        ? saidPart("taskStatusStepBackOnTag", { tag: wayBack.tag })
-        : saidPart("taskStatusStepBackOnAnyTag");
-    case "none":
-      return undefined;
-  }
-}
-
 export const requiredActionStatusSchema = z.object({
   cardId: z.string(),
   state: z.enum(["blocked", "ready", "deferred", "confirmed", "checked", "cancelled"]),
   result: z.string(),
   /** Absent from an older home and on a closed step. */
   wayBack: stepWayBackSchema.optional(),
+  /** The step's command runs in a terminal inside its card now, which every window draws. */
+  run: terminalRunSchema.optional(),
 });
 export type RequiredActionStatus = z.infer<typeof requiredActionStatusSchema>;
-
-/**
- * Whether an open step asks the captain now: its card is up (ready), or they
- * put it off (deferred). A step still held on its waits (blocked) asks
- * nothing until its card comes up by itself, so Tasks lists it under Queued,
- * never Waiting on you (docs/required-actions.md, "A step's waits"). Every
- * reader of "waiting on you" asks this, the phones' generated group table
- * included, which reads blocked as its one held state.
- */
-export function stepAsksCaptain(step: Pick<RequiredActionStatus, "state">): boolean {
-  return step.state !== "blocked";
-}

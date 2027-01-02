@@ -12,7 +12,7 @@ name: test-times
 # newest passed merge batch whose Linux test groups each kept their times, the
 # files that version ran and main took. Nothing waits on it: no pull request
 # starts it, and the batch, main's check, the alpha and every release never
-# read it. When the rebuilt records differ from main's, it keeps them as the
+# read it. The same daily job reports tests repeatedly near their limit. When the rebuilt records differ from main's, it keeps them as the
 # `test-times` artifact and fails, and an Automation rule on "A workflow run
 # fails" starts one task that commits them.
 #
@@ -38,14 +38,63 @@ jobs:
   refresh:
     name: ${{ github.event_name == 'workflow_dispatch' && 'Manual request' || 'Daily' }} · Measured test times
     runs-on: ${{ fromJSON(vars.LINUX_QUEUES || '{}').light || vars.LINUX_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 10
+    timeout-minutes: 25
     permissions:
       contents: read
       actions: read
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
+      # A checkout GitHub refuses or leaves hanging ends here, waits until
+      # GitHub takes the job's token, then runs once more (docs/testing.md,
+      # "A checkout GitHub refuses or leaves hanging").
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &refresh-checkout
           persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: &wait-for-token |
+          # A checkout stopped at its time limit leaves its git running on Linux and
+          # a Mac, where the runner ends only the program it started. End that git
+          # first, or it writes into the folder the next checkout fills.
+          for pid in $(pgrep '^git' 2> /dev/null || true); do
+            folder="$({ readlink "/proc/$pid/cwd" || lsof -a -p "$pid" -d cwd -Fn | sed -n 's/^n//p'; } 2> /dev/null || true)"
+            if [[ "$folder/" == "$(cd "$GITHUB_WORKSPACE" && pwd -P)/"* ]]; then
+              echo "Ending git process $pid, which the stopped checkout left running"
+              kill "$pid" 2> /dev/null || true
+            fi
+          done
+          # Asks the address the checkout's fetch reads, with the job's token
+          # as the checkout sends it, every 15 seconds for up to 10 minutes,
+          # then lets the checkout try once more. A failure GitHub's token did
+          # not cause, such as a hung fetch or a missing commit, is tried again
+          # at once.
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/info/refs?service=git-upload-pack"
+          patience="${CHECKOUT_PATIENCE_SECONDS:-600}"
+          pause="${CHECKOUT_PAUSE_SECONDS:-15}"
+          started=$SECONDS
+          while :; do
+            # The token reaches curl on its input, never on its command line.
+            answer="$(printf 'user = "x-access-token:%s"\n' "$TOKEN" |
+              curl --silent --location --output /dev/null --write-out '%{http_code}' \
+                --connect-timeout 30 --max-time 60 --config - --url "$url")" || true
+            if [[ "$answer" == 2?? ]]; then exit 0; fi
+            waited=$((SECONDS - started))
+            if ((waited >= patience)); then
+              echo "::warning title=GitHub still refuses the job's token::It answered $answer after ${waited}s; the checkout tries once more."
+              exit 0
+            fi
+            echo "GitHub answered $answer to the job's token after ${waited}s; asking again in ${pause}s"
+            sleep "$pause"
+          done
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *refresh-checkout
       # Plain Node type stripping: the script needs no install.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -57,7 +106,7 @@ jobs:
       # github-script asks again after a server error, as journeys.yml's
       # chooser does.
       - id: source
-        name: Find the newest passed batch with every group's times
+        name: Find the refresh source and the last three passed batches
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
         with:
           retries: 3
@@ -67,7 +116,12 @@ jobs:
             const { data } = await github.rest.actions.listWorkflowRuns({
               ...context.repo, workflow_id: 'batch-pull-request.yml', status: 'success', per_page: 30
             });
+            const runs = data.workflow_runs.slice(0, 3).map(run => run.id);
+            const timing = [];
+            let refresh;
             for (const run of data.workflow_runs) {
+              const recent = runs.includes(run.id);
+              if (refresh && !recent) break;
               const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
                 ...context.repo, run_id: run.id, per_page: 100
               });
@@ -77,27 +131,97 @@ jobs:
                 const parts = !artifact.expired && /^vitest-timing-(.+)-(\d+)-of-(\d+)$/.exec(artifact.name);
                 if (!parts) continue;
                 const [, group, shard, of] = parts;
-                const kept = groups.get(group) ?? { of: Number(of), shards: new Set(), ids: [] };
-                kept.shards.add(shard);
-                kept.ids.push(artifact.id);
+                const kept = groups.get(group) ?? { of: Number(of), shards: new Map() };
+                if (kept.of !== Number(of) || Number(shard) < 1 || Number(shard) > kept.of) continue;
+                // A rerun can keep a newer copy of the same shard.
+                kept.shards.set(shard, Math.max(kept.shards.get(shard) ?? 0, artifact.id));
                 groups.set(group, kept);
               }
               const complete = NEEDED.every(group => groups.has(group) && groups.get(group).shards.size === groups.get(group).of);
-              if (!complete || reads.length !== groups.get(READS).of) continue;
-              core.setOutput('run', run.id);
-              core.setOutput('artifacts', [...NEEDED.flatMap(group => groups.get(group).ids), ...reads.map(a => a.id)].join(','));
-              core.setOutput('url', run.html_url);
-              return;
+              if (recent && !complete) core.warning(`Batch ${run.id} has incomplete timings; the report cannot count it.`);
+              if (!complete) continue;
+              const ids = NEEDED.flatMap(group => [...groups.get(group).shards.values()]);
+              if (!refresh && reads.length === groups.get(READS).of) {
+                refresh = run.id;
+                core.setOutput('run', run.id);
+                core.setOutput('artifacts', [...ids, ...reads.map(a => a.id)].join(','));
+                core.setOutput('url', run.html_url);
+              } else if (recent) {
+                timing.push({ run: run.id, ids: ids.join(',') });
+              }
             }
-            core.setFailed('None of the newest 30 passed merge batches kept the times of every unit, integration, browser and environment check group and the files every unit group read.');
+            core.setOutput('runs', runs.join(','));
+            timing.forEach(({run, ids}, i) => {
+              core.setOutput(`timing_run_${i}`, run);
+              core.setOutput(`timing_ids_${i}`, ids);
+            });
+            if (!refresh) core.warning('None of the newest 30 passed merge batches kept the times of every group and the files every unit group read.');
       # Each artifact lands in a folder of its own, named for the artifact.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        if: steps.source.outputs.run != ''
         with:
           artifact-ids: ${{ steps.source.outputs.artifacts }}
           run-id: ${{ steps.source.outputs.run }}
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/test-times
+      - name: Download another recent batch's timings (1)
+        if: steps.source.outputs.timing_run_0 != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ steps.source.outputs.timing_ids_0 }}
+          run-id: ${{ steps.source.outputs.timing_run_0 }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/recent-test-times/${{ steps.source.outputs.timing_run_0 }}
+      - name: Download another recent batch's timings (2)
+        if: steps.source.outputs.timing_run_1 != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ steps.source.outputs.timing_ids_1 }}
+          run-id: ${{ steps.source.outputs.timing_run_1 }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/recent-test-times/${{ steps.source.outputs.timing_run_1 }}
+      - name: Download another recent batch's timings (3)
+        if: steps.source.outputs.timing_run_2 != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ steps.source.outputs.timing_ids_2 }}
+          run-id: ${{ steps.source.outputs.timing_run_2 }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/recent-test-times/${{ steps.source.outputs.timing_run_2 }}
+      - name: Read repeated use of test time limits
+        id: limit-use
+        if: steps.source.outputs.runs != ''
+        env:
+          RUNS: ${{ steps.source.outputs.runs }}
+          REFRESH_RUN: ${{ steps.source.outputs.run }}
+          REFRESH_REPORTS: ${{ runner.temp }}/test-times
+          RECENT_REPORTS: ${{ runner.temp }}/recent-test-times
+          RESULT: ${{ runner.temp }}/batch-limit-use.json
+        run: |
+          shopt -s nullglob
+          inputs=()
+          IFS=, read -ra runs <<< "$RUNS"
+          for run in "${runs[@]}"; do
+            folder="$RECENT_REPORTS/$run"
+            if [[ "$run" == "$REFRESH_RUN" ]]; then folder="$REFRESH_REPORTS"; fi
+            for report in "$folder"/vitest-timing-*/vitest-timing.json; do
+              inputs+=("$run=$report")
+            done
+          done
+          node scripts/batch-limit-use.ts "$RUNS" "${inputs[@]}" > "$RESULT"
+          count="$(jq '.tests | length' "$RESULT")"
+          echo "$count tests used more than 45% of their time limit in at least two of the last three passed batches." >> "$GITHUB_STEP_SUMMARY"
+          if ((count > 0)); then echo 'found=true' >> "$GITHUB_OUTPUT"; fi
+      - name: Keep the recurring test list
+        if: steps.limit-use.outputs.found == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: batch-limit-use
+          path: ${{ runner.temp }}/batch-limit-use.json
+          if-no-files-found: error
+          retention-days: 7
       - name: Rebuild the records from that batch
+        if: steps.source.outputs.run != ''
         env:
           REPORTS: ${{ runner.temp }}/test-times
         run: |
@@ -106,6 +230,7 @@ jobs:
           node scripts/read-ledger.ts "$REPORTS"/vitest-reads-Unit\ tests-*
       - name: Compare them with main's
         id: drift
+        if: steps.source.outputs.run != ''
         env:
           RUN: ${{ steps.source.outputs.run }}
           URL: ${{ steps.source.outputs.url }}
@@ -134,10 +259,20 @@ jobs:
             tests/helpers/reachTimings.json
             tests/helpers/readLedger.json
           retention-days: 7
-      - name: Ask for the refresh
-        if: ${{ steps.drift.outputs.drifted == 'true' }}
+      - name: Hand off today's timing work
+        if: steps.drift.outputs.drifted == 'true' || steps.limit-use.outputs.found == 'true' || steps.source.outputs.run == ''
         env:
           RUN: ${{ steps.source.outputs.run }}
+          DRIFTED: ${{ steps.drift.outputs.drifted }}
+          FOUND: ${{ steps.limit-use.outputs.found }}
         run: |
-          echo "::error title=The measured test times or the read ledger drifted::The records rebuilt from batch run $RUN differ from main's. Commit this run's test-times artifact over tests/helpers/shardTimings.json, tests/helpers/reachTimings.json and tests/helpers/readLedger.json."
+          if [[ "$DRIFTED" == true ]]; then
+            echo "::error title=The measured test times or the read ledger drifted::The records rebuilt from batch run $RUN differ from main's. Commit this run's test-times artifact over tests/helpers/shardTimings.json, tests/helpers/reachTimings.json and tests/helpers/readLedger.json."
+          fi
+          if [[ "$FOUND" == true ]]; then
+            echo '::error title=Tests repeatedly near their limits::Open or update one recurring test-limit task with this run’s batch-limit-use artifact. Do not file a task per test.'
+          fi
+          if [[ -z "$RUN" ]]; then
+            echo '::error title=No complete refresh source::None of the newest 30 passed merge batches kept the times of every group and the files every unit group read.'
+          fi
           exit 1

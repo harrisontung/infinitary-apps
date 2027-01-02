@@ -3,15 +3,18 @@ import { inLanguage } from "@shared/i18n/current";
 import { SOURCE_LANGUAGE } from "@shared/i18n/languages";
 import type { LiveValidation } from "@shared/liveValidation";
 import type { PlanPart } from "@shared/planParts";
-import { type CaptainAction, stepWayBackWords } from "@shared/requiredActions";
+import type { CaptainAction } from "@shared/requiredActions";
 import { foldForSearch } from "@shared/searchText";
+import { stepWayBackWords } from "@shared/stepWaits";
 import { tagExpressionRefusal } from "@shared/tagExpression";
 import { taskChangeOf } from "@shared/taskFacts";
 import type { TaskListRowKey } from "@shared/taskListRow";
 import type { EffectiveTaskPolicies } from "@shared/taskPolicies";
 import type { TaskTime, TaskTimeSpan } from "@shared/taskTime";
 import { attachmentPath } from "../attachments";
+import type { ConsentStanding } from "../orchestrator/consentStanding";
 import { readerSavedAnswer, servedTaskTitle } from "../orchestrator/readerData";
+import type { BatchLine } from "../prompts/batchLines";
 import type { CardResolution } from "../storage/cardStore";
 import { currentReceipt } from "../storage/changeProjection";
 import type { TaskEvent, TaskEventActor } from "../storage/taskEventStore";
@@ -24,10 +27,11 @@ import { atOneMoment, inTurns, type TurnOptions } from "../turnParts";
 import type { TagReader } from "../workspace/tagReader";
 import { type AgentTimelineReader, agentTimeline, agentTimelineParts } from "./agentTimeline";
 import { alreadyAllowed } from "./alreadyAllowed";
-import { crewFilingStateOf, queueWaitOf } from "./queueWait";
 import { askHoldsReaderWords } from "./readerAskLines";
 import type { ReportEntry } from "./reportEntry";
+import { servedAnswers } from "./servedCaptainWords";
 import { servedHoldWords } from "./servedHold";
+import { startQueueWait } from "./startQueueWait";
 import { stepWayBack } from "./stepWaits";
 import { askingDecision, gateFacts, liveGate } from "./taskHolds";
 import { TaskService } from "./taskService";
@@ -101,6 +105,11 @@ export type TaskQueryInput = {
    */
   projects?: boolean;
   /**
+   * What the Batches panel shows instead of tasks (docs/forge.md, "The
+   * Batches panel"), for `project` or what names `key`'s task alone.
+   */
+  batches?: boolean;
+  /**
    * With `key`: a regular expression `first_tag` counts only matching tag
    * names under, such as one product's tags in a project tagging several.
    */
@@ -161,6 +170,8 @@ export type TaskQueryReach = {
   sessionFolderOf?: (record: TaskRecord) => { dir: string; computer: string };
   /** The words of a task's newest card, served as its body is (`servedNewestWords`). */
   cardWords?: (taskId: string) => string | undefined;
+  /** Where each consent of a task stands now (`ConsentCards.forTask`). */
+  consents?: (taskId: string) => ConsentStanding[];
   /** Where a task's time went, as its record's Timeline tab reads it (`taskTimeFrom`). */
   time?: (record: TaskRecord, read?: TaskTimeRead) => TaskTime;
   /**
@@ -178,6 +189,8 @@ export type TaskQueryReach = {
   step?: <T>(run: () => T) => T;
   /** A review window's token use from the usage ledger (`windowUsage.ts`). */
   windowUsage?: (input: WindowUsageInput) => Promise<WindowUsage>;
+  /** What the Batches panel shows, line by line (`readBatches`). */
+  batches?: (ask: { project?: string; key?: string }) => Promise<BatchLine[]>;
 };
 
 /** Closing metadata keeps distinct bodies; a body equal to the newest card is not repeated. */
@@ -233,6 +246,13 @@ export type TaskQueryRow = {
    * words, what it covers, and the task it was given on when that is another.
    */
   allowed?: { card: string; words: string; covers: string; at: string; from?: string }[];
+  /**
+   * On a by-key read, where each card that asked for such a yes or for a
+   * live validation request stands now, who answered it and what that allows
+   * (`ConsentCards`), the words its `card` and the card read carry too; and
+   * each such request still to be asked on a card.
+   */
+  consents?: ConsentStanding[];
   key: string;
   task_id: string;
   merge_commit?: string;
@@ -542,6 +562,14 @@ export async function queryTasksAsync(
   ...args: Parameters<typeof queryTasks>
 ): Promise<ReturnType<typeof queryTasks>> {
   const [tasks, input, repoName, , , reach] = args;
+  if (input.batches) {
+    const { project, key } = input;
+    const lines = await reach?.batches?.({
+      ...(project ? { project } : {}),
+      ...(key ? { key } : {}),
+    });
+    return { rows: [], total: 0, ...(lines ? { batches: lines } : {}) };
+  }
   const window = windowOf(input);
   if (window) return windowPage(tasks, input, window, repoName, reach);
   const result = await (reach?.step
@@ -846,6 +874,7 @@ export function queryTasks(
           // A long history takes tens of milliseconds to decode, so the
           // whole row reads it once.
           const events = one ? tasks.timeline(record.id) : [];
+          const consents = one && !timelineOnly ? reach.consents?.(record.id) : undefined;
           const row = windowRow(
             tasks,
             record,
@@ -863,6 +892,7 @@ export function queryTasks(
                     ? { response_requests: reach.pendingResponses(record.id) }
                     : {}),
                   ...(timelineOnly ? {} : cardWordsOf(row.card, reach.cardWords?.(record.id))),
+                  ...(consents?.length ? { consents } : {}),
                   ...(reach.time && !timelineOnly
                     ? { time: reach.time(record, { events, ...ahead }) }
                     : {}),
@@ -880,7 +910,7 @@ export function queryTasks(
             ...(one && record.delivery?.liveValidation
               ? {
                   live_validation: {
-                    ...record.delivery.liveValidation,
+                    ...servedAnswers(record.delivery.liveValidation, record.id, tasks, "answer"),
                     runs: record.delivery.liveValidation.runs.map((run) => ({
                       ...run,
                       evidence: run.evidence.map(({ text: _text, ...item }) => item),
@@ -914,6 +944,8 @@ export type TaskQueryResult = {
   rows: TaskQueryRow[];
   total: number;
   projects?: TaskQueryProject[];
+  /** What `batches` asked for, a line per fact. */
+  batches?: BatchLine[];
   order?: string[];
   /** A review window's first page (`TaskQueryInput.since`). */
   summary?: TaskWindowSummary;
@@ -1025,19 +1057,7 @@ function toRow(
   const gate = liveGate(record);
   const waiting =
     (record.status === "open" && record.kind === "work" && !tasks.starts.startAttemptOf(record.id)
-      ? inLanguage(SOURCE_LANGUAGE, () =>
-          queueWaitOf(
-            record,
-            tasks.graph.requestedStartHolds(record, "tool").queueWaits,
-            tasks.graph.linksTo(record.id),
-            children,
-            tasks.graph.awaitsFirstmateGo(record),
-            tasks.graph.awaitingTag(record),
-            crewFilingStateOf(record, tasks.crewFilingOrigin(record.id), () =>
-              tasks.starts.stoppedByCaptain(record),
-            ),
-          ),
-        )?.line
+      ? inLanguage(SOURCE_LANGUAGE, () => startQueueWait(tasks, record))?.line
       : undefined) ??
     (gate
       ? gateFacts(gate).decision !== null
@@ -1052,7 +1072,7 @@ function toRow(
   const policies = tasks.policiesOf(record);
   const pictures = cardBody ? picturesOf(tasks, record.id, history) : [];
   const builtOnBy = cardBody ? builtOnRows(tasks, record.id) : [];
-  const allowed = cardBody ? alreadyAllowed(tasks, record).allowances : [];
+  const allowed = cardBody ? alreadyAllowed(tasks, record, undefined, "answer").allowances : [];
   const tags = tasks.tagsOf(record.id).map((tag) => tag.name);
   const markers = cardBody ? tasks.markersOf(record.id) : [];
   return {

@@ -1,6 +1,6 @@
 import { said } from "@shared/i18n/said";
 import { type IntegrationApprovalChoice, NOT_ALLOWED_WHY } from "@shared/integrations";
-import { shareCall } from "@shared/listingShare";
+import { type ShareAskFacts, shareCall } from "@shared/listingShare";
 import { allowanceCovers, type IntegrationAllowance, type WriteAsk } from "@shared/writeAsk";
 import { type IntegrationAskTaken, NOT_NOW_WHY, withRan } from "../integrations";
 import type { TaskRecord } from "../storage/taskRecords";
@@ -19,6 +19,13 @@ import {
 } from "./integrationAsks";
 import { askerOf, lostAnswer } from "./sharedAnswers";
 
+// i18n-exempt: served to the crewmate as a write-answered outcome
+const CUT_SHARE_WHY = "the app closed while it was publishing";
+// i18n-exempt: served to the crewmate as a write-answered outcome
+const CUT_BRING_WHY = "the app closed while it was bringing GitHub's changes in";
+const cutWhy = ({ change }: Pick<ShareAskFacts, "change">) =>
+  change === "bring" ? CUT_BRING_WHY : CUT_SHARE_WHY;
+
 /**
  * The captain's click on a card that answers a crewmate's held write
  * (docs/integrations.md): a kept write where a project lives, sent once, or
@@ -30,6 +37,8 @@ export class CardWriteAsks {
   /**
    * The captain's click on a kept write where a project lives: sent once, its
    * crewmate told once; `settled` hears the send's outcome, whatever it was.
+   * The send takes the ask as a press of its own id (`WriteAsk.untold`), so a
+   * stop before the crewmate is told leaves it for `tellCutPresses`.
    */
   answerWriteAsk(
     cardId: string,
@@ -40,7 +49,10 @@ export class CardWriteAsks {
     void this.core.options.sendWriteAsk?.(taskId, askId).then((sent) => {
       settled?.(sent);
       const still = this.core.options.tasks.get(taskId);
-      if (!still || TaskService.isClosed(still)) return;
+      if (!still || TaskService.isClosed(still)) {
+        this.core.options.tasks.delivery.pressTold(taskId, askId);
+        return;
+      }
       if (sent.ask)
         this.core.options.tasks.note(taskId, writeSentSaid(sent), {
           news: false,
@@ -60,8 +72,7 @@ export class CardWriteAsks {
     const { delivery } = this.core.options.tasks;
     for (const ask of this.core.options.tasks.get(taskId)?.delivery?.writeAsks ?? []) {
       if (!("share" in ask) || !ask.share || ask.sentAt === undefined || ask.outcome) continue;
-      // i18n-exempt: served to the crewmate as a write-answered outcome
-      const outcome = { kind: "unknown" as const, why: "the app closed while it was publishing" };
+      const outcome = { kind: "unknown" as const, why: cutWhy(ask.share) };
       delivery.recordWriteAskOutcome(taskId, ask.id, outcome);
       this.tellWriteAnswered(taskId, undefined, [
         {
@@ -255,7 +266,9 @@ export class CardWriteAsks {
       for (const press of new Set(asks.flatMap((ask) => ask.untold ?? []))) {
         const took = asks.filter((ask) => ask.untold === press);
         const pressed = took.find((ask) => ask.id === press);
-        const card = pressed && cardOf(pressed);
+        // A crewmate's own card's write names no approval card.
+        const own = pressed?.kind !== "integration" && pressed?.card === undefined;
+        const card = pressed && (own ? undefined : cardOf(pressed));
         // The card's own rows come first, then those its new allowance ran, as an uncut press tells them.
         const answered = [
           ...took.filter((ask) => cardOf(ask) === card),
@@ -275,19 +288,23 @@ export class CardWriteAsks {
         }
         for (const { sent } of answered)
           tasks.note(record.id, writeSentSaid(sent), { news: false, feed: true, actor: "host" });
-        this.tellWriteAnswered(record.id, card ?? "", answered);
+        this.tellWriteAnswered(record.id, own ? undefined : (card ?? ""), answered);
       }
     }
   }
 
   /** What the record says came of a taken ask; one with no outcome kept is unknown from here on. */
   private keptSent(taskId: string, ask: WriteAsk): WriteAskSent {
+    const share = "share" in ask ? ask.share : undefined;
     const outcome =
       ask.outcome ??
       withRan(ask, {
         kind: "unknown",
-        // i18n-exempt: the why the asker's model hears
-        why: "The app stopped part way through that click, so this may or may not have run",
+        // A share keeps the words its crewmate finishes it under (`tellCutShares`).
+        why: share
+          ? cutWhy(share)
+          : // i18n-exempt: the why the asker's model hears
+            "The app stopped part way through that click, so this may or may not have run",
       });
     if (!ask.outcome)
       this.core.options.tasks.delivery.recordWriteAskOutcome(taskId, ask.id, outcome);
@@ -297,7 +314,7 @@ export class CardWriteAsks {
           ? outcome.status < 300
           : outcome.kind !== "refused" && outcome.kind !== "unknown",
       ask,
-      call: askCall(ask),
+      call: share ? shareCall(share) : askCall(ask),
       place: ask.place,
       outcome,
     };

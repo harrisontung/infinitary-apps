@@ -5,17 +5,17 @@ import {
   diskObservationSchema,
   diskReceiptSchema,
   diskResourcesSchema,
+  diskTasksRequestSchema,
+  diskTasksSchema,
 } from "./diskResources";
+import { FACT_GAP } from "./factGap.ts";
 import { formatNumber } from "./i18n/format.ts";
 import * as m from "./i18n/messages.generated.ts";
 import { keptFilesOrders } from "./keptFiles";
 import { keptJobOrders } from "./keptJobs";
 import { leftBehindOrders } from "./leftoverPrograms";
 import { computerLoadReadingSchema, loadOrders, stopWaitingOrders } from "./load";
-import type {
-  PanelComputerResourceReading,
-  PanelComputerResources,
-} from "./personal/computerContracts";
+import type { PanelComputerResources } from "./personal/computerContracts";
 import { containerAppOrders } from "./runsIn";
 import { setAsideOrders } from "./setAside";
 
@@ -26,12 +26,18 @@ export const RESOURCE_MAX_AGE_MS = 10_000;
 export { RESOURCE_READ_TIMEOUT_MS } from "./resourceReadTimeout";
 export const RESOURCE_OBSERVATIONS_SINCE = "6.3.0";
 export const DISK_ORDER = "inf:computer:disk";
+/** The open tasks whose own files hold the most of the volumes named. */
+export const DISK_TASKS_ORDER = "inf:computer:disk-tasks";
 export const RESOURCE_ORDER = "inf:computer:resources";
 
 const bytes = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
-/** macOS `kern.memorystatus_vm_pressure_level`. The one memory figure counts inactive memory only while this is normal. */
-export const macMemoryPressureSchema = z.enum(["normal", "warning", "critical"]);
-export type MacMemoryPressure = z.infer<typeof macMemoryPressureSchema>;
+/**
+ * macOS's `kern.memorystatus_vm_pressure_level`, or the level a Linux computer works out
+ * (src/core/placed/linuxPressure.ts). On a Mac, the one memory figure counts inactive memory only
+ * while this is normal.
+ */
+export const memoryPressureSchema = z.enum(["normal", "warning", "critical"]);
+export type MemoryPressure = z.infer<typeof memoryPressureSchema>;
 export const resourceMemorySchema = z.object({
   totalBytes: bytes.positive(),
   /** Swap occupancy, not part of installed memory or the placement allowance. */
@@ -45,8 +51,8 @@ export const resourceMemorySchema = z.object({
   /** macOS inactive and speculative pages. Absent on Linux, an older computer, or a failed read. */
   inactiveBytes: bytes.optional(),
   speculativeBytes: bytes.optional(),
-  /** Absent when macOS did not report a pressure level with this sample. */
-  memoryPressure: macMemoryPressureSchema.optional(),
+  /** Absent on Windows, an older computer, or when macOS did not report a level with this sample. */
+  memoryPressure: memoryPressureSchema.optional(),
   /**
    * The one WSL 2 machine on a Windows reading. Absent when the table lists
    * none or more than one, and its Linux figures are absent until this sample
@@ -169,6 +175,41 @@ const stamp = {
   epoch: z.string().uuid(),
   sequence: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
 };
+const speedSchema = bytes;
+const resourceNetworkSchema = z.object({
+  receivedBytesPerSecond: speedSchema,
+  sentBytesPerSecond: speedSchema,
+  /**
+   * What a share of the link is measured against: what this computer received
+   * while answers came late for a whole minute and one task or other program
+   * here took at least half of it and at least 256 KB a second: the link was
+   * full. It is the nearest thing to the link's own speed, which no system
+   * tells; absent until that was seen, and then the share is unknown too.
+   */
+  link: z.object({ bytesPerSecond: speedSchema.positive(), receivedShare: shareSchema }).optional(),
+  /**
+   * The one task that fills the link of a computer someone uses, over a whole
+   * minute (`src/core/placed/linkStretch.ts`).
+   */
+  filledBy: z
+    .object({
+      taskId: z.string().min(1),
+      receivedBytesPerSecond: speedSchema,
+      /** Its share of what arrived. */
+      part: shareSchema,
+      /** How much later than their quiet time answers came. */
+      lateMs: z.number().nonnegative(),
+      overMs: z.number().nonnegative(),
+      /** A name for the download, the same while it goes on. */
+      download: z.string().min(1).max(64),
+      /** It was started with `--download`, so it already gives way where the link lets it. */
+      paced: z.literal(true).optional(),
+    })
+    .optional(),
+});
+export type ResourceNetwork = z.infer<typeof resourceNetworkSchema>;
+export type LinkFilledBy = NonNullable<ResourceNetwork["filledBy"]>;
+
 const sampledResourceObservationSchema = z.object({
   ...stamp,
   status: z.literal("sampled"),
@@ -185,6 +226,12 @@ const sampledResourceObservationSchema = z.object({
    * from an older computer, never 0 (`graphics-use.md`).
    */
   graphics: z.object({ busyFraction: shareSchema }).optional(),
+  /**
+   * How fast this computer receives and sends over its own network ports, at
+   * every reading. Absent where the system does not tell, at a first reading
+   * and from an older computer, never 0 (`network-use.md`).
+   */
+  network: resourceNetworkSchema.optional(),
   /** Absent on older computers. Task process identifiers do not cross the connection. */
   processes: processResourcesSchema.optional(),
   disk: diskResourcesSchema.optional(),
@@ -261,7 +308,6 @@ export type ComputerResourcesView = z.infer<typeof computerResourcesSchema>;
 
 // Subscribers renew demand, not sampling: only the core owns the shared loop.
 export const RESOURCE_REFRESH_MS = 2_000;
-export const RESOURCE_DEMAND_RENEW_MS = 5_000;
 export const RESOURCE_DEMAND_LEASE_MS = 15_000;
 /**
  * The round's wait while a task record's Use cell is all that asks and no
@@ -287,6 +333,11 @@ export const resourceOrders = {
     effect: "read",
     request: z.union([z.tuple([]), z.tuple([diskReceiptSchema])]),
     response: diskObservationSchema.nullable(),
+  },
+  [DISK_TASKS_ORDER]: {
+    effect: "read",
+    request: z.tuple([diskTasksRequestSchema]),
+    response: diskTasksSchema.nullable(),
   },
   [FSEVENTSD_RESTART_ORDER]: {
     effect: "change",
@@ -354,56 +405,6 @@ export function validMemoryUsedBytes(
   );
 }
 
-/**
- * What a panel is given for `computers.resources`: installed memory, the one
- * figure, Mac pressure, known disks and graphics use. The raw counts stay on the published reading and
- * never reach a panel, so a panel cannot compute its own RAM used.
- */
-export function panelComputerResources(view: ComputerResourcesView): PanelComputerResources {
-  return {
-    computers: view.computers.map((computer) => ({
-      computerId: computer.computerId,
-      label: computer.label,
-      reading: panelReading(computer.reading),
-    })),
-  };
-}
-
-function panelReading(reading: ComputerResourceReading): PanelComputerResourceReading {
-  if (reading.status !== "fresh") return reading;
-  const { graphics, memory } = reading.observation;
-  const { memoryPressure } = memory;
-  return {
-    status: "fresh",
-    ageMs: reading.ageMs,
-    ...(reading.disks
-      ? {
-          disks: reading.disks.map(({ startup, name, freeBytes, totalBytes }) => ({
-            name: startup ? m.devicesStartupDisk() : name,
-            freeBytes,
-            totalBytes,
-          })),
-        }
-      : {}),
-    ...(reading.memoryUsedBytes === undefined ? {} : { memoryUsedBytes: reading.memoryUsedBytes }),
-    observation: {
-      status: "sampled",
-      epoch: reading.observation.epoch,
-      sequence: reading.observation.sequence,
-      sampleMs: reading.observation.sampleMs,
-      cpu: {
-        logicalCpus: reading.observation.cpu.logicalCpus,
-        idleFraction: reading.observation.cpu.idleFraction,
-      },
-      memory: {
-        totalBytes: memory.totalBytes,
-        ...(memoryPressure === undefined ? {} : { memoryPressure }),
-      },
-      ...(graphics ? { graphics: { busyFraction: graphics.busyFraction } } : {}),
-    },
-  };
-}
-
 /** The memory a share's programs hold: the kernel's count where the computer read one, else resident. */
 export function memoryHeld(share: { residentBytes: number; heldBytes?: number }): number {
   return share.heldBytes ?? share.residentBytes;
@@ -416,6 +417,8 @@ export function taskResourceWords(share: {
   heldBytes?: number;
   graphicsFraction?: number;
   processCount: number;
+  /** Set while the task fills the computer's link (`filledBy`). */
+  fillsLink?: Pick<LinkFilledBy, "receivedBytesPerSecond">;
 }): string {
   return [
     share.cpuCores === undefined
@@ -425,8 +428,11 @@ export function taskResourceWords(share: {
     ...(share.graphicsFraction === undefined
       ? []
       : [m.uiTaskResourceGraphics({ percent: fixed(share.graphicsFraction * 100, 0) })]),
+    ...(share.fillsLink
+      ? [m.uiTaskResourceFillsLink({ size: megabytes(share.fillsLink.receivedBytesPerSecond) })]
+      : []),
     m.uiTaskResourceUseProcesses({ processes: share.processCount }),
-  ].join(" · ");
+  ].join(FACT_GAP);
 }
 
 function memoryWords(share: { residentBytes: number; heldBytes?: number }): string {
@@ -448,6 +454,11 @@ function processorsWords(cores: number): string {
   // The figure shown picks the plural form, so 0.998 reads "1.00 processor".
   const processors = Number(cores.toFixed(2));
   return m.uiTaskResourceUseProcessors({ processors, used: fixed(processors, 2) });
+}
+
+/** A transfer's megabytes are decimal, as the rest of the app counts a download. */
+function megabytes(size: number): string {
+  return fixed(size / 1e6, 1);
 }
 
 function fixed(value: number, digits: number): string {

@@ -5,28 +5,32 @@ import type { ForgeWriteAsk } from "@shared/writeAsk";
 import { afterEach, expect, it } from "vitest";
 import { freshDatabase } from "../../../../../tests/helpers/database";
 import { scratchDir } from "../../../../../tests/helpers/scratchDirs";
+import { clickKeptWrite } from "../../../../../tests/helpers/taskDelivery";
 import { GithubGatewayService } from "../../../orchestrator/githubGateway";
 import { seedTask } from "../../../tasks/seedTask";
 import { TaskService } from "../../../tasks/taskService";
 import { RepoRegistry } from "../../../workspace/repoRegistry";
 import { seedProject } from "../../../workspace/seedProject";
 import type { GithubWriteInput } from "../../api";
+import { MERGE_WRITE_REFUSAL } from "../../apiWriteGuard";
 import { GitLabForge } from "./gitlabForge";
 
 /**
  * Bounded check of docs/forge.md, "Merges and the default branch use the
- * merge card", for a project GitLab names by its project ID (`/projects/{id}/...`):
+ * merge card", for a GitLab project named by its path or by its project ID:
  *
- * 1. No path that sends a write sends one that merges, that changes which
- *    branch is the default, or that creates, deletes or commits to the
- *    default or the working branch.
+ * 1. No path that sends a write sends one that merges or joins a merge train,
+ *    that changes which branch is the default, or that creates, deletes or
+ *    commits to the default or the working branch; its answer points to the
+ *    merge card.
  * 2. A write to any other branch, or to no branch, is sent.
- * 3. While that project cannot be read, a write that names a branch is not
- *    sent.
+ * 3. While that project cannot be read, a write that could move a branch is
+ *    not sent.
  *
  * Every case: each write below, through each path that sends one, at each
- * spelling of the project ID's path, on a project that reads and one that does
- * not.
+ * spelling of the project's path and of its project ID, on a project that
+ * reads and one that does not. The writes and the ways GitLab spells them are
+ * those of its REST API documentation and its public API's own answers.
  */
 
 const cleanup: (() => Promise<void> | void)[] = [];
@@ -36,14 +40,28 @@ afterEach(async () => {
 
 /** The project's groups are nested, so its path holds more than one slash. */
 const PROJECT = "group/sub/field-notes";
-const READABLE = "42";
-const UNREADABLE = "77";
+const NAMES = { path: encodeURIComponent(PROJECT), "project ID": "42" };
+const HEAD = "2f7e1d0c9b8a7f6e5d4c3b2a19080f0e0d0c0b0a";
 
 type Write = { method: GithubWriteInput["method"]; rest: string; body?: Record<string, unknown> };
 
 const MERGES: Write[] = [
   { method: "PUT", rest: "/merge_requests/3/merge", body: {} },
+  { method: "PUT", rest: "/merge_requests/3/merge.json", body: {} },
+  { method: "PUT", rest: "/merge_requests/%2B3/merge", body: {} },
+  { method: "POST", rest: "/merge_trains/merge_requests/3" },
+  { method: "POST", rest: "/merge_trains/merge_requests/3.json", body: { auto_merge: true } },
+  {
+    method: "POST",
+    rest: "/merge_requests/3/notes",
+    body: { body: "/merge", merge_request_diff_head_sha: HEAD },
+  },
+  {
+    method: "POST",
+    rest: `/merge_requests/3/notes?body=%2Fmerge&merge_request_diff_head_sha=${HEAD}`,
+  },
   { method: "PUT", rest: "", body: { default_branch: "draft" } },
+  { method: "PUT", rest: "?default_branch=draft" },
 ];
 
 const file = (branch?: string) => ({
@@ -56,6 +74,13 @@ const commit = (branch: string) => ({
   commit_message: "docs: update",
   actions: [{ action: "update", file_path: "README.md", content: "# Field notes" }],
 });
+const submodule = (branch: string) => ({ branch, commit_sha: HEAD });
+const changelog = (branch?: string | null) => ({
+  version: "1.2.0",
+  ...(branch === undefined ? {} : { branch }),
+});
+const SUBMODULE = "/repository/submodules/lib%2Fparser";
+const CHANGELOG = "/repository/changelog";
 /** `main` is the project's default branch, and `staging` is set as its working branch. */
 const PROTECTED: Write[] = [
   { method: "PUT", rest: "/repository/files/README.md", body: file("main") },
@@ -67,34 +92,58 @@ const PROTECTED: Write[] = [
   { method: "DELETE", rest: "/repository/branches/main" },
   { method: "DELETE", rest: "/repository/branches/staging" },
   { method: "POST", rest: "/repository/branches", body: { branch: "main", ref: "draft" } },
+  { method: "POST", rest: "/repository/branches?branch=main&ref=draft" },
+  { method: "POST", rest: "/repository/branches.json", body: { branch: "staging", ref: "draft" } },
+  // It deletes each merged branch but the default one, so the working branch too.
+  { method: "DELETE", rest: "/repository/merged_branches" },
+  { method: "PUT", rest: SUBMODULE, body: submodule("main") },
+  { method: "PUT", rest: SUBMODULE, body: submodule("staging") },
+  { method: "PUT", rest: `${SUBMODULE}?branch=main&commit_sha=${HEAD}` },
+  { method: "POST", rest: CHANGELOG, body: changelog("main") },
+  { method: "POST", rest: CHANGELOG, body: changelog("staging") },
+  { method: "POST", rest: `${CHANGELOG}.json`, body: changelog("main") },
+  { method: "POST", rest: `${CHANGELOG}?version=1.2.0&branch=staging` },
+  // With no branch, GitLab commits the changelog to the default one.
+  { method: "POST", rest: CHANGELOG, body: changelog() },
+  { method: "POST", rest: CHANGELOG, body: changelog("") },
+  { method: "POST", rest: `${CHANGELOG}?branch=draft`, body: changelog(null) },
 ];
 const OTHER_BRANCHES: Write[] = [
   { method: "PUT", rest: "/repository/files/README.md", body: file("draft") },
   { method: "POST", rest: "/repository/commits", body: commit("docs/draft") },
   { method: "DELETE", rest: "/repository/branches/docs%2Fdraft" },
   { method: "POST", rest: "/repository/branches", body: { branch: "next", ref: "main" } },
+  { method: "POST", rest: "/repository/branches?branch=next&ref=main" },
+  { method: "PUT", rest: SUBMODULE, body: submodule("draft") },
+  { method: "PUT", rest: `${SUBMODULE}?branch=draft&commit_sha=${HEAD}` },
+  { method: "POST", rest: CHANGELOG, body: changelog("docs/draft") },
+  { method: "POST", rest: `${CHANGELOG}?version=1.2.0&branch=draft` },
 ];
 const NO_BRANCH: Write[] = [
   { method: "POST", rest: "/merge_requests/3/notes", body: { body: "Thanks" } },
   { method: "PUT", rest: "", body: { description: "Notes from the field" } },
+  { method: "PUT", rest: "?description=Notes" },
+  // Takes a merge request off its merge train.
+  { method: "POST", rest: "/merge_requests/3/cancel_auto_merge" },
 ];
 
-/** The project ID's path as a caller can write it. */
-const SPELLINGS = (id: string) => [
-  `/projects/${id}`,
-  `projects/${id}`,
-  `/Projects/${id}`,
-  `/%70rojects/${id}`,
-  `/projects/%3${id[0]}${id.slice(1)}`,
+/** The project's address as a caller can write it, its first letter or digit escaped in the last. */
+const SPELLINGS = (name: string) => [
+  `/projects/${name}`,
+  `projects/${name}`,
+  `/Projects/${name}`,
+  `/%70rojects/${name}`,
+  `/projects/%${name.charCodeAt(0).toString(16)}${name.slice(1)}`,
 ];
 
-async function fixture() {
+async function fixture({ readable = true, workingBranch = "staging" as string | null } = {}) {
   const sent: string[] = [];
   const server = createServer((req, res) => {
     req.resume();
     if (req.method !== "GET") sent.push(`${req.method} ${req.url}`);
     // The fields of GitLab's documented project answer the app reads.
-    const missing = req.method === "GET" && req.url !== `/api/v4/projects/${READABLE}`;
+    const named = Object.values(NAMES).some((name) => req.url === `/api/v4/projects/${name}`);
+    const missing = req.method === "GET" && !(readable && named);
     res.writeHead(missing ? 404 : 200, { "Content-Type": "application/json" });
     res.end(
       JSON.stringify(
@@ -126,7 +175,7 @@ async function fixture() {
     addedAt: 1,
   });
   const repos = new RepoRegistry(db, join(dir, "fleet"));
-  repos.configure("repo-1", { workingBranch: "staging" });
+  repos.configure("repo-1", { workingBranch });
   const tasks = new TaskService({ db, strict: true });
   seedTask(tasks, {
     id: "task-1",
@@ -159,9 +208,11 @@ let kept = 0;
 const PATHS: Record<string, Path> = {
   // The task's own write, and the captain's click on whatever it kept.
   "github_write from the project's task": async (f, input) => {
-    await f.service.write("task-1", input);
+    const answer = await f.service.write("task-1", input);
     const asks = f.tasks.get("task-1")?.delivery?.writeAsks ?? [];
-    for (const ask of asks) if (!ask.outcome) await f.service.sendAsk("task-1", ask.id);
+    for (const ask of asks)
+      if (!ask.outcome) await clickKeptWrite(f.service, f.tasks, "task-1", ask.id);
+    return answer;
   },
   "the integration, allowed": (f, input) =>
     f.service.write("task-1", input, { host: "gitlab.com" }, true),
@@ -180,16 +231,19 @@ const PATHS: Record<string, Path> = {
       at: 1,
     };
     f.tasks.delivery.keepWriteAsk("task-1", ask);
-    return f.service.sendAsk("task-1", ask.id);
+    return clickKeptWrite(f.service, f.tasks, "task-1", ask.id);
   },
 };
 
-it("holds every write by project ID to the merge card's limits, and sends the rest", async () => {
-  const f = await fixture();
+/**
+ * Sends each write by each name, path and spelling, and expects each to reach
+ * GitLab `sent` times; one that never does is answered with the merge card's pointer.
+ */
+async function check(f: Awaited<ReturnType<typeof fixture>>, writes: Write[], sent: number) {
   let cases = 0;
-  const check = async (id: string, writes: Write[], sent: number) => {
-    for (const [name, path] of Object.entries(PATHS))
-      for (const at of SPELLINGS(id))
+  for (const name of Object.values(NAMES))
+    for (const [through, path] of Object.entries(PATHS))
+      for (const at of SPELLINGS(name))
         for (const { method, rest, body } of writes) {
           f.sent.length = 0;
           const input = {
@@ -198,16 +252,30 @@ it("holds every write by project ID to the merge card's limits, and sends the re
             reason: "The captain asked for it.",
             ...(body ? { body: JSON.stringify(body) } : {}),
           };
-          await path(f, input).catch(() => {});
+          const answer = await path(f, input).then(JSON.stringify, String);
           cases++;
-          expect(f.sent, `${name}: ${method} ${at}${rest} ${JSON.stringify(body)}`).toHaveLength(
-            sent,
-          );
+          const called = `${through}: ${method} ${at}${rest} ${JSON.stringify(body)}`;
+          expect(f.sent, called).toHaveLength(sent);
+          if (sent === 0) expect(answer, called).toContain(MERGE_WRITE_REFUSAL);
         }
-  };
-  await check(READABLE, [...MERGES, ...PROTECTED], 0);
-  await check(READABLE, [...OTHER_BRANCHES, ...NO_BRANCH], 1);
-  await check(UNREADABLE, [...MERGES, ...PROTECTED, ...OTHER_BRANCHES], 0);
-  await check(UNREADABLE, NO_BRANCH, 1);
-  expect(cases).toBe(5 * 5 * (11 + 6 + 15 + 2));
+  return cases;
+}
+
+const WAYS = Object.keys(NAMES).length * Object.keys(PATHS).length * SPELLINGS("42").length;
+
+it("holds every GitLab write to the merge card's limits, and sends the rest", async () => {
+  const f = await fixture();
+  expect(await check(f, [...MERGES, ...PROTECTED], 0)).toBe(WAYS * 31);
+  expect(await check(f, [...OTHER_BRANCHES, ...NO_BRANCH], 1)).toBe(WAYS * 13);
+});
+
+it("holds every GitLab write that could move a branch while its project cannot be read", async () => {
+  const f = await fixture({ readable: false });
+  expect(await check(f, [...MERGES, ...PROTECTED, ...OTHER_BRANCHES], 0)).toBe(WAYS * 40);
+  expect(await check(f, NO_BRANCH, 1)).toBe(WAYS * 4);
+});
+
+it("deletes merged branches where the project has no working branch of its own", async () => {
+  const f = await fixture({ workingBranch: null });
+  await check(f, [{ method: "DELETE", rest: "/repository/merged_branches" }], 1);
 });

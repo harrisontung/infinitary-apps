@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "windows-cloud-sandboxes",
+      "kind": "feature",
+      "title": "Use cloud sandboxes from a Windows PC",
+      "body": "You can now connect a cloud sandbox provider when your first mate lives on a Windows PC, and your crew's tasks run in its sandboxes as they do from a Mac or Linux. It needs Git for Windows. Antigravity models cannot work in a sandbox, and from a Windows PC Claude models cannot yet either, so such a task does not start and its details say why.",
+      "area": "projects",
+      "noPicture": "The providers and the choice look the same as on a Mac or Linux, where they already were.",
+      "docsSite": [
+        "projects"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ]
+}

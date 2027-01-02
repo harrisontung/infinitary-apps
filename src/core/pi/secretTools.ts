@@ -14,13 +14,15 @@ import { boundTool } from "../session/tools";
 
 export const ASK_SECRET_TOOL_NAME = "ask_secret";
 
+/** What each tool takes is the secrets guide's (`firstmateGuides.ts`), read before either. */
+// i18n-exempt: tool descriptions served to the first mate
 export const ASK_SECRET_TOOL_DESCRIPTION =
-  "Ask the captain to keep a key, token or password in Secrets: name each short (place only tells two of one name apart) or a reference to replace, and why; never a value. Give how when the captain must make or find it. The app raises its masked card; emit none. You hear once what was kept; cancel withdraws. Never ask for one in another tool: a crewmate moves it (bring-secrets skill).";
+  "Ask the captain to keep a key, token or password in Secrets; never a value. Read the secrets guide first. Never ask for one in another tool: a crewmate moves it (bring-secrets skill).";
 
 export const GIVE_SECRET_TOOL_NAME = "give_secret";
 
-export const GIVE_SECRET_TOOL_DESCRIPTION =
-  "Give a kept secret, by reference, to what uses it; never ask the captain to paste one. A connection that runs a program (an MCP server): connection and the variable it reads; runs adds it too. Any other key field: place, and its name, field and with; place list says what each takes. The app checks first, then raises its one card; emit none. You hear once how it ended; cancel withdraws.";
+const GIVE_SECRET_TOOL_DESCRIPTION =
+  "Give a kept secret, by reference, to what uses it; never ask the captain to paste one. Read the secrets guide first.";
 
 /** What the first mate's ask and give reach: the Secrets owner's, for the first mate. */
 export type SecretAskReach = Partial<Pick<SecretGiveCommand, "give" | "cancelGive">> & {
@@ -52,6 +54,7 @@ export function createSecretTools(
               place: Type.Optional(Type.String()),
               replace: Type.Optional(Type.String()),
             }),
+            { description: "Each {name, place?} or {replace}." },
           ),
         ),
         how: Type.Optional(
@@ -62,6 +65,7 @@ export function createSecretTools(
         ),
         cancel: Type.Optional(Type.Boolean()),
       }),
+      servedOpen: ["secrets"],
       run: async (params) => {
         if (params.cancel === true) {
           const cancelled = reach.cancel(params.id);

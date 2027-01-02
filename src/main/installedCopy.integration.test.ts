@@ -1,11 +1,9 @@
 import { spawn } from "node:child_process";
 import { cpSync, mkdirSync, realpathSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
-import { REMOVED_PROGRAM, runningFile } from "./installedCopy";
-
-vi.mock("electron", () => ({ app: { isPackaged: false } }));
+import { REMOVED_PROGRAM, runningFile } from "../core/runningFile";
 
 // INF-20987: the installer's own steps on an app that already runs. Needs a Mac: the answer is macOS's.
 describe.runIf(process.platform === "darwin")("which file a running Mac program runs", () => {

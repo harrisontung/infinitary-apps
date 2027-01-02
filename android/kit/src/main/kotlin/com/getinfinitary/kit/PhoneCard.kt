@@ -31,6 +31,14 @@ class PhoneCard private constructor(val value: JsonObject, internal val worded: 
         else action["label"].text?.let { worded.text(it, body, action["labelSaid"]) }
 
     /**
+     * What follows a button's press, in the app's language from the fact the computer sent beside it, as the Mac's
+     * `followsWords` and the iPhone's `follows(of:)`: the desktop's tooltip, read here by TalkBack alone. Null on a past
+     * card's button and on one written before the line.
+     */
+    fun follows(action: JsonElement): String? =
+        if (isPast) null else action["follows"].text?.let { worded.text(it, said = action["followsSaid"]) }
+
+    /**
      * A live note's one button, Done or Got it, in the app's language from the fact the computer sent beside its label, as
      * the Mac's `wordedNoteDone` and the iPhone's `noteDone`; the label as sent by a computer from before that fact. Null
      * on a card the computer gave no such button.
@@ -41,6 +49,9 @@ class PhoneCard private constructor(val value: JsonObject, internal val worded: 
             val label = done["label"].text ?: return null
             return worded.text(label, said = done["said"]["label"])
         }
+
+    /** Whether that button closes the card's task too, which the computer alone knows: another card may still hold it open. */
+    val noteCloses: Boolean get() = value["noteDone"]["closesTask"].flag
 
     /**
      * The computer's line on a card its author or its task's close ended, in the app's language from the fact saved
@@ -89,6 +100,9 @@ class PhoneCard private constructor(val value: JsonObject, internal val worded: 
      */
     val faceId: String get() = (offerId ?: body).let { offer -> value["theirs"]["story"].text?.let { "$offer:$it" } ?: offer }
     val lifecycleId: String? get() = value["lifecycleId"].text
+    /** The card's version as the home names it to a call's voice (`cardVersionOf`, `src/shared/cardVersion.ts`). */
+    val version: String?
+        get() = if (offerId.isNullOrEmpty() && lifecycleId.isNullOrEmpty()) null else "${offerId.orEmpty()}/${lifecycleId.orEmpty()}"
     val currentUpdateId: String? get() = value["currentUpdateId"].text
     val currentUpdateSeen: Boolean get() = value["currentUpdateSeen"].flag
     val actions: List<JsonElement> get() = value["actions"].list
@@ -125,7 +139,7 @@ class PhoneCard private constructor(val value: JsonObject, internal val worded: 
     val minimized: Boolean get() = value["minimized"].flag
 
     /**
-     * A merge card whose Merge the computer holds behind its change, as the Mac's `mergeHeldOn` (src/shared/cards.ts) and
+     * A merge card whose Merge the computer holds behind its change, as the Mac's `mergeHeldOn` (src/shared/cardStanding.ts) and
      * the iPhone's `mergeHeld`: it asks nothing until its crewmate shows the newer version, so its task never waits on the
      * captain for it.
      */

@@ -23,6 +23,7 @@ import type { OrgTelemetry } from "../usageReport/orgTelemetry";
 import { computerSizeStandIn, taskBrowserLimit, thisComputerSize } from "./browserLimit";
 import { browserLookup } from "./connectionGuard";
 import { keptPagesIn } from "./keptPages";
+import { OwnChromeHere, ownChromeTitle } from "./ownChromeHere";
 import { PageStarts } from "./pageStarts";
 import { PrivateSites } from "./privateSites";
 import { TaskBrowsers } from "./taskBrowsers";
@@ -61,7 +62,7 @@ export type HomeBrowserOptions = {
   audit?: HomeBrowserAudit;
   stores?: HomeBrowsers;
   /** The containers of this computer's tasks, where their pages are served. */
-  environments?: Pick<TaskEnvironments, "enterOf" | "loopback">;
+  environments?: Pick<TaskEnvironments, "enterOf" | "commandInside" | "loopback">;
 };
 
 export function startTaskBrowsers(options: HomeBrowserOptions): HomeBrowsers | undefined {
@@ -77,8 +78,25 @@ export function createHomeBrowserStores(options: HomeBrowserOptions): HomeBrowse
   // The captain's private sites list (docs/task-browser.md, "Private sites"):
   // read here as a browser opens a page, and lent to every computer that runs work.
   const privateSites = new PrivateSites(paths.privateSitesFile);
-  const localBrowsers = new TaskBrowsers({
+  const { own } = host.browser;
+  // What the captain chose about their own Chrome on this computer (docs/task-browser.md, "The person's own Chrome").
+  const ownChrome: OwnChromeHere | undefined =
+    own &&
+    new OwnChromeHere({
+      file: paths.ownChromeFile,
+      own,
+      off: () => {
+        const policy = options.policy();
+        return policy.disableOwnChrome === true || policy.disableBrowser === true;
+      },
+      project: (taskId) => tasks.get(taskId)?.projectId ?? null,
+      title: (taskId) => ownChromeTitle(tasks.get(taskId)),
+      browsers: () => localBrowsers,
+      log: (line) => console.warn(`[own-chrome] ${line}`),
+    });
+  const localBrowsers: TaskBrowsers = new TaskBrowsers({
     host: host.browser,
+    ...(ownChrome ? { ownChrome: ownChrome.choice } : {}),
     ...(host.localDialProcess ? { localDialProcess: host.localDialProcess } : {}),
     max: taskBrowserLimit(
       computerSizeStandIn(process.env, host.app.packaged) ?? thisComputerSize(),
@@ -120,6 +138,8 @@ export function createHomeBrowserStores(options: HomeBrowserOptions): HomeBrowse
     starts: new PageStarts({
       folderOf: (taskId) => join(paths.crewmatesDir, taskId),
       enterOf: (taskId) => options.environments?.enterOf(taskId),
+      commandInside: (taskId, command) =>
+        options.environments?.commandInside(taskId, command) ?? command,
       inside: async (taskId) => options.environments?.loopback(taskId),
     }),
     inside: async (taskId) => options.environments?.loopback(taskId),
@@ -155,6 +175,7 @@ export function createHomeBrowserStores(options: HomeBrowserOptions): HomeBrowse
         .map((device) => device.id),
     privateSites,
     installedOnly: () => options.policy().disableBuiltInBrowserEngine === true,
+    ownChromeOff: () => options.policy().disableOwnChrome === true,
     browserRules: () => browserRuleValues(options.policy()),
     note: (taskId, text) => tasks.note(taskId, text, { news: true }),
     onChange: (taskId) => broadcastEvent({ type: "task_browser", taskId }),
@@ -169,12 +190,13 @@ export function createHomeBrowserStores(options: HomeBrowserOptions): HomeBrowse
         }
       : {}),
   });
-  // A change takes effect at once in every open browser, here and on each computer that runs work.
+  // A removed site stops at once in every browser, here and on each computer that runs work; an
+  // added one is reached once each has read the list again.
   privateSites.onChange((sites) => {
     localBrowsers.privateSitesChanged(sites);
     placedBrowsers.privateSitesChanged(sites);
   });
-  return new HomeBrowsers(localBrowsers, placedBrowsers, privateSites);
+  return new HomeBrowsers(localBrowsers, placedBrowsers, privateSites, ownChrome);
 }
 
 /**
@@ -198,6 +220,7 @@ export async function openTaskChannel(options: {
         Partial<Pick<HomeBrowsers, "lifecycleFact">>)
     | undefined;
   browserDisabled?: (taskId: string) => boolean;
+  computerUseDisabled?: () => boolean;
   /** What each command's answer waits for (`AxiChannelOptions.onDisk`). */
   onDisk?: () => Promise<void>;
 }): Promise<AxiChannel | undefined> {
@@ -206,6 +229,9 @@ export async function openTaskChannel(options: {
     ? await AxiChannel.open({
         spawner: host.axiProcess,
         ...(options.browserDisabled ? { browserDisabled: options.browserDisabled } : {}),
+        ...(options.computerUseDisabled
+          ? { computerUseDisabled: options.computerUseDisabled }
+          : {}),
         binDir: options.axiBinDir,
         version: host.app.version,
         keysDir: options.paths.taskChannelDir,

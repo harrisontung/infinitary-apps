@@ -20,6 +20,7 @@ Infinitary can also do this setup for you.
 At its first launch on your other computer, choose **Another computer** and type the address you use with SSH for the computer with no screen, such as `you@vps`.
 See [Set it up on another computer](/first-launch/#set-it-up-on-another-computer).
 This page does the same setup by hand, with commands.
+To do it with an iPhone, iPad or Android phone and no other computer, see [Set it up with only a phone](#set-it-up-with-only-a-phone).
 
 ## What you need
 
@@ -28,7 +29,7 @@ This page does the same setup by hand, with commands.
 - **An ordinary account there, not root.**
   Sign in to that account over SSH for each step below.
 - **A network both computers are on.**
-  Infinitary never opens a computer to the internet, so put both computers on the same private network, such as Tailscale, unless they share a local network.
+  Your other computers cannot reach it over the internet, so put both computers on the same private network, such as Tailscale, unless they share a local network.
 - **Infinitary on your other computer, not set up yet.**
   You join your first mate from its first launch.
   If you already set up a first mate there, see [If your other computer already has a first mate](#if-your-other-computer-already-has-a-first-mate).
@@ -49,6 +50,22 @@ sudo apt install ./infinitary-*.deb
 
 On Fedora, install the .rpm the same way, with `sudo dnf install ./infinitary-*.rpm`.
 The package also installs git and Xvfb, which Infinitary needs to run there.
+
+On NixOS, install it from your system configuration.
+Copy the link of the Nix recipe on that page, then save the recipe beside your configuration:
+
+```sh
+sudo curl -L -o /etc/nixos/infinitary.nix <the link you copied>
+```
+
+Add the package to that configuration, then run `sudo nixos-rebuild switch`:
+
+```nix
+environment.systemPackages = [ (pkgs.callPackage ./infinitary.nix { }) ];
+```
+
+The recipe brings git and Xvfb too.
+If your configuration is a flake in a git repository, run `git add` on the recipe first, since Nix reads only the files git knows.
 
 On another x64 or ARM64 Linux system, download the AppImage and allow it to run with `chmod +x`.
 It needs git, Xvfb and FUSE 2 installed, and libraries a desktop has and a server often lacks, such as GTK 3.
@@ -71,8 +88,10 @@ To keep it running after you log out, and to start it whenever the computer star
 sudo loginctl enable-linger <your account>
 ```
 
+Until that line has run, Infinitary stops about ten seconds after you log out.
+
 Once you connect, you can also find this command in **Settings → Devices** if the computer still needs permission to start before you log in.
-Choose **Run over SSH** to run it from your window with your own SSH key.
+Choose **Run over SSH** to run it from your window, signed in with an SSH key or that account’s password.
 
 To check that Infinitary runs, use `infinitary status`.
 
@@ -126,7 +145,49 @@ From a Windows PC, that computer must let your SSH key in, since a Windows PC as
 The window then reads "Connect one for your first mate on" that computer's name, and "It signs in from here."
 Pick your provider and sign in the way it asks, on the computer you are at.
 When a subscription can answer, the message box opens and your first mate is ready.
+You can also connect it from an iPhone, iPad or Android phone that controls this first mate; see [Settings on the phone](/iphone-and-ipad/#settings-on-the-phone).
 See [First launch](/first-launch/#connect-a-subscription).
+
+## Set it up with only a phone
+
+You can run the commands over SSH and control your first mate from the Infinitary app on an iPhone, iPad or Android phone.
+For now, one step still needs another computer's window, once: connecting a subscription.
+
+1. Install Infinitary and start it, as in steps 1 and 2 above, with the administrator's line if the command prints one.
+2. Put the computer on your Tailscale network, so your phone reaches it from anywhere:
+
+   ```sh
+   infinitary tailscale on
+   ```
+
+   It prints Tailscale's sign-in page as a link and as a code to scan.
+   Sign in there with a free Tailscale account, and the command says when the computer is on the network.
+   Skip this step if the computer already uses the Tailscale app, or if your phone always shares its local network.
+3. Make a code for your phone:
+
+   ```sh
+   infinitary link --phone
+   ```
+
+   Above the code, it warns you when a phone on another network cannot reach the computer.
+   Under it, it names what else is left: a firewall to open, or a start at boot to set up.
+4. Get Infinitary on your phone, choose **Scan the code** and scan it.
+   If the phone cannot reach the computer, press **Turn on Tailscale in this app** and sign in with the same Tailscale account, or use the Tailscale app.
+5. Connect a subscription from another computer's window, once: follow steps 4 to 6 above there.
+   You can remove that computer afterwards.
+6. Back on your phone, message your first mate with what you want done and the address of your project's repository.
+   It adds the project and starts your first task.
+
+Once a subscription is connected, your phone sends messages, answers cards, approves merges, follows tasks and connects Google.
+These still need a computer's window: adding or renewing a subscription, signing in to GitHub or another code host, connecting the other integrations, and confirming the first device that may approve secrets.
+
+On a Mac or a Windows PC nobody sits at, the same commands work with the app's full path in place of `infinitary`:
+
+- **On a Mac**, type `/Applications/Infinitary.app/Contents/MacOS/Infinitary`.
+  It starts when your account logs in, so turn on automatic login for that account in System Settings → Users & Groups.
+  macOS offers automatic login only while FileVault is off; with FileVault on, the password you type when the Mac starts logs the account in instead.
+- **On a Windows PC**, in PowerShell, type `& "$env:LOCALAPPDATA\Programs\Infinitary\Infinitary.exe"`.
+  It runs only while your account is signed in, so sign in after each restart and lock the screen instead of signing out.
 
 ## If your other computer already has a first mate
 
@@ -146,6 +207,9 @@ You sign in again there to your subscriptions, and [Secrets](/secrets/) stay on 
 
 Install the new package the same way as in step 1.
 Infinitary there notices the new version, stops, and starts again on it by itself.
+
+On NixOS, save the new recipe over the old one as in step 1 and run `sudo nixos-rebuild switch`.
+Then run `infinitary start-at-boot` again: until you do, the old version keeps running there.
 
 To allow password-free updates for an Ubuntu or Fedora package, choose **Run over SSH** beside the command on your first mate’s update row.
 Review the account, address and command, then enter the administrator password and choose **Run command**.
@@ -172,6 +236,7 @@ Your first mate's saved work stays on that computer.
 If Secrets is still locked when your first mate starts on Linux, a card appears in every window.
 Until you unlock it, the crew can’t use saved secrets, sign-ins from Integrations, or Google and MCP keys.
 With GNOME Keyring, enter the keyring password on the card, even from another computer.
+On a phone or tablet, press **Unlock** in the notice under the message box and type the password there.
 With KWallet or KeePassXC, unlock the store on the Linux computer itself.
 The card disappears from every window as soon as Secrets opens.
 

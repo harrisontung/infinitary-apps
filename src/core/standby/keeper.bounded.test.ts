@@ -18,8 +18,8 @@ import {
 import { expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { packBytes, sha256Of } from "../homeMove/packs";
+import { FULL_PART_BYTES, fullParts } from "./copyPacks";
 import { readStandbyState, STANDBY_COPY, STANDBY_DIR, StandbyKeeper } from "./keeper";
-import { FULL_PART_BYTES, fullParts } from "./stream";
 
 // Outside issue #1061 (INF-12550): a full copy the home gave up was built
 // again from nothing, each time holding the thread that answers the home.
@@ -119,12 +119,12 @@ it("a full copy after one given up at any point holds exactly what was listed la
   let cases = 0;
   const wrong: string[] = [];
   for (const [first, before] of RECORDS.entries())
-    for (const [then, after] of RECORDS.entries())
+    for (const [second, after] of RECORDS.entries())
       for (const cut of CUTS)
         for (const had of [false, true])
           for (const restarted of [false, true]) {
             cases += 1;
-            const label = JSON.stringify({ first, then, cut, had, restarted });
+            const label = JSON.stringify({ first, second, cut, had, restarted });
             const workDir = scratchDir("infinitary-standby-resume-");
             let keeper = keeperIn(workDir);
             if (had) await untilWhole(keeper, RECORDS[0] as Listing, 1);

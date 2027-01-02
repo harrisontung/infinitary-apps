@@ -10,6 +10,7 @@ import {
   TASK,
 } from "../../../tests/helpers/settleHarness";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
+import { hearingEffects } from "../askEffect";
 import { LEFT_OUT_WORDS } from "../batches/combine";
 import type { ForgePull } from "../forge";
 import { ActivityStore } from "../storage/activityStore";
@@ -49,6 +50,23 @@ describe("a refused local merge's feed line", () => {
 // that keeps its task open shows its line through the task's note, so the
 // note keeps the merge's own fact, as a merged close does.
 describe("a merge that keeps its task open", () => {
+  // A saved merge marked outside this write would run again after a restart between the two, and
+  // merge or say "merged" twice (docs/firstmate-runaway-hardening.md, "A command that saves first").
+  it("marks the ask it was made for in the write that records the merge", () => {
+    const world = settleWorld();
+    const marks: unknown[] = [];
+    hearingEffects(
+      (effect, ref) => marks.push([effect, ref, world.db.inTransaction]),
+      () =>
+        world.settle.finishContinued(TASK, undefined, {
+          ok: true,
+          text: "Merged #23 on GitHub.",
+          continued: true,
+        }),
+    );
+    expect(marks).toEqual([["close", TASK, true]]);
+  });
+
   it("shows the merge's own line in Activity, worded in the reader's language", () => {
     const world = settleWorld();
     world.settle.finishContinued(TASK, undefined, {

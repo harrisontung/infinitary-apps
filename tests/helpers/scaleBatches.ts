@@ -3,6 +3,8 @@ import { join } from "node:path";
 import { Batches } from "@core/batches/batches";
 import type { ForgeCheck, ForgePull } from "@core/forge";
 import { ForgeBranchMissing } from "@core/forge";
+import { WorkUnder } from "@core/orchestrator/workUnder";
+import { TaskService } from "@core/tasks/taskService";
 import { holdCleanups } from "@core/workspace/git";
 import { RepoRegistry } from "@core/workspace/repoRegistry";
 import { seedProject } from "@core/workspace/seedProject";
@@ -55,7 +57,7 @@ const READS = new Set([
  * A project whose default branch holds a source file for each change, and each change's own
  * branch with one commit on it, written by one `git fast-import` and cloned as the home holds it.
  */
-function project(changes: number) {
+function project(changes: number, apart = HELD) {
   const root = scratchDir("infinitary-scale-batches-");
   const origin = join(root, "origin.git");
   const home = join(root, "home");
@@ -76,7 +78,7 @@ function project(changes: number) {
   const branch = (i: number) => `inf/change-${i}`;
   // Held changes are 0 to HELD - 1; every fifth waiting change edits a held change's file.
   const fileOf = (i: number) =>
-    i >= HELD && (i - HELD) % CLASHING_SHARE === 0 ? (i - HELD) / CLASHING_SHARE : i;
+    i >= apart && (i - apart) % CLASHING_SHARE === 0 ? (i - apart) / CLASHING_SHARE : i;
   const stream = [
     commit(
       "refs/heads/main",
@@ -120,11 +122,17 @@ function project(changes: number) {
 /** The batch's pull request over the real branches, with the checks the test sets for it. */
 class ScaleHost extends BatchHostForge {
   checkItems: ForgeCheck[] = [];
+  /** Called as the batch's pull request is opened. */
+  opens: () => void = () => {};
   /** Run once as the next reading of the pull request arrives, to hold that pass there. */
   atNextPull?: () => Promise<void>;
 
   constructor(private readonly headOf: (branch: string) => string | undefined) {
     super();
+  }
+  override openChange(input: { branch: string; title: string; body: string }) {
+    this.opens();
+    return super.openChange(input);
   }
   override async branchHead(branch: string) {
     const head = this.headOf(branch);
@@ -277,6 +285,60 @@ export async function measureBatches(line: number, gitStarts: () => number): Pro
     };
   } finally {
     passes.mockRestore();
+    releaseCleanups();
+    db.close();
+  }
+}
+
+/**
+ * One Start now with `line` approved changes waiting on the branch kept of the next batch: the git
+ * processes the app started from the press until it opened the pull request, and the changes in it.
+ * One in five clashes with one before it and stays out.
+ */
+export async function measureStart(line: number, gitStarts: () => number) {
+  const { origin, home, headOf, changes } = project(line, CLASHING_SHARE);
+  const db = freshDatabase();
+  const repos = new RepoRegistry(db, join(scratchDir("infinitary-scale-fleet-"), "fleet"));
+  const tasks = new TaskService({ db, repos, strict: true });
+  seedProject(db, { id: REPO, name: "meter", path: home, origin, delivery: "queue-pr" });
+  const host = new ScaleHost(headOf);
+  let clock = Date.UTC(2026, 11, 24);
+  const releaseCleanups = holdCleanups();
+  const batches = new Batches({
+    repos,
+    forgeFor: () => host,
+    now: () => (clock += 1),
+    approved: () => true,
+    live: () => true,
+    unnamedBase: async () => undefined,
+    workUnder: new WorkUnder(tasks),
+    story: async (member) => ({ region: `<!-- ${member.taskId} -->`, projectText: "" }),
+    settle: () => {},
+    sentBack: () => {},
+    addressMoved: () => {},
+    held: () => {},
+    note: () => {},
+    taskNote: () => {},
+    rebuild: () => {},
+    practice: true,
+  });
+  try {
+    await batches.control(REPO, { control: "pause" });
+    await Promise.all(changes.map((change) => batches.enqueue(REPO, change)));
+    await batches.pass(REPO);
+    await batches.fitted(REPO);
+    await batches.pass(REPO);
+    await batches.fitted(REPO);
+    const before = gitStarts();
+    const opened = new Promise<number>((resolve) => {
+      host.opens = () => resolve(gitStarts() - before);
+    });
+    await batches.control(REPO, { control: "start-now" });
+    const git = await opened;
+    await batches.pass(REPO);
+    await batches.fitted(REPO);
+    return { git, opened: batches.record(REPO).open?.members.length };
+  } finally {
     releaseCleanups();
     db.close();
   }

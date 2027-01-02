@@ -721,7 +721,7 @@ describe("reading the Antigravity allowance", () => {
   });
 
   // #1965 (Linux, agy 1.6.0) and #855 (a Mac, agy 1.5.30), reproduced by
-  // INF-15180: agy finds a unified sign-in only through the empty
+  // INF-15180: agy finds a unified sign-in in the system keyring only through the empty
   // `.gemini/antigravity-unified-session` it writes in its home, so a read in
   // a home of the app's own answered "Please sign in" and kept no reading
   // while the program itself was signed in.

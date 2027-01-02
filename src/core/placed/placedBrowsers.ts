@@ -4,6 +4,14 @@ import { HERE } from "@shared/deviceNames";
 import * as m from "@shared/i18n/messages.generated";
 import type { InvokeRequest, InvokeResponse } from "@shared/ipc";
 import { type BrowserRuleValues, browserRuleValues, NO_POLICY } from "@shared/managedPolicy";
+import type { OwnChromeAct } from "@shared/ownChrome/acts";
+import type {
+  OwnChromeChange,
+  OwnChromeChanged,
+  OwnChromeComputer,
+  OwnChromeComputers,
+  OwnChromeWhere,
+} from "@shared/ownChrome/setting";
 import type {
   ComputerSignIns,
   OfferedSignIn,
@@ -30,6 +38,7 @@ import { askedFromAView, askingView, askingViewLists } from "../askedFromAView";
 import { browserPolicyRefusal, browserPolicyResult } from "../browser/browserPolicy";
 import { siteNamed } from "../browser/browserRecord";
 import type { BrowserAnswer } from "../browser/crewmateCommands";
+import type { OwnChromeHere } from "../browser/ownChromeHere";
 import { type BrowserWatchWants, PLAIN_WATCH, togetherWants } from "../browser/pagePictures";
 import type { PrivateSites } from "../browser/privateSites";
 import { offeredSignIn } from "../browser/savedSignInGrants";
@@ -84,6 +93,9 @@ const KEPT_SIGN_INS = contractChange("kept-sign-ins");
 /** A computer that uses only the kept sign-in the card's button named (`saved-sign-in-offered.md`). */
 const SIGN_IN_OFFERED = contractChange("saved-sign-in-offered");
 
+/** A computer that may use the captain's own Chrome there (`own-chrome.md`). */
+const OWN_CHROME = contractChange("own-chrome");
+
 /** A computer that puts a page's asks to the captain (`browser-asks.md`). */
 const BROWSER_ASKS = contractChange("browser-asks");
 /** A page's named places, for the captain's Point at (`card-note-places.md`). */
@@ -127,6 +139,8 @@ export type PlacedBrowsersOptions = {
   privateSites?: Pick<PrivateSites, "list">;
   /** Whether this Mac's administrator turned off the built-in engine, which a browser there also follows. */
   installedOnly?: () => boolean;
+  /** Whether this Mac's administrator keeps the captain's own Chrome out of every task, which a computer there also follows. */
+  ownChromeOff?: () => boolean;
   /** This Mac's administrator's browser keys, which a browser there also follows. */
   browserRules?: () => BrowserRuleValues;
   /** One line on the task's own timeline. */
@@ -168,6 +182,8 @@ type Heard = { deviceId: string; fact: TaskBrowserFact; unstarted?: true };
 
 export class PlacedBrowsers implements PlacedBrowserSink {
   private readonly facts = new Map<string, Heard>();
+  /** The computers that asked for the private sites list in this run. */
+  private readonly sitesAsked = new Set<string>();
   private readonly watchers = new Map<string, Map<BrowserFrameSink, BrowserWatchWants>>();
   private readonly policyOrders = new Map<string, Promise<void>>();
   /** Tasks whose crewmate's turn that computer was last told runs. */
@@ -599,7 +615,14 @@ export class PlacedBrowsers implements PlacedBrowserSink {
     const modern = this.supportsPolicy(deviceId);
     if (modern) {
       browserOrders["inf:task-browser:policy"].response.parse(
-        await this.options.devices.ask(deviceId, "inf:task-browser:policy", [{ disabled }]),
+        await this.options.devices.ask(deviceId, "inf:task-browser:policy", [
+          {
+            disabled,
+            ...(this.options.ownChromeOff?.() === true && this.hasOwnChrome(deviceId)
+              ? { ownChromeOff: true as const }
+              : {}),
+          },
+        ]),
       );
     }
     if (lateTask) this.pendingLegacyTasks.set(lateTask, deviceId);
@@ -634,8 +657,10 @@ export class PlacedBrowsers implements PlacedBrowserSink {
     return undefined;
   }
 
+  /** The list as that task's computer asks for it, which takes every later change too (`holdsSites`). */
   privateSiteList(taskId: string): string[] {
     const device = this.options.deviceOf(taskId);
+    if (device) this.sitesAsked.add(device);
     return this.disabledFor(taskId) || (device && this.workerPolicyUnknown(device))
       ? []
       : (this.options.privateSites?.list() ?? []);
@@ -1065,6 +1090,62 @@ export class PlacedBrowsers implements PlacedBrowserSink {
     return this.atComputer(deviceId, "inf:task-browser:sign-in-remove-all", []);
   }
 
+  private hasOwnChrome(deviceId: string): boolean {
+    return listsChange(this.options.devices.version(deviceId)?.changes, OWN_CHROME);
+  }
+
+  /** What the captain chose about their own Chrome on each computer, for Settings. */
+  async ownChromeThere(): Promise<OwnChromeComputer[]> {
+    const ids = (this.options.computers?.() ?? []).filter(
+      (deviceId) => this.options.browserCapability?.(deviceId) !== false,
+    );
+    return Promise.all(
+      ids.map(async (deviceId): Promise<OwnChromeComputer> => {
+        const named = { deviceId, name: this.options.nameOf(deviceId) };
+        const version = this.options.devices.version(deviceId);
+        if (version && !this.hasOwnChrome(deviceId)) return { ...named, unread: "older" };
+        try {
+          const answer = await this.options.devices.ask(
+            deviceId,
+            "inf:task-browser:own-chrome",
+            [],
+          );
+          return {
+            ...named,
+            view: browserOrders["inf:task-browser:own-chrome"].response.parse(answer),
+          };
+        } catch {
+          return { ...named, unread: "unreachable" };
+        }
+      }),
+    );
+  }
+
+  async changeOwnChromeThere(deviceId: string, change: OwnChromeChange): Promise<OwnChromeChanged> {
+    try {
+      return browserOrders["inf:task-browser:own-chrome-set"].response.parse(
+        await this.options.devices.ask(deviceId, "inf:task-browser:own-chrome-set", [change]),
+      );
+    } catch {
+      const computer = this.options.nameOf(deviceId);
+      return { ok: false, text: m.settingsOwnChromeUnreachable({ computer }) };
+    }
+  }
+
+  /** The other computer a task runs on, if it does. */
+  deviceOf(taskId: string): string | undefined {
+    return this.holds(taskId) ? (this.options.deviceOf(taskId) ?? undefined) : undefined;
+  }
+
+  /** The captain's click on a request card's button for their own Chrome there. */
+  async grantOwnChrome(
+    taskId: string,
+    handle: TaskBrowserHandle,
+    asked: { site: string; act: OwnChromeAct },
+  ): Promise<TaskBrowserCommandResult> {
+    return this.command(taskId, "inf:task-browser:use-own-chrome", { handle, ...asked });
+  }
+
   /** Whether the computer a task runs on keeps its own signed-in sites. */
   private keeps(taskId: string): boolean {
     const deviceId = this.options.deviceOf(taskId);
@@ -1102,33 +1183,35 @@ export class PlacedBrowsers implements PlacedBrowserSink {
   }
 
   /**
-   * The captain changed the private sites list: each computer with an open
-   * browser takes it at once (`inf:task-browser:private-sites`), and one
+   * The captain changed the private sites list: each computer that holds it
+   * hears the new one at once (`inf:task-browser:private-sites`), and one
    * out of reach takes it when it is heard from again (`reached`); one that
-   * opens later reads it then.
+   * opens its first browser later reads it then.
    */
   privateSitesChanged(sites: readonly string[]): void {
-    if (this.options.homeDisabled?.()) return;
-    const devices = new Set<string>();
-    for (const [task, { deviceId, fact }] of this.facts)
-      if (fact.state === "open" && !this.disabledFor(task) && !this.workerPolicyUnknown(deviceId))
-        devices.add(deviceId);
-    for (const deviceId of devices) this.lendSites(deviceId, sites);
+    const devices = new Set(this.sitesAsked);
+    for (const { deviceId } of this.facts.values()) devices.add(deviceId);
+    for (const deviceId of devices) if (this.holdsSites(deviceId)) this.lendSites(deviceId, sites);
   }
 
   private lendCurrentSites(deviceId: string): void {
-    if (
-      !this.options.privateSites ||
-      this.disabledOn(deviceId) ||
-      this.workerPolicyUnknown(deviceId)
-    )
-      return;
-    if (
+    if (this.options.privateSites && this.holdsSites(deviceId))
+      this.lendSites(deviceId, this.options.privateSites.list());
+  }
+
+  /**
+   * Whether a computer holds the private sites list: one of its task browsers
+   * is open, or it asked for the list, since a browser starting on that answer
+   * is not heard open yet.
+   */
+  private holdsSites(deviceId: string): boolean {
+    if (this.disabledOn(deviceId) || this.workerPolicyUnknown(deviceId)) return false;
+    return (
+      this.sitesAsked.has(deviceId) ||
       [...this.facts.values()].some(
         ({ deviceId: on, fact }) => on === deviceId && fact.state === "open",
       )
-    )
-      this.lendSites(deviceId, this.options.privateSites.list());
+    );
   }
 
   private lendSites(deviceId: string, sites: readonly string[]): void {
@@ -1387,6 +1470,8 @@ export class HomeBrowsers {
     readonly there: PlacedBrowsers,
     /** The captain's private sites list, which every computer's task browsers read. */
     readonly privateSites: PrivateSites,
+    /** What the captain chose about their own Chrome on this computer; none where its engine has no way there. */
+    readonly ownChrome?: OwnChromeHere,
   ) {}
 
   /** The keys this computer's own task browsers hide; one on another computer is asked there (`SecretBringsThere`). */
@@ -1591,6 +1676,34 @@ export class HomeBrowsers {
     return deviceId ? this.there.removeAllThere(deviceId) : this.local.removeAllSavedSignIns();
   }
 
+  /** Settings' box: this computer's choice about the captain's own Chrome, then each other's that runs work. */
+  async ownChromeView(): Promise<OwnChromeComputers> {
+    const there = await this.there.ownChromeThere();
+    return {
+      computers: [...(this.ownChrome ? [{ view: await this.ownChrome.view() }] : []), ...there],
+    };
+  }
+
+  async changeOwnChrome(
+    change: OwnChromeChange,
+    where: OwnChromeWhere = {},
+  ): Promise<OwnChromeChanged> {
+    const deviceId = where.taskId ? this.there.deviceOf(where.taskId) : where.deviceId;
+    if (deviceId) return this.there.changeOwnChromeThere(deviceId, change);
+    return this.ownChrome?.change(change) ?? { ok: false, text: m.settingsOwnChromeNoChrome() };
+  }
+
+  /** The captain's click on a request card's button for their own Chrome, on the computer that runs the task. */
+  grantOwnChrome(
+    taskId: string,
+    handle: TaskBrowserHandle,
+    asked: { site: string; act: OwnChromeAct },
+  ): Promise<TaskBrowserCommandResult> {
+    return this.there.holds(taskId)
+      ? this.there.grantOwnChrome(taskId, handle, asked)
+      : this.local.grantOwnChrome(taskId, handle, asked);
+  }
+
   closeTask(taskId: string, options: { gone?: boolean } = {}): void {
     if (this.there.holds(taskId)) this.there.closeTask(taskId);
     else this.local.closeTask(taskId, options);
@@ -1598,13 +1711,17 @@ export class HomeBrowsers {
 
   /** This app quits: its own browsers go; a browser on another computer goes with that computer's run. */
   policyChanged(deviceId?: string): void {
-    if (deviceId === undefined) this.local.policyChanged();
+    if (deviceId === undefined) {
+      this.local.policyChanged();
+      void this.ownChrome?.policyChanged();
+    }
     this.there.policyChanged(deviceId);
   }
 
   closeAll(): void {
     this.there.dispose();
     this.local.closeAll();
+    this.ownChrome?.close();
   }
 }
 

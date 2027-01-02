@@ -136,6 +136,21 @@ const CASES: WordsCases<CrewmateOtherWakeKind> = {
       words: `[fm-op] Secrets request ${completedSecret.request}: completed. The recipient exited with status ${completedSecret.exitCode}. 3 files the run left in its private folder were removed when it ended. To keep files, name an absolute output folder as an argument and have the script write its files there. This is a receipt, not permission for another use or an external action.`,
     },
     {
+      // SCR-394: a program the loader aborted said nothing of why.
+      name: "a protected run that could not load a library",
+      wake: {
+        facts: {
+          kind: "secrets-use-ended",
+          receipt: {
+            ...unknownSecret,
+            failure: { reason: "signal", signal: "SIGABRT" },
+            libraryNotLoaded: true,
+          },
+        },
+      },
+      words: `[fm-op] Secrets request ${unknownSecret.request}: unknown. A signal, SIGABRT, stopped the program, so it may have done part of its work. Its error output holds the system loader's line for a library it could not load: check that the libraries it needs are there. A program can print that line itself, so the use stays unknown. This is a receipt, not permission for another use or an external action. Do not repeat this request; reconcile what happened before depending on it.`,
+    },
+    {
       name: "an unknown protected effect",
       wake: { facts: { kind: "secrets-use-ended", receipt: unknownSecret } },
       words: `[fm-op] Secrets request ${unknownSecret.request}: unknown. This is a receipt, not permission for another use or an external action. Do not repeat this request; reconcile what happened before depending on it.`,
@@ -383,6 +398,67 @@ const CASES: WordsCases<CrewmateOtherWakeKind> = {
         "Mac mini, which your task moved off while it was out of reach, is back. Its conversation there is closed, so it no longer runs your task. The working copy your task left there, if any, stays there. It held nothing that never merged beyond what your working copy started from. Keep working without restarting; this notice changes nothing else.",
     },
   ],
+  // #2613: a takeover made the task's folder again from what its branch had pushed.
+  "work-brought-back": [
+    {
+      name: "everything last read there was pushed",
+      wake: {
+        facts: {
+          kind: "work-brought-back",
+          computer: "MacBook Pro",
+          folder: "/Users/sam/infinitary/worktrees/479823ee",
+          head: "9f2c1e4b7a0d3c5e8f1a2b4c6d8e0f1a3b5c7d9e",
+          missing: 0,
+        },
+      },
+      words:
+        "MacBook Pro stopped answering, and your first mate now runs on another computer from its copy. Your working copy was made again here from what your branch had pushed, at 9f2c1e4. Anything you had not pushed, uncommitted edits included, is only on MacBook Pro, in /Users/sam/infinitary/worktrees/479823ee. Compare what the branch holds with what you had done, and install the project's dependencies again where your work needs them. This notice changes nothing else.",
+    },
+    {
+      name: "commits never pushed stayed there",
+      wake: {
+        facts: {
+          kind: "work-brought-back",
+          computer: "MacBook Pro",
+          folder: "/Users/sam/infinitary/worktrees/479823ee",
+          head: "9f2c1e4b7a0d3c5e8f1a2b4c6d8e0f1a3b5c7d9e",
+          missing: 3,
+        },
+      },
+      words:
+        "MacBook Pro stopped answering, and your first mate now runs on another computer from its copy. Your working copy was made again here from what your branch had pushed, at 9f2c1e4. 3 commits you never pushed are not in it: they are on MacBook Pro, in /Users/sam/infinitary/worktrees/479823ee. A merge of the version pushed before stays held, so do that work again here and push it. Compare what the branch holds with what you had done, and install the project's dependencies again where your work needs them. This notice changes nothing else.",
+    },
+    {
+      name: "commits an earlier takeover left on another computer",
+      wake: {
+        facts: {
+          kind: "work-brought-back",
+          computer: "Mac mini",
+          holder: "MacBook Pro",
+          folder: "/Users/sam/infinitary/worktrees/479823ee",
+          head: "9f2c1e4b7a0d3c5e8f1a2b4c6d8e0f1a3b5c7d9e",
+          missing: 1,
+        },
+      },
+      words:
+        "Mac mini stopped answering, and your first mate now runs on another computer from its copy. Your working copy was made again here from what your branch had pushed, at 9f2c1e4. 1 commit you never pushed is not in it: it is on MacBook Pro, in /Users/sam/infinitary/worktrees/479823ee. A merge of the version pushed before stays held, so do that work again here and push it. Compare what the branch holds with what you had done, and install the project's dependencies again where your work needs them. This notice changes nothing else.",
+    },
+    {
+      name: "its own folder still stood there",
+      wake: {
+        facts: {
+          kind: "work-brought-back",
+          computer: "Mac mini",
+          folder: "/Users/sam/infinitary/worktrees/479823ee",
+          head: "9f2c1e4b7a0d3c5e8f1a2b4c6d8e0f1a3b5c7d9e",
+          missing: 0,
+          kept: true,
+        },
+      },
+      words:
+        "Mac mini stopped answering, and your first mate now runs on another computer from its copy. That computer still had your task's own folder, /Users/sam/infinitary/worktrees/479823ee, which is your working copy again, at 9f2c1e4, with any edits left there uncommitted. Compare what it holds with what you had done. This notice changes nothing else.",
+    },
+  ],
   // INF-15290: a started task moved off a computer that runs work, and the close there ran its stops.
   "left-computer-leftovers": [
     {
@@ -501,6 +577,49 @@ const CASES: WordsCases<CrewmateOtherWakeKind> = {
       words:
         "Your task moved to Mac mini and runs there now. None of its heavy runs left the line for the move.",
     },
+    // INF-24134's goal: "the same conversation goes on there, in the project's Runs in".
+    {
+      name: "left its cloud sandbox for the computer itself",
+      wake: {
+        facts: {
+          kind: "computer-move-ended",
+          computer: "Mac mini",
+          offCloud: { runsIn: null },
+          runs: [],
+          goesOn: true,
+        },
+      },
+      words:
+        "Your task left its cloud sandbox for Mac mini, in this same conversation. Your commits, your uncommitted work and your task folders came with it, at the same paths. Your shell runs on that computer itself now, and takes the app's commands unless you still hold app_command, and what your instructions say about the sandbox no longer holds. These did not come: files git ignores that the move was not asked to keep, and what your commands installed, which went with the sandbox; the files in your temporary folder that no command of the app named, which went with the sandbox; the stops you registered in the sandbox, which ran there before it went, and every program still running in it. Install or build again what you need of those, such as packages and build output. None of its heavy runs left the line for the move. Carry on with your task from where its record shows it stands.",
+    },
+    {
+      name: "left its cloud sandbox for a container",
+      wake: {
+        facts: {
+          kind: "computer-move-ended",
+          computer: "Mac mini",
+          offCloud: { runsIn: "docker" },
+          runs: [],
+          goesOn: true,
+        },
+      },
+      words:
+        "Your task left its cloud sandbox for Mac mini, in this same conversation. Your commits, your uncommitted work and your task folders came with it, at the same paths. Your shell runs in Docker there now, and what your instructions say about the sandbox no longer holds. These did not come: files git ignores that the move was not asked to keep, and what your commands installed, which went with the sandbox; the files in your temporary folder that no command of the app named, which went with the sandbox; the stops you registered in the sandbox, which ran there before it went, and every program still running in it. Install or build again what you need of those, such as packages and build output. None of its heavy runs left the line for the move. Carry on with your task from where its record shows it stands.",
+    },
+    {
+      name: "stayed in its cloud sandbox",
+      wake: {
+        facts: {
+          kind: "computer-move-ended",
+          computer: "its cloud sandbox",
+          stayed: { to: "Mac mini", reason: "Its cloud sandbox did not answer." },
+          runs: [],
+          goesOn: true,
+        },
+      },
+      words:
+        "Your task's move to Mac mini did not finish: Its cloud sandbox did not answer. It stays in its cloud sandbox, with its work and conversation. None of its heavy runs left the line for the move. Carry on with your task from where its record shows it stands.",
+    },
     {
       name: "failed with two runs that left the line",
       wake: {
@@ -532,6 +651,23 @@ const CASES: WordsCases<CrewmateOtherWakeKind> = {
         "Your task's move to Mac mini was called off. It stays on MacBook Pro, with its work and conversation. None of its heavy runs left the line for the move.",
     },
   ],
+  // INF-24134's goal: "If the captain, its parent or its project named the sandbox, a card asks first."
+  "sandbox-kept": [
+    {
+      name: "the captain kept it there",
+      wake: { facts: { kind: "sandbox-kept" } },
+      words:
+        "The captain kept your task in its cloud sandbox. It stays there. Do its work without what you said is missing, and name in your report what you could not do for want of it. Send sandbox_lacks again only for something else.",
+    },
+    {
+      name: "the move they chose was refused",
+      wake: {
+        facts: { kind: "sandbox-kept", refused: "Docker is not running on this computer." },
+      },
+      words:
+        "The captain chose to move your task out of its cloud sandbox, and it could not move: Docker is not running on this computer. It stays there. Do its work without what you said is missing, and name in your report what you could not do for want of it. Send sandbox_lacks again only for something else.",
+    },
+  ],
   "task-policies-changed": [
     {
       name: "with the guidance the new facts select",
@@ -550,6 +686,26 @@ const CASES: WordsCases<CrewmateOtherWakeKind> = {
       },
       words:
         'Current policies for INF-2696: {"delivery":{"value":"direct-pr","source":"project"},"autonomy":{"value":true,"source":"task"},"rigor":{"value":"reviewed","source":"task","requested":"reviewed"},"revision":2}. These replace earlier delivery/care/merging instructions, not scope. Keep working without restarting; never start queued work from this notice. Before the next push or merge, perform any validation/review the new care requires. Retain published work, the existing pull request, evidence, repair counts and all unrelated holds. A lower care removes only policy-owned requirements. Explicit self-merging permission can release an already-ready result: the first mate rechecks every requirement and uses the existing settle path, without another approval click. It grants no permission past other decisions, explicit withdrawal holds, dependencies, caps or failed checks. Ask-first cancels unsent merges; a merge already sent cannot be stopped. Read the current record before acting.\n\nGuidance the new facts select, which your instructions did not carry:\n\n# Careful\nAn independent review reads the committed version.',
+    },
+    {
+      // Outside issue #2559: unread notices fold, and a section the newest policies did not add is told as an earlier change's.
+      name: "care raised and lowered again before the crewmate read either",
+      wake: {
+        facts: {
+          kind: "task-policies-changed",
+          task: { id: TASK.id, key: "INF-2696", title: TASK.title },
+          policies: {
+            delivery: { value: "direct-pr", source: "project" },
+            autonomy: { value: true, source: "task" },
+            rigor: { value: "standard", source: "task", requested: "standard" },
+            revision: 3,
+          },
+          guidance: ["# Default rigor\nRead the whole diff once."],
+          guidanceBefore: ["# Careful\nAn independent review reads the committed version."],
+        },
+      },
+      words:
+        'Current policies for INF-2696: {"delivery":{"value":"direct-pr","source":"project"},"autonomy":{"value":true,"source":"task"},"rigor":{"value":"standard","source":"task","requested":"standard"},"revision":3}. These replace earlier delivery/care/merging instructions, not scope. Keep working without restarting; never start queued work from this notice. Before the next push or merge, perform any validation/review the new care requires. Retain published work, the existing pull request, evidence, repair counts and all unrelated holds. A lower care removes only policy-owned requirements. Explicit self-merging permission can release an already-ready result: the first mate rechecks every requirement and uses the existing settle path, without another approval click. It grants no permission past other decisions, explicit withdrawal holds, dependencies, caps or failed checks. Ask-first cancels unsent merges; a merge already sent cannot be stopped. Read the current record before acting.\n\nGuidance the new facts select, which your instructions did not carry:\n\n# Default rigor\nRead the whole diff once.\n\nGuidance earlier changes added before you read them, which your instructions did not carry. Follow a section only where the policies above still call for it:\n\n# Careful\nAn independent review reads the committed version.',
     },
     {
       name: "with no key and no guidance",
@@ -681,7 +837,7 @@ const CASES: WordsCases<CrewmateOtherWakeKind> = {
         },
       },
       words:
-        "The captain pressed Advise on your Review finding card card-7d10a4be, and an independent advisor on Grok 5 Heavy read it and the change, without your session. Their words with the press, verbatim: \"Is there a smaller way?\". Its advice, by each question's control name:\n- retry-limit: is the finding correct? partly. Evidence: src/upload.ts:41 retries without a limit, but only while the window is open. It would pick five: Five tries fit the upload limit. New option stop-on-close: Stop when the window closes (small).\n\nWeigh each point yourself against the change you read and the captain's words; you hear this advice once and nothing reads your answer but the captain. Where you agree that another option is better, move data-inf-recommended to it and rewrite your pick line. Where you agree that a new option belongs, add it to the question with its rough size and its row in the tradeoff table. Where you agree that the finding is wrong, take its question off the card and list it under Settled without asking you, with what was found and why it does not hold. Where you disagree, keep the question as it is and say why in one sentence under it.\nThen revise the same card with infinitary-card-axi emit, under the same id, and add one folded section, <details><summary>Advice from Grok 5 Heavy</summary>, holding each point in the advisor's own words with what you did about it. If no question is left, revise it into a note with no actions that says which findings you withdrew and why, and report a new review record at your assigned head without them. Otherwise report without a new review record once the card is revised, then stay idle.",
+        "The captain pressed Advise on your Review finding card card-7d10a4be, and an independent adviser on Grok 5 Heavy read it and the change, without your session. Their words with the press, verbatim: \"Is there a smaller way?\". Its advice, by each question's control name:\n- retry-limit: is the finding correct? partly. Evidence: src/upload.ts:41 retries without a limit, but only while the window is open. It would pick five: Five tries fit the upload limit. New option stop-on-close: Stop when the window closes (small).\n\nWeigh each point yourself against the change you read and the captain's words; you hear this advice once and nothing reads your answer but the captain. Where you agree that another option is better, move data-inf-recommended to it and rewrite your pick line. Where you agree that a new option belongs, add it to the question with its id above as its input's value, its rough size and its row in the tradeoff table. Where you agree that the finding is wrong, take its question off the card and list it under Settled without asking you, with what was found and why it does not hold. Where you disagree, keep the question as it is and say why in one sentence under it.\nThen revise the same card with infinitary-card-axi emit, under the same id, and add one folded section, <details><summary>What I did with the advice</summary>, saying in one sentence for each point what you did about it and why. The app shows the captain the advice itself at the top of the card, so quote none of it. If no question is left, revise it into a note with no actions that says which findings you withdrew and why, and report a new review record at your assigned head without them. Otherwise report without a new review record once the card is revised, then stay idle.",
     },
     {
       name: "advice on an earlier version that finds the finding wrong",
@@ -704,7 +860,7 @@ const CASES: WordsCases<CrewmateOtherWakeKind> = {
         },
       },
       words:
-        "The captain pressed Advise on your Review finding card card-7d10a4be, and an independent advisor read it and the change, without your session. It read an earlier version than the card shows now; weigh each point against the current card. Its advice, by each question's control name:\n- retry-limit: is the finding correct? no. Evidence: src/upload.ts:52 already stops after three tries. It would pick keep: The code already does what the finding asks.\n\nWeigh each point yourself against the change you read and the captain's words; you hear this advice once and nothing reads your answer but the captain. Where you agree that another option is better, move data-inf-recommended to it and rewrite your pick line. Where you agree that a new option belongs, add it to the question with its rough size and its row in the tradeoff table. Where you agree that the finding is wrong, take its question off the card and list it under Settled without asking you, with what was found and why it does not hold. Where you disagree, keep the question as it is and say why in one sentence under it.\nThen revise the same card with infinitary-card-axi emit, under the same id, and add one folded section, <details><summary>Advice</summary>, holding each point in the advisor's own words with what you did about it. If no question is left, revise it into a note with no actions that says which findings you withdrew and why, and report a new review record at your assigned head without them. Otherwise report without a new review record once the card is revised, then stay idle.",
+        "The captain pressed Advise on your Review finding card card-7d10a4be, and an independent adviser read it and the change, without your session. It read an earlier version than the card shows now; weigh each point against the current card. Its advice, by each question's control name:\n- retry-limit: is the finding correct? no. Evidence: src/upload.ts:52 already stops after three tries. It would pick keep: The code already does what the finding asks.\n\nWeigh each point yourself against the change you read and the captain's words; you hear this advice once and nothing reads your answer but the captain. Where you agree that another option is better, move data-inf-recommended to it and rewrite your pick line. Where you agree that a new option belongs, add it to the question with its id above as its input's value, its rough size and its row in the tradeoff table. Where you agree that the finding is wrong, take its question off the card and list it under Settled without asking you, with what was found and why it does not hold. Where you disagree, keep the question as it is and say why in one sentence under it.\nThen revise the same card with infinitary-card-axi emit, under the same id, and add one folded section, <details><summary>What I did with the advice</summary>, saying in one sentence for each point what you did about it and why. The app shows the captain the advice itself at the top of the card, so quote none of it. If no question is left, revise it into a note with no actions that says which findings you withdrew and why, and report a new review record at your assigned head without them. Otherwise report without a new review record once the card is revised, then stay idle.",
     },
   ],
   "task-override-changed": [
@@ -734,7 +890,7 @@ const CASES: WordsCases<CrewmateOtherWakeKind> = {
         "The captain took back their standing override on this task: asking first hold again, and their earlier words no longer stand in for your consent asks.",
     },
     {
-      // INF-7021: the words are a heard direction's, so the override lasts
+      // INF-7021: the words are a confirmed direction's, so the override lasts
       // only while that revision does.
       name: "standing from a direction",
       wake: {
@@ -816,6 +972,21 @@ const CASES: WordsCases<CrewmateOtherWakeKind> = {
       },
       words:
         'The captain took back their yes "Yes, use it", which covered "The captain\'s plan\'s allowance for the load test": ask again before anything it covered.\n\nNothing is recorded as already allowed on this task now.',
+    },
+    {
+      // Outside issue #2559: unread notices fold, and each yes taken back is still told.
+      name: "two yeses taken back before the crewmate read either",
+      wake: {
+        facts: {
+          kind: "task-allowed-changed",
+          task: { id: TASK.id, key: "INF-2696", title: TASK.title },
+          allowed: { allowances: [] },
+          takenBackBefore: [{ words: "Yes, use it", covers: "The load test" }],
+          takenBack: { words: "Yes, sign in", covers: "The sign-in check" },
+        },
+      },
+      words:
+        'The captain took back their yes "Yes, use it", which covered "The load test": ask again before anything it covered.\n\nThe captain took back their yes "Yes, sign in", which covered "The sign-in check": ask again before anything it covered.\n\nNothing is recorded as already allowed on this task now.',
     },
   ],
   "idle-nudge": [
@@ -1038,6 +1209,22 @@ const CASES: WordsCases<CrewmateOtherWakeKind> = {
         "[fm-op] The captain's kept merge of your approved change stopped: GitHub cannot merge 0123456789abcdef0123456789abcdef01234567: it conflicts with, or is behind, the branch work goes into. Bring the branch up to date with that branch, run what your project's rules ask of a change rebuilt or brought up to date like this, which can be nothing before the push, or your validation again if no rule covers it, push, and read the current check facts. When you push a new version, declare it with infinitary-change-axi check conflictRepair from 0123456789abcdef0123456789abcdef01234567: impact none keeps the captain's approval and the app merges once its checks pass, with no new merge card; changed-work ends the approval and you put up a new merge card. The host's words: This branch has conflicts that must be resolved.",
     },
     {
+      name: "a reviewed pull request on a branch of the project, which the crew never rewrites (outside request #3698)",
+      wake: {
+        facts: {
+          kind: "kept-merge-stopped",
+          issuer: "captain",
+          projectBranch: true,
+          wait: "conflict",
+          head: "0123456789abcdef0123456789abcdef01234567",
+          place: "GitHub",
+          text: "This branch has conflicts that must be resolved.",
+        },
+      },
+      words:
+        "[fm-op] The captain's kept merge of the pull request you review stopped at 0123456789abcdef0123456789abcdef01234567. Its branch is the captain's or a teammate's in this project: never rebase or force-push it. Where it conflicts with, or is behind, the branch work goes into, merge that branch into it with an ordinary merge commit that only brings it up to date, push and declare that update with infinitary-change-axi check conflictRepair from 0123456789abcdef0123456789abcdef01234567, impact none, which keeps the captain's approval. Where its owner pushed past the approved version, that newer version needs a new review with infinitary-change-axi check pull and a new merge card. The host's words: This branch has conflicts that must be resolved.",
+    },
+    {
       name: "a queue's removal of the approved version",
       wake: {
         facts: {
@@ -1185,7 +1372,7 @@ const CASES: WordsCases<CrewmateOtherWakeKind> = {
         },
       },
       words:
-        "Your conversation has restarted: your task moved to Builder, where your working copy, your evidence, your card bodies and your handed files were moved with it, in the folders your messages name now. Paths in your earlier messages and your brief name the folders on the computer it left, so use the ones your messages name now. What stays on the computer where your first mate lives: the files in your temporary folder and anything else you wrote in your task's folder outside the folders that moved, which the first mate can hand you if you need one; the files of a share you drafted, which stay on the first mate's computer, where its card's click still publishes them, though following or drafting one needs this task there; the stops you registered there, which run at your task's close, or in your container there before it goes; the jobs the captain asked you to keep, which keep running there; any Allow for this task the captain gave a program there, which covers runs there only, so a run where you are now asks again; the stopped page and the sites your task browser was signed in to there, which the browser where you are now does not have. What ended on the computer where your first mate lives when your task left it: files git ignores that the move was not asked to keep, which went with the old working copy. Your earlier conversation is not in this one.\n\nYou are continuing your task, not starting it. What you committed and changed is in your working copy, and your reports, your last card and your brief are on your task's record: read it with infinitary-task-axi tasks (key INF-2696) before you act, and do not redo work it shows done.\n\nThe message that brought you back follows.",
+        "Your conversation has restarted: your task moved to Builder, where your working copy, your evidence, your card bodies and your handed files were moved with it, in the folders your messages name now. Paths in your earlier messages and your brief name the folders on the computer it left, so use the ones your messages name now. What stays on the computer where your first mate lives: the files in your temporary folder and anything else you wrote in your task's folder outside the folders that moved, which the first mate can hand you if you need one; the files of a share you drafted, which stay on the first mate's computer, where its card's click still publishes them, though following or drafting one needs this task there; the stops you registered there, which run at your task's close, or in your container or virtual machine there before it goes; the jobs the captain asked you to keep, which keep running there; any Allow for this task the captain gave a program there, which covers runs there only, so a run where you are now asks again; the stopped page and the sites your task browser was signed in to there, which the browser where you are now does not have. What ended on the computer where your first mate lives when your task left it: files git ignores that the move was not asked to keep, which went with the old working copy. Your earlier conversation is not in this one.\n\nYou are continuing your task, not starting it. What you committed and changed is in your working copy, and your reports, your last card and your brief are on your task's record: read it with infinitary-task-axi tasks (key INF-2696) before you act, and do not redo work it shows done.\n\nThe message that brought you back follows.",
     },
     {
       name: "a task moved off a computer out of reach",

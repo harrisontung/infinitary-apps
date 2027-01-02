@@ -7,6 +7,7 @@
   "terminalStepFolderMissing": "Thư mục đó không có ở đây, nên không có gì chạy.",
   "terminalStepFolderVersion": "Thư mục đó ở phiên bản khác, nên không có gì chạy. Phiên bản hiện tại:",
   "terminalStepFrom": "Từ bước của bạn: {title}",
+  "terminalStepLate": "Cửa sổ này mở quá muộn, nên không có gì chạy. Nhấn Chạy trong Terminal trên thẻ của bước để mở lại. Nhấn Return để đóng cửa sổ này.",
   "terminalStepNotRun": "Bạn đã gõ gì đó trước khi nhấn Return, nên không có gì chạy.",
   "terminalStepPress": "Nhấn Return để chạy, hoặc đóng cửa sổ này để hủy.",
   "terminalStepVersion": "Ở phiên bản {version}, không có thay đổi chưa commit."

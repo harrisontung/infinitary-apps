@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "disk-writers-on-busy-macs",
+      "kind": "fix",
+      "area": "devices",
+      "title": "A busy Mac still finds the program filling its disk",
+      "body": "When a Mac's disk fills fast or drops below 10 GiB free, Infinitary now finds the program writing the file even while many programs are running. Before, a busy Mac could read no open files at all, so the warning could not name the program and a runaway task program was not paused.",
+      "noPicture": "No screen changes: the existing disk warning and pause now find the writer on a busy Mac.",
+      "noDocsSite": "The page on your other computers already says the warning finds the task writing the file and that a Mac pauses a runaway program; this fix makes both hold on a busy Mac.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

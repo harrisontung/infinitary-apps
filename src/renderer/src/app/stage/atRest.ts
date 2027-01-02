@@ -8,6 +8,9 @@ import { pressNotice } from "../presses";
  */
 export const PREPARED_REST_MS = 60_000;
 
+/** A panel's page says a person's pointer or key came to rest on a task (`restOnTask`, plugins/panelPoint.ts). */
+export const PAGE_RESTED = "infinitary-page-rested";
+
 /**
  * What counts as the captain using the window again. The page hears none of
  * these inside a card's frame: a press there counts through the frame's own
@@ -23,6 +26,13 @@ export const ACTIVITY_EVENTS = [
   "focus",
 ] as const;
 
+/**
+ * What wakes the stage's prepared card: a rest made by hand on a panel's task
+ * too, since that card may be the one to prepare. The panels' own rest leaves
+ * it out: pointing at a task brings back no hidden panel's page.
+ */
+export const PREPARED_ACTIVITY: readonly string[] = [...ACTIVITY_EVENTS, PAGE_RESTED];
+
 export type Clock = {
   now: () => number;
   setTimeout: (run: () => void, ms: number) => unknown;
@@ -36,7 +46,7 @@ export const realClock: Clock = {
 };
 
 /**
- * Tells `onChange` when `target` has seen no activity for `ms`, and again
+ * Tells `onChange` when `target` has seen none of `activity` for `ms`, and again
  * when activity returns. Activity while awake only moves a timestamp: one
  * timer, re-armed for the time left when it fires, so a moving pointer
  * schedules nothing. Returns the way to stop watching.
@@ -46,6 +56,7 @@ export function watchRest(
   ms: number,
   onChange: (resting: boolean) => void,
   clock: Clock = realClock,
+  activity: readonly string[] = ACTIVITY_EVENTS,
 ): () => void {
   let last = clock.now();
   let resting = false;
@@ -70,20 +81,20 @@ export function watchRest(
   const notice = (event: Event) => {
     if (pressNotice(event as MessageEvent)) active();
   };
-  for (const name of ACTIVITY_EVENTS)
+  for (const name of activity)
     target.addEventListener(name, active, { capture: true, passive: true });
   target.addEventListener("message", notice);
   arm(ms);
   return () => {
     if (timer !== undefined) clock.clearTimeout(timer);
-    for (const name of ACTIVITY_EVENTS) target.removeEventListener(name, active, { capture: true });
+    for (const name of activity) target.removeEventListener(name, active, { capture: true });
     target.removeEventListener("message", notice);
   };
 }
 
 /** Whether the window has gone `ms` without the captain touching it. */
-export function useAtRest(ms = PREPARED_REST_MS): boolean {
+export function useAtRest(ms: number, activity: readonly string[] = ACTIVITY_EVENTS): boolean {
   const [resting, setResting] = useState(false);
-  useEffect(() => watchRest(window, ms, setResting), [ms]);
+  useEffect(() => watchRest(window, ms, setResting, realClock, activity), [ms, activity]);
   return resting;
 }

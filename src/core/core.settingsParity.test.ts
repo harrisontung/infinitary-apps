@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { getBuiltinModelDataGeneratedAt } from "@earendil-works/pi-ai/providers/all";
@@ -16,13 +17,13 @@ import type { SecretsView } from "@shared/secrets";
 import type { StandbyViews } from "@shared/standby";
 import { WINDOW_ASK_WORDS } from "@shared/windowAsks";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { fakeHost, quotaFixture } from "../../tests/helpers/bootedCore";
+import { fakeHost, quotaFixture, startCore } from "../../tests/helpers/bootedCore";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
 import { playSettingsWindow, type WindowSettings } from "../../tests/helpers/windowSettings";
 import { createActionTrail } from "./dispatcher/actionTrail";
 import { type CoreHandlers, createCatalogDispatch } from "./dispatcher/catalogDispatch";
 import { HOME_MOVE_WORDS } from "./homeMove/words";
-import { type Core, startCore } from "./index";
+import type { Core } from "./index";
 import { panelChange } from "./personal/panelChange";
 import { createAppTools } from "./pi/appTools";
 import { catalogRefreshesSettled } from "./pi/modelRuntime";
@@ -208,9 +209,9 @@ describe("the first mate's Settings actions, driven through the whole core", () 
       const late = await asked("ambient-music", { on: false, style: ownStyleId(own.name) });
       expect(late.lines).toEqual(["ambient music off, volume 40%, style Late shift"]);
       expect(lines).toEqual([
-        "Erster Offizier · Ambient-Musik an, Lautstärke 40 %, Stil Infinitary",
-        "Erster Offizier · Ambient-Musik an, Lautstärke 40 %, Stil Sternenfahrt",
-        "Erster Offizier · Ambient-Musik aus, Lautstärke 40 %, Stil Late shift",
+        "Erster Offizier\u2003Ambient-Musik an, Lautstärke 40 %, Stil Infinitary",
+        "Erster Offizier\u2003Ambient-Musik an, Lautstärke 40 %, Stil Sternenfahrt",
+        "Erster Offizier\u2003Ambient-Musik aus, Lautstärke 40 %, Stil Late shift",
       ]);
     } finally {
       detach();
@@ -1144,7 +1145,7 @@ describe("the first mate's Settings actions, driven through the whole core", () 
       services: core.services,
       handlers,
       ...createActionTrail(core.services, {}),
-      automation: { said: undefined },
+      automation: new AsyncLocalStorage(),
       viewWindows: new ViewWindows({ liveToView: () => false }),
     });
     const act = async (action: ActionName, channel: CoreInvokeChannel, args: unknown[]) => {
@@ -1183,6 +1184,7 @@ describe("the first mate's Settings actions, driven through the whole core", () 
       integration: "mail",
       connection: connected,
       name: "Mail",
+      kind: "mail",
       event: "new-mail",
       label: "New mail",
       every: 1,
@@ -1323,8 +1325,8 @@ describe("the first mate's Settings actions, driven through the whole core", () 
           .map((row) => row.title),
       ).toEqual(["Cards shown as a list on Studio"]);
       expect(activity).toEqual([
-        "Erster Offizier · Studio · Karten als Liste angezeigt",
-        "První důstojník · Studio · Karty zobrazené jako seznam",
+        "Erster Offizier\u2003Studio\u2003Karten als Liste angezeigt",
+        "První důstojník\u2003Studio\u2003Karty zobrazené jako seznam",
       ]);
     } finally {
       detach();

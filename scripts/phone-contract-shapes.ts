@@ -117,6 +117,8 @@ export function assertPhoneReaderShapes(contract: ReaderContract): void {
   // INF-1109: the phone's approval names each requested secret by its label, environment, reference and version.
   const approvals = contract.requests["inf:secrets:approvals"]?.response;
   requireFields("inf:secrets:approvals", approvals, { availability: "string", offered: "boolean", waiting: "array" });
+  requireFields("secret store", approvals?.properties?.store, { state: "string", takesPassword: "boolean" });
+  requireFields("inf:secrets:keyring", contract.requests["inf:secrets:keyring"]?.response, { answer: "string" });
   const use = { request: "string", digest: "string", expires: "number", reason: "string", recipient: "string", secrets: "array", facts: "array" };
   requireRows("waiting uses", approvals?.properties?.waiting, use);
   requireRows("requested secrets", approvals?.properties?.waiting?.items?.properties?.secrets, { ref: "string", label: "string", version: "number", environment: "string" });

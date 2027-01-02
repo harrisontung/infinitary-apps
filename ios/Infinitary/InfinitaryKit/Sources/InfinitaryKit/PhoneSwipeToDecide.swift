@@ -14,11 +14,13 @@ public enum PhoneSwipeToDecide {
     }
 }
 
-/// The motion and timing constants from INF-9611's submitted `swipe-settings`.
+/// The motion and timing constants from INF-9611's submitted `swipe-settings`, but for the decide distance.
 public enum PhoneSwipeDecideMotion {
     public static let leanDeg: Double = 8
-    public static let decidePercent: Double = 0.40
-    public static let decideCapPt: Double = 160
+    /// INF-20912, the captain's "it takes too much finger movement to trigger": the distance alone is short. The flick
+    /// keeps INF-9611's speed, so a hesitant drag let go before the line still glides back.
+    public static let decidePercent: Double = 0.30
+    public static let decideCapPt: Double = 120
     public static let flickPtPerSecond: Double = 800
     public static let flickMinPercent: Double = 0.10
     public static let undoHoldSeconds: Double = 4
@@ -26,7 +28,6 @@ public enum PhoneSwipeDecideMotion {
     public static let flySeconds: Double = 0.30
     public static let peekPt: Double = 8
     public static let peekScale: Double = 0.97
-    public static let startPt: Double = 10
     public static let fadeSeconds: Double = 0.16
     public static let menuWakeSeconds: Double = 0.30
 
@@ -180,6 +181,8 @@ public struct PhoneSwipeCardState: Equatable, Sendable {
     public var requiredUnanswered: Bool
     public var carryHolds: Bool
     public var isSecretsApproval: Bool
+    /// An ended card that holds what the captain has not sent. A throw either way would close it and delete that.
+    public var unsentAnswers: Bool
 
     public init(
         canChange: Bool = true,
@@ -188,7 +191,8 @@ public struct PhoneSwipeCardState: Equatable, Sendable {
         showsBack: Bool = false,
         requiredUnanswered: Bool = false,
         carryHolds: Bool = false,
-        isSecretsApproval: Bool = false
+        isSecretsApproval: Bool = false,
+        unsentAnswers: Bool = false
     ) {
         self.canChange = canChange
         self.changing = changing
@@ -197,6 +201,7 @@ public struct PhoneSwipeCardState: Equatable, Sendable {
         self.requiredUnanswered = requiredUnanswered
         self.carryHolds = carryHolds
         self.isSecretsApproval = isSecretsApproval
+        self.unsentAnswers = unsentAnswers
     }
 }
 
@@ -216,11 +221,26 @@ public enum PhoneSwipeDecision {
     /// Whether a footer action is handled only on the computer, matching `PhoneCardFoot.onMac`.
     public static func onMac(_ action: PhoneJSON, on card: PhoneCard) -> Bool {
         let effect = action["effect"]
-        return (effect["kind"].text == "open" && !(effect["target"].text == "browser" && effect["savedSignIn"].flag))
-            || (effect["kind"].text == "host" && effect["op"].text == "restore-account")
+        return (effect["kind"].text == "open" && effect["target"].text != "browser" && !signsIn(action))
             || (effect["kind"].text == "host" && effect["op"].text == "secrets-decision"
                 && !(PhoneSecretAsk.of(card) != nil && action["declines"].flag)
-                && !PhoneSecretBring.isDecision(action, on: card))
+                && !PhoneSecretBring.isDecision(action, on: card)
+                && !PhoneSecrets.refusesUse(action, on: card))
+    }
+
+    /// Whether an action signs a subscription in, which this phone does (docs/ios.md, "Subscriptions from the phone"). It
+    /// opens a sheet and answers nothing yet, so no throw presses it.
+    public static func signsIn(_ action: PhoneJSON) -> Bool {
+        let effect = action["effect"]
+        return (effect["kind"].text == "host" && effect["op"].text == "restore-account")
+            || (effect["kind"].text == "open" && effect["target"].text == "subscriptions")
+    }
+
+    /// Whether an action opens the task's browser for the person, which this phone shows (docs/ios.md, "A task's browser").
+    /// Its press takes control after the phone's own check, so no throw presses it. A saved sign-in's press takes nothing.
+    public static func opensBrowser(_ action: PhoneJSON) -> Bool {
+        let effect = action["effect"]
+        return effect["kind"].text == "open" && effect["target"].text == "browser" && !effect["savedSignIn"].flag
     }
 
     /// Whether an action is marked danger by typed fields (`danger: true` or `variant: "danger"`).
@@ -252,6 +272,24 @@ public enum PhoneSwipeDecision {
     /// flies the card off like any other while no throw presses it.
     public static func asksSecondRead(_ action: PhoneJSON) -> Bool {
         action["critique"].flag || action["advise"].flag
+    }
+
+    /// Host operations whose press opens something on the computer's screen, its password prompt included.
+    private static let opens: Set<String> = [
+        "restore-account", "run-terminal-step",
+        "restart-fseventsd", "restart-fseventsd-automatic", "turn-off-fseventsd-automatic",
+    ]
+
+    /// Whether a tapped footer choice waits for Undo (primitives/predicted-changes.md, "The wait before a send"): every
+    /// press that closes its card does, except one that opens something, one that asked first, any on a Secrets card and a
+    /// request for a second read. `Fixtures/PressWait.json` holds the choices every app agrees on.
+    public static func waits(_ action: PhoneJSON, on card: PhoneCard) -> Bool {
+        let effect = action["effect"], op = effect["op"].text ?? ""
+        if action["keepsOpen"].flag || asksSecondRead(action) { return false }
+        if action["confirmDiscard"].flag || effect["kind"].text == "settle" { return false }
+        if action["care"].text == "reviewed", card.value["theirs"]["careful"].flag { return false }
+        if card.actions.contains(where: { $0["effect"]["kind"].text == "host" && $0["effect"]["op"].text?.hasPrefix("secrets-") == true }) { return false }
+        return !(effect["kind"].text == "open" || (effect["kind"].text == "host" && opens.contains(op)))
     }
 
     /// Which way a tapped footer button flies a card off the deck in Swipe to decide mode.
@@ -294,6 +332,7 @@ public enum PhoneSwipeDecision {
 
         // Live note (no footer actions)
         if card.actions.isEmpty {
+            if state.unsentAnswers { return .resist(.takesATap) }
             switch side {
             case .towardMain:
                 guard let label = card.noteDone?.label else { return .resist(.takesATap) }
@@ -321,7 +360,7 @@ public enum PhoneSwipeDecision {
             guard let main = ordered.first(where: { $0["default"].flag }) else {
                 return .resist(.takesATap)
             }
-            if isDanger(main) || isSecretAction(main, isSecretsApproval: state.isSecretsApproval) {
+            if isDanger(main) || opensBrowser(main) || signsIn(main) || isSecretAction(main, isSecretsApproval: state.isSecretsApproval) {
                 return .resist(.takesATap)
             }
             if onMac(main, on: card) {
@@ -340,7 +379,7 @@ public enum PhoneSwipeDecision {
             if others.count == 1 {
                 let only = others[0]
                 let blockedForDirectThrow = isDanger(only)
-                    || onMac(only, on: card)
+                    || onMac(only, on: card) || opensBrowser(only) || signsIn(only)
                     || isSecretAction(only, isSecretsApproval: state.isSecretsApproval)
                 if !blockedForDirectThrow {
                     return .pressAction(only)
@@ -361,6 +400,8 @@ public struct PhoneSwipeCardVersion: Equatable, Sendable {
     public let currentUpdateID: String?
     public let face: String
     public let actions: [PhoneJSON]
+    /// Its author ended it, so a choice made before that answers a card that no longer asks.
+    public let ended: Bool
 
     public init(_ card: PhoneCard) {
         self.cardID = card.id
@@ -369,6 +410,7 @@ public struct PhoneSwipeCardVersion: Equatable, Sendable {
         self.currentUpdateID = card.currentUpdateID
         self.face = card.faceID
         self.actions = card.actions
+        self.ended = card.value["ended"] != .null
     }
 
     public init(
@@ -377,7 +419,8 @@ public struct PhoneSwipeCardVersion: Equatable, Sendable {
         lifecycleID: String? = nil,
         currentUpdateID: String? = nil,
         face: String = "",
-        actions: [PhoneJSON] = []
+        actions: [PhoneJSON] = [],
+        ended: Bool = false
     ) {
         self.cardID = cardID
         self.offerID = offerID
@@ -385,10 +428,22 @@ public struct PhoneSwipeCardVersion: Equatable, Sendable {
         self.currentUpdateID = currentUpdateID
         self.face = face
         self.actions = actions
+        self.ended = ended
+    }
+
+    /// Why a choice made on this version can no longer be sent, by the computer's own open cards; nil while it can.
+    public func gone(from live: [PhoneSwipeCardVersion]) -> PhoneSwipeDropReason? {
+        guard let now = live.first(where: { $0.cardID == cardID }), now.lifecycleID == lifecycleID, now.ended == ended else { return .closed }
+        return now == self ? nil : .changed
     }
 }
 
-/// Pure state machine for the 4-second Undo hold on a thrown choice or menu pick.
+/// Why a held choice was dropped unsent.
+public enum PhoneSwipeDropReason: String, Equatable, Sendable {
+    case changed, closed, unreachable
+}
+
+/// Pure state machine for the 4-second Undo hold on a choice, thrown or tapped, whether Swipe to decide is on or off.
 /// Enforces INF-9611's Rule 2: a held choice is sent at most once, and never after Undo,
 /// after its card changed or closed, or after the phone lost its computer.
 public struct PhoneSwipeHold<Payload: Equatable & Sendable>: Equatable, Sendable {
@@ -410,7 +465,7 @@ public struct PhoneSwipeHold<Payload: Equatable & Sendable>: Equatable, Sendable
         case none
         case send(Entry)
         case undone(Entry)
-        case dropped(Entry)
+        case dropped(Entry, PhoneSwipeDropReason)
     }
 
     public private(set) var current: Entry?
@@ -429,9 +484,14 @@ public struct PhoneSwipeHold<Payload: Equatable & Sendable>: Equatable, Sendable
         return cards
     }
 
-    /// Starts holding a new thrown choice; if an earlier choice was still held, returns `.send(previous)` to flush it at once.
+    /// Whether `cardID`'s own choice waits, so another press on it is a late echo, not a press of its own.
+    public func holds(_ cardID: String) -> Bool { current?.version.cardID == cardID }
+
+    /// Starts holding a new choice; if another card's choice was still held, returns `.send(previous)` to flush it at once.
+    /// A second choice on the card already held changes nothing.
     public mutating func hold(version: PhoneSwipeCardVersion, label: String, payload: Payload) -> (token: UInt64, effect: Effect) {
         let previous = current
+        if let previous, holds(version.cardID) { return (previous.token, .none) }
         let token = nextToken
         nextToken &+= 1
         current = Entry(token: token, version: version, label: label, payload: payload)
@@ -453,7 +513,7 @@ public struct PhoneSwipeHold<Payload: Equatable & Sendable>: Equatable, Sendable
         return sending(held)
     }
 
-    /// Flushes the held choice immediately (on the next throw, a button tap, opening the menu, leaving the front, or turning the switch off).
+    /// Flushes the held choice immediately (before a press that goes at once, opening the menu, leaving the front, or turning the switch off).
     public mutating func flush() -> Effect {
         guard let held = current else { return .none }
         current = nil
@@ -466,22 +526,20 @@ public struct PhoneSwipeHold<Payload: Equatable & Sendable>: Equatable, Sendable
     /// A send that finished, was refused or never went: the stack, not the deck, now says whether its card shows.
     public mutating func settled(_ cardID: String) { leaving.remove(cardID) }
 
-    /// Reconciles the held choice against the current live stack; drops it unsent if the card closed or changed.
+    /// Reconciles the held choice against the current live stack; drops it unsent, with why, if the card closed or changed.
     public mutating func stackChanged(_ versions: [PhoneSwipeCardVersion]) -> Effect {
         leaving.formIntersection(versions.map(\.cardID))
         guard let held = current else { return .none }
-        guard let live = versions.first(where: { $0.cardID == held.version.cardID }), live == held.version else {
-            current = nil
-            return .dropped(held)
-        }
-        return .none
+        guard let why = held.version.gone(from: versions) else { return .none }
+        current = nil
+        return .dropped(held, why)
     }
 
     /// Drops the held choice unsent if the phone can no longer send changes to its computer.
     public mutating func reachChanged(canChange: Bool) -> Effect {
         guard !canChange, let held = current else { return .none }
         current = nil
-        return .dropped(held)
+        return .dropped(held, .unreachable)
     }
 
     private mutating func sending(_ entry: Entry) -> Effect {

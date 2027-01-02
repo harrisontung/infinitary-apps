@@ -4,6 +4,7 @@ import { noSignInsStartRefusal, updateStartRefusal } from "@shared/deviceSetup";
 import { noNewWorkStartRefusal } from "@shared/deviceUpdateNudge";
 import { accountWaitTarget } from "@shared/forgeAccounts";
 import { forgeSignInCardId } from "@shared/forges";
+import { refusalLine } from "@shared/gitRefusals";
 import * as m from "@shared/i18n/messages.generated";
 import type { ProjectBlock } from "@shared/projectBlocks";
 import { LOCAL_MACHINE_ID } from "../session/session";
@@ -40,8 +41,9 @@ export class StartFailure extends Error {
  * a start the first mate asked for: the cause alone, in one line (the
  * captain's "Show only the cause"); the queue's own wake keeps the whole
  * message for the first mate to read. A command's failure keeps only the
- * program's own last error line, such as git's fatal line, never the
- * command, and names each folder it gives by its name alone; with no words
+ * app's refusal of a git address (`refusalLine`), or else the program's own
+ * last error line, such as git's fatal line, never the command, and names
+ * each folder it gives by its name alone; with no words
  * of its own it says only that the command failed. A sentence
  * Infinitary wrote itself keeps its first line whole, such as the missing
  * folder it names for repair.
@@ -62,6 +64,7 @@ export function startFailureReason(caught: unknown): string {
   // folders by name, a path only where one starts (never a ref or address).
   const said = lines.slice(1);
   return (
+    refusalLine(said) ??
     said.findLast((line) => /^(fatal|error):/.test(line)) ??
     said.at(-1) ??
     "the command failed"
@@ -354,7 +357,10 @@ export class StartSettle {
       return told(
         placedCutOffStartRefusal(
           handle,
-          place?.who ?? "the computer it runs on",
+          {
+            who: place?.who ?? "the computer it runs on",
+            label: place?.label ?? now.deviceId,
+          },
           signIn,
           this.core.now(),
         ),

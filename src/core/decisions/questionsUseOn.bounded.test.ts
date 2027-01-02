@@ -102,7 +102,7 @@ function home() {
     adapted: { ...models, namedModels: () => [] },
     onNote: () => {},
   });
-  const program = startProgramQuestions({ ...shared, models });
+  const program = startProgramQuestions({ ...shared, models, levelsWait: () => false });
   const signal = () => AbortSignal.timeout(5_000);
   return {
     asked,

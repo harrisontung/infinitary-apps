@@ -17,7 +17,7 @@ import { runtimeOfTool } from "@shared/runsIn";
 import type { ComputerSignIns } from "@shared/signIns";
 import { type WorkOrderResponse, workOrders } from "@shared/work";
 import { primeClaudeExecutable } from "../claude/claudeCli";
-import { runtimeFact } from "../environments/runtimeFacts";
+import type { RuntimeAsk } from "../environments/runtimeFacts";
 import type { ProjectReading } from "../forge/forge";
 import { gitFound } from "../helper/found";
 import { captureLoginPath, hostEnv } from "../hostEnv";
@@ -121,6 +121,8 @@ export async function readPlacementFacts(
     nameAccount?: (origin: string, account: string) => void;
     /** What the host names as stopping the sign-in this computer's git used (`ProjectBlocks`), by the request's account where it names one. */
     projectBlock?: (origin: string, account?: string) => Promise<ProjectBlock | undefined>;
+    /** What a container runtime here says of itself; without it, each reads unknown. */
+    runtimeFact?: RuntimeAsk;
   } = {},
 ): Promise<PlacementFacts> {
   const { signal } = options;
@@ -138,8 +140,9 @@ export async function readPlacementFacts(
       request.tools.map(async (tool) => {
         try {
           const runtime = runtimeOfTool(tool);
+          if (runtime && !options.runtimeFact) return;
           const found = runtime
-            ? (await runtimeFact(runtime)).state === "ready"
+            ? (await options.runtimeFact?.(runtime))?.state === "ready"
             : tool === "git"
               ? await gitFound(env)
               : tool === "claude"
@@ -229,15 +232,15 @@ export async function answerPlacementFacts(
   args: unknown,
   cwd: string,
   signIns: () => Promise<ComputerSignIns | null>,
-  project: Pick<
+  options: Pick<
     NonNullable<Parameters<typeof readPlacementFacts>[2]>,
-    "nameAccount" | "projectBlock"
+    "nameAccount" | "projectBlock" | "runtimeFact"
   > = {},
 ): Promise<WorkOrderResponse<typeof PLACEMENT_FACTS_ORDER>> {
   const [request] = workOrders[PLACEMENT_FACTS_ORDER].request.parse(args);
   const signal = AbortSignal.timeout(PLACEMENT_FACTS_ANSWER_MS);
   const [facts, accounts] = await Promise.all([
-    readPlacementFacts(request, cwd, { ...project, signal }),
+    readPlacementFacts(request, cwd, { ...options, signal }),
     Promise.race([signIns().catch(() => null), aborted(signal).then(() => null)]),
   ]);
   return { ...facts, signIns: accounts };

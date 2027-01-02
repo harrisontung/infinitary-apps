@@ -91,6 +91,7 @@ const urlFilterItem: z.ZodType<string> = z
  */
 export const POLICY_KEY_RULES = {
   disableBrowser: { kind: "switch" },
+  disableComputerUse: { kind: "switch" },
   disableRemoteAccess: { kind: "switch" },
   requireLocalApproval: { kind: "switch" },
   restrictLoopbackMcp: { kind: "switch" },
@@ -104,6 +105,7 @@ export const POLICY_KEY_RULES = {
   disableBuiltInBrowserEngine: { kind: "switch" },
   disableBrowserDownloads: { kind: "switch" },
   disableBrowserHttpOverride: { kind: "switch" },
+  disableOwnChrome: { kind: "switch" },
   allowedApprovalModes: { kind: "allow", item: z.enum(["full", "auto", "ask"]) },
   allowRemoteAccess: { kind: "allow", item: remoteKindSchema },
   browserAllowedUrls: { kind: "allow", item: urlFilterItem },
@@ -155,14 +157,15 @@ export const POLICY_HOOK_MATCHER_MAX = 1024;
 /**
  * One hook as Claude Code's settings write it: its type, its command for
  * a `command` hook, its time limit in seconds, and the arguments Claude
- * Code adds to the command, which Infinitary does not run (docs/hooks.md,
- * "An organization's hooks").
+ * Code adds to the command and the shell it runs in, which Infinitary does
+ * not run, `bash` aside (docs/hooks.md, "An organization's hooks").
  */
 export const policyHookSchema = z.object({
   type: z.string().max(POLICY_HOOK_EVENT_MAX),
   command: z.string().max(HOOK_COMMAND_MAX).optional(),
   timeout: z.number().optional(),
   args: z.array(z.string().max(HOOK_COMMAND_MAX)).max(POLICY_HOOKS_MAX).optional(),
+  shell: z.string().max(POLICY_HOOK_EVENT_MAX).optional(),
   /** Claude Code's permission-rule filter, kept to be shown: Infinitary does not read it. */
   if: z.string().max(HOOK_COMMAND_MAX).optional(),
 });
@@ -568,6 +571,7 @@ export function joinedHooks(values: readonly unknown[]): PolicyHooks {
             ...(hook.command !== undefined ? { command: hook.command } : {}),
             ...(hook.timeout !== undefined ? { timeout: hook.timeout } : {}),
             ...(hook.args !== undefined ? { args: [...hook.args] } : {}),
+            ...(hook.shell !== undefined ? { shell: hook.shell } : {}),
             ...(hook.if !== undefined ? { if: hook.if } : {}),
           };
           seen.set(JSON.stringify([event, matcher, kept]), [event, matcher, kept]);
@@ -865,6 +869,8 @@ export function policyKeyTitle(key: ManagedPolicyKey): string {
   switch (key) {
     case "disableBrowser":
       return m.settingsPolicyBrowser();
+    case "disableComputerUse":
+      return m.settingsPolicyComputerUse();
     case "disableRemoteAccess":
       return m.settingsPolicyRemote();
     case "requireLocalApproval":
@@ -891,6 +897,8 @@ export function policyKeyTitle(key: ManagedPolicyKey): string {
       return m.settingsPolicyBrowserDownloads();
     case "disableBrowserHttpOverride":
       return m.settingsPolicyBrowserHttp();
+    case "disableOwnChrome":
+      return m.settingsPolicyOwnChrome();
     case "browserBlockedUrls":
       return m.settingsPolicyBrowserBlocked();
     case "browserAllowedUrls":

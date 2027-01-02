@@ -16,7 +16,11 @@ extension PhoneJourney {
         XCTAssertEqual(seeded["cards"] as? Int, 25)
         XCTAssertEqual(seeded["aside"] as? Int, 11)
         XCTAssertGreaterThanOrEqual(seeded["asideCharacters"] as? Int ?? 0, 448_000)
-        try await join()
+        // Through the home's weak path, which slows nothing until the tabs are timed; a welcome that named the home's own
+        // address would send the next launch around it.
+        _ = try await home("routing-legacy")
+        try await submitLink("big-home-link")
+        reach("Live", timeout: 20)
 
         var opened: [(screen: String, held: Double)] = []
         func timeOpening(
@@ -104,10 +108,11 @@ extension PhoneJourney {
         let idleLimit = max(Self.idleFloor, 3 * (idleHolds.dropFirst(7).first ?? 0))
         _ = try await home("big-home-reading", body: "idle: longest holds \(idleHolds.prefix(8).map { Int($0) }) ms")
         _ = try await home("big-home-quiet")
+        let used = try await timeTabsAsUsed(holds)
 
         let readings = XCTAttachment(string: (opened.map { "open \($0.screen): \(Int($0.held)) ms" }
             + resting.map { "updates on \($0.screen): \($0.percent)% of one core" }
-            + ["idle: \(Int(idleWorst)) ms"]).joined(separator: "\n"))
+            + ["idle: \(Int(idleWorst)) ms"] + used.map { "\($0.visit): \(Int($0.held)) ms" }).joined(separator: "\n"))
         readings.name = "big-home-readings"
         readings.lifetime = .keepAlways
         add(readings)
@@ -115,9 +120,59 @@ extension PhoneJourney {
         let slow = opened.filter { $0.held > 1_000 }.map { "\($0.screen) held the main thread for \(Int($0.held)) ms" }
         let hot = resting.filter { $0.percent > 35 }.map { "\($0.screen) used \($0.percent)% of one core under the updates" }
         let frozen = idleWorst > idleLimit ? ["the idle phone held the main thread for \(Int(idleWorst)) ms"] : []
-        XCTAssertTrue((slow + hot + frozen).isEmpty,
-                      "Past the limit of 1,000 ms, 35% or \(Int(idleLimit)) ms idle: \((slow + hot + frozen).joined(separator: "; "))")
+        let stalled = used.filter { $0.held > Self.tabLimit }.map { "\($0.visit) held the main thread for \(Int($0.held)) ms" }
+        let past = slow + hot + frozen + stalled
+        XCTAssertTrue(past.isEmpty, "Past the limit of 1,000 ms, 35%, \(Int(idleLimit)) ms idle or \(Int(Self.tabLimit)) ms on a tab: "
+            + past.joined(separator: "; "))
     }
+
+    /// INF-25370, the person's "every time i enter the panels tab on my ios app, in a few seconds the whole app would
+    /// freeze for a split second": the app opened straight to a tab, rested on, left and come back to, on a board with a
+    /// week of closed tasks, over a link a person could have, while tasks change. Each visit's longest hold is read from
+    /// `tabDrawn` after the tab is lit, so drawing the tab is left out.
+    private func timeTabsAsUsed(_ holds: String) async throws -> [(visit: String, held: Double)] {
+        let board = try await home("big-home-tabs", budget: 300)
+        XCTAssertGreaterThanOrEqual(board["bytes"] as? Int ?? 0, 10_000_000, "The board is short: \(board)")
+        // A whole board, packed as it crosses, is on its way for four seconds, so a task changes meanwhile.
+        let packed = try XCTUnwrap(board["packed"] as? Int)
+        _ = try await home("relay-shape", body: "{\"bytesPerSec\":\(packed / 4),\"delayMs\":20}")
+        _ = try await home("big-home-tab-updates")
+        func carried() async throws -> Int {
+            let dials = try await home("relay-readings", method: "GET")["dials"] as? [[String: Any]] ?? []
+            return dials.reduce(0) { $0 + ($1["down"] as? Int ?? 0) }
+        }
+        let before = try await carried()
+        var used: [(visit: String, held: Double)] = []
+        for screen in ["Panels", "Tasks", "Activity"] {
+            app.terminate(); try await launchPhoneApp(app)
+            // Panels joins the strip once the computer's panels are read and moves the other tabs over, so a press sent
+            // before then can land on the tab beside its own.
+            XCTAssertTrue(app.buttons["tab-panels"].waitForPresence(timeout: 20), app.debugDescription)
+            for visit in ["opened straight to \(screen)", "back on \(screen)"] {
+                if visit.hasPrefix("back") { tab("Home") }
+                tab(screen)
+                let drawn = Date().timeIntervalSince1970 + Self.tabDrawn
+                let rested = try await home("big-home-window", body: "{\"seconds\":30}", budget: 90)
+                XCTAssertGreaterThanOrEqual(rested["updates"] as? Int ?? 0, 5, "Tasks changed while \(screen) was read")
+                let held = try mainThreadHolds(holds, since: drawn).sorted(by: >)
+                _ = try await home("big-home-reading", body: "\(visit): longest holds \(held.prefix(8).map { Int($0) }) ms")
+                used.append((visit, held.first ?? 0))
+            }
+            if screen == "Panels" {
+                let tallied = app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "\(board["tasks"] ?? 0) tasks")).firstMatch
+                XCTAssertTrue(tallied.waitForPresence(timeout: 60), "No panel drew the whole board\n\(app.debugDescription)")
+                let came = try await carried() - before
+                XCTAssertGreaterThanOrEqual(came, packed, "The whole board did not come over the slowed link")
+            }
+        }
+        _ = try await home("big-home-quiet")
+        return used
+    }
+
+    /// Flat, never a multiple of the stretch's own holds: repeated freezes would raise it. Read on the check's own
+    /// machines: 677 to 737 ms a freeze before the fix, 167 ms at most on any tab after it.
+    private static let tabLimit = 350.0
+    private static let tabDrawn: TimeInterval = 2.5
 
     /// A hold is the freeze when it passes this and three times the run's own eighth longest, since a slow runner stretches
     /// every hold and the freeze is one or two far above the rest: without the fix 389 ms over an eighth of 72, with it 240

@@ -73,7 +73,7 @@ export class FirstmateRefusals {
       if (model) this.models.answered(this.host.refusalAccount(model), model.id);
       return;
     }
-    const { refusal, error, replyRefused } = end.failure;
+    const { refusal, error, serverReason, replyRefused } = end.failure;
     if (!refusal) {
       this.inbox.laneRefusals.set(FIRSTMATE_RECIPIENT);
       return;
@@ -82,20 +82,20 @@ export class FirstmateRefusals {
       this.models.note(this.host.refusalAccount(model), model.id);
     // The next turn asks the model or account just chosen, which refused nothing yet.
     if (this.host.choiceWaits()) {
-      this.inbox.endOutage(FIRSTMATE_RECIPIENT);
+      this.inbox.holds.endOutage(FIRSTMATE_RECIPIENT);
       return;
     }
     this.inbox.laneRefusals.set(FIRSTMATE_RECIPIENT, refusal);
     if (refusal.inARow < refusal.stopsAt) return;
-    this.inbox.holdStuck(FIRSTMATE_RECIPIENT);
-    this.raiseCard(error ?? "", replyRefused);
+    this.inbox.holds.holdStuck(FIRSTMATE_RECIPIENT);
+    this.raiseCard(error ?? "", serverReason, replyRefused);
   }
 
   /** Retry makes the lane due now and keeps a count of refusals, so one stuck at its provider gets one try. */
   retry(): void {
-    if (this.inbox.unstick(FIRSTMATE_RECIPIENT)) return;
+    if (this.inbox.holds.unstick(FIRSTMATE_RECIPIENT)) return;
     if (!this.inbox.laneRefusals.retry(FIRSTMATE_RECIPIENT))
-      this.inbox.endOutage(FIRSTMATE_RECIPIENT);
+      this.inbox.holds.endOutage(FIRSTMATE_RECIPIENT);
   }
 
   /**
@@ -104,8 +104,8 @@ export class FirstmateRefusals {
    * is gone.
    */
   leave(): void {
-    if (!this.inbox.stuck(FIRSTMATE_RECIPIENT)) return;
-    this.inbox.endOutage(FIRSTMATE_RECIPIENT);
+    if (!this.inbox.holds.stuck(FIRSTMATE_RECIPIENT)) return;
+    this.inbox.holds.endOutage(FIRSTMATE_RECIPIENT);
     this.options.supervisor.cards.hostCards.withdrawHostCard(FIRSTMATE_FAILURE_CARD_ID, "moved");
   }
 
@@ -114,7 +114,11 @@ export class FirstmateRefusals {
    * seat's account that the account has neither refused nor holds, which only
    * the captain's press moves to.
    */
-  private raiseCard(error: string, replyRefused: ReplyRefused | undefined): void {
+  private raiseCard(
+    error: string,
+    serverReason: string | undefined,
+    replyRefused: ReplyRefused | undefined,
+  ): void {
     const { options } = this;
     const seat = this.host.refusedSeat();
     if (!seat) return;
@@ -134,6 +138,7 @@ export class FirstmateRefusals {
       model: name(seat.model),
       provider: seat.provider,
       error,
+      ...(serverReason ? { serverReason } : {}),
       ...(replyRefused ? { replyRefused } : {}),
       ...(other ? { other: { ...other, name: name(other) } } : {}),
     });

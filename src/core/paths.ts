@@ -49,11 +49,19 @@ export type AppPaths = {
    */
   webSignInsDir: string;
   /**
+   * Computer use on this computer (docs/computer-use.md): the tool's one copy
+   * and its state, and the record of which task holds which app, written only
+   * by `ComputerUse`.
+   */
+  computerUseDir: string;
+  /**
    * The captain's private sites list for task browsers on every computer
    * (docs/task-browser.md, "Private sites"): one 0600 file, written only by
    * `PrivateSites`.
    */
   privateSitesFile: string;
+  /** What the person chose about their own Chrome on this computer (`OwnChromeHere`). */
+  ownChromeFile: string;
   /**
    * The freeze recorder's bounded record (docs/freeze-recorder.md): one
    * JSON line per main thread stall, written only by its watchdog thread.
@@ -76,6 +84,12 @@ export type AppPaths = {
    * memory reading"): one JSON line per reading of the main process's memory.
    */
   memoryRecordPath: string;
+  /**
+   * The slow waits of a window that shows another computer's first mate
+   * (docs/freeze-recorder.md, "A window's own waits"): one JSON line per
+   * wait, written only by the window's own watcher thread; never sent.
+   */
+  windowWaitsPath: string;
   /**
    * The panels' log (docs/personal-panels.md, "The panel log"): every line a
    * panel's code logs or prints and the host's own lines about panels,
@@ -116,6 +130,8 @@ export type AppPaths = {
    * it, written only by `GitEndpoint`.
    */
   gitEndpointDir: string;
+  /** What a push into a folder is received with, beside the system's own git settings; written only by `workspace/receiverSettings.ts`. */
+  receiverSettingsPath: string;
   /**
    * The phone's door (docs/devices.md, "A phone that joins by its address"):
    * 0700, its loopback address and key in two 0600 files, emptied each time
@@ -194,6 +210,10 @@ export type AppPaths = {
   installedCacheDir: string;
   /** The public list of shared panels and runbooks as last read, written only by `ListingIndex`. */
   listingsFile: string;
+  /** What the registry says of its items beside the list, written only by `ListingFacts`. */
+  listingFactsDir: string;
+  /** What each listed panel's pictures are, and the pictures already read (./plugins/listingPictures.ts). */
+  listingPicturesDir: string;
   /** The app-managed default local-only repo for repo-less tasks. */
   defaultWorkspaceDir: string;
   /** The Firstmate agent's neutral cwd - never a project or worktree. */
@@ -223,6 +243,9 @@ export type AppPaths = {
   knowledgeDir: string;
 };
 
+/** Its name in the app's data folder, and in the work folder of a computer that runs work. */
+export const RECEIVER_SETTINGS_FILE = "push-receiver.gitconfig";
+
 export function appPathsFor(userData: string): AppPaths {
   return {
     userData,
@@ -234,11 +257,14 @@ export function appPathsFor(userData: string): AppPaths {
     integrationsDir: join(userData, "integrations"),
     devicesDir: join(userData, "devices"),
     webSignInsDir: join(userData, "web-sign-ins"),
+    computerUseDir: join(userData, "computer-use"),
     privateSitesFile: join(userData, "private-sites.json"),
+    ownChromeFile: join(userData, "own-chrome.json"),
     freezeRecordPath: join(userData, "freezes.jsonl"),
     freezeTallyPath: join(userData, "freeze-tally.json"),
     passRecordPath: join(userData, "minute-passes.jsonl"),
     memoryRecordPath: join(userData, "memory.jsonl"),
+    windowWaitsPath: join(userData, "window-waits.jsonl"),
     panelLogPath: join(userData, "logs", "panels.log"),
     voiceLogPath: join(userData, "logs", "voice.log"),
     claudeRenewalRecordPath: join(userData, "logs", "claude-renewals.jsonl"),
@@ -247,6 +273,7 @@ export function appPathsFor(userData: string): AppPaths {
     voiceSamplesDir: join(userData, "voice-samples"),
     taskChannelDir: join(userData, "task-channel"),
     gitEndpointDir: join(userData, "git-endpoint"),
+    receiverSettingsPath: join(userData, RECEIVER_SETTINGS_FILE),
     phoneDoorDir: join(userData, PHONE_DOOR_FOLDER),
     localDoorDir: join(userData, LOCAL_DOOR_FOLDER),
     piAgentDir: join(userData, "pi-agent"),
@@ -264,6 +291,8 @@ export function appPathsFor(userData: string): AppPaths {
     pluginsStagingDir: join(userData, "plugins-staging"),
     installedCacheDir: join(userData, "cache", "installed"),
     listingsFile: join(userData, "cache", "listings.json"),
+    listingFactsDir: join(userData, "cache", "listing-facts"),
+    listingPicturesDir: join(userData, "cache", "listing-pictures"),
     defaultWorkspaceDir: join(userData, "default-workspace"),
     firstmateHomeDir: join(userData, "firstmate", "home"),
     firstmateSessionsDir: join(userData, "firstmate", "sessions"),

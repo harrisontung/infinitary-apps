@@ -10,7 +10,12 @@
 import { alreadyAllowedWords } from "@shared/captainAllowances";
 import { describe, expect, it } from "vitest";
 import { fakeCrewTimersEachTest, intentOf, tick } from "../../../tests/helpers/crewHarness";
-import { GUARD, PRIVACY, plannerWithPlanCard } from "../../../tests/helpers/planCards";
+import {
+  GUARD,
+  PRIVACY,
+  plannerWithPlanCard,
+  withOlderButtons,
+} from "../../../tests/helpers/planCards";
 import { alreadyAllowed, keptYeses } from "../tasks/alreadyAllowed";
 
 fakeCrewTimersEachTest();
@@ -22,13 +27,25 @@ const TWO_PARTS = { parts: [PRIVACY, GUARD], required_actions: [] };
 
 type Harness = Awaited<ReturnType<typeof plannerWithPlanCard>>;
 
-/** The yes as the captain's click records it on the plan task. */
+/** The yes as the captain's click on the plan's consent card records it on the plan task. */
 function allowOnPlan(h: Harness) {
+  h.cardStore.upsert({
+    id: CARD,
+    author: "crewmate",
+    taskId: h.taskId,
+    priority: 30,
+    title: "Copy your record for a lab run",
+    meta: "crewmate 1",
+    body: "<p>The plan reads a copy of your record.</p>",
+    actions: [],
+    status: "ready",
+    createdAt: 1,
+  });
   h.tasks.delivery.recordAllowance(h.taskId, { words: WORDS, covers: COVERS, card: CARD, at: 1 });
 }
 
 async function approveAndFile(h: Harness) {
-  h.supervisor.cardActions.act(h.plan.id, "build", "chrome", { answers: [] });
+  h.supervisor.cardActions.act(h.plan.id, "approve", "chrome", { answers: [] });
   await tick();
   const started = h.supervisor.startPlan(h.taskId);
   if ("refused" in started) throw new Error(started.refused);
@@ -106,7 +123,8 @@ describe("a yes on a plan", () => {
   it("carries nothing while the plan is saved and deferred, though a build names it as its basis", async () => {
     const h = await plannerWithPlanCard(TWO_PARTS);
     allowOnPlan(h);
-    h.supervisor.cardActions.act(h.plan.id, "defer");
+    withOlderButtons(h);
+    h.supervisor.cardActions.act(h.plan.id, "save-and-defer");
     await tick();
     const build = h.supervisor.intake.plan({
       title: "Build the saved plan: Gemini sign-in",

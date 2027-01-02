@@ -48,6 +48,7 @@ class SeatBook private constructor(
     /** One read of the board: departures leave first, then each arrival takes its seat in creation order, then new program rings. */
     fun update(crew: List<String>, marks: List<String>) {
         val present = crew.toSet(); val rooted = marks.toSet()
+        land(crew) { it in present }
         for ((id, _) in roster()) if (id !in present) {
             crewSeats.remove(id)
             fillVacancies(); respace()
@@ -76,6 +77,7 @@ class SeatBook private constructor(
     /** Drawing seats remember visible order independently of the logical book's allocation and growth. */
     fun synchronize(logical: SeatBook) {
         var changed = false
+        land(logical.crewSeats.keys) { it in logical.crewSeats }
         for (id in crewSeats.keys.toList()) if (logical.crewSeats[id] == null) { crewSeats.remove(id); hidden = hidden - id; changed = true }
         for ((id, seat) in logical.roster()) {
             if (crewSeats[id]?.plane != seat.plane) {
@@ -86,6 +88,14 @@ class SeatBook private constructor(
         for (id in markSlots.keys.toList()) if (logical.markSlots[id] == null) { markSlots.remove(id); changed = true }
         for (id in logical.markSlots.keys.sorted()) if (markSlots[id] == null) { markSlots[id] = openSlot(0); changed = true }
         if (changed) respace()
+    }
+
+    /** A crewmate whose move lands takes the seat held open for it (`SceneTask.secondSeat`), once its move holds that no more. */
+    private fun land(ids: Collection<String>, held: (String) -> Boolean) {
+        for (id in ids) if (crewSeats[id] == null) {
+            val open = SceneTask.secondSeat(id)
+            if (!held(open)) crewSeats.remove(open)?.let { crewSeats[id] = it }
+        }
     }
 
     /** Only occupants actually drawn here take angular space. Returning crew enter the widest visible gap. */

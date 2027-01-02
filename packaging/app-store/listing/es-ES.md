@@ -30,19 +30,16 @@ Desde tu teléfono puedes:
 
 Tu trabajo sigue siendo tuyo. Tus mensajes y respuestas van solo a tu propia computadora, mediante una conexión cifrada que solo confía en la clave de tu computadora. Para que las tarjetas de tu computadora te lleguen con la app cerrada, el teléfono también se registra en el relé de notificaciones de Infinitary, que reenvía tarjetas selladas que no puede leer. No envía nada a proveedores de IA, no necesita cuenta y no muestra anuncios.
 
+Algunas tarjetas pueden usar tu cámara o tu micrófono mientras están abiertas, como un pequeño juego que sigue tus movimientos. Tú lo permites en la tarjeta cada vez, la app lo muestra mientras está activo, y nada de lo que la tarjeta ve u oye se envía hasta que presionas algo en ella.
+
 Para empezar: instala Infinitary en tu computadora Mac, Windows o Linux desde getinfinitary.com, abre Configuración, Dispositivos, Un teléfono, y escanea el código con esta app.
 
 ¿Aún no tienes computadora? Toca Ver un ejemplo para probar la app con trabajo inventado.
 
 ## What's New
 
-- Corregimos un bloqueo que podía ocurrir aproximadamente una vez por minuto mientras la app estaba inactiva.
-- Encuentra y añade guías de trabajo y paneles compartidos en Comunidad, dentro de Ajustes.
-- Encuentra tareas anteriores buscando palabras en sus mensajes, tarjetas e informes.
-- Al deslizar para responder a una tarjeta de fusión, tu elección se conserva si solo cambia el estado de las comprobaciones.
-- Al cancelar una nota, se borra la selección de texto en la tarjeta.
-
-Algunos de estos cambios requieren la última versión de Infinitary en tu ordenador.
+- Al desplazarte rápidamente, ahora llegas hasta el final de la tarjeta.
+- Si respondes deslizando una tarjeta, la siguiente se abre desde el principio.
 
 ## URLs
 

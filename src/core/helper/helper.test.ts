@@ -600,7 +600,7 @@ describe("finding the home again after its address changes", () => {
           steps.push("resumed");
         };
       },
-      cleanUp: () => cleanUp({ dataDir, background: null }),
+      cleanUp: () => cleanUp({ dataDir, resourcesDir: ".", background: null }),
     });
     expect(outcome).toMatchObject({ ok: true, again: false });
     // Joining anew asks its yes, as any join does.
@@ -636,7 +636,7 @@ describe("finding the home again after its address changes", () => {
       io,
       device: { name: "MacBook Pro", user: BUILDER },
       timeoutMs: 2_000,
-      cleanUp: () => cleanUp({ dataDir, background: null }),
+      cleanUp: () => cleanUp({ dataDir, resourcesDir: ".", background: null }),
     });
     expect(outcome).toMatchObject({ ok: true, again: false });
     expect(said).toEqual([
@@ -801,7 +801,7 @@ describe("leaving a home that is gone for a new one", () => {
         steps.push(
           `cleaned ${JSON.stringify({ joined: joinedHome.read(), left: joinedHome.left()?.reason, unfinished: joinedHome.unfinished() })}`,
         );
-        await cleanUp({ dataDir, background: null });
+        await cleanUp({ dataDir, resourcesDir: ".", background: null });
         return { kept: [kept] };
       },
       background: async () => "running",
@@ -846,7 +846,7 @@ describe("leaving a home that is gone for a new one", () => {
       device: { name: "MacBook Pro", user: BUILDER },
       timeoutMs: 2_000,
       fetched: { app },
-      cleanUp: () => cleanUp({ dataDir, background: null }),
+      cleanUp: () => cleanUp({ dataDir, resourcesDir: ".", background: null }),
     });
     expect(outcome).toMatchObject({ ok: true, again: false });
     expect(asked).toEqual([[...helperWords.askLeave(from), helperWords.prompt]]);
@@ -909,7 +909,7 @@ describe("leaving a home that is gone for a new one", () => {
       io,
       device: { name: "MacBook Pro", user: BUILDER },
       timeoutMs: 2_000,
-      cleanUp: () => cleanUp({ dataDir, background: null }),
+      cleanUp: () => cleanUp({ dataDir, resourcesDir: ".", background: null }),
     });
     expect(outcome).toMatchObject({ ok: false, reason: "expired" });
     expect(said.slice(-2)).toEqual(helperWords.expired(thisMac));

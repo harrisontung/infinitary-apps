@@ -1,9 +1,45 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { dirname, extname, join, normalize, relative, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { editedScreenText, screenRanges } from "./screen-journeys.ts";
+import {
+  changedExports,
+  closureOf,
+  dataImportsOf,
+  importsChangedName,
+  importsOf,
+  isSource,
+} from "./journey-imports.ts";
+import {
+  DIFF_FOLDERS,
+  holdsHook,
+  holdsPhrase,
+  inFolders,
+  names,
+  ownedHooks,
+  patternsIn,
+  readsDifferently,
+  scriptedTools,
+  servedStrings,
+  symbolsOfDiff,
+  tokensOfDiff,
+} from "./journey-words.ts";
 import { callsMethod, changedMessages, PRELOAD } from "./window-messages.ts";
+
+export { changedExports, closureOf, dataImportsOf, importsOf } from "./journey-imports.ts";
+export {
+  DIFF_FOLDERS,
+  holdsHook,
+  holdsPhrase,
+  inFolders,
+  ownedHooks,
+  patternsIn,
+  SCREEN_FOLDERS,
+  scriptedTools,
+  servedStrings,
+  symbolsOfDiff,
+  tokensOfDiff,
+} from "./journey-words.ts";
 
 /**
  * The journey files a change can break (docs/testing.md, "Journeys on the
@@ -73,7 +109,8 @@ import { callsMethod, changedMessages, PRELOAD } from "./window-messages.ts";
  * sentence held only by the stand-in do not select every journey that reaches
  * that file. A change no journey or helper it imports reaches runs no
  * journey. The release's full Mac check is `verify.yml` and is not this
- * selection.
+ * selection. What a journey imports is read in ./journey-imports.ts, and the
+ * hooks, words and symbols of a diff in ./journey-words.ts.
  */
 
 /** INF-2394 measure 2: the captain approved 40 as the short-list/sweep split. */
@@ -100,9 +137,6 @@ export function selectionCoverage(listed: readonly string[], ran: readonly strin
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const E2E = "tests/e2e";
 const TESTS = "tests";
-
-/** A module of the product, as opposed to the test code a journey runs. */
-const isSource = (file: string) => file.startsWith("src/");
 
 export type Reasons = Map<string, string[]>;
 
@@ -137,6 +171,9 @@ const SIGN_IN_COMPUTER_PATHS = [
   "src/core/models/accountStore.ts",
   "src/core/models/servedStarters.ts",
   "src/core/pi/accountVault.ts",
+  "src/core/pi/accountVaultCutOffs.ts",
+  "src/core/pi/accountVaultModelPool.ts",
+  "src/core/pi/accountVaultSettings.ts",
   "src/core/pi/bedrock.ts",
   "src/core/pi/bedrockConnection.ts",
   "src/core/pi/googleAiPlanGuard.ts",
@@ -186,6 +223,10 @@ const HOST_CARD_PATHS = [
   "src/core/orchestrator/cardThreads.ts",
   "src/core/orchestrator/hostCards.ts",
   "src/core/orchestrator/settleCardFacts.ts",
+  "src/core/orchestrator/settleBatchCheck.ts",
+  "src/core/orchestrator/settleFollowups.ts",
+  "src/core/orchestrator/settleProjectFiles.ts",
+  "src/core/orchestrator/settleReviewState.ts",
   "src/core/orchestrator/crewSupervisor.ts",
   "src/core/orchestrator/crewSessionPlacement.ts",
   "src/core/orchestrator/cardActions.ts",
@@ -202,15 +243,109 @@ const HOST_CARD_PATHS = [
 export const FALLBACKS: readonly { paths: readonly string[]; specs: readonly string[]; request?: true }[] = [
   {
     // The Dec 21 audit (INF-16338): faults the swept batch caught in journeys no import
-    // reaches from these files. Outside intake's work items (INF-14355).
+    // reaches from these files. Outside intake files work items (INF-14355) and
+    // sets their merge autonomy (INF-16585, Dec 28 audit).
     paths: ["src/core/orchestrator/intake.ts"],
-    specs: ["outside-work-items.spec.ts"],
+    specs: ["outside-work-items.spec.ts", "autonomy.spec.ts"],
     request: true,
   },
   {
-    // The crew camera journeys read the saved preferences as the app applies them (INF-14939).
+    // The app applies these saved preferences in the crew camera (INF-14939)
+    // and in browser and Google account sign-ins (INF-16015, Dec 28 audit).
     paths: ["src/shared/preferences.ts"],
-    specs: ["crew-camera-keys.spec.ts", "crew-camera-cursor.spec.ts"],
+    specs: [
+      "crew-camera-keys.spec.ts",
+      "crew-camera-cursor.spec.ts",
+      "task-browser-sign-ins.spec.ts",
+      "integrations-google-accounts.spec.ts",
+    ],
+    request: true,
+  },
+  {
+    // These journeys import keyboard.ts or voiceMoves.ts, one import short of the parts of the
+    // command table that only keyboardCommands.ts imports.
+    paths: ["src/shared/keyboardCardCommands.ts", "src/shared/keyboardMessageCommands.ts"],
+    specs: [
+      "batch-panel-controls.spec.ts",
+      "batch-panel-left-out.spec.ts",
+      "batch-panel.spec.ts",
+      "card-find.spec.ts",
+      "card-keyboard.spec.ts",
+      "key-reminder.spec.ts",
+      "keyboard-moves.spec.ts",
+      "keyboard-presets.spec.ts",
+      "keyboard-regions.spec.ts",
+      "keyboard-settings.spec.ts",
+      "live-voice-moves.spec.ts",
+      "now-collapse.spec.ts",
+      "panel-cards.spec.ts",
+      "runbook-panel.spec.ts",
+      "task-files-tab.spec.ts",
+      "task-tag-keys.spec.ts",
+      "two-key-hint.spec.ts",
+    ],
+    request: true,
+  },
+  {
+    // The launch helper is over the importer cap; these two journeys exercise the
+    // setup that broke in INF-16587 (Dec 28 audit).
+    paths: ["tests/e2e/launch.ts"],
+    specs: ["task-browser-booking.spec.ts", "tailscale.spec.ts"],
+    request: true,
+  },
+  {
+    // These journeys reach the task browsers through what imports them, and the owners behind
+    // taskBrowsers.ts only one import further than rule 14 reads
+    // (docs/testing/task-browser-owners.md).
+    paths: [
+      "src/core/browser/browserFacts.ts",
+      "src/core/browser/captainOpens.ts",
+      "src/core/browser/endedBrowsers.ts",
+      "src/core/browser/pageWatchers.ts",
+    ],
+    specs: [
+      "card-presses.spec.ts",
+      "check-list-card.spec.ts",
+      "task-browser-opened-window.spec.ts",
+    ],
+    request: true,
+  },
+  {
+    // These journeys import taskBrowsers.ts, whose owners read these.
+    paths: [
+      "src/core/browser/engineRefusal.ts",
+      "src/core/browser/googleRefusal.ts",
+      "src/core/browser/projectServer.ts",
+      "src/core/browser/webSignIns.ts",
+    ],
+    specs: [
+      "task-browser-actions.spec.ts",
+      "task-browser-audit.spec.ts",
+      "task-browser-booking.spec.ts",
+      "task-browser-client-certificate.spec.ts",
+      "task-browser-diagnostics.spec.ts",
+      "task-browser-download.spec.ts",
+      "task-browser-drawn-typed.spec.ts",
+      "task-browser-editors.spec.ts",
+      "task-browser-file-request.spec.ts",
+      "task-browser-form-reload.spec.ts",
+      "task-browser-frames.spec.ts",
+      "task-browser-offscreen.spec.ts",
+      "task-browser-pictures.spec.ts",
+      "task-browser-rules.spec.ts",
+      "task-browser-typed-names.spec.ts",
+      "task-browser-user-agent.spec.ts",
+    ],
+    request: true,
+  },
+  {
+    paths: ["src/renderer/src/settings/UpdateChannelRow.tsx"],
+    specs: ["update-channels.spec.ts"],
+    request: true,
+  },
+  {
+    paths: ["src/renderer/src/cards/cardReadingPlace.ts"],
+    specs: ["card-reading-place.spec.ts"],
     request: true,
   },
   {
@@ -234,6 +369,18 @@ export const FALLBACKS: readonly { paths: readonly string[]; specs: readonly str
     request: true,
   },
   {
+    // These journeys reach a merge card's facts through what imports them, and their owners only
+    // one import further than rule 14 reads (docs/testing/settle-facts-owners.md).
+    paths: [
+      "src/core/orchestrator/settleBatchCheck.ts",
+      "src/core/orchestrator/settleFollowups.ts",
+      "src/core/orchestrator/settleProjectFiles.ts",
+      "src/core/orchestrator/settleReviewState.ts",
+    ],
+    specs: ["card-presses.spec.ts", "check-list-card.spec.ts"],
+    request: true,
+  },
+  {
     // These journeys reach the card stack through what imports it, and its owners only one
     // import further than rule 14 reads (docs/testing/card-stack-owners.md).
     paths: [
@@ -242,6 +389,7 @@ export const FALLBACKS: readonly { paths: readonly string[]; specs: readonly str
       "src/core/orchestrator/cardThreadLines.ts",
     ],
     specs: [
+      "card-presses.spec.ts",
       "check-list-card.spec.ts",
       "forge-signin-reads.spec.ts",
       "older-profile-delivery.spec.ts",
@@ -249,6 +397,155 @@ export const FALLBACKS: readonly { paths: readonly string[]; specs: readonly str
       "rebuild-first-in-line.spec.ts",
       "task-move.spec.ts",
       "tasks-search.spec.ts",
+    ],
+    request: true,
+  },
+  {
+    // These journeys reach cardTool.ts through what imports it, and its owners only one
+    // import further than rule 14 reads (docs/testing/card-tool-owners.md).
+    paths: [
+      "src/core/pi/cardEffects.ts",
+      "src/core/pi/cardParamWords.ts",
+      "src/core/pi/emittedCard.ts",
+      "src/core/pi/mergeCardFacts.ts",
+    ],
+    specs: [
+      "browser-door-page-file.spec.ts",
+      "card-threads.spec.ts",
+      "file-drop.spec.ts",
+      "holds-place.spec.ts",
+      "last-presses.spec.ts",
+      "latency.check.spec.ts",
+      "stage-reveals.spec.ts",
+      "task-browser-asks.spec.ts",
+      "task-browser-booking.spec.ts",
+      "task-browser-copy.spec.ts",
+      "task-browser-dialogs.spec.ts",
+      "task-browser-handoff.spec.ts",
+      "task-browser-reach.spec.ts",
+      "task-browser-return-kept.spec.ts",
+      "task-browser-saved-sign-ins.spec.ts",
+      "task-browser-small-view.spec.ts",
+      "task-browser-start.spec.ts",
+      "task-browser-view.spec.ts",
+      "task-browser.spec.ts",
+      "task-move.spec.ts",
+      "view.spec.ts",
+    ],
+    request: true,
+  },
+  {
+    // These journeys reach the inbox store through what imports it, and its lane holds and the
+    // list helper both share only one import further than rule 14 reads
+    // (docs/testing/inbox-store-owners.md).
+    paths: ["src/core/storage/laneHolds.ts", "src/core/storage/placeholders.ts"],
+    specs: [
+      "antigravity-on-computers.spec.ts",
+      "automation-actions.spec.ts",
+      "automation-notes.spec.ts",
+      "automation-panel.spec.ts",
+      "automation-standing.spec.ts",
+      "batch-fit-before-checks.spec.ts",
+      "batch-gate.spec.ts",
+      "check-refresh.spec.ts",
+      "claude-seat-runout.spec.ts",
+      "live-voice-call.spec.ts",
+      "main-thread-freeze.spec.ts",
+      "memory-limit.spec.ts",
+      "priority-notice.spec.ts",
+      "project-focus.spec.ts",
+      "rebuild-first-in-line.spec.ts",
+      "run-work-command.spec.ts",
+      "run-work-folder.spec.ts",
+      "run-work-ssh.spec.ts",
+      "run-work-tasks.spec.ts",
+      "run-work-update.spec.ts",
+      "run-work.spec.ts",
+      "settings-presses.spec.ts",
+      "silence-guard.spec.ts",
+      "take-back.spec.ts",
+      "task-wait-reason.spec.ts",
+      "window-size.spec.ts",
+    ],
+    request: true,
+  },
+  {
+    // These journeys reach the workspace service through what imports it, and its owners only one
+    // import further than rule 14 reads (docs/testing/workspace-service-owners.md).
+    paths: [
+      "src/core/workspace/startBases.ts",
+      "src/core/workspace/defaultRepo.ts",
+      "src/core/workspace/reviewBases.ts",
+    ],
+    specs: [
+      "antigravity-on-computers.spec.ts",
+      "forge-signin-reads.spec.ts",
+      "memory-limit.spec.ts",
+      "run-work-command.spec.ts",
+      "run-work-folder.spec.ts",
+      "run-work-ssh.spec.ts",
+      "run-work-update.spec.ts",
+      "run-work.spec.ts",
+      "silence-guard.spec.ts",
+      "standby-peers.spec.ts",
+    ],
+    request: true,
+  },
+  {
+    // This journey imports run.ts, which loads the workspace service only through cleanUp.ts or
+    // conversations.ts and then workingCopies.ts, further than rule 14 reads.
+    paths: ["src/core/workspace/workspaceService.ts"],
+    specs: ["standby-peers.spec.ts"],
+    request: true,
+  },
+  {
+    // The workspace service's owners read these, one import further from the same journeys.
+    paths: ["src/core/workspace/forgeAuth.ts", "src/core/workspace/projectFilesHeads.ts"],
+    specs: ["card-action-feedback.spec.ts", "run-work-tasks.spec.ts"],
+    request: true,
+  },
+  {
+    // As the row above, for the journeys that reach it only through the workspace service.
+    paths: ["src/shared/contributions.ts"],
+    specs: ["external-merge.spec.ts", "external-release.spec.ts", "run-work-tasks.spec.ts"],
+    request: true,
+  },
+  {
+    // These journeys reach the project registry through what imports it, and adding a project only
+    // one import further than rule 14 reads (docs/testing/repo-registry-owners.md).
+    paths: ["src/core/workspace/repoSetup.ts"],
+    specs: [
+      "antigravity-on-computers.spec.ts",
+      "asked-answer.spec.ts",
+      "batch-panel-controls.spec.ts",
+      "card-action-feedback.spec.ts",
+      "closing-note.spec.ts",
+      "knowledge-direction-links.spec.ts",
+      "memory-limit.spec.ts",
+      "project-setup-card.spec.ts",
+      "run-work-command.spec.ts",
+      "run-work-folder.spec.ts",
+      "run-work-ssh.spec.ts",
+      "run-work-tasks.spec.ts",
+      "run-work-update.spec.ts",
+      "run-work.spec.ts",
+      "sequences.spec.ts",
+      "silence-guard.spec.ts",
+    ],
+    request: true,
+  },
+  {
+    // Adding a project reads these, one import further from the journeys that import the registry.
+    paths: [
+      "src/core/workspace/clone.ts",
+      "src/core/workspace/firstCommit.ts",
+      "src/core/workspace/folderArrivals.ts",
+      "src/core/workspace/heldReads.ts",
+    ],
+    specs: [
+      "batch-panel-restart.spec.ts",
+      "batch-start-from-fit.spec.ts",
+      "project-folder-follow.spec.ts",
     ],
     request: true,
   },
@@ -268,6 +565,21 @@ export const FALLBACKS: readonly { paths: readonly string[]; specs: readonly str
     request: true,
   },
   {
+    // The idle ladder's journey reaches what only the ladder's rungs and its tasks' waits import
+    // one import further than rule 14 reads (docs/testing/idle-ladder-owners.md).
+    paths: [
+      "src/core/orchestrator/cardEmit.ts",
+      "src/core/orchestrator/holds.ts",
+      "src/core/orchestrator/keptMergeStop.ts",
+      "src/core/orchestrator/reportWakes.ts",
+      "src/core/tasks/dependencyWaits.ts",
+      "src/core/tasks/taskQuery.ts",
+      "src/shared/recovery.ts",
+    ],
+    specs: ["idle-ladder.spec.ts"],
+    request: true,
+  },
+  {
     // The thread journey reads the last turn, the conversation card and the
     // prompt only as the app draws them (INF-7820's weekly audit).
     paths: [
@@ -279,12 +591,12 @@ export const FALLBACKS: readonly { paths: readonly string[]; specs: readonly str
     request: true,
   },
   {
-    // The continued merge shows a change's story on its merge card and
-    // republishes it at its repaired version through these modules, which the
-    // journey reaches only through the running app (INF-7820's weekly audit).
+    // Continued merge shows and republishes the story at its repaired version.
+    // The journey reaches these modules only through the running app (INF-7820).
     paths: [
       "src/core/orchestrator/changePresentations.ts",
       "src/core/orchestrator/changePublication.ts",
+      "src/core/orchestrator/changeRequestPublication.ts",
       "src/core/orchestrator/storyAttachments.ts",
       "src/core/orchestrator/storyCard.ts",
       "src/core/orchestrator/storyHostWords.ts",
@@ -390,7 +702,7 @@ export const FALLBACKS: readonly { paths: readonly string[]; specs: readonly str
       "src/core/placed/computerResourceFeed.ts",
       "src/main/host/resourceMemory.ts",
     ],
-    specs: ["automatic-placement.spec.ts"],
+    specs: ["automatic-placement.spec.ts", "start-anyway.spec.ts"],
   },
   {
     // These journeys meet the first-run screen or its join step on their way
@@ -425,7 +737,12 @@ export const FALLBACKS: readonly { paths: readonly string[]; specs: readonly str
   {
     // These journeys' scenarios read the task rows the model's task tools
     // write and look up, through lookUpTask in tests/e2e/providerRequest.ts (INF-9174).
-    paths: ["src/core/pi/taskTools.ts", "src/core/pi/listPages.ts", "src/core/tasks/taskQuery.ts"],
+    paths: [
+      "src/core/pi/taskTools.ts",
+      "src/core/pi/taskOverview.ts",
+      "src/core/pi/listPages.ts",
+      "src/core/tasks/taskQuery.ts",
+    ],
     specs: ["sequences.spec.ts", "filed-task-model.spec.ts", "sequences-claude.spec.ts"],
     request: true,
   },
@@ -468,6 +785,28 @@ export const FALLBACKS: readonly { paths: readonly string[]; specs: readonly str
     request: true,
   },
   {
+    // These journeys reach the integration service through what imports it, and the owners it
+    // keeps behind its methods only one import further than rule 14 reads
+    // (docs/testing/integrations-service-owners.md).
+    paths: [
+      "src/core/integrations/callReach.ts",
+      "src/core/integrations/connectionAdds.ts",
+      "src/core/integrations/connectionEdits.ts",
+      "src/core/integrations/connectionEvents.ts",
+      "src/core/integrations/integrationRoster.ts",
+    ],
+    specs: [
+      "automation-events.spec.ts",
+      "card-places.spec.ts",
+      "event-screen-offer.spec.ts",
+      "integrations-google.spec.ts",
+      "integrations-inbox.spec.ts",
+      "knowledge-gate.spec.ts",
+      "reader-integrations.spec.ts",
+    ],
+    request: true,
+  },
+  {
     // Tool declarations occupy the first mate's context even when the
     // compaction journey does not call those tools (INF-10419).
     paths: ["src/core/orchestrator/firstmateTools.ts", "src/core/orchestrator/firstmateTaskTools.ts"],
@@ -488,6 +827,7 @@ export const FALLBACKS: readonly { paths: readonly string[]; specs: readonly str
     paths: ["src/core/connection/connectionContacts.ts", "src/core/connection/connectionCuts.ts"],
     specs: [
       "antigravity-on-computers.spec.ts",
+      "memory-limit.spec.ts",
       "run-work-command.spec.ts",
       "run-work-folder.spec.ts",
       "run-work-tasks.spec.ts",
@@ -498,9 +838,96 @@ export const FALLBACKS: readonly { paths: readonly string[]; specs: readonly str
     request: true,
   },
   {
+    // These journeys reach dispatcher.ts by import but not the owners only it
+    // imports (docs/testing/dispatcher-owners.md).
+    paths: [
+      "src/core/dispatcher/deviceSignInHandlers.ts",
+      "src/core/dispatcher/modelHandlers.ts",
+      "src/core/dispatcher/presenceHandlers.ts",
+      "src/core/dispatcher/repoHandlers.ts",
+      "src/core/dispatcher/retentionHandlers.ts",
+      "src/core/dispatcher/signInPrompts.ts",
+    ],
+    specs: [
+      "antigravity-on-computers.spec.ts",
+      "home-move-existing-work.spec.ts",
+      "memory-limit.spec.ts",
+      "project-setup-card.spec.ts",
+      "run-work-command.spec.ts",
+      "run-work-folder.spec.ts",
+      "run-work-ssh.spec.ts",
+      "run-work-tasks.spec.ts",
+      "run-work-update.spec.ts",
+      "run-work.spec.ts",
+      "silence-guard.spec.ts",
+      "work-joins-first-mate.spec.ts",
+    ],
+    request: true,
+  },
+  {
+    // These journeys reach githubForge.ts by import but not the owners only it
+    // imports: through tests/helpers/placedHome.ts, and the two deliveries
+    // through src/core/forge/index.ts.
+    paths: [
+      "src/core/forge/providers/github/mergeRules.ts",
+      "src/core/forge/providers/github/merges.ts",
+      "src/core/forge/providers/github/projects.ts",
+      "src/core/forge/providers/github/pulls.ts",
+      "src/core/forge/providers/github/teamQueueFiles.ts",
+    ],
+    specs: [
+      "antigravity-on-computers.spec.ts",
+      "bitbucket-delivery.spec.ts",
+      "gitlab-delivery.spec.ts",
+      "memory-limit.spec.ts",
+      "run-work-command.spec.ts",
+      "run-work-folder.spec.ts",
+      "run-work-ssh.spec.ts",
+      "run-work-tasks.spec.ts",
+      "run-work-update.spec.ts",
+      "run-work.spec.ts",
+      "silence-guard.spec.ts",
+    ],
+    request: true,
+  },
+  {
+    // These journeys reach accountVault.ts by import but not the owners only it imports: through
+    // src/core/helper/accounts.ts and tests/helpers/liveVoiceHome.ts. Every other journey of the
+    // vault's follows its owners by a stand-in's `@journey-area` or by SIGN_IN_COMPUTER_PATHS.
+    paths: [
+      "src/core/pi/accountVaultCutOffs.ts",
+      "src/core/pi/accountVaultModelPool.ts",
+      "src/core/pi/accountVaultSettings.ts",
+    ],
+    specs: [
+      "antigravity-on-computers.spec.ts",
+      "browser-door-call.spec.ts",
+      "device-setup.spec.ts",
+      "last-presses.spec.ts",
+      "live-voice-sample.spec.ts",
+      "live-voice-sections.spec.ts",
+      "live-voice-style.spec.ts",
+      "live-voice-view.spec.ts",
+    ],
+    request: true,
+  },
+  {
     // The dependency-wait stand-in reads the served prompt, not its builder (INF-10609).
     paths: ["src/core/orchestrator/promptContext.ts"],
     specs: ["dependency-wait.spec.ts"],
+    request: true,
+  },
+  {
+    // The feedback journey presses inside a card's body and refuses it after the card left;
+    // the running app alone joins it to what draws a press and what keeps that body (INF-20505).
+    paths: [
+      "src/renderer/src/app/cardActions.ts",
+      "src/renderer/src/app/predictedCards.ts",
+      "src/renderer/src/app/pressLedger.ts",
+      "src/renderer/src/app/stage/CardLayer.tsx",
+      "src/renderer/src/cards/stageSlots.ts",
+    ],
+    specs: ["card-action-feedback.spec.ts"],
     request: true,
   },
   {
@@ -578,427 +1005,6 @@ export function declaredJourneys(trailers: string): string[] {
       return `${E2E}/${file.endsWith(".spec.ts") ? file : `${file}.spec.ts`}`;
     });
   return [...new Set(named)];
-}
-
-/** Relative imports and re-exports of a TypeScript file, resolved to repository paths. */
-export function importsOf(
-  file: string,
-  source: string,
-  exists: (file: string) => boolean = (candidate) => existsSync(join(ROOT, candidate)),
-): string[] {
-  const found: string[] = [];
-  const pattern = /(?:from|import)\s*\(?\s*["']([^"']+)["']/g;
-  for (const [, specifier] of source.matchAll(pattern)) {
-    if (!specifier || !(specifier.startsWith(".") || (specifier.startsWith("@shared/") || specifier.startsWith("@core/")))) continue;
-    const base = specifier.startsWith("@shared/")
-      ? join("src/shared", specifier.slice("@shared/".length))
-      : specifier.startsWith("@core/")
-        ? join("src/core", specifier.slice("@core/".length))
-        : normalize(join(dirname(file), specifier));
-    for (const candidate of [`${base}.ts`, `${base}.tsx`, join(base, "index.ts"), base]) {
-      if (exists(candidate) && /\.tsx?$/.test(candidate)) {
-        found.push(candidate);
-        break;
-      }
-    }
-  }
-  return found;
-}
-
-/**
- * The data files a module imports by relative path, such as a runbook's JSON or
- * a stylesheet read as text; a bundler query such as `?raw` is not part of it.
- */
-export function dataImportsOf(file: string, source: string): string[] {
-  const found: string[] = [];
-  for (const [, specifier] of source.matchAll(/(?:from|import)\s*\(?\s*["']([^"']+)["']/g)) {
-    const path = specifier?.replace(/\?.*$/, "") ?? "";
-    if (path.startsWith(".") && extname(path) && !/\.[cm]?[jt]sx?$/.test(path))
-      found.push(normalize(join(dirname(file), path)));
-  }
-  return found;
-}
-
-export function closureOf(
-  entry: string,
-  read: (file: string) => string | undefined,
-  cache: Map<string, string[]> = new Map(),
-): string[] {
-  const seen = new Set<string>();
-  const walk = (file: string) => {
-    if (seen.has(file)) return;
-    seen.add(file);
-    let imports = cache.get(file);
-    if (!imports) {
-      const source = read(file);
-      imports =
-        source === undefined ? [] : importsOf(file, source, (candidate) => read(candidate) !== undefined);
-      cache.set(file, imports);
-    }
-    // Only the test code a journey runs is walked into - `tests/e2e`, the shared
-    // helpers under `tests/` and a script it imports. A module of `src/` is a
-    // leaf, since what its own imports change reaches a journey through the
-    // hooks and words below, or one import further under rule 14, not through
-    // this closure.
-    if (!isSource(file)) for (const next of imports) walk(next);
-  };
-  walk(entry);
-  return [...seen];
-}
-
-/**
- * A built-in runbook's panel folder, such as Batches: product code kept beside
- * its runbook's text, which the window mounts in frames like the app's own
- * panels (docs/ui-plugins.md, "A folder that waits on a gate"; INF-16958).
- */
-const RUNBOOK_PANELS = "resources/runbooks/*/panel/";
-
-/**
- * The folders whose files draw what a journey reads on screen: the window's
- * own code, the app's own panels, which the window mounts in frames though no
- * journey imports them (docs/ui-plugins.md, "The app's own panels are
- * ordinary folders"; INF-16956), and the built-in runbooks' panels. A `*`
- * stands for one folder name (`inFolders`).
- */
-export const SCREEN_FOLDERS = ["src/renderer/", "src/panels/", RUNBOOK_PANELS] as const;
-
-/**
- * The folders whose diff the hook, sentence, drawn-hook and served-word rules
- * (4, 5, 6 and 10) read: the product's source, and the built-in runbooks'
- * panels, which no other rule reads.
- */
-export const DIFF_FOLDERS = ["src/", RUNBOOK_PANELS] as const;
-
-/** The file lies under one of `folders`, where a `*` stands for one folder name. */
-export function inFolders(file: string, folders: readonly string[]): boolean {
-  return folders.some((folder) =>
-    new RegExp(`^${folder.replaceAll(".", "\\.").replaceAll("*", "[^/]+")}`).test(file),
-  );
-}
-
-/** A unit test beside the product, which draws and serves nothing a journey reads. */
-const isProductTest = (file: string) => /\.(?:test|spec)\.[^/]+$/.test(file);
-
-/** The `data-*` hooks and the sentences of two or more words a source diff adds or removes. */
-export function tokensOfDiff(diff: string): { hooks: Set<string>; sentences: Set<string> } {
-  const hooks = new Set<string>();
-  const sentences = new Set<string>();
-  // Cancellation is per file: moving words between files still changes both owners.
-  for (const part of diff.split(/^diff --git /m)) {
-    if (isProductTest(part.match(/^a\/(\S+)/)?.[1] ?? "")) continue;
-    const sides = [new Set<string>(), new Set<string>()];
-    const phrases = [new Set<string>(), new Set<string>()];
-    for (const line of part.split("\n")) {
-      if (!/^[+-](?![+-])/.test(line)) continue;
-      const side = line.startsWith("+") ? 0 : 1;
-      const text = line.slice(1);
-      for (const [hook] of text.matchAll(/\bdata-[a-z][a-z0-9-]*/g)) sides[side]?.add(hook);
-      for (const [, , sentence] of text.matchAll(/(["'`])((?:(?!\1)[^\\\n]|\\.)*)\1/g)) {
-        const words = (sentence ?? "").trim();
-        if (/^[^\s${}<>=]+(?:\s+[^\s${}<>=]+)+$/.test(words) && words.length >= 8)
-          phrases[side]?.add(words);
-      }
-    }
-    for (const [index, side] of sides.entries())
-      for (const hook of side) if (!sides[1 - index]?.has(hook)) hooks.add(hook);
-    for (const [index, side] of phrases.entries())
-      for (const phrase of side) if (!phrases[1 - index]?.has(phrase)) sentences.add(phrase);
-  }
-  return { hooks, sentences };
-}
-
-/**
- * The quoted strings of two or more words each source file's diff adds and
- * removes, keyed by file: the served words a stand-in reads by pattern or by
- * a tool's name (`readsServedWords`). App unit tests serve nothing.
- */
-export function servedStrings(diff: string): Map<string, { added: string[]; removed: string[] }> {
-  const byFile = new Map<string, { added: string[]; removed: string[] }>();
-  for (const part of diff.split(/^diff --git /m)) {
-    const path = part.match(/a\/(\S+)/)?.[1];
-    if (!path || !inFolders(path, DIFF_FOLDERS) || isProductTest(path)) continue;
-    const sides = { added: [] as string[], removed: [] as string[] };
-    for (const line of part.split("\n")) {
-      if (!/^[+-](?![+-])/.test(line)) continue;
-      // A comment serves nothing.
-      if (/^\s*(?:\/\/|\*|\/\*)/.test(line.slice(1))) continue;
-      const into = line.startsWith("+") ? sides.added : sides.removed;
-      for (const [, , text] of line.slice(1).matchAll(/(["'`])((?:(?!\1)[^\\\n]|\\.)*)\1/g))
-        // A single word is a value of the code, such as `"checked"`, not served words.
-        if (/\S\s+\S/.test(text ?? "")) into.push(text ?? "");
-    }
-    if (sides.added.length || sides.removed.length) byFile.set(path, sides);
-  }
-  return byFile;
-}
-
-/**
- * The regular-expression literals a journey's text reads words with, each
- * holding a literal word of four or more letters: a pattern with none, such
- * as `/(\S+)/`, matches any words and names no change.
- */
-export function patternsIn(text: string): RegExp[] {
-  const found: RegExp[] = [];
-  // A slash after a keyword such as `return` opens a pattern too. Skipping
-  // that one read its closing slash as an opening one, so
-  // `return /^running: /m.test(printed) || /^code: BUSY$/m` gave the pattern
-  // "m.test(printed) || ", whose empty alternative matches any text. English
-  // words such as `in` and `of` stay out: a comment's "in /path/" is no pattern.
-  for (const [, body, flags] of text.matchAll(
-    /(?<=(?:[(=,:!&|?]|\b(?:return|throw|case|yield|await|typeof))\s*)\/((?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[*])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])*)\/([dgimsuy]*)/g,
-  )) {
-    const literal = (body ?? "").replace(/\\./g, " ").replace(/\[[^\]]*\]/g, " ");
-    if (!/[A-Za-z]{4,}/.test(literal)) continue;
-    try {
-      found.push(new RegExp(body ?? "", (flags ?? "").replace(/[gy]/g, "")));
-    } catch {
-      // Not a pattern, such as a division that looks like one.
-    }
-  }
-  return found;
-}
-
-/** The tools a stand-in scripts by name, as `name: "check_change"`. */
-export function scriptedTools(text: string): Set<string> {
-  return new Set(
-    [...text.matchAll(/\bname:\s*["']([a-z]+(?:_[a-z]+)+)["']/g)].map(([, tool]) => tool ?? ""),
-  );
-}
-
-/**
- * Whether the words a reader takes from a file's served strings differ
- * between the two sides: the same match on both sides is moved, not changed.
- */
-function readsDifferently(
-  sides: { added: string[]; removed: string[] },
-  reader: (text: string) => string[],
-): string | undefined {
-  const count = (strings: string[]) => {
-    const seen = new Map<string, number>();
-    for (const text of strings) for (const word of reader(text)) seen.set(word, (seen.get(word) ?? 0) + 1);
-    return seen;
-  };
-  const added = count(sides.added);
-  const removed = count(sides.removed);
-  for (const [word, times] of added) if (removed.get(word) !== times) return word;
-  for (const [word, times] of removed) if (added.get(word) !== times) return word;
-  return undefined;
-}
-
-/**
- * The phrase is the whole of one quoted string, not a fragment of a longer
- * quote or of a longer line. The same quote reader as `tokensOfDiff`.
- */
-export function holdsPhrase(text: string, phrase: string): boolean {
-  for (const match of text.matchAll(/(["'`])((?:(?!\1)[^\\\n]|\\.)*)\1/g)) {
-    if ((match[2] ?? "").trim() === phrase) return true;
-  }
-  return false;
-}
-
-/** The hook is a whole token, not a piece of a longer hook name or a path. */
-export function holdsHook(text: string, hook: string): boolean {
-  const escaped = hook.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`(?<![A-Za-z0-9-])${escaped}(?![A-Za-z0-9-])`).test(text);
-}
-
-/** Every `data-*` hook an edited screen region draws, before or after the change. */
-export function ownedHooks(
-  changed: readonly string[],
-  read: (file: string) => string | undefined,
-  readBefore?: (file: string) => string | undefined,
-  sourceDiff = "",
-): Map<string, Set<string>> {
-  const owned = new Map<string, Set<string>>();
-  for (const file of changed) {
-    if (!inFolders(file, SCREEN_FOLDERS) || isProductTest(file)) continue;
-    const hooks = new Set<string>();
-    for (const side of ["before", "after"] as const) {
-      const text = (side === "before" ? readBefore?.(file) : read(file)) ?? "";
-      const ranges = screenRanges(sourceDiff, file, side);
-      // With no hunk/source (including callers supplying only paths), retain
-      // whole-file coverage. A deleted owner still contributes its old hooks.
-      const region = ranges.length ? editedScreenText(file, text, ranges) : text;
-      for (const [hook] of region.matchAll(/(?<![A-Za-z0-9-])data-[a-z][a-z0-9-]*/g))
-        hooks.add(hook);
-    }
-    if (hooks.size > 0) owned.set(file, hooks);
-  }
-  return owned;
-}
-
-const NOT_A_SYMBOL = new Set([
-  "string",
-  "boolean",
-  "number",
-  "object",
-  "undefined",
-  "null",
-  "true",
-  "false",
-  "return",
-  "const",
-  "function",
-  "export",
-  "import",
-  "type",
-  "from",
-  "optional",
-  "literal",
-  "enum",
-  "array",
-  "record",
-  "unknown",
-  "void",
-  "async",
-  "await",
-  "Record",
-  "Omit",
-  "Partial",
-  "Promise",
-]);
-
-/**
- * Symbols a shared-module diff adds or removes: a property key of four or
- * more letters or an export, with at least one capital letter.
- * A name on both sides of the diff was moved, not changed. A name shorter
- * than four letters (`run`, `id`, `text`) does not name the change.
- */
-export function symbolsOfDiff(diff: string): Map<string, Set<string>> {
-  const byFile = new Map<string, Set<string>>();
-  for (const part of diff.split(/^diff --git /m)) {
-    const path = part.match(/a\/(\S+)/)?.[1];
-    // A unit test under src/shared is not a module a journey imports.
-    if (!path?.startsWith("src/shared/") || /\.(?:test|spec)\./.test(path)) continue;
-    const added = new Set<string>();
-    const removed = new Set<string>();
-    for (const line of part.split("\n")) {
-      if (!/^[+-](?![+-])/.test(line)) continue;
-      const text = line.slice(1);
-      // A colon in a comment ("holds: a line") is not a property.
-      if (/^\s*(\/\/|\*|\/\*)/.test(text)) continue;
-      const into = line.startsWith("+") ? added : removed;
-      const code = text.replace(/(["'`])((?:(?!\1)[^\\\n]|\\.)*)\1/g, "").replace(/\/\/.*$/, "");
-      // A key at the start of a line or after `{` or `,`. A parameter
-      // (`event: FmEvent`) is not a symbol the change introduced.
-      for (const match of code.matchAll(/(?:^|[{,])\s*([A-Za-z_$][\w$]{3,})\s*\??\s*:/g)) {
-        if (/[A-Z]/.test(match[1] ?? "") && !NOT_A_SYMBOL.has(match[1] ?? ""))
-          into.add(match[1] ?? "");
-      }
-      for (const match of code.matchAll(
-        /\bexport\s+(?:async\s+)?(?:function|const|let|class|type|interface|enum)\s+([A-Za-z_$][\w$]*)/g,
-      )) {
-        if (/[A-Z]/.test(match[1] ?? "")) into.add(match[1] ?? "");
-      }
-    }
-    const delta = new Set<string>();
-    for (const name of added) if (name && !removed.has(name)) delta.add(name);
-    for (const name of removed) if (name && !added.has(name)) delta.add(name);
-    if (delta.size > 0) byFile.set(path, delta);
-  }
-  return byFile;
-}
-
-function names(text: string, symbol: string): boolean {
-  const escaped = symbol.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`\\b${escaped}\\b`).test(text);
-}
-
-/** Top-level helper declarations; keep this package-free for choose-journeys. */
-function declarations(source: string): Map<string, { text: string; exported: boolean }> {
-  const result = new Map<string, { text: string; exported: boolean }>();
-  const pattern =
-    /^(export\s+)?(?:declare\s+)?(?:async\s+)?(?:function|const|let|class|type|interface|enum)\s+([\w$]+)/gm;
-  const starts = [...source.matchAll(pattern)];
-  for (const [index, start] of starts.entries()) {
-    const end = starts[index + 1]?.index ?? source.length;
-    // A declaration's leading documentation belongs to it, not its predecessor.
-    let text = source.slice(start.index, end).trim();
-    const comment = text.lastIndexOf("/**");
-    if (comment >= 0 && /^\/\*\*(?:(?!\*\/)[\s\S])*\*\/\s*$/.test(text.slice(comment)))
-      text = text.slice(0, comment).trim();
-    result.set(start[2] ?? "", { text, exported: Boolean(start[1]) });
-  }
-  for (const match of source.matchAll(/^export\s*\{([^}]+)\}(?:\s+from\s+["'][^"']+["'])?/gm)) {
-    for (const item of (match[1] ?? "").split(",")) {
-      const [local, alias] = item
-        .trim()
-        .replace(/^type\s+/, "")
-        .split(/\s+as\s+/);
-      if (local) {
-        const name = alias ?? local;
-        const declaration = name === local ? result.get(local)?.text : "";
-        result.set(name, { text: `${declaration ?? ""}\n${match[0]}`, exported: true });
-      }
-    }
-  }
-  for (const match of source.matchAll(/^export default\s+([\s\S]*?)(?=^export |$(?![\s\S]))/gm))
-    result.set("default", { text: match[0].trim(), exported: true });
-  return result;
-}
-
-/** Changed exports, including exports using an edited private declaration. */
-export function changedExports(before: string, after: string): Set<string> {
-  const old = declarations(before);
-  const next = declarations(after);
-  const all = new Set([...old.keys(), ...next.keys()]);
-  const changed = new Set([...all].filter((name) => old.get(name)?.text !== next.get(name)?.text));
-  // Imports and top-level setup have no declaration owner. They can affect any export.
-  const preamble = (source: string) =>
-    source.slice(
-      0,
-      source.search(
-        /^(?:export\s+)?(?:async\s+)?(?:function|const|let|class|type|interface|enum)\s/m,
-      ),
-    );
-  if (preamble(before) !== preamble(after)) for (const name of all) changed.add(name);
-  let grew = true;
-  while (grew) {
-    grew = false;
-    for (const name of all) {
-      if (changed.has(name)) continue;
-      const text = `${old.get(name)?.text ?? ""}\n${next.get(name)?.text ?? ""}`;
-      if ([...changed].some((dependency) => names(text, dependency))) {
-        changed.add(name);
-        grew = true;
-      }
-    }
-  }
-  return new Set(
-    [...changed].filter((name) => old.get(name)?.exported || next.get(name)?.exported),
-  );
-}
-
-/** The imported name is the original export, not a local alias. */
-function importsChangedName(
-  file: string,
-  source: string,
-  target: string,
-  exports: Set<string>,
-  read: Change["read"],
-): boolean {
-  for (const match of source.matchAll(
-    /(?:import|export)\s+(type\s+)?(\{[^}]+\}|\*(?:\s+as\s+\w+)?|[\w$]+(?:\s*,\s*\{[^}]+\})?)\s+from\s*["']([^"']+)["']/g,
-  )) {
-    const clause = match[2] ?? "";
-    const statement = `import "${match[3]}"`;
-    if (!importsOf(file, statement, (path) => read(path) !== undefined).includes(target)) continue;
-    if (/\*/.test(clause)) return exports.size > 0;
-    if (!clause.startsWith("{") && exports.has("default")) return true;
-    const named = clause.match(/\{([^}]+)\}/)?.[1];
-    if (
-      named?.split(",").some((item) =>
-        exports.has(
-          item
-            .trim()
-            .replace(/^type\s+/, "")
-            .split(/\s+as\s+/)[0] ?? "",
-        ),
-      )
-    )
-      return true;
-  }
-  return false;
 }
 
 function git(args: string[]): string {

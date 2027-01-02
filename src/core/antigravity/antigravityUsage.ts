@@ -19,11 +19,14 @@ import {
   usageEnv,
 } from "./antigravityFolder";
 import {
+  type AgyRun,
+  namesUnattendedVersion,
   parseUsageGroups,
   parseUsageReport,
+  type ScheduledRead,
   spentHold,
   type UsageGroup,
-  type UsageLimit,
+  windowGroups,
 } from "./usageReport";
 
 export { usageEnv };
@@ -33,9 +36,11 @@ export { usageEnv };
  * docs/antigravity-client.md, "The allowance"). The program's own
  * print-mode usage report (`agy -p /usage --output-format json`) answers
  * without starting a turn, spending any of the plan or leaving a
- * conversation behind, so it is the one read: it runs every five minutes
- * while a crewmate's turn runs on the program and whenever the person opens
- * Subscriptions or presses Recheck allowance, never while the account is
+ * conversation behind, so it is the one read: it runs on the quota
+ * schedule like Claude's and Codex's (at start and every five minutes, at
+ * most once in five minutes; on a Mac only from agy 1.6.1), every five minutes while a crewmate's turn
+ * runs on the program and whenever the person opens Subscriptions or
+ * presses Recheck allowance, never while the account is
  * signed out and with the program's own automatic update switched off for
  * the run. Nothing here reads the program's saved sign-in or calls Google.
  *
@@ -43,7 +48,8 @@ export { usageEnv };
  * program starts every tool server named in its home's `~/.gemini`, so it
  * runs in a home of the app's own; a signed-out print-mode run opens
  * Google's sign-in in the browser, so the program's `agy usage` subcommand,
- * which exits at once when signed out and opens nothing, goes first; and
+ * which exits at once when signed out and opens nothing, goes before the
+ * report (a scheduled Mac read asks the version before both); and
  * the program never stops the servers it starts, so each run gets a process
  * group of its own, stopped whole when the run ends.
  */
@@ -75,13 +81,13 @@ const USAGE_REPORT_ARGS = [
   PRINT_TIMEOUT,
 ] as const;
 
+type AgyUsageProgram = { command: string; args: string[] };
+
 /**
  * The program a read starts, found in the person's own environment; the read
  * adds its arguments. A stand-in replaces it in tests.
  */
-export type AgyUsageLaunch = (
-  env: NodeJS.ProcessEnv,
-) => { command: string; args: string[] } | undefined;
+export type AgyUsageLaunch = (env: NodeJS.ProcessEnv) => AgyUsageProgram | undefined;
 
 export const defaultAgyUsageLaunch: AgyUsageLaunch = (env) => {
   const command = resolveAgyExecutable(env);
@@ -107,6 +113,8 @@ export async function readUsageReport(options: {
   /** A Terminal-sign-in account's read home (`<account>/usage-home`), made afresh for the read and removed after it. */
   readHome?: string;
   platform?: NodeJS.Platform;
+  /** For a read that may have nobody there. */
+  scheduled?: ScheduledRead;
   waitMs?: number;
   now?: () => number;
 }): Promise<UsageRead> {
@@ -143,17 +151,13 @@ export async function readUsageReport(options: {
     return { status: "unreadable", detail: "no home of the app's own to read in" };
   }
   try {
-    const checked = await runAgy(
-      program.command,
-      [...program.args, ...USAGE_CHECK_ARGS],
+    const held = await heldBeforeReport({
+      program,
       env,
-      CHECK_WAIT_MS,
-    );
-    if (checked instanceof Error) return { status: "unreadable", detail: checked.message };
-    if (checked.code !== 0) {
-      // i18n-exempt: a log detail for developers
-      return { status: "unreadable", detail: `sign-in check exit ${checked.code ?? "signal"}` };
-    }
+      platform,
+      scheduled: options.scheduled,
+    });
+    if (held) return held;
     const output = await runAgy(
       program.command,
       [...program.args, ...USAGE_REPORT_ARGS],
@@ -182,6 +186,48 @@ export async function readUsageReport(options: {
   }
 }
 
+type BeforeReport = {
+  program: AgyUsageProgram;
+  env: NodeJS.ProcessEnv;
+  platform: NodeJS.Platform;
+  scheduled: ScheduledRead | undefined;
+};
+
+/**
+ * Why the report must not run, if anything: on a Mac a read nobody asked for
+ * needs a version new enough, and every read needs the sign-in check to pass.
+ */
+async function heldBeforeReport({
+  program,
+  env,
+  platform,
+  scheduled,
+}: BeforeReport): Promise<UsageRead | undefined> {
+  if (platform === "darwin" && scheduled?.unasked()) {
+    const named = await runAgy(program.command, [...program.args, "--version"], env, CHECK_WAIT_MS);
+    if (!scheduled.eligible()) {
+      // i18n-exempt: a log detail for developers
+      return { status: "unreadable", detail: "the account is no longer read" };
+    }
+    if (scheduled.unasked() && !namesUnattendedVersion(named)) {
+      // i18n-exempt: a log detail for developers
+      return { status: "unreadable", detail: "no unattended read on this version" };
+    }
+  }
+  const checked = await runAgy(
+    program.command,
+    [...program.args, ...USAGE_CHECK_ARGS],
+    env,
+    CHECK_WAIT_MS,
+  );
+  if (checked instanceof Error) return { status: "unreadable", detail: checked.message };
+  if (checked.code !== 0) {
+    // i18n-exempt: a log detail for developers
+    return { status: "unreadable", detail: `sign-in check exit ${checked.code ?? "signal"}` };
+  }
+  return undefined;
+}
+
 /**
  * Runs the program once in a process group of its own (on Windows, a job of
  * its own) and answers its exit code and output. When the run ends, by
@@ -192,7 +238,7 @@ function runAgy(
   args: string[],
   env: NodeJS.ProcessEnv,
   waitMs: number,
-): Promise<{ code: number | null; stdout: string } | Error> {
+): Promise<AgyRun | Error> {
   const windows = hostPlatform() === "win32";
   return new Promise((resolve) => {
     let child: ReturnType<typeof spawn>;
@@ -296,8 +342,11 @@ function endLeftovers(group: RunGroup): void {
   setTimeout(() => killGroup(group, "SIGKILL"), STOP_GRACE_MS).unref?.();
 }
 
-/** How often the allowance is read while work runs on the program. */
+/** How often the allowance is read while work runs on the program, and at most as often on the quota schedule. */
 export const WORKING_READ_MS = 5 * 60_000;
+
+/** A scheduled tick that lands a little early still counts as the five minutes passed. */
+const SCHEDULE_SLACK_MS = 10_000;
 
 export type AntigravityAccount = {
   id: string;
@@ -338,10 +387,22 @@ export type AntigravityAllowanceDeps = {
   ) => void;
   /** A background read (working turn or active run-out) kept a new reading, so the shown allowance can move. */
   onWorkingRead?: () => void;
+  /**
+   * The quota schedule's read kept a new reading, with no turn and no press:
+   * shown without asking the other providers, which the schedule just did.
+   */
+  onIdleRead?: (accountId: string) => void;
+  /**
+   * Runs the schedule's read while no offer check runs: both renew agy's one
+   * sign-in token, and two renewals at once can lose it (#1789).
+   */
+  apartFromOfferChecks?: <T>(read: () => Promise<T>) => Promise<T>;
   /** Called when a folder account's token file is missing before a usage read starts. */
   onSignedOut?: (accountId: string) => void;
   /** Optional stand-in launcher passed to the default `readUsageReport` when `read` is omitted. */
   launch?: AgyUsageLaunch;
+  /** An explicit profile in tests (`hostPlatform`). */
+  platform?: NodeJS.Platform;
   read?: (account?: AntigravityAccount) => Promise<UsageRead>;
   now?: () => number;
   /** Starts a repeating timer and answers how to stop it; a stand-in replaces it in tests. */
@@ -356,8 +417,10 @@ const defaultEvery = (run: () => void, ms: number) => {
 
 /**
  * Reads the Antigravity allowance:
- * - While work runs on the active account, reads the active account alone every
- *   five minutes (and at turn start when five minutes have passed).
+ * - On the quota schedule (start and every five minutes, `onSchedule`) and
+ *   while work runs on the active account, reads the active account alone at
+ *   most once in five minutes (a turn reads at its start when five minutes
+ *   have passed).
  * - On the person's press (opening Intelligence, Refresh, or finishing a
  *   sign-in), reads every enabled signed-in Antigravity account, one at a time.
  * - When the active account runs out (`no_headroom`), reads the other enabled
@@ -367,9 +430,13 @@ const defaultEvery = (run: () => void, ms: number) => {
  */
 export class AntigravityAllowance {
   private pressInFlight: Promise<boolean> | undefined;
-  private activeInFlight: Promise<boolean> | undefined;
+  private activeInFlight: Promise<string | undefined> | undefined;
+  /** A turn's read waits on the one in flight, so that one may not be dropped for the turn. */
+  private activeForTurn = false;
   private queue: Promise<void> | undefined;
   private lastReadAt: number | undefined;
+  /** When a scheduled or turn-paced read of the active account last started, kept or not; a press does not set it. */
+  private lastTryAt: number | undefined;
   private running = 0;
   private stopTimer: (() => void) | undefined;
   /** Active account ids whose current run-out episode already read other accounts. */
@@ -457,7 +524,7 @@ export class AntigravityAllowance {
       const now = (this.deps.now ?? Date.now)();
       if (this.activeCandidate()?.id === accountId) this.lastReadAt = now;
       this.deps.onWorkingRead?.();
-      return spentHold(read.groups ?? groupsOf(read.windows), model, now);
+      return spentHold(read.groups ?? windowGroups(read.windows), model, now);
     });
   }
 
@@ -495,7 +562,26 @@ export class AntigravityAllowance {
     }
   }
 
+  /**
+   * The quota schedule asks for a reading (`QuotaService.scheduledListeners`), as it
+   * does of Claude and Codex while no turn runs and nobody pressed: the
+   * active account is read, at most once in five minutes, so a focus or a
+   * wake right after a read asks nothing more of the program. While a turn
+   * runs its own timer reads.
+   */
+  onSchedule(): void {
+    if (this.running > 0) return;
+    const now = (this.deps.now ?? Date.now)();
+    if (this.lastTryAt !== undefined && now - this.lastTryAt < WORKING_READ_MS - SCHEDULE_SLACK_MS)
+      return;
+    this.lastTryAt = now;
+    void this.readActive(true).then((read) => {
+      if (read) this.deps.onIdleRead?.(read);
+    });
+  }
+
   private workingRead(): void {
+    this.lastTryAt = (this.deps.now ?? Date.now)();
     void this.readActive().then((kept) => {
       if (kept) this.deps.onWorkingRead?.();
     });
@@ -526,14 +612,30 @@ export class AntigravityAllowance {
     ];
   }
 
-  private readActive(): Promise<boolean> {
-    if (this.activeInFlight) return this.activeInFlight;
-    const account = this.activeCandidate();
-    if (!account) return Promise.resolve(false);
+  /** Reads the active account; answers the account whose reading it kept. */
+  private readActive(idle = false): Promise<string | undefined> {
+    if (this.activeInFlight) {
+      if (!idle) this.activeForTurn = true;
+      return this.activeInFlight;
+    }
+    if (!this.activeCandidate()) return Promise.resolve(undefined);
+    this.activeForTurn = !idle;
     const run = this.enqueue(async () => {
-      const kept = await this.readOne(account);
-      if (kept) this.lastReadAt = (this.deps.now ?? Date.now)();
-      return kept;
+      // The account and the turns are judged when the program starts: waiting
+      // for an earlier read or an offer check may have outlived both.
+      const read = async () => {
+        const account = this.activeCandidate();
+        if (!account || (!this.activeForTurn && this.running > 0)) return undefined;
+        const scheduled = {
+          unasked: () => !this.activeForTurn,
+          eligible: () => this.activeCandidate()?.id === account.id,
+        };
+        if (!(await this.readOne(account, scheduled))) return undefined;
+        this.lastReadAt = (this.deps.now ?? Date.now)();
+        return account.id;
+      };
+      const apart = idle ? this.deps.apartFromOfferChecks : undefined;
+      return apart ? apart(read) : read();
     }).finally(() => {
       if (this.activeInFlight === run) this.activeInFlight = undefined;
     });
@@ -554,13 +656,14 @@ export class AntigravityAllowance {
     return run;
   }
 
-  private async readOne(account: AntigravityAccount): Promise<boolean> {
-    return (await this.readOnce(account)) !== undefined;
+  private async readOne(account: AntigravityAccount, scheduled?: ScheduledRead): Promise<boolean> {
+    return (await this.readOnce(account, scheduled)) !== undefined;
   }
 
   /** One read of the account, its windows recorded and told; undefined when it kept nothing. */
   private async readOnce(
     account: AntigravityAccount,
+    scheduled?: ScheduledRead,
   ): Promise<Extract<UsageRead, { status: "ok" }> | undefined> {
     if (account.geminiDir && !hasAntigravityTokenFile(account.geminiDir)) {
       this.deps.onSignedOut?.(account.id);
@@ -573,6 +676,8 @@ export class AntigravityAllowance {
           geminiDir: account.geminiDir,
           readHome: account.readHome,
           ...(this.deps.launch ? { launch: this.deps.launch } : {}),
+          ...(this.deps.platform ? { platform: this.deps.platform } : {}),
+          ...(scheduled ? { scheduled } : {}),
         }))
     )(account).catch(
       // i18n-exempt: a log detail for developers
@@ -607,23 +712,4 @@ export function antigravityAccounts(
           ...(home ? { readHome: home } : {}),
         };
       });
-}
-
-/**
- * A reading's groups when its read named none of its own: one group of
- * every window's own left and reset, naming no family, so it holds the
- * account as a whole.
- */
-function groupsOf(windows: readonly PushedWindow[]): UsageGroup[] {
-  const limits: UsageLimit[] = windows.flatMap((window) =>
-    window.utilization === undefined
-      ? []
-      : [
-          {
-            leftPercent: Math.max(0, Math.min(100, 100 * (1 - window.utilization))),
-            ...(window.resetsAt !== undefined ? { resetsAt: window.resetsAt } : {}),
-          },
-        ],
-  );
-  return [{ name: "", families: [], limits }];
 }

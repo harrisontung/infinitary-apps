@@ -154,6 +154,7 @@ class CharacterCatalog private constructor(json: JsonElement) {
     val fixedStars = FixedStars(json["fixedStars"]!!)
     val largeFleet = LargeFleet(json["largeFleet"]!!)
     val massiveFleet = MassiveFleet(json["massiveFleet"]!!)
+    val move = PhoneCrewMoves.Tuning(json["move"]!!)
 
     companion object {
         @Volatile private var source: (() -> String)? = null

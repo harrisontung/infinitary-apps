@@ -11,16 +11,18 @@
  * sequence is checked as a prefix. After each step the plan card is still
  * open under its id, no card_resolved is on the planner's record, the
  * planning task is open, and it has no children but its critiques, so no
- * plan part was filed. Where Critique is offered, how many critiques
- * started and whether the card waits off the stack is worked out here from
- * the steps alone: a press starts one while none runs and none finished on
- * the version shown, and sends the card away; the card waits while the
+ * plan part was filed. Critique is on the card after every step, off while a
+ * critique runs and Critique again once the newest one finished. How many
+ * critiques started and whether the card waits off the stack is worked out
+ * here from the steps alone: a press starts one while none runs, and sends
+ * the card away; the card waits while the
  * critique runs and, after a clear or findings verdict, until a planner
  * turn ends; a blocked verdict, a stopped critic or bringing it forward
  * brings it back at once.
  */
 
 import { onStage } from "@shared/cards";
+import * as m from "@shared/i18n/messages.generated";
 import { isPlanCritique, PLAN_CRITIQUE_ACTION } from "@shared/planCritique";
 import { describe, expect, it } from "vitest";
 import {
@@ -32,7 +34,9 @@ import {
   setup,
   tick,
 } from "../../../tests/helpers/crewHarness";
+import { PRIVACY } from "../../../tests/helpers/planCards";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 import { initOverflowDir } from "../overflow";
 import { seedProject } from "../workspace/seedProject";
 
@@ -64,10 +68,8 @@ function* sequences(length: number): Generator<Step[]> {
 const PLAN = {
   id: "meter-plan",
   title: "Plan: read the meter on its first paint",
-  actions: [
-    { id: "build", label: "Build it", default: true },
-    { id: "later", label: "Save and defer" },
-  ],
+  planParts: [PRIVACY],
+  actions: [],
 };
 const bodyAt = (revision: number) => `<p>The plan reads the meter, revision ${revision}.</p>`;
 
@@ -139,9 +141,9 @@ function expectedAfter(state: Expected, step: Step): Expected {
   }
 }
 
-/** Critique is offered while none runs and none finished on the revision shown. */
+/** Critique starts one while none runs and its card is on the stack, on a version one finished on too. */
 function offered(state: Expected): boolean {
-  return !state.running && state.doneAt !== state.revision;
+  return !state.running && !state.away;
 }
 
 async function run(steps: readonly Step[]): Promise<void> {
@@ -188,10 +190,11 @@ async function run(steps: readonly Step[]): Promise<void> {
   };
   for (const [index, step] of steps.entries()) {
     const at = `${steps.join(" > ")} (step ${index + 1})`;
+    const wasAway = state.away;
     let pressAnswer: { answer: unknown; startsOne: boolean } | undefined;
     if (step === "press" || step === "press-words") {
       const startsOne = offered(state);
-      // A press where Critique is not offered is the stale button a slow window could send.
+      // A press while one runs is the one a phone from before the button was marked off could send.
       const answer = await (async () =>
         h.supervisor.cardActions.act(
           cardId as string,
@@ -290,15 +293,20 @@ async function run(steps: readonly Step[]): Promise<void> {
     ).toEqual([]);
     expect(critiques(), at).toHaveLength(state.started);
     expect(
-      card?.actions.some((action) => action.critique),
+      card?.actions.map((action) => action.id),
       at,
-    ).toBe(offered(state));
-    expect(card?.actions.find((action) => action.default)?.id, at).toBe("build");
+    ).toEqual(["save-and-defer", "abandon", PLAN_CRITIQUE_ACTION, "approve"]);
+    const critique = card?.actions.find((action) => action.critique);
+    expect(critique?.off, at).toBe(state.running ? "critique-running" : undefined);
+    expect(critique?.label, at).toBe(
+      state.doneAt === undefined ? m.cardPlanCritique() : m.cardPlanCritiqueAgain(),
+    );
+    expect(card?.actions.find((action) => action.default)?.id, at).toBe("approve");
     expect(card && onStage(card), `${at}: on the stack`).toBe(!state.away);
     if (pressAnswer)
       expect(pressAnswer.answer, at).toEqual(
-        // A card off the stack refuses every choice until it returns; one on it refuses a Critique it no longer offers.
-        pressAnswer.startsOne ? {} : { refused: expect.stringMatching(/not offered|not ready/) },
+        // A card off the stack refuses every choice until it returns; one on it takes the press and starts nothing.
+        pressAnswer.startsOne || !wasAway ? {} : { refused: expect.stringMatching(/not ready/) },
       );
   }
 }
@@ -308,6 +316,9 @@ describe("no order of Critique presses closes or approves the plan, and the card
   const all = [...sequences(BOUND)];
 
   it(`holds for every sequence of ${BOUND} steps and its prefixes (${all.length} sequences)`, async () => {
-    for (const steps of all) await run(steps);
+    for (const steps of all) {
+      await run(steps);
+      await freeSpentMemory();
+    }
   }, 300_000);
 });

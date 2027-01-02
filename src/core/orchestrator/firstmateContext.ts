@@ -1,13 +1,8 @@
 import { cardAnswerLines } from "@shared/cardAnswerLines";
+import { isPlayableBody } from "@shared/cardBodyShape";
 import { ANSWER_DONE_ACTION_ID } from "@shared/cardLeave";
 import { cardPlaceWords } from "@shared/cardPlace";
-import {
-  type Card,
-  cardMessageText,
-  cardPresentation,
-  cardWord,
-  isPlayableBody,
-} from "@shared/cards";
+import { type Card, cardMessageText, cardPresentation, cardWord } from "@shared/cards";
 import { HOME } from "@shared/deviceNames";
 import { forgePlace } from "@shared/forge";
 import { inLanguage } from "@shared/i18n/current";
@@ -644,8 +639,8 @@ export class FirstmateContext {
 
   /**
    * The off offerings' count line. While nothing placed is available routing
-   * stands on a fallback rung that does route them, so the line says which
-   * (`ModelSlots.routable`).
+   * waits, or stands on a fallback rung that does route them, so the line
+   * says which (`ModelSlots.routable`).
    */
   private offModelsLine(): string | undefined {
     const view = this.options.offeredModels?.();
@@ -662,6 +657,9 @@ export class FirstmateContext {
     const rung = this.options.routingRung?.() ?? "placed";
     // i18n-exempt: the model list's line, served only to the first mate's model
     if (rung === "placed") return `off, run only when named: ${counts} - ${read}`;
+    // i18n-exempt: the model list's line, served only to the first mate's model
+    if (rung === "waiting")
+      return `off, run only when named: ${counts} - ${read}; no model in the captain's levels is available, so work that names none waits until one is`;
     // i18n-exempt: the model list's line, served only to the first mate's model
     const fallback =
       rung === "starter"
@@ -807,7 +805,7 @@ export class FirstmateContext {
     // captain had seen it"), so a reply under it is about it as under an open one.
     const aboutCard = replied
       ? (this.options.supervisor.cards.snapshot().find((card) => card.id === replied.cardId) ??
-        this.options.supervisor.cards.ended.get(replied.cardId))
+        this.options.supervisor.cards.ended.told.get(replied.cardId))
       : undefined;
     const requiredActionTask =
       aboutCard?.taskId && this.options.tasks.get(aboutCard.taskId)?.delivery?.captainAction
@@ -1019,7 +1017,7 @@ export class FirstmateContext {
       secrets_locked: whole(
         this.options.secretAsks?.restartLocked?.()
           ? // i18n-exempt: served to the first mate model, not shown to a person
-            "Secrets started locked on Linux. Point the captain to the unlock card in any computer’s window, or Settings → Secrets if hidden. Never write an unlock script or ask for the password."
+            "Secrets started locked on Linux. Point the captain to the unlock card in any computer’s window, or Settings → Secrets if hidden; on a phone, Settings → Secrets approvals. Never write an unlock script or ask for the password."
           : undefined,
       ),
       // Per project, so a count that moves sends that project's count alone (INF-16819).

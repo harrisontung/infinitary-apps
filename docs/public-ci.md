@@ -15,12 +15,19 @@ A fork's pull request never starts it, even when its branch looks like an intern
 
 The project's own Linux jobs run on GitHub's hosted Ubuntu, which costs nothing a minute in a public project and leaves the project's own machines to the Mac, Windows and signing work.
 The branch check each push of a task branch starts runs there too (INF-6330's plan): on hosted four-processor Ubuntu its steps take about as long as on the project's own Linux places, so those places no longer hold it.
-Leave the repository variables `LINUX_RUNNER` and `RELEASE_LINUX_PACKAGES_RUNNER` unset on the destination, and set `LINUX_QUEUES` to `{"watch":"shell-pc-linux"}`: every Linux job but one then falls back to `ubuntu-24.04` (`docs/testing.md`, "Each Linux job's kind").
-The one exception is the swept batch's watch, which reads the run while a failure can still cancel batch work: it takes one of the PC's Linux places, so it holds none of GitHub's Linux machines the batch's own checks queue for ("The swept batch" in `docs/testing.md`).
+Leave the repository variables `LINUX_RUNNER`,
+`LINUX_QUEUES` and `RELEASE_LINUX_PACKAGES_RUNNER` unset on the destination:
+every Linux job then falls back to `ubuntu-24.04` (`docs/testing.md`,
+"Each Linux job's kind").
+The swept batch's watch,
+which reads the run while a failure can still cancel batch work,
+runs there whatever a variable says,
+so no batch waits for a machine of the project's own ("The swept batch" in `docs/testing.md`).
 Only the project's own batch branches reach it, never an outside fork's.
 An outside contributor's pull request takes hosted Ubuntu before any variable, so no variable can send it to the project's own machines ("Outside contributors").
 The existing private project keeps its variables until it is archived, since GitHub bills its hosted minutes.
 The Windows installer's unsigned build runs on hosted `windows-2025` whenever `WINDOWS_RUNNER` is unset (`docs/windows.md`, "The checks"); leave it unset.
+The installer's check runs on hosted `windows-2025` for every batch, release and request, and no variable moves it.
 The batch and the alpha run the Mac lanes (the Mac's unit tests,
 replay and package,
 eight parallel journeys groups and twelve of thirteen desktop journey groups) on GitHub's `macos-15` Macs;
@@ -34,14 +41,15 @@ GitHub runs up to 50 of the organization's Mac jobs at once,
 so a batch's 22 hosted Mac jobs,
 crew requests and outside contributor Mac lanes run side by side,
 and the project's own Macs are left to phone checks and that one group.
-The other Mac jobs, the fresh Windows 11 check, signing and TestFlight keep their runner variables and stay on the project's own machines.
+The other Mac jobs, the Windows update check a request asks for, signing and TestFlight keep their runner variables and stay on the project's own machines.
 Use neutral runner registration names that identify platform and queue, not people or machines.
 Keep routing labels intact, and verify an ordinary internal batch and release rehearsal select their existing lanes.
 Do not share reusable runner workspaces, dependency stores, caches or deployment artifacts with untrusted jobs.
 
 ## Outside contributors
 
-An outside contributor's pull request runs only on GitHub's hosted machines, whatever the routing variables say (`docs/testing.md`, "An outside contributor's pull request"):
+An outside contributor's pull request runs only on GitHub's hosted machines, whatever the routing variables say (`docs/testing.md`, "An outside contributor's pull request").
+Its Mac jobs are a run of their own, `contributors-mac.yml`, which starts only once every other check passed ("Starting a reviewed version"):
 
 - the branch check and the docs site's check on hosted Ubuntu;
 - the tests the swept batch runs:
@@ -54,7 +62,11 @@ An outside contributor's pull request runs only on GitHub's hosted machines, wha
 - the Android app's build, JVM tests, pictures and emulator journeys on hosted Ubuntu, when the change reaches it.
 
 A failed test group, Mac lane or Linux journey group first runs its failed test files three more rounds on the same version in its own job, as the swept batch confirms its own, and passes when every round passes (`docs/testing.md`, "An outside contributor's pull request").
-When a `contributors.yml` job fails or times out, `contributor-stop.yml` stops the remaining checks in that attempt, including queued Mac jobs; a group under its confirm has not ended, so the stop waits for it.
+When a `contributors.yml` or `contributors-mac.yml` job fails or times out,
+`contributor-stop.yml` stops the remaining checks in that attempt,
+including queued Mac jobs;
+a group under its confirm has not ended,
+so the stop waits for it.
 It starts on GitHub's event, or by `outside-start.yml` for a rerun that workflow asked for.
 On each outside pull request attempt it reads the attempt and its jobs from hosted Ubuntu, without checking out code or taking write permission.
 It stops each reusable workflow call through its concurrency group, keyed by run, attempt and call.
@@ -63,7 +75,11 @@ The failing job keeps its log for the failed-check note.
 
 Nothing from an outside change runs on the project's own machines before the captain's merge click.
 The click puts it in line for the swept batch, which carries it with its author's own commits under one merge commit, and GitHub reads its pull request merged once the batch merges (`docs/forge.md`, "An outside pull request in a batch").
-So from the click on, the batch's checks run it on the project's own machines with the batch's other changes, the fresh Windows 11 check and the signed installer checks included, and that batch's alpha ships it (`docs/alpha.md`); the phone check and TestFlight meet it at the next phone release (`docs/ios.md`).
+So from the click on,
+the batch's checks run it with the batch's other changes,
+the fresh Windows check and the signed installer checks included,
+and that batch's alpha ships it (`docs/alpha.md`);
+the phone check and TestFlight meet it at the next phone release (`docs/ios.md`).
 
 ### How an outside pull request moves
 
@@ -89,7 +105,10 @@ So from the click on, the batch's checks run it on the project's own machines wi
    filing no follow-up;
    the first mate starts it under the intake rules' standing yes as a fresh review task naming the pull request's number,
    with up to three reviews still reading at once ("The review" in `docs/outside-intake.md`).
-   A crewmate reads its whole change against `main`, never runs it, and either asks for changes or passes that exact version in a comment whose hidden last line names it.
+   A crewmate reads its whole change against `main`,
+   never runs it,
+   has GitHub run `main`'s own checks over it as data ("Intake"),
+   and either asks for changes or passes that exact version in a comment whose hidden last line names it.
    `outside-start.yml` then starts the runs waiting on that version with no click ("Starting a reviewed version").
    A version that changes anything in `.github/` gets a run card instead:
    what the review found,
@@ -99,7 +118,7 @@ So from the click on, the batch's checks run it on the project's own machines wi
    The captain's click on Run its checks approves the runs waiting on that version and nothing else, once any of the project's own batch or alpha checks finish.
    Each new version, whoever pushed it, needs a new review.
 5. **GitHub's machines run them, and the crew shows the merge card.**
-   The checks in the list above run on the pull request's own version, merged with the current `main`.
+   The checks in the list above run on the pull request's own version, merged with the current `main`: those on Linux and Windows first, and those on GitHub's Macs only once all of them passed.
    If any check fails, the failed-check note sends the pull request back to its author ("The failed-check note"), and the author's next push brings it back to the round.
    When every failed check also fails on `main`,
    the note tells the author so and the pull request waits on `main` instead:
@@ -109,8 +128,9 @@ So from the click on, the batch's checks run it on the project's own machines wi
    the crew brings it up to date on the author's own branch with an update that leaves the reviewed behavior as it was,
    reviews only that update,
    and lets the checks run again on GitHub's machines,
-   on the pass or click the reviewed version had,
-   or on the merge click's kept approval ("Carrying it to the merge" in `docs/outside-intake.md`).
+   which `outside-start.yml` starts on the reviewed version's pass and in its place in line ("Check starts" in `docs/outside-intake.md`),
+   without the Macs when the reviewed version passed on them;
+   "Carrying it to the merge" there names the few updates a pass does not reach.
 6. **The captain approves it into the next batch.**
    Only the captain's click approves the contributor's pull request; no standing rule that lets a change merge on its own covers an outside one.
    The click sends one approving review under the captain's sign-in and puts the approved version in line; the batch carries it unchanged, and its pull request reads merged when the batch merges.
@@ -119,8 +139,12 @@ So from the click on, the batch's checks run it on the project's own machines wi
    An author's later push needs a new review and a new click; the crew's own update after the click keeps it, once the crew declares that the update changed nothing reviewed.
 
 The crew's safety rule: a crewmate reviewing an outside pull request runs nothing from it on the project's own machines or the captain's computers before the click; it reads the change and GitHub's runs, and starts nothing on the project's own runners for it.
+The one run it asks for, `outside-checks.yml`, takes GitHub's hosted Ubuntu and loads nothing of the change as code ("Intake").
 The fork guard on the project's own runners refuses a job whose pull request comes from another copy of the project in any case.
-A check requested by hand carries no pull request, so that guard never sees it; the request itself refuses a version no branch of the project holds ("A check requested by hand").
+A check requested by hand carries no pull request,
+so that guard never sees it;
+the request itself refuses a version no branch of the project holds,
+except in the two workflows that run nothing of it ("A check requested by hand").
 
 Routing is not the guard: a pull request runs the check files it carries, so it can send itself to the project's own machines by editing them.
 The guards are GitHub's approval of each outside run and the fork guard on the project's own runners.
@@ -132,16 +156,34 @@ where a change could choose its own machines,
 also takes the captain's click on a run card that shows each check file it edits (`docs/outside-intake.md`,
 "The review").
 The check files are what decide which checks run, where they run and what installs: `.github/`, `scripts/`, every `package.json` and `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `patches/`, `packaging/` and the `electron-builder*.yml` files.
-`check-file-flag.yml` marks such a pull request before anyone approves a run: it labels it `edits checks` and names its check files in one comment, and removes the label once a later version edits none (`scripts/check-file-flag.mjs`).
-It also labels a pull request whose changed files GitHub lists only in part, since GitHub lists at most 3,000, and says so in that comment.
+`check-file-flag.yml` marks such a pull request before anyone approves a run:
+it labels it `edits checks` and names in one comment the check files its own change edits,
+and removes the label once a later version edits none (`scripts/check-file-flag.mjs`).
+It also labels a pull request whose files it cannot tell for certain, and says so in that comment ("The files a pull request changes").
 It marks and never fails or blocks a pull request, and leaves the project's own pull requests alone.
 Like the agreement check below, it runs from the default branch on `pull_request_target`, checks out only its script and `scripts/intake-labels.mjs`, never the pull request's code, uses no secret beyond its own token, holds only issue and pull request writes (GitHub refuses a label on a pull request without pull request writes), and runs on GitHub's hosted Ubuntu (`tests/check-file-flag.test.ts`).
 Started by hand with a pull request number, it reads any pull request of the project, its own included, so the flag can be proved before an outside copy exists.
 Keep fork workflow write tokens and secrets restricted at the host: an outside pull request gets a read-only token and no secrets.
 
+### The files a pull request changes
+
+GitHub's file list for a pull request (`/pulls/{number}/files`) counts from the base commit GitHub keeps for it, which can stay an older `main` than the one its author merged in.
+The list then names files only `main` changed, and leaves out a change of `main`'s that the author's version took back.
+GitHub's comparison of `main` with the version (`/compare/main...{version}`) counts from the newest `main` the version holds, so `ownFiles` in `scripts/intake-labels.mjs` goes by it.
+The check-file flag, the start below and GitHub's side of intake (`scripts/intake/shadow/fetch-items.mjs`) all read a pull request's files through it.
+
+- The comparison names at most 300 files and does not say when it left some out.
+  The list, which holds up to 3,000, stands in then, and only when it counts from the same commit.
+- Where the two differ, an older kept base explains it.
+  When none does, or no whole answer is left, the files are not certain: the flag labels the pull request and says so, and the start leaves the version to a maintainer's click.
+
+`tests/own-files.bounded.test.ts` checks this over every small history of `main` and a version, with each wrong, cut or refused answer it names.
+
 ### Starting a reviewed version
 
-`outside-start.yml` starts an outside version's waiting runs once a review passed it, and reruns failed or cancelled ones (`scripts/intake/start-checks.mjs`).
+`outside-start.yml` starts an outside version's waiting runs once a review passed it,
+or passed the version the crew brought up to date to it,
+and reruns failed or cancelled ones (`scripts/intake/start-checks.mjs`).
 The conditions it reads again before each start, and its limits, are in `docs/outside-intake.md`, "Check starts".
 
 - It runs from the default branch on GitHub's hosted Ubuntu, one at a time: when a comment holds a review's pass, when a run of `main.yml` ends, and on a timer.
@@ -149,45 +191,80 @@ The conditions it reads again before each start, and its limits, are in `docs/ou
   So while a version waits only for room, or a run it started has not ended and may need a rerun, the job stays and looks every 10 minutes, and after five hours it starts itself again.
 - GitHub raises its usual events for a run this workflow approves, so the early stop and the failed-check note follow by themselves, as after a person's click.
   GitHub documents no event for a rerun that a workflow's own token asks for,
-  so this workflow starts `contributor-stop.yml` for each `contributors` rerun,
+  so this workflow starts `contributor-stop.yml` for each `contributors` or `contributors-mac` rerun,
   and `failed-checks.yml` once a rerun ends and is not rerun at once ("The failed-check note").
   A rerun that ends in the minute between two such jobs, or after a refused write ended one, gets no note until the version's next run ends.
 - It has no model.
   It checks out only its own scripts, never the pull request's code, reads what a contributor wrote as data and uses no secret beyond its own token.
+- It passes over a version that conflicts with `main`, which spends no start and keeps its place in line until `main` is brought in.
+  Once fewer than three versions stand before such a version, it hands it over to the crew, which then brings `main` in ("A version that conflicts with main" in `docs/outside-intake.md`).
+  It does so by starting `outside-conflict.yml`, whose run holds the pull request's number and the version in its name, and it reads those names to hand no version over twice.
+  That workflow runs no model, checks out nothing, and its token can read and write nothing: its success is the event the app's rule waits for.
+  It looks for such versions in every look, also while every place is taken, and reads nothing more for them while none conflicts.
+- It starts a version only when its files are certain ("The files a pull request changes"), none is in `.github/`, and git's own id of that folder is the same as in the `main` the version holds.
+  A version whose files GitHub cannot give waits alone, and the line goes on.
 - Its token's only write is Actions runs, so it cannot merge, push, approve a review, comment or label; the note it starts can comment and label.
-- It approves the newest waiting run of each workflow on that version, `contributors` first, and never a run whose branch is the project's own, since GitHub also holds some of those.
+- It approves a version in two steps: the newest waiting run of each workflow but `contributors-mac`, `ci` first, and then `contributors-mac` once all of those passed.
+  It never approves a run whose branch is the project's own, since GitHub also holds some of those.
+- GitHub holds and approves whole runs, which is why the Mac jobs are a run of their own.
+- When a crew update's Linux checks passed and a version it leads from passed everything,
+  a job on GitHub's Macs included,
+  it deletes the update's Mac run instead,
+  and starts `failed-checks.yml` for the version.
+  A run nobody approved otherwise reads as a check still owed, and GitHub keeps one for 30 days.
 - GitHub counts an approved run as its second attempt, so its third rerun is the fifth.
-- It starts and reruns nothing beside a batch,
-  main check or release of the project's own or in the 10 minutes after a batch passed,
-  and runs at most two outside versions at once,
+- It runs at most three outside versions at once,
   one an author,
-  and starts at most 20 a day.
+  and starts at most 60 a day, counted by their `ci` runs.
+  A new version starts beside the project's own batch,
+  main check or release;
+  a rerun waits until none is queued or running and 10 minutes have passed since a batch passed,
+  as does a start the crew makes by hand.
+- Each version uses at most 9 of GitHub's 50 Macs at once, so three fit beside a batch's 22:
+  `contributors-mac.yml` gives `verify.yml` the number of lanes that may run together (`lanes_at_once`), one fewer when the change edits a journey, whose run takes a Mac of its own.
+  Batches, main checks and releases pass no number and keep every lane at once.
+- A version pushed before the Mac jobs had their own run takes up to 22 Macs in its one `contributors` run,
+  so at most two versions run while one of those does ("Check starts" in `docs/outside-intake.md`).
+- It reads the limits all versions share before it reads any version, and again after each start,
+  so a full day or three running versions turns the rest of the line away unread, and a full day holds no rerun.
   A run GitHub still lists as queued with no change for 24 hours counts for nothing here: GitHub can lose a run before giving it a job, and then neither starts it nor lets anyone cancel it.
 - When GitHub refuses a write, its job fails and names the pull request.
-- A job reads a passed version with no waiting run once, so when a pull request is closed and reopened at that version, its new runs wait for the next job.
-- It looks for a pass among a pull request's last 100 comments; an older one needs a new comment.
+- A job reads a version whose Linux checks failed again only after it reran them, and a passed version with no waiting run once,
+  so when a pull request is closed and reopened at that version,
+  its new runs wait for the next job.
+- It looks for a pass and for crew-update marks among a pull request's last 100 comments; an older one needs a new comment.
+- A crew update wakes no job itself: the next look, by the timer or a job that stayed, finds it.
 
 `GITHUB_STARTS` in `scripts/intake/sending.mjs`, read from `main` just before each version is started or rerun, turns it off.
 Started by hand with a pull request number, it is a dry run that says what it would start or rerun, and why not; with none, it looks at every pull request as the timer does.
-`tests/outside-start.test.ts` runs the workflow's own step, and `tests/outside-start.bounded.test.ts` checks the rule in every combination of its facts and every order of six events.
+`tests/outside-start.test.ts` runs the workflow's own step,
+and `tests/outside-start.bounded.test.ts` checks the rule in every combination of its facts and every order of six events,
+hand-overs among them.
 
 ### The failed-check note
 
 `failed-checks.yml` tells an outside pull request's author which checks failed, so the pull request goes back to them before any review starts (`scripts/failed-checks.mjs`).
 It starts when `ci`,
-`contributors` or `docs-site` finishes a run for a pull request from another copy of the project,
+`contributors`, `contributors-mac` or `docs-site` finishes a run for a pull request from another copy of the project,
 by GitHub's event or,
-for a rerun `outside-start.yml` asked for,
+for a rerun `outside-start.yml` asked for or an update whose Mac run it deleted,
 by that workflow,
 which names the run and its version;
 the project's own branches start nothing here.
 
-- It reads every job of that version's newest run of each of the three workflows and keeps the failed and timed-out ones; a run GitHub marked failed without starting a job, such as an unapproved run of a closed pull request, names nothing.
-- A run cancelled after one of its jobs failed is read as a failed run: `contributor-stop.yml` cancels the rest of a `contributors` attempt once a job fails, so such a run usually ends cancelled.
+- It reads every job of that version's newest run of each of the four workflows and keeps the failed and timed-out ones;
+  a run GitHub marked failed without starting a job,
+  such as an unapproved run of a closed pull request,
+  names nothing.
+- A run cancelled after one of its jobs failed is read as a failed run:
+  `contributor-stop.yml` cancels the rest of a `contributors` or `contributors-mac` attempt once a job fails,
+  so such a run usually ends cancelled.
   A cancelled run with no failed job, such as a rerun stopped before any job ended, checked nothing and writes nothing, so it leaves an earlier run's comment and label as they were; main's reading below passes over such a run by the same rule.
 - It leaves out a job whose check also failed in main's newest finished run of `main.yml` that checked something, matching the check by the innermost level of the job's name without its trigger (`scripts/ci-job-names.mjs`), so the contributor's `Integration tests (Linux; group 1/2)` and main's are one check.
   A cancelled run with no failed job, such as a paused run or one that left an outside merge to the next batch, checked nothing and is passed over; a run cancelled after a job failed, so a newer run could start, still counts.
-  Only the jobs `contributors` runs through `verify.yml` and `linux-startup.yml` have a counterpart on main; main runs none of the jobs `ci` and `docs-site` run on a pull request, so those are never left out.
+  Only the jobs `contributors` and `contributors-mac` run through `verify.yml` and `linux-startup.yml` have a counterpart on main;
+  main runs none of the jobs `ci` and `docs-site` run on a pull request,
+  so those are never left out.
   Whenever main's newest run has any failed job, the comment adds a line saying main is failing too, so a check it names may not be the contributor's to fix.
 - It writes one comment per version, saying it was posted automatically and naming each failed job with a link to its log and then, without links, any failed job it left out because main fails it too, and edits that comment when a later workflow of the same version finishes.
 - A version whose every failed check also fails on main gets a comment naming those checks without links,
@@ -199,7 +276,7 @@ the project's own branches start nothing here.
 - A run of the same version,
   such as a maintainer's rerun,
   reads the version again;
-  once every run of the version ended and nothing the comment names is left for the pull request to fix,
+  once every run of the version ended, a Mac run not yet approved counting as one that has not, and nothing the comment names is left for the pull request to fix,
   it edits the comment to say so,
   and when the note put the label on and both required checks pass,
   it takes the label off and adds `needs triage`,
@@ -212,7 +289,15 @@ the project's own branches start nothing here.
   so the required checks leave the label on ("Intake");
   the recheck takes it off within 30 minutes once no required check fails,
   since the update answers what the author was asked ("Whose turn it is" in `docs/outside-intake.md`).
-  Once every run of `ci`, `contributors` and `docs-site` at that version finished passing and both required checks pass, the note takes off the label its comment put on a version the crew's updates lead from, while that comment still names a check, and adds `needs triage`, as the author's push does; it writes no comment, since the crew's update comment already said what changed.
+  Once every run of `ci`,
+  `contributors`,
+  `contributors-mac` and `docs-site` at that version finished passing and both required checks pass,
+  the note takes off the label its comment put on a version the crew's updates lead from,
+  while that comment still names a check,
+  and adds `needs triage`,
+  as the author's push does;
+  it writes no comment,
+  since the crew's update comment already said what changed.
 - A rerun checks the same merge with `main` as the run's first attempt, since GitHub reruns a run at its first commit: it settles a failure main shared by chance, such as a flaky test or a machine fault, but a check that main's own code fix made pass fails again, and the note names it, so the author's next push checks the version against the fixed `main`.
 - A run of an older version, once a newer push replaced it, or of a closed pull request writes nothing.
 
@@ -221,22 +306,43 @@ GitHub runs a `workflow_run` workflow from the default branch, so it checks out 
 
 ### A check requested by hand
 
-A check requested by hand (`workflow_dispatch`) runs only a version a branch of this project holds.
+A check requested by hand (`workflow_dispatch`) runs only a version a branch of this project holds, with one exception below.
 GitHub hands out any commit a pull request holds, another copy's included, at this project's own address, so a request naming an outside pull request's commit or `refs/pull/<number>/head` would otherwise check out and run the contributor's code on the project's own machines.
 `verify.yml`, `source-journeys.yml`, `windows.yml` and `linux-packages.yml`, the workflows whose request names the version it checks (`ref`), open with the same step, "Check a branch of this project holds the requested version":
 
 - it reads the project's branches and tags as commits alone, with no file of any version, and fetches nothing more (`GIT_NO_LAZY_FETCH`);
 - it reads the name as `actions/checkout` does: a full commit id, a branch or tag by its full name, or a short name of a branch, else of a tag;
 - it passes when a branch holds that commit, whether as its newest version or an older one, and when the request names no version, so the request's own branch runs;
-- it refuses a commit only a pull request or a tag holds, any other full name such as `refs/pull/7/head`, and a name no branch or tag has, and the run checks nothing.
+- it refuses a commit only a pull request or a tag holds, any other full name such as `refs/pull/7/head`, and a name no branch or tag has, and the run checks nothing;
+- it fails after five minutes when GitHub leaves its fetch hanging, and the request is sent again.
 
-In `verify.yml` it is a step of the `request` job, which every other job needs, so no other job of a refused request starts.
+`ci.yml` takes the same step for a held batch's focused request,
+whose version is its `focused_version` (`docs/testing/first-repair.md`):
+it runs before that job's checkout,
+and the job runs only on GitHub's hosted Linux with a token that reads.
+
+The exception is `outside-checks.yml`, and `outside-review.yml`, whose checks job takes the same steps:
+each is requested for a version only an outside pull request holds.
+Neither checks that version out to run it:
+the job runs on GitHub's hosted Ubuntu with a token that only reads and no key,
+and lays the version over `main` as data,
+where `scripts/intake/review/load-guard.mjs` refuses to load any of it as code ("Intake").
+
+In `verify.yml` that step is part of the `request` job, which every other job needs, so no other job of a refused request starts.
 In the other three it runs before the checkout of each job that starts the run, every group of `source-journeys.yml` and the build of `windows.yml` and `linux-packages.yml`, and their later jobs need the build, so a refused version never reaches the clean Windows machine and no job checks it out.
 Under the routing variables above, those first jobs run on GitHub's hosted machines; on one of the project's own places the step still runs nothing of the version, since it reads commits alone.
-A call from another workflow (`main.yml`, `release.yml`, the swept batch, an outside pull request's `contributors.yml`) skips it: the caller chose the version, and an outside pull request's call runs on GitHub's machines alone.
+A call from another workflow (`main.yml`,
+`release.yml`,
+the swept batch,
+an outside pull request's `contributors.yml` and `contributors-mac.yml`) skips it:
+the caller chose the version,
+and an outside pull request's call runs on GitHub's machines alone.
 It cannot stop a version someone with push access first put on a branch of the project; that stays the crew's safety rule above.
 After a refusal only the steps that run after any failure go on, such as keeping results, and none of them checks out the requested version: a checkout's second try runs only once its first try failed, and the journeys' timing exporter checks out the workflow's own commit.
-`tests/requested-version.test.ts` holds the four steps equal, holds that no checkout of the requested version and no later job runs once the step refused, and runs the step against a stand-in for GitHub's address that hands out a pull request's commit, as GitHub does.
+`tests/requested-version.test.ts` holds those four steps equal and `ci.yml`'s to their script,
+holds that no checkout of the requested version and no later job runs once the step refused,
+and runs the step against a stand-in for GitHub's address that hands out a pull request's commit,
+as GitHub does.
 
 ### Intake
 
@@ -260,7 +366,14 @@ GitHub sorts each new outside issue and pull request with no model, and a mainta
   so a reply asking for changes holds although both checks pass,
   until its author answers it or the crew pushes an update;
   after an update the recheck takes the label off within 30 minutes once no required check fails ("Whose turn it is" in `docs/outside-intake.md`).
-  A failed run of `ci`, `contributors` or `docs-site` also adds the label through the failed-check note, unless every failed check also fails on `main`, and a passing rerun of that version, or the crew's update of it whose every check passes, takes the note's label off again, even after such a reply ("The failed-check note").
+  A failed run of `ci`,
+  `contributors`,
+  `contributors-mac` or `docs-site` also adds the label through the failed-check note,
+  unless every failed check also fails on `main`,
+  and a passing rerun of that version,
+  or the crew's update of it whose every check passes,
+  takes the note's label off again,
+  even after such a reply ("The failed-check note").
 - **The triage mark.**
   `triage-mark.yml` reads each new comment (`scripts/triage-mark.mjs`).
   A comment from an account that can write to the project, judged by GitHub's collaborator permission API and never by the comment's author relation, may end with `<!-- infinitary-triage v1 disposition=NAME -->`.
@@ -280,16 +393,45 @@ GitHub sorts each new outside issue and pull request with no model, and a mainta
   A disposition that closes nothing opens an issue closed as not planned again,
   such as a declined idea whose author said what the answer missed (`docs/outside-intake.md`,
   "The reply that turns an idea down").
-  Every disposition also takes `needs reproduce` and `needs maintainer` off, the labels that hand an issue to the maintainers' own rounds (`docs/outside-intake.md`, "The hand-off").
+  Every disposition also takes `closed by timer` off,
+  and `needs reproduce` and `needs maintainer`,
+  the labels that hand an issue to the maintainers' own rounds (`docs/outside-intake.md`,
+  "The hand-off").
   Every disposition but the two that wait on the author takes `waiting on author` off too, and a pull request closes with no reason, which GitHub keeps for issues.
   The same mark from anyone else changes nothing, and a name off the list is no mark.
   When an item's own author comments while it is labeled `waiting on author`, the label comes off and `needs triage` goes on, so the next answer reads the reply.
+  An issue the crew filed for a person on Discord counts the comments that carry that person's words over as theirs,
+  here and for the timer below,
+  which mentions no account there (`docs/outside-intake.md`,
+  "Filed from Discord").
+  When its author comments on a pull request the timer closed, labeled `closed by timer`, the pull request opens again and `needs triage` goes on.
+  Where GitHub cannot open it again, such as when its branch is gone, one comment asks for a new pull request that links it.
+  One a person closed since stays closed.
 - **The timer.**
-  `waiting-on-author.yml` runs each day on hosted Ubuntu and reads only open items labeled `waiting on author` (`scripts/waiting-on-author.mjs`).
-  An item starts waiting at the later of the label's newest addition and its author's newest comment, reopening or push.
-  After 14 days it gets one reminder; 14 days after that reminder it closes, issues as not planned, with a note inviting a new one that links it.
+  `waiting-on-author.yml` runs each day on hosted Ubuntu and reads the open items labeled `waiting on author` and the open outside drafts (`scripts/waiting-on-author.mjs`).
+  An item starts waiting at the latest of the label's newest addition,
+  the newest request and its author's newest comment,
+  reopening,
+  push or change of draft;
+  a draft,
+  when its author last did anything on it.
+  After 14 days it gets one reminder, which links the request.
+  14 days after that reminder it closes:
+  an issue as not planned,
+  with a note inviting a new one that links it,
+  and a pull request with the label `closed by timer` and a note that a reply opens it again.
+  A pull request whose version passed its review and lacks only `main` gets neither: after 14 days it goes back to the maintainers (`docs/outside-intake.md`, "Missing basics").
   Just before either, it asks whose turn the item is from what happened on it (`docs/outside-intake.md`, "Whose turn it is").
   It leaves alone an item that no longer waits on its author, or that intake does not answer.
+- **Missing basics.**
+  `missing-basics.yml` runs every 30 minutes, after each push to a pull request and by hand, on hosted Ubuntu with no model (`docs/outside-intake.md`, "Missing basics").
+  One job, which only reads, finds what each open outside pull request's newest version lacks: its size, a conflict with `main`, a release note, a language, a commit's account or edits by maintainers.
+  It reads a pull request's files as text from git and never checks out, imports or runs one.
+  A second job, on `main` alone, holds the issue and pull request writes and takes only those findings, as data.
+  It posts one comment a version,
+  on an `accepted` pull request only and never on one a review passed that lacks only `main`,
+  and applies its `changes-requested` mark itself,
+  since a bot's comment starts no workflow.
 - **Whose turn it is.**
   `whose-turn.yml` runs every 30 minutes on hosted Ubuntu and reads every open outside issue and pull request (`docs/outside-intake.md`, "Whose turn it is").
   It corrects the labels that say whose turn it is where a failed, late or overlapping run of the scripts above left them wrong or missing (`scripts/turn-labels.mjs`).
@@ -303,7 +445,8 @@ GitHub sorts each new outside issue and pull request with no model, and a mainta
   A list with no model reads metadata;
   a reader,
   a drafter,
-  a checker and a judge run Claude Code with no shell,
+  a checker,
+  a judge and a closer run Claude Code with no shell,
   web or write tool,
   signed in by a dedicated Claude plan's token,
   which is a secret of the `intake-agents` environment that admits only `main`;
@@ -331,6 +474,61 @@ GitHub sorts each new outside issue and pull request with no model, and a mainta
   and a day uses no more of the plan than 60 full batches of 20 would,
   a smaller one counting as its share (`docs/outside-intake.md`,
   "On GitHub").
+- **Pull requests reviewed on GitHub.**
+  `outside-review.yml` reviews each outside pull request's newest version before its checks run,
+  and writes nothing while `GITHUB_REVIEWS` in `scripts/intake/sending.mjs` is false (`docs/outside-intake.md`,
+  "Reviewed on GitHub").
+  While that is so it starts by hand alone, never on a pull request event, and every job checks out `main` alone: a list with no model writes the change as text from git.
+  A job with no key lays the change over `main` as data and runs `main`'s own checks there, loading none of it as code (`scripts/intake/review/load-guard.mjs`).
+  Another job with no key runs what the reviewer asks to try on `main`'s own code,
+  as an account with no network, no rights and none of this machine's folders (`scripts/intake/review/try-fence.sh`).
+  That job is handed the tries alone,
+  and a script on the reviewer's machine refuses a try that holds a line the change adds.
+  Five readers run Claude Code with file reads inside that checkout,
+  or a trial's folder of `main` as it was,
+  and no shell,
+  web or write tool,
+  on the plan token of the `intake-agents` environment,
+  which only their three steps read.
+  A script with no model decides from every answer.
+  The posting job alone holds a write, to issues and pull requests, on `main` and with no key, and reads the setting on `main` before each write.
+  A run starts at most 3 reviews and a day 60.
+  A trial,
+  a run started by hand with `versions`,
+  starts up to 15 of that 60 over past versions,
+  3 at once,
+  for scoring;
+  it never reaches the posting job and records none as read (`docs/outside-intake.md`,
+  "Reviewed on GitHub").
+- **Main's checks of one version, asked for by a crew reviewer.**
+  `outside-checks.yml` runs the checks job of `outside-review.yml` alone,
+  through the steps both share (`.github/actions/outside-checks`),
+  started by hand on `main` with a pull request's number and a full commit id (`docs/outside-intake.md`,
+  "Main's checks from GitHub").
+  The version's files are data there too and none is loaded as code.
+  It runs on GitHub's hosted Ubuntu with a token that only reads,
+  no key and no model,
+  one run at a time for each version,
+  and says in an artifact what passed,
+  what refused the version and what did not run.
+  It starts none of the contributor's own checks, which wait for a review's pass ("Starting a reviewed version").
+- **Fixed and repeated issues found on GitHub.**
+  `intake-closing.yml` looks for welcomed issues that a release already fixed or an older open issue covers,
+  every hour and by hand,
+  on `main` alone and one run at a time (`docs/outside-intake.md`,
+  "Closed on GitHub").
+  It writes nothing to GitHub:
+  every token in it only reads,
+  and each decision is a run artifact.
+  While `GITHUB_CLOSES` in `scripts/intake/sending.mjs` is false,
+  an hourly run only makes the digests that open issues lack,
+  at most 100 of them and 600 in a day,
+  and a start by hand reads the issues it names.
+  Its reader and its closers alone hold the plan's token of the `intake-agents` environment,
+  and it starts no work while `intake-shadow.yml` waits or runs.
+  Its state and its digests live in one artifact for 14 days,
+  which each run renews,
+  and `intake-shadow.yml` keeps the digests it makes in another.
 - **Bugs reproduced on GitHub.**
   A public repository of its own,
   `infinitary-labs/reproduce-lab`,
@@ -361,6 +559,7 @@ GitHub sorts each new outside issue and pull request with no model, and a mainta
 
 The labels are `needs triage`,
 `waiting on author`,
+`closed by timer`,
 `accepted`,
 `released`,
 `pr-welcome`,
@@ -409,7 +608,15 @@ Infinitary writes that record only for a project whose default branch's check fi
 
 - a pull request from one of the project's own branches, a task's or a batch's, passes at once;
 - an outside one passes when its description carries the signature line and its first record parses, has `producer` `infinitary` with a `live_validation` verdict and counts, names the pull request's newest version, and marks review, test and document completed;
-- it also passes a record naming an earlier version when the maintainer's crew brought that version up to date to the newest one: comments from accounts that can write, judged by GitHub's collaborator permission, carry crew-update marks leading from the record's version to the newest (`<!-- infinitary-crew-update v1 from=<version> to=<version> -->`, "Carrying it to the merge" in `docs/outside-intake.md`); commit authorship is never read, since a contributor can write any name on a commit;
+- it also passes a record naming an earlier version when the maintainer's crew brought that version up to date to the newest one:
+  comments from accounts that can write,
+  judged by GitHub's collaborator permission,
+  carry crew-update marks,
+  each alone on its last line,
+  leading from the record's version to the newest (`<!-- infinitary-crew-update v1 from=<version> to=<version> -->`,
+  "Carrying it to the merge" in `docs/outside-intake.md`);
+  commit authorship is never read,
+  since a contributor can write any name on a commit;
 - otherwise it fails and keeps one comment, edited in place, saying why and how to raise the pull request with Infinitary; once a later version passes, the comment says so.
 
 The status names the live validation's verdict and counts on a pass and the reason on a failure.
@@ -486,9 +693,11 @@ and reads a submission only as data (`tests/registry-workflow.test.ts`).
    in pixels and bytes,
    to reach the model unchanged,
    at most 20 of them (`scripts/registry/pictures.mjs`);
-   a panel's preview that breaks a rule below refuses the version, and a panel with none passes.
+   a first panel listing or a new panel version needs both previews, and either preview breaking a rule below refuses the version.
+   If either is missing, the check tells the author to update Infinitary and share again; v0.8.24 is the first stable release whose Share takes both pictures.
+   Already-listed versions stay listed without previews, and runbooks do not need them.
    It also counts what the item holds, for `details.json`.
-   A take-back lists nothing new, so it goes from here to the merge.
+   A take-back lists nothing new, so it needs no pictures and goes from here to the merge.
 2. **Count**: at most 3 reviews an author and 60 in all start in a day, counted one at a time from the registry's own comments; a later one waits.
 3. **Review**:
    Claude Opus 5.5 through Claude Code with no tools and no other model,
@@ -542,7 +751,7 @@ and `registry-upkeep.yml` started by hand does at once.
   It asks GitHub about 50 repositories a request and clones only one whose commit is not in its default branch's history.
   A question GitHub or git did not answer marks nothing, and neighbors GitHub cannot answer for do not end the night while it answers anything else.
   It sends at most 400 requests,
-  which leaves the repository's other workflows most of the hour even at GitHub's standard allowance of 1,000 REST requests and 1,000 GraphQL points,
+  which leaves the repository's other workflows most of the hour even at GitHub's standard hourly rate limits of 1,000 REST requests and 1,000 GraphQL points,
   and starts nothing new after 20 minutes;
   5,000 listings take about 200.
   It commits what it found after each 1,000 listings,
@@ -619,7 +828,7 @@ Place credentials in the environment of their consumers, not in repository- or o
 | `mac-installer-signing` | Developer ID certificate and password and the App Store Connect values used by signed installer verification |
 | `ios-release` | App Store Connect values used for TestFlight readiness, upload, availability and external testing |
 | `docs-site` | Docs site publishing credentials |
-| `intake-agents` | The Claude plan token, `CLAUDE_CODE_OAUTH_TOKEN`, of GitHub's side of intake (`docs/outside-intake.md`, "On GitHub") and the registry's review ("The registry") |
+| `intake-agents` | The Claude plan token, `CLAUDE_CODE_OAUTH_TOKEN`, of GitHub's side of intake (`docs/outside-intake.md`, "On GitHub" and "Reviewed on GitHub") and the registry's review ("The registry") |
 | `reproduce`, in `infinitary-labs/reproduce-lab` | The same Claude plan's token, `CLAUDE_CODE_OAUTH_TOKEN`, for the agent that reproduces bugs; only `main` there reaches it |
 | `planted`, in `infinitary-labs/reproduce-lab` | A made-up `CLAUDE_CODE_OAUTH_TOKEN`, `PLANTED_TOKEN` in `scripts/intake/reproduce/agent.mjs`, which no account has |
 | `release-announcement` | The Discord webhook and the X OAuth client ID and secret, rotating refresh token and repository-scoped Environments write token (`docs/alpha.md`, "Announcing a stable") |

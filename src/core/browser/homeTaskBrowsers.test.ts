@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { harness } from "../../../tests/helpers/taskBrowserStandIn";
 import type { WorkDeviceContact } from "../connection/connectionTypes";
+import type { HostTaskBrowser } from "../host";
 import type { TaskRecord } from "../storage/taskRecordTypes";
 import type { TaskChange } from "../tasks/taskWriter";
 import { createHomeBrowserStores, openTaskChannel } from "./homeTaskBrowsers";
@@ -182,7 +183,14 @@ const PAIRED: { device: DeviceView; site: SavedSignIn }[] = [
   },
 ];
 
-function homeWith(paired: typeof PAIRED) {
+function homeWith(
+  paired: typeof PAIRED,
+  browser: HostTaskBrowser = {
+    open: async () => {
+      throw new Error("No page opens here.");
+    },
+  },
+) {
   const dir = scratchDir("infinitary-home-computers-");
   const asked: [string, string, unknown][] = [];
   const contacts = new Set<(contact: WorkDeviceContact) => void>();
@@ -190,15 +198,12 @@ function homeWith(paired: typeof PAIRED) {
   const stores = createHomeBrowserStores({
     host: {
       app: { packaged: false } as never,
-      browser: {
-        open: async () => {
-          throw new Error("No page opens here.");
-        },
-      },
+      browser,
     },
     paths: {
       webSignInsDir: join(dir, "web-sign-ins"),
       privateSitesFile: join(dir, "private-sites.json"),
+      ownChromeFile: join(dir, "own-chrome.json"),
       crewmatesDir: join(dir, "crewmates"),
     } as never,
     tasks: {
@@ -286,4 +291,21 @@ describe("the computers that run work, of every kind", () => {
       stores.closeAll();
     }
   });
+});
+
+// docs/task-browser.md, "The person's own Chrome": nothing asks for their consent yet, so the home
+// gives its browsers no choice of it and no page may open there, whatever the host offers.
+it("opens no task's page in the person's own Chrome", async () => {
+  const opened: string[] = [];
+  const open = (place: string) => async (): Promise<never> => {
+    opened.push(place);
+    throw new Error("no browser starts here");
+  };
+  const { stores } = homeWith([], {
+    open: open("Infinitary's own"),
+    own: { ready: () => true, gap: async () => undefined, open: open("the person's") },
+  });
+  await stores.forTask("t1").navigate({ url: "https://news.example/" });
+  expect(opened).toEqual(["Infinitary's own"]);
+  stores.closeAll();
 });

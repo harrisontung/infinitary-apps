@@ -48,14 +48,30 @@ const WRITE_GRAMMAR: Record<ApiDialect, WriteGrammar> = {
     },
   },
   gitlab: {
-    merges: (rest) => /^merge_requests\/\d+\/merge(?:\/|$)/.test(rest),
-    branchOf: async ({ rest, data, query, readDefault }) => {
+    // GitLab takes an ending such as `.json` after a path's fixed last word, and
+    // reads `+3` as merge request 3, so neither rule asks for digits or an exact end.
+    merges: (rest) =>
+      /^merge_requests\/[^/]+\/merge(?:[./]|$)/.test(rest) ||
+      rest.startsWith("merge_trains/merge_requests/"),
+    branchOf: async ({ rest, data, query, readDefault, protectedNames, refuse }) => {
+      // GitLab reads each field from the body, and from the query string when the body has none.
+      const given = "branch" in data ? data.branch : query.get("branch");
+      const branch = typeof given === "string" && given.trim() ? given : undefined;
+      if (rest === "" && query.has("default_branch")) refuse();
+      // The field a comment's `/merge` needs, which merges or joins a merge train.
+      const mergesByComment = "merge_request_diff_head_sha";
+      if (
+        rest.startsWith("merge_requests/") &&
+        (mergesByComment in data || query.has(mergesByComment))
+      )
+        refuse();
       if (/^repository\/branches\//.test(rest)) return rest.slice("repository/branches/".length);
-      if (/^repository\/(?:commits|files(?:\/|$))/.test(rest)) {
-        const branchInput = data.branch ?? query.get("branch");
-        return typeof branchInput === "string" ? branchInput : await readDefault();
-      }
-      if (rest === "repository/branches" && typeof data.branch === "string") return data.branch;
+      if (/^repository\/branches(?:\.|$)/.test(rest)) return branch;
+      // It deletes every merged branch but the default one, a working branch included.
+      if (/^repository\/merged_branches(?:\.|$)/.test(rest) && (await protectedNames()).size > 1)
+        refuse();
+      if (/^repository\/(?:commits|files(?:\/|$)|submodules\/|changelog(?:\.|$))/.test(rest))
+        return branch ?? (await readDefault());
       return undefined;
     },
   },
@@ -78,15 +94,16 @@ const WRITE_GRAMMAR: Record<ApiDialect, WriteGrammar> = {
   "bitbucket-data-center": {
     // Auto-merge (8.15+) merges later at whatever version is there; ref sync
     // brings a fork's branch up to date with its origin, as merge-upstream does.
+    // As on GitLab, no rule here asks for digits or an exact end.
     merges: (rest) =>
-      /^api\/pull-requests\/\d+\/(?:merge|auto-merge)(?:\/|$)/.test(rest) ||
-      /^git\/pull-requests\/\d+\/rebase(?:\/|$)/.test(rest) ||
-      rest === "sync/synchronize",
+      /^api\/pull-requests\/[^/]+\/(?:merge|auto-merge)(?:[./]|$)/.test(rest) ||
+      /^git\/pull-requests\/[^/]+\/rebase(?:[./]|$)/.test(rest) ||
+      /^sync\/synchronize(?:\.|$)/.test(rest),
     branchOf: async ({ rest, data, query, readDefault, refuse }) => {
       // The repository's own write names its main branch in `defaultBranch`.
       if (rest === "api" && "defaultBranch" in data) refuse();
-      if (rest === "api/default-branch" || rest === "api/branches/default") refuse();
-      if ((rest === "branch-utils/branches" || rest === "api/branches") && "name" in data)
+      if (/^api\/(?:default-branch|branches\/default)(?:\.|$)/.test(rest)) refuse();
+      if (/^(?:branch-utils|api)\/branches(?:\.|$)/.test(rest) && "name" in data)
         return typeof data.name === "string" ? data.name : refuse();
       // A commit through `browse` lands on the branch it names, or the main branch.
       if (/^api\/browse(?:\/|$)/.test(rest)) {

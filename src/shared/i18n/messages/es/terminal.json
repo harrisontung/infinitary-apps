@@ -7,6 +7,7 @@
   "terminalStepFolderMissing": "Esa carpeta no está aquí, así que no se ejecutó nada.",
   "terminalStepFolderVersion": "Esa carpeta está en otra versión, así que no se ejecutó nada. Está en:",
   "terminalStepFrom": "De tu paso: {title}",
+  "terminalStepLate": "Esta ventana se abrió demasiado tarde, así que no se ejecutó nada. Pulsa Ejecutar en Terminal en la tarjeta del paso para abrirla de nuevo. Pulsa Return para cerrar esta ventana.",
   "terminalStepNotRun": "Escribiste algo antes de Return, así que no se ejecutó nada.",
   "terminalStepPress": "Pulsa Return para ejecutarlo, o cierra esta ventana para cancelar.",
   "terminalStepVersion": "En la versión {version}, sin nada sin confirmar."

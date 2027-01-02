@@ -80,6 +80,7 @@ export function viewShell(
     }),
   );
   const made = new Shell({
+    resourcesDir: ".",
     ...more,
     joined,
     ...(work ? { work } : {}),

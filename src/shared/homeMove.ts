@@ -6,6 +6,7 @@ import {
   PAIRING_LINK_ALSO_MAX,
   windowsFirewallSchema,
 } from "./devices";
+import { recordPathSchema, recordUnreadSchema } from "./recordUnread";
 import { PLACED_COPY_CHUNK_BYTES } from "./work";
 
 /**
@@ -76,21 +77,6 @@ export type HomeMoved = z.infer<typeof homeMovedSchema>;
 /** A move's own id: one folder on the destination, and every order of it. */
 export const homeMoveIdSchema = z.string().uuid();
 
-/** A file's place in the record, relative to the data folder, written with `/`. */
-export const recordPathSchema = z
-  .string()
-  .min(1)
-  .max(1024)
-  .refine(
-    (path) =>
-      !path.startsWith("/") &&
-      !path.includes("\\") &&
-      !path.includes("\0") &&
-      path.split("/").every((part) => part !== "" && part !== "." && part !== ".."),
-    // i18n-exempt: a check of the order, never shown
-    { message: "a path inside the record" },
-  );
-
 export const recordFileSchema = z.object({
   path: recordPathSchema,
   size: z.number().int().nonnegative(),
@@ -151,6 +137,8 @@ export const homeMoveManifestSchema = z.object({
   from: z.object({ userData: z.string().min(1).max(4096), homeDir: z.string().min(1).max(4096) }),
   /** The old home's own name, which the new one says it came from. */
   name: z.string().min(1).max(160),
+  /** What the copy a takeover starts from lacks (`standby-unread`); a move never has it, since it stops instead. */
+  unread: recordUnreadSchema.optional(),
   /**
    * The Ready list's choice (`home-move-start-at-login`): whether the new home
    * starts when its computer signs in. Absent, the destination leaves its
@@ -597,8 +585,17 @@ export const homeMoveOrders = {
      * `dropped` once nothing of the move is in place there: false while its
      * arrive still runs, or once it arrived, so the old home never starts its
      * first mate again beside the new one.
+     *
+     * A computer with `home-move-undo-kept` also says, once dropped, what a
+     * first mate wrote there before the undo and where it keeps it, or null
+     * for nothing, and while an undo is stuck, the file or folder it cannot
+     * move or remove. One without it says neither.
      */
-    response: z.object({ dropped: z.boolean() }),
+    response: z.object({
+      dropped: z.boolean(),
+      kept: z.object({ dir: z.string().min(1).max(4096) }).nullish(),
+      held: z.object({ path: z.string().min(1).max(4096) }).optional(),
+    }),
   },
 } as const;
 export type HomeMoveOrderChannel = keyof typeof homeMoveOrders;

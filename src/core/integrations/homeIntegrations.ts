@@ -5,8 +5,10 @@ import { SERVER_INTEGRATION_KINDS } from "@shared/forgeKinds";
 import type { IntegrationPlacesView } from "@shared/integrations";
 import type { EffectivePolicy } from "@shared/managedPolicy";
 import type { McpPolicy } from "@shared/mcpPolicy";
+import type { IntegrationAsk } from "@shared/writeAsk";
 import type { ComputerPort } from "../computers/computers";
 import { contractChange } from "../connection/contractChanges";
+import type { CloudSandboxes } from "../environments/cloudSandboxes";
 import type { CoreEventSink } from "../events";
 import type { ForgeSignIns } from "../forge";
 import type { HostCapabilities } from "../host";
@@ -19,6 +21,7 @@ import type { PanelOutsideData } from "../personal/panelOutsideData";
 import type { ManagedPolicyOwner } from "../policy/managedPolicy";
 import type { SignInReturnTo } from "../signInReturns";
 import type { StandIns } from "../standIns";
+import type { TaskRecord } from "../storage/taskRecords";
 import { FIRSTMATE_USAGE_TASK_ID } from "../storage/usageStore";
 import { sameWorkAllowances } from "../tasks/alreadyAllowed";
 import type { TaskService } from "../tasks/taskService";
@@ -31,6 +34,7 @@ import { keptWriteHand } from "./keptWriteHand";
 import type { KeysReady } from "./keysReady";
 import { OutsideReads } from "./outsideReads";
 import { PanelAsks } from "./panelAsks";
+import { cloudIntegration } from "./providers/cloud/cloudIntegration";
 import { type DiscordBinding, discordIntegration } from "./providers/discord/discordIntegration";
 import { forgeHostIntegration } from "./providers/forgeHosts";
 import { githubIntegration } from "./providers/github";
@@ -62,10 +66,14 @@ export type HomeIntegrations = {
   discord: DiscordBinding;
   /** One ask per panel and action at a time (docs/integrations.md, "Panels"). */
   panelAsks: PanelAsks;
-  /** Move a key an earlier version kept outside Secrets - a sign-in's file, an MCP server's line - into Secrets, once Secrets exists. */
+  /** Once Secrets exists: move in the Google and MCP keys an earlier version kept outside it, and revoke and forget what an earlier run was still ending, Discord's tokens too. */
   moveKeys: () => Promise<void>;
   /** The panels that offer actions, once they have loaded (docs/integrations.md, "A panel's own actions"). */
   offerPanels: (panels: OfferingPanels) => void;
+  /** What runs once the connections kept changed (`IntegrationsServiceOptions.connectionsChanged`), handed over once the crew exists. */
+  onConnectionsChanged: (run: () => void) => void;
+  /** What runs once anything a row shows changed, such as a pause, its Use on or its key's health. */
+  onRowsChanged: (run: () => void) => void;
   /** Which conversations received fenced words, and when, so they go when due. */
   outsideReads: OutsideReads;
 };
@@ -75,6 +83,10 @@ export type IntegrationsCrew = Pick<CrewSupervisor, "integrationAsks" | "session
 
 /** A kept github_write asks on the app's approval card with a reason (`github-write-reason.md`). */
 const GITHUB_WRITE_REASON = contractChange("github-write-reason");
+
+function integrationAsksOf(task: Pick<TaskRecord, "delivery"> | undefined): IntegrationAsk[] {
+  return (task?.delivery?.writeAsks ?? []).filter((ask) => ask.kind === "integration");
+}
 
 export function startHomeIntegrations(options: {
   host: Pick<HostCapabilities, "app" | "openExternal" | "openSignInPage">;
@@ -90,7 +102,16 @@ export function startHomeIntegrations(options: {
   gateway: GithubGatewayService;
   tasks: Pick<
     TaskService,
-    "delivery" | "get" | "byKey" | "graph" | "capture" | "listLive" | "note"
+    | "delivery"
+    | "get"
+    | "getMany"
+    | "byKey"
+    | "graph"
+    | "capture"
+    | "listLive"
+    | "liveOrClosedSinceIds"
+    | "note"
+    | "projects"
   >;
   /** The decision models, built after the integrations and read only once a call would ask (INF-7339 piece 6). */
   decisions: () => InsideJobModels;
@@ -110,9 +131,11 @@ export function startHomeIntegrations(options: {
      */
     on: (deviceId: string | null) => EffectivePolicy;
   };
+  /** The accounts at cloud sandbox providers, each a row here. */
+  cloud: CloudSandboxes;
   now: () => number;
   emit: CoreEventSink;
-  /** Where heard directions can let a write go, for Settings (`directionYeses`). */
+  /** Where confirmed directions can let a write go, for Settings (`directionYeses`). */
   directionYeses?: () => NonNullable<IntegrationPlacesView["directions"]>;
   /** The computer port, read late because it starts after the integrations. */
   port: () => ComputerPort;
@@ -216,6 +239,9 @@ export function startHomeIntegrations(options: {
   integrationInbox.pausedThrough(() => integrationSettings.read()[INBOX_ID]?.paused === true);
   const panelAsks = new PanelAsks(paths.integrationsDir);
   let offering: OfferingPanels | undefined;
+  // Set once the crew exists: a sign-in's check can change connections before it does.
+  let connectionsChanged: (() => void) | undefined;
+  let rowsChanged: (() => void) | undefined;
   const integrations: IntegrationsService = new IntegrationsService({
     bindings: [
       githubIntegration({
@@ -232,6 +258,11 @@ export function startHomeIntegrations(options: {
       ...(googleBinding ? [googleBinding] : []),
       mcpBinding,
       discordBinding,
+      cloudIntegration({
+        sandboxes: options.cloud,
+        projectName: (id) => tasks.projects.get(id)?.name,
+        changed: () => integrationsChanged(),
+      }),
       panelOffersIntegration({
         panels: () => offering,
         // What a panel read may come back in its answers, so they go when the shortest-kept of it does.
@@ -278,9 +309,18 @@ export function startHomeIntegrations(options: {
         panelAsks.asking(kept.ask, kept.card);
         return { card: kept.card };
       },
-      take: (taskId, askId) => tasks.delivery.takeWriteAsk(taskId, askId),
-      record: (taskId, askId, outcome) =>
-        tasks.delivery.recordWriteAskOutcome(taskId, askId, outcome),
+      take: (taskId, askId) => tasks.delivery.takeWriteAsk(taskId, askId, askId),
+      record: (taskId, askId, outcome, given) =>
+        tasks.delivery.recordWriteAskOutcome(taskId, askId, outcome, given),
+      past: (taskId, since) => {
+        const own = tasks.get(taskId);
+        const others = own?.projectId
+          ? tasks
+              .getMany(tasks.liveOrClosedSinceIds(since))
+              .filter((task) => task.id !== taskId && task.projectId === own.projectId)
+          : [];
+        return { own: integrationAsksOf(own), others: others.map(integrationAsksOf) };
+      },
       // Allow for the rest of this task lives on the task's record (INF-2993).
       allow: (taskId, allowance) => tasks.delivery.allowIntegration(taskId, allowance),
       // Read across the tasks doing the same work (INF-8232 part 3).
@@ -298,6 +338,7 @@ export function startHomeIntegrations(options: {
     },
     // Use on reads a task's project (docs/integrations.md, "Use on").
     projectOf: (taskId) => tasks.get(taskId)?.projectId ?? null,
+    shapeOf: (taskId) => tasks.get(taskId)?.shape,
     // An unsafe data reader's calls follow its own rule (docs/agents-reach.md).
     readers: {
       is: (taskId) => tasks.get(taskId)?.shape?.unsafe_data_reader === true,
@@ -307,7 +348,8 @@ export function startHomeIntegrations(options: {
     // A decision model may place a call inside a job the captain allowed (INF-7339 piece 6).
     jobs: {
       models: () => options.decisions(),
-      note: (taskId, text) => tasks.note(taskId, text, { news: false, feed: true, actor: "host" }),
+      note: (taskId, text, as) =>
+        tasks.note(taskId, text, { news: as?.news ?? false, feed: true, actor: "host" }),
     },
     // Settings lists each open task's yeses by task (INF-7339 piece 2).
     openAllowances: () =>
@@ -327,8 +369,12 @@ export function startHomeIntegrations(options: {
     ...(options.directionYeses ? { directionYeses: options.directionYeses } : {}),
     ...(options.crewMode ? { crew: options.crewMode } : {}),
     now,
-    push: (view) => options.emit("inf:integrations", view),
+    push: (view) => {
+      options.emit("inf:integrations", view);
+      rowsChanged?.();
+    },
     ruleChanged: () => options.crew().integrationAsks.redrawQuestions(),
+    connectionsChanged: () => connectionsChanged?.(),
   });
   integrationsChanged = () => integrations.changed();
   githubGateway.handKeptWritesTo(
@@ -349,8 +395,18 @@ export function startHomeIntegrations(options: {
       offering = panels;
       integrationsChanged();
     },
+    onConnectionsChanged: (run) => {
+      connectionsChanged = run;
+    },
+    onRowsChanged: (run) => {
+      rowsChanged = run;
+    },
     moveKeys: async () => {
-      await Promise.all([googleBinding?.moveKeys(), mcpBinding.moveKeys()]);
+      await Promise.all([
+        googleBinding?.moveKeys(),
+        mcpBinding.moveKeys(),
+        discordBinding.moveKeys(),
+      ]);
     },
   };
 }

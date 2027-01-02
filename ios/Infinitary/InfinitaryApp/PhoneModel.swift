@@ -35,6 +35,7 @@ struct AddressJoin: Equatable {
     var secrets: PhoneSecrets?
     /// INF-3454's phone part: Google's row in Settings → Integrations, for the computer this phone controls.
     var google: PhoneGoogle?
+    var subscriptions: PhoneSubscriptions?
     /// INF-3563: the computer's own Settings pages, for the computer this phone controls.
     var settings: PhoneSettings?
     /// INF-4794: card pushes, or nil in an isolated phone check that did not ask for them (`PhonePushes.live`).
@@ -464,6 +465,8 @@ struct AddressJoin: Equatable {
         leavingSession = session
         defer { leavingSession = nil }
         do {
+            // A choice still held for Undo goes while this phone is still paired.
+            await session.sendsHeld?()?.value
             try await session.leave()
             forgetMac(session.mac.pin)
         } catch { problem = error.localizedDescription }
@@ -514,8 +517,19 @@ struct AddressJoin: Equatable {
     }
 
     private func close() {
-        connection?.stop(); connection = nil; secrets = nil; google = nil; settings = nil; tailscaleReport.stop()
+        if let connection { letGo(connection) }
+        connection = nil; secrets = nil; google = nil; settings = nil; tailscaleReport.stop()
         pushes?.left()
+    }
+
+    /// Stops the session of a computer the phone turns from, once the choice Undo still held there went, as the desktop's
+    /// windows do (primitives/predicted-changes.md, "The wait before a send"): the computer has 2 seconds to answer.
+    private func letGo(_ session: ReadOnlySession) {
+        let sending = session.sendsHeld?()
+        session.sendsHeld = nil
+        guard let sending else { session.stop(); return }
+        Task { @MainActor in await sending.value; session.stop() }
+        Task { @MainActor in try? await Task.sleep(for: .seconds(2)); session.stop() }
     }
 
     private func showKept() {
@@ -694,6 +708,9 @@ struct AddressJoin: Equatable {
         connection = session
         secrets = PhoneSecrets(session: session, label: UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone")
         google = PhoneGoogle(session: session)
+        subscriptions = PhoneSubscriptions(session: session, script: Self.settingsScript, gate: PhoneBrowserGate.ask) {
+            UIPasteboard.general.string = $0
+        }
         settings = PhoneSettings(session: session, script: Self.settingsScript)
         session.found(addresses: nearby.macs.map(\.address))
         if foreground { session.start() }

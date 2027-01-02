@@ -1,3 +1,4 @@
+import type { ScriptedCall } from "../../helpers/scriptedCalls";
 import type { Scenario } from "../mockProvider";
 import { calledTool, findCrewTaskId } from "../providerRequest";
 
@@ -13,9 +14,31 @@ export const ENDED_TASK_CHOICE = "Make it public";
 export const ENDED_TASK_MOVED = "the charts moved to the new site last night";
 export const ENDED_TASK_SENTENCE =
   "The charts moved to the new site, so this repository stays private.";
+/** The same question with a pick to make in its body. */
+export const ENDED_TASK_PICK = "Only the harbor charts";
+/** The same crewmate with news alone: a note that asks nothing, before a question of its own. */
+export const ENDED_TASK_NOTE_TITLE = "The charts are ready to share";
 const TITLE = "Publish the harbour charts";
+const BODY =
+  "<p>You asked me to publish the harbour charts. The repository is ready: twelve charts, and no private notes left in it.</p><p>Anyone could read and copy it once it is public.</p>";
 
-export const endedWithTask: Scenario = () => {
+export const endedWithTask: Scenario = () => asking(BODY);
+export const endedWithTaskPicks: Scenario = () =>
+  asking(
+    `${BODY}<fieldset><legend>Which charts?</legend><label><input type="radio" name="charts" value="all" data-inf-recommended> All twelve</label><label><input type="radio" name="charts" value="harbor"> ${ENDED_TASK_PICK}</label><label><input type="radio" name="charts" value="other" data-inf-write-in> Something else</label></fieldset>`,
+  );
+
+export const endedWithTaskNote: Scenario = () =>
+  asking(BODY, {
+    name: "emit_card",
+    args: {
+      title: ENDED_TASK_NOTE_TITLE,
+      body: "<p>Twelve charts are in the repository, each with its survey date.</p>",
+      actions: [],
+    },
+  });
+
+function asking(cardBody: string, note?: ScriptedCall): ReturnType<Scenario> {
   let task = "missing";
   return ({ body, isFirstmate, wantsStream, latestUserTail, hasToolResults }) => {
     if (!wantsStream) return undefined;
@@ -61,7 +84,7 @@ export const endedWithTask: Scenario = () => {
           name: "emit_card",
           args: {
             title: ENDED_TASK_CARD_TITLE,
-            body: "<p>You asked me to publish the harbour charts. The repository is ready: twelve charts, and no private notes left in it.</p><p>Anyone could read and copy it once it is public.</p>",
+            body: cardBody,
             asking: true,
             actions: [
               { id: "public", label: ENDED_TASK_CHOICE, default: true },
@@ -69,8 +92,9 @@ export const endedWithTask: Scenario = () => {
             ],
           },
         },
+        ...(note ? [note] : []),
         { name: "report", args: { text: "The card asks whether to make the charts public." } },
       ],
     };
   };
-};
+}

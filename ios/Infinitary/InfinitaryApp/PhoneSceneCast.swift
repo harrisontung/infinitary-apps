@@ -16,19 +16,27 @@ extension PhoneSceneRoster {
         let waits: Bool, job: Bool, batch: Bool, batchRunning: Bool
         let waitsOnCaptain: Bool
         let solid: CharacterCatalog.Solid
+        /// The seat a crossing crewmate holds in its other group (`PhoneCrewMoves`): a quiet body that is on no link.
+        let second: Bool
 
-        init(_ task: PhoneTask) {
-            self.task = task; id = task.id; key = task.key; reviewOf = task.reviewOf; blockedBy = task.blockedBy
+        init(_ task: PhoneTask, second: Bool = false) {
+            self.task = task; self.second = second
+            solid = CharacterCatalog.shared.solids[task.tier ?? "low"] ?? CharacterCatalog.shared.solids["low"]!
+            if second {
+                id = PhoneSceneRoster.secondSeat(task.id); key = ""; reviewOf = nil; blockedBy = []
+                hot = false; waits = false; job = false; batch = false; batchRunning = false; waitsOnCaptain = false
+                return
+            }
+            id = task.id; key = task.key; reviewOf = task.reviewOf; blockedBy = task.blockedBy
             let wait = PhoneSceneRoster.wait(task)
             hot = wait == nil && PhoneSceneRoster.working(task)
             waits = wait != nil; job = wait == "job"
             batch = wait == "batch" || wait == "batch-running"; batchRunning = wait == "batch-running"
             waitsOnCaptain = task.group == .waiting
-            solid = CharacterCatalog.shared.solids[task.tier ?? "low"] ?? CharacterCatalog.shared.solids["low"]!
         }
     }
 
-    /// One computer's crew, by place in its `tasks`. A new board read makes a new one, so its identity tells the motion
+    /// One computer's crew, by place in its `tasks`, then the seats its `visiting` crew hold. A new board read makes a new one, so its identity tells the motion
     /// whether anything the board decides has changed since the last frame.
     final class Cast: Sendable {
         /// A crewmate the board lets circle another, both by place: the motion decides whether it does yet.
@@ -52,8 +60,8 @@ extension PhoneSceneRoster {
             let places = Dictionary(uniqueKeysWithValues: computer.tasks.enumerated().map { ($0.element.id, $0.offset) })
             let pinned = Set(computer.pinned), scale = PhoneSceneRoster.ringScale * computer.share, counts = computer.book.counts
             self.init(
-                crew: computer.tasks.map(Crewmate.init),
-                parts: computer.tasks.map { computer.programParts.contains($0.id) },
+                crew: computer.tasks.map { Crewmate($0) } + computer.visiting.map { Crewmate($0, second: true) },
+                parts: computer.tasks.map { computer.programParts.contains($0.id) } + computer.visiting.map { _ in false },
                 // A fixed star neither circles nor is circled: a wait on one, or by one, keeps its slot and its arrow.
                 circles: computer.tasks.enumerated().compactMap { place, task in
                     guard let cue = cues[task.id], cue.circles, let blocker = places[cue.blocker],

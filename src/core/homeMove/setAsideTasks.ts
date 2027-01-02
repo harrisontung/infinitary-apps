@@ -67,7 +67,8 @@ const FIRSTMATE_STORE = ["firstmate", "antigravity"] as const;
  */
 export async function removeLeftStores(
   homeData: string,
-  log: (line: string) => void,
+  // i18n-exempt: a line of the app's own log, never shown
+  log: (line: string) => void = (line) => console.warn(`[infinitary] ${line}`),
 ): Promise<void> {
   const moves = await foldersIn(join(homeData, MOVED_AWAY_DIR));
   const stores = [

@@ -26,8 +26,8 @@ const SIDES = [
 const iso = (time) => (time === null ? null : new Date(time).toISOString());
 
 /** One item with its turn and the label changes it needs. */
-const decide = (item) => {
-  const turn = whoseTurn(item.facts);
+const decide = (item, now) => {
+  const turn = whoseTurn(item.facts, now);
   return { ...item, turn, changes: labelChanges(item.labels, turn.turn) };
 };
 const needs = ({ changes }) => changes.add.length + changes.remove.length > 0;
@@ -57,13 +57,14 @@ export function turnSummary({ items, corrected, failed, left, points, dryRun, no
 /** What the intake list reads of each item (scripts/intake/owed-items.mjs), with when this run started reading. */
 export const turnIndex = (items, readAt) => ({
   readAt: iso(readAt),
-  items: items.map(({ number, head, facts, turn }) => ({
+  items: items.map(({ number, head, facts, pull, turn }) => ({
     number,
     turn: turn.turn,
     why: turn.why,
     since: iso(turn.since),
     head,
     actAt: iso(lastAct(facts)),
+    closes: pull?.closes,
   })),
 });
 
@@ -76,7 +77,7 @@ export async function recheckTurns({ github, context, core, dryRun = false, inde
   const reader = turnReader({ github, owner, repo, crewmateLine });
   const readAt = now();
   const { items: read, failed: unread, points } = await reader.open();
-  const items = read.map(decide);
+  const items = read.map((item) => decide(item, readAt));
   const wrong = items.filter(needs);
   const taken = wrong.slice(0, MOST_CHANGES);
   const corrected = [];
@@ -87,7 +88,7 @@ export async function recheckTurns({ github, context, core, dryRun = false, inde
       // The list took a while to read, and an event may have set the labels since.
       const one = await reader.one(number);
       if (one === null) continue;
-      const live = decide(one);
+      const live = decide(one, now());
       items[items.findIndex((item) => item.number === number)] = live;
       if (!needs(live)) continue;
       if (!dryRun) {

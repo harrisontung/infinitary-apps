@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ANTIGRAVITY_PROVIDER_ID, ANTIGRAVITY_SIGN_IN_WARNING } from "./antigravity.ts";
 import { type CrewSpeed, SPEED_NAMES } from "./crewSpeed.ts";
+import { CLOUD, type EnvironmentKind, isWindowsRuntime } from "./runsIn.ts";
 
 /**
  * The offered provider catalog: Codex, xAI, Claude, Kimi Code, GitHub
@@ -28,6 +29,8 @@ export const unavailableSchema = z.object({
   detail: z.string(),
   link: z.object({ label: z.string(), url: z.string() }).optional(),
   appFound: z.boolean().optional(),
+  /** The line that installs it on that computer, for someone who is not at it (`named-sign-ins.md`). */
+  command: z.string().optional(),
   /**
    * The provider is off for now (`isComingSoonProvider`), not missing a
    * program: the window says the computer's own words, never an install
@@ -527,6 +530,14 @@ export function githubEnterpriseHost(input: string): string | null {
   }
 }
 
+/** The Enterprise host a sign-in was asked for, none when it names none; refused in words when it is no such address. */
+export function askedEnterpriseHost(input: string | undefined): string | undefined {
+  if (input === undefined) return undefined;
+  const host = githubEnterpriseHost(input);
+  if (!host) throw new Error(CODE_STEP_WORDS.badEnterprise);
+  return host;
+}
+
 /**
  * True when `id` is in the offered catalog (connect UI, routing, login). A
  * coming-soon provider is in the catalog but not offered.
@@ -627,13 +638,21 @@ export function providerFencesReaders(id: string): boolean {
 }
 
 /**
- * Whether the provider's backend sends a crewmate's commands into its task's
- * container (docs/worker-environments.md, "In the app"). Antigravity's
- * program runs its own on the computer, so such a task never routes there.
+ * Whether a backend works on a task whose commands run in this environment
+ * (docs/worker-environments.md, "In the app"). Antigravity's program runs its
+ * commands on the computer. A Linux on Windows, or a cloud sandbox of a Windows
+ * computer's, shares no file with Claude's own tools, and the app's that stand
+ * in for them inside (`ClaudeInsideTools`) know no path of Windows. `system` is
+ * the computer's the first mate lives on, which alone reaches a cloud sandbox.
  */
-export function providerEntersContainers(id: string): boolean {
-  return backendForProvider(id) !== "antigravity";
+export function backendEnters(backend: BackendId, kind: EnvironmentKind, system: string): boolean {
+  if (backend === "antigravity") return false;
+  return backend !== "claude" || !(kind === CLOUD ? system === "win32" : isWindowsRuntime(kind));
 }
+
+/** The same by a provider's id, so that a task is never routed to a model that could not work there. */
+export const providerEnters = (id: string, kind: EnvironmentKind, system: string): boolean =>
+  backendEnters(backendForProvider(id), kind, system);
 
 /** Providers whose accounts ride Pi's in-process runtime. */
 export function isPiProvider(id: string): boolean {

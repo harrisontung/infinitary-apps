@@ -113,18 +113,6 @@ class ProjectFilterCardsJourney : Journey() {
         requireGone(By.res("focus-row"), "The × lets the focus go")
     }
 
-    /**
-     * Picks `id` (a project's id, or `all`) in the Filter sheet, which closes on the pick. A small screen shows the sheet's
-     * first rows alone, so the row is scrolled to as a person scrolls down it.
-     */
-    private fun pickInFilter(id: String) {
-        tap(By.res("project-filter"))
-        requireVisible(By.res("filter-sheet"), "Filter opens")
-        val row = By.res("filter-$id")
-        sheetRow(row, "the Filter sheet's row for $id").tapWhenStill()
-        requireGone(row, "A pick closes the sheet")
-    }
-
     /** Waits for the pager to end with `count`, such as " of 3", and fails with the screen when it never does. */
     private fun pager(count: String, why: String) {
         requireVisible(By.res("card-pager").hasDescendant(By.textEndsWith(count)), "$why: the pager reads \"…$count\"")
@@ -165,7 +153,7 @@ class ProjectFilterCardsJourney : Journey() {
         }
     }
 
-    /** The words a control says: the NEW count keeps its words as its description, read whole (HomeScreen.kt, `NewCards`). */
+    /** The words a control says: the NEW count keeps its words as its description, read whole (PagerControls.kt, `NewCards`). */
     private fun textOf(selector: BySelector): String? =
         waitFor(selector)?.let { node -> node.text?.takeIf { it.isNotEmpty() } ?: node.contentDescription }
 

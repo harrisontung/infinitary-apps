@@ -27,6 +27,7 @@ import type { TaskRecord } from "../storage/taskRecords";
 import { seedTask } from "../tasks/seedTask";
 import { seedProject } from "../workspace/seedProject";
 import { isCardClosedSteer } from "./captainWakes";
+import { SUPERVISOR_STEER } from "./crewRuntime";
 import type { CrewmateSpec } from "./crewSession";
 import { renderWake } from "./wakes";
 import { branchFromSource, handOffShape, sourceComingHome } from "./workShape";
@@ -304,7 +305,12 @@ describe("the deliverable axis (Task B)", () => {
       });
       crewmate.finishPrompt();
       await tick();
-      await supervisor.steer.steerCrewmate(taskId, "INF-599's helpers still hold the lock.");
+      // The app's own line: a message from the first mate would hold the task open (outside #3305).
+      await supervisor.steer.steerInternal(
+        taskId,
+        { facts: { kind: "turn-resumed", stopped: "quit" } },
+        SUPERVISOR_STEER,
+      );
       await tick();
       expect(tasks.get(taskId)?.activity).toBe("running");
       if (endsWithAbort) {
@@ -818,7 +824,9 @@ describe("the deliverable axis (Task B)", () => {
     });
     await tick();
     const brief = builderCrew.promptCalls[0] ?? "";
-    expect(brief).toContain(`grounded in ${key}`);
+    // Answered only in words, so whether it is the spec is theirs to read.
+    expect(brief).toContain(`This task names ${key} `);
+    expect(brief).not.toContain("whose answer is the spec for it");
     expect(brief).toContain("Found it: the claim query filters on repo_id.");
     // The card is a file of the builder's own the brief names, whole, past
     // the old 16 KiB cut; the brief itself carries none of its HTML.
@@ -829,7 +837,9 @@ describe("the deliverable axis (Task B)", () => {
     expect(brief).not.toContain("Full scoped clause.");
     expect(brief).toContain("build it as adjusted");
     expect(brief).toContain('"tiltDeg":57');
-    expect(brief).toContain("latest submitted settings/answers");
+    // Sent with a reply, so what it changed is context, not a submitted form.
+    expect(brief).toContain("context, not permission; questions they left alone are not listed");
+    expect(brief).not.toContain("latest submitted settings/answers");
     expect(brief).toContain(earlyAmendment);
     expect(brief).toContain("- crewmate: Later discussion 14");
     // A blank message says nothing, so the thread quotes none.

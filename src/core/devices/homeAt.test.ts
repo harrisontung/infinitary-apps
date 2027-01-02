@@ -1,8 +1,11 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
 import { join } from "node:path";
+import { BOOT_CLOSED_EXIT, BOOT_FOR_WINDOW } from "@shared/bootOptions";
 import { PHONE_DOOR_FOLDER } from "@shared/phoneLink";
 import { remoteLoginWords } from "@shared/remoteLogin";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { claimedPort } from "../../../tests/helpers/claimedPort";
 import {
   closeEach,
   doors,
@@ -18,8 +21,9 @@ import { SSH_SERVER_AVAILABLE } from "../../../tests/helpers/sshServer";
 import { STAND_IN_APP, standInFirstmate } from "../../../tests/helpers/standInFirstmate";
 import type { FarBuilds } from "./farBuilds";
 import { type HomeReach, homeAt } from "./homeAt";
+import { createKeyIdentity } from "./identity";
 import { DevicePairing } from "./pairing";
-import { PhoneDoor } from "./phoneDoor";
+import { PhoneDoor, sayDoorClosed } from "./phoneDoor";
 import type { DeviceSetupEvent, Look } from "./remoteLogin";
 import type { SshProgram } from "./ssh";
 
@@ -41,9 +45,14 @@ afterEach(closeEach);
 /** A Linux computer starts the first mate at every restart only with systemd. */
 const SYSTEMD = process.platform !== "linux" || existsSync("/run/systemd/system");
 
-async function setUp(boot = 0, hears?: (event: DeviceSetupEvent) => void) {
+async function setUp(
+  boot = 0,
+  hears?: (event: DeviceSetupEvent) => void,
+  /** The port looked at there: one nothing answers at, unless a test's own does. */
+  far?: { port?: number; env?: Record<string, string> },
+) {
   const sshd = await server();
-  const them = otherUser();
+  const them = otherUser(far?.env);
   const record = join(scratchDir("infinitary-home-record-"), "started");
   const bundle =
     boot === 0
@@ -53,8 +62,19 @@ async function setUp(boot = 0, hears?: (event: DeviceSetupEvent) => void) {
     ssh: sshd.ssh({ remote: them.env }),
     bundle,
     ...(hears ? { hears } : {}),
+    farConnectionPort: far?.port ?? (await claimedPort()),
   });
   return { sshd, them, record, at };
+}
+
+/** The public pin of a first mate that is not this computer's. */
+const ANOTHER_HOME = createKeyIdentity("Another").pin;
+
+/** A setup asked by a program that reads every stop, past the key line. */
+async function findsAt({ sshd, at }: Awaited<ReturnType<typeof setUp>>) {
+  const asked = await at.remote.homeAt(sshd.address, { finds: true });
+  if (!("asks" in asked) || asked.asks !== "confirm") throw new Error("No key line.");
+  return at.remote.homeAt(sshd.address, { finds: true, confirm: asked.line });
 }
 
 describe.runIf(SSH_SERVER_AVAILABLE && SYSTEMD)(
@@ -145,6 +165,97 @@ describe.runIf(SSH_SERVER_AVAILABLE && SYSTEMD)(
       });
       expect(existsSync(record)).toBe(false);
       expect(existsSync(join(them.home, "Applications"))).toBe(false);
+    });
+
+    it("sends nothing to an account that runs work for a first mate, and says whose work it is", async () => {
+      const there = await setUp();
+      const { them, record, at } = there;
+      mkdirSync(them.work, { recursive: true });
+      const works = (homeKey: string) =>
+        writeFileSync(
+          join(them.work, "home.json"),
+          `${JSON.stringify({ homeKey, deviceId: "studio" }, null, 2)}\n`,
+        );
+      works(ANOTHER_HOME);
+      const stopped = { refused: "already-joined", step: "look", name: "Mac mini" };
+      expect(await findsAt(there)).toEqual({ ...stopped, home: ANOTHER_HOME });
+      const own = at.pairing.identity().pin;
+      works(own);
+      expect(await at.remote.homeAt(there.sshd.address, { finds: true })).toEqual({
+        ...stopped,
+        home: own,
+        own: true,
+      });
+      expect(existsSync(record)).toBe(false);
+      expect(existsSync(join(them.home, "Applications"))).toBe(false);
+    });
+
+    it("sends nothing where another account's first mate answers at the port a first mate needs", async () => {
+      const other = createServer((socket) => socket.destroy());
+      const port = await claimedPort();
+      await new Promise<void>((listening) => other.listen(port, "127.0.0.1", listening));
+      try {
+        const there = await setUp(0, undefined, { port });
+        expect(await findsAt(there)).toEqual({
+          refused: "another-account",
+          step: "look",
+          name: "Mac mini",
+        });
+        expect(existsSync(there.record)).toBe(false);
+        expect(existsSync(join(there.them.home, "Applications"))).toBe(false);
+      } finally {
+        await new Promise((closed) => other.close(closed));
+      }
+    });
+
+    it("sends nothing where the Infinitary open there says its organization closes connections", async () => {
+      const data = join(scratchDir("infinitary-far-home-"), "data");
+      mkdirSync(data, { recursive: true });
+      await sayDoorClosed(join(data, PHONE_DOOR_FOLDER), true);
+      const there = await setUp(0, undefined, { env: { INFINITARY_USER_DATA_DIR: data } });
+      expect(await findsAt(there)).toEqual({
+        refused: "organization",
+        step: "look",
+        name: "Mac mini",
+      });
+      expect(existsSync(there.record)).toBe(false);
+      expect(existsSync(join(there.them.home, "Applications"))).toBe(false);
+    });
+
+    it("deletes the copy sent where only it can read that the organization closes connections", async () => {
+      const there = await setUp(BOOT_CLOSED_EXIT);
+      expect(await findsAt(there)).toEqual({
+        refused: "organization",
+        step: "start",
+        name: "Mac mini",
+      });
+      // The copy was asked to read the rule before it starts anything.
+      expect(readFileSync(there.record, "utf8")).toBe(
+        `started: start-at-boot ${BOOT_FOR_WINDOW}\n`,
+      );
+      expect(existsSync(join(there.them.home, "Applications", STAND_IN_APP))).toBe(false);
+    });
+
+    it("deletes the copy sent when that account took on another first mate's work meanwhile", async () => {
+      let works = () => {};
+      const there = await setUp(0, (event) => {
+        if (event.copy?.state === "preparing") works();
+      });
+      works = () => {
+        mkdirSync(there.them.work, { recursive: true });
+        writeFileSync(
+          join(there.them.work, "home.json"),
+          `${JSON.stringify({ homeKey: ANOTHER_HOME, deviceId: "studio" }, null, 2)}\n`,
+        );
+      };
+      expect(await findsAt(there)).toEqual({
+        refused: "already-joined",
+        step: "send",
+        name: "Mac mini",
+        home: ANOTHER_HOME,
+      });
+      expect(existsSync(there.record)).toBe(false);
+      expect(existsSync(join(there.them.home, "Applications", STAND_IN_APP))).toBe(false);
     });
   },
 );
@@ -382,6 +493,7 @@ describe("a root sign-in on a Linux computer", () => {
   it("stops where something already answers there with no link, so no second copy starts", async () => {
     for (const [none, refused] of [
       ["controls", "controls"],
+      ["works-for", "already-joined"],
       ["refused", "no-link"],
       ["unreadable", "no-link"],
     ] as const) {

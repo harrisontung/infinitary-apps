@@ -55,6 +55,31 @@ export const CLAUDE_REMOVED_CLIENT_TOOLS = [
 export const CLAUDE_KEPT_BUNDLED_SKILLS = ["dataviz", "claude-api"] as const;
 
 /**
+ * The client's other bundled skills, off by name. The SDK's `skills` list
+ * filters only the crewmate's own: a helper it starts is still offered every
+ * bundled skill, and can load one (measured on 2.1.234 and 2.1.358). Turning
+ * the bundled skills off whole would take the two kept ones too, so a skill a
+ * newer client adds reaches helpers until it is named here.
+ */
+// i18n-exempt: the client's own skill names
+export const CLAUDE_HIDDEN_BUNDLED_SKILLS: Readonly<Record<string, "off">> = Object.fromEntries(
+  [
+    "code-review",
+    "fewer-permission-prompts",
+    "init",
+    "keybindings-help",
+    "loop",
+    "plugin-authoring",
+    "run",
+    "schedule",
+    "security-review",
+    "simplify",
+    "update-config",
+    "workflow-authoring",
+  ].map((name) => [name, "off" as const]),
+);
+
+/**
  * The kept skill list a crewmate's coding session hands the SDK's `skills`
  * option: every staged project, personal, plugin and runbook skill, plus the
  * two bundled client skills crewmates use.

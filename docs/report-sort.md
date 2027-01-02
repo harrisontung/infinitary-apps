@@ -6,7 +6,12 @@ Code:
 `src/core/orchestrator/reportSort.ts` (the rule,
 `sortReport` and `idleTurn`),
 `src/core/orchestrator/idleLadder.ts` (`IdleLadder`,
-with its stall card in `idleStallCard.ts` and its dependency steers in `idleDependencySteers.ts` and its timed waits in `idleTimedWaits.ts`,
+with its rungs in `idleRungs.ts` (`IdleRungs`,
+the nudge,
+the wakes and the reminders of a request),
+its stall card in `idleStallCard.ts`,
+what each task waits on in `idleTaskWaits.ts` (`TaskWaits`),
+its dependency steers in `idleDependencySteers.ts` and its timed waits in `idleTimedWaits.ts`,
 their wake's words in `jobWakes.ts`,
 and its account holds in `idleAccountHolds.ts`:
 the one `witnesses(taskId, now)` both readers call,
@@ -21,10 +26,13 @@ Tests:
 `reportSort.test.ts` (the table),
 `carefulReview.test.ts` ("Careful work committed with no review open"),
 `crewTurns.whoseTurn.test.ts` ("the whose-turn rule at the report's call site"),
+`consentStanding.test.ts` (a consent card its crewmate closed),
 `reportIntake.waitReceipt.test.ts` and `crewTurns.unheardReports.test.ts`,
 `idleLadder.test.ts`,
 `idleLadder.waits.test.ts`,
 `idleLadder.reminders.test.ts` and `idleLadder.served.test.ts` ("the idle ladder"),
+`idleRungs.test.ts` ("the idle ladder's rungs"),
+`idleTaskWaits.test.ts` ("what a started task waits on"),
 `core.boot.test.ts` ("the idle ladder across a restart"),
 `tests/e2e/report-sort.spec.ts`,
 `tests/e2e/careful-check-back.spec.ts` (a Careful builder's check-back reports,
@@ -70,9 +78,10 @@ In order; the order IS the rule.
 | 2a | The task waits on work nobody has started: a task its standing baseline wait names, or a blocker holding its close, that only a start begins (FI3-671) | the first mate's, which starts it, folds the fix in or asks | wake, naming that work | `rule:waits-unstarted` |
 | 2b | The task is a running program's part and the report carries the answer its program waits for: its checked result, or, with no result shape, a report that hands the turn to nobody; a report that names a check-back carries no answer (INF-799, INF-2037, `docs/programs.md`) | the program's, which reads the answer and closes the part, on replay after a quit too | no wake | `rule:program-part` |
 | 2c | This report declares a wait on the captain and no card is up (INF-11), and neither guidance its lane will still deliver that a turn would serve nor a captured settle will start its crewmate again | the first mate's, which owes the card | wake, whatever else of row 3 moves (#2004) | `rule:captain-gate` |
+| 2d | The turn closed a consent card of its own that nobody had answered, and a row that wakes nobody would answer ("A consent card closed unanswered", below) | the first mate's, which hears that the work goes on with no yes, or stops for want of one | wake at once, naming the card, past every quiet row above and below | `rule:consent-closed` |
 | 3 | A job running inside its bound, guidance its lane will still deliver that a turn would serve, inside its bound, a captured settle, a timed wait on its gate, the host watching its change's checks or a named run (`docs/forge.md`), the captain's kept merge approval waiting in the batch line, the host's merge queue, the review its host requires, its checks still running with none failed or the host working out the merge while its version is the task's current one (`mergeInLine`), or a wait on work underway (FI3-250) | the crewmate's | no wake | `rule:still-moving` |
 | 4 | The gate holds it for the captain with no card up, and this report declares no wait itself, as while its reviewer's question card is still being written | the first mate's, which owes the card | wake | `rule:captain-gate` |
-| 4a | A typed cut-off holds its account, or the computer that runs work it runs on is out of reach or not yet caught up (`docs/helper.md`, "The home's side") | the crewmate's, when the account serves again or that computer is back | no wake | `rule:still-moving` |
+| 4a | Its account holds its work (a typed cut-off, a pause or a used-up allowance; `docs/quota.md`, "An account that takes no turn"), or the computer that runs work it runs on is out of reach or not yet caught up (`docs/helper.md`, "The home's side") | the crewmate's, when the account serves again or that computer is back | no wake | `rule:still-moving` |
 | 4r | None of the above, and the turn left a typed work stall or read-only recovery findings (INF-1550; "Self-resolving work waits" below) | the first mate's, which takes the next consent-free way | wake, with the stall and findings | `rule:recovery` |
 | 4b | None of the above, and the first mate declared the task an internal step (`shape.internal_step`) | the first mate's, which decides the next step | wake on any backend | `rule:step-answered` |
 | 5 | None of the above, and the host can see all of this backend's work | nobody's | **wake**, with the report's own words; it may ride the next turn | `rule:stopped` |
@@ -193,9 +202,16 @@ The ladder still climbs past it, but what it sends names the newest note up on t
 The wait lasts until the crewmate's next turn starts (`TaskService.turns.clearDeclaration` in `beginTurn`): a choice, reply or steer starts one, and that turn's report declares it again if it still holds.
 Putting a decision or pending note aside, or reading a marked saved answer, starts no turn and preserves its wait.
 Reading an ordinary note acknowledges it and starts its author's next turn through the existing durable path, clearing that declaration; the author reports finished if nothing remains.
-A crewmate whose latest report already declared its work finished gets no such turn unless words rode the press (then the read and the words are one turn, and the close is asked after it): the read wakes the first mate for its close once no card of its own is up (`IdleLadder.finishedRead`, the rung-2 asked wake counted as its first; INF-2718).
+A crewmate whose latest report already declared its work finished gets no such turn unless words rode the press (then the read and the words are one turn,
+and the close is asked after it):
+the read wakes the first mate for its close once no card of its own is up (`IdleRungs.finishedRead`,
+the rung-2 asked wake counted as its first;
+INF-2718).
 The minimize corner itself never declares work finished.
-A saved marked answer remains a captain-turn witness (`answerReady`) even after its note is read, until explicit Done on the note or its record; neither the idle clock nor a finished report takes that choice.
+A saved marked answer remains a captain-turn witness (`answerReady`) even after its note is read,
+until explicit Done on the note or its record,
+or until its crewmate withdraws it;
+neither the idle clock nor a finished report takes that choice.
 The first mate’s crew context row carries the saved answer’s creation time and explicit Done receipt, so reading the note removes no answer witness and elapsed time does not rewrite that row.
 What remains after the acknowledgement is the crewmate's call, never the first mate's.
 
@@ -218,7 +234,14 @@ An open named task that cannot start until its own blockers close stands for tho
 An open task a dropped blocker holds is named itself, since nothing will free it.
 So INF-785, waiting on an on-request task blocked by a task whose pull request was up for merge, is quiet until that merge; then the on-request task needs a start, and the waiting task's next report wakes the first mate naming it.
 Closed dependencies, including dropped baseline owners, are not unstarted work and do not mask a wait on other work still underway.
-The wake names each such task (`waits` on the report's facts, `IdleLadder.unstartedWaits`); the first mate's delivery guide, which it reads on a wait between tasks, says what to do with it: start it, steer the waiting crewmate to fold the fix into its own branch when that is smaller, or one decision card.
+The wake names each such task (`waits` on the report's facts,
+`TaskWaits.unstartedWaits`);
+the first mate's delivery guide,
+which it reads on a wait between tasks,
+says what to do with it:
+start it,
+steer the waiting crewmate to fold the fix into its own branch when that is smaller,
+or one decision card.
 Host delivery machinery (a review) never counts.
 The row sits after the filings, which wake anyway, and before row 3: a crewmate still moving does not start the work it waits on.
 The idle ladder's turn ignores this witness.
@@ -239,7 +262,11 @@ The Heartbeat lists it instead ("The standing list" below), and the work's close
 A wait on stopped work beside other unstarted work is still `waitsOnUnstarted`: the rest is the first mate's to start.
 
 **A wait on work underway moves on its own** (FI3-250).
-When every task those typed waits name is live and not something only a start begins - underway, queued to start by itself, or a wait chain that ends in such work - the task waits on that work, not on anyone (`waitsOnUnderway`, `IdleLadder.underwayWaits`).
+When every task those typed waits name is live and not something only a start begins - underway,
+queued to start by itself,
+or a wait chain that ends in such work - the task waits on that work,
+not on anyone (`waitsOnUnderway`,
+`TaskWaits.underwayWaits`).
 It is a moving witness like a timed wait: a report sorts row 3 with no wake on any backend, and the ladder neither nudges, wakes nor raises its card however long the work takes - the work's own crewmate is supervised on its own clock.
 A wait on unstarted work beside it keeps the task out of this witness, so row 2a and the ladder still act.
 The task reads as waiting: its posture is `dependency` ("Blocked by another task"), the record names the work (`blockedBy` includes a live task a standing baseline wait names), and its context-block row says `waits on KEY`.
@@ -347,7 +374,9 @@ so a rule above marked "may ride" still goes at once when the report carries som
 
 ## Reports that woke nobody
 
-A report call the sort leaves quiet, or one a later call in its turn replaced, still says something the first mate has not heard (#2004).
+A report call the sort leaves quiet still says something the first mate has not heard (#2004);
+a later call in the same turn joins its words rather than replacing them (`docs/task-record.md`,
+"A typed result and where a working copy starts").
 The task keeps count of them, and its next report wake names them, so nothing wakes for a routine report and nothing in one is lost.
 
 - **What is kept.**
@@ -381,7 +410,9 @@ A taken wake that named it clears it, and so does a new hold; the host never set
 
 INF-1550 implements B and C from INF-1540's approved audit, as the captain's answers to its review (INF-1554, F1 to F7) shaped them.
 A work wait is a typed report declaration, `work_wait`: `owner`, the `end` fact, the current `observation`, and `cheapestWay` around it.
-`outside: true` says its owner is a person outside the captain and crew, or an event they cause: while that report stands the task's posture names the owner and it rests at Working's end under waiting on others (`IdleLadder.declaredOutside`).
+`outside: true` says its owner is a person outside the captain and crew,
+or an event they cause:
+while that report stands the task's posture names the owner and it rests at Working's end under waiting on others (`IdleRungs.declaredOutside`).
 Missing ownership or an end produces a stall fact rather than an accepted quiet wait.
 Two successive reports with the same owner, end and observation produce `repeated-wait`.
 The sorter reads only the current and previous normalized report entries through `TaskService.lastReportEntries`; it does not decode unrelated timeline events or older reports.
@@ -424,7 +455,12 @@ Work that resolved or has an owner gets no card: a new turn ends the episode (a 
 
 A crewmate blocked only by its own host record or a merged host fix absent from the running app files a takeover rather than polling for an alpha.
 A takeover's title begins `Take over:`, distinct from a must-merge-first `Continue:` filing (F2).
-The first mate reuses an existing takeover or starts this one immediately with `branch_from` naming the old task and the original goal and user words, hands files on with `steer_crewmate files_from`, and links the tasks as related and with a `blocks` link from the takeover to the old task, so the old author waits on its successor.
+The first mate reuses an existing takeover or starts this one immediately with `branch_from` naming the old task and the original goal,
+user words,
+kind and constraints,
+hands files on with `steer_crewmate files_from`,
+and links the tasks as related and with a `blocks` link from the takeover to the old task,
+so the old author waits on its successor.
 No blocking edge runs from the old task to the takeover.
 A fresh task retains the evidence and consent requirements; it is not permission to retry an unknown effect or bypass failed checks.
 
@@ -515,13 +551,13 @@ which may be half done,
 unless the look opens a new conversation (`conversation-restart`),
 which has read no assignment.
 A reviewer that answers a look with a plain report settles nothing and wakes nobody,
-while a verdict it types, a `needs_firstmate` it declares or a high follow-up it files counts as in any turn.
+while a verdict it types, a `needs_firstmate` it declares, a high follow-up it files or a consent card of its own it closes unanswered counts as in any turn.
 The builder's idle ladder reads a reviewer in a quiet turn as idle (`IdleLadder.reviewOpen`),
 so a look never holds back the builder's own nudge.
 A look its provider failed,
 or that an update or a stop cut,
 is dropped rather than sent again past the hour,
-and wakes nobody,
+and wakes nobody unless it closed a consent card of its own unanswered ("A consent card closed unanswered", below),
 while what rode beside it,
 such as the reason its conversation is new,
 stays on the lane for the next turn:
@@ -592,9 +628,20 @@ so the steps go on climbing behind it.
 A report, a chat message, a restart or a wall-clock jump does not reset it.
 
 **One reconciler, one order.**
-The tick and every idle boundary call `CrewWatch.reconcileIdle` over every live idle record, with or without a runtime.
-The boot sweep runs the same pass a page of tasks per turn of the main thread (`CrewWatch.reconcileIdleInTurns`; both in `src/core/orchestrator/idlePass.ts`).
-A pass writes the idle clocks it starts in one commit as it ends, since no other task's reconcile reads them: the boot sweep after a quit starts one per idle task, and one commit each ran every task-change listener once per task (INF-15928).
+The tick and the boot sweep run one pass over every live idle record,
+with or without a runtime (`IdlePass.parts`,
+`src/core/orchestrator/idlePass.ts`),
+which rests after each page of tasks,
+so it never holds the main thread for the whole of it.
+The tick gives the turn back at the first rest past 8 ms of work (`Ticker.registerParts`),
+and the passes registered after it wait for its last page;
+the boot sweep gives it back at every rest (`CrewWatch.reconcileIdleInTurns`).
+In one stretch the minute's pass held the main thread past 50 ms in a third of an alpha's minutes, with some 1,600 open and 300 started tasks (INF-24911).
+A page reads its tasks as they stand on its turn.
+A page writes the idle clocks it starts in one commit as it ends,
+since no other task's reconcile reads them:
+the boot sweep after a quit starts one per idle task,
+and one commit each ran every task-change listener once per task (INF-15928).
 The order is the rule's own:
 
 1. Closed: nothing.
@@ -655,7 +702,13 @@ The order is the rule's own:
    The clock is read, but the nudge never fires (the crewmate cannot act): the first wake comes at the nudge's time plus ten and carries the gate's own reason (`held: captain-gate`).
    The repeat and the host's card follow as below.
    It sits below the moving witnesses here, unlike row 2c: the report's own wake has already asked for the card, and the ladder only reminds once nothing moves.
-7. A typed cut-off holds its account (`accountHeld`), or the computer that runs work it runs on is out of reach or not yet caught up (`outOfReach`): moving, nothing - the crewmate's turn comes when the account serves again, or once that computer is back and its work caught up here.
+7. Its account holds its work (`accountHeld`:
+   a typed cut-off,
+   a pause or a used-up allowance),
+   or the computer that runs work it runs on is out of reach or not yet caught up (`outOfReach`):
+   moving,
+   nothing - the crewmate's turn comes when the account serves again,
+   or once that computer is back and its work caught up here.
 8. Otherwise nobody's turn, and the clock is read.
 
 **A gate change restarts the clock.**
@@ -810,9 +863,21 @@ A turn the provider failed releases its guidance for the honest retry (`docs/inb
 A lane stuck at its provider is the exception (`docs/inbox.md`, "Stuck at its provider"): its kept rows are not deliverable, so the task reads as idle and the ladder climbs from it while the first mate has not answered its `provider-stuck` wake.
 
 **Nor is a cut-off.**
-A lane whose account a typed cut-off holds keeps its guidance (`docs/inbox.md`, "A lane on a withheld account"), and the hold is its own witness (`accountHeld`), read after the gate: the crewmate's own turn reads as moving, so nothing climbs - not even the thread nudge, which nothing could answer yet - while a card the first mate owes is still owed and its reminders still come.
-The account speaks for its lanes: one `provider-cut-off` wake when a typed cut-off pauses them and one `provider-back` when it ends, each once per cut-off even across a restart, each recorded as a `sort` row per task it names (`rule:provider-cut-off`, `rule:provider-back`) with its facts.
-The still-down wake stays quiet while a cut-off stands.
+A lane whose account a typed cut-off,
+a pause or a used-up allowance holds keeps its guidance (`docs/inbox.md`,
+"A lane on a withheld account"),
+and the hold is its own witness (`accountHeld`),
+read after the gate:
+the crewmate's own turn reads as moving,
+so nothing climbs - not even the thread nudge,
+which nothing could answer yet - while a card the first mate owes is still owed and its reminders still come.
+The account speaks for its lanes:
+one `provider-cut-off` wake when a typed cut-off,
+a pause or a used-up allowance holds them and one `provider-back` when that ends,
+each once per hold even across a restart,
+each recorded as a `sort` row per task it names (`rule:provider-cut-off`,
+`rule:provider-back`) with its facts.
+The still-down wake stays quiet while the hold stands.
 
 **Nor is a computer out of reach.**
 A task whose crewmate runs on a computer that runs work, while that computer is out of reach or back and not yet caught up, is its own witness (`outOfReach`, `CrewFacts.outOfReach`), read where `accountHeld` is: its turn goes on there unseen, so nothing climbs and the quiet watchdog skips it, while a card the first mate owes is still owed.
@@ -830,9 +895,12 @@ The host does not parse a free-text "I am waiting on X until Y".
 INF-3846, the captain's ask to find why a workstream paused half way and broke continuity, and to avoid it by design.
 The ladder's rungs read started crewmates; a part of begun work that waits for a start had no reader, so a workstream whose next part was filed on request, or whose started part was parked, stopped with nobody told.
 The check (`NextMove`, `src/core/orchestrator/nextMove.ts`) is the same pass widened to those parts, with no queue, timer or scheduler of its own.
-It runs at the end of `IdleLadder.reconcileIdle` inside its projection, and at the end of the boot sweep on turns of its own.
-Any write clears what the pass read ahead, even one that changes nothing, and the check would then read every open part again row by row.
-So the check reads ahead again just before it runs, which reads only what a write earlier in the pass cleared (INF-16413), and it runs before the pass writes the idle clocks it started (INF-15995).
+It runs at the end of the ladder's pass, a page of live tasks between rests (`NextMove.parts`).
+Any write clears what the pass read ahead, even one that changes nothing, and the check would then read every open part again row by row (INF-16413).
+So each page reads its own tasks ahead,
+then a step at a time the live work on other pages that its parts wait on,
+or that waits on them (`NextMove.readAhead`),
+and the last stretch reads again the parts whose card is up before it takes a card down.
 Each task's start go is read through an index whose rows are the go lines alone (`task_events_start_go`), never by testing every note and status line of the task.
 
 It reads live work that waits for a start: open work on request, and started work in the backlog.
@@ -926,13 +994,34 @@ those rows say whose turn this task is,
 not the one it filed.
 The result names the row it woke past (`outranked`), and a program's part held there stays open.
 A report the app takes itself never reaches the sort - a review's,
-a plan critique's, a repair assessment's or a finding's advice - so the filing wakes them once the app is done with it (`ReportSorting.wakeForFilings`),
+a plan critique's, a repair assessment's or a finding's advice - so the filing wakes them once the app is done with it (`ReportSorting.wakeUnsorted`),
 in a wake that names the task the report was for and says only what it filed needs them (`filedOnly`);
 a review's report that already wakes them lists its filings in that wake instead.
 Ongoing work in the personal workspace, whose reports are quiet, is sorted when its turn filed one.
 A normal filing alone never wakes the first mate: the report is sorted as if it filed nothing, a relay already made sends no second wake, and a fix returned to its reviewer sends none.
 Any wake the report makes lists every filing of the turn with its priority and whether it blocks the task (`filedText`).
-A turn that ends with no report, or whose provider failed it, sends no wake; the check below brings such a filing back.
+A turn that ends with no report, or whose provider failed it, sends no wake for what it filed; the check below brings such a filing back.
+A consent card it closed unanswered still wakes them then (the next section).
+
+### A consent card closed unanswered
+
+A consent card asks the captain for a yes the app keeps (`docs/delivery-rigor.md`, "Where a consent card stands").
+When its own crewmate closes it before they answered,
+the work goes on with no yes or stops for want of one,
+so the first mate is told as that turn ends,
+whatever still runs (the captain's choice on outside #2906: "Tell the first mate at once, whatever still runs").
+The report's sort wakes past every quiet row (`consentClosed`, row 2d) and names the row it woke past (`outranked`):
+a program still reads its part's answer,
+and that wake outlives the part's close.
+A turn whose report never reaches the sort tells it on its own (`ReportSorting.wakeUnsorted`):
+one that ended with no report, a quiet look included,
+was interrupted, cut by an update or failed,
+one whose report the app takes itself,
+and one whose commit to the personal workspace failed.
+A relay of the same turn that already named the card is not repeated.
+Ongoing work in the personal workspace is sorted when its turn closed one.
+The wake names each card as the crewmate's own withdrawal, and never waits with routine reports (`docs/inbox.md`, "Routine reports ride along").
+Any other decision a crewmate closes itself is only named in the wake its report makes.
 
 ### A crew filing nobody judged
 
@@ -982,7 +1071,10 @@ unfinished task whose standstill clock is due,
 each wait followed to its end (`docs/automation.md`,
 "The standstill clock"),
 and only the Heartbeat serves it.
-`standingInventory(host, now)` (`src/core/orchestrator/standingWork.ts`) only reads, through the idle ladder's witnesses (`IdleLadder.witnesses`, `unstartedWaits`, `underwayWaits`).
+`standingInventory(host, now)` (`src/core/orchestrator/standingWork.ts`) only reads,
+through the idle ladder's witnesses (`IdleLadder.witnesses`,
+`TaskWaits.unstartedWaits`,
+`TaskWaits.underwayWaits`).
 
 ## What it writes
 

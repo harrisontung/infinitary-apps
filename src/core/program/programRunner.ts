@@ -24,6 +24,7 @@ import { resultRefusal } from "../tasks/taskResult";
 import { TaskService } from "../tasks/taskService";
 import { askJson } from "./programAsk";
 import type { ProgramChildMessage, ProgramParentMessage } from "./programProtocol";
+import { LEVELS_UNANSWERED } from "./programQuestions";
 import {
   callDigest,
   namedPremiumUnasked,
@@ -872,13 +873,20 @@ export class CrewPrograms {
     const answer = this.options.answerJson;
     if (!answer) return null;
     return askJson(
-      (instruction, text) =>
-        answer(
+      async (instruction, text) => {
+        const turn = await answer(
           { purpose: "program-ask", taskId: program.id },
           instruction,
           text,
           new AbortController().signal,
-        ),
+        );
+        if ("failed" in turn && turn.failed === LEVELS_UNANSWERED)
+          this.options.tasks.note(program.id, said("recordNoteHostProgramAskLevels"), {
+            news: false,
+            actor: "host",
+          });
+        return turn;
+      },
       prompt,
       schema,
     );

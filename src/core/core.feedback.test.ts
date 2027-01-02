@@ -13,13 +13,14 @@ import {
   AT_FIRST_LAUNCH,
   fakeHost,
   serveConnection,
+  startCore,
   waitFor,
 } from "../../tests/helpers/bootedCore";
 import { connectClient } from "../../tests/helpers/connectionClient";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
 import type { startConnection } from "./connection/connection";
 import { claimLink } from "./devices/dial";
-import { type Core, startCore } from "./index";
+import type { Core } from "./index";
 import { noticeCardId } from "./orchestrator/answerDelivery";
 import { FIRSTMATE_FAILURE_CARD_ID } from "./orchestrator/hostCards";
 import { FEEDBACK_REQUEST_NOTE } from "./orchestrator/wakes";

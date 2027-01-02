@@ -9,8 +9,8 @@
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import type { ChangePresentation } from "@shared/changePresentation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -25,8 +25,10 @@ import {
   setup,
   tick,
 } from "../../../tests/helpers/crewHarness";
-import { gitRepo } from "../../../tests/helpers/crewHarnessGit";
+import { closedCopiesParked, gitRepo } from "../../../tests/helpers/crewHarnessGit";
+import { deferred } from "../../../tests/helpers/deferred";
 import { heldTools } from "../../../tests/helpers/fakeSession";
+import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { removeOnceGitEnds } from "../../../tests/helpers/trackedGit";
 import {
@@ -255,8 +257,9 @@ describe("closed task worktrees always go, work saved first (real git)", {
     expect(tasks.timeline(taskId).find((entry) => entry.data?.releaseEvidence)?.data).toMatchObject(
       { releaseEvidence: "PR #65 merged with this work" },
     );
-    await vi.waitFor(() => expect(existsSync(cwd)).toBe(false), REAL_GIT_WAIT);
-    await harness.realWorkspace?.deletionsSettled();
+    // The copy goes behind the close's answer (docs/task-record.md, "After the close answers").
+    await closedCopiesParked(harness);
+    expect(existsSync(cwd)).toBe(false);
     expect(await git(repoDir, ["branch", "--list", branch])).toBe("");
     // The history rides along: the kept commit holds the original commit and its file.
     expect(await git(repoDir, ["merge-base", "--is-ancestor", original, kept(taskId)])).toBe("");
@@ -458,6 +461,306 @@ describe("closed task worktrees always go, work saved first (real git)", {
     expect(await workspace.listWorktreeDirs()).toEqual(["live1"]);
     expect(events.filter((event) => event.type === "firstmate_note")).toEqual([]);
   });
+
+  // Outside report #3591: a person moved a task's copy away and made a worktree of
+  // their own at its path, and the app's cleanups deleted it with its git-ignored files.
+  describe("a folder at a task's place that is not the task's copy", () => {
+    const SECRET = "SECRET=made-by-hand\n";
+
+    /** The person's worktree of the project at `cwd`, holding only a file git ignores. */
+    async function byHand(repoDir: string, cwd: string): Promise<void> {
+      await git(repoDir, ["worktree", "add", "-b", `theirs/${basename(cwd)}`, cwd, "main"]);
+      writeFileSync(join(repoDir, ".git", "info", "exclude"), ".env\n");
+      writeFileSync(join(cwd, ".env"), SECRET);
+    }
+
+    async function asItWas(cwd: string): Promise<void> {
+      expect(readFileSync(join(cwd, ".env"), "utf8")).toBe(SECRET);
+      expect(await git(cwd, ["branch", "--show-current"])).toBe(`theirs/${basename(cwd)}`);
+      expect(await git(cwd, ["status", "--porcelain"])).toBe("");
+    }
+
+    async function swappedByHand() {
+      const harness = await commissionReal();
+      const { cwd, repoDir } = harness;
+      writeFileSync(join(cwd, "meter.txt"), "fixed meter\n");
+      await git(cwd, ["add", "-A"]);
+      await git(cwd, ["commit", "-m", "fix the meter"]);
+      renameSync(cwd, join(scratchDir("infinitary-moved-copy-"), "moved"));
+      await git(repoDir, ["worktree", "prune"]);
+      await byHand(repoDir, cwd);
+      return harness;
+    }
+
+    it("stands through the task's close, which saves the task's commits and says so", async () => {
+      const harness = await swappedByHand();
+      const { cwd, branch, repoDir, taskId, tasks } = harness;
+      const beforeClose = tasks.timeline(taskId).length;
+
+      await cancelAndSettle(harness);
+
+      await asItWas(cwd);
+      expect(tasks.get(taskId)?.workspaceState).toBe("removed");
+      expect(await git(repoDir, ["branch", "--list", branch])).toBe("");
+      expect(await git(repoDir, ["show", `${kept(taskId)}:meter.txt`])).toBe("fixed meter");
+      expect(
+        tasks
+          .timeline(taskId)
+          .slice(beforeClose)
+          .filter((event) => /working copy|saved/.test(event.text))
+          .map(({ feed, text }) => ({ feed, text })),
+      ).toEqual([
+        {
+          feed: true,
+          text: "working copy not in its place - the folder there is not marked as this task's, so it was left as it is",
+        },
+        { feed: false, text: "saved from the task's branch: its 1 commit not in yet" },
+      ]);
+    });
+
+    it("stands through Settings' purge, whose one answer names each such folder", async () => {
+      const { cwd, repoDir, supervisor, taskId, tasks, realWorkspace, paths } =
+        await swappedByHand();
+      const other = join(paths.worktreesDir, "other1");
+      seedTask(tasks, {
+        id: "other1",
+        title: "Correct the gauge",
+        status: "idle",
+        worktreeDir: other,
+        branch: "fm/task-other1",
+        repoDir,
+      });
+      await byHand(repoDir, other);
+
+      const { refusal } = await supervisor.purgeAllTasks();
+      await realWorkspace?.deletionsSettled();
+
+      await asItWas(cwd);
+      await asItWas(other);
+      expect(tasks.get(taskId)).toBeUndefined();
+      for (const folder of [cwd, other])
+        expect(String(refusal)).toContain(
+          `${folder} stays where it is, because it is not marked as a task's own working copy.`,
+        );
+    });
+
+    it("stands through a close and the next app start on the task's own branch too", async () => {
+      const harness = await commissionReal();
+      const { cwd, branch, repoDir, taskId, tasks, supervisor, realWorkspace } = harness;
+      renameSync(cwd, join(scratchDir("infinitary-moved-copy-"), "moved"));
+      await git(repoDir, ["worktree", "prune"]);
+      await git(repoDir, ["worktree", "add", cwd, branch]);
+      writeFileSync(join(cwd, ".env"), SECRET);
+
+      await cancelAndSettle(harness);
+      await supervisor.watch.reconcileFleetHygiene();
+      await realWorkspace?.deletionsSettled();
+
+      expect(tasks.get(taskId)?.workspaceState).toBe("removed");
+      expect(readFileSync(join(cwd, ".env"), "utf8")).toBe(SECRET);
+      expect(await git(cwd, ["branch", "--show-current"])).toBe(branch);
+    });
+
+    // Outside report #3565: what the first words said of a folder made by hand, or of a copy
+    // whose project moved, was that its work could not be saved first.
+    it("stands through an app start, which removes the app's own copy beside it and says why each stays", async () => {
+      const { supervisor, tasks, realWorkspace, paths, events } = setup(fakeCrewmate(), {
+        realWorkspace: true,
+      });
+      const workspace = realWorkspace as RealWorkspaceService;
+      const at = (name: string) => join(paths.worktreesDir, name);
+      const copy = await workspace.createTaskWorktree("ghost1");
+      // The folder came after the task's close had already put its copy away.
+      seedTask(tasks, {
+        id: "closed1",
+        title: "Closed",
+        status: "cancelled",
+        worktreeDir: at("closed1"),
+        branch: "fm/task-closed1",
+        repoDir: copy.repoDir,
+      });
+      tasks.placement.markWorkspaceRemoved("closed1");
+      await byHand(copy.repoDir, at("closed1"));
+      await byHand(copy.repoDir, at("my-try"));
+      await git(paths.worktreesDir, ["clone", "--quiet", copy.repoDir, at("my-clone")]);
+      writeFileSync(join(at("my-clone"), ".env"), SECRET);
+      mkdirSync(at("my-notes"));
+      writeFileSync(join(at("my-notes"), "plan.txt"), "typed by hand\n");
+      await git(paths.worktreesDir, ["clone", "--quiet", copy.repoDir, at("my-broken")]);
+      rmSync(join(at("my-broken"), ".git", "HEAD"));
+      const broken = await workspace.createTaskWorktree("ghost3");
+      rmSync(join(copy.repoDir, ".git", "worktrees", basename(broken.cwd), "HEAD"));
+      const { dir: gone } = gitRepo("gone");
+      await workspace.createTaskWorktree("ghost2", gone);
+      writeFileSync(join(at("ghost2"), "draft.txt"), "never committed\n");
+      renameSync(gone, join(scratchDir("infinitary-moved-project-"), "elsewhere"));
+
+      await supervisor.watch.reconcileFleetHygiene();
+      await workspace.deletionsSettled();
+
+      expect(existsSync(copy.cwd)).toBe(false);
+      await asItWas(at("closed1"));
+      await asItWas(at("my-try"));
+      expect(readFileSync(join(at("my-clone"), ".env"), "utf8")).toBe(SECRET);
+      expect(readFileSync(join(at("my-notes"), "plan.txt"), "utf8")).toBe("typed by hand\n");
+      expect(readFileSync(join(at("ghost2"), "draft.txt"), "utf8")).toBe("never committed\n");
+      const notTheTasks = (name: string) =>
+        `${at(name)} stays where it is, because it is not marked as a task's own working copy.`;
+      expect(
+        events.flatMap((event) => (event.type === "firstmate_note" ? [event.text] : [])).sort(),
+      ).toEqual(
+        [
+          ...["closed1", "my-broken", "my-clone", "my-notes", "my-try"].map(notTheTasks),
+          "1 working copy with no task is kept because its work could not be saved first: ghost3.",
+          `${at("ghost2")} stays where it is, because its project's folder is not where it was.`,
+        ].sort(),
+      );
+    });
+  });
+
+  // Intent (docs/task-record.md, "After the close answers"): a close answers
+  // before its working copy is saved, so work that builds on that copy waits
+  // for the save, or it starts without the edits nobody had committed.
+  it.each([
+    {
+      builds: "takes its branch",
+      closes: "just before the start",
+      shape: (key: string) => ({ branch_from: key }),
+      startsAt: ({ cwd }: { cwd: string; brief: string }) => git(cwd, ["rev-parse", "HEAD"]),
+    },
+    {
+      builds: "takes its branch",
+      closes: "while the start is under way",
+      shape: (key: string) => ({ branch_from: key }),
+      startsAt: ({ cwd }: { cwd: string; brief: string }) => git(cwd, ["rev-parse", "HEAD"]),
+    },
+    {
+      builds: "brings its work together with another task's",
+      closes: "just before the start",
+      shape: (key: string) => ({ merge_from: [key, "gauge"] }),
+      startsAt: async ({ brief }: { cwd: string; brief: string }) => brief,
+    },
+  ])(
+    "a task that $builds starts only once the task closed $closes has its edits saved",
+    async ({ closes, shape, startsAt }) => {
+      const harness = await commissionReal();
+      const { supervisor, tasks, crewmate, taskId, cwd, repoDir, realWorkspace } = harness;
+      if (!realWorkspace) throw new Error("The harness has no real workspace.");
+      writeFileSync(join(cwd, "meter.txt"), "edited, never committed\n");
+      seedTask(tasks, { id: "gauge", title: "Correct the gauge", status: "idle" });
+      tasks.close("gauge", { status: "done", reason: "finished", actor: "host" });
+      const next = supervisor.intake.plan({
+        title: "Relabel the dial",
+        intent: intentOf("relabel the dial"),
+        shape: shape(tasks.get(taskId)?.key ?? taskId),
+      });
+      // The save goes on once the start either waits for it or begins without it.
+      const reached = deferred<void>();
+      const retire = realWorkspace.retireTaskWorktree.bind(realWorkspace);
+      vi.spyOn(realWorkspace, "retireTaskWorktree").mockImplementationOnce(async (...asked) => {
+        await reached.promise;
+        return retire(...asked);
+      });
+      const created = vi.spyOn(realWorkspace, "createTaskWorktree");
+      const waited = vi.spyOn(supervisor.settling.closing, "workspaceRetired");
+      const close = () =>
+        supervisor.settling.closing.closeTask(taskId, {
+          status: "done",
+          reason: "finished",
+          actor: "firstmate",
+        });
+      if (closes === "just before the start") await close();
+      else {
+        // The start asks for the repository once it has looked for copies to wait for.
+        const repository = realWorkspace.ensureDefaultRepo.bind(realWorkspace);
+        vi.spyOn(realWorkspace, "ensureDefaultRepo").mockImplementationOnce(async () => {
+          await close();
+          return repository();
+        });
+      }
+
+      const started = supervisor.starts.startQueuedNow(next.key);
+      await vi.waitFor(
+        () =>
+          expect(
+            waited.mock.calls.length + created.mock.calls.length,
+            "the start got going",
+          ).not.toBe(0),
+        REAL_GIT_WAIT,
+      );
+      expect(created).not.toHaveBeenCalled();
+      reached.resolve();
+      await started;
+
+      await vi.waitFor(() => expect(crewmate.promptCalls).toHaveLength(2), REAL_GIT_WAIT);
+      const saved = await git(repoDir, ["rev-parse", kept(taskId)]);
+      expect(await git(repoDir, ["show", `${saved}:meter.txt`])).toBe("edited, never committed");
+      expect(
+        await startsAt({
+          cwd: tasks.get(next.id)?.worktreeDir ?? "",
+          brief: crewmate.promptCalls[1] ?? "",
+        }),
+      ).toContain(saved);
+      await closedCopiesParked(harness);
+      await supervisor.disposeAll();
+    },
+  );
+
+  // Same intent: a task can also close once a start has taken its commit, or
+  // before a failed start is tried again on the copy it left. Its edits are
+  // then saved too late for the new copy, so only the brief can tell.
+  it.each([
+    { closes: "while the copy that builds on it is made", failsFirst: false },
+    { closes: "between a failed start and its retry", failsFirst: true },
+  ])(
+    "a task whose source closes $closes is told to bring in the edits saved since",
+    async ({ failsFirst }) => {
+      const harness = await commissionReal();
+      const { supervisor, tasks, sessions, crewmate, taskId, cwd, realWorkspace } = harness;
+      if (!realWorkspace) throw new Error("The harness has no real workspace.");
+      writeFileSync(join(cwd, "meter.txt"), "edited, never committed\n");
+      const next = supervisor.intake.plan({
+        title: "Relabel the dial",
+        intent: intentOf("relabel the dial"),
+        shape: { branch_from: tasks.get(taskId)?.key ?? taskId },
+      });
+      const close = () =>
+        supervisor.settling.closing.closeTask(taskId, {
+          status: "done",
+          reason: "finished",
+          actor: "firstmate",
+        });
+      const make = realWorkspace.createTaskWorktree.bind(realWorkspace);
+      const making = vi.spyOn(realWorkspace, "createTaskWorktree");
+      if (failsFirst) {
+        vi.mocked(sessions.open).mockRejectedValueOnce(new Error("Claude is not signed in here."));
+        await supervisor.starts.startQueuedNow(next.key);
+        await vi.waitFor(
+          () => expect(tasks.get(next.id)?.startNotice).toContain("not signed in"),
+          REAL_GIT_WAIT,
+        );
+        await close();
+      } else
+        making.mockImplementationOnce(async (...asked) => {
+          await close();
+          return make(...asked);
+        });
+
+      await supervisor.starts.startQueuedNow(next.key);
+      await vi.waitFor(() => expect(crewmate.promptCalls).toHaveLength(2), REAL_GIT_WAIT);
+
+      expect(making).toHaveBeenCalledTimes(failsFirst ? 2 : 1);
+      const copy = tasks.get(next.id)?.worktreeDir ?? "";
+      const brief = crewmate.promptCalls[1] ?? "";
+      expect(existsSync(join(copy, "meter.txt"))).toBe(false);
+      expect(brief).not.toContain("its commits are already on your branch");
+      const told = /run git (merge \S+), then/.exec(brief)?.[1] ?? "the brief names no merge";
+      await git(copy, told.split(" "));
+      expect(readFileSync(join(copy, "meter.txt"), "utf8")).toBe("edited, never committed\n");
+      await closedCopiesParked(harness);
+      await supervisor.disposeAll();
+    },
+  );
 
   it("a save that fails keeps the tree and branch, and says so in the feed", async () => {
     const harness = await commissionReal();
@@ -1145,10 +1448,10 @@ describe("a local-only branch merged by hand (#1074)", () => {
       actor: "host",
       text: `Merged in commit ${head.slice(0, 12)}`,
     });
+    // The close's working copy goes behind its answer, and the warm pool it is
+    // handed to resets it in the project's git folder after that.
+    await closedCopiesParked({ tasks, realWorkspace });
     await supervisor.disposeAll();
-    // The close hands the task's working copy to the warm pool, whose reset
-    // goes on in the project's git folder after the close and the quit end.
-    await realWorkspace?.poolSettled();
     await removeOnceGitEnds(project.dir);
   });
 });

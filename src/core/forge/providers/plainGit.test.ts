@@ -1,8 +1,11 @@
 import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../../tests/helpers/scratchDirs";
+import { cleanupsSettled } from "../../workspace/git";
 import { createForgeResolver } from "../index";
 
 // This file chains real git and is not about the utility-QoS clamp, so what
@@ -10,6 +13,9 @@ import { createForgeResolver } from "../index";
 vi.mock("../../utilityQos", async (importOriginal) =>
   (await import("../../../../tests/helpers/unclampedQos")).unclampedQos(importOriginal),
 );
+
+// Each push leaves the app's cleanup of the host's folder running, which the file's end removes.
+afterAll(cleanupsSettled);
 
 /**
  * A plain Git host, end to end against real repositories (git integration
@@ -254,6 +260,33 @@ describe("PlainGitForge", () => {
     await forge.close(sent);
     expect(() => run(bare, "rev-parse", "--verify", "refs/heads/fm/task-1")).toThrow();
     await expect(forge.close(sent)).resolves.toBeUndefined();
+  });
+
+  // Outside issue #3221: git asks for a password alone when the address names the user.
+  it("asks for a sign-in when the host wants a password for the address's user name", async () => {
+    const { repo } = plainHost();
+    const host = createServer((_request, response) => {
+      response.writeHead(401, { "WWW-Authenticate": 'Basic realm="Git"' }).end();
+    });
+    await new Promise<void>((resolve) => host.listen(0, "127.0.0.1", resolve));
+    try {
+      const { port } = host.address() as AddressInfo;
+      const origin = `http://octo@127.0.0.1:${port}/me/meter.git`;
+      run(repo, "remote", "set-url", "origin", origin);
+      // The person's own helper, such as the Mac's keychain, is never asked here.
+      run(repo, "config", "credential.helper", "");
+      const forge = createForgeResolver({ github: () => expect.fail("not GitHub") })({
+        path: repo,
+        origin,
+        host: { kind: "git", name: "127.0.0.1" },
+      });
+      await expect(forge.changeFor("fm/task-1")).rejects.toMatchObject({
+        failure: "sign-in",
+        message: expect.stringContaining("could not read Password for 'http://127.0.0.1:"),
+      });
+    } finally {
+      await new Promise<void>((resolve) => host.close(() => resolve()));
+    }
   });
 
   it("is transient when the host cannot be reached", async () => {

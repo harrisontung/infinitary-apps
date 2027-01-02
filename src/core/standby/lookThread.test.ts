@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
@@ -124,6 +124,38 @@ describe("the record's thread", () => {
       looks.close();
     }
   });
+
+  // Intent: #2900. A folder the walk could not list read as if every file in it was gone.
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "a folder it cannot list is named, its files stay as they were known, and one really gone is still found",
+    async () => {
+      const { userData, claudeDir } = record();
+      const looks = new LookThread(recordPlaces(userData, claudeDir), () => {});
+      const shut = join(userData, "crewmates", "t1", "evidence");
+      try {
+        await looks.list(PAGES);
+        chmodSync(shut, 0o000);
+        rmSync(join(userData, "devices", "devices.json"));
+        const found: string[] = [];
+        expect(await looks.look(PAGES, (paths) => found.push(...paths))).toEqual([
+          "crewmates/t1/evidence",
+        ]);
+        expect(found).toEqual(["devices/devices.json"]);
+        chmodSync(shut, 0o700);
+        expect(await looks.look(PAGES, (paths) => found.push(...paths))).toEqual([]);
+        expect(found).toEqual(["devices/devices.json"]);
+        // A file it may not read is named too, its size and time as they were.
+        chmodSync(join(userData, "fleet", "personal", "notes.md"), 0o000);
+        expect(await looks.look(PAGES, (paths) => found.push(...paths))).toEqual([
+          "fleet/personal/notes.md",
+        ]);
+        expect(found).toEqual(["devices/devices.json"]);
+      } finally {
+        chmodSync(shut, 0o700);
+        looks.close();
+      }
+    },
+  );
 
   it("answers every order still waiting once it is closed", async () => {
     const { userData, claudeDir } = record();

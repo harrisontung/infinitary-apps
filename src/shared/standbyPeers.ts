@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { recordPathSchema } from "./homeMove";
+import { recordPathSchema, recordUnreadSchema } from "./recordUnread";
 import { STANDBY_TAKE_OVER_CHANGE, streamIdSchema } from "./standby";
 
 /**
@@ -79,6 +79,8 @@ export const copyOrders = {
       seq: z.number().int().nonnegative(),
       at: z.number().int().nonnegative().nullable(),
       homeNumber: z.number().int().nonnegative(),
+      /** What its copy lacks, since the home could not read it (`standby-unread`). */
+      unread: recordUnreadSchema.optional(),
     }),
   },
   /**

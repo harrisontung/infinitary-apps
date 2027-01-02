@@ -4,6 +4,7 @@ import {
   tool,
 } from "@anthropic-ai/claude-agent-sdk";
 import type {
+  AgentInput,
   BashInput,
   FileEditInput,
   FileReadInput,
@@ -44,7 +45,8 @@ export type ClaudeCodingBuiltinCall =
   | { name: "Bash"; args: BashInput }
   | { name: "Read"; args: FileReadInput }
   | { name: "Edit"; args: FileEditInput }
-  | { name: "Write"; args: FileWriteInput };
+  | { name: "Write"; args: FileWriteInput }
+  | { name: "Agent"; args: AgentInput };
 
 export { zodShapeOf };
 

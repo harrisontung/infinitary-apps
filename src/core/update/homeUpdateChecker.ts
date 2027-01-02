@@ -9,7 +9,7 @@ import {
   type InstalledUpdateChecker,
   type KnownUpdate,
 } from "./updateChecker";
-import { crewWorkFor } from "./updateWork";
+import { crewWorkFor, type WordsForUpdate } from "./updateWork";
 
 export type HomeUpdateChecker = InstalledUpdateChecker & {
   /**
@@ -23,14 +23,15 @@ export type HomeUpdateChecker = InstalledUpdateChecker & {
 };
 
 /**
- * The home's update checker, saving running crew work before an update
- * replaces the copy and following any channel locked by managed policy
- * (docs/alpha.md, docs/managed-policy.md).
+ * The home's update checker, waiting for words not yet sent and saving
+ * running crew work before an update replaces the copy, and following any
+ * channel locked by managed policy (docs/alpha.md, docs/managed-policy.md).
  */
 export function startHomeUpdateChecker({
   host,
   supervisor,
   policy,
+  words,
 }: {
   host: Pick<
     HostCapabilities,
@@ -38,6 +39,7 @@ export function startHomeUpdateChecker({
   >;
   supervisor: Pick<CrewSupervisor, "updates">;
   policy: ManagedPolicyOwner;
+  words: WordsForUpdate;
 }): HomeUpdateChecker {
   const checker = createInstalledUpdateChecker({
     app: host.app,
@@ -48,6 +50,7 @@ export function startHomeUpdateChecker({
     // This computer's crew saves its running work before an update
     // replaces the copy (docs/alpha.md, "Saving work before an update").
     work: crewWorkFor(supervisor.updates),
+    words,
     // An update channel the organization locks is the one read (docs/managed-policy.md).
     policy: channelPolicyOf(policy),
   });

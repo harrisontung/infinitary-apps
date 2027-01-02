@@ -1,9 +1,10 @@
 import { rmSync } from "node:fs";
 import { ACTION_NAMES, ACTIONS } from "@shared/actions";
+import type { QuotaProviderView } from "@shared/quota";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { fakeHost, quotaFixture } from "../../tests/helpers/bootedCore";
+import { fakeHost, quotaFixture, startCore } from "../../tests/helpers/bootedCore";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
-import { type Core, startCore } from "./index";
+import type { Core } from "./index";
 import { createAppTools } from "./pi/appTools";
 import { catalogRefreshesSettled } from "./pi/modelRuntime";
 
@@ -204,7 +205,31 @@ describe("the core, driven with no Electron in the process", () => {
     await run("firstmate-model", { model: null });
     const priorRefresh = core.services.tasks.list().filter((t) => t.kind === "operation").length;
     await run("refresh-usage", {});
-    await run("refresh-usage", {});
+    // A failed reading stands beside the sign-in it says nothing of.
+    const failed: QuotaProviderView = {
+      provider: "grok",
+      label: "Grok",
+      accountId: account.id,
+      status: "ok",
+      stale: true,
+      reason: "credential_unavailable",
+      measuredAt: Date.parse("2027-01-01T09:00:00Z"),
+      windows: [],
+    };
+    const latest = vi.spyOn(core.services.quota, "latest").mockReturnValue({
+      fetchedAt: 0,
+      generatedAt: new Date(0).toISOString(),
+      providers: [failed],
+    });
+    try {
+      const read = { ...failed, signIn: "signed in", allowanceReadAt: "2027-01-01T09:00:00.000Z" };
+      expect((await run("refresh-usage", {})).usage.providers).toEqual([read]);
+      expect(
+        JSON.parse((await state.run({ action: "refresh-usage" })).text).current.usage.providers,
+      ).toEqual([read]);
+    } finally {
+      latest.mockRestore();
+    }
     expect(core.services.tasks.list().filter((t) => t.kind === "operation")).toHaveLength(
       priorRefresh + 2,
     );

@@ -26,12 +26,16 @@
       "@firstmate/contracts": ["./src/shared/personal/contracts.ts"]
     }
   },
+  // The browser layer's test of the host's typing at a field's cursor: it draws no window and runs
+  // the host's page code, so it is checked here, and "files" holds it past the exclude below.
+  "files": ["tests/browser/page-typing.test.ts"],
   "include": [
     "src/core/**/*.ts",
     "worker-environments/**/*.ts",
     "src/main/**/*.ts",
     "src/preload/**/*.ts",
     "src/shared/**/*.ts",
+    "src/chromeExtension/**/*.ts",
     "electron.vite.config.ts",
     "vitest.config.ts",
     "scripts/**/*.ts",
@@ -57,6 +61,7 @@
     "src/renderer/src/cards/taskTimeWords.ts",
     "src/renderer/src/plugins/reads/executor.ts",
     "src/renderer/src/plugins/reads/oneTime.ts",
+    "src/renderer/src/plugins/reads/renewWhileSeen.ts",
     "src/renderer/src/plugins/reads/resync.ts",
     "src/renderer/src/cards/cardGeometry.ts",
     "src/renderer/src/cards/cardKeys.ts",
@@ -75,6 +80,7 @@
     // Settings' automation form, which a core test runs against the real Scheduler.
     "src/renderer/src/settings/automationWords.ts",
     "src/renderer/src/devices/viewWords.ts",
+    "src/renderer/src/design/core/desktop.ts",
     // The card words the card e2e specs read: the revised line, the answers
     // line and the picture viewer's.
     "src/renderer/src/cards/revisedLine.ts",
@@ -86,6 +92,10 @@
     // The Intelligence tab's words and the Models board's drop plans; their e2e reads them here.
     "src/renderer/src/settings/subscriptionsWords.ts",
     "src/renderer/src/accounts/customApiFailures.ts",
+    // A phone's sign-in step is pure; tests run it against a real first mate.
+    "src/renderer/src/settings/phoneSignIn.ts",
+    "src/renderer/src/settings/phoneUrl.ts",
+    "src/renderer/src/accounts/signInFlow.ts",
     "src/renderer/src/settings/modelsWords.ts",
     "src/renderer/src/settings/reasoningWords.ts",
     "src/renderer/src/settings/levelDrops.ts",
@@ -106,6 +116,8 @@
     "src/renderer/src/character/crew/programs.ts",
     "src/renderer/src/character/crew/computers.ts",
     "src/renderer/src/character/crew/crewGroups.ts",
+    "src/renderer/src/character/crew/crewMoves.ts",
+    "src/renderer/src/character/crew/crewMoveWires.ts",
     "src/renderer/src/character/crew/focusLight.ts",
     "src/renderer/src/character/crew/satellites.ts",
     "src/renderer/src/character/crew/stateWords.ts",
@@ -186,12 +198,15 @@
     "src/renderer/src/plugins/frames/frameLink.ts",
     "src/renderer/src/plugins/frames/frameSubscriptions.ts",
     "src/renderer/src/plugins/frames/namedCardFile.ts",
+    "src/renderer/src/plugins/frames/pageSettling.ts",
     "src/renderer/src/plugins/frames/storeSeen.ts",
     "src/panels/knowledge/graph.ts",
     // The stack the views draw, which the card places' bounded check compares
     // each place against (tests/card-places.bounded.test.ts).
     "src/renderer/src/app/stack.ts",
-    "src/renderer/src/cards/browserRequest.ts"
+    "src/renderer/src/cards/browserRequest.ts",
+    // The time a press waits for Undo, which the last-turn journey runs its paused clock past.
+    "src/renderer/src/app/pressWait.ts"
   ],
   // Extension code, not app code. The e2e fixtures are renderer-shaped
   // modules type-checked by tsconfig.web.json against the real contracts and
@@ -212,7 +227,7 @@
     // time (tests/e2e/panel-cards.spec.ts, panel-tasks.spec.ts); one brings
     // its own stylesheet, which only a panel's workspace types as text.
     "tests/fixtures/panel-cards/**/*",
-    // The browser layer's page side, checked by tsconfig.web.json.
+    // The browser layer's page side, checked by tsconfig.web.json, but for the file above.
     "tests/browser/**/*"
   ]
 }

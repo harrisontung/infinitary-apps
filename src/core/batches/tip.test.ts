@@ -1,4 +1,4 @@
-import type { BatchChange } from "@shared/batches";
+import type { BatchChange, BatchControl } from "@shared/batches";
 import { describe, expect, it, vi } from "vitest";
 import { BatchHostForge } from "../../../tests/helpers/batchHost";
 import {
@@ -22,6 +22,19 @@ import { editedWhereMoved } from "./recommitted";
 vi.mock("../utilityQos", async (importOriginal) =>
   (await import("../../../tests/helpers/unclampedQos")).unclampedQos(importOriginal),
 );
+
+/** What a merge's own fetch of the default branch waits for, where a test holds it. */
+const { merging } = vi.hoisted(() => ({ merging: {} as { fetch?: () => Promise<void> } }));
+vi.mock("./stackReplay", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./stackReplay")>();
+  return {
+    ...real,
+    fetchDefault: async (...of: Parameters<typeof real.fetchDefault>) => {
+      await merging.fetch?.();
+      return real.fetchDefault(...of);
+    },
+  };
+});
 
 // Integration budget (docs/test-cohorts/waiting-batch-tip.md): real git against a bare host.
 vi.setConfig({ testTimeout: 10_000 });
@@ -49,6 +62,139 @@ function lands(at: Host, path: string, text: string) {
   run(at.work, "commit", "--quiet", "-m", "feat: work landed alone");
   run(at.work, "push", "--quiet", "origin", "HEAD:refs/heads/main");
   return run(at.work, "rev-parse", "HEAD");
+}
+
+/** The host of that project, whose batch pull request a test merges by hand and Stop closes. */
+class GitHost extends BatchHostForge {
+  constructor(private readonly at: Host) {
+    super();
+  }
+  override async branchHead(branch: string) {
+    return run(this.at.bare, "rev-parse", "--verify", `refs/heads/${branch}`);
+  }
+  override async openChange(input: { branch: string; title: string; body: string }) {
+    this.batchHead = await this.branchHead(input.branch);
+    return super.openChange(input);
+  }
+  override async close() {
+    Object.assign(this.batch as object, { state: "closed" });
+  }
+  merged(mergedSha: string) {
+    Object.assign(this.batch as object, { state: "closed", merged: true, mergedSha });
+  }
+  /** The one merge the project allows, where it is a squash, as the host then writes it. */
+  squash?: () => string;
+  override async mergeWays() {
+    return this.squash ? { squash: true, rebase: false, merge: false } : super.mergeWays();
+  }
+  override async putIn(...sent: Parameters<BatchHostForge["putIn"]>) {
+    if (!this.squash) return super.putIn(...sent);
+    const sha = this.squash();
+    this.merged(sha);
+    return { sha, mergedHead: sent[1] };
+  }
+}
+
+/**
+ * That project's own batches, on a clock each combine moves on by 31 s before its first try, as a
+ * host slow to answer does (`FIRST_TRIES_MS`).
+ */
+function batchesAt(at: Host) {
+  const db = freshDatabase();
+  const repos = new RepoRegistry(db, at.home);
+  const id = "repo-meter";
+  seedProject(db, { id, name: "meter", path: at.home, origin: at.bare, delivery: "queue-pr" });
+  const forge = new GitHost(at);
+  const approved = new Set<string>();
+  let now = Date.UTC(2026, 11, 29);
+  let formed = 0;
+  /** The change whose try does not end until the test lets it go. */
+  let held: { taskId: string; reached: () => void; ends: Promise<void> } | undefined;
+  /** What the next pass reads first, until the test ends it. */
+  let reading: Promise<void> | undefined;
+  /** What happens the moment a batch's merge is recorded. */
+  const during: { merged?: () => void } = {};
+  /** Each change a combine tried, in order. */
+  const combines: string[] = [];
+  const batches = new Batches({
+    repos,
+    forgeFor: () => forge,
+    now: () => now,
+    approved: (taskId, head) => approved.has(`${taskId} ${head}`),
+    approvalsRead: () => reading,
+    live: () => true,
+    story: async () => ({ region: "", projectText: "" }),
+    settle: () => {},
+    sentBack: () => {},
+    addressMoved: () => {},
+    held: () => {},
+    note: () => {},
+    taskNote: () => {},
+    rebuild: () => {},
+    practice: true,
+    batchMerged: () => during.merged?.(),
+    branchCode: () => {
+      formed += 1;
+      return String(formed);
+    },
+    combine: async (input) => {
+      combines.push(...input.changes.map(({ taskId }) => taskId));
+      now += 31_000;
+      const made = await combine(input);
+      if (input.changes[0]?.taskId !== held?.taskId) return made;
+      held?.reached();
+      await held?.ends;
+      return made;
+    },
+  });
+  return {
+    /** Holds the next try of `taskId`: `reached` once it runs, and `letGo` ends it. */
+    holds: (taskId: string) => {
+      let letGo = () => {};
+      const ends = new Promise<void>((resolve) => (letGo = resolve));
+      const reached = new Promise<void>((resolve) => (held = { taskId, reached: resolve, ends }));
+      return { reached, letGo };
+    },
+    /** Has each pass read first until the answer is called. */
+    reads: () => {
+      let letGo = () => {};
+      const read = new Promise<void>((resolve) => (letGo = resolve));
+      reading = read;
+      return () => {
+        if (reading === read) reading = undefined;
+        letGo();
+      };
+    },
+    fits: () =>
+      batches
+        .practiceSnapshot(id)
+        ?.entries.filter(({ state }) => state === "fits")
+        .map(({ taskId }) => taskId),
+    during,
+    combined: combines,
+    control: (control: BatchControl) => batches.control(id, control),
+    // On the row itself: the settings take no batched project whose address is a folder.
+    goesInto: (branch: string | null) =>
+      db.prepare("UPDATE repos SET working_branch = ? WHERE id = ?").run(branch, id),
+    pass: () => batches.pass(id),
+    later: (ms: number) => (now += ms),
+    forge,
+    batches,
+    formed: () => formed,
+    record: () => batches.record(id),
+    approve: (one: BatchChange) => {
+      approved.add(`${one.taskId} ${one.head}`);
+      now += 1_000;
+      return batches.enqueue(id, one);
+    },
+    /** A pass, and all it started. */
+    settled: async () => {
+      await batches.pass(id);
+      await batches.fitted(id);
+      await batches.pass(id);
+      await batches.fitted(id);
+    },
+  };
 }
 
 const tried = (reads: readonly CombineInput[]) =>
@@ -258,6 +404,394 @@ describe("the waiting batch's tip", () => {
     const batch = await home.form();
     expect(ids(batch?.members)).toEqual(["task-title"]);
     expect(batch?.leftOut).toEqual([]);
+  });
+
+  // Intent: the captain's question of Dec 29, 2026, why a batch of 1 change formed while over 50
+  // approved ones waited. That batch formed the moment one repaired before its merge had merged.
+  it("forms by itself with every waiting change that fits, once a repaired batch merged as new commits", async () => {
+    const at = host();
+    const home = batchesAt(at);
+    await home.approve(page(at, "title", 1_000));
+    await home.settled();
+    const { open } = home.record();
+    expect(ids(open?.members)).toEqual(["task-title"]);
+    run(at.work, "fetch", "--quiet", "origin");
+    const waiting = [
+      change(at, {
+        taskId: "task-legend",
+        title: "feat(legend): a legend page",
+        files: { "src/legend.ts": "export const legend = 1;\n" },
+        from: open?.head as string,
+        approvedAt: 2_000,
+      }),
+      page(at, "rows", 3_000),
+      page(at, "grid", 4_000),
+      report(at, "task-report", "'date', 'total', 'tax'", 5_000),
+    ];
+    for (const one of waiting) await home.approve(one);
+    await home.settled();
+
+    // The host rebases the batch's changes onto the default branch, the repair's own with them.
+    lands(at, "src/title.ts", 'export const title = "title";\n');
+    home.forge.merged(
+      lands(at, "src/report.ts", "export const rows = ['date', 'total', 'fee'];\n"),
+    );
+    await home.settled();
+    expect(ids(home.record().open?.members)).toEqual(["task-legend", "task-rows", "task-grid"]);
+    expect(home.formed()).toBe(2);
+  });
+
+  // Intent: INF-25886, "whatever the branch has is the source of truth for what's in the batch.
+  // whenever we want to start merging a batch, we just start right away": also in the moment after
+  // the batch ahead merged, before a run fetches the default branch that holds it.
+  for (const way of ["rebase", "squash"] as const)
+    it(`starts with every change behind a batch the moment its ${way} merged, one on the merged lines with them`, async () => {
+      const at = host();
+      const home = batchesAt(at);
+      const lines = (text: string) => `export const title = "${text}";\n`;
+      const merges = () => lands(at, "src/title.ts", lines("title"));
+      if (way === "squash") home.forge.squash = merges;
+      await home.approve(page(at, "title", 1_000));
+      await home.settled();
+      const { open } = home.record();
+      expect(ids(open?.members)).toEqual(["task-title"]);
+      run(at.work, "fetch", "--quiet", "origin");
+      await home.approve(page(at, "legend", 2_000));
+      await home.approve(
+        change(at, {
+          taskId: "task-heading",
+          title: "feat(title): a longer title",
+          files: { "src/title.ts": lines("heading") },
+          from: open?.head as string,
+          approvedAt: 3_000,
+        }),
+      );
+      await home.settled();
+      await home.control({ control: "pause" });
+
+      let started: Promise<unknown> | undefined;
+      home.during.merged = () => (started = home.control({ control: "start-now" }));
+      if (way === "squash") home.forge.report([{ name: "build", state: "success" }], "clean");
+      else home.forge.merged(merges());
+      const combines = home.combined.length;
+      await home.pass();
+      expect(await started).toBeUndefined();
+      await vi.waitFor(() => expect(home.formed()).toBe(2), { timeout: 10_000 });
+      await home.pass();
+
+      expect(ids(home.record().open?.members)).toEqual(["task-legend", "task-heading"]);
+      expect(home.record().line).toEqual([]);
+      expect(home.combined.slice(combines)).toEqual([]);
+      expect(home.forge.batchHead).toBe(home.record().open?.head);
+      expect(run(at.bare, "show", `${home.forge.batchHead}:src/title.ts`)).toBe(
+        lines("heading").trim(),
+      );
+      expect(run(at.bare, "merge-base", "main", home.forge.batchHead)).toBe(
+        run(at.bare, "rev-parse", "main"),
+      );
+    });
+
+  // Intent: INF-25886: a start waits for no pass, and "offers its turn whenever it only reads git"
+  // is docs/forge.md's rule for one: an approval goes ahead of the fetch a squash merge ends with.
+  it("saves an approval while the fetch after a squash merge is still under way", async () => {
+    const at = host();
+    const home = batchesAt(at);
+    home.forge.squash = () => lands(at, "src/title.ts", `export const title = "title";\n`);
+    await home.approve(page(at, "title", 1_000));
+    await home.settled();
+    const legend = page(at, "legend", 2_000);
+    let letGo = () => {};
+    const ends = new Promise<void>((resolve) => (letGo = resolve));
+    const reached = new Promise<void>((resolve) => {
+      merging.fetch = () => {
+        resolve();
+        return ends;
+      };
+    });
+    home.forge.report([{ name: "build", state: "success" }], "clean");
+    const pass = home.pass();
+    try {
+      await reached;
+      const saved = vi.fn();
+      void home.approve(legend).then(saved);
+      await vi.waitFor(() => expect(saved).toHaveBeenCalled());
+      expect(ids(home.record().open?.members)).toEqual(["task-title"]);
+    } finally {
+      merging.fetch = undefined;
+      letGo();
+    }
+    await pass;
+    await home.settled();
+    expect(ids(home.record().open?.members)).toEqual(["task-legend"]);
+  });
+
+  // Intent: INF-25886's first rule, "every change in an opened batch has an approval that stands":
+  // what only the branch before held is nobody's approved change once work goes into another.
+  for (const [when, before] of [
+    ["one never fetched", false],
+    ["one fetched before", true],
+  ] as const)
+    it(`starts with the approved changes alone once the project's work goes into another branch, ${when}`, async () => {
+      const at = host();
+      const home = batchesAt(at);
+      await home.control({ control: "pause" });
+      if (before) {
+        await home.approve(page(at, "title", 1_000));
+        await home.settled();
+      }
+      run(at.work, "checkout", "--quiet", "-B", "staging", "origin/main");
+      write(at.work, "src/unreleased.ts", "export {};\n");
+      run(at.work, "add", "-A");
+      run(at.work, "commit", "--quiet", "-m", "feat: unreleased");
+      run(at.work, "push", "--quiet", "origin", "HEAD:refs/heads/staging");
+      home.goesInto("staging");
+      if (!before) await home.approve(page(at, "title", 1_000));
+      await home.approve(page(at, "legend", 2_000));
+      await home.settled();
+      const unreleased = ["cat-file", "-e", "refs/infinitary/practice/head:src/unreleased.ts"];
+      expect(() => run(at.home, ...unreleased)).not.toThrow();
+
+      home.goesInto(null);
+      expect(await home.control({ control: "start-now" })).toBeUndefined();
+      await vi.waitFor(() => expect(home.forge.batchHead).toBeDefined(), { timeout: 10_000 });
+      await vi.waitFor(() =>
+        expect(ids(home.record().open?.members)).toEqual(["task-title", "task-legend"]),
+      );
+      expect(run(at.bare, "diff", "--name-only", "main", home.forge.batchHead as string)).toBe(
+        "src/legend.ts\nsrc/title.ts",
+      );
+      await home.pass();
+    });
+
+  // The same question's other half: the wait for the tries holds up neither the person nor the
+  // batch for good, and a batch stopped by hand puts its changes back in the same line.
+  describe("while a batch that forms by itself waits for a try", () => {
+    /** Three changes in line, the first on the tip, and the try of the second under way. */
+    async function waiting() {
+      const at = host();
+      const home = batchesAt(at);
+      const trying = home.holds("task-legend");
+      await home.control({ control: "pause" });
+      const line = [page(at, "title", 1_000), page(at, "legend", 2_000), page(at, "rows", 3_000)];
+      for (const one of line) await home.approve(one);
+      await trying.reached;
+      await home.control({ control: "resume" });
+      await home.pass();
+      expect(home.record()).toMatchObject({ line });
+      expect(home.record().open).toBeUndefined();
+      return { at, home, letGo: trying.letGo };
+    }
+    const members = ({ record }: ReturnType<typeof batchesAt>) => ids(record().open?.members);
+
+    it("forms it as soon as the last try ends, with no pass asked", async () => {
+      const { home, letGo } = await waiting();
+      letGo();
+      await vi.waitFor(() =>
+        expect(members(home)).toEqual(["task-title", "task-legend", "task-rows"]),
+      );
+    });
+
+    it("waits for no change approved after it came due", async () => {
+      const { at, home, letGo } = await waiting();
+      const later = home.holds("task-grid");
+      await home.approve(page(at, "grid", 4_000));
+      letGo();
+      await later.reached;
+      await home.pass();
+      expect(members(home)).toEqual(["task-title", "task-legend", "task-rows"]);
+      later.letGo();
+      await home.settled();
+    });
+
+    it("takes what fits by then at once on Start now", async () => {
+      const { home, letGo } = await waiting();
+      await home.control({ control: "start-now" });
+      await home.pass();
+      expect(members(home)).toEqual(["task-title"]);
+      letGo();
+      await home.settled();
+      expect(home.formed()).toBe(1);
+    });
+
+    it("forms none once paused, and waits anew for all of them on Resume, however long the pause", async () => {
+      const { home, letGo } = await waiting();
+      await home.control({ control: "pause" });
+      home.later(60 * 60_000);
+      await home.pass();
+      await home.control({ control: "resume" });
+      await home.pass();
+      expect(home.formed()).toBe(0);
+      letGo();
+      await home.settled();
+      expect(members(home)).toEqual(["task-title", "task-legend", "task-rows"]);
+    });
+
+    it("forms it with what fits once no try ended for five minutes", async () => {
+      const { home, letGo } = await waiting();
+      home.later(4 * 60_000);
+      await home.pass();
+      expect(home.formed()).toBe(0);
+      home.later(60_000);
+      await home.pass();
+      expect(members(home)).toEqual(["task-title"]);
+      letGo();
+      await home.settled();
+    });
+
+    // Intent: INF-25784, from batch #4010, which took 8 of about 75 approved changes: "a pass that
+    // reads for over five minutes, with writes that restart it, while changes in line still wait
+    // for their try".
+    it("takes every change whose try ends while a pass reads for over five minutes and is restarted", async () => {
+      const { at, home, letGo } = await waiting();
+      let ends = home.reads();
+      const pass = home.pass();
+      home.later(4 * 60_000);
+      await home.approve(page(at, "grid", 4_000));
+      const restarted = ends;
+      ends = home.reads();
+      restarted();
+      home.later(4 * 60_000);
+      letGo();
+      await vi.waitFor(() =>
+        expect(home.fits()).toEqual(["task-title", "task-legend", "task-rows", "task-grid"]),
+      );
+      expect(home.formed()).toBe(0);
+      ends();
+      await pass;
+      await home.settled();
+      expect(members(home)).toEqual(["task-title", "task-legend", "task-rows", "task-grid"]);
+    });
+
+    it("counts no time toward the five minutes while no try runs or its answer waits its turn", async () => {
+      const at = host();
+      const title = page(at, "title", 1_000);
+      let asked = () => {};
+      let given: Promise<void> | undefined;
+      const home = practiceAt(
+        at,
+        { line: [title] },
+        [],
+        ...[undefined, undefined, undefined, undefined, undefined, undefined, undefined],
+        async (_repoId, work) => {
+          asked();
+          await given;
+          return work();
+        },
+      );
+      await home.run();
+      home.set({ line: [title, page(at, "legend", 2_000)] });
+      const forms = async () => ids((await home.form(true))?.members);
+      expect(await forms()).toBeUndefined();
+      home.later(6 * 60_000);
+      expect(await forms()).toBeUndefined();
+
+      let give = () => {};
+      given = new Promise((resolve) => (give = resolve));
+      const waits = new Promise<void>((resolve) => (asked = resolve));
+      const run = home.run();
+      await waits;
+      home.later(6 * 60_000);
+      expect(await forms()).toBeUndefined();
+      give();
+      await run;
+      expect(await forms()).toEqual(["task-title", "task-legend"]);
+    });
+
+    it("forms it with what fits within an hour where the default branch moves before each try ends", async () => {
+      const at = host();
+      const line = [page(at, "title", 1_000), report(at, "task-report", "'date', 'tax'", 2_000)];
+      lands(at, "src/report.ts", "export const rows = ['date', 'total', 'fee'];\n");
+      let moves = 0;
+      const moving = () => {
+        moves += 1;
+        lands(at, "src/moves.ts", `export const moves = ${moves};\n`);
+      };
+      const home = practiceAt(at, { line }, [], undefined, undefined, undefined, moving);
+      const formed: (string[] | undefined)[] = [];
+      while (formed.length < 5) {
+        home.later(20 * 60_000);
+        await home.run();
+        formed.push(ids((await home.form(true))?.members));
+      }
+      expect(formed).toEqual([undefined, undefined, undefined, undefined, ["task-title"]]);
+    });
+
+    it("goes on with its tries on the new version where the default branch moved during one", async () => {
+      const at = host();
+      const line = [page(at, "title", 1_000), page(at, "legend", 2_000), page(at, "rows", 3_000)];
+      const reads: CombineInput[] = [];
+      let moved: string | undefined;
+      const passing = async () => {
+        if (moved || reads.length < 2) return;
+        moved = lands(at, "src/other.ts", "export const other = 1;\n");
+        expect(await home.form(true)).toBeUndefined();
+      };
+      const home = practiceAt(at, { line }, reads, undefined, undefined, undefined, passing);
+      await home.run();
+      expect(tried(reads.slice(0, 2))).toEqual(["task-title", "task-legend"]);
+      expect(reads.slice(2).map(({ onto, changes }) => [ids(changes), onto])).toEqual([
+        [["task-legend"], moved],
+        [["task-rows"], moved],
+      ]);
+    });
+
+    it("waits for no change again whose try ended while a stacked change's branch was moved elsewhere", async () => {
+      const at = host();
+      const title = page(at, "title", 1_000);
+      const clashes = report(at, "task-report", "'date', 'tax'", 4_000);
+      lands(at, "src/report.ts", "export const rows = ['date', 'total', 'fee'];\n");
+      const below = page(at, "legend", 2_000);
+      const old = { head: "0".repeat(40), base: "9".repeat(40) };
+      const made = change(at, {
+        taskId: "task-above",
+        title: "feat(above): on the legend",
+        files: { "src/above.ts": "export const above = 1;\n" },
+        from: below.head,
+        approvedAt: 3_000,
+      });
+      const above: BatchChange = {
+        ...made,
+        after: below.taskId,
+        base: below.branch,
+        admission: {
+          approval: "above-click",
+          base: old.head,
+          parent: {
+            ...old,
+            child: made.head,
+            task: below.taskId,
+            branch: below.branch,
+            permission: "below-click",
+          },
+        },
+      };
+      run(at.work, "push", "--quiet", "--force", "origin", `${title.head}:${below.branch}`);
+      const home = practiceAt(at, { line: [title, below, above, clashes] });
+      await home.run();
+      expect(ids((await home.form(true))?.members)).toEqual(["task-title"]);
+    });
+
+    it("takes back every change of a stopped batch with those that waited behind it", async () => {
+      const at = host();
+      const home = batchesAt(at);
+      await home.approve(page(at, "title", 1_000));
+      await home.settled();
+      await home.approve(page(at, "legend", 2_000));
+      await home.approve(page(at, "rows", 3_000));
+      await home.settled();
+      expect(members(home)).toEqual(["task-title"]);
+
+      const again = home.holds("task-title");
+      const head = home.record().open?.head as string;
+      expect(await home.control({ control: "stop", head })).toBeUndefined();
+      await home.control({ control: "resume" });
+      await home.pass();
+      await again.reached;
+      again.letGo();
+      await home.settled();
+      expect(members(home)?.toSorted()).toEqual(["task-legend", "task-rows", "task-title"]);
+      expect(home.formed()).toBe(2);
+    });
   });
 
   it("saves an approval, a withdrawal and Pause while a change is being tried, and ends holding what still stands", async () => {

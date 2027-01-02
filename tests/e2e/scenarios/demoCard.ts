@@ -1,10 +1,12 @@
 import { DEMO_UNPLAYED_WORDS } from "../../../src/core/pi/cardImages";
-import { mp4 } from "../../helpers/mp4Fixture";
+import { CARD_MEDIA_PIECE_BYTES } from "../../../src/shared/cardPictures";
+import { mp4, withSpaceBeforeMedia } from "../../helpers/mp4Fixture";
 import type { ScriptedCall } from "../../helpers/scriptedCalls";
 import { demoCardCall, pictureFile, writeChangePicturesCalls, writeFilesCalls } from "../crewCards";
 import { DEMO_POSTER, DEMO_RECORDING } from "../demoFixtures";
 import type { Scenario } from "../mockProvider";
 import { calledTool, providerMessages, toolCallCount } from "../providerRequest";
+import { writeZippedFileCall } from "../zippedFile";
 
 /**
  * Marker prompt (demo recordings, `tests/e2e/card-demo.spec.ts`): the mock
@@ -20,17 +22,28 @@ export const DEMO_WITHDRAW_MARKER =
 
 export const DEMO_REFUSAL = DEMO_UNPLAYED_WORDS;
 
+/**
+ * The demo recording with its pictures past the first 1 MB, the most one
+ * request carries between computers, as a long recording's later seconds lie.
+ */
+export const LONG_DEMO_RECORDING = {
+  ...DEMO_RECORDING,
+  bytes: withSpaceBeforeMedia(DEMO_RECORDING.bytes, CARD_MEDIA_PIECE_BYTES),
+} as const;
+
 const BROKEN_DEMO = "shots/filler-demo.mp4";
 
 function writeDemoCalls(): ScriptedCall[] {
-  return writeFilesCalls([
-    { path: DEMO_RECORDING.path, bytes: DEMO_RECORDING.bytes },
-    pictureFile(DEMO_POSTER),
-    {
-      path: BROKEN_DEMO,
-      bytes: mp4({ width: DEMO_RECORDING.width, height: DEMO_RECORDING.height, seconds: 3 }),
-    },
-  ]);
+  return [
+    writeZippedFileCall(LONG_DEMO_RECORDING),
+    ...writeFilesCalls([
+      pictureFile(DEMO_POSTER),
+      {
+        path: BROKEN_DEMO,
+        bytes: mp4({ width: DEMO_RECORDING.width, height: DEMO_RECORDING.height, seconds: 3 }),
+      },
+    ]),
+  ];
 }
 
 export const demoCard: Scenario =

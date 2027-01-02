@@ -58,6 +58,9 @@ type JobJson = {
 /** The sources of a pipeline someone asked for, from the page, the API, a trigger token or chat. */
 const BY_HAND = new Set(["web", "api", "trigger", "chat"]);
 
+/** A merge request's own refs: its head, its merged result, its merge train. */
+export const MERGE_REQUEST_REF = /^refs\/merge-requests\/(\d+)\/(head|merge|train)$/;
+
 /** GitLab's statuses that are a pipeline's or job's last word. */
 const FINISHED = new Set(["success", "failed", "canceled", "skipped"]);
 
@@ -188,6 +191,11 @@ export class GitLabWorkflows implements ForgeWorkflows {
   }
 }
 
+function requestOf(ref: string | null | undefined): { request?: number } {
+  const number = ref ? MERGE_REQUEST_REF.exec(ref)?.[1] : undefined;
+  return number ? { request: Number(number) } : {};
+}
+
 function runOf(pipeline: PipelineJson): WorkflowRun {
   const finished = FINISHED.has(pipeline.status);
   return {
@@ -195,6 +203,7 @@ function runOf(pipeline: PipelineJson): WorkflowRun {
     name: pipeline.name || `pipeline #${pipeline.id}`,
     headSha: pipeline.sha,
     branch: pipeline.ref ?? null,
+    ...requestOf(pipeline.ref),
     attempt: 1,
     status: pipeline.status,
     conclusion: finished ? pipeline.status : null,

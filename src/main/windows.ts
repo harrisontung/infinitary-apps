@@ -1,6 +1,8 @@
+import { CHANGE_PRESSES } from "@shared/changePresses";
 import { BrowserWindow, type WebContents } from "electron";
 import { isTaskBrowserWindow } from "./host/taskBrowser";
 import { isMediaProbeWindow } from "./mediaProbe";
+import { isPanelPreviewWindow } from "./panelPreviewWindow";
 import { letFrontGo } from "./windowsFront";
 
 const chipWindows = new WeakSet<BrowserWindow>();
@@ -22,15 +24,20 @@ export function openChipWindows(): BrowserWindow[] {
 
 /**
  * The app's own windows: every window but a task browser's hidden pages
- * (./host/taskBrowser.ts), the media probe's (./mediaProbe.ts) and the
- * call's chip (`markChipWindow`). An app
+ * (./host/taskBrowser.ts), the media probe's (./mediaProbe.ts), a shared
+ * panel's preview (./panelPreviewWindow.ts) and the call's chip
+ * (`markChipWindow`). An app
  * push, a reload, a focus, a notification's click or the dock's activate
  * reaches these and never a task's page, whose content is a project's, not
  * the app's, nor a recording being checked.
  */
 export function appWindows(): BrowserWindow[] {
   return BrowserWindow.getAllWindows().filter(
-    (win) => !isTaskBrowserWindow(win) && !isMediaProbeWindow(win) && !chipWindows.has(win),
+    (win) =>
+      !isTaskBrowserWindow(win) &&
+      !isMediaProbeWindow(win) &&
+      !isPanelPreviewWindow(win) &&
+      !chipWindows.has(win),
   );
 }
 
@@ -63,6 +70,16 @@ export function startWindowsOver(): void {
     }
     contents.reload();
   }
+}
+
+/**
+ * Refuses a press from a page that is about to go (`startWindowsOver`). It sends what it held as
+ * it goes, which would reach the first mate the window shows next: refused, the card stays open
+ * where it was pressed.
+ */
+export function refusePressStartingOver(contents: WebContents, channel: string): void {
+  if (startingOver.has(contents) && channel in CHANGE_PRESSES)
+    throw new Error("This window now shows another first mate");
 }
 
 /** The app windows a push reaches now: each open one but a window starting over (`startWindowsOver`). */
@@ -152,6 +169,17 @@ const overlayWindows = new WeakSet<BrowserWindow>();
  */
 export function markOverlayWindow(win: BrowserWindow): void {
   overlayWindows.add(win);
+}
+
+/**
+ * The pages to ask for what they hold before their first mate stops or the
+ * window leaves it (./leavingWindows.ts). The card overlay never says whether
+ * it holds any (its page follows no unsent words), so it is asked whenever it is open.
+ */
+export function windowsHolding(holdsWords: (windowId: number) => boolean): WebContents[] {
+  return pushWindows()
+    .filter((win) => overlayWindows.has(win) || holdsWords(win.webContents.id))
+    .map((win) => win.webContents);
 }
 
 export function isOverlayWindow(win: BrowserWindow): boolean {

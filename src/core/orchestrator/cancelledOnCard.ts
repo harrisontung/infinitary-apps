@@ -1,4 +1,6 @@
 import { CARD_REPLY_MAX_CHARS } from "@shared/cards";
+import type { ComputerMove } from "@shared/placement";
+import type { MoveAnswer } from "@shared/tasks";
 import { resolveFirstmateCardId } from "../pi/cardTool";
 import type { MergeAuthorization } from "../storage/taskRecordTypes";
 import type { TaskService } from "../tasks/taskService";
@@ -77,6 +79,38 @@ export function writeCancelledLines(
   return [...new Set(cardIds)].filter((id) => writeCancelledLine(cards, id, why) !== undefined);
 }
 
+type MoveAsk = { taskId: string; computer: string | null; keep?: string[]; leaveBehind?: boolean };
+type MoveAskedOn = { fromCard?: string; why?: string };
+
+/**
+ * What the record and the cards say of the first mate's move_task before any
+ * computer is asked: why it refuses, or the card it was asked on. It waits on
+ * nothing, so a saved move's first step asks it too (`savedAsks.ts`).
+ */
+export function moveAskOnRecord(
+  cards: Pick<CardService, "stored">,
+  tasks: Pick<TaskService, "get" | "resolve">,
+  ask: MoveAsk,
+  asked?: MoveAskedOn,
+): { refused: { ok: false; text: string } } | { move: ComputerMove | undefined; card?: string } {
+  const record = tasks.get(ask.taskId) ?? tasks.resolve(ask.taskId);
+  const move = record?.shape?.computer_move;
+  if (ask.computer === null) {
+    const refused = move?.card ? cancelWhyRefusal(asked?.why?.trim(), [move.card]) : undefined;
+    // i18n-exempt: a tool answer served to the first mate
+    return refused ? { refused: { ok: false, text: `Not cancelled: ${refused}` } } : { move };
+  }
+  const named = asked?.fromCard?.trim();
+  // The id the first mate gave emit_card, or the card's full id.
+  const card = named
+    ? [named, resolveFirstmateCardId(named)].find((id) => cards.stored(id))
+    : undefined;
+  return named && !card
+    ? // i18n-exempt: a tool answer served to the first mate
+      { refused: { ok: false, text: `Not moved: there is no card ${named}.` } }
+    : { move, ...(card ? { card } : {}) };
+}
+
 /**
  * The first mate's move_task: a move asked from the captain's choice on a
  * card keeps that card, so the first mate's cancel of it says why and the
@@ -88,16 +122,14 @@ export async function moveTaskAsked(
     moves: Pick<TaskMoves, "requestComputerMove" | "cancelComputerMove">;
   },
   tasks: Pick<TaskService, "get" | "resolve">,
-  ask: { taskId: string; computer: string | null; keep?: string[]; leaveBehind?: boolean },
-  asked?: { fromCard?: string; why?: string },
-): Promise<{ ok: boolean; text: string }> {
-  const record = tasks.get(ask.taskId) ?? tasks.resolve(ask.taskId);
-  const move = record?.shape?.computer_move;
+  ask: MoveAsk,
+  asked?: MoveAskedOn,
+): Promise<MoveAnswer> {
+  const read = moveAskOnRecord(supervisor.cards, tasks, ask, asked);
+  if ("refused" in read) return read.refused;
+  const { move, card } = read;
   const why = asked?.why?.trim();
   if (ask.computer === null) {
-    const refused = move?.card ? cancelWhyRefusal(why, [move.card]) : undefined;
-    // i18n-exempt: a tool answer served to the first mate
-    if (refused) return { ok: false, text: `Not cancelled: ${refused}` };
     const done = await supervisor.moves.cancelComputerMove(ask.taskId, "firstmate");
     if (!done.ok || !move?.card || !why) return done;
     const line = writeCancelledLine(supervisor.cards, move.card, why);
@@ -115,13 +147,6 @@ export async function moveTaskAsked(
       };
     return done;
   }
-  const named = asked?.fromCard?.trim();
-  // The id the first mate gave emit_card, or the card's full id.
-  const fromCard = named
-    ? [named, resolveFirstmateCardId(named)].find((id) => supervisor.cards.stored(id))
-    : undefined;
-  // i18n-exempt: a tool answer served to the first mate
-  if (named && !fromCard) return { ok: false, text: `Not moved: there is no card ${named}.` };
   // The move keeps the card from its ask: its cancel is said there, and so is
   // a move that does not finish.
   return supervisor.moves.requestComputerMove(
@@ -130,6 +155,6 @@ export async function moveTaskAsked(
     "firstmate",
     ask.keep,
     ask.leaveBehind === true,
-    fromCard,
+    card,
   );
 }

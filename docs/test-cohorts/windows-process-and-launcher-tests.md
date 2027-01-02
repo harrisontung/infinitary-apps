@@ -12,4 +12,14 @@ It runs only on Windows, in the Windows check's tests job (`.github/workflows/wi
 It runs on every system, and on Windows in Git Bash in the Windows check's tests job; its budget is 15 s per case.
 
 `src/core/claude/claudeCrewShell.integration.test.ts` starts the crew shell the way Claude's client does, with its input open.
-Its input cases run on every system, and on Windows in Git Bash in the Windows check's tests job; its search path cases need a zsh or bash in the system's folders, so they skip on Windows.
+Its input cases run on every system,
+and on Windows in Git Bash in the Windows check's tests job;
+its other cases (the search path,
+the access variables,
+and a file name pattern that matches nothing) need a zsh or bash in the system's folders,
+so they skip on Windows.
+The zsh ones skip on the Linux machines too, which have no zsh, so the Mac lane runs the file (`scripts/mac-unit-tests.ts`).
+On Windows its input cases first start Git Bash and the programs they run once, in a `beforeAll`, without the crew shell:
+a hosted Windows machine reads those programs from its system disk the first time, in about 330 small reads one after another,
+which took 1.2 to 2.4 s on a quiet disk and up to 54 s beside other programs' writes, against 0.2 to 1.2 s once they were read.
+Each case then keeps the 5 s default for the crew shell itself.

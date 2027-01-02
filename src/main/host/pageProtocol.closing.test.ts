@@ -1,6 +1,6 @@
 import { PassThrough } from "node:stream";
 import type { HostPageEvents } from "@core/host";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { CdpPipe } from "./chrome/cdpPipe";
 import { AskGrants, type ProtocolPage, protocolCommands, protocolState } from "./pageProtocol";
 
@@ -24,9 +24,13 @@ const ACTIONS: Record<string, { run: (page: Page) => Promise<unknown>; inputs: s
   click: { run: (page) => page.click(POINT), inputs: ["mousePressed", "mouseReleased"] },
   press: { run: (page) => page.press("Enter"), inputs: ["keyDown", "keyUp"] },
   "typed text": { run: (page) => page.insertText("ok"), inputs: ["Input.insertText"] },
+  "text typed at the cursor": {
+    run: (page) => page.typeKeys(1, "ok", 5_000),
+    inputs: ["keyDown", "keyUp", "keyDown", "keyUp"],
+  },
   drag: {
     run: (page) => page.drag(1, 2),
-    inputs: ["mousePressed", ...Array<string>(12).fill("mouseMoved"), "mouseReleased"],
+    inputs: ["mousePressed", ...new Array<string>(12).fill("mouseMoved"), "mouseReleased"],
   },
   "captain's release": {
     run: (page) =>
@@ -72,7 +76,14 @@ function closingPage(at: number, answersFirst: boolean) {
       if (acts) inputs.push(params.type ?? method);
       const closes = acts && inputs.length === at + 1;
       if (!closes || answersFirst) {
-        tell({ id, result: { quads: [[0, 0, 20, 0, 20, 20, 0, 20]] } });
+        tell({
+          id,
+          result: {
+            quads: [[0, 0, 20, 0, 20, 20, 0, 20]],
+            // The typed field's guard: each key so far reached the field.
+            result: { value: { landed: true } },
+          },
+        });
       }
       if (closes) close();
     }
@@ -97,12 +108,18 @@ function closingPage(at: number, answersFirst: boolean) {
 describe("a page that closes itself on an input", () => {
   for (const [name, action] of Object.entries(ACTIONS)) {
     it(`answers a ${name} as done at each input it can close on, and sends nothing after`, async () => {
-      for (const answersFirst of [false, true]) {
-        for (const at of action.inputs.keys()) {
-          const { page, inputs } = closingPage(at, answersFirst);
-          await action.run(page);
-          expect(inputs).toEqual(action.inputs.slice(0, at + 1));
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        for (const answersFirst of [false, true]) {
+          for (const at of action.inputs.keys()) {
+            const { page, inputs } = closingPage(at, answersFirst);
+            const result = action.run(page);
+            await Promise.all([result, vi.runAllTimersAsync()]);
+            expect(inputs).toEqual(action.inputs.slice(0, at + 1));
+          }
         }
+      } finally {
+        vi.useRealTimers();
       }
     });
 

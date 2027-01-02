@@ -339,6 +339,34 @@ export type ProviderScopeView = {
 };
 
 /**
+ * Whether a window is a reading of a cycle that has ended: Antigravity's
+ * five-hour limit once its reset passes, since its report is read only while
+ * work runs or on a press and may stand for hours. Such a reading is drawn as
+ * a past one and is never what the account has left now.
+ */
+export function cycleEnded(
+  provider: string,
+  window: Pick<QuotaWindowView, "id" | "resetsAtMs">,
+  nowMs: number,
+): boolean {
+  return (
+    provider === "antigravity" &&
+    window.id.startsWith("model:") &&
+    window.id.endsWith(":5h") &&
+    window.resetsAtMs !== undefined &&
+    window.resetsAtMs <= nowMs
+  );
+}
+
+/** The windows that say what the account has left now, for every reader that sums a row up. */
+export function currentWindows(
+  row: Pick<QuotaProviderView, "provider" | "windows">,
+  nowMs: number,
+): QuotaWindowView[] {
+  return row.windows.filter((window) => !cycleEnded(row.provider, window, nowMs));
+}
+
+/**
  * All scope signals for one account row. A stale row deliberately reports
  * nothing derived: a stale raw percentage must never read as current
  * headroom (the raw windows stay visible for diagnostics, marked stale).
@@ -349,7 +377,10 @@ export type ProviderScopeView = {
  */
 export function providerScopes(row: QuotaProviderView, nowMs: number): ProviderScopeView {
   if (row.status !== "ok" || row.stale) return { combined: false, scopes: [] };
-  const { combined, bounding, scoped } = classifyProviderWindows(row.provider, row.windows);
+  const { combined, bounding, scoped } = classifyProviderWindows(
+    row.provider,
+    currentWindows(row, nowMs),
+  );
   const allModels =
     combined && bounding.length > 0
       ? scopeSignals({ scope: "all_models", windows: bounding, nowMs })
@@ -489,15 +520,4 @@ export function compareBandRank(a: BandRank, b: BandRank): number {
   if (typeof a.spendPriority === "number") return -1;
   if (typeof b.spendPriority === "number") return 1;
   return 0;
-}
-
-/** "3h 20m", "5d 19h", "40m" - the human form of a runway or reset horizon. */
-export function formatDurationShort(ms: number): string {
-  const totalMinutes = Math.max(0, Math.round(ms / 60_000));
-  const days = Math.floor(totalMinutes / (60 * 24));
-  const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
-  const minutes = totalMinutes % 60;
-  if (days > 0) return hours > 0 ? `${days}d ${hours}h` : `${days}d`;
-  if (hours > 0) return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`;
-  return `${minutes}m`;
 }

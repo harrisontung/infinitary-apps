@@ -4,7 +4,7 @@ import type { CutOff } from "@shared/authFailure";
 import type { CrewSpeed, SpeedSelection } from "@shared/crewSpeed";
 import type { FmEvent } from "@shared/events";
 import type { PersistentSelection, persistentAskSchema, Reasoning } from "@shared/reasoning";
-import type { ContainerRuntime } from "@shared/runsIn";
+import type { EnvironmentKind } from "@shared/runsIn";
 import type { SourceIdentity } from "@shared/selfSource";
 import type { SkippedProjectFile } from "@shared/skippedProjectFiles";
 import type { ToolObservation } from "@shared/toolCompletion";
@@ -274,6 +274,8 @@ export type { PersistentSelection };
 
 export type SessionSpec = {
   homeSource?: SourceIdentity;
+  /** The computer it runs on adds no Infinitary source facts: the task's project is not the app. */
+  withoutSource?: true;
   /**
    * The machine the session runs on (D-11): "local" for this Mac, or a
    * computer that runs work by its device id, which only that computer's
@@ -314,6 +316,17 @@ export type SessionSpec = {
   thinking: { level: ThinkingLevel | "off"; perTurn?: boolean; quick?: boolean };
   /** The base prompt the role built, and the captain-owned text served after it. */
   instructions: { base: string; served?: ServedInstructions };
+  /**
+   * What each helper a Claude crewmate starts is given beside the working
+   * copy's and the person's own instructions (`claudeHelperRules.ts`): the
+   * app's consent rules, and a reader of the standing directions that reach
+   * the crewmate, asked at each helper's start and undefined when none do;
+   * `signal` ends the request once the helper no longer waits for it.
+   */
+  helpers?: {
+    rules: string;
+    directions?: (signal: AbortSignal) => string | undefined | Promise<string | undefined>;
+  };
   /** Beyond the app's tools: nothing, or the backend's own coding set. */
   builtins: "none" | "coding";
   /**
@@ -324,11 +337,12 @@ export type SessionSpec = {
    */
   fenced?: true;
   /**
-   * The container runtime the session's commands run in, on the computer that
-   * runs it (docs/worker-environments.md, "In the app"): that computer opens
-   * the container before the session and refuses the open where it cannot.
+   * What the session's commands run in: a container runtime of the computer
+   * that runs it or, on the home alone, a cloud sandbox
+   * (docs/worker-environments.md, "In the app"). That computer opens the
+   * environment before the session and refuses the open where it cannot.
    */
-  runsIn?: ContainerRuntime;
+  runsIn?: EnvironmentKind;
   /**
    * The provider's own web search with the coding set (Claude's client
    * WebSearch, the Pi factory's Codex `web_search`): false takes it away, as
@@ -377,6 +391,11 @@ export type SessionSpec = {
    */
   projectFilesSkipped?: (files: readonly SkippedProjectFile[]) => void;
   runbookSkills?: RunbookSkillFiles[];
+  /**
+   * Told why this conversation goes on without `runbookSkills`, each time it
+   * could not write them to its staging folder (`unstagedRunbookSkills.ts`).
+   */
+  runbookSkillsUnstaged?: (reason: string) => void;
   /**
    * The runbooks the home served this session, whose text is in its
    * instructions and whose skills are `runbookSkills`: a computer that runs
@@ -740,7 +759,8 @@ export type ModelSession = {
    * detaches (`CrewSessions.letGoIdleClients`).
    */
   letGoIdle?(): Promise<boolean>;
-  dispose(): void;
+  /** `move`: its task goes on at once on another account or model, which a computer holding it is told. */
+  dispose(why?: "move"): void;
   /** Resolves once the backend's client is gone and its store is free. */
   closed(): Promise<void>;
 };

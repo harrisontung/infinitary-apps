@@ -53,6 +53,12 @@ function mediaHeaders(contentType: string, length: number): Record<string, strin
  * The answer for one request of a recording of `size` bytes: `read` gives
  * the bytes of the range to send (a stream, so a file is never held whole)
  * and is called only once the range is known to be in the file.
+ *
+ * Hand it the range as it was asked, never cut to a piece: Chromium's player
+ * reads no Content-Range outside http and https, so on the frame scheme it
+ * takes an answer's length as the rest of the file. An open-ended first ask
+ * (bytes=0-) answered with one piece made the player end there, a few
+ * seconds in. A file read a piece at a time is answered with `inPieces`.
  */
 export async function mediaResponse(
   rangeHeader: string | null | undefined,
@@ -78,6 +84,37 @@ export async function mediaResponse(
     headers: {
       ...mediaHeaders(contentType, range.end - range.start + 1),
       "content-range": `bytes ${range.start}-${range.end}/${size}`,
+    },
+  });
+}
+
+/**
+ * A range's bytes from a file read a piece at a time: `read` gives the piece
+ * at an offset, as far as it reaches and never past the range. The first is
+ * read before answering, so one that fails is refused rather than cut short;
+ * each later one is read only as the player takes the bytes, so a paused or
+ * seeking player reads no further and the file is never held whole. A later
+ * piece that fails ends the stream.
+ */
+export async function inPieces(
+  { start, end }: ByteRange,
+  read: (at: number) => Promise<Uint8Array>,
+): Promise<BodyInit> {
+  let at = start;
+  const next = async (): Promise<Uint8Array> => {
+    const piece = await read(at);
+    if (piece.byteLength === 0 || at + piece.byteLength > end + 1)
+      throw new Error("a piece of the wrong size");
+    at += piece.byteLength;
+    return piece;
+  };
+  const first = await next();
+  if (at > end) return first as BodyInit;
+  return new ReadableStream<Uint8Array>({
+    start: (controller) => controller.enqueue(first),
+    pull: async (controller) => {
+      controller.enqueue(await next());
+      if (at > end) controller.close();
     },
   });
 }

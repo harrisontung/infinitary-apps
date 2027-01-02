@@ -62,7 +62,9 @@ Com dois projetos ou mais, **Filtro** à direita da barra superior foca o celula
 
 - **Início** mostra seus cartões, um de cada vez; deslize para ir ao próximo.
   Responda a um cartão no celular como faria no computador.
+  Depois de um toque que fecha o cartão, **Desfazer** também espera 4 segundos aqui, e sair do app envia sua escolha na hora; veja [Desfazer uma escolha](/pt-br/cards-and-decisions/#taking-back-a-choice).
   **Criticar**, **Aconselhar** e **Revisar com cuidado** também têm sua pequena seta ali: toque nela, ou mantenha o botão pressionado, para escolher o modelo.
+  Quando um cartão pede que você faça login no navegador de uma tarefa, dá para fazer isso no celular também; veja [Do seu celular ou tablet](/pt-br/the-crews-browser/#from-your-phone-or-tablet).
 - **Tarefas** lista suas tarefas nos mesmos grupos do seu computador, como **Aguardando você**, **Trabalhando** e **Na fila**.
   Toque em uma tarefa para abrir o cartão ou o registro dela, onde você pode iniciá-la ou continuá-la.
   No topo, **Seus pedidos** lista cada mensagem sua que iniciou trabalho, a mais recente primeiro, com as tarefas dela embaixo; toque em uma tarefa para abrir o registro, ou na linha de concluídas para vê-las.
@@ -94,7 +96,7 @@ Vem desativado por padrão e fica salvo só naquele iPhone ou iPad.
 - Deslize para o outro lado para deixar uma nota de lado, tocar no único outro botão do cartão ou abrir um menu acima das setas quando o cartão tiver mais de um outro botão ou uma opção vermelha.
 - Deslizar sozinho nunca aciona uma opção vermelha, uma opção respondida no computador, uma ação de Segredos ou um padrão com pergunta obrigatória sem resposta.
 - Um marcador desliza de trás do cartão e mostra o nome da opção antes de você soltar; quando um deslize não pode decidir, o motivo aparece no topo da tela no lugar das abas.
-- **Desfazer** segura uma resposta deslizada no celular por 4 segundos antes de enviá-la.
+- **Desfazer** segura uma resposta deslizada no celular por 4 segundos antes de enviá-la, como faz com uma escolhida por toque.
 
 Com **Deslizar para decidir** ativado, use as setas abaixo do cartão ou o menu da contagem para navegar entre os cartões sem respondê-los.
 
@@ -132,6 +134,7 @@ Com vários computadores, **Seus** mostra os temas de cada um, e o que você esc
 
 Ajustes → Aparência → **Agrupar a animação da tripulação** no seu iPhone ou iPad é só dele.
 Escolha **Por computador**, **Por projeto** ou **Sem agrupar**, que posiciona todos os tripulantes ao redor do seu imediato.
+**Por computador** também dá à tripulação em sandboxes na nuvem um grupo para cada provedor, como **E2B**.
 Seu computador e seus outros dispositivos mantêm a própria escolha, e um tripulante em um computador fora de alcance fica com esse computador.
 Começa com a escolha do seu computador.
 
@@ -199,8 +202,15 @@ Nenhuma ação responde a um cartão ou muda seu trabalho.
 Os Ajustes do celular têm dois lados, escolhidos no topo.
 **Imediato** reúne os ajustes do seu computador: a linha dele, depois **Projetos**, **Inteligência**, **Manuais**, **Uso**, **Automação**, **Integrações** e **Comunidade**, com as mesmas palavras do seu computador.
 A página do seu computador também diz o que este celular pode fazer lá, mostra o Infinitary naquele computador e traz **Tailscale neste app**.
-**Comunidade** mostra os manuais e painéis que as pessoas compartilham, e **Adicionar** ali abre o mesmo cartão que no seu computador.
-Para atualizar ou remover um manual adicionado, abra **Manuais** aqui; para um painel, use os Ajustes no seu computador ou peça ao seu imediato.
+Em **Inteligência**, toque em uma conta para fazer login nela de novo, renomeá-la, pausá-la ou desconectá-la, ou toque em **Conectar outra assinatura**.
+Seu computador conclui cada login e o guarda; seu celular não guarda nada.
+Seu celular pede o Face ID, sua impressão digital ou seu código antes de conectar, renovar ou desconectar uma assinatura, então defina um código nele primeiro.
+Quando seu imediato ainda não tem nenhuma assinatura, o início do celular começa com **Conecte uma assinatura para começar**.
+**Comunidade** tem três lados: **Buscar** encontra os manuais e painéis que as pessoas compartilham, **Adicionados** atualiza ou remove os que você adicionou, e **Meus** compartilha o que você fez ou o retira.
+Em **Meus**, um item compartilhado diz qual cópia mudou desde a última vez que você o compartilhou: a sua, a do GitHub ou as duas.
+**O que mudou** conta isso em palavras, e **Trazer mudanças** ou **Juntar as duas** põe um tripulante para trabalhar, que pergunta a você em um cartão antes de a sua cópia mudar.
+Em **Buscar**, toque em um item para abrir a página dele, com o que há nele, a imagem se for um painel, as versões e **Denunciar**.
+Adicionar, compartilhar e retirar perguntam a você primeiro em um cartão, o mesmo que no seu computador.
 **Este celular** (**Este iPad** em um iPad) reúne os do próprio aparelho: **Notificações**, **Aparência**, **Aprovações de Segredos** e **Sobre**, com a versão do app e nossa política de privacidade.
 Depois que seu telefone entra em um computador, as palavras do próprio telefone chamam esse computador pelo nome, como em "Studio Mac mini está fora de alcance", em vez de dizer "seu computador".
 Quando seu computador tem uma atualização pronta, o celular pode iniciá-la, depois de perguntar a você primeiro.

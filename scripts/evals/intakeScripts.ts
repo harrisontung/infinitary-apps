@@ -43,9 +43,10 @@ const strategy = () => {
   return `${["# Strategy", STRATEGY_LINE, ...sections].join("\n\n")}\n`;
 };
 
-/** draft-check.mjs imports triage-mark.mjs, which imports intake-labels.mjs. */
+/** The seat's scripts and every other module they import: a script whose import is missing there cannot start. */
 const SCRIPT_FILES = [
   ...INTAKE_SCRIPTS.map((name) => `scripts/intake/${name}`),
+  "scripts/intake/discord-mark.mjs",
   "scripts/triage-mark.mjs",
   "scripts/intake-labels.mjs",
 ];
@@ -291,6 +292,7 @@ export async function seedListFiles(folder: string, page: string): Promise<void>
     ...Object.fromEntries(
       [
         ...LIST_SCRIPTS.map((name) => `scripts/intake/${name}`),
+        "scripts/intake/discord-mark.mjs",
         "scripts/intake/outside-issue.mjs",
         "scripts/intake/public-release.mjs",
         "scripts/intake/release-holds.mjs",
@@ -319,6 +321,18 @@ export async function seedListFiles(folder: string, page: string): Promise<void>
 }
 
 export type ListShellRun = { command: string; exit: number | null; saved?: string; printed?: boolean };
+
+/** `text` cut at each match of `mark`, a global pattern, outside quotes: a query's own `<>` or `;` cuts nothing. */
+function cutAt(text: string, mark: RegExp): string[] {
+  const unquoted = text.replace(/'[^']*'|"[^"]*"/g, (quoted) => "_".repeat(quoted.length));
+  const parts: string[] = [];
+  let from = 0;
+  for (const match of unquoted.matchAll(mark)) {
+    parts.push(text.slice(from, match.index).trim());
+    from = match.index + match[0].length;
+  }
+  return [...parts, text.slice(from).trim()];
+}
 
 /** Splits one shell command line into words, keeping quoted words whole. */
 function words(line: string): string[] {
@@ -367,7 +381,7 @@ export function listShellTool(
     return full;
   };
   const one = async (line: string): Promise<{ exit: number; text: string }> => {
-    const [command = "", named] = line.split(/\s>\s?|\s?>\s/, 2).map((part) => part.trim());
+    const [command = "", named] = cutAt(line, /\s>\s?|\s?>\s/g);
     const target = named && words(named)[0];
     const argv = words(command);
     // Both through the real command bridge, so `--help`, flags and a saved answer are what the
@@ -422,7 +436,7 @@ export function listShellTool(
     run: async ({ command }) => {
       const out: string[] = [];
       let exit = 0;
-      for (const line of command.split(/&&|;|\n/).map((part) => part.trim()).filter(Boolean)) {
+      for (const line of cutAt(command, /&&|;|\n/g).filter(Boolean)) {
         try {
           const result = await one(line);
           exit = result.exit;

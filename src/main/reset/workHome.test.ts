@@ -61,7 +61,7 @@ describe("leaving the home this computer works for", () => {
   it("tells a home in reach, then lets it go", async () => {
     const dataDir = joinedWork();
     const { heard, seams } = home(true);
-    expect(await leaveWorkHome({ dataDir, background: null }, seams)).toBe(true);
+    expect(await leaveWorkHome({ dataDir, resourcesDir: ".", background: null }, seams)).toBe(true);
     expect(heard).toEqual(["dial 192.0.2.20:47623", "leave"]);
     expect(new JoinedHome(dataDir, () => {}).read()).toBeNull();
   });
@@ -69,7 +69,7 @@ describe("leaving the home this computer works for", () => {
   it("still lets a home out of reach go after the wait", async () => {
     const dataDir = joinedWork();
     const { heard, seams } = home(false);
-    expect(await leaveWorkHome({ dataDir, background: null }, seams)).toBe(true);
+    expect(await leaveWorkHome({ dataDir, resourcesDir: ".", background: null }, seams)).toBe(true);
     expect(heard).toEqual(["dial 192.0.2.20:47623", "leave unheard"]);
     expect(new JoinedHome(dataDir, () => {}).read()).toBeNull();
   });
@@ -77,7 +77,7 @@ describe("leaving the home this computer works for", () => {
   it("dials nothing where this computer works for no home", async () => {
     const dataDir = scratchDir("inf-reset-work-none-");
     const { heard, seams } = home(true);
-    expect(await leaveWorkHome({ dataDir, background: null }, seams)).toBe(true);
+    expect(await leaveWorkHome({ dataDir, resourcesDir: ".", background: null }, seams)).toBe(true);
     expect(heard).toEqual([]);
     expect(existsSync(dataDir)).toBe(true);
   });

@@ -114,18 +114,29 @@ Um computador que só controla seu imediato precisa de um novo link para voltar.
 Um navegador que você pareia mostra a mesma janela que o Infinitary, com seus cartões, tarefas e conversa.
 Ele controla seu imediato como outro computador faz.
 
-1. No computador onde seu imediato mora, abra Ajustes → **Dispositivos**.
+1. No Infinitary, abra Ajustes → **Dispositivos**.
 2. Em **Navegadores**, pressione **Controlar por um navegador web**.
-3. Nesse computador, pressione **Abrir**, ou copie o link para uma versão atual do Chrome, Edge, Firefox ou Safari nele.
-   Em outro dispositivo da sua rede Tailscale, leia o código ou abra o segundo link.
+3. Se for pedido, pressione **Entrar no Tailscale** e entre ou crie uma conta na página que abrir.
+   O Tailscale dá ao computador onde seu imediato mora um endereço web que só os seus próprios dispositivos conseguem abrir.
+4. Se for pedido, pressione **Abrir o Tailscale** e permita endereços web seguros lá.
+   Isso é feito uma vez só.
+5. Quando seu endereço aparecer, escaneie o código com seu celular ou abra-o em uma versão atual do Chrome, Edge, Firefox ou Safari em qualquer um dos seus dispositivos.
 
-Cada link funciona uma vez, por dez minutos.
-O navegador guarda uma chave que nunca sai dele, então não precisa de link de novo.
+Se o app do Tailscale já estiver aberto nesse computador, pressione **Receber meu endereço** em vez de entrar.
+Um celular ou computador que não consiga abrir o endereço também precisa do app do Tailscale, com a mesma conta.
 
-Para abrir de outro dispositivo, ative o **Tailscale integrado** em Ajustes → **Dispositivos** no computador onde seu imediato mora, ou rode o app do Tailscale nele, e ative MagicDNS e HTTPS nos ajustes de DNS do Tailscale.
-Depois pressione **Obter o certificado**.
-O certificado do Tailscale coloca o nome desse computador em registros públicos de certificados, que qualquer pessoa pode ler.
-Enquanto o Tailscale integrado está ativado, o segundo link usa o nome próprio dele, que começa com `infinitary-`.
+Para abrir o endereço em um dispositivo sem o Tailscale, ative **Permitir que qualquer dispositivo abra seu endereço web** ao lado dele.
+Enquanto estiver ativado, estranhos também podem chegar à página do seu imediato, mas só entra um navegador que você conectar com um código de uso único.
+Na primeira vez, pode levar até dez minutos para funcionar.
+Desative no mesmo lugar, ou em **Navegadores** depois de fechar o painel.
+Se o endereço veio do app do Tailscale, um navegador que você conectou enquanto estava ativado precisa de um novo link depois que você desativar.
+
+Para usar um navegador no computador onde seu imediato mora, pressione **Abrir** nele, no fim do mesmo painel.
+Isso não precisa do Tailscale.
+
+Cada endereço funciona uma vez, por dez minutos.
+O navegador guarda uma chave que nunca sai dele, então não precisa de um endereço novo.
+Qualquer pessoa pode encontrar o nome do seu endereço em listas públicas, mas ele não abre nada sem um link seu.
 
 Em um celular, ou em qualquer janela de navegador com menos de 960 pixels de largura, você vê as telas do Infinitary no iPhone: **Início**, **Tarefas**, **Atividade** e **Painéis**, com Ajustes no topo.
 Deslize um cartão para ver o próximo.
@@ -149,8 +160,15 @@ Seus outros imediatos continuam, e um imediato mantido no computador que você e
 Na primeira abertura, quando nada foi configurado ainda, entrar substitui o imediato próprio do computador que você está usando, e a pergunta antes de entrar diz o que acontece.
 Um computador que tem seu próprio imediato, ou executa trabalho para um, só controla os imediatos que adiciona, e o trabalho deles não roda ali.
 
-Com mais de um, o canto superior esquerdo da janela mostra o nome do imediato exibido.
-Clique nele, ou use ⌘I (Ctrl+I no Linux e no Windows), para trocar: o menu lista cada imediato e se ele responde daqui, depois **Adicionar outro imediato** e **Gerenciar imediatos**.
+Para dar a outro Mac ou computador Linux um imediato próprio, escolha **Em outro computador** ao lado de **Configurar um novo imediato** no mesmo lugar e digite o endereço desse computador do jeito que você faz login nele com SSH.
+O computador que você está usando faz a configuração e continua quando você fecha os Ajustes ou exibe outro imediato; encerrar o Infinitary a interrompe.
+O menu no canto superior esquerdo mostra em que ponto ela está e quando precisa da sua resposta.
+Quando ele estiver pronto, clique em **Mostrar e entrar** para conectar uma assinatura para ele; até lá, a janela mantém o imediato que está exibindo.
+Uma conta que já executa trabalho para um imediato não pode ter um próprio: use outra conta lá.
+
+O canto superior esquerdo da janela mostra o nome do imediato exibido.
+Clique nele, ou use ⌘I (Ctrl+I no Linux e no Windows), para abrir um menu: ele lista cada imediato e se ele responde daqui, para você trocar, depois **Configurar um novo imediato**, **Conectar-se a um imediato existente**, que abre **Entrar pelo endereço**, e **Gerenciar imediatos**.
+Onde entrar substituiria o imediato do computador que você está usando, esse canto fica vazio.
 Cada imediato que você mantém e não está exibido envia seus cartões para cá como notificações, cada uma com o nome dele; clique em uma para exibir esse imediato e o cartão.
 
 A linha de cada imediato em Ajustes → **Dispositivos** oferece **Sair**, esteja ele exibido ou não.
@@ -216,6 +234,7 @@ Faça login dele em uma assinatura em Ajustes → **Inteligência**, onde os log
 Depois dê um projeto a ele.
 
 Em Ajustes → **Projetos**, abra um projeto e defina **Roda em**: **Automático**, **Este computador**, que é o computador onde seu imediato mora, ou um de **Seus computadores**.
+Também pode ser um **Sandbox na nuvem** de um provedor que você conectou (veja [Sandboxes na nuvem](/pt-br/projects/#cloud-sandboxes)).
 Enquanto aquele computador estiver fora de alcance, as tarefas do projeto esperam, e nunca rodam no computador onde seu imediato mora no lugar dele.
 
 Um projeto que existe só no computador onde seu imediato mora também pode rodar nos seus outros computadores.
@@ -223,7 +242,6 @@ O Infinitary envia a esse computador o histórico do projeto, e o trabalho de ca
 
 Quando o app escolhe o computador de uma tarefa, suas diretrizes permanentes podem dizer qual deles pega trabalho, como “faça o trabalho de cobrança no iMac” ou “não enquanto eu estiver usando”.
 Ele as lê quando a tarefa começa, e a tarefa espera enquanto uma diretriz mantém trabalho novo fora de um computador por enquanto.
-Ele só segue uma diretriz sobre alguém usar um computador quando um dos seus próprios modelos faz a escolha, não o **Jev** nem outro modelo de decisão.
 Um computador com Linux não consegue saber se alguém está usando ele.
 Uma tarefa que você começa com **Começar agora** começa mesmo assim.
 Ajustes → **Dispositivos** cita a diretriz na linha de cada computador, e a **Atividade** da tarefa diz qual diretriz ela seguiu.
@@ -271,15 +289,19 @@ O registro da tarefa então mostra uma execução que aguarda a vez, e ela come�
 Desativá-lo enquanto há execuções esperando pede confirmação primeiro e diz quantas começam na hora.
 As execuções já em andamento continuam de qualquer forma.
 Depois da atualização que o trouxe, um computador cuja tripulação tinha execuções esperando ou rodando o manteve ativado; os outros começam com ele desativado.
+Com ele ativado, sua tripulação também inicia um download de alguns gigabytes de modo que ele ceda a vez: enquanto você usa esse computador, ou, no computador do seu imediato, enquanto está em qualquer janela ou celular, todo o resto na conexão dele continua rápido, e quando não há ninguém o download vai em velocidade máxima. Envios e algumas ferramentas, como baixar imagens do Docker, não cedem a vez.
+Se mesmo assim o download de uma tarefa ocupar toda a conexão desse computador por um minuto inteiro enquanto você o usa, a linha **Uso** do registro da tarefa diz isso, com a velocidade, e o tripulante dela fica sabendo uma vez, para poder iniciar o download de novo de modo que ceda a vez ou esperar até não haver ninguém. Isso vale também com o agendador desativado; em um computador com Windows, só um download iniciado para ceder a vez pode ser apontado.
 
 Quando outro computador pode pegar esse trabalho agora, ele não espera por horas.
-Quando uma execução já esperou 30 minutos, o app passa a tarefa dela para um computador que aceita trabalho, está dentro do seu horário, não tem nenhuma execução pesada e tem espaço para ela, a menos que você tenha escolhido ou mantido o computador da tarefa ou que suas diretrizes digam outra coisa.
+Quando uma execução já esperou 30 minutos, o app passa a tarefa dela para um computador que aceita trabalho, ainda tem mais de 30 minutos no seu horário, não tem nenhuma execução pesada esperando e tem espaço para ela, a menos que você tenha escolhido ou mantido o computador da tarefa ou que suas diretrizes digam outra coisa.
+Esse computador já pode estar executando algo, desde que o **Agendador de recursos do sistema** dele esteja ativado; com ele desativado, só um computador sem nenhuma execução pesada pega a tarefa.
 Ela se muda no fim do turno, sua execução mantém o lugar na fila, e a **Atividade** da tarefa diz quanto tempo ela esperou e para onde foi.
 
 ## Espaço em disco em um computador que executa tarefas {#disk-space-on-a-computer-that-runs-work}
 
 A Atividade avisa uma vez quando o disco pode ficar cheio em até duas horas ou tem menos de 20 GiB livres, mesmo quando a tripulação não está trabalhando.
 Seu imediato avisa o tripulante cuja tarefa está gravando o arquivo ou consulta você se a tripulação não puder agir.
+Antes de oferecer uma limpeza, ele também pede aos tripulantes cujas tarefas abertas ocupam mais espaço nesse disco que excluam os próprios arquivos que possam gerar de novo; o Infinitary não exclui nada por conta própria.
 Um aviso não impede que novas tarefas sejam iniciadas.
 Enquanto o disco que guarda o trabalho de uma tarefa tiver menos de 10 GiB livres, o computador dela, se o Agendador de recursos do sistema estiver ativado, roda uma execução pesada por vez nesse disco, como uma instalação, um build ou uma verificação, para que um disco pequeno também conclua seu trabalho; as que já estão rodando continuam.
 O registro da tarefa mostra uma execução que aguarda a vez como aguardando espaço em disco, com o espaço livre, e ela começa sozinha assim que a execução anterior termina ou o disco tiver mais.
@@ -293,6 +315,8 @@ Uma tarefa iniciada pode ir para outro computador que roda trabalho.
 Abra o registro dela, pressione **Mover para um computador** e escolha para onde ela vai.
 Ela mantém a chave, o branch, os arquivos e o registro.
 A tarefa muda assim que o tripulante dela termina o que está fazendo; até lá, você pode pressionar **Cancelar mudança**.
+Na animação da tripulação, agrupada por computador, o tripulante dela continua trabalhando no lugar dele enquanto a mudança espera, e algumas das linhas dele se estendem em direção ao outro computador.
+Quando o trabalho atravessa, o tripulante é desenhado pela metade em cada computador até chegar, e o resumo dele diz para onde ele está indo.
 
 Quando o computador em que uma tarefa roda está desligado ou fora de alcance, **Mover para um computador** ainda funciona.
 A tarefa continua então a partir do commit mais recente que o computador onde seu imediato mora trouxe dele.
@@ -305,6 +329,7 @@ Quando o outro computador volta, ele para de trabalhar na tarefa e salva o traba
 
 Um tripulante pode copiar um arquivo de outro dos seus computadores para a tarefa dele, para lê-lo.
 Ele só lê: nada é escrito em outro computador.
+Um tripulante que roda como outro usuário no computador onde seu imediato mora só copia arquivos desse computador, e pede ao seu imediato os de qualquer outro.
 Cada cópia acrescenta uma linha à Atividade da tarefa, com o nome do arquivo e o computador de onde ele veio.
 
 ## Mudar seu imediato de computador {#move-your-first-mate}
@@ -330,6 +355,15 @@ O que esse computador já executava para você passa a ser do seu imediato: as a
 Se o seu imediato se mudou para lá numa versão anterior, ele faz o mesmo na primeira vez que inicia depois de uma atualização, e Atividade avisa uma vez; se não conseguir, a linha desse computador em Ajustes → **Dispositivos** diz isso, o trabalho dele continua rodando como antes e o seu imediato tenta de novo depois da próxima atualização.
 Quando falta a um computador o espaço em disco de que a mudança precisa, **Procurar espaço para liberar** abaixo dessa linha pede ao seu imediato que verifique lá; o cartão dele lista o que pode sair, e nada é apagado sem a sua escolha.
 
+Quando o computador novo para de responder enquanto as suas tarefas iniciadas se mudam, a mudança avisa e pergunta de novo por um minuto antes de desistir.
+Enquanto a mudança termina lá, o Infinitary no computador novo abre só uma janela dizendo que o seu imediato está se mudando para ele; abra de novo em alguns minutos.
+Se a mudança não puder terminar, o computador novo desfaz o que ela alterou, e o seu imediato volta a iniciar onde estava.
+Quando um programa de lá está com um arquivo aberto de que isso precisa, os dois computadores dizem o nome do arquivo: feche esse programa, e o computador novo continua sozinho.
+Tudo o que o seu imediato escreveu lá antes disso fica guardado e nunca é apagado, e o computador que ele deixou diz o nome da pasta.
+
+Depois da mudança, o computador que o seu imediato deixou separa os arquivos antigos dele, sem apagar nada.
+Quando outro programa de lá está com um deles aberto, o Infinitary diz o nome do arquivo: feche esse programa e escolha **Tentar de novo**, ou reinicie esse computador.
+
 ## Manter uma cópia em outro computador {#keep-a-copy-on-another-computer}
 
 Um computador que roda trabalho pode manter uma cópia ao vivo do registro do seu imediato.
@@ -339,7 +373,8 @@ Se o computador onde seu imediato mora se perder, ou ficar fora de alcance por m
 2. Ative **Pode executar seu imediato** na linha dele.
 
 Ele faz uma cópia completa e depois recebe cada mudança que seu imediato salva.
-Abaixo desse interruptor, a linha dele diz em que ponto a cópia está, como **Cópia em dia** ou **Cópia se atualizando · 3 mudanças**, e, enquanto ele estiver fora de alcance, **Cópia das** e um horário.
+Abaixo desse interruptor, a linha dele diz em que ponto a cópia está, como **Cópia em dia** ou **Cópia se atualizando 3 mudanças**, e, enquanto ele estiver fora de alcance, **Cópia das** e um horário.
+Quando não foi possível ler um arquivo do seu imediato, ela diz **Cópia incompleta** e mostra o nome do arquivo: a cópia guarda a última versão que tinha, se houver, e seu imediato continua tentando.
 Você pode manter uma cópia em mais de um computador.
 
 A cópia guarda as tarefas, os cartões, a conversa, o conhecimento e as automações do seu imediato.
@@ -348,6 +383,7 @@ Sozinha, a cópia não guarda nenhum dos seus projetos, logins ou Segredos:
 
 - Quando ele assume, cada projeto é clonado de novo de onde o projeto fica.
   Um projeto guardado só no computador que se perdeu começa vazio lá.
+  Um projeto que não pôde ser clonado também começa vazio lá, e é buscado quando você inicia uma tarefa nele depois que o lugar onde ele fica responde.
 - **Pronto para assumir**, abaixo do interruptor, lista o que esse computador ainda precisaria, como um login próprio em cada assinatura que seu imediato usa e onde seus projetos ficam.
   Um botão para cada um, como **Fazer login em GitHub lá**, começa esse login a partir desta janela.
 - **Guardar os Segredos lá**, na mesma lista, mantém seus Segredos com a cópia assim que você confirma nesse próprio computador.
@@ -372,11 +408,12 @@ Se uma cópia mais recente estiver ao alcance, o computador que você está usan
 
 1. Pressione **Assumir**.
 2. Pressione **Assumir** de novo para confirmar, ou **Ficar** para deixar tudo como está.
-3. No Mac, confirme com Touch ID ou sua senha; em um PC com Windows, com o Windows Hello ou sua senha do Windows.
+3. No Mac, confirme com Touch ID ou sua senha; em um PC com Windows, com o Windows Hello ou sua senha do Windows; no Linux, com sua senha.
 
 Seu imediato então começa no computador que você está usando, que agora executa seu imediato.
 Seus outros computadores e seu celular o encontram lá sozinhos, sem um novo link.
 Um cartão lá pede cada login que falta, e você adiciona seus Segredos de novo, a menos que ele os tenha guardado.
+Se um arquivo ou um projeto não chegou, o app mostra o nome quando termina de assumir.
 
 Seu celular também pode pedir que um computador assuma.
 Enquanto o computador onde seu imediato mora estiver fora de alcance, toque na linha abaixo da barra superior do celular que avisa isso, ou abra Ajustes no celular e toque no nome desse computador.
@@ -396,7 +433,8 @@ Mesclagens, pushes e usos de um segredo esperam até você escolher, e aquele qu
 ## Como os computadores se encontram {#how-computers-find-each-other}
 
 No computador onde seu imediato mora, Ajustes → **Dispositivos** mostra **Como outros dispositivos encontram este computador**: **Nesta rede** e **Na sua rede privada**.
-**Pela internet** diz “Nunca. O Infinitary não abre este computador para a internet.”
+**Pela internet** diz que o Infinitary só abre este computador para a internet enquanto **Permitir que qualquer dispositivo abra seu endereço web** está ativado.
+Fica desativado até você ativar; enquanto está ativado, estranhos podem chegar a essa página, mas só entra um navegador que você conectar com um código de uso único.
 Para controlar seu imediato de outro lugar, coloque os dois computadores na mesma rede privada.
 
 ### Alcançar seu imediato em outro endereço {#reach-your-first-mate-at-another-address}

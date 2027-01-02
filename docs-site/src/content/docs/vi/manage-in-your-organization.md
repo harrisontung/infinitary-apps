@@ -15,10 +15,10 @@ Mỗi cài đặt là một công tắc: `true` tắt phần của nó, còn `fa
 | --- | --- |
 | `disableBrowser` | Trình duyệt của thủy thủ đoàn. Không tác vụ nào mở trang web trong trình duyệt riêng của nó, và tác vụ không có thẻ mục **Trình duyệt**. Trình duyệt đang mở sẽ đóng lại. |
 | `disableRemoteAccess` | Mọi kết nối từ hoặc tới thiết bị khác. Điện thoại, máy tính bảng và máy tính khác không thể ghép nối hay kết nối, và Tailscale tích hợp, kết nối qua SSH, bản sao thuyền phó giữ trên máy tính khác cùng thông báo trên điện thoại đều dừng. Chỉ cửa sổ và dòng lệnh của chính máy tính được quản lý tới được thuyền phó của nó. |
-| `disableDiagnostics` | Chẩn đoán. Infinitary không giữ và không gửi Chẩn đoán từ máy tính được quản lý hay từ các điện thoại đã ghép nối với nó, và quên ID cài đặt cùng các sự kiện đang chờ gửi. |
+| `disableDiagnostics` | Chẩn đoán. Infinitary không giữ và không gửi Chẩn đoán từ máy tính được quản lý hay từ các điện thoại đã ghép nối với nó, và quên ID cài đặt cùng các sự kiện đang chờ gửi. Nó cũng không tính lượt thêm nào từ **Cộng đồng**. |
 | `disableCardSharing` | Chia sẻ thẻ dưới dạng liên kết. Không thẻ nào có **Chia sẻ**, và các liên kết đang mở vẫn được liệt kê trong Cài đặt để sao chép hoặc kết thúc. |
 | `disableUsageConnection` | Báo cáo mức sử dụng của riêng người dùng. Không thể thêm hay sửa kết nối báo cáo nào trong Cài đặt, và kết nối đã lưu không gửi gì, trong khi **Gỡ bỏ** vẫn còn. Thiết lập báo cáo của công ty trong cài đặt được quản lý của Claude Code không phải kết nối này và vẫn tiếp tục báo cáo. |
-| `disableSecretsWithoutAsking` | **Luôn cho phép** cho các bí mật được giữ. Cài đặt → **Bí mật** hiện lựa chọn này ở trạng thái tắt, thẻ của bí mật không có **Luôn cho phép**, và mọi bí mật ở Luôn cho phép lại hỏi trước mỗi lần dùng. Cài đặt vẫn được lưu và áp dụng lại khi chính sách được gỡ. |
+| `disableSecretsWithoutAsking` | **Luôn cho phép** và **Cho phép trong dự án này** cho các bí mật được giữ. Cài đặt → **Bí mật** hiện lựa chọn này ở trạng thái tắt, thẻ của bí mật không có cả hai lựa chọn, và mọi bí mật ở Luôn cho phép hoặc được cho phép trong một dự án lại hỏi trước mỗi lần dùng. Cả hai vẫn được lưu và áp dụng lại khi chính sách được gỡ. |
 
 Mỗi máy tính đọc chính sách của riêng nó.
 Khi một tác vụ chạy trên một máy tính khác của cùng người đó, nó tuân theo chính sách nghiêm ngặt hơn trong hai máy, nên chính sách trên máy tính nơi thuyền phó ở cũng áp dụng cho công việc nó gửi đi nơi khác.
@@ -46,6 +46,9 @@ Danh sách rỗng không cho phép loại nào, giống như `disableRemoteAcces
 Khi nhiều nơi đặt danh sách, chỉ những loại mà nơi nào cũng liệt kê mới được cho phép, và `disableRemoteAccess` thắng mọi danh sách.
 Nơi không đọc được thì không cho phép loại nào.
 Kết nối thuộc một loại bị bỏ khỏi danh sách sẽ đóng ngay.
+
+`this-computer-users` không chặn được việc chuyển tiếp: nếu ai đó chuyển tiếp một kết nối từ máy tính khác qua máy tính được quản lý, máy tính khác đó được tính là một tài khoản khác trên máy được quản lý và có thể nhận công việc.
+Infinitary không thể phân biệt hai trường hợp này một cách đáng tin cậy, nên ở nơi không máy tính nào khác được phép chạy công việc, hãy bỏ cả `work-computers` lẫn `this-computer-users` khỏi danh sách.
 
 Mỗi mẫu đều có danh sách này: trong hồ sơ Mac, xóa `disableRemoteAccess` và hai dòng chú thích bao quanh danh sách; trên Windows, bật **Allow only some kinds of remote access** và ghi mỗi loại trên một dòng; với tệp, xóa `disableRemoteAccess` khỏi `managed-policy.json` và thêm `remote-access.json` vào `managed-policy.d`.
 Trên Windows, đặt chính sách đó thành **Disabled**, hoặc bật nó mà không có dòng nào, không giới hạn gì, giống như **Not Configured**; để không cho phép loại nào, hãy bật **Turn off remote access** (`disableRemoteAccess`).
@@ -143,7 +146,7 @@ Hook trả lời giống như trong Claude Code: trước một thao tác, mã t
 Hook không khởi động được, hoặc chạy quá `timeout` của nó tính bằng giây (60 khi bỏ trống), sẽ dừng thao tác, hoặc làm kết quả thất bại khi đã chạy xong.
 
 Cài mỗi chương trình mà hook chạy ở một đường dẫn tuyệt đối, trong một thư mục chỉ quản trị viên mới ghi được, vì ai đổi được chương trình thì người đó quyết định hook làm gì.
-Hook mà Infinitary không chạy được đúng như đã viết sẽ dừng mọi thao tác nó bao quát, để một lỗi không bao giờ cho thao tác lọt qua: một chương trình hoặc script ghi thiếu đường dẫn tuyệt đối, một tệp trong thư mục của dự án, một `matcher` không phải biểu thức chính quy, hoặc một `timeout` không nằm trong khoảng 1 đến 600 giây.
+Hook mà Infinitary không chạy được đúng như đã viết sẽ dừng mọi thao tác nó bao quát, để một lỗi không bao giờ cho thao tác lọt qua: một chương trình hoặc script ghi thiếu đường dẫn tuyệt đối, một tệp trong thư mục của dự án, một `matcher` không phải biểu thức chính quy, một `shell` khác `bash`, hoặc một `timeout` không nằm trong khoảng 1 đến 600 giây.
 Infinitary không đọc bộ lọc `if` của Claude Code, nên hook có bộ lọc này chạy ở mọi thao tác mà `matcher` của nó bao quát.
 
 Hook của mọi nơi được kết hợp, và mỗi hook chạy một lần dù bao nhiêu nơi nêu nó.
@@ -198,12 +201,13 @@ Slack, các dịch vụ của Google và các lựa chọn Notion, Linear và At
 | Google Drive | `https://drivemcp.googleapis.com/mcp/v1` |
 | Google Docs | `https://docsmcp.googleapis.com/mcp/v1` |
 | Google Sheets | `https://sheetsmcp.googleapis.com/mcp/v1` |
+| Google Chat | `https://chatmcp.googleapis.com/mcp/v1` |
 | Notion | `https://mcp.notion.com/mcp` |
 | Linear | `https://mcp.linear.app/mcp` |
 | Atlassian | `https://mcp.atlassian.com/v2/mcp` |
 
-`https://*mcp.googleapis.com/*` bao gồm cả năm dịch vụ của Google và không địa chỉ Google nào khác.
-Một tài khoản đăng nhập Google không có Drive chỉ kết nối tới Gmail và Calendar, và hàng của nó vẫn dùng được khi danh sách cho phép một trong hai.
+`https://*mcp.googleapis.com/*` bao gồm cả sáu dịch vụ của Google và không địa chỉ Google nào khác.
+Một tài khoản đăng nhập Google không có Drive và Google Chat chỉ kết nối tới Gmail và Calendar, và hàng của nó vẫn dùng được khi danh sách cho phép một trong hai.
 
 ### Máy chủ MCP trên máy tính này {#mcp-servers-on-this-computer}
 
@@ -241,6 +245,7 @@ Một tác vụ trên một máy tính khác của cùng người đó cũng tu�
 | `browserRequestHeaders` | Các tiêu đề (header) mà trình duyệt thêm vào mọi yêu cầu tới các địa chỉ mà mỗi quy tắc nêu. |
 | `disableBrowserDownloads` | `true` ngăn trình duyệt lưu bất kỳ tệp nào mà một trang web đưa ra. |
 | `disableBrowserHttpOverride` | `true` bỏ **Mở qua http**, nên trình duyệt không bao giờ mở một trang web công khai qua http thường. |
+| `disableOwnChrome` | `true` tắt Chrome của riêng mỗi người: mọi trang tác vụ mở đều ở trong trình duyệt của Infinitary, dù cài đặt của họ thế nào. |
 
 Viết mỗi địa chỉ theo cách chính sách `URLBlocklist` của Chrome viết, để một danh sách bạn giữ cho Chrome có thể dán vào nguyên như vậy:
 

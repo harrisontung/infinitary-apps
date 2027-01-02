@@ -20,6 +20,9 @@ export type SecretUseCard = {
   identities: { ref: string; label: string; environment: string }[];
 };
 
+/** The bodies of the Secrets cards that show one run's command. */
+export type SecretCommandCards = { one: string; rows: string; bring: string };
+
 /**
  * What the browser project's Node side gives its pages (docs/testing.md,
  * "The browser layer"): the fresh home's answers and the stories its core
@@ -78,6 +81,9 @@ export type LoadReading = { grades: boolean; share: number };
 /** One reading of the first mate idle wait: the label it read last, and whether it resolved. */
 export type IdleReading = { read: string | null; resolved: boolean };
 
+/** Whether a button that starts marked off was still `off` or already `on` as a key reached it, and the presses it took. */
+export type MarkedOffReading = { heard: string | null; presses: number };
+
 /**
  * One click on a site's copy button in `pageGuardCopies`: the command it
  * runs (or a copy event its script dispatches), what it selects first, what
@@ -124,6 +130,52 @@ export type GuardHoldCase = {
 
 /** What the button's call answered on one click, and the words on Chromium's clipboard after it. */
 export type GuardHoldReading = { case: GuardHoldCase; answered: string; after: string };
+
+/** A way a page asks before it is left (`pageGuardLeaves`). */
+export type GuardLeaveWay =
+  | "listener"
+  | "return value"
+  | "browser's own call"
+  | "name as an object"
+  | "property"
+  | "body property"
+  | "tag"
+  | "tag set later"
+  | "body not in the page"
+  | "frameset"
+  | "listener from a removed frame"
+  | "property from a removed frame"
+  | "wrapped listener from a removed frame"
+  | "listener from a frame removed later"
+  | "property from a frame removed later"
+  | "listener from a window closed later"
+  | "listener from a closed window"
+  | "listener from an open window"
+  | "property from an open window"
+  | "tag in a frame read before it loads"
+  | "the guard's listener, read twice"
+  | "the guard's property, read twice"
+  | "frame";
+
+/**
+ * One page left in `pageGuardLeaves`: the ways it asks, in order, whether its
+ * script wrote it again over itself (with `document.open`, or with
+ * `document.write` alone), and whether a person pressed in it.
+ */
+export type GuardLeaveCase = {
+  ways: GuardLeaveWay[];
+  written: "once" | "opened again" | "written again";
+  touched: boolean;
+};
+
+/** Which handlers of the page's ran, whether Chromium raised its question, whether the host was told, and the window's listeners for leaving. */
+export type GuardLeaveReading = {
+  case: GuardLeaveCase;
+  ran: string[];
+  drawn: boolean;
+  told: boolean;
+  listeners: number;
+};
 
 /**
  * One clipboard read in `pageGuardReads`: whether the host answers its ask
@@ -187,7 +239,14 @@ export type GuardMediaReading = {
  */
 export type GuardCaptureCase = {
   wants: "camera" | "microphone" | "both";
-  path: "own" | "frame's own" | "borrowed from a frame" | "webkitGetUserMedia" | "getUserMedia";
+  path:
+    | "own"
+    | "frame's own"
+    | "borrowed from a frame"
+    | "webkitGetUserMedia"
+    | "getUserMedia"
+    | "two calls"
+    | "two calls, one older";
   copy:
     | "none"
     | "track clone"
@@ -280,6 +339,7 @@ declare module "vitest/browser" {
       source: string,
       argument?: unknown,
     ): Promise<unknown>;
+    startFramesWithout(interfaces: string[] | null): Promise<void>;
     holdTouchInFrame(frame: string, selector: string, holdMs: number): Promise<void>;
     pressTouchInFrame(frame: string, selector: string): Promise<void>;
     releaseTouch(): Promise<void>;
@@ -311,8 +371,14 @@ declare module "vitest/browser" {
     seededHome(input?: unknown): Promise<FreshHomeAnswers>;
     layoutReadings(probes: LayoutProbe[]): Promise<LayoutReading[]>;
     firstmateIdleReadings(released?: boolean): Promise<IdleReading[]>;
+    pressOnNewPicture(): Promise<string | null>;
+    keyOnMarkedOff(
+      key: string,
+      options?: { comesOn?: boolean; whileOff?: boolean },
+    ): Promise<MarkedOffReading>;
     pageGuardCopies(held: string, cases: GuardCopyCase[]): Promise<GuardCopyReading[]>;
     pageGuardHolds(held: string, cases: GuardHoldCase[]): Promise<GuardHoldReading[]>;
+    pageGuardLeaves(guarded: boolean, cases: GuardLeaveCase[]): Promise<GuardLeaveReading[]>;
     pageGuardReads(words: string, cases: GuardReadCase[]): Promise<GuardReadReading[]>;
     pageGuardMedia(cases: GuardMediaCase[]): Promise<GuardMediaReading[]>;
     pageGuardCaptures(cases: GuardCaptureCase[]): Promise<GuardCaptureReading[]>;
@@ -322,5 +388,6 @@ declare module "vitest/browser" {
     holdBootLine(milliseconds: number): Promise<void>;
     readerApprovalCardBody(asks: WriteAsk[], joined: string[]): Promise<string>;
     secretUseCardBody(card: SecretUseCard, offers?: "once" | "none"): Promise<string>;
+    secretCommandCards(argv: string[]): Promise<SecretCommandCards>;
   }
 }

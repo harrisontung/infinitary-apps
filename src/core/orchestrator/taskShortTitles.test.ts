@@ -204,6 +204,7 @@ describe("a task's short title", () => {
       short_title: "Meter unit",
       goal: "The meter's label names its unit.",
       user_words: "the meter's label should say its unit",
+      shape: { kind: "fix" },
     } as never);
     const spawned = tasks.list().find((row) => row.title === "Name the meter's unit in its label");
     expect(spawned?.shortTitle).toBe("Meter unit");
@@ -244,7 +245,7 @@ describe("a task's short title", () => {
     ).rejects.toThrow(
       "parts[0].short_title: The short title is 4 words and 25 characters, and a short title holds at most 3 words and 24 characters",
     );
-    h.supervisor.cardActions.act(h.plan.id, "build", "chrome", { answers: [] });
+    h.supervisor.cardActions.act(h.plan.id, "approve", "chrome", { answers: [] });
     await tick();
     const started = h.supervisor.startPlan(h.taskId, {});
     await tick();
@@ -272,7 +273,7 @@ describe("a task's short title", () => {
       ],
       required_actions: [GOOGLE_REQUEST],
     });
-    h.supervisor.cardActions.act(h.plan.id, "build", "chrome", { answers: [] });
+    h.supervisor.cardActions.act(h.plan.id, "approve", "chrome", { answers: [] });
     await tick();
     const refused = h.supervisor.startPlan(h.taskId, {
       changes: [{ id: GOOGLE_REQUEST.id, short_title: "Google ask" }],

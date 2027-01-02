@@ -80,3 +80,20 @@ function foldsATimeline(db: AppDatabase, lines: readonly ProgressLine[]): boolea
   const held = db.prepare("SELECT COUNT(*) FROM task_events WHERE task_id = ?").pluck();
   return [...added].some(([taskId, count]) => (held.get(taskId) as number) + count > TIMELINE_CAP);
 }
+
+/**
+ * The captain's click on a crewmate's kept write as the card takes it: the
+ * gateway sends it, and its crewmate's message then clears the click's mark
+ * (`CardWriteAsks.answerWriteAsk`). A bounded test that clicks thousands of
+ * writes needs the clear, since the capped list keeps every marked ask.
+ */
+export async function clickKeptWrite<T>(
+  service: { sendAsk: (taskId: string, askId: string) => Promise<T> },
+  tasks: TaskService,
+  taskId: string,
+  askId: string,
+): Promise<T> {
+  const sent = await service.sendAsk(taskId, askId);
+  tasks.delivery.pressTold(taskId, askId);
+  return sent;
+}

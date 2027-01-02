@@ -47,7 +47,12 @@ export const WORK_HOME_SEAMS: Omit<WorkHomeSeams, "link"> = {
  * there.
  */
 export async function leaveWorkHome(
-  input: { dataDir: string; background: BackgroundContext | null; signal?: AbortSignal },
+  input: {
+    dataDir: string;
+    resourcesDir: string;
+    background: BackgroundContext | null;
+    signal?: AbortSignal;
+  },
   seams: WorkHomeSeams = { ...WORK_HOME_SEAMS, link: workLink(input.dataDir, input.signal) },
 ): Promise<boolean> {
   const joinedHome = new JoinedHome(input.dataDir, () => {});
@@ -76,8 +81,10 @@ export async function leaveWorkHome(
     }
     // Loaded at a reset alone: it reaches the work's own code, which a window never runs otherwise.
     const { cleanUp } = await import("@core/helper/cleanUp");
-    const { unremoved } = await cleanUp({ dataDir: input.dataDir, background: input.background });
-    return !unremoved?.length;
+    const { dataDir, resourcesDir, background } = input;
+    const left = await cleanUp({ dataDir, resourcesDir, background });
+    // A container stands outside that folder, so the next start deletes none that stayed.
+    return !left.unremoved?.length && !left.containers?.length;
   } finally {
     release();
   }

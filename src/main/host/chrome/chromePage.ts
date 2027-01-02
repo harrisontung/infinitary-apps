@@ -1,13 +1,18 @@
-import { BROWSER_SCHEMES, makerDecides, opensAnotherApp } from "@core/browser/destinations";
+import { makerDecides, opensAnotherApp } from "@core/browser/destinations";
 import {
+  CLIENT_CERTIFICATE_REFUSED,
   FORM_RESEND,
   type HostBrowserCookies,
   type HostBrowserOpen,
   type HostBrowserPage,
+  type HostBrowserProxy,
   type HostBrowserViewport,
+  type HostDownloadOffer,
   type HostLoadOutcome,
   type HostPageEvents,
 } from "@core/host";
+import { ANSWER_SEALED, FILE_BYTES, TOO_LARGE } from "@shared/ownChrome/wire";
+import { namedScript, withScriptText } from "../namedScripts";
 import {
   type AskGrants,
   endAsks,
@@ -28,9 +33,21 @@ import {
   withinCapture,
 } from "../pageProtocol";
 import { besideStill, stillDone } from "../pageStill";
+import type { SessionSend } from "../taskBrowserFrames";
+import {
+  answerWhole,
+  fileNameOf,
+  type Header,
+  headerOf,
+  isAttachment,
+  RETURN_POLICY,
+  shownAs,
+  typeOf,
+} from "./answerWhole";
 import type { CdpPipe } from "./cdpPipe";
 import { PageFrameIds } from "./pageFrameIds";
 import { RequestMakers } from "./requestMakers";
+import { TopDocuments } from "./topDocuments";
 
 /**
  * One task page in Google Chrome (docs/task-browser.md, "Installed browser engines"): a tab of the task's own empty Chrome context, driven over
@@ -49,24 +66,31 @@ const SETTLE_MS = 10_000;
  * the question came would still get it (INF-10590's lab waited this long).
  */
 const RECOVER_AFTER_MS = 800;
-/**
- * The policy a page's documents load under from its return from the blank
- * page until new input reaches it: their frames load only what a browser
- * loads itself, so a frame written in them never asks for another app.
- * Chrome 158 refused such an ask by itself until new input reached the page;
- * Chrome 159 lets it ask and shows a new question.
- */
-const RETURN_POLICY = `frame-src ${BROWSER_SCHEMES.map((scheme) => `${scheme}:`).join(" ")}`;
-/**
- * Headers a page answered whole drops: Chrome hands over its body already
- * decoded, so its encoding and length no longer hold, and the network
- * stack stored its cookies as the answer arrived, so answering it whole
- * would set them twice.
- */
-const RESTATED = new Set(["content-encoding", "content-length", "transfer-encoding", "set-cookie"]);
+/** How long after a page says it sends a form to a new window that window may be asked for. */
+const POSTED_MS = 1_000;
 
-function headerOf(headers: { name: string; value: string }[], name: string): string | undefined {
-  return headers.find((header) => header.name.toLowerCase() === name)?.value;
+/**
+ * Chrome on Windows leaves a fresh page's first screenshot unanswered and
+ * then every other one (#540), so there pictures come from the page's
+ * picture stream. A Mac's Chrome answers every screenshot, and so does one
+ * with no window on Linux, which shares Windows' path.
+ */
+export function pictureFromStream(platform: NodeJS.Platform): boolean {
+  return platform === "linux" || platform === "win32";
+}
+
+/** Why a picture of a page in the person's own Chrome, which has windows, may never come. */
+const DREW_NOTHING = // i18n-exempt: served only to the crewmate's model
+  "the captain's own Chrome drew nothing, as while their computer's display is asleep; its words still read";
+
+/** What Chrome calls a request the app ends. */
+const ABORTED = "Aborted"; // i18n-exempt: Chrome's protocol value, never shown
+
+/** Whether Chrome's log says only that a page in the person's own Chrome opens no window by itself. */
+function sealWord(params: Record<string, unknown>): boolean {
+  const { text } = (params.entry ?? {}) as { text?: string };
+  // i18n-exempt: Chrome's own log words, matched and never shown
+  return text?.startsWith("Blocked opening '") === true && text.includes("allow-popups");
 }
 
 /**
@@ -76,12 +100,7 @@ function headerOf(headers: { name: string; value: string }[], name: string): str
  * for nothing.
  */
 function holdsFrames(headers: { name: string; value: string }[]): boolean {
-  const type = headerOf(headers, "content-type")?.split(";")[0]?.trim().toLowerCase();
-  const disposition = headerOf(headers, "content-disposition")?.trim().toLowerCase();
-  return (
-    (type === "text/html" || type === "application/xhtml+xml") &&
-    !disposition?.startsWith("attachment")
-  );
+  return ["text/html", "application/xhtml+xml"].includes(typeOf(headers)) && !isAttachment(headers);
 }
 
 /** Chrome's own name for a failed load, as the built-in engine names it (`ERR_...`). */
@@ -119,13 +138,63 @@ export function withHeaders(
   ];
 }
 
+/** Whether a secure address leads to a host and port as a `CONNECT` names them. */
+function leadsTo(address: string, asker: { host: string; port: number }): boolean {
+  const url = URL.parse(address);
+  return (
+    url?.protocol === "https:" &&
+    url.hostname.replace(/^\[(.*)\]$/, "$1") === asker.host &&
+    Number(url.port || 443) === asker.port
+  );
+}
+
 function outcomeOf(wait: LoadWait): HostLoadOutcome {
   const code = wait.certificate ?? wait.failed;
   return code ? { ok: false, code } : { ok: true };
 }
 
+const challengeOf = (params: Record<string, unknown>): { source?: string; origin?: string } =>
+  params.authChallenge as { source?: string; origin?: string };
+
+/**
+ * Chrome's answer to a sign-in challenge (`Fetch.authRequired`): the guard's
+ * own sign-in for the guard alone, so no site, and no proxy an organization's
+ * policy puts in the guard's place, is given it.
+ */
+export function challengeAnswer(
+  params: Record<string, unknown>,
+  proxy: HostBrowserProxy,
+  own = false,
+): Record<string, string> {
+  const { source, origin } = challengeOf(params);
+  // The network's own proxy in the person's Chrome is theirs to answer.
+  if (own && source === "Proxy") return { response: "Default" }; // i18n-exempt: Chrome's protocol value, never shown
+  return source === "Proxy" && origin === `http://${proxy.host}:${proxy.port}`
+    ? { response: "ProvideCredentials", username: proxy.username, password: proxy.password }
+    : { response: "CancelAuth" };
+}
+
+/**
+ * What a page in the person's own Chrome (docs/task-browser.md, "The
+ * person's own Chrome") does in place of Chrome's browser session, which an
+ * extension never reaches.
+ */
+export type OwnChromePage = {
+  /** A click in the page asked for a window, which Chrome was told to refuse: the engine opens a tab of its own there. */
+  popup: (url: string) => void;
+  /** The names its pages open no socket to (`HostOwnChromeOpen.keepsFrom`). */
+  keepsFrom: readonly string[];
+  /** The page's top document is a file, read whole from its paused answer, or nothing when it broke off. */
+  file: (offer: HostDownloadOffer, body: Buffer | undefined) => void;
+  /** Give a file field these files: no path reaches another program's browser. */
+  setFiles: (
+    target: { node: number; sessionId: string | undefined },
+    paths: readonly string[],
+  ) => Promise<void>;
+};
+
 export type ChromePageInput = {
-  pipe: CdpPipe;
+  pipe: Pick<CdpPipe, "send">;
   sessionId: string;
   targetId: string;
   events: HostPageEvents;
@@ -153,6 +222,7 @@ export type ChromePageInput = {
    * an app on the browser's computer claims it, and on Linux always.
    */
   claims: (url: string) => boolean;
+  own?: OwnChromePage;
   /** How the page goes: its whole browser for the first page, its tab for a second one. */
   close: () => void;
 };
@@ -171,6 +241,8 @@ export type ChromePage = {
   closedItself: () => void;
   /** Whether a frame id is one of this page's, for a download it started. */
   hasFrame: (frameId: string) => boolean;
+  /** Whether a file the page offers is the task's. */
+  givesFile: (url: string) => boolean;
   /** Settles once Chrome has answered every command that prepared the page; fails if one failed. */
   prepared: Promise<void>;
   /** Let the page run, once the engine hears its events. */
@@ -182,7 +254,7 @@ export type ChromePage = {
 type LoadWait = {
   resolve: (outcome: HostLoadOutcome) => void;
   failed?: string;
-  /** A certificate that did not verify ended the load: Chrome then calls it aborted. */
+  /** A certificate, one that did not verify or one a site asked for, ended the load: Chrome then calls it aborted. */
   certificate?: string;
 };
 
@@ -192,15 +264,19 @@ type LoadWait = {
  * lets it run once it hears the page's events (`run`).
  */
 export async function driveChromePage(input: ChromePageInput): Promise<ChromePage> {
-  const { pipe, sessionId, targetId, events, open } = input;
+  const { sessionId, targetId, events, open } = input;
+  // The extension in the person's Chrome is sent a script's name, and writes the text itself.
+  const pipe: ChromePageInput["pipe"] = input.own
+    ? input.pipe
+    : {
+        send: (method, params, to) => input.pipe.send(method, params && withScriptText(params), to),
+      };
   // No session is the page's own document, as on the built-in engine; a
   // frame from another site is reached through its own.
+  const toChrome: SessionSend = (method, params, to) =>
+    pipe.send(method, params ?? {}, to ?? sessionId);
   const shared: ProtocolPage = {
-    sendTo: <T = Record<string, unknown>>(
-      method: string,
-      params?: Record<string, unknown>,
-      to?: string,
-    ): Promise<T> => pipe.send<T>(method, params ?? {}, to ?? sessionId),
+    sendTo: (method, params, to) => tops.command(method, () => toChrome(method, params, to)),
     events,
     onRefused: open.onRefused,
     allow: open.allow,
@@ -209,6 +285,39 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
     url: () => url,
     clipboard: input.clipboard,
     ...(input.ownClipboard ? { ownClipboard: input.ownClipboard } : {}),
+    ...(input.own
+      ? {
+          sealed: {
+            tell: (told, at, from) => {
+              if (told === "file") takeLinked(at);
+              else if (told === "tab") input.own?.popup(at);
+              else posted = { url: at, from: from ?? sessionId, until: Date.now() + POSTED_MS };
+            },
+            keepsFrom: input.own.keepsFrom,
+          },
+        }
+      : {}),
+  };
+  /** A file the page's link gives, asked for as the page's own move and taken from its answer, which a page shown would not be. */
+  let linked: { url: string; networkId?: string } | undefined;
+  const takeLinked = (at: string): void => {
+    if (!/^https?:/.test(at)) {
+      open.onRefused({ kind: "page-file", url: at });
+      return;
+    }
+    linked = { url: at };
+    void send("Page.navigate", { url: at }).catch(() => undefined);
+  };
+  /** A form the page is sending to a new window, which the window asked for next is for. */
+  let posted: { url: string; from: string; until: number } | undefined;
+  /** A window the page's click asked for, which Chrome was told to refuse. */
+  const windowAsked = (to: string, from: string): void => {
+    const form = posted;
+    posted = undefined;
+    // Opened again, the address would be asked for without the form's fields.
+    if (form?.url === to && form.from === from && Date.now() < form.until)
+      open.onRefused({ kind: "form-window", url: to });
+    else input.own?.popup(to);
   };
   const send = pageSend(shared);
   // A frame Chrome could not prepare stays held: its preparation is what
@@ -220,13 +329,15 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
   // Chrome tells a target's title only now and then, so the page's own title
   // is read once its document is in and again when it finishes loading.
   const readTitle = (): void => {
-    void send("Runtime.evaluate", { expression: "document.title", returnByValue: true })
+    void send("Runtime.evaluate", { expression: namedScript("title"), returnByValue: true })
       .then((answer) => {
         const value = (answer as { result?: { value?: unknown } }).result?.value;
         if (typeof value === "string" && value) title = value;
       })
       .catch(() => undefined);
   };
+  // Chrome shows its own page in place of one that did not load.
+  let chromesOwn = false;
   let lastNav = "";
   let loading = false;
   let lastStatus: number | undefined;
@@ -239,8 +350,22 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
   let certificatesHeard = false;
   const frames = new PageFrameIds(targetId);
   const makers = new RequestMakers(targetId);
+  // In the person's own Chrome no service worker answers and no page is made
+  // ahead, and the core itself leaves a page Chrome kept whole as it is told of.
+  const asksOfAnswers = input.own === undefined;
+  const tops = new TopDocuments(
+    targetId,
+    (at) => open.allow({ url: at, topLevel: true, frame: false }),
+    toChrome,
+    () => {
+      readTitle();
+      void restream(send, state);
+    },
+  );
   const documents = new Set<string>();
   const requestUrls = new Map<string, string>();
+  /** Every request with no answer yet, of the page and each frame and worker under it, by its session and id. */
+  const unanswered = new Map<string, { url: string; from: string }>();
   const loadWaits = new Set<LoadWait>();
   const watchAgain = (): void => {
     if (state.watcher) screencast(send, state);
@@ -285,23 +410,29 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
       answered(params, request.url, top, requestId, from);
       return;
     }
-    if (top || !makerDecides(request.url)) {
-      decide(params, from, { url: request.url, topLevel: top, frame });
+    if (top && linked && linked.networkId === undefined) {
+      // The move that follows is the link's own, or another that took its place.
+      linked =
+        linked.url === request.url ? { ...linked, networkId: String(params.networkId) } : undefined;
+    }
+    if (top) {
+      decide(params, from, tops.request(String(params.networkId), request.url), true);
       return;
     }
-    makers.judge(params, from, (page) =>
-      decide(params, from, {
-        url: request.url,
-        topLevel: false,
-        frame,
-        ...(page ? { page } : {}),
-      }),
-    );
+    const judge = (page?: string): void =>
+      decide(
+        params,
+        from,
+        open.allow({ url: request.url, topLevel: false, frame, ...(page ? { page } : {}) }),
+      );
+    if (makerDecides(request.url)) makers.judge(params, from, judge);
+    else judge();
   };
   const decide = (
     params: Record<string, unknown>,
     from: string,
-    asked: Parameters<HostBrowserOpen["allow"]>[0],
+    allowed: boolean,
+    top = false,
   ): void => {
     const request = params.request as {
       url: string;
@@ -309,13 +440,13 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
       headers?: Record<string, string>;
     };
     const requestId = String(params.requestId);
-    if (!open.allow(asked)) {
+    if (!allowed) {
       void pipe
         .send("Fetch.failRequest", { requestId, errorReason: "BlockedByClient" }, from)
         .catch(() => undefined);
       return;
     }
-    if (asked.topLevel) documentMethod = request.method;
+    if (top) documentMethod = request.method;
     const added = open.headers?.(request.url) ?? [];
     const set = [...added, ...(input.mark?.(params) ?? [])];
     void pipe
@@ -359,12 +490,34 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
       open.allow({ url: target, topLevel: top, page: requestUrl });
       void pipe
         // i18n-exempt: Chrome's protocol value, never shown
-        .send("Fetch.failRequest", { requestId, errorReason: "Aborted" }, session)
+        .send("Fetch.failRequest", { requestId, errorReason: ABORTED }, session)
         .catch(() => undefined);
       return;
     }
+    const shown = input.own && top && status >= 200 && location === undefined;
+    if (shown && status !== 204 && status !== 205) {
+      const given = linked !== undefined && linked.networkId === String(params.networkId);
+      if (given) linked = undefined;
+      if (given && status >= 400) {
+        open.onRefused({ kind: "page-file", url: requestUrl });
+        void failRequest(requestId, ABORTED, session);
+        return;
+      }
+      const kind = given ? "file" : shownAs(headers);
+      if (kind === "page") {
+        // A page goes on under a policy only the extension can add, or not at all.
+        void pipe
+          .send(ANSWER_SEALED, { requestId, returned }, session)
+          .catch(() => failRequest(requestId, ABORTED, session));
+        return;
+      }
+      if (kind === "file") {
+        void takeFile(requestUrl, headers, requestId, session);
+        return;
+      }
+    }
     if (returned && status >= 200 && location === undefined && holdsFrames(headers)) {
-      void underPolicy(params, status, headers, requestId, session).catch(() =>
+      void underPolicy(params, requestId, session).catch(() =>
         pipe.send("Fetch.continueRequest", { requestId }, session).catch(() => undefined),
       );
       return;
@@ -372,39 +525,56 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
     void pipe.send("Fetch.continueRequest", { requestId }, session).catch(() => undefined);
   };
 
+  const failRequest = (requestId: string, errorReason: string, session: string): Promise<unknown> =>
+    pipe.send("Fetch.failRequest", { requestId, errorReason }, session).catch(() => undefined);
+
   /**
-   * A page's answer with the return's policy added. Chrome keeps the
-   * policies it read from an answer as it came when only its headers change
-   * (`Fetch.continueResponse`), so the answer is given whole
-   * (`Fetch.fulfillRequest`), which Chrome reads afresh.
+   * A file the page's top document answered with, taken from the paused
+   * answer: let on, it would go to the person's own downloads. Ended as
+   * aborted, it leaves the page where it was, as a download does.
    */
-  const underPolicy = async (
-    params: Record<string, unknown>,
-    status: number,
-    headers: { name: string; value: string }[],
+  const takeFile = async (
+    from: string,
+    headers: Header[],
     requestId: string,
     session: string,
   ): Promise<void> => {
-    const { body, base64Encoded } = await pipe.send<{ body: string; base64Encoded: boolean }>(
+    const offer = {
+      url: from,
+      name: fileNameOf(headers, from),
+      bytes: Number(headerOf(headers, "content-length") ?? 0) || 0,
+    };
+    let large = offer.bytes > FILE_BYTES;
+    const body = large
+      ? undefined
+      : await pipe
+          .send<{ body: string; base64Encoded: boolean }>(
+            "Fetch.getResponseBody",
+            { requestId },
+            session,
+          )
+          .then((read) => Buffer.from(read.body, read.base64Encoded ? "base64" : "utf8"))
+          .catch((error: Error) => {
+            large = error.message === TOO_LARGE;
+            return undefined;
+          });
+    await failRequest(requestId, ABORTED, session);
+    if (large) open.onRefused({ kind: "file-size", url: from });
+    else input.own?.file(offer, body);
+  };
+
+  /** A page's answer given whole with the return's policy added (`./answerWhole.ts`). */
+  const underPolicy = async (
+    params: Record<string, unknown>,
+    requestId: string,
+    session: string,
+  ): Promise<void> => {
+    const body = await pipe.send<{ body: string; base64Encoded: boolean }>(
       "Fetch.getResponseBody",
       { requestId },
       session,
     );
-    const phrase = typeof params.responseStatusText === "string" ? params.responseStatusText : "";
-    await pipe.send(
-      "Fetch.fulfillRequest",
-      {
-        requestId,
-        responseCode: status,
-        ...(phrase ? { responsePhrase: phrase } : {}),
-        responseHeaders: [
-          ...headers.filter((header) => !RESTATED.has(header.name.toLowerCase())),
-          { name: "Content-Security-Policy", value: RETURN_POLICY },
-        ],
-        body: base64Encoded ? body : Buffer.from(body).toString("base64"),
-      },
-      session,
-    );
+    await pipe.send("Fetch.fulfillRequest", answerWhole(params, body, [RETURN_POLICY]), session);
   };
 
   /**
@@ -456,6 +626,13 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
   };
   /** Input reached the page, so its next ask for another app is a new one. */
   const inputCame = (): void => {
+    if (input.own && chromesOwn) {
+      // Its page for a certificate that did not verify has a way past it, which no task takes.
+      throw new Error(
+        // i18n-exempt: served to the model
+        "This page did not load: Chrome shows its own page in its place, which takes no input.",
+      );
+    }
     recovers = true;
     returned = false;
   };
@@ -466,24 +643,19 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
    */
   const authRequired = (params: Record<string, unknown>, from: string): void => {
     const requestId = String(params.requestId);
-    const challenge = params.authChallenge as { source?: string; origin?: string };
     const request = params.request as { url: string };
-    const proxy = open.proxy;
-    const guard =
-      challenge.source === "Proxy" && challenge.origin === `http://${proxy.host}:${proxy.port}`;
     void pipe
       .send(
         "Fetch.continueWithAuth",
         {
           requestId,
-          authChallengeResponse: guard
-            ? { response: "ProvideCredentials", username: proxy.username, password: proxy.password }
-            : { response: "CancelAuth" },
+          authChallengeResponse: challengeAnswer(params, open.proxy, input.own !== undefined),
         },
         from,
       )
       .catch(() => undefined);
-    if (challenge.source === "Server") open.onRefused({ kind: "sign-in-box", url: request.url });
+    if (challengeOf(params).source === "Server")
+      open.onRefused({ kind: "sign-in-box", url: request.url });
   };
 
   /**
@@ -500,6 +672,15 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
           { autoAttach: true, waitForDebuggerOnStart: true, flatten: true },
           worker,
         ),
+      )
+      .then(
+        () =>
+          input.own &&
+          pipe.send(
+            "Runtime.evaluate",
+            { expression: namedScript("sockets", input.own.keepsFrom), returnByValue: true },
+            worker,
+          ),
       )
       .then(() => pipe.send("Runtime.runIfWaitingForDebugger", {}, worker));
 
@@ -534,6 +715,47 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
       from,
     );
 
+  /** A site's service worker answers some loads before anything can hold them, so none is asked. */
+  const pastServiceWorkers = (from: string): Promise<unknown> =>
+    pipe.send("Network.setBypassServiceWorker", { bypass: true }, from);
+
+  const followRequest = (method: string, params: Record<string, unknown>, from: string): void => {
+    const key = `${from} ${String(params.requestId)}`;
+    if (method === "Network.requestWillBeSent") {
+      unanswered.set(key, { url: String((params.request as { url?: string }).url), from });
+    } else if (
+      method === "Network.responseReceived" ||
+      method === "Network.loadingFinished" ||
+      method === "Network.loadingFailed"
+    ) {
+      unanswered.delete(key);
+    } else if (method === "Target.detachedFromTarget") {
+      for (const [held, request] of unanswered) {
+        if (request.from === params.sessionId) unanswered.delete(held);
+      }
+    }
+  };
+
+  /**
+   * Chrome asks in its own window, where nobody answers, and the page answers
+   * nothing until it is asked no more: ending the page's loads takes the
+   * question away, with whatever else the page was still loading.
+   */
+  const certificateAsked = (asker: { host: string; port: number }): void => {
+    const waiting = [...unanswered.values()].find(({ url: at }) => leadsTo(at, asker));
+    if (closed || !waiting) return;
+    if ([...documents].some((id) => leadsTo(requestUrls.get(id) ?? "", asker))) {
+      for (const wait of loadWaits) wait.certificate = CLIENT_CERTIFICATE_REFUSED;
+    }
+    open.onRefused({ kind: "client-certificate", url: waiting.url });
+    void send("Page.stopLoading").catch(() => undefined);
+  };
+
+  /** Whether a request is for a document of the top frame. */
+  const ofTop = (params: Record<string, unknown>): boolean =>
+    documents.has(String(params.requestId)) ||
+    (params.type === "Document" && params.frameId === targetId);
+
   const message = (method: string, params: Record<string, unknown>, from: string): void => {
     if (method === "Fetch.requestPaused") {
       paused(params, from);
@@ -544,12 +766,32 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
       return;
     }
     if (method === "Page.frameStartedNavigating") {
-      startedApp(params, from);
+      if (!tops.held) startedApp(params, from);
       return;
     }
+    if (input.own) {
+      if (method === "Page.windowOpen") {
+        // Only a click's: Chrome refuses a window a page opens by itself.
+        if (params.userGesture === true) windowAsked(String(params.url ?? ""), from);
+        return;
+      }
+      // Chrome's own word for the window the engine opens in its place.
+      if (method === "Log.entryAdded" && sealWord(params)) return;
+    }
     const frame = from === sessionId ? undefined : from;
+    followRequest(method, params, from);
     frames.onEvent(method, params);
     makers.onEvent(method, params, from);
+    if (asksOfAnswers && !frame) tops.onEvent(method, params);
+    // i18n-exempt: the domain of Chrome's protocol, never shown
+    if (!tops.tells(method) && !(method.startsWith("Network.") && ofTop(params))) {
+      // A dialog nobody hears of would keep the page where it is.
+      if (method === "Page.javascriptDialogOpening") {
+        const accept = params.type === "beforeunload";
+        void toChrome("Page.handleJavaScriptDialog", { accept }, from).catch(() => undefined);
+      }
+      return;
+    }
     // A frame's or worker's own requests are told only so their maker is known.
     // i18n-exempt: the domain of Chrome's protocol, never shown
     if (frame && method.startsWith("Network.")) return;
@@ -564,7 +806,8 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
         | { type?: string; targetId?: string; url?: string }
         | undefined;
       if (info?.type === "iframe") {
-        void intercept(child)
+        void (input.own ? pastServiceWorkers(child) : Promise.resolve())
+          .then(() => intercept(child))
           .then(() => hearRequests(child))
           .then(() => state.frames.onEvent(method, params, frame))
           .catch(() => undefined);
@@ -620,26 +863,31 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
       return;
     }
     if (method === "Page.frameStoppedLoading") {
-      if (params.frameId === targetId) stopped();
+      if (params.frameId === targetId && !tops.atRefused) stopped();
       return;
     }
     if (method === "Page.frameNavigated") {
       const frame = params.frame as {
         id: string;
+        loaderId: string;
         parentId?: string;
         url: string;
         urlFragment?: string;
         unreachableUrl?: string;
       };
       if (frame.parentId || frame.id !== targetId) return;
+      const failed = frame.unreachableUrl !== undefined;
+      if (asksOfAnswers && !tops.shows(frame.loaderId, frame.url, failed)) return;
       // Chrome's own page for a load that failed is no new document of the
       // site's: the built-in engine reports none either.
       if (frame.unreachableUrl) {
         url = frame.unreachableUrl;
+        chromesOwn = true;
         events.onLoadFailed(url);
         return;
       }
       url = `${frame.url}${frame.urlFragment ?? ""}`;
+      chromesOwn = false;
       // A redirect that changes POST to GET is an ordinary page again.
       formAnswer = documentMethod === "POST";
       // A full load is a new document even at the same address, so refs from
@@ -672,7 +920,7 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
     if (method === "Security.certificateError") {
       // Never past a certificate error: the request ends, with no page of
       // Chrome's offering to go on anyway.
-      void send("Security.handleCertificateError", {
+      void toChrome("Security.handleCertificateError", {
         eventId: params.eventId,
         action: "cancel",
       }).catch(() => undefined);
@@ -697,6 +945,7 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
     if (closed) return;
     closed = true;
     makers.close();
+    tops.close();
     state.watcher = undefined;
     endAsks(state);
     stopped();
@@ -706,6 +955,7 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
     if (closed) return;
     closed = true;
     makers.close();
+    tops.close();
     state.watcher = undefined;
     endAsks(state);
     stopped();
@@ -724,32 +974,44 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
       params?: Record<string, unknown>,
       to?: string,
     ): Promise<T> => {
-      sent.push(shared.sendTo(method, params, to));
+      sent.push(toChrome(method, params, to));
       return Promise.resolve({} as T);
     },
   };
   const queue = pageSend(queued);
   sent.push(intercept(sessionId));
+  if (input.own) {
+    sent.push(pastServiceWorkers(sessionId));
+    // A page Chrome loads ahead of a click would load before this page's rules reach it.
+    sent.push(send("Page.setPrerenderingAllowed", { isAllowed: false }));
+  }
   // A frame in another process and a worker are held until their requests are heard.
   await prepareProtocolPage(queued, state);
   void queue("Inspector.enable");
   // A certificate that does not verify comes here first, so the request ends
   // before Chrome draws its page that offers to go on anyway. A Chrome
   // without that command still never goes on: its failed load is told.
-  void queue("Security.enable");
-  sent.push(
-    send("Security.setOverrideCertificateErrors", { override: true })
-      .then(() => {
-        certificatesHeard = true;
-      })
-      .catch(() => undefined),
-  );
+  // An extension has no such command, and never needs one: `certificatesHeard` stays false.
+  if (!input.own) {
+    void queue("Security.enable");
+    sent.push(
+      toChrome("Security.setOverrideCertificateErrors", { override: true })
+        .then(() => {
+          certificatesHeard = true;
+        })
+        .catch(() => undefined),
+    );
+  }
   const prepared = Promise.all(sent).then(() => undefined);
   // The engine waits for it once the page runs; until then a failure waits too.
   prepared.catch(() => undefined);
 
   const commands = protocolCommands(shared, state);
   const drawn = (): Promise<unknown> => pageDrawn(send);
+  // The crewmate's own move: it waits for a page on its way past a refused
+  // address, and one that reaches such an address ends with its load's outcome.
+  // Every other one starts in the caller's own turn.
+  const past = (): Promise<void> => tops.ready().catch(() => undefined);
   const page: HostBrowserPage = {
     cookies: input.cookies,
     storage: pageStorage(send, true, async (origin) => {
@@ -759,18 +1021,19 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
     url: () => url,
     title: () => title,
     load: async (next) => {
+      if (tops.held) await past();
       lastStatus = undefined;
       const done = nextLoad();
       let answer: { errorText?: string; loaderId?: string };
       try {
-        answer = await send<{ errorText?: string; loaderId?: string }>("Page.navigate", {
+        answer = await toChrome<{ errorText?: string; loaderId?: string }>("Page.navigate", {
           url: next,
         });
       } catch (error) {
         stopped();
         return { ok: false, code: error instanceof Error ? error.message : String(error) };
       }
-      if (answer.errorText) {
+      if (answer.errorText && !tops.atRefused) {
         stopped();
         const outcome = await done;
         return outcome.ok ? { ok: false, code: loadCode(answer.errorText) } : outcome;
@@ -796,16 +1059,19 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
       }>("Page.getNavigationHistory");
       const entry = entries[direction === "back" ? currentIndex - 1 : currentIndex + 1];
       if (!entry) return { ok: false, code: "no-history" };
+      if (tops.held) await past();
       const done = nextLoad(SETTLE_MS);
-      await send("Page.navigateToHistoryEntry", { entryId: entry.id });
+      await toChrome("Page.navigateToHistoryEntry", { entryId: entry.id });
       return done;
     },
     reload: async () => {
       if (formAnswer) return { ok: false, code: FORM_RESEND };
+      if (tops.held) await past();
       const done = nextLoad(SETTLE_MS);
-      await send("Page.reload");
+      await toChrome("Page.reload");
       return done;
     },
+    certificateAsked,
     settle: async () => {
       if (closed || !loading) return;
       await nextLoad(SETTLE_MS);
@@ -813,10 +1079,12 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
     ...commands,
     capture: (options) =>
       besideStill(state, () =>
-        withinCapture((signal) =>
-          input.pictureFromStream
-            ? streamCapture(send, state, commands.box, options, signal)
-            : commands.capture(options),
+        withinCapture(
+          (signal) =>
+            input.pictureFromStream
+              ? streamCapture(send, state, commands.box, options, signal)
+              : commands.capture(options),
+          input.own ? DREW_NOTHING : undefined,
         ),
       ),
     // Where the browser may never answer a screenshot of a hidden window, nothing asks for one.
@@ -832,14 +1100,22 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
       await drawn();
       await commands.hover(point);
     },
-    drag: async (source, destination) => {
+    clearPoint: async (target) => {
+      await drawn();
+      return commands.clearPoint(target);
+    },
+    drag: async (source, destination, options) => {
       await drawn();
       inputCame();
-      return commands.drag(source, destination);
+      return commands.drag(source, destination, options);
     },
     insertText: async (text) => {
       inputCame();
       await commands.insertText(text);
+    },
+    typeKeys: async (target, text, withinMs) => {
+      inputCame();
+      return commands.typeKeys(target, text, withinMs);
     },
     press: async (key) => {
       inputCame();
@@ -873,12 +1149,22 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
       if (closed) return;
       closed = true;
       makers.close();
+      tops.close();
       state.watcher = undefined;
       endAsks(state);
       stopped();
       input.close();
     },
   };
+
+  const { own } = input;
+  if (own) {
+    page.setFiles = async (target, paths) => {
+      const at = state.frames.placeOf(target);
+      if (!at) throw new Error("That element's frame is gone.");
+      await own.setFiles(at, paths);
+    };
+  }
 
   return {
     page,
@@ -888,7 +1174,7 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
       void hold(worker).catch(() => undefined);
     },
     info: (next) => {
-      if (next.title !== undefined) title = next.title;
+      if (next.title !== undefined && !tops.held) title = next.title;
       // The address comes from the page's own navigation; Chrome's target
       // address fills it only before the first one.
       if (next.url !== undefined && !url) url = next.url;
@@ -896,6 +1182,7 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
     gone,
     closedItself,
     hasFrame: (frameId) => frames.has(frameId),
+    givesFile: (url) => tops.givesFile(url),
     prepared,
     run: async () => {
       await send("Runtime.runIfWaitingForDebugger");

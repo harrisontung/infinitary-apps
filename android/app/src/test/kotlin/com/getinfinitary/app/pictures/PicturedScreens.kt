@@ -19,6 +19,7 @@ val PICTURED_SCREENS: List<PicturedScreen> = listOf(
     PicturedScreen("card-stopped") { CardStoppedPicture() },
     PicturedScreen("past-ending") { PastEndingPicture() },
     PicturedScreen("card-bar") { CardBarPicture() },
+    PicturedScreen("allow-feet") { AllowFeetPicture() },
     PicturedScreen("share-sheet") { ShareSheetPicture() },
     PicturedScreen("share-posts") { SharePostsPicture() },
     PicturedScreen("share-days") { ShareDaysPicture() },
@@ -44,4 +45,7 @@ val PICTURED_SCREENS: List<PicturedScreen> = listOf(
     PicturedScreen("shortcut-checking") { ShortcutCheckingPicture() },
     PicturedScreen("shortcut-check-answer") { ShortcutCheckAnswerPicture() },
     PicturedScreen("tab-strip") { TabStripPicture() },
+    PicturedScreen("subscription-choices") { SubscriptionChoicesPicture() },
+    PicturedScreen("subscription-code") { SubscriptionCodePicture() },
+    PicturedScreen("subscription-paste") { SubscriptionPastePicture() },
 )

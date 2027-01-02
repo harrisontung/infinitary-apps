@@ -5,6 +5,7 @@ import { join } from "node:path";
 import {
   ANTIGRAVITY_PROVIDER_ID,
   antigravityChipInstallNote,
+  antigravityInstallCommand,
   antigravityInstallLink,
   antigravityMissingText,
 } from "@shared/antigravity";
@@ -23,6 +24,7 @@ import {
 } from "../accounts/accountBackend";
 import type { CredentialHealth, RenewalOutcome } from "../accounts/credentialHealth";
 import { hostEnv } from "../hostEnv";
+import { hostPlatform } from "../platform";
 import { AcpConnection, AcpTimeout, isRecord } from "./acpConnection";
 import {
   isOfferedAntigravityModel,
@@ -219,6 +221,7 @@ export class AntigravityAuthBackend implements AccountBackend {
       note: antigravityChipInstallNote(),
       detail: antigravityMissingText(undefined, appFound),
       link: antigravityInstallLink(),
+      command: antigravityInstallCommand(hostPlatform()),
       ...(appFound ? { appFound } : {}),
     };
   }

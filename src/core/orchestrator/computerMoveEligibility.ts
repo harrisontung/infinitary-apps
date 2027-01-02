@@ -13,17 +13,25 @@ import {
 import { offeringKey, parseOfferingKey } from "@shared/modelSlots";
 import { resetWhen } from "@shared/modelWhy";
 import type { ComputerMove } from "@shared/placement";
+import { backendEnters, backendForProvider } from "@shared/providers";
+import { servedProviderOf } from "@shared/quota";
 import { leftBehindSaid, moveOutOfReachSaid } from "@shared/recordBar";
 import { RUNS_ON_THIS_MAC } from "@shared/repos";
+import { CLOUD, ITS_SANDBOX, type RunsIn } from "@shared/runsIn";
 import type { ComputerMoveView, TaskView } from "@shared/tasks";
 import { noSuchComputerWords, takesNoNewWorkSaid } from "@shared/workComputer";
 import { seatTool } from "../axi/appToolWords";
+import { notEntered } from "../environments/runtimeFacts";
 import type { MoveRefusal } from "../placed/automaticPlacement";
 import { type ComputerSaid, movePlace } from "../placed/hoursEnd";
+import { hostPlatform } from "../platform";
 import { spentWhereServed } from "../routing/spentAllowance";
 import type { TaskRecord } from "../storage/taskRecords";
 import { reviewOpen } from "../tasks/movingOffLine";
+import { readsBuilder } from "../tasks/readsBuilder";
+import { runsInOf } from "../tasks/taskRunsIn";
 import { TaskService } from "../tasks/taskService";
+import { waitingOn } from "../waitedOn";
 import {
   arrivingBranchTaken,
   diskFreeBytes,
@@ -40,7 +48,6 @@ import type { TaskRuntime } from "./crewRuntime";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
 import { liveAdviceUnder } from "./intakeAdvice";
 import { type MovePath, waitsFor } from "./moveCrossing";
-import { readsBuilder } from "./reviewCopy";
 import { describeStatus } from "./settleService";
 
 /**
@@ -87,6 +94,9 @@ type EligibilityHost = {
 /** `destinationRefusal`'s answer: a move refusal and its rehearsal kind. */
 export type DestinationRefusal = MoveRefusal & { kind: LandingRefusalKind };
 
+/** `landingRefusal`'s answer: `unanswered` when the destination did not answer what it runs. */
+export type ReadRefusal = LandingRefusal & { unanswered?: true };
+
 export class ComputerMoveEligibility {
   constructor(
     private readonly options: CrewSupervisorOptions,
@@ -106,7 +116,7 @@ export class ComputerMoveEligibility {
    * task off a computer that is out of reach").
    */
   isAway(from: string, taskId: string): boolean {
-    if (from === RUNS_ON_THIS_MAC || this.host.beingUpdated(from)) return false;
+    if (heldHere(from) || this.host.beingUpdated(from)) return false;
     const machines = this.options.machines;
     if (machines?.refusingSince?.(from) !== undefined) return true;
     if (machines?.ready(from, taskId) === true) return false;
@@ -160,7 +170,9 @@ export class ComputerMoveEligibility {
         },
       };
     if (this.moveBlocker(record)) return {};
-    const from = this.computerOf(record);
+    const from = this.placeOf(record);
+    // It comes to the first mate's own computer, which is always there.
+    if (from === CLOUD) return { movable: true };
     // Off a computer out of reach, only with a commit of it brought here to continue from.
     if (this.isAway(from, record.id) && !record.shape?.home_copy) return {};
     const others = [RUNS_ON_THIS_MAC, ...(this.options.machines?.computers() ?? [])].filter(
@@ -189,7 +201,22 @@ export class ComputerMoveEligibility {
     return record.deviceId ?? RUNS_ON_THIS_MAC;
   }
 
+  /** Where a started task runs, for a move: its cloud sandbox, or the computer. */
+  placeOf(record: TaskRecord): string {
+    return record.runsIn === CLOUD && !record.deviceId ? CLOUD : this.computerOf(record);
+  }
+
+  /**
+   * What a task's commands run in once it left its cloud sandbox: what its
+   * project's Runs in says now, as for a task that starts on this computer.
+   */
+  landsIn(record: TaskRecord): RunsIn {
+    const repo = record.repoId ? this.options.repos.get(record.repoId) : undefined;
+    return runsInOf({ startedAt: null, runsIn: null, shape: record.shape }, repo, null);
+  }
+
   computerName(id: string): string {
+    if (id === CLOUD) return ITS_SANDBOX;
     return id === RUNS_ON_THIS_MAC
       ? HERE.this
       : (this.options.machines?.nameOf(id) ?? `the other ${COMPUTER.one}`);
@@ -240,11 +267,11 @@ export class ComputerMoveEligibility {
           }),
         );
     if (move) return () => saidLine(said("crewmateMoveStillFinishing", { task }));
-    const from = this.computerOf(record);
+    const from = this.placeOf(record);
     const machines = this.options.machines;
     // Out of reach, it moves leaving what that computer holds behind.
     if (this.isAway(from, record.id)) return undefined;
-    if (from !== RUNS_ON_THIS_MAC && machines?.takesMoves?.(from) !== true)
+    if (!heldHere(from) && machines?.takesMoves?.(from) !== true)
       // A computer out of reach has no version to read until it is back.
       return () =>
         machines?.ready(from, record.id) !== true
@@ -252,6 +279,36 @@ export class ComputerMoveEligibility {
           : verbatim(
               `Infinitary on ${this.computerName(from)} cannot move a started task yet. Update it first.`,
             );
+    return undefined;
+  }
+
+  /**
+   * The part of `destinationRefusal` this home already knows of another
+   * computer: whether it is one, takes new work, is in reach and on a build
+   * that takes moves. It waits on nothing.
+   */
+  reachRefusal(record: TaskRecord, to: string): DestinationRefusal | undefined {
+    if (to === RUNS_ON_THIS_MAC) return undefined;
+    const name = this.computerName(to);
+    if (this.placeOf(record) === CLOUD)
+      return { kind: "placement", ...saidLine(saidPart("crewmateMoveCloudComesHereFirst")) };
+    const machines = this.options.machines;
+    if (!machines?.computers().includes(to))
+      return {
+        kind: "reach",
+        text: noSuchComputerWords(seatTool("app_state")),
+        said: saidPart("crewmateMoveNoSuchComputer"),
+      };
+    if (machines.takesNewWork?.(to) === false)
+      return { kind: "placement", ...saidLine(takesNoNewWorkSaid(name)) };
+    // Reach first: a computer out of reach has no version to read until it is back.
+    if (machines.ready(to, record.id) !== true)
+      return { kind: "reach", ...saidLine(moveOutOfReachSaid(name)), unanswered: true };
+    if (machines.takesMoves?.(to) !== true || !machines.moveIn)
+      return {
+        kind: "build",
+        ...saidLine(saidPart("crewmateMoveNeedsUpdate", { computer: name })),
+      };
     return undefined;
   }
 
@@ -272,41 +329,30 @@ export class ComputerMoveEligibility {
     // What a start reads of a computer: its system, chip and programs, and
     // its own sign-in where the project lives; a project kept here only
     // crosses in a bundle (docs/helper.md, "Moving a started task").
-    const eligible = async (): Promise<DestinationRefusal | undefined> => {
+    const offCloud = this.placeOf(record) === CLOUD;
+    const eligible = async (computer: string | null): Promise<DestinationRefusal | undefined> => {
       const refused = await this.options.automaticPlacement?.moveRefusal(
-        record,
+        offCloud ? { ...record, runsIn: this.landsIn(record) } : record,
         repo,
-        to === RUNS_ON_THIS_MAC ? null : to,
+        computer,
         name,
       );
       return refused && { ...refused, kind: refused.unanswered ? "reach" : "placement" };
     };
-    if (to === RUNS_ON_THIS_MAC) return eligible();
+    if (to === RUNS_ON_THIS_MAC) return (offCloud && this.notEnteredHere(record)) || eligible(null);
+    const away = this.reachRefusal(record, to);
     const machines = this.options.machines;
-    if (!machines?.computers().includes(to))
-      return {
-        kind: "reach",
-        text: noSuchComputerWords(seatTool("app_state")),
-        said: saidPart("crewmateMoveNoSuchComputer"),
-      };
-    if (machines.takesNewWork?.(to) === false)
-      return { kind: "placement", ...saidLine(takesNoNewWorkSaid(name)) };
-    // Reach first: a computer out of reach has no version to read until it is back.
-    if (machines.ready(to, record.id) !== true)
-      return { kind: "reach", ...saidLine(moveOutOfReachSaid(name)), unanswered: true };
-    if (machines.takesMoves?.(to) !== true || !machines.moveIn)
-      return {
-        kind: "build",
-        ...saidLine(saidPart("crewmateMoveNeedsUpdate", { computer: name })),
-      };
+    if (away || !machines) return away;
     const model = this.modelOfTask(record);
     if (model) {
       // A fresh read that gets no answer is no answer, never no account:
       // the move it is for waits for one (docs/helper.md, "A move's rehearsal").
-      const pool = await machines.served(to, fresh, record.id).catch((caught: unknown) => {
-        if (fresh) throw caught;
-        return undefined;
-      });
+      const pool = await waitingOn(name, () => machines.served(to, fresh, record.id)).catch(
+        (caught: unknown) => {
+          if (fresh) throw caught;
+          return undefined;
+        },
+      );
       // An account a spent allowance holds binds no model there
       // (`AccountSelector.crewAccount`), so a model an account there lists
       // is read for a spent allowance, as routing reads it there, before
@@ -346,7 +392,17 @@ export class ComputerMoveEligibility {
           ),
         };
     }
-    return eligible();
+    return eligible(to);
+  }
+
+  /** The task's model cannot work in what its commands would run in here: its conversation would never open. */
+  private notEnteredHere(record: TaskRecord): DestinationRefusal | undefined {
+    const runsIn = this.landsIn(record);
+    const model = this.modelOfTask(record);
+    if (!runsIn || !model) return undefined;
+    const backend = backendForProvider(servedProviderOf(model.provider));
+    if (backendEnters(backend, runsIn, hostPlatform())) return undefined;
+    return { kind: "placement", ...saidLine(notEntered(runsIn, backend)) };
   }
 
   /**
@@ -366,9 +422,11 @@ export class ComputerMoveEligibility {
     from: string,
     away?: { head: string },
     fresh = true,
-  ): Promise<LandingRefusal | undefined> {
+  ): Promise<ReadRefusal | undefined> {
     const known = await this.destinationRefusal(record, to, fresh);
-    if (known) return { kind: known.kind, text: known.text, said: known.said };
+    if (known) return known;
+    // Its working copy, branch, account and conversation are here already.
+    if (from === CLOUD) return undefined;
     const branch = record.branch || defaultTaskBranch(record.id);
     const repoDir = record.repoDir || undefined;
     // A move to this Mac from a computer in reach reads no head: its landing replaces this
@@ -501,7 +559,8 @@ export class ComputerMoveEligibility {
    */
   pathOf(record: TaskRecord): MovePath {
     const move = record.shape?.computer_move;
-    const from = move?.from ?? this.computerOf(record);
+    const from = move?.from ?? this.placeOf(record);
+    if (from === CLOUD) return "cloud";
     if (move?.away && this.isAway(from, record.id)) return "away";
     return from === RUNS_ON_THIS_MAC ? "home" : "computer";
   }
@@ -509,11 +568,13 @@ export class ComputerMoveEligibility {
   /**
    * What each open review of the task waits for before it closes (#1112):
    * one still reading finishes; one whose last report asked the first mate
-   * waits for its answer; and a code pass kept for the proof read waits for
+   * waits for its answer, unless it found something to fix, which the host
+   * hands on beside the ask; and a code pass kept for the proof read waits for
    * the builder's live validation (docs/delivery-rigor.md, "A pass goes
    * directly to the builder"), which the builder runs while its move waits.
    */
   private reviewWaits(taskId: string): Said[] {
+    const hasFindings = this.options.tasks.get(taskId)?.delivery?.reviewVerdict === "findings";
     const waits = this.options.tasks.graph
       .children(taskId)
       .flatMap((child) =>
@@ -527,7 +588,10 @@ export class ComputerMoveEligibility {
         const runtime = this.host.runtime(review.id);
         if (runtime && (runtime.turn.busy || runtime.session?.isStreaming() === true))
           return REVIEW_FINISHES;
-        if (this.options.tasks.lastReportEntries(review.id).at(-1)?.declared.needsFirstmate)
+        if (
+          !hasFindings &&
+          this.options.tasks.lastReportEntries(review.id).at(-1)?.declared.needsFirstmate
+        )
           return "crewmateMoveReviewAsksFirstmate";
         const assigned = review.delivery?.headSha;
         if (assigned && review.delivery?.passedHead === assigned)
@@ -535,6 +599,18 @@ export class ComputerMoveEligibility {
         return REVIEW_FINISHES;
       });
     return [...new Set(waits)].map((name) => said(name));
+  }
+
+  /**
+   * All a move still waits for is its destination, out of reach. One being
+   * updated comes back by itself, so its wait is no silence.
+   */
+  waitsForDestination(taskId: string): boolean {
+    const move = this.options.tasks.get(taskId)?.shape?.computer_move;
+    if (move?.phase !== "waiting" || heldHere(move.to) || this.host.beingUpdated(move.to))
+      return false;
+    if (this.options.machines?.ready(move.to, taskId) === true) return false;
+    return this.pauseWaits(taskId).length === 1;
   }
 
   /** `pauseWaits` in English, for the words the first mate reads. */
@@ -578,12 +654,21 @@ export class ComputerMoveEligibility {
     blockers.push(...this.lastingWaits(record, path));
     // Off a computer out of reach only the destination is waited for.
     for (const id of move ? (away ? [move.to] : [move.from, move.to]) : []) {
-      if (id === RUNS_ON_THIS_MAC) continue;
+      if (heldHere(id)) continue;
       if (this.host.beingUpdated(id) || this.options.machines?.ready(id, taskId) !== true)
         blockers.push(said("crewmateMoveComputerInReach", { computer: this.computerName(id) }));
     }
     return blockers;
   }
+}
+
+/**
+ * Whether what a task holds at `place` is on the first mate's own computer: a
+ * cloud sandbox's conversation, working copy and lane are there too, so no
+ * other computer is asked, waited for or told.
+ */
+export function heldHere(place: string): boolean {
+  return place === RUNS_ON_THIS_MAC || place === CLOUD;
 }
 
 /** The wait an open review names while it still reads the change. */

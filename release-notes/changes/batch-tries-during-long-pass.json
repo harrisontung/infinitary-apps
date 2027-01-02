@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "batch-tries-during-long-pass",
+      "kind": "fix",
+      "title": "A busy project's next batch no longer leaves most approved changes behind",
+      "body": "When the app took more than five minutes to read a long line of approved changes, a batch that starts by itself could form with a handful and leave dozens that fit for the next one. Waiting changes are now tried while that reading goes on, and the batch takes each one that fits. Start now still starts at once.",
+      "area": "projects",
+      "noPicture": "What changes is which approved changes a batch carries; the panel looks the same.",
+      "noDocsSite": "The docs site does not describe how a batch is put together.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -9,6 +9,7 @@ import type {
   DeliveryActionKind,
   DeliveryNote,
 } from "../../src/core/orchestrator/answerDelivery.ts";
+import { SAVED_ANSWER } from "../../src/core/orchestrator/savedAsks.ts";
 import { type CardRowEnding, typedRowEnding } from "../../src/core/storage/cardRowEnding.ts";
 import { type CardAnswer, cardAnswersSchema } from "../../src/shared/cardAnswers.ts";
 import { taskIdFromSpawnResult } from "../extract-dispatch-corpus.ts";
@@ -86,7 +87,7 @@ const RECORDED_ACTION: Record<string, { kind: DeliveryActionKind; ok: (text: str
   emit_card: { kind: "card", ok: (text) => text.startsWith("Card shown") },
   close_card: { kind: "close", ok: (text) => text.startsWith("Closed card") },
   emote: { kind: "reaction", ok: () => true },
-  spawn_crewmate: { kind: "work", ok: (text) => text.startsWith("Commissioned") },
+  spawn_crewmate: { kind: "work", ok: (text) => text.startsWith("Commissioned") || text.startsWith(SAVED_ANSWER) },
   steer_crewmate: { kind: "work", ok: (text) => text.startsWith("Steered") },
   interrupt_crewmate: { kind: "work", ok: () => true },
   settle_task: { kind: "work", ok: (text) => !/^(PR merge blocked|Cannot )/.test(text) },

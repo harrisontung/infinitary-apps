@@ -21,7 +21,7 @@ import { computerKnownHosts, type HeldForges } from "../../src/core/helper/forge
 import { joinHome } from "../../src/core/helper/join";
 import { PersonalCopy } from "../../src/core/helper/personalCopy";
 import type { PlacedTasks } from "../../src/core/helper/placedTasks";
-import { type HelperRun, startHelper } from "../../src/core/helper/run";
+import { type HelperRun, startHelper, workLog } from "../../src/core/helper/run";
 import { SessionHost } from "../../src/core/helper/sessionHost";
 import { startSignIns } from "../../src/core/helper/signIns";
 import { WorkingCopies } from "../../src/core/helper/workingCopies";
@@ -53,9 +53,11 @@ import { claimedPort } from "./claimedPort";
 import { piStubRuntime } from "./piStubRuntime";
 import { type PlacedHome, startPlacedHome } from "./placedHome";
 import { stopPlacedWorld, stops } from "./placedWorldStops";
+import { runInLimit } from "./runInLimit";
 import { scratchDir } from "./scratchDirs";
 import { throughCommandTool } from "./scriptedCalls";
 import type { ContractWorld } from "./sessionContract";
+import { StallReport } from "./stallReport";
 import { untilHolds } from "./traceWait";
 import { moveWorkFolder, olderWorkFolder } from "./workFolderMove";
 
@@ -302,6 +304,7 @@ export function startHome(
     | "runsForAnotherFirstmate"
     | "github"
     | "google"
+    | "x"
     | "browsers"
     | "knowledge"
     | "files"
@@ -347,6 +350,7 @@ export function startHome(
       : {}),
     ...(extra.github ? { github: extra.github } : {}),
     ...(extra.google ? { google: extra.google } : {}),
+    ...(extra.x ? { x: extra.x } : {}),
     ...(extra.browsers ? { browsers: extra.browsers } : {}),
     ...(extra.knowledge ? { knowledge: true } : {}),
     ...(extra.files ? { files: extra.files } : {}),
@@ -505,6 +509,8 @@ export async function world(
     crewApproval?: Parameters<typeof startPlacedHome>[0]["crewApproval"];
     /** Google's stand-in, which the home's integrations reach. */
     google?: Parameters<typeof startPlacedHome>[0]["google"];
+    /** X's stand-in, reached the same way. */
+    x?: Parameters<typeof startPlacedHome>[0]["x"];
     /** The home's knowledge, whose standing directions its crew is told. */
     knowledge?: boolean;
     /** The computer's errors and audit events for its administrator's collector, as the work mode builds them. */
@@ -513,6 +519,8 @@ export async function world(
     runsHere?: boolean;
     /** Where the computer's task browsers report on the home. */
     browsers?: Parameters<typeof startPlacedHome>[0]["browsers"];
+    /** The devices list does not have the computer on this Mac. */
+    unlisted?: boolean;
     /** The home's files command, over a scratch home folder (docs/files.md). */
     files?: Parameters<typeof startPlacedHome>[0]["files"];
     /** The program process the home's crew runs programs in (docs/programs.md). */
@@ -573,13 +581,21 @@ export async function world(
       onProblem: () => {},
       interfaces: () => ({}),
       ownUid: 501,
-      ...(options.ubuntu ? { joinsFromAnotherMac: true } : {}),
+      ...(options.ubuntu || options.unlisted ? { joinsFromAnotherMac: true } : {}),
     });
     return pairing;
   };
   stops.push(() => pairing?.dispose());
   const port = await claimedPort();
-  const homeOptions = { ...options, ...(options.ubuntu ? { build: options.ubuntu.build } : {}) };
+  const stall = new StallReport();
+  const homeOptions = {
+    ...options,
+    ...(options.ubuntu ? { build: options.ubuntu.build } : {}),
+    homeLog: (line: string) => {
+      stall.said("home", line);
+      options.homeLog?.(line);
+    },
+  };
   let home = startHome(userData, port, pairingNow, forgeFor, homeOptions);
   await home.listen();
   const { link } = pairingNow().invite(
@@ -632,8 +648,13 @@ export async function world(
     // A new run hands its conversations a PlacedTasks of its own, later; until then none is read.
     runTasks = undefined;
     runJobs = undefined;
+    const keepInWorkLog = workLog(dataDir);
     const started = startHelper({
       dataDir,
+      log: (line) => {
+        stall.said("computer", line);
+        keepInWorkLog(line);
+      },
       say: () => {},
       retryMs: [20],
       ...(version ? { protocolVersion: version } : {}),
@@ -660,7 +681,7 @@ export async function world(
           }
         : {}),
       // Removed, it removes what Firstmate set up here; no agent was set up.
-      cleanUp: () => cleanUp({ dataDir, background: null }),
+      cleanUp: () => cleanUp({ dataDir, resourcesDir: ".", background: null }),
       conversations: async ({ dataDir: dir, tasks, ask, tell, homeChanges, homeVersion }) => {
         runTasks = tasks;
         const copies = new WorkingCopies(dir, {
@@ -738,7 +759,7 @@ export async function world(
           factories: {
             pi: createPiSessionFactory({
               agentDir: join(dir, "pi-agent"),
-              ...(jobs ? { runBash: (input) => jobs.run(input) } : {}),
+              ...(jobs ? { runBash: (input) => runInLimit(jobs, input) } : {}),
             }),
             ...(options.claude ? { claude: options.claude.factory } : {}),
           },
@@ -798,6 +819,7 @@ export async function world(
             ? { updateReturnMs: options.updateReturnMs }
             : {}),
           log: (line) => {
+            stall.said("computer", line);
             options.computerLog?.(line);
             if (process.env.PLACED_DEBUG) process.stderr.write(`[computer] ${line}\n`);
           },
@@ -808,7 +830,6 @@ export async function world(
         // its task's folder. Its own process ends with them; here that process
         // is the test's, which goes on, so the computer's stop waits for them
         // instead, and nothing writes into its folder after its test returns.
-        const answering = new Set<Promise<unknown>>();
         const answer = held.answer.bind(held);
         held.answer = (channel, args) => {
           ordered.push(channel);
@@ -816,17 +837,14 @@ export async function world(
             openedSpecs.push((args as [{ spec: PlacedSpec }])[0].spec);
           if (workOrderRefusal) return Promise.reject(workOrderRefusal);
           const answered = answer(channel, args);
-          answering.add(answered);
-          const settle = () => answering.delete(answered);
-          answered.then(settle, settle);
+          stall.follow(channel, args, answered);
           return answered;
         };
         return {
           host: held,
           ...(options.taskBrowserOrders && channel ? { browsers: channel } : {}),
           close: async () => {
-            await held.close();
-            await Promise.allSettled(answering);
+            await stall.close(() => held.close());
             channel?.closeAll();
             jobs?.disposeAll();
           },
@@ -836,12 +854,17 @@ export async function world(
     if (!started.ok) throw new Error(started.reason);
     run = started.run;
   };
-  stops.push(() => run?.stop());
+  stops.push(() => stall.stop(run));
   startComputer();
 
   /** Resolves once the computer is in reach and its roster read. */
   const inReach = async (taskId = "none") => {
     await until(() => home.placed.ready(deviceId, taskId), `${taskId} in reach`);
+  };
+  /** Stops the computer. Until the home hears its link close, `inReach` would answer for the old one. */
+  const stopped = async () => {
+    await stall.stop(run);
+    await until(() => !home.devices.inReach(deviceId), "the stopped computer to be gone");
   };
   if (options.protocolVersion && options.protocolVersion !== PROTOCOL_VERSION)
     await until(
@@ -906,16 +929,19 @@ export async function world(
       changes?: readonly string[];
       /** The version of Infinitary an Ubuntu computer's new run names. */
       appVersion?: string;
+      /** The home never hears the old link close, as after a power cut, so nothing waits for it. */
+      lossUnheard?: boolean;
     }) => {
       if (updated?.protocolVersion) protocolVersion = updated.protocolVersion;
       if (updated?.changes) changes = updated.changes;
       if (updated?.appVersion) appVersion = updated.appVersion;
-      await run?.stop();
+      if (updated?.lossUnheard) await stall.stop(run);
+      else await stopped();
       startComputer(updated?.tools);
     },
     /** The computer's own process quits, as when nobody is logged in there. */
     stopComputer: async () => {
-      await run?.stop();
+      await stall.stop(run);
     },
     /**
      * The computer's first update to Infinitary: its work stops, the
@@ -925,7 +951,7 @@ export async function world(
      */
     moveComputer: async (moved?: (work: string) => void) => {
       if (!appData) throw new Error("This computer's work is in no older folder.");
-      await run?.stop();
+      await stopped();
       dataDir = await moveWorkFolder(appData);
       moved?.(dataDir);
       startComputer();

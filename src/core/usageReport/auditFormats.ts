@@ -78,6 +78,10 @@ function eventName(event: AuditEvent): string {
   return event.name === "shell.command" ? "tool_result" : event.name;
 }
 
+/** Said only of a page in the person's own Chrome, or a file from one. */
+const inOwnChrome = (event: { ownChrome?: true | undefined }) =>
+  event.ownChrome ? { "browser.own_chrome": "true" } : {};
+
 function eventAttributes(
   event: AuditEvent,
   content: boolean,
@@ -89,6 +93,7 @@ function eventAttributes(
         ...(content ? { "url.full": auditAddress(event.url) } : {}),
         "browser.outcome": event.outcome,
         "browser.refusal": event.refusal,
+        ...inOwnChrome(event),
       };
     case "browser.download":
       return {
@@ -100,6 +105,7 @@ function eventAttributes(
         "file.size": event.bytes,
         "file.hash.sha256": event.sha256,
         "download.outcome": event.outcome,
+        ...inOwnChrome(event),
       };
     case "integration.call":
       return {

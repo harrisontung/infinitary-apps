@@ -100,9 +100,17 @@ index 36dd4d1f6dbf758f241c0a95d676c4418be7e9ab..fb5a77b647b1abaa7edc982153e2e8e6
   * Manages conversation sessions as append-only trees stored in JSONL files.
   *
 diff --git a/dist/core/session-manager.js b/dist/core/session-manager.js
-index af9485d5f5c231c3e685695e58bfbef852b8bb66..4afe1e732712f8aba9314429407c96159d635888 100644
+index af9485d5f5c231c3e685695e58bfbef852b8bb66..f48c86cf65dbf3d597d1601ea9c35ac2a0f3c205 100644
 --- a/dist/core/session-manager.js
 +++ b/dist/core/session-manager.js	
+@@ -1,6 +1,6 @@
+ import { getCurrentSystemMessage, uuidv7, } from "@earendil-works/pi-ai";
+ import { randomUUID } from "crypto";
+-import { appendFileSync, closeSync, createReadStream, existsSync, mkdirSync, openSync, readdirSync, readSync, statSync, writeFileSync, } from "fs";
++import { appendFileSync, closeSync, createReadStream, existsSync, mkdirSync, openSync, readdirSync, readSync, rmSync, statSync, truncateSync, writeFileSync, } from "fs";
+ import { readdir, stat } from "fs/promises";
+ import { basename, dirname, join } from "path";
+ import { createInterface } from "readline";
 @@ -313,6 +313,16 @@ class SessionHeaderScanLimitError extends Error {
          this.name = "SessionHeaderScanLimitError";
      }
@@ -188,32 +196,92 @@ index af9485d5f5c231c3e685695e58bfbef852b8bb66..4afe1e732712f8aba9314429407c9615
          appendFileSync(resolvedFilePath, "\n");
      return entries;
  }
-@@ -829,8 +848,12 @@ export class SessionManager {
+@@ -651,6 +670,8 @@ export class SessionManager {
+     cwd;
+     persist;
+     flushed = false;
++    /** Takes back what a refused write left in the file; it waits while the disk refuses that too. */
++    undoRefused;
+     fileEntries = [];
+     byId = new Map();
+     labelsById = new Map();
+@@ -823,25 +844,67 @@ export class SessionManager {
+     _persist(entry) {
+         if (!this.persist || !this.sessionFile)
+             return;
++        this._undoRefused();
+         if (!this.flushed) {
+             if (!this._hasConversation())
+                 return;
              mkdirSync(dirname(this.sessionFile), { recursive: true });
-             const fd = openSync(this.sessionFile, "wx");
-             try {
-+                let offset = 0;
-                 for (const e of this.fileEntries) {
+-            const fd = openSync(this.sessionFile, "wx");
+-            try {
+-                for (const e of this.fileEntries) {
 -                    writeFileSync(fd, `${JSON.stringify(e)}\n`);
-+                    const line = `${JSON.stringify(e)}\n`;
-+                    writeFileSync(fd, line);
-+                    savedEntryListener?.({ entry: e, file: this.sessionFile, line, offset });
-+                    offset += Buffer.byteLength(line);
++            const file = this.sessionFile;
++            const fd = openSync(file, "wx");
++            const saved = [];
++            this._writeWhole(() => {
++                try {
++                    let offset = 0;
++                    for (const e of this.fileEntries) {
++                        const line = `${JSON.stringify(e)}\n`;
++                        writeFileSync(fd, line);
++                        saved.push({ entry: e, file, line, offset });
++                        offset += Buffer.byteLength(line);
++                    }
                  }
-             }
-             finally {
-@@ -839,7 +862,10 @@ export class SessionManager {
+-            }
+-            finally {
+-                closeSync(fd);
+-            }
++                finally {
++                    closeSync(fd);
++                }
++            }, () => rmSync(file, { force: true }));
              this.flushed = true;
++            // Only now: a listener may leave parts of an entry in the file, which a refused line takes away again.
++            for (const one of saved)
++                savedEntryListener?.(one);
          }
          else {
 -            appendFileSync(this.sessionFile, `${JSON.stringify(entry)}\n`);
++            const file = this.sessionFile;
 +            const line = `${JSON.stringify(entry)}\n`;
-+            const offset = existsSync(this.sessionFile) ? statSync(this.sessionFile).size : 0;
-+            appendFileSync(this.sessionFile, line);
-+            savedEntryListener?.({ entry, file: this.sessionFile, line, offset });
++            const offset = existsSync(file) ? statSync(file).size : 0;
++            this._writeWhole(() => appendFileSync(file, line), () => {
++                if (existsSync(file))
++                    truncateSync(file, offset);
++            });
++            savedEntryListener?.({ entry, file, line, offset });
          }
      }
++    /**
++     * A full disk can take part of a write before it refuses it. A new file left behind would refuse the next
++     * try as already there, and half a line would swallow the line after it and cut off the history before it.
++     */
++    _writeWhole(write, undo) {
++        try {
++            write();
++        }
++        catch (error) {
++            this.undoRefused = undo;
++            try {
++                this._undoRefused();
++            }
++            catch {
++                // The next write tries it again first; the caller hears why this one was refused.
++            }
++            throw error;
++        }
++    }
++    _undoRefused() {
++        this.undoRefused?.();
++        this.undoRefused = undefined;
++    }
      _appendEntry(entry) {
+         const previousLeafId = this.leafId;
+         this.fileEntries.push(entry);
 diff --git a/dist/index.d.ts b/dist/index.d.ts
 index d5974722c7dad52f9ac83664a43dfc5f06848d3b..0ea83d50bc3218508fe2e110351251127edf6554 100644
 --- a/dist/index.d.ts

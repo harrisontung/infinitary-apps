@@ -3,6 +3,7 @@ import { basename, join } from "node:path";
 import { importChosenFile, inspectPath } from "@core/attachments";
 import type { BrowserViewer } from "@core/browser/browserViews";
 import { CONTRACT_CHANGES } from "@core/connection/contractChanges";
+import { ownKeysHere } from "@core/devices/addressSignIn";
 import { setUpHere, setUpStandIns } from "@core/devices/setUpHere";
 import { systemSsh } from "@core/devices/ssh";
 import {
@@ -17,6 +18,7 @@ import { writePrivateFile } from "@core/secrets/custody";
 import { readStandIns } from "@core/standIns";
 import { CHOSEN_FILES_MAX } from "@shared/attachments";
 import { type CardFileSaved, taskFileKey } from "@shared/cardFiles";
+import { CHANGE_PRESSES } from "@shared/changePresses";
 import * as m from "@shared/i18n/messages.generated";
 import {
   CORE_INVOKE_CHANNELS,
@@ -34,6 +36,7 @@ import {
   clipboard,
   dialog,
   type OpenDialogOptions,
+  screen,
   shell as systemShell,
   type WebContents,
 } from "electron";
@@ -50,11 +53,14 @@ import {
   pressMoveKey,
   recordWindowKeys,
   sendQuestionKey,
+  typesInTerminal,
 } from "../keyboard";
 import type { KeyReminderStore } from "../keyReminders";
+import { leavingWindows } from "../leavingWindows";
 import type { WorkLocalYes } from "../localYesWork";
 import { noticedCard, takeNotifiedCard } from "../notifiedCard";
 import { onPageLeft } from "../pageLeft";
+import { parkedWindow } from "../parkedWindow";
 import { presenceWatch } from "../presence";
 import type { ResetAsk } from "../reset/inApp";
 import type { RendererSourceOptions } from "../security/rendererSource";
@@ -64,7 +70,8 @@ import { readAdminStep, runAdminStep } from "../view/adminSteps";
 import { micAccess, micSettingsUrl } from "../voice/micAccess";
 import type { VoiceHelper } from "../voice/voiceHelper";
 import { controlWindow, windowState } from "../windowControls";
-import { pushWindows } from "../windows";
+import { setWindowSolid } from "../windowMaterial";
+import { pushWindows, refusePressStartingOver } from "../windows";
 import { markDownload } from "./downloadMark";
 import { eventBatch } from "./eventBatch";
 import { pictureFile } from "./pictureSave";
@@ -184,9 +191,10 @@ export function registerIpc(options: IpcOptions): void {
   for (const channel of CORE_INVOKE_CHANNELS) {
     // What only this program asks of the first mate, such as a held link, never reaches the page.
     if (PROGRAM_ONLY_CHANNELS.has(channel)) continue;
-    forwardInvoke(channel, rendererSource, (name, args, sender) =>
-      shell.dispatch(name, args as unknown[], viewerOf(sender)),
-    );
+    forwardInvoke(channel, rendererSource, (name, args, sender) => {
+      refusePressStartingOver(sender, name);
+      return shell.dispatch(name, args as unknown[], viewerOf(sender));
+    });
   }
 
   handleInvoke("inf:local-yes:work-get", rendererSource, () => workLocalYes.get());
@@ -219,6 +227,11 @@ export function registerIpc(options: IpcOptions): void {
   handleInvoke("inf:devices:join-at", rendererSource, (_event, address, options) =>
     shell.joinAt(address, options),
   );
+  // The setup of a first mate on another computer (docs/first-launch.md, "Setting it up from here").
+  handleInvoke("inf:devices:set-up-run", rendererSource, () => shell.setUps.read());
+  handleInvoke("inf:devices:set-up-do", rendererSource, (_event, ask) => ({
+    ok: shell.setUps.ask(ask),
+  }));
   handleInvoke("inf:devices:join-held", rendererSource, (_event, choice) => shell.joinHeld(choice));
   // The first mates this computer keeps, each with its link's reach (docs/view.md, "Several first mates").
   handleInvoke("inf:devices:first-mates", rendererSource, () => shell.readFirstMates());
@@ -247,7 +260,9 @@ export function registerIpc(options: IpcOptions): void {
   handleInvoke("inf:admin-step:run", rendererSource, async (_event, offer, password) => {
     try {
       const ssh = standIns.ssh ? { program: standIns.ssh, args: [] } : systemSsh();
-      return await runAdminStep(shell.adminConnection(), ssh, offer, password);
+      return await runAdminStep(shell.adminConnection(), ssh, offer, password, () =>
+        ownKeysHere(dataDir),
+      );
     } catch {
       return "unknown" as const;
     } finally {
@@ -274,6 +289,12 @@ export function registerIpc(options: IpcOptions): void {
     return { ok: true as const };
   });
 
+  // Try again on the notice of a record a moved first mate left here (docs/devices.md, "The computer it leaves").
+  handleInvoke("inf:devices:set-record-aside", rendererSource, async () => {
+    await shell.setRecordAside();
+    return { ok: true as const };
+  });
+
   // Whether a window holds words not yet sent, until it closes (docs/view.md,
   // "Following the home's version").
   const followedUnsent = new WeakSet<WebContents>();
@@ -285,6 +306,11 @@ export function registerIpc(options: IpcOptions): void {
       sender.once("destroyed", () => shell.windowUnsent(id, false));
     }
     shell.windowUnsent(id, holds);
+    return { ok: true as const };
+  });
+  // What waits in the cards' reply fields of this program's pages (docs/card-authoring.md).
+  handleInvoke("inf:cards:waiting-here", rendererSource, (event, page) => {
+    shell.filesWaiting.say(event.sender, page);
     return { ok: true as const };
   });
   // The size and movement keys chosen by name in command search run their
@@ -387,6 +413,10 @@ export function registerIpc(options: IpcOptions): void {
     recordWindowKeys(event.sender, recording);
     return { ok: true as const };
   });
+  handleInvoke("inf:keyboard:terminal", rendererSource, (event, typing) => {
+    typesInTerminal(event.sender, typing);
+    return { ok: true as const };
+  });
 
   // A refusal or a failure leaves a quiet line (docs/ui-plugins.md, "A
   // frame's links"); refusal returns `{ ok: false, refused: true }` so the
@@ -462,6 +492,7 @@ export function registerIpc(options: IpcOptions): void {
     return true;
   });
   handleInvoke("inf:app:restart-command", rendererSource, () => shell.restartCommand());
+  handleInvoke("inf:app:restart-here", rendererSource, () => shell.restartHere());
   handleInvoke("inf:app:stop-command", rendererSource, () => shell.stopCommand());
   // Only this window's own Reset Infinitary row asks it. On a computer that
   // controls another's first mate, it resets that computer first, then this
@@ -489,9 +520,22 @@ export function registerIpc(options: IpcOptions): void {
   handleInvoke("inf:window:browser-menu", rendererSource, (event) => showBrowserMenu(event.sender));
   // The card's Copy beside Annotate: the asking window's own copy command.
   handleInvoke("inf:window:copy", rendererSource, (event) => copyInWindow(event.sender));
+  // Window wash at 100%, or Reduce transparency (../windowMaterial.ts).
+  handleInvoke("inf:window:solid", rendererSource, (event, solid) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (win) setWindowSolid(win, solid);
+    return { ok: true as const };
+  });
   handleInvoke("inf:window:state", rendererSource, (event) => {
     const win = BrowserWindow.fromWebContents(event.sender);
     return win ? windowState(win) : { maximized: false };
+  });
+  // Whether the asking window is parked past a display's edge (../parkedWindow.ts).
+  handleInvoke("inf:window:parked", rendererSource, (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    return win
+      ? parkedWindow(win, screen, app.commandLine.getSwitchValue("ozone-platform"))
+      : { parked: false };
   });
   // Whether someone is at this computer, for the ambient music (../presence.ts).
   handleInvoke("inf:window:presence", rendererSource, () => presenceWatch().presence());
@@ -503,6 +547,12 @@ export function registerIpc(options: IpcOptions): void {
   handleInvoke("inf:window:fence", rendererSource, (event, token) => {
     announcements.flush();
     if (!event.sender.isDestroyed()) event.sender.send("inf:window:fence", { token });
+    return { ok: true as const };
+  });
+
+  // The window sent what it held as the app quits or shows another first mate (../leavingWindows.ts).
+  handleInvoke("inf:window:left", rendererSource, (event) => {
+    leavingWindows.left(event.sender.id);
     return { ok: true as const };
   });
 

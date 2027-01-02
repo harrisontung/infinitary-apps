@@ -120,7 +120,7 @@ export class BitbucketWorkflows implements ForgeWorkflows {
         ? `pipeline #${id} (${pipeline.target.selector.pattern})`
         : `pipeline #${id}`,
       headSha: pipeline.target?.commit?.hash ?? "",
-      branch: pipeline.target?.ref_name ?? null,
+      branch: pipeline.target?.ref_name ?? pipeline.target?.source ?? null,
       attempt:
         Number.isSafeInteger(pipeline.run_number) && (pipeline.run_number ?? 0) > 0
           ? (pipeline.run_number as number)

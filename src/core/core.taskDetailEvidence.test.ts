@@ -2,9 +2,9 @@ import { readFileSync, rmSync } from "node:fs";
 import { type Card, cardObservationPayloadSchemas } from "@shared/cards";
 import type { TaskDetail } from "@shared/tasks";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fakeHost } from "../../tests/helpers/bootedCore";
+import { fakeHost, startCore } from "../../tests/helpers/bootedCore";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
-import { type Core, startCore } from "./index";
+import type { Core } from "./index";
 import { CardService } from "./orchestrator/cardService";
 import { catalogRefreshesSettled } from "./pi/modelRuntime";
 import { CardStore } from "./storage/cardStore";
@@ -51,7 +51,13 @@ function seedCards(userDataDir: string, taskId: string): void {
     broadcastCards: () => {},
     broadcastThread: () => {},
   });
-  seedTask(tasks, { id: taskId, title: "Reproduce a slow record", status: "idle" });
+  seedTask(tasks, {
+    id: taskId,
+    title: "Reproduce a slow record",
+    status: "idle",
+    // Otherwise the app's queue would try to start it.
+    startPolicy: "on-request",
+  });
   for (let c = 0; c < 4; c++) {
     let cardId = "";
     let asked: number | undefined;

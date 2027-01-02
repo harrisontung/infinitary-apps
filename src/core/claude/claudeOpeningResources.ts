@@ -15,7 +15,10 @@ import {
 
 type OpeningInstructions = {
   id: string;
-  kept: Pick<ClaudeProjectResources, "instructions" | "skippedText" | "personalInstructions">;
+  kept: Pick<
+    ClaudeProjectResources,
+    "instructions" | "skippedText" | "unstagedText" | "personalInstructions"
+  >;
 };
 
 /**
@@ -67,17 +70,19 @@ export class ClaudeOpeningResources {
       const {
         instructions: _instructions,
         skippedText: _skipped,
+        unstagedText: _unstaged,
         personalInstructions: _personal,
         ...staged
       } = project;
       return { ...staged, ...opening.kept };
     }
-    const { instructions, skippedText, personalInstructions } = project;
+    const { instructions, skippedText, unstagedText, personalInstructions } = project;
     this.candidate = {
       id: id(),
       kept: {
         ...(instructions ? { instructions } : {}),
         ...(skippedText ? { skippedText } : {}),
+        ...(unstagedText ? { unstagedText } : {}),
         ...(personalInstructions !== undefined ? { personalInstructions } : {}),
       },
     };

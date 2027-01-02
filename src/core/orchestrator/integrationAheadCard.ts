@@ -1,3 +1,4 @@
+import { askingTaskOf } from "@shared/allowMenu";
 import type { Card } from "@shared/cards";
 import * as m from "@shared/i18n/messages.generated";
 import {
@@ -16,11 +17,14 @@ import { HOST_CARD_PRIORITY } from "./hostCards";
 import {
   type ApprovalCardOptions,
   askKey,
+  type CardTask,
   moreWaitingFold,
   rowTag,
   screenedWords,
+  warningLine,
   withMono,
 } from "./integrationApprovalCard";
+import { askerRows, rowWhy } from "./integrationYeses";
 
 /**
  * The card for a crewmate's rows asked ahead to one connection (INF-7339
@@ -34,12 +38,13 @@ import {
  */
 export function integrationAheadCard(
   listed: readonly IntegrationAsk[],
-  task: { id: string; title: string },
+  task: CardTask,
   options: ApprovalCardOptions = {},
 ): Card {
   const text = escapeCardText;
   const first = listed[0];
   if (!first) throw new Error("An approval card lists at least one ask.");
+  const asking = askingTaskOf(task);
   const reasons = [...new Set(listed.map((ask) => ask.reason ?? ""))];
   // One reason the rows share is said once; rows of different reasons say their own.
   const shared = reasons.length === 1 ? reasons[0] : undefined;
@@ -53,6 +58,8 @@ export function integrationAheadCard(
       `<label class="inf-ask-out"><input type="checkbox" name="${text(allowFieldOf(ask.id))}" value="${ALLOW_VALUE}" checked> ${text(AHEAD_CARD_WORDS.allow)}</label>`,
       "</div>",
       !shared && ask.reason ? `<p class="inf-ask-why">${text(ask.reason)}</p>` : "",
+      rowWhy(ask, listed),
+      warningLine(ask),
       `<details class="inf-grants-more" data-inf-ask-whole><summary>${text(AHEAD_CARD_WORDS.example)}</summary>`,
       ask.description ? `<p>${text(ask.description)}</p>` : "",
       `<div data-inf-call>${inputLines(ask.input, listed.length > 1 ? askKey(ask) : undefined)}</div>`,
@@ -65,11 +72,12 @@ export function integrationAheadCard(
     taskId: task.id,
     author: "host",
     priority: HOST_CARD_PRIORITY,
-    title: AHEAD_CARD_WORDS.title(first.place),
+    title: m.allowTitleAhead({ task: asking.short, place: first.place }),
     meta: task.title,
     answeredBy: "crewmate",
     body: [
       '<dl class="inf-grants" data-inf-ask-facts>',
+      askerRows(asking, listed),
       shared ? `<dt>${text(INTEGRATION_ASK_WORDS.reason)}</dt><dd>${text(shared)}</dd>` : "",
       `<dt>${text(AHEAD_CARD_WORDS.needs)}</dt>`,
       `<dd><ol class="inf-asks" data-inf-ahead>${rows.join("")}</ol></dd>`,
@@ -78,6 +86,7 @@ export function integrationAheadCard(
         screenedWords(
           AHEAD_CARD_WORDS.note,
           listed.map((ask) => ask.scope),
+          task,
         ),
       )}</p>`,
       moreWaitingFold(options.more),

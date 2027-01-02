@@ -15,6 +15,7 @@ import {
   writeSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
+import { type RecordUnread, recordUnreadSchema } from "@shared/recordUnread";
 import {
   STANDBY_APPLY_ORDER,
   STANDBY_DROP_ORDER,
@@ -36,6 +37,7 @@ import {
 } from "@shared/standby";
 import { z } from "zod";
 import { writePrivate } from "../devices/identity";
+import { saysGone } from "../files/gone";
 import { clearSignInsIn } from "../homeMove/ownSignIns";
 import { splitPack, unpackBytes } from "../homeMove/packs";
 import { hashFile } from "../homeMove/record";
@@ -67,6 +69,8 @@ const stateSchema = z.object({
   stream: z.string().uuid().nullable(),
   seq: z.number().int().nonnegative(),
   at: z.number().int().nonnegative().nullable(),
+  /** The files the home could not read, so this copy lacks them as they are now. */
+  unread: recordUnreadSchema.optional(),
 });
 type State = z.infer<typeof stateSchema>;
 
@@ -77,11 +81,17 @@ export function readStandbyState(workDir: string): {
   stream: string | null;
   seq: number;
   at: number | null;
+  unread?: RecordUnread;
 } {
   const file = join(workDir, STANDBY_DIR, STATE_FILE);
   try {
     const state = stateSchema.parse(JSON.parse(readFileSync(file, "utf8")));
-    return { stream: state.stream, seq: state.seq, at: state.at };
+    return {
+      stream: state.stream,
+      seq: state.seq,
+      at: state.at,
+      ...(state.unread ? { unread: state.unread } : {}),
+    };
   } catch {
     return { stream: null, seq: 0, at: null };
   }
@@ -129,6 +139,7 @@ type ApplyOrder = {
   through: number;
   at: number;
   changes: StandbyChange[];
+  unread?: RecordUnread | undefined;
 };
 
 /** A change the copy cannot take as it is: the copy is dropped and the home sends a full one. */
@@ -522,6 +533,8 @@ export class StandbyKeeper {
     part: number;
     last: boolean;
     files: StandbyFile[];
+    keep?: string[] | undefined;
+    unread?: RecordUnread | undefined;
   }): Promise<{ ok: boolean; swapped?: true }> {
     if (order.part === 0) {
       // A list that filled its last order said nothing of its end (`lacks`).
@@ -544,6 +557,7 @@ export class StandbyKeeper {
           this.incoming = null;
           return { ok: false };
         }
+      for (const path of order.keep ?? []) await this.keepAsIs(path);
       if (!order.last) return { ok: true };
       this.incoming = null;
       if (!(await this.removeUnnamed())) {
@@ -556,7 +570,13 @@ export class StandbyKeeper {
       this.placed.clear();
       throw error;
     }
-    const marked: State = { version: 1, stream: order.stream, seq: order.seq, at: order.at };
+    const marked: State = {
+      version: 1,
+      stream: order.stream,
+      seq: order.seq,
+      at: order.at,
+      ...(order.unread ? { unread: order.unread } : {}),
+    };
     writePrivate(this.at(FULL_FILE), `${JSON.stringify(marked)}\n`);
     this.swapIn(marked);
     return { ok: true, swapped: true };
@@ -582,6 +602,32 @@ export class StandbyKeeper {
     await privateCopyApart(from, to);
     this.placed.set(file.path, { sha256: file.sha256, attempt: this.attempt });
     return true;
+  }
+
+  /**
+   * Carries what the copy here already holds at `path`, a file or a folder
+   * and everything in it, into the full copy being built: the home could not
+   * read it, so this version is the last good one. Nothing there, nothing to
+   * keep.
+   */
+  private async keepAsIs(path: string): Promise<void> {
+    const abs = this.copyPath(path);
+    let folder: boolean;
+    try {
+      folder = (await lstat(abs)).isDirectory();
+    } catch (error) {
+      if (saysGone(error)) return;
+      throw error;
+    }
+    if (folder) {
+      for (const name of await readdir(abs)) await this.keepAsIs(`${path}/${name}`);
+      return;
+    }
+    if (this.placed.get(path)?.attempt === this.attempt) return;
+    const size = await sizeOf(abs);
+    const sha256 = await this.hashOf(abs);
+    if (size === null || sha256 === null || !(await this.place({ path, size, sha256 })))
+      throw new Error(`the copy's own ${path} could not be kept`);
   }
 
   /**
@@ -661,7 +707,13 @@ export class StandbyKeeper {
   private applyWhole(order: ApplyOrder): void {
     const used: string[] = [];
     for (const change of order.changes) this.applyOne(change, used);
-    this.writeState({ version: 1, stream: order.stream, seq: order.through, at: order.at });
+    this.writeState({
+      version: 1,
+      stream: order.stream,
+      seq: order.through,
+      at: order.at,
+      ...(order.unread ? { unread: order.unread } : {}),
+    });
     rmSync(this.at(REDO_FILE), { force: true });
     for (const sha256 of used) {
       rmSync(join(this.at(BLOBS), sha256), { force: true });

@@ -515,7 +515,7 @@ describe("saved stories at the approved cutover (INF-5135 and INF-5411)", () => 
         expect(tasks.timeline(id)).toContainEqual(
           expect.objectContaining({
             kind: "note",
-            text: blocked?.text,
+            text: "Cannot merge: The story's destination or audience changed.",
             data: expect.objectContaining({ refused: "merge-pr" }),
           }),
         ),

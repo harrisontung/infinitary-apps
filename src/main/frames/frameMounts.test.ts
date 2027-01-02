@@ -4,6 +4,7 @@ import { CARD_MEDIA_PIECE_BYTES, MAX_CARD_LIBRARY_BYTES } from "@shared/cardPict
 import {
   FRAME_COPIED_WORD_ATTRIBUTE,
   FRAME_COPY_WORD_ATTRIBUTE,
+  FRAME_KEPT_WORDS_ATTRIBUTE,
   FRAME_PRIVATE_ATTRIBUTE,
 } from "@shared/plugins/bridge";
 import { FRAME_CSP, frameCsp } from "@shared/plugins/containment";
@@ -74,7 +75,7 @@ describe("FrameMountRegistry", () => {
     expect(body.indexOf("<main data-probe>")).toBeGreaterThan(bridgeAt);
     // A page is born hiding personal details, as hiding is on from the start (docs/private-details.md).
     expect(served?.body).toContain(
-      `<html lang="en" dir="ltr" ${FRAME_COPY_WORD_ATTRIBUTE}="Copy" ${FRAME_COPIED_WORD_ATTRIBUTE}="Copied" ${compareWordsAttribute("en")} data-theme="dark" ${FRAME_PRIVATE_ATTRIBUTE}>`,
+      `<html lang="en" dir="ltr" ${FRAME_COPY_WORD_ATTRIBUTE}="Copy" ${FRAME_COPIED_WORD_ATTRIBUTE}="Copied" ${FRAME_KEPT_WORDS_ATTRIBUTE}="Words you typed that were not sent" ${compareWordsAttribute("en")} data-theme="dark" ${FRAME_PRIVATE_ATTRIBUTE}>`,
     );
     expect(served?.body).toContain("<title>Probe</title>");
     // The document's own meta carries the same policy as the header will.
@@ -259,7 +260,7 @@ describe("FrameMountRegistry", () => {
     expect(mounts.cardDocument("c1")?.body).toContain(`<script>${guarded}</script>`);
     // Its page is born held: its own script waits until the card is shown (FI3-871).
     expect(mounts.cardDocument("c1")?.body).toContain(
-      `<html lang="en" dir="ltr" ${FRAME_COPY_WORD_ATTRIBUTE}="Copy" ${FRAME_COPIED_WORD_ATTRIBUTE}="Copied" ${compareWordsAttribute("en")} data-theme="dark" data-inf-held ${FRAME_PRIVATE_ATTRIBUTE}>`,
+      `<html lang="en" dir="ltr" ${FRAME_COPY_WORD_ATTRIBUTE}="Copy" ${FRAME_COPIED_WORD_ATTRIBUTE}="Copied" ${FRAME_KEPT_WORDS_ATTRIBUTE}="Words you typed that were not sent" ${compareWordsAttribute("en")} data-theme="dark" data-inf-held ${FRAME_PRIVATE_ATTRIBUTE}>`,
     );
     // The bridge is the only script the host adds.
     expect(mounts.cardDocument("c1")?.body.match(/<script>/g)).toHaveLength(2);
@@ -553,7 +554,10 @@ describe("the frame scheme's demo recordings", () => {
     expect(post.status).toBe(405);
   });
 
-  it("asks another Mac for a range one piece at a time, learning the size once", async () => {
+  // Reported bug: a card's recordings over 1 MB, kept on another computer,
+  // stopped early on Play. The open-ended first ask was answered with one
+  // piece, which Chromium's player takes as the whole file on this scheme.
+  it("answers a range kept on another Mac to its end, asking a piece only as the player takes it", async () => {
     const asked: [number, number][] = [];
     const big = Uint8Array.from({ length: MEDIA_PIECE_BYTES + 500 }, (_, index) => index % 7);
     const at = hosts(() => ({
@@ -570,10 +574,13 @@ describe("the frame scheme's demo recordings", () => {
       range: "bytes=0-",
     });
     expect(first.status).toBe(206);
-    expect(first.headers.get("content-range")).toBe(
-      `bytes 0-${MEDIA_PIECE_BYTES - 1}/${big.length}`,
-    );
-    expectBytesEqual(new Uint8Array(await first.arrayBuffer()), big.subarray(0, MEDIA_PIECE_BYTES));
+    expect(first.headers.get("content-range")).toBe(`bytes 0-${big.length - 1}/${big.length}`);
+    expect(first.headers.get("content-length")).toBe(String(big.length));
+    expect(asked).toEqual([
+      [0, 0],
+      [0, MEDIA_PIECE_BYTES],
+    ]);
+    expectBytesEqual(new Uint8Array(await first.arrayBuffer()), big);
     const rest = await answerFrameRequest(url, at, undefined, {
       method: "GET",
       range: `bytes=${MEDIA_PIECE_BYTES}-`,
@@ -582,6 +589,7 @@ describe("the frame scheme's demo recordings", () => {
     expect(asked).toEqual([
       [0, 0],
       [0, MEDIA_PIECE_BYTES],
+      [MEDIA_PIECE_BYTES, 500],
       [MEDIA_PIECE_BYTES, 500],
     ]);
   });

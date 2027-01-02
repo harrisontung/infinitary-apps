@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { text } from "node:stream/consumers";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { PROTOCOL_VERSION } from "../../../worker-environments/lib/protocol.ts";
 import { DriverHost } from "./driverHost";
 
 /**
@@ -33,7 +34,7 @@ if (face === "exec") {
   process.exit(spawnSync(command, args, { stdio: "inherit" }).status);
 }
 const facts = {
-  protocolVersion: "0.1", driver: { name: "script", version: "1" },
+  protocolVersion: "${PROTOCOL_VERSION}", driver: { name: "script", version: "1" },
   platforms: [{ os: "linux", arch: "arm64" }], isolation: "vm", provider: null,
   capabilities: { base: ["image"], exec: { liveInput: true }, workspace: ["inside"],
     egress: ["none"], lease: "none", paid: false, setup: false, disk: false, methods: [] },

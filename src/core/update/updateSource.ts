@@ -6,6 +6,11 @@ import { PUBLIC_RELEASE_NAMES, releaseSource } from "./releaseSource";
  * GitHub when our host crawls, stops or cannot be reached. Feeds and
  * checksums come from our host alone, so a caller checks every file against
  * the checksum our feed published, whichever place sent it.
+ *
+ * A paired computer has a third way on: its first mate's computer sends a
+ * copy once the download there ends. `MAC_DOWNLOAD`
+ * (../devices/remoteDownload.ts) keeps the same rule in shell, from the
+ * numbers here.
  */
 
 /** Bytes a second under which a download crawls: a 450 MB update would take over 30 minutes. */
@@ -19,9 +24,14 @@ export const TEST_SECONDS = 15;
 export const TIMES_FASTER = 3;
 /** How long a download that stayed goes on before the other place is tested again. */
 export const TEST_AGAIN_SECONDS = 600;
+/**
+ * The slowest copy from the first mate's computer a paired computer counts
+ * on: 1 MB a second, as on a phone's hotspot (the captain's choice on INF-369).
+ */
+export const HOME_COPY_BYTES_PER_SECOND = 1024 * 1024;
 
 /** A longer gap between two looks at the speed is a computer that slept, not a download that crawled. */
-const SLEPT_SECONDS = 5;
+export const SLEPT_SECONDS = 5;
 
 const ASSET = /^releases\/(v[0-9A-Za-z.-]+)\/([A-Za-z0-9][A-Za-z0-9._-]*)$/;
 
@@ -72,6 +82,12 @@ export type SourcesOptions = {
   failure: (error: unknown) => DownloadFailure;
   /** Reads the start of the file for a speed test. */
   fetchImpl: typeof fetch;
+  /**
+   * A paired computer's download, which its first mate's computer follows
+   * with its own copy once this one fails: a crawl GitHub does not better
+   * ends the download, and GitHub's copy has no way back to our host.
+   */
+  homeSends?: boolean;
 };
 
 /** Bytes a second an address answers with, asking included; 0 when it does not answer. */
@@ -114,12 +130,14 @@ async function testSpeed(
 
 /**
  * Watches one download's speed, and calls `move` once the other place is
- * worth moving to. Returns what stops the watch and any test under way.
+ * worth moving to, or `leave` once a copy from the first mate's computer is.
+ * Returns what stops the watch and any test under way.
  */
 function watchSpeed(options: {
   received: () => Received;
   test: (signal: AbortSignal) => Promise<number>;
   move: () => void;
+  leave?: () => void;
 }): () => void {
   const stopped = new AbortController();
   /** The bytes at each look, one a second, the oldest `CRAWL_SECONDS` before the newest. */
@@ -145,7 +163,9 @@ function watchSpeed(options: {
       const received = options.received();
       // A download that picked up during the test is judged by its better speed.
       const during = (received.bytes - bytes) / Math.max((performance.now() - now) / 1000, 1);
-      if (worthMoving({ speed: Math.max(speed, during), otherSpeed, received })) options.move();
+      const here = { speed: Math.max(speed, during), received };
+      if (worthMoving({ ...here, otherSpeed })) options.move();
+      else if (worthMoving({ ...here, otherSpeed: HOME_COPY_BYTES_PER_SECOND })) options.leave?.();
     });
   }, 1000);
   return () => {
@@ -161,28 +181,39 @@ function watchSpeed(options: {
  * the file stays: a download never goes back and forth. When our host failed
  * and GitHub's copy does not finish either, our host's own failure is thrown,
  * unless GitHub sent the whole file and it was not the published one.
+ *
+ * With `homeSends`, the first mate's computer takes the way back's place: the
+ * download throws where it would have gone back, or stayed in a crawl.
  */
 export async function downloadFromSources(options: SourcesOptions): Promise<void> {
   const twin = githubTwin(options.url);
-  const places = twin ? [options.url, twin, options.url] : [options.url];
+  const places = twin ? [options.url, twin] : [options.url];
+  if (twin && !options.homeSends) places.push(options.url);
   let hostFailure: { error: unknown } | undefined;
   for (const [at, url] of places.entries()) {
     const next = places[at + 1];
     const moved = new AbortController();
+    const left = new AbortController();
     let received: Received = { bytes: 0 };
-    const stopWatching = next
-      ? watchSpeed({
-          received: () => received,
-          test: (signal) => testSpeed(options.fetchImpl, next, signal),
-          move: () => moved.abort(),
-        })
-      : undefined;
+    const stopWatching =
+      next || options.homeSends
+        ? watchSpeed({
+            received: () => received,
+            test: async (signal) => (next ? testSpeed(options.fetchImpl, next, signal) : 0),
+            move: () => moved.abort(),
+            ...(options.homeSends ? { leave: () => left.abort() } : {}),
+          })
+        : undefined;
     try {
-      await options.download(url, AbortSignal.any([options.signal, moved.signal]), (now) => {
+      const stop = AbortSignal.any([options.signal, moved.signal, left.signal]);
+      await options.download(url, stop, (now) => {
         received = now;
       });
       return;
     } catch (error) {
+      if (left.signal.aborted && !options.signal.aborted)
+        // i18n-exempt: a line in this computer's own log, read in English like its others
+        throw new Error("The download crawled, with no faster place to get it from.");
       if (options.signal.aborted || !next) throw error;
       if (moved.signal.aborted) continue;
       const failure = options.failure(error);

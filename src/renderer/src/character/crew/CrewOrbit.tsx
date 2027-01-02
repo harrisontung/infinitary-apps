@@ -1,4 +1,5 @@
 import { awayWord } from "@shared/devices";
+import { FACT_GAP } from "@shared/factGap";
 import type { CrewWord } from "@shared/firstRun";
 import { formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
@@ -17,6 +18,7 @@ import { createPortal } from "react-dom";
 import { useThemeColorsDrawn } from "../../app/colorTheme";
 import { motionToken } from "../../design/motion";
 import { litTask, useLitTaskId } from "../../plugins/point/litTask";
+import { drawBeat } from "../drawBeat";
 import { requestCharacterReceive, requestCharacterSendoff } from "../emoteSignal";
 import {
   figuresGiveBack,
@@ -28,6 +30,7 @@ import {
 import { onPixelRatioChange } from "../pixelRatio";
 import { prefersReducedMotion } from "../reducedMotion";
 import { stageClock, stageRateTarget } from "../stageClock";
+import { CanvasFit, drawnBox } from "./canvasFit";
 import { catchUp } from "./catchUp";
 import { ComputerOrbits, HOME_COMPUTER } from "./computers";
 import "./computers.css";
@@ -92,11 +95,11 @@ import "./stateWords.css";
 // the emotes - never through React state. Model names are a separate DOM
 // layer following these exact frames.
 //
-// With more than one work computer (./computers.ts) the crew canvases grow
-// to the window - they already lie under the rails, their panels, the cards
-// and the input, and nothing in the app moves for them - and the whole
-// scene, Firstmate included, shrinks only when the window is narrower or
-// shorter than it. The single-computer stage is the 560 px square it was.
+// The crew canvases are as large as what they draw (./canvasFit.ts) and lie
+// under the rails, their panels, the cards and the input, so nothing in the
+// app moves as they grow. With more than one work computer (./computers.ts)
+// the whole scene, Firstmate included, shrinks only when the window is
+// narrower or shorter than it.
 //
 // Both loops read the one stage clock (../stageClock.ts), and this component
 // is what watches the pointer for it (FI3-398): over an occupied orbit
@@ -116,6 +119,8 @@ export type CrewOrbitProps = {
   labelsInMono?: boolean;
   /** What each crewmate's summary says, by task id. */
   facts?: Readonly<Record<string, CrewFacts>>;
+  /** Where a crewmate is moving, said after its name; nothing for one that is not. */
+  moveWords?: (taskId: string) => string | undefined;
   /** A click on the crewmate being read. */
   onOpen?: (taskId: string) => void;
   /** Where a summary may sit, in window coordinates; anywhere in the window when absent. */
@@ -164,6 +169,7 @@ export function CrewOrbit({
   names,
   labelsInMono = false,
   facts,
+  moveWords,
   onOpen,
   summaryRoom,
   observeSummaryRoom,
@@ -207,6 +213,7 @@ export function CrewOrbit({
   }, []);
   const chooseCamera = useCallback(
     (next: Camera | null, frame = cameraFrame.current) => {
+      drawBeat.ask();
       cameraIntent.current = next && frame ? { camera: next, room: frame.room } : null;
       applyCamera(next);
     },
@@ -293,6 +300,7 @@ export function CrewOrbit({
     scale: number;
     box: CanvasBox;
   } | null>(null);
+  const canvasFit = useRef(new CanvasFit());
   /** The pointer, in px from the formation's centre, while it is on the stage. */
   const pointerRef = useRef<{ x: number; y: number; movedAt: number } | null>(null);
   /** A crewmate dismissed with Esc stays closed until the pointer leaves it. */
@@ -674,8 +682,8 @@ export function CrewOrbit({
       light.at = real;
       // Stopped while nothing can be seen, a step keeps the model, its cues
       // to the character and the label current, and draws nothing: it gives
-      // back both layers' pixels, or, while nobody is present with the page
-      // still drawn, keeps the frame they hold.
+      // back both layers' pixels, or, while nobody is present or the window is
+      // parked with the page still drawn, keeps the frame they hold.
       if (!paint && (pictureRef.current || figuresGiveBack(true))) {
         stageClock.target = stageRateTarget(null);
         for (const cue of model.takeCues()) {
@@ -697,7 +705,12 @@ export function CrewOrbit({
         return;
       }
       const viewport = { width: viewportWidth, height: viewportHeight };
-      const box = sceneBox(frame.scene, viewport, extent);
+      const stage = sceneBox(frame.scene, viewport, extent);
+      const box = canvasFit.current.next(
+        drawnBox(frame, stage, Boolean(warp || supernova || meteors)),
+        real,
+        reducedMotion,
+      );
       for (const canvas of [nearRef.current, farRef.current]) {
         if (!canvas) continue;
         writeStyle(canvas, "width", `${box.width}px`);
@@ -836,7 +849,7 @@ export function CrewOrbit({
         if (element.parentElement && !element.parentElement.hasAttribute("data-painted"))
           element.parentElement.setAttribute("data-painted", "");
         present.add(cm.id);
-        const placement = crewModelLabelPlacement(cm, extent, scale, box.width / 2);
+        const placement = crewModelLabelPlacement(cm, extent, scale, stage.width / 2);
         const transform = `translate(${placement.x}px, ${placement.y}px)`;
         if (element.parentElement?.style.transform !== transform)
           element.parentElement?.style.setProperty("transform", transform);
@@ -975,7 +988,7 @@ export function CrewOrbit({
     };
   }, []);
 
-  // The loop sizes and places the canvases (sceneBox); the formation's
+  // The loop sizes and places the canvases (./canvasFit.ts); the formation's
   // square until its first frame.
   const layerStyle: React.CSSProperties = {
     position: "absolute",
@@ -985,6 +998,17 @@ export function CrewOrbit({
     height: extent,
     display: "block",
     pointerEvents: "none",
+  };
+  // The canvases' size follows the crew from frame to frame. Layout
+  // containment keeps what reaches past the formation out of every box
+  // around it: it is ink there, never room to scroll to.
+  const drawingStyle: React.CSSProperties = {
+    position: "absolute",
+    left: 0,
+    top: 0,
+    width: 0,
+    height: 0,
+    contain: "layout",
   };
   const namedClusters = new Set(named.split(",").filter(Boolean));
   // One mounted summary, brackets and hairline move with their container.
@@ -1006,7 +1030,7 @@ export function CrewOrbit({
         </div>
         <div ref={lineRef} className="fm-crew-summary-line" aria-hidden="true" />
         <div ref={panelRef}>
-          <CrewSummary taskId={shown} facts={summary} />
+          <CrewSummary taskId={shown} facts={summary} move={moveWords?.(shown)} />
         </div>
       </div>
     ) : null;
@@ -1051,7 +1075,9 @@ export function CrewOrbit({
           } as React.CSSProperties
         }
       >
-        <canvas ref={farRef} data-crew-layer="far" style={layerStyle} />
+        <div style={drawingStyle}>
+          <canvas ref={farRef} data-crew-layer="far" style={layerStyle} />
+        </div>
         <div
           style={{
             position: "absolute",
@@ -1063,13 +1089,15 @@ export function CrewOrbit({
         >
           {children}
         </div>
-        <canvas
-          ref={nearRef}
-          data-crew-layer="near"
-          role="img"
-          aria-label={m.crewOrbitLabel({ working: formatNumber(0), idle: formatNumber(0) })}
-          style={layerStyle}
-        />
+        <div style={drawingStyle}>
+          <canvas
+            ref={nearRef}
+            data-crew-layer="near"
+            role="img"
+            aria-label={m.crewOrbitLabel({ working: formatNumber(0), idle: formatNumber(0) })}
+            style={layerStyle}
+          />
+        </div>
         <fieldset
           className="fm-crew-model-names"
           aria-label={m.crewLabels()}
@@ -1092,7 +1120,7 @@ export function CrewOrbit({
                 type="button"
                 className="fm-crew-model-name"
                 data-crew-model-name={id}
-                aria-label={name}
+                aria-label={[name, moveWords?.(id)].filter(Boolean).join(FACT_GAP)}
                 aria-expanded={inspecting === id}
                 tabIndex={interactive ? 0 : -1}
                 style={{ pointerEvents: interactive ? "auto" : "none" }}

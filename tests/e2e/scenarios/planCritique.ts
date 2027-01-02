@@ -2,6 +2,7 @@ import {
   PLAN_CRITIQUE_BRIEF_OPENING,
   PLAN_CRITIQUE_FINDINGS_OPENING,
 } from "../../../src/core/orchestrator/planCritiqueWords";
+import * as m from "../../../src/shared/i18n/messages.generated";
 import type { PlanCritiqueVerdict } from "../../../src/shared/planCritique";
 import type { Scenario } from "../mockProvider";
 import { answering } from "../providerRequest";
@@ -17,7 +18,8 @@ import { answering } from "../providerRequest";
 export const PLAN_CRITIQUE_MARKER = "plan it for critique:";
 export const PLAN_CRITIQUE_CARD_ID = "plan-meter-first-paint";
 export const PLAN_CRITIQUE_CARD_TITLE = "Plan: read the meter on its first paint";
-export const PLAN_CRITIQUE_APPROVE = "Build this plan";
+/** The plan's approval, in the app's words whatever its planner wrote. */
+export const PLAN_CRITIQUE_APPROVE = m.cardPlanApproveAndBuild();
 export const PLAN_CRITIQUE_REPORT =
   "The plan card is up: two parts, the read on first paint and its page in the docs.";
 
@@ -43,10 +45,10 @@ export const PLAN_CRITIQUE_PARTS = [
   },
 ];
 
+/** The planner's own buttons, which the app draws its four over. */
 export const PLAN_CRITIQUE_ACTIONS = [
-  { id: "approve", label: PLAN_CRITIQUE_APPROVE, default: true },
-  { id: "save", label: "Save and defer" },
-  { id: "abandon", label: "Abandon", declines: true },
+  { id: "build-it", label: "Build this plan", default: true },
+  { id: "leave", label: "Leave it as is" },
 ];
 
 /** The critic's typed verdict: one serious finding, one worth raising, each naming a part or a section. */
@@ -99,6 +101,11 @@ export const PLAN_CRITIQUE_HOLD_WORDS = "Take your time with the poll part";
 /** Press words that make the critic report blocked, a critique that did not run. */
 export const PLAN_CRITIQUE_BLOCK_WORDS = "Only read the meter's code";
 export const PLAN_CRITIQUE_BLOCKED_REASON = "the plan names no file to read";
+/** Press words that make the critic raise nothing; its planner then leaves the card as it is. */
+export const PLAN_CRITIQUE_CLEAR_WORDS = "Is the poll timer the right cause";
+/** Press words that make the planner answer the critique with a question on the same card. */
+export const PLAN_CRITIQUE_ASK_WORDS = "Is the docs page worth it";
+export const PLAN_CRITIQUE_QUESTION = "Should the docs say when the meter reads?";
 /** The captain's reply under the plan card while its critique runs, and the planner's answer. */
 export const PLAN_CRITIQUE_REPLY = "Does the docs part need the first one done?";
 export const PLAN_CRITIQUE_REPLY_ANSWER =
@@ -155,7 +162,9 @@ export const planCritique: Scenario = () => {
             name: "report",
             args: {
               text: PLAN_CRITIQUE_CRITIC_REPORT,
-              result: PLAN_CRITIQUE_VERDICT,
+              result: latestUserTail.includes(PLAN_CRITIQUE_CLEAR_WORDS)
+                ? { verdict: "clear", findings: [], blocked_reason: "" }
+                : PLAN_CRITIQUE_VERDICT,
             },
           },
         ],
@@ -187,7 +196,27 @@ export const planCritique: Scenario = () => {
       };
     }
     if (latestUserTail.includes(PLAN_CRITIQUE_FINDINGS_NEEDLE)) {
-      if (hasToolResults) return { text: "done" };
+      if (hasToolResults || latestUserTail.includes(PLAN_CRITIQUE_CLEAR_WORDS))
+        return { text: "done" };
+      if (latestUserTail.includes(PLAN_CRITIQUE_ASK_WORDS))
+        return {
+          calls: [
+            {
+              name: "emit_card",
+              args: {
+                id: PLAN_CRITIQUE_CARD_ID,
+                title: PLAN_CRITIQUE_CARD_TITLE,
+                body: `<p>The plan starts the poll at once, so there is one path.</p><fieldset data-inf-options-only><legend>${PLAN_CRITIQUE_QUESTION}</legend><label><input type="radio" name="page" value="no" data-inf-recommended required> No, the fix needs no page</label><label><input type="radio" name="page" value="yes" required> Yes, on the meter's own page</label></fieldset>`,
+                actions: [
+                  { id: "answer", label: "Send my answer", default: true },
+                  { id: "abandon", label: "Abandon", declines: true },
+                ],
+                asking: true,
+              },
+            },
+            { name: "report", args: { text: "Asked whether the docs page is wanted." } },
+          ],
+        };
       return {
         calls: [
           {

@@ -19,6 +19,11 @@ data class PhoneHomeUpdate(
     val step: String,
     val percent: Double? = null,
     val waitingFor: List<String> = emptyList(),
+    /**
+     * The update waits until the words written or dictated on the computer are sent or cleared; false otherwise, and from
+     * a computer without `update-waits-for-words`.
+     */
+    val words: Boolean = false,
     val stops: Stops = Stops(emptyList(), 0),
     /** The computer's own words for why it cannot update from here, or what went wrong. */
     val problem: String? = null,
@@ -30,8 +35,16 @@ data class PhoneHomeUpdate(
     /** Every computer that follows this computer's version; absent from a computer without `home-update-check`. */
     val followers: List<Follower> = emptyList(),
 ) {
-    /** `jobsBy` is whose background jobs the restart stops, by task title; empty from an older computer, which says only the count. */
-    data class Stops(val tasks: List<String>, val jobs: Int, val jobsBy: List<JobsBy> = emptyList())
+    /**
+     * `jobsBy` is whose background jobs the restart stops, by task title; empty from an older computer, which says only the
+     * count. `terminals` is the steps whose open terminals the update ends, by title; empty from an older computer.
+     */
+    data class Stops(
+        val tasks: List<String>,
+        val jobs: Int,
+        val jobsBy: List<JobsBy> = emptyList(),
+        val terminals: List<String> = emptyList(),
+    )
 
     data class JobsBy(val task: String, val jobs: Int)
 
@@ -50,7 +63,7 @@ data class PhoneHomeUpdate(
     /** Update starts the offered version: a newer one is offered, or the last try failed and it still is. */
     val offersUpdate: Boolean get() = offered != null && (step == "offered" || step == "failed")
 
-    /** Update later lets the update go while it waits on running work, as the computer's own notice does. */
+    /** Update later lets the update go while it waits on running work or unsent words, as the computer's own notice does. */
     val offersLater: Boolean get() = step == "saving"
 
     /** When the computer's release source last answered, as the desktop's row says it: "Checked 3h ago." */
@@ -79,7 +92,8 @@ data class PhoneHomeUpdate(
         "downloading" -> offered?.let { PhoneMessages.`viewHomeUpdateDownloading`(`name` = name, `version` = it) }
         "saving" -> {
             val saving = PhoneMessages.`viewHomeUpdateSaving`(`name` = name)
-            if (waitingFor.isEmpty()) saving
+            if (words) PhoneMessages.`viewHomeUpdateWaitingWords`(`name` = name)
+            else if (waitingFor.isEmpty()) saving
             else saving + " " + PhoneMessages.`settingsHomeUpdateWaitingCount`(`count` = waitingFor.size)
         }
         "restarting" -> PhoneMessages.`viewHomeUpdateRestarting`(`name` = name)
@@ -114,8 +128,8 @@ data class PhoneHomeUpdate(
 
     /**
      * What Update confirms against (the captain: "this gigantic text blob is bad UX that needs improvement"): the open
-     * lines say only how many tasks finish first and how many background jobs stop, the computers that follow, and that
-     * nothing undoes it from afar; the names wait in `tasks` and `jobsBy`, which the confirmation lists closed.
+     * lines say only how many tasks finish first and how many background jobs stop, the computers that follow, the open
+     * terminals it ends, and that nothing undoes it from afar; the names wait in `tasks` and `jobsBy`, which the confirmation lists closed.
      */
     fun confirm(name: String): Confirm {
         val lines = buildList {
@@ -131,6 +145,7 @@ data class PhoneHomeUpdate(
             if (following.isNotEmpty()) {
                 add(PhoneMessages.`settingsHomeUpdateConfirmFollowers`(`count` = following.size, `names` = PhoneFormats.list(following)))
             }
+            if (stops.terminals.isNotEmpty()) add(PhoneMessages.`updateEndsTerminals`(`names` = PhoneFormats.list(stops.terminals)))
             add(PhoneMessages.`viewHomeUpdateConfirmNoUndo`(`name` = name))
         }
         return Confirm(
@@ -157,6 +172,7 @@ data class PhoneHomeUpdate(
                 step = value["step"].text ?: throw PhoneError.InvalidReply,
                 percent = value["percent"].numeric,
                 waitingFor = value["waitingFor"].list.mapNotNull { it.text },
+                words = value["words"].flag,
                 stops = Stops(
                     stops["tasks"].list.mapNotNull { it.text },
                     stops["jobs"].whole ?: 0,
@@ -164,6 +180,7 @@ data class PhoneHomeUpdate(
                         val task = by["task"].text ?: return@mapNotNull null
                         JobsBy(task, by["jobs"].whole ?: 0)
                     },
+                    stops["terminals"].list.mapNotNull { it.text },
                 ),
                 problem = value["problem"].text,
                 checkedAt = value["checkedAt"].numeric,

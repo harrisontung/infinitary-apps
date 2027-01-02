@@ -1,5 +1,7 @@
 import { join } from "node:path";
+import type { Questions } from "../../../worker-environments/drivers/container/runtimes.ts";
 import { endEveryContainer } from "../environments/computerEnvironments";
+import { shippedIn } from "../environments/environmentFolders";
 import type { TaskEnvironments, TaskEnvironmentsOptions } from "../environments/taskEnvironments";
 import type { TaskService } from "../tasks/taskService";
 import { serviceBeside } from "./joinHere";
@@ -11,7 +13,9 @@ import { serviceBeside } from "./joinHere";
  */
 export async function endJoinedContainers(options: {
   homeData: string;
+  resourcesDir: string;
   log: (line: string) => void;
+  questions?: Questions;
   hostOf?: TaskEnvironmentsOptions["hostOf"];
 }): Promise<void> {
   const { homeData, ...rest } = options;
@@ -21,18 +25,25 @@ export async function endJoinedContainers(options: {
 
 /** Destroys every container no open task of this first mate holds, as it starts. */
 export function sweepHomeContainers(options: {
-  environments: Pick<TaskEnvironments, "sweep">;
+  environments: Pick<TaskEnvironments, "sweep" | "questions">;
   tasks: Pick<TaskService, "get">;
   homeData: string;
-}): void {
-  const { environments, tasks, homeData } = options;
-  void environments
+  /** The running app, which ships the scripts that bring a container's work out. */
+  app: Parameters<typeof shippedIn>[0];
+}): Promise<void> {
+  const { environments, tasks, homeData, app } = options;
+  return environments
     .sweep((taskId) => {
       const status = tasks.get(taskId)?.status;
       return status === "open" || status === "active";
     })
     .then(() =>
-      endJoinedContainers({ homeData, log: (line) => console.warn(`[environments] ${line}`) }),
+      endJoinedContainers({
+        homeData,
+        resourcesDir: shippedIn(app),
+        log: (line) => console.warn(`[environments] ${line}`),
+        questions: environments.questions,
+      }),
     )
     .catch((error: unknown) => console.warn("[environments] sweep failed:", error));
 }

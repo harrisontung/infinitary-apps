@@ -9,11 +9,14 @@ import {
   servedAwayWord,
 } from "./devices";
 import { directionChangeTextSchema } from "./directionText";
+import type { MessageName } from "./i18n/messages.generated";
 import {
+  type BareMessage,
   englishOf,
   type Said,
   type SaidPart,
   said,
+  saidList,
   saidPart,
   saidPartSchema,
   saidSchema,
@@ -21,7 +24,11 @@ import {
 import { loadDemandSchema } from "./load";
 import { projectBlockSchema } from "./projectBlocks";
 import { computerResourceReadingSchema, RESOURCE_READ_TIMEOUT_MS } from "./resources";
+import { CLOUD } from "./runsIn";
 import { computerSignInsSchema } from "./signIns";
+
+/** How long a crewmate's words on what its sandbox lacks may be: they are quoted inside one line. */
+export const SANDBOX_LACKS_MAX = 300;
 
 /** Work platforms only; a paired phone or an unsupported OS is not a worker. */
 export const placementSystemSchema = z.enum(["macos", "linux"]);
@@ -252,6 +259,11 @@ export const placementSnapshotSchema = z.object({
    * memory"); absent when it had room.
    */
   oneTask: z.literal(true).optional(),
+  /**
+   * No computer had room, and the captain's word started it on this one
+   * (docs/routing.md, "Starting a task that waits for room"); absent otherwise.
+   */
+  anyway: z.literal(true).optional(),
   demand: demandSchema,
   model: modelSchema,
   acceptedFallback: z.boolean(),
@@ -310,9 +322,13 @@ export const committedPlacementSchema = z.object({
 });
 export type CommittedPlacement = z.infer<typeof committedPlacementSchema>;
 
+/** The computer a commitment binds its task to: null is the first mate's own, whose crewmate also runs work in a cloud sandbox. */
+export const placementDevice = ({ computerId }: Pick<PlacementSnapshot, "computerId">) =>
+  computerId === CLOUD ? null : computerId;
+
 type PlacementReasonOf = Pick<
   PlacementSnapshot,
-  "computerId" | "computerName" | "basis" | "picked" | "oneTask"
+  "computerId" | "computerName" | "basis" | "picked" | "oneTask" | "anyway"
 >;
 
 /**
@@ -323,9 +339,15 @@ type PlacementReasonOf = Pick<
  * names it (`placesAs`).
  */
 export function placementReasonSaid(snapshot: PlacementReasonOf): Said {
-  const computer = snapshot.computerId === null ? PLACE_SAID.this : snapshot.computerName;
+  const computer =
+    snapshot.computerId === null
+      ? PLACE_SAID.this
+      : snapshot.computerId === CLOUD
+        ? saidPart("placeCloudSandbox")
+        : snapshot.computerName;
   if (snapshot.picked?.direction)
     return said("placeDirectedChose", { computer, direction: snapshot.picked.direction });
+  if (snapshot.anyway) return said("placeChoseAnyway", { computer });
   if (snapshot.picked)
     return snapshot.picked.source
       ? said("placePickedChoseBy", { computer, model: snapshot.picked.source })
@@ -385,6 +407,12 @@ export function placementUseOnWait(project: string): PlacementWait {
   return waitSaid("model", saidPart("placeUseOnWait", { project }));
 }
 /**
+ * A task whose person set the levels themselves while no model in them is
+ * available where it could run (docs/routing.md, "The fallback"): it waits
+ * for one, and no model Not in use takes it.
+ */
+export const LEVELS_WAIT = waitSaid("model", saidPart("placeLevelsWait"));
+/**
  * A task that only a sign-in a cut-off withholds on this computer would
  * serve (docs/helper.md, "Runs on"): it waits, as a task for another
  * computer waits for that computer's own sign-in, and starts by itself once
@@ -401,6 +429,32 @@ export function placementSignInWait(provider: string): PlacementWait {
  */
 export function placementSourceHomeWait(task: string, computer: string): PlacementWait {
   return waitSaid("other", saidPart("placeSourceHomeWait", { task, computer }));
+}
+/** Each refusal of a cloud sandbox as a task whose Runs on names one waits it out. */
+const CLOUD_WAITS = {
+  crewmateCloudNone: "placeCloudNoneWait",
+  crewmateCloudNotServed: "placeCloudNotServedWait",
+  crewmateCloudNotAllowed: "placeCloudNotAllowedWait",
+  crewmateCloudPaused: "placeCloudPausedWait",
+  crewmateCloudKeyRefused: "placeCloudKeyRefusedWait",
+  crewmateCloudLimit: "placeCloudLimitWait",
+} as const;
+/**
+ * The wait of a task whose Runs on names a cloud sandbox that cannot take it
+ * now (docs/helper.md, "Runs on"): it never runs on a computer instead, and
+ * starts by itself once `refused`, the words of a start stopped for the same
+ * reason, no longer holds.
+ */
+export function placementCloudWait(refused: SaidPart): PlacementWait {
+  const wait = CLOUD_WAITS[refused.m as keyof typeof CLOUD_WAITS];
+  return waitSaid("other", wait ? ({ ...refused, m: wait } as SaidPart) : refused);
+}
+/** The same wait for the model the captain named, or, with none named, for any that works there. */
+export function placementCloudModelWait(model: string | undefined): PlacementWait {
+  return waitSaid(
+    "model",
+    model ? saidPart("placeCloudNamedModelWait", { model }) : saidPart("placeCloudModelWait"),
+  );
 }
 /** Room on the computers that could take a task, all of it set aside for other tasks that are starting. */
 export const HELD_ROOM_WAIT = waitSaid("room", saidPart("placeHeldRoomWait"));
@@ -517,19 +571,33 @@ export function placementHoursWait(
  */
 export const placementWaitKindSchema = z.enum(["model", "room", "other"]);
 export type PlacementWaitKind = z.infer<typeof placementWaitKindSchema>;
+
+/** What a computer refused only for room is short of: the computer's memory level where it reads one above normal, else memory or processors. */
+export const roomShortSchema = z.enum(["critical", "warning", "memory", "processor"]);
+export type RoomShort = z.infer<typeof roomShortSchema>;
+
+/**
+ * Where Start now would start a task that waits for room, on the task's
+ * wait: the computer by its own name, since the ask that reads it can show
+ * on any computer or phone, and what that computer is short of.
+ */
+export const roomStartSchema = z.object({ computer: z.string(), short: roomShortSchema });
+export type RoomStart = z.infer<typeof roomStartSchema>;
+
 /** The latest Automatic wait: what it waits for, and the words that say why. */
 export const placementWaitSchema = z.object({
   kind: placementWaitKindSchema,
   words: z.string(),
   /**
    * The words as a fact, worded where they are shown; `words` is its English
-   * (docs/i18n.md, "Saved facts"). Every wait carries one but the wait that
-   * names each compared computer's own reasons, and a wait saved before its
-   * fact was.
+   * (docs/i18n.md, "Saved facts"). Every wait carries one but a wait saved
+   * before its fact was.
    */
   said: saidPartSchema.optional(),
   /** When this kind of placement wait began; unchanged by fresh resource readings. */
   since: z.number().optional(),
+  /** Where the captain's word starts it past the room wait; only a room wait carries one. */
+  start_now: roomStartSchema.optional(),
 });
 export type PlacementWait = z.infer<typeof placementWaitSchema>;
 
@@ -569,6 +637,22 @@ function onlyFor(
   );
 }
 
+/**
+ * Why nothing read from a computer in reach can decide a start: it did not
+ * answer within the limit, its read failed, its connection was made anew since
+ * it was asked, or what it said is old.
+ */
+export type PlacementUnread = "unanswered" | "failed" | "reconnected" | "old";
+
+/** What one `PlacementUnread` says once: with nothing read, a computer is refused for each of these. */
+const UNREAD_REJECTIONS: readonly PlacementRejection[] = [
+  "platform-unknown",
+  "tool-unknown",
+  "project-unknown",
+  "model-unknown",
+  "physical-computer-unknown",
+];
+
 /** One compared computer, as a wait reads it. */
 export type PlacementWaitRow = {
   /** The computer's name, as Task Details writes it. */
@@ -576,6 +660,8 @@ export type PlacementWaitRow = {
   /** This computer: a wait for it says so in the reader's words, never by `name`. */
   here?: true | undefined;
   rejections: readonly PlacementRejection[];
+  /** Why nothing read from it counted, named in place of what is then unknown of it. */
+  unread?: PlacementUnread | undefined;
   /** The core's one reach reading; absent for this Mac. Out of reach reads connecting while it is connecting. */
   reach?: ComputerReach | undefined;
   /** It is being updated (`DeviceView.updating`): out of reach reads updating. */
@@ -586,6 +672,8 @@ export type PlacementWaitRow = {
   capacity: PlacementDemand | null;
   /** A Mac short on memory whose one task at a time is taken (`PlacementEvaluation.oneTaskTaken`). */
   oneTaskTaken?: true | undefined;
+  /** The person's own levels hold no model available there (`RouteResult.levelsWait`). */
+  levelsWait?: true | undefined;
   /** When the hours it takes work the app places next open, for a row refused as `outside-hours`. */
   opensAt?: number | undefined;
 };
@@ -617,7 +705,8 @@ function spareWait(cpu: boolean, memory: boolean, held: boolean): PlacementWait 
  * refused the computers that could take it but for room: its own spare
  * processing capacity or memory, a Mac short on memory that takes one task at
  * a time, or only the room set aside for other tasks that are starting.
- * With no such computer, each computer's own reasons.
+ * With no such computer, each computer's own reasons, as a list with one item for
+ * each computer and reason (docs/i18n.md, "Saved facts").
  */
 export function placementWait(
   rows: readonly PlacementWaitRow[],
@@ -627,7 +716,13 @@ export function placementWait(
 ): PlacementWait {
   const rejections = rows.map((row) => waitRejections(row.rejections));
   if (onlyFor(rejections, MODEL_REJECTIONS) && !onlyFor(rejections, ROOM_REJECTIONS))
-    return named ? placementNamedModelWait(named) : MODEL_WAIT;
+    return named
+      ? placementNamedModelWait(named)
+      : rows.every(
+            (row, index) => row.levelsWait || !onlyFor([rejections[index] ?? []], MODEL_REJECTIONS),
+          )
+        ? LEVELS_WAIT
+        : MODEL_WAIT;
   const busy = rows.filter((_row, index) => {
     const reasons = rejections[index] ?? [];
     return reasons.length > 0 && reasons.every((reason) => BUSY_REJECTIONS.includes(reason));
@@ -661,19 +756,114 @@ export function placementWait(
     )
     .sort((a, b) => a.at - b.at)[0];
   if (opening) return placementHoursWait(opening.name, opening.at);
-  const why = rows
-    .filter((row) => row.rejections.length > 0)
-    .map((row) => `${row.name}: ${rejectionWords(row.rejections, row)}.`);
-  return why.length > 0
-    ? {
-        kind: "other",
-        words: [
-          "Waiting for a computer that can take this task.",
-          ...why,
-          "Existing work stays where it started.",
-        ].join(" "),
-      }
-    : UNCOMPARED_WAIT;
+  const [first, ...rest] = rows.flatMap((row) => {
+    if (!row.unread || row.rejections.length === 0)
+      return row.rejections.map((reason) => reasonPart(reason, row));
+    const known = row.rejections.filter((reason) => !UNREAD_REJECTIONS.includes(reason));
+    return [row.unread, ...known].map((reason) => reasonPart(reason, row));
+  });
+  return first ? waitSaid("other", saidList([first, ...rest])) : UNCOMPARED_WAIT;
+}
+
+/** What out of reach reads while the computer connects, is updated or restarts for its update. */
+type AwayReason = "connecting" | "updating" | "restarting";
+
+/**
+ * One reason a computer could not take the task, as an item of the wait's
+ * list: a message that names the computer in its blank, or this computer in
+ * its own words, which a blank of a list's item cannot take as a place
+ * (`PLACE_SAID`). Out of reach and an older Infinitary are never this
+ * computer's own reasons, so they have no message for it.
+ */
+const REASON_SAID = {
+  "requirements-invalid": {
+    named: "placeReasonRequirementsInvalid",
+    here: "placeReasonRequirementsInvalidHere",
+  },
+  "out-of-reach": { named: "placeReasonOutOfReach" },
+  connecting: { named: "placeReasonConnecting" },
+  updating: { named: "placeReasonUpdating" },
+  restarting: { named: "placeReasonRestarting" },
+  "older-firstmate": { named: "placeReasonOlderFirstmate" },
+  "work-disabled": { named: "placeReasonWorkDisabled", here: "placeReasonWorkDisabledHere" },
+  "outside-hours": { named: "placeReasonOutsideHours", here: "placeReasonOutsideHoursHere" },
+  "bound-elsewhere": { named: "placeReasonBoundElsewhere", here: "placeReasonBoundElsewhereHere" },
+  "platform-unknown": {
+    named: "placeReasonPlatformUnknown",
+    here: "placeReasonPlatformUnknownHere",
+  },
+  "system-incompatible": {
+    named: "placeReasonSystemIncompatible",
+    here: "placeReasonSystemIncompatibleHere",
+  },
+  "chip-incompatible": {
+    named: "placeReasonChipIncompatible",
+    here: "placeReasonChipIncompatibleHere",
+  },
+  "tool-unavailable": {
+    named: "placeReasonToolUnavailable",
+    here: "placeReasonToolUnavailableHere",
+  },
+  "tool-unknown": { named: "placeReasonToolUnknown", here: "placeReasonToolUnknownHere" },
+  "project-unavailable": {
+    named: "placeReasonProjectUnavailable",
+    here: "placeReasonProjectUnavailableHere",
+  },
+  "project-unknown": { named: "placeReasonProjectUnknown", here: "placeReasonProjectUnknownHere" },
+  "model-unknown": { named: "placeReasonModelUnknown", here: "placeReasonModelUnknownHere" },
+  "model-unavailable": {
+    named: "placeReasonModelUnavailable",
+    here: "placeReasonModelUnavailableHere",
+  },
+  "model-floor": { named: "placeReasonModelFloor", here: "placeReasonModelFloorHere" },
+  "physical-computer-unknown": {
+    named: "placeReasonPhysicalComputerUnknown",
+    here: "placeReasonPhysicalComputerUnknownHere",
+  },
+  "resources-stale": { named: "placeReasonResourcesStale", here: "placeReasonResourcesStaleHere" },
+  "resources-unknown": {
+    named: "placeReasonResourcesUnknown",
+    here: "placeReasonResourcesUnknownHere",
+  },
+  "resources-invalid": {
+    named: "placeReasonResourcesInvalid",
+    here: "placeReasonResourcesInvalidHere",
+  },
+  "memory-unavailable": {
+    named: "placeReasonMemoryUnavailable",
+    here: "placeReasonMemoryUnavailableHere",
+  },
+  "reservations-invalid": {
+    named: "placeReasonReservationsInvalid",
+    here: "placeReasonReservationsInvalidHere",
+  },
+  "model-preferred-elsewhere": {
+    named: "placeReasonModelPreferredElsewhere",
+    here: "placeReasonModelPreferredElsewhereHere",
+  },
+  unanswered: { named: "placeReasonUnanswered", here: "placeReasonUnansweredHere" },
+  failed: { named: "placeReasonFailed", here: "placeReasonFailedHere" },
+  reconnected: { named: "placeReasonReconnected" },
+  old: { named: "placeReasonOld", here: "placeReasonOldHere" },
+  "cpu-busy": { named: "placeReasonCpuBusy", here: "placeReasonCpuBusyHere" },
+  "memory-busy": { named: "placeReasonMemoryBusy", here: "placeReasonMemoryBusyHere" },
+} as const satisfies Record<
+  PlacementRejection | PlacementUnread | AwayReason,
+  { named: MessageName; here?: BareMessage }
+>;
+
+/** Out of reach as the row's reach and update read it, as `awayWord` words it. */
+function awayReason(row: PlacementWaitRow): "out-of-reach" | AwayReason {
+  if (row.updating) return row.restarting ? "restarting" : "updating";
+  return row.reach === "connecting" ? "connecting" : "out-of-reach";
+}
+
+function reasonPart(reason: PlacementRejection | PlacementUnread, row: PlacementWaitRow): SaidPart {
+  const messages: { named: MessageName; here?: BareMessage } =
+    REASON_SAID[reason === "out-of-reach" ? awayReason(row) : reason];
+  return row.here && messages.here
+    ? { m: messages.here }
+    : { m: messages.named, a: { computer: row.name } };
 }
 
 /**
@@ -790,7 +980,9 @@ export function placementCandidateLines(snapshot: PlacementSnapshot): string[] {
             ) ||
             (snapshot.basis
               ? "compatible; the basis computer was preferred"
-              : "compatible, with less room to start");
+              : snapshot.computerId === CLOUD
+                ? "compatible"
+                : "compatible, with less room to start");
       const capacity = candidate.remaining
         ? ` After pending work: ${candidate.remaining.cpu.toFixed(1)} CPUs and ${gib(candidate.remaining.memoryBytes)} GiB memory available.`
         : "";
@@ -852,6 +1044,10 @@ export function placementCandidateLines(snapshot: PlacementSnapshot): string[] {
  * `waited`: the app asked it itself, because the task's heavy run had waited
  * that many whole minutes in `from`'s line and `to` had room
  * (docs/heavy-runs.md, "Waiting work that moves"); `by` is then `firstmate` too.
+ * `lacks`: the app asked it itself, because the task's crewmate said the cloud
+ * sandbox Automatic picked lacks this
+ * (docs/helper/off-a-cloud-sandbox.md); `by` is then `firstmate` too.
+ * `from` is `cloud` for a task that leaves its cloud sandbox.
  */
 export const computerMoveSchema = z.object({
   from: z.string().min(1),
@@ -877,6 +1073,7 @@ export const computerMoveSchema = z.object({
     })
     .optional(),
   waited: z.number().int().nonnegative().optional(),
+  lacks: z.string().min(1).max(SANDBOX_LACKS_MAX).optional(),
 });
 export type ComputerMove = z.infer<typeof computerMoveSchema>;
 

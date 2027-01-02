@@ -1,0 +1,11 @@
+reviewed ar/projects.md #cloud-sandboxes read=fcd494473af4c9c2 lines=430b7820,3c2f9746,aff53bd6,650796b1
+reviewed de/projects.md #cloud-sandboxes read=fcd494473af4c9c2 lines=430b7820,3c2f9746,aff53bd6,650796b1
+reviewed es/projects.md #cloud-sandboxes read=fcd494473af4c9c2 lines=430b7820,3c2f9746,aff53bd6,650796b1
+reviewed fr/projects.md #cloud-sandboxes read=fcd494473af4c9c2 lines=430b7820,3c2f9746,aff53bd6,650796b1
+reviewed ja/projects.md #cloud-sandboxes read=fcd494473af4c9c2 lines=430b7820,3c2f9746,aff53bd6,650796b1
+reviewed ko/projects.md #cloud-sandboxes read=fcd494473af4c9c2 lines=430b7820,3c2f9746,aff53bd6,650796b1
+reviewed pt-br/projects.md #cloud-sandboxes read=fcd494473af4c9c2 lines=430b7820,3c2f9746,aff53bd6,650796b1
+reviewed ru/projects.md #cloud-sandboxes read=fcd494473af4c9c2 lines=430b7820,3c2f9746,aff53bd6,650796b1
+reviewed vi/projects.md #cloud-sandboxes read=fcd494473af4c9c2 lines=430b7820,3c2f9746,aff53bd6,650796b1
+reviewed zh-hans/projects.md #cloud-sandboxes read=fcd494473af4c9c2 lines=430b7820,3c2f9746,aff53bd6,650796b1
+reviewed zh-hant/projects.md #cloud-sandboxes read=fcd494473af4c9c2 lines=430b7820,3c2f9746,aff53bd6,650796b1

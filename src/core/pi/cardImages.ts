@@ -12,7 +12,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { mkdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
-import { basename, extname, isAbsolute, join, relative, resolve } from "node:path";
+import { basename, extname, isAbsolute, join, resolve } from "node:path";
 import { Script } from "node:vm";
 import {
   CARD_BINARY_TYPE,
@@ -44,7 +44,9 @@ import { hasHook, hasHookClass, hookAttributes, hookValue } from "@shared/codeNa
 import { scriptKind } from "@shared/plugins/frameBodyGuard";
 import { guardScript } from "@shared/plugins/frameWebRtc";
 import { Parser } from "htmlparser2";
+import { pathHere } from "../environments/insidePaths";
 import { isProtectedFile, type ProtectedPlaces } from "../files/fileReach";
+import { isInsideFolder } from "../files/insideFolder";
 import { readFont } from "../fontFormat";
 import { isGif, MAX_GIF_DEMO_BYTES, readDemoGif } from "../gifFormat";
 import { type PictureFormat, type PictureSize, readPicture } from "../pictureFormat";
@@ -335,11 +337,6 @@ function escapeAttribute(value: string): string {
     .replaceAll(">", "&gt;");
 }
 
-function isInside(root: string, candidate: string): boolean {
-  const rel = relative(root, candidate);
-  return rel !== "" && !rel.startsWith("..") && !isAbsolute(rel);
-}
-
 function attribute(tag: FoundTag, name: string): string | undefined {
   return tag.attribs.find(([key]) => key === name)?.[1];
 }
@@ -558,7 +555,7 @@ export async function firstmateEvidenceFile(
     (task) =>
       task.elsewhere !== undefined &&
       task.evidenceDir !== undefined &&
-      isInside(task.evidenceDir, resolve(src)),
+      isInsideFolder(task.evidenceDir, resolve(src)),
   );
   if (elsewhere)
     throw new Error(
@@ -572,7 +569,9 @@ export async function firstmateEvidenceFile(
   const owner =
     file === undefined
       ? undefined
-      : tasks.find((task) => task.realEvidence !== undefined && isInside(task.realEvidence, file));
+      : tasks.find(
+          (task) => task.realEvidence !== undefined && isInsideFolder(task.realEvidence, file),
+        );
   if (file !== undefined && owner) return { file, owner };
   const away = tasks.filter((task) => task.elsewhere !== undefined);
   const wayOut = away.length
@@ -624,18 +623,20 @@ export async function containedFile(
   homes: PictureHomes,
   what: string,
 ): Promise<string> {
+  // On Windows a crewmate's shell writes `C:\x` as `/c/x`, which Node reads as a folder named c.
+  const path = pathHere(src) ?? src;
   if (isAbsolute(src) && !homes.evidence) {
     throw new Error(`${what}: src must be a path relative to the task's working copy.`);
   }
   let file: string;
   try {
-    file = await realpath(resolve(homes.worktree, src));
+    file = await realpath(resolve(homes.worktree, path));
   } catch {
     throw new Error(`${what}: file not found: ${src}`);
   }
   const allowed = isAbsolute(src)
-    ? homes.evidence !== undefined && isInside(homes.evidence, file)
-    : isInside(homes.worktree, file);
+    ? homes.evidence !== undefined && isInsideFolder(homes.evidence, file)
+    : isInsideFolder(homes.worktree, file);
   if (!allowed) {
     throw new Error(
       isAbsolute(src)

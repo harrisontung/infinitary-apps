@@ -10,7 +10,7 @@ import { INTEGRATION_RULE_WORDS } from "../../src/shared/integrations";
 import { SECRETS_AREAS, SECRETS_WORDS } from "../../src/shared/secrets";
 import type { DisposableCustody, StandInKeyring } from "../helpers/disposableCustody";
 import { scratchDir } from "../helpers/scratchDirs";
-import { type LaunchOptions, launchApp } from "./launch";
+import { type LaunchedApp, type LaunchOptions, launchApp } from "./launch";
 import { settingsSection } from "./settings";
 import { focusOn, pressKey } from "./windowKeys";
 
@@ -38,6 +38,14 @@ export async function secretsArea(page: Page, area: (typeof SECRETS_AREAS)[numbe
   await expect(row).toHaveAttribute("open", "");
   return summary;
 }
+
+/**
+ * The line that says what came of an act on the Secrets page. A mark that an
+ * act is still under way is a status too and can stand beside the line before
+ * it, so a read that follows such an act leaves the mark out.
+ */
+export const secretsStatus = (section: Locator) =>
+  section.getByRole("status").and(section.page().locator(":not([data-working])"));
 
 /** Test-owned host resources only; the app, controller, IPC, native chrome and sealed files are real. */
 export type SecretsJourney = {
@@ -70,10 +78,75 @@ export type SecretsJourney = {
   finishViewRead?: () => void;
   /** Release the original Forget reply after its change notification has reached Settings. */
   finishForgetReply?: () => void;
+  endAccessHold?: { reached: boolean; release: () => void };
   /** GNOME Keyring's password methods' stand-in, where the launch named a keyring password. */
   keyring?: StandInKeyring;
 };
 export type SecretsJourneyGlobal = typeof globalThis & { secretsJourney: SecretsJourney };
+
+/** Holds the real End access operation, or its custody write, until the journey checks the pending view. */
+export async function withHeldEndAccess(
+  app: LaunchedApp["app"],
+  kind: "read" | "allowance-save",
+  whileHeld: (reached: () => Promise<void>) => Promise<void>,
+): Promise<void> {
+  await app.evaluate((_electron, kind) => {
+    const fixture = (globalThis as SecretsJourneyGlobal).secretsJourney;
+    return fixture.onTurn(({ services }) => {
+      let finish = () => {};
+      const pending = new Promise<void>((resolve) => {
+        finish = () => resolve();
+      });
+      const settings = services.secrets;
+      const custody = fixture.custody;
+      const action = settings.action;
+      const write = custody.write;
+      const hold = {
+        reached: false,
+        release: () => {
+          settings.action = action;
+          custody.write = write;
+          finish();
+        },
+      };
+      fixture.endAccessHold = hold;
+      if (kind === "read") {
+        settings.action = async (...args) => {
+          if (args[0].kind === "end-read") {
+            hold.reached = true;
+            await pending;
+          }
+          return action.apply(settings, args);
+        };
+      } else {
+        custody.write = async (...args) => {
+          if (args[0] === "task-uses-head") {
+            hold.reached = true;
+            await pending;
+          }
+          return write.apply(custody, args);
+        };
+      }
+    });
+  }, kind);
+  try {
+    await whileHeld(async () => {
+      await expect
+        .poll(() =>
+          app.evaluate(
+            () => (globalThis as SecretsJourneyGlobal).secretsJourney.endAccessHold?.reached,
+          ),
+        )
+        .toBe(true);
+    });
+  } finally {
+    await app.evaluate(() => {
+      const fixture = (globalThis as SecretsJourneyGlobal).secretsJourney;
+      fixture.endAccessHold?.release();
+      delete fixture.endAccessHold;
+    });
+  }
+}
 
 /** One answer of a secret's Crew use, by its words, in its opened row or in the Add secret form. */
 export function crewUse(where: Locator, rule: "ask" | "allow"): Locator {

@@ -6,8 +6,9 @@
  * message. The seat hands it these words before each fold
  * (`claudeSummaryInstructions`), and the client adds them at the end of
  * that prompt, where a model folding a long conversation follows them.
- * Crewmates keep the client's default, which suits their coding work; Pi
- * writes its own summary.
+ * Crewmates keep the client's default, which suits their coding work, and
+ * their helpers' summaries keep the rules they were given
+ * (`claudeHelperRules.ts`); Pi writes its own summary.
  *
  * The words were tuned on the fold summary evaluation
  * (docs/account-evaluation.md, "Fold summary evaluation"). They name no

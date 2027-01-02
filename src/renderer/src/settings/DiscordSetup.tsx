@@ -2,6 +2,7 @@ import { DISCORD_APPLICATIONS_PAGE, discordBotPage, discordInvite } from "@share
 import * as m from "@shared/i18n/messages.generated";
 import type { IntegrationsView, IntegrationView } from "@shared/integrations";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { sendForAnswer } from "../app/predictedCards";
 import { Button, Input } from "../design";
 
 const RADIO_ROW = { display: "flex", gap: "var(--space-2)", alignItems: "center" } as const;
@@ -46,7 +47,9 @@ export function DiscordSetup({
     setConnecting(true);
     setProblem("");
     try {
-      const added = await window.infinitary.integrations.discord({ ask: "add", token });
+      const added = await sendForAnswer(() =>
+        window.infinitary.integrations.discord({ ask: "add", token }),
+      );
       setToken("");
       if (added.id) onAdded(added.id, added.view);
     } catch (caught) {
@@ -252,9 +255,12 @@ function DiscordServers({ servers }: { servers: readonly { id: string; name: str
 export function DiscordRowDetail({
   integration,
   onView,
+  onYou,
 }: {
   integration: IntegrationView;
   onView: (view: IntegrationsView) => void;
+  /** Says which member the person is; rejects with why it was not kept. */
+  onYou: (member: string) => Promise<void>;
 }) {
   const ids = useId();
   const [token, setToken] = useState("");
@@ -262,14 +268,17 @@ export function DiscordRowDetail({
   const [problem, setProblem] = useState("");
   const discord = integration.discord;
   if (!discord) return null;
-  const ask = async (request: Parameters<typeof window.infinitary.integrations.discord>[0]) => {
+  const refused = (caught: unknown) =>
+    setProblem(caught instanceof Error ? caught.message : String(caught));
+  const keepToken = async () => {
     setBusy(true);
     setProblem("");
     try {
-      onView((await window.infinitary.integrations.discord(request)).view);
+      const request = { ask: "token" as const, id: integration.id, token };
+      onView((await sendForAnswer(() => window.infinitary.integrations.discord(request))).view);
       setToken("");
     } catch (caught) {
-      setProblem(caught instanceof Error ? caught.message : String(caught));
+      refused(caught);
     } finally {
       setBusy(false);
     }
@@ -285,7 +294,7 @@ export function DiscordRowDetail({
           className="fm-integrations-notice-group"
           onSubmit={(event) => {
             event.preventDefault();
-            if (token.trim()) void ask({ ask: "token", id: integration.id, token });
+            if (token.trim()) void keepToken();
           }}
         >
           <p style={{ margin: 0 }}>{m.integrationsDiscordSignedOut()}</p>
@@ -341,7 +350,6 @@ export function DiscordRowDetail({
       </div>
       {discord.team && (
         <fieldset
-          disabled={busy}
           data-integration-discord-team={integration.id}
           style={{ margin: 0, padding: 0, border: "none", display: "grid", gap: "var(--space-1)" }}
         >
@@ -356,7 +364,10 @@ export function DiscordRowDetail({
                 value={member.id}
                 checked={discord.team?.you === member.id}
                 data-integration-discord-you={member.id}
-                onChange={() => void ask({ ask: "you", id: integration.id, member: member.id })}
+                onChange={() => {
+                  setProblem("");
+                  onYou(member.id).catch(refused);
+                }}
               />
               <span>{member.name}</span>
             </label>

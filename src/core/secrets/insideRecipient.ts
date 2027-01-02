@@ -5,11 +5,12 @@ import { join, posix } from "node:path";
 import { pipeline } from "node:stream/promises";
 import type { Exec, ExecEnd, ExecValues } from "../../../worker-environments/lib/client.ts";
 import { EnvironmentError } from "../../../worker-environments/lib/protocol.ts";
+import { insidePath, insideWord } from "../environments/insidePaths";
+import { nativeHead } from "../programFile";
 import {
   type Bound,
   keepsHostVariable,
   type LaunchResult,
-  nativeHead,
   operationKeys,
   type PreparedRecipient,
   type RecipientFacts,
@@ -24,6 +25,8 @@ import { FAILURE_TAIL_BYTES, failureOf } from "./useFailure";
 /** A task's open environment, as a protected run reaches it: through its driver's exec face alone. */
 export type RunEnvironment = RunsInside & {
   exec(command: readonly string[], values?: ExecValues): Promise<Exec>;
+  /** A command's words as they are inside, where that is not as the app holds them. */
+  commandInside?(words: string): string;
 };
 
 /**
@@ -232,7 +235,7 @@ type Part = { slot: string; bound: Bound; found: Found; kept?: string; mode: str
  * read theirs.
  */
 export async function prepareInside(
-  input: {
+  asked: {
     argv: string[];
     cwd: string;
     env: Record<string, string>;
@@ -242,6 +245,13 @@ export async function prepareInside(
   runDir: string,
   inPlace = false,
 ): Promise<PreparedRecipient | RecipientRefusal> {
+  // The request came through the app's commands, which name files as this computer does.
+  const inside = (word: string) => insideWord(environment.commandInside?.(word) ?? word);
+  const input = {
+    ...asked,
+    argv: asked.argv.map(inside),
+    cwd: insideWord(asked.cwd),
+  };
   if (!posix.isAbsolute(input.cwd)) return { refused: "folder" };
   const names = Object.keys(input.env);
   if (names.some((name) => keepsHostVariable(name, "linux"))) return { refused: "variable" };
@@ -332,6 +342,7 @@ export async function prepareInside(
     delivery: "environment",
     environment: {
       name: environment.name,
+      ...(environment.guest && { guest: true }),
       ...(environment.provider !== undefined ? { provider: environment.provider } : {}),
     },
   };
@@ -475,7 +486,9 @@ export async function prepareInside(
     facts,
     ...operationKeys(
       facts,
-      input.place && root ? { ...input.place, root, named: input.place.root } : undefined,
+      input.place && root
+        ? { ...input.place, root: insidePath(root), named: insidePath(input.place.root) }
+        : undefined,
       posix,
     ),
     // Every file that runs where it is, is read again: who else could change it is only known inside.

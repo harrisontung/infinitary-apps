@@ -1,6 +1,7 @@
 import type { ForgeWriteAsk } from "@shared/writeAsk";
 import { afterEach, expect, it } from "vitest";
 import { cleanup, fixture } from "../../../../../tests/helpers/githubGatewayHarness";
+import { clickKeptWrite } from "../../../../../tests/helpers/taskDelivery";
 import type { GithubWriteInput } from "../../api";
 
 /**
@@ -81,7 +82,8 @@ const throughTask =
   async (f, input) => {
     await f.service.write(taskId, input);
     const asks = f.tasks.get(taskId)?.delivery?.writeAsks ?? [];
-    for (const ask of asks) if (!ask.outcome) await f.service.sendAsk(taskId, ask.id);
+    for (const ask of asks)
+      if (!ask.outcome) await clickKeptWrite(f.service, f.tasks, taskId, ask.id);
   };
 
 let kept = 0;
@@ -104,7 +106,7 @@ const PATHS: Record<string, Path> = {
       at: 1,
     };
     f.tasks.delivery.keepWriteAsk("task-1", ask);
-    return f.service.sendAsk("task-1", ask.id);
+    return clickKeptWrite(f.service, f.tasks, "task-1", ask.id);
   },
 };
 

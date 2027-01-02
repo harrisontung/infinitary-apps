@@ -7,6 +7,7 @@
   "terminalStepFolderMissing": "Ce dossier n’est pas ici, donc rien ne s’est exécuté.",
   "terminalStepFolderVersion": "Ce dossier est à une autre version, donc rien ne s’est exécuté. Il est à :",
   "terminalStepFrom": "Depuis votre étape : {title}",
+  "terminalStepLate": "Cette fenêtre s’est ouverte trop tard, donc rien ne s’est exécuté. Choisissez Exécuter dans Terminal sur la carte de l’étape pour la rouvrir. Appuyez sur Retour pour fermer cette fenêtre.",
   "terminalStepNotRun": "Vous avez tapé quelque chose avant Retour, donc rien ne s’est exécuté.",
   "terminalStepPress": "Appuyez sur Retour pour l’exécuter, ou fermez cette fenêtre pour annuler.",
   "terminalStepVersion": "À la version {version}, sans rien de non validé."

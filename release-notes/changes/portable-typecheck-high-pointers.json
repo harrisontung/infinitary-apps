@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "portable-typecheck-high-pointers",
+      "reason": "Internal: the project's type checker moves to tsrs 7.1.0, which publishes native checkers for Intel Macs and Windows x64, so their check no longer runs the portable checker that failed with \"offset is out of bounds\" once its heap passed 2 GiB; only how the project is checked changes."
+    }
+  ]
+}

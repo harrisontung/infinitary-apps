@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "crewmates-type-in-any-editor",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Crewmates can type in every text editor on a website",
+      "body": "A crewmate using a website can now fill in any box you could type in, such as the comment and answer boxes on Microsoft Q&A. Before, it could not find many rich text editors, so it could not write there.",
+      "noPicture": "A crewmate finds a website's text editors where it missed them before; no view in the app changes.",
+      "noDocsSite": "No page says which parts of a website a crewmate can type in.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

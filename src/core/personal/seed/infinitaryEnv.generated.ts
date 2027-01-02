@@ -91,7 +91,7 @@ declare module "@infinitary/contracts" {
 
   /**
    * Physical-system observations, not task limits or available scheduling capacity.
-   * A panel sees installed memory, the one memory-used figure, Mac pressure, known disks and graphics use.
+   * A panel sees installed memory, the one memory-used figure, memory pressure, known disks, graphics and network use.
    * It does not see the raw counts, so it cannot compute its own RAM used.
    * Unknown never means zero usage. A missing figure is unknown, never zero.
    * Ages come from the home's receiver, not a computer's wall clock.
@@ -113,7 +113,7 @@ declare module "@infinitary/contracts" {
           cpu: { logicalCpus: number; idleFraction: number };
           memory: {
             totalBytes: number;
-            /** Absent when this reading did not carry a Mac pressure level. */
+            /** Absent when this reading did not carry a memory pressure level, as on Windows. */
             memoryPressure?: "normal" | "warning" | "critical";
           };
           /**
@@ -121,6 +121,34 @@ declare module "@infinitary/contracts" {
            * Apple chip reads. Absent means unknown, never zero.
            */
           graphics?: { busyFraction: number };
+          /**
+           * How fast the computer receives and sends over its own network ports,
+           * in bytes a second. Absent means unknown, never zero.
+           */
+          network?: {
+            receivedBytesPerSecond: number;
+            sentBytesPerSecond: number;
+            /**
+             * What a share of the link is measured against: what the computer
+             * received while its link was full for a whole minute, and what it
+             * receives now as a share of that, 0 to 1. Absent until that was
+             * seen: nothing shows the link's speed, so its share is unknown.
+             */
+            link?: { bytesPerSecond: number; receivedShare: number };
+            /**
+             * The one task that fills the link of a computer someone uses: for a
+             * whole minute it took at least half of what arrived, \`part\` from 0 to
+             * 1, and answers came at least 100 ms late. Absent when no task does,
+             * or nobody can tell, as on Windows for most downloads.
+             */
+            filledBy?: {
+              taskId: string;
+              receivedBytesPerSecond: number;
+              part: number;
+              lateMs: number;
+              overMs: number;
+            };
+          };
         };
       }
     | {
@@ -202,7 +230,9 @@ declare module "@infinitary/contracts" {
 
   /**
    * One of the moves on a task: the task record's own buttons and the
-   * task board's. \`start-task\` starts it now; \`start-again\` replaces dropped work; \`stop-task\` drops started work,
+   * task board's. \`start-task\` starts it now; \`start-again\` replaces dropped work; \`start-anyway\`
+   * starts work that waits for a computer with room, on the one its \`queueWait.startNow\` names, so ask
+   * the person first (\`startAnywayAsk\`); \`stop-task\` drops started work,
    * keeping a copy of what it did; \`continue-task\` tells an interrupted
    * crewmate to carry on; \`drop-task\` drops work that never started;
    * \`queue-task\` lets never-started work start by itself once nothing holds
@@ -212,6 +242,7 @@ declare module "@infinitary/contracts" {
   export type PanelTaskMove =
     | "start-task"
     | "start-again"
+    | "start-anyway"
     | "stop-task"
     | "continue-task"
     | "drop-task"
@@ -284,12 +315,25 @@ declare module "@infinitary/contracts" {
      */
     waitChain?: { on: string; end?: string; until?: number; update?: true };
     /** The home’s dated start-wait line, also read by the first mate. */
-    queueWait?: { line: string; since?: number; starts?: number };
+    queueWait?: {
+      line: string;
+      since?: number;
+      starts?: number;
+      /** While it waits for a computer with room: the one \`start-anyway\` starts it on, and what that computer is short of. */
+      startNow?: { computer: string; short: "critical" | "warning" | "memory" | "processor" };
+    };
+    /**
+     * What the first mate asked of it that the app is carrying out now, such as its close, worded
+     * with when it was asked (\`since\`, epoch ms). Absent otherwise, and on an older home.
+     */
+    savedAsk?: { line: string; since: number };
     /**
      * Started work that went back to the backlog: when it went. It waits for Start with its work
      * kept. Absent otherwise, and on an older home.
      */
     backlogSince?: number;
+    /** A plan the captain saved, in the backlog: \`start-task\` brings its card back and builds nothing. */
+    savedPlan?: true;
     /** On a backlog parent that runs no program and nothing blocks: its open parts' status. */
     partsStatus?: "waiting" | "interrupted" | "working" | "starting" | "idle" | "queued" | "backlog";
     /** Its project's tags it carries, alphabetical, with who set each; absent while none. */
@@ -650,6 +694,11 @@ declare module "@infinitary/contracts" {
          * not confirmed, never refused. Absent otherwise, and from an older home.
          */
         unconfirmed?: true;
+        /**
+         * Its pull request merged at a version the app does not know, so which changes went in is not
+         * known: Try again puts them back in line. Absent otherwise, and from an older home.
+         */
+        mergedUnknown?: true;
       } | null;
       /** In the host's own merge queue. */
       queued: boolean;
@@ -704,7 +753,7 @@ declare module "@infinitary/contracts" {
       review: PanelBatchTask | null;
       /** Its kept approval covers a newer version, which goes in line once its checks pass. */
       rejoins: boolean;
-      /** An outside pull request its kept approval merges alone. */
+      /** A reviewed pull request its kept approval merges alone. */
       alone: boolean;
     })[];
     /** The batches that ended in the last day, oldest first. */
@@ -1072,6 +1121,32 @@ declare module "@infinitary/contracts" {
     task?: string;
   };
 
+  /**
+   * The person's own click on a direction's exact words and reach, for one revision: on a card that
+   * showed them (by id and title), or their own change in the window.
+   */
+  export type PanelKnowledgeDirectionConfirmed = {
+    from: "card" | "window";
+    card?: string;
+    title?: string;
+    at: number;
+  };
+
+  /**
+   * What a direction waits on the person's click for, on the app's own card: a first yes to its current
+   * words, or a change, retirement or resumption of one they confirmed. The direction stays as it is until then.
+   */
+  export type PanelKnowledgeDirectionWaiting = {
+    kind: "confirm" | "change" | "retire" | "resume";
+    text?: string;
+    scope?: string;
+    scopeName?: string;
+    until?: PanelKnowledgeDirectionUntil;
+    reason: string;
+    card: string;
+    at: number;
+  };
+
   /** Standing instructions or advice, distinct from findings. Reads never grant permission. */
   export type PanelKnowledgeDirectionRow = {
     id: string;
@@ -1087,6 +1162,12 @@ declare module "@infinitary/contracts" {
     heard?: PanelKnowledgeDirectionHeard;
     /** The task whose finish retires the direction, by id and key; absent when none does. */
     until?: PanelKnowledgeDirectionUntil;
+    /** The person's click on the current revision; absent while the direction is only guidance. */
+    confirmed?: PanelKnowledgeDirectionConfirmed;
+    /** When the first mate paused the confirmed revision; it approves nothing until the person resumes it. */
+    paused?: number;
+    /** The change, or first yes, a card asks the person for. */
+    waiting?: PanelKnowledgeDirectionWaiting;
   };
 
   /** The task a direction is kept until: the app retires the direction when that task is done. */
@@ -1116,6 +1197,9 @@ declare module "@infinitary/contracts" {
       at: number;
       heard?: PanelKnowledgeDirectionHeard;
       until?: PanelKnowledgeDirectionUntil;
+      confirmed?: PanelKnowledgeDirectionConfirmed;
+      /** The words this revision replaced; absent when it kept them. */
+      was?: string;
     }[];
     page: number;
     total: number;

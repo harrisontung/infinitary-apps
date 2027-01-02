@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import type { BrowserCommandContext } from "vitest/node";
-import type { IdleReading, LayoutProbe, LayoutReading } from "./browserProvided";
+import type { IdleReading, LayoutProbe, LayoutReading, MarkedOffReading } from "./browserProvided";
 
 /**
  * The journeys' own Playwright helpers, run on a plain page of the browser
@@ -140,5 +140,113 @@ export async function firstmateIdleReadings(
     await idle;
     readings.push({ read: await character.getAttribute("data-read"), resolved });
     return readings;
+  });
+}
+
+/**
+ * The element a press lands on when `clickOnPage` of `tests/e2e/taskBrowser.ts`
+ * clicks the link of a page that has just opened. The page is a frame of
+ * 1280 by 800, and the view's picture of it stands as the app draws it:
+ * centred, at most 234 points high, its presses read at the size it is
+ * labelled with. As Chrome's first picture can be, it is 1158 pixels wide
+ * under that label, and the full one replaces it once the helper has read it
+ * twice, or as the pointer reaches it, whichever comes first.
+ */
+export async function pressOnNewPicture(context: BrowserCommandContext): Promise<string | null> {
+  const { clickOnPage } = await context.project.import<typeof import("../e2e/taskBrowser")>(
+    join(context.project.config.root, "tests/e2e/taskBrowser.ts"),
+  );
+  return onPlainPage(context, async (page) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.setContent(`<!doctype html><body style="margin: 0">
+      <div data-card-layer><div data-stage-entry="shown"><div data-task-browser="new"
+        style="display: flex; justify-content: center; width: 886px">
+        <canvas data-browser-canvas data-browser-frame-size="1280x800" width="1158" height="800"
+          style="display: block; max-width: 100%; max-height: 234px"></canvas>
+      </div></div></div>
+      <iframe width="1280" height="800" style="border: 0"
+        srcdoc='<!doctype html><body style="font: 18px sans-serif"><a id="shop" href="#shop">Shop</a>'></iframe>`);
+    await page.evaluate(() => {
+      const canvas = document.querySelector("canvas") as HTMLCanvasElement;
+      const pen = canvas.getContext("2d") as CanvasRenderingContext2D;
+      const read = pen.getImageData.bind(pen);
+      const whole = () => {
+        if (canvas.width !== 1280) canvas.width = 1280;
+      };
+      let reads = 0;
+      pen.getImageData = (...at: Parameters<typeof read>) => {
+        const pixels = read(...at);
+        reads += 1;
+        if (reads === 2) whole();
+        return pixels;
+      };
+      canvas.addEventListener("mousemove", whole);
+      canvas.addEventListener("mousedown", (event) => {
+        const drawn = canvas.getBoundingClientRect();
+        const under = document
+          .querySelector("iframe")
+          ?.contentDocument?.elementFromPoint(
+            ((event.clientX - drawn.left) * 1280) / drawn.width,
+            ((event.clientY - drawn.top) * 800) / drawn.height,
+          );
+        canvas.dataset.pressed = under?.id || under?.localName || "nothing";
+      });
+    });
+    await page.frameLocator("iframe").locator("#shop").waitFor();
+    const site = page.frames()[1];
+    const app = {
+      evaluate: (_read: unknown, wanted: { expression: string }) =>
+        site?.evaluate(wanted.expression),
+    } as unknown as Parameters<typeof clickOnPage>[0];
+    await clickOnPage(app, page, "new", "about:srcdoc", "shop");
+    return page.locator("canvas").getAttribute("data-pressed");
+  });
+}
+
+/**
+ * Sends `key` with `pressKey` of `tests/e2e/windowKeys.ts` to a button that
+ * is marked off, as Secrets' Clear now is until the copy's own reply
+ * arrives: it takes focus and drops a press. With `comesOn` the button comes
+ * on by itself after 30 frames, for a press that waits for it. Without it the
+ * button stays off, so a key that goes at once is heard while it is off
+ * however slow the machine, and one that waits never arrives.
+ */
+export async function keyOnMarkedOff(
+  context: BrowserCommandContext,
+  key: string,
+  { comesOn = false, whileOff = false }: { comesOn?: boolean; whileOff?: boolean } = {},
+): Promise<MarkedOffReading> {
+  const { pressKey } = await context.project.import<typeof import("../e2e/windowKeys")>(
+    join(context.project.config.root, "tests/e2e/windowKeys.ts"),
+  );
+  return onPlainPage(context, async (page) => {
+    await page.setContent(
+      '<!doctype html><button aria-disabled="true">Clear now</button><button>Next</button>',
+    );
+    const button = page.getByRole("button", { name: "Clear now" });
+    await button.evaluate((node, comesOn) => {
+      const isOff = () => node.getAttribute("aria-disabled") === "true";
+      node.dataset.presses = "0";
+      node.addEventListener("click", () => {
+        if (!isOff()) node.dataset.presses = String(Number(node.dataset.presses) + 1);
+      });
+      node.addEventListener("keydown", () => {
+        node.dataset.heard = isOff() ? "off" : "on";
+      });
+      if (!comesOn) return;
+      let frames = 0;
+      const frame = () => {
+        if (node.dataset.heard !== undefined) return;
+        frames += 1;
+        if (frames < 30) requestAnimationFrame(frame);
+        else node.removeAttribute("aria-disabled");
+      };
+      requestAnimationFrame(frame);
+    }, comesOn);
+    await pressKey(button, key, { whileOff });
+    return {
+      heard: await button.getAttribute("data-heard"),
+      presses: Number(await button.getAttribute("data-presses")),
+    };
   });
 }

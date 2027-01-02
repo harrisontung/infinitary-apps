@@ -7,23 +7,16 @@ import android.os.SystemClock
 import android.view.View
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.padding
@@ -34,7 +27,6 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -46,7 +38,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -60,7 +51,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -70,10 +60,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -85,12 +73,10 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
 import com.getinfinitary.app.scene.CrewSceneHost
+import com.getinfinitary.kit.PhoneAllowMenu
 import com.getinfinitary.kit.PhoneCard
 import com.getinfinitary.kit.PhoneCardDeckOrder
-import com.getinfinitary.kit.PhoneCardLinks
 import com.getinfinitary.kit.PhoneChrome
 import com.getinfinitary.kit.PhoneMessages
 import com.getinfinitary.kit.PhoneNewWalk
@@ -102,7 +88,6 @@ import com.getinfinitary.kit.PhoneSwipeCardVersion
 import com.getinfinitary.kit.PhoneSwipeDecideMotion
 import com.getinfinitary.kit.PhoneSwipeDecision
 import com.getinfinitary.kit.PhoneSwipeFlights
-import com.getinfinitary.kit.PhoneSwipeHold
 import com.getinfinitary.kit.PhoneSwipeMenuRow
 import com.getinfinitary.kit.PhoneSwipeOutcome
 import com.getinfinitary.kit.PhoneSwipeSide
@@ -122,21 +107,20 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sign
 
-/** A card's press, built when its button, throw or menu pick asked and sent when called. */
-typealias CardSend = suspend () -> Unit
-
 /**
- * How Swipe to decide's deck reaches the shown card's page ([CardPage]), which fills it in while it is the card shown:
- * the card's state a throw reads, the press a throw or a menu pick holds, a menu row's own press, and the step to the
- * first open question when a throw asks for an answer first. `flush` is the deck's, which every button's tap calls first.
+ * How Home's row and Swipe to decide's deck reach the shown card's page ([CardPage]), which fills it in while it is the card
+ * shown: the card's state a throw reads, the press a throw or a menu pick holds, a menu row's own press, and the step to
+ * the first open question when a throw asks for an answer first. `hold` is Home's own, which a tapped choice waits in and a
+ * press that goes at once sends first.
  */
-class CardDeckBridge {
+internal class CardDeckBridge(val hold: PressHold) {
     var cardId: String? = null
     var state: () -> PhoneSwipeCardState = { PhoneSwipeCardState(canChange = false) }
+    /** The card with the footer its page draws now, whose buttons a throw presses ([PhoneAllowMenu.card]). */
+    var drawn: PhoneCard? = null
     var prepare: (PhoneSwipeOutcome) -> CardSend? = { null }
     var press: (JsonElement) -> Unit = {}
     var answerFirst: () -> Unit = {}
-    var flush: (() -> Unit)? = null
 }
 
 /** The throw's menu, kept with the card version it opened on, so a card that changes under it closes it. */
@@ -172,10 +156,13 @@ private enum class DeckBuilt { Edge, Page, Whole }
 /** The deck lies still this long before it builds the card underneath, so a quick next throw is not met by that work. */
 internal const val DECK_SETTLES_MS = 450L
 
+/** The size the right arrow's page loads at, behind the edges of the cards underneath. */
+private const val ARROW_SCALE = 0.8f
+
 /**
  * Swipe to decide's deck (docs/android.md, "Swipe to decide"), which takes the card row's place while the switch is on:
  * the shown card on top, the next one drawn under it and a third card's edge, a sideways throw that presses the main
- * choice or the other side, the reason a throw cannot decide, the menu, and the 4-second hold with Undo and Ctrl+Z.
+ * choice or the other side, the reason a throw cannot decide and the menu. A choice waits in Home's `hold` ([PressHold]).
  *
  * The card follows the finger on screen in both layout directions: its offset is a physical `translationX`, never a
  * mirrored offset, and the side a throw heads to is read from the finger's travel (`PhoneSwipeSide.from`). A drag that
@@ -185,7 +172,7 @@ internal const val DECK_SETTLES_MS = 450L
 internal fun CardDeck(
     session: PhoneSession, stage: List<PhoneCard>, bodies: MutableMap<String, Int>, fieldPhotos: CardFieldPhotos, modifier: Modifier, panels: PanelsModel?,
     pagerKeys: PagerKeys?, keeper: CardBodyKeeper?, typing: CardTyping?, pagerAside: Boolean, snug: Boolean, inView: (PhoneCard?) -> Unit,
-    onHidePast: () -> Unit, scene: CrewSceneHost,
+    onHidePast: () -> Unit, scene: CrewSceneHost, hold: PressHold, undo: () -> Unit,
 ) {
     val drawn = LocalDrawn.current
     SideEffect { drawn("deck") }
@@ -195,30 +182,33 @@ internal fun CardDeck(
     val view = LocalView.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val scope = rememberCoroutineScope()
-    val bridge = remember { CardDeckBridge() }
-    val hold = remember { PhoneSwipeHold<CardSend>() }
+    val bridge = remember(hold) { CardDeckBridge(hold) }
     val flights = remember { PhoneSwipeFlights() }
-    // The hold and the flights are plain objects, so a change to either bumps this for the deck to draw again.
-    var held by remember { mutableIntStateOf(0) }
-    var selected by remember { mutableStateOf(stage.firstOrNull()?.id) }
-    var x by remember { mutableFloatStateOf(0f) }
+    // The flights are a plain object, so a change to them bumps this for the deck to draw again.
+    var flown by remember { mutableIntStateOf(0) }
+    // Undo brought the last card back, so the deck starts with it on its way in.
+    val arriving = remember { hold.back?.takeIf { back -> stage.any { it.id == back.card } } }
+    var selected by remember { mutableStateOf(arriving?.card ?: stage.firstOrNull()?.id) }
+    var x by remember { mutableFloatStateOf(arriving?.from?.takeIf { ValueAnimator.areAnimatorsEnabled() }?.let { it * view.width } ?: 0f) }
     var dim by remember { mutableFloatStateOf(0f) }
     var progress by remember { mutableFloatStateOf(0f) }
     var drag by remember { mutableStateOf<DeckDrag?>(null) }
     var grab by remember { mutableStateOf<DeckGrab?>(null) }
     // Counts the moves begun, so one that starts and ends between two compositions still lets the held arrivals go.
     var moves by remember { mutableIntStateOf(0) }
-    var built by remember { mutableStateOf("" to DeckBuilt.Edge) }
+    // How much of each card's page is built; one that says nothing of a card means its edge alone.
+    var built by remember { mutableStateOf(emptyMap<String, DeckBuilt>()) }
+    // INF-20538: the right arrow's card when it is not the one underneath, whose page loads out of sight behind the deck.
+    // The resting deck's preparation sets it, and so does a card that makes way for another (`makesWay`): a touch, a throw
+    // or a landing neither makes a page nor lets one go.
+    var arrow by remember { mutableStateOf<String?>(null) }
     var menu by remember { mutableStateOf<DeckMenu?>(null) }
     var reason by remember { mutableStateOf<String?>(null) }
-    var notSent by remember { mutableStateOf<String?>(null) }
-    var heldAt by remember { mutableLongStateOf(0L) }
-    var heldDirection by remember { mutableFloatStateOf(1f) }
     var cardWidth by remember { mutableIntStateOf(0) }
     var cardHeight by remember { mutableIntStateOf(0) }
     var deckLeft by remember { mutableFloatStateOf(0f) }
     var stageWidth by remember { mutableIntStateOf(0) }
-    val jobs = remember { arrayOfNulls<Job>(3) } // 0: the card's move, 1: the hold's timer, 2: the reason's fade
+    val jobs = remember { arrayOfNulls<Job>(2) } // 0: the card's move, 1: the reason's fade
     val reach by session.reach.collectAsState()
     val changesOff by session.changesOff.collectAsState()
     val inReach = reach == PhoneReach.InReach
@@ -229,15 +219,22 @@ internal fun CardDeck(
     val motion = ValueAnimator.areAnimatorsEnabled()
     val stageNow by rememberUpdatedState(stage)
     val canChangeNow by rememberUpdatedState(canChange)
-    val hidden = held.let { hold.hidden }
+    val hidden = hold.hidden
     val ids = stage.map { it.id }
     val previous = remember { arrayOf(ids) }
-    val shownId = PhoneCardDeckOrder.keeps(selected, previous = previous[0], ids = ids, hidden = hidden)
+    val isNew: (PhoneCard) -> Boolean = { card -> card.panelEntryId?.let { panels?.isNew(it) == true } ?: !card.currentUpdateSeen }
+    var walk by remember { mutableStateOf(PhoneNewWalk()) }
+    // INF-20538: the new cards, the one set every reader of the deck's order takes, so the card the deck prepares is the
+    // card it draws underneath and the card that comes up. One this phone showed is out of it whether or not the computer
+    // took its sighting, or the same card would come up after every swipe until the phone reconnects.
+    val newCards = stage.filter { isNew(it) && PhoneNewWalk.key(it) !in walk.read }.mapTo(mutableSetOf()) { it.id }
+    val newNow by rememberUpdatedState<Set<String>>(newCards)
+    val shownId = PhoneCardDeckOrder.keeps(selected, previous = previous[0], ids = ids, fresh = newCards, hidden = hidden)
     SideEffect { previous[0] = ids; if (selected != shownId) selected = shownId }
     val top = stage.firstOrNull { it.id == shownId }
     val kept = (grab?.under ?: menu?.under).orEmpty().filter { it != shownId && it !in hidden && it in ids }
-    val fresh = shownId?.let { PhoneCardDeckOrder.underneath(it, ids, hidden) }.orEmpty()
-    val under = (kept + fresh.filter { it !in kept }).take(2).mapNotNull { id -> stage.firstOrNull { it.id == id } }
+    val ordered = shownId?.let { PhoneCardDeckOrder.underneath(it, ids, newCards, hidden) }.orEmpty()
+    val under = (kept + ordered.filter { it !in kept }).take(2).mapNotNull { id -> stage.firstOrNull { it.id == id } }
     val showable = stage.filter { it.id !in hidden }
 
     // The frame rate the crew scene's level allows (docs/android.md, "The crew scene"), asked of the window while the deck
@@ -245,7 +242,7 @@ internal fun CardDeck(
     val level by scene.kept
     // `x` changes at every step of a move, so only whether it is zero reaches the composition.
     val away by remember { derivedStateOf { x != 0f } }
-    val moving = drag != null || grab != null || held.let { flights.flying } || away
+    val moving = drag != null || grab != null || flown.let { flights.flying } || away
     if (Build.VERSION.SDK_INT >= 35) {
         val top = view.display?.refreshRate ?: 60f
         val rate = level.rate(top).takeIf { it > 0f } ?: min(top, 30f)
@@ -266,22 +263,47 @@ internal fun CardDeck(
     DisposableEffect(session) { onDispose { session.cardsMove(false) } }
 
     // The card underneath is built once the deck rests, in two frames: its page, then its body's WebView. A throw that
-    // comes sooner builds it at the touch.
+    // comes sooner builds it at the touch. The right arrow's card follows it the same way, on a phone with room for a
+    // neighbour's body.
     val next = under.firstOrNull()
-    val nextBuilt = if (built.first == next?.id) built.second else DeckBuilt.Edge
+    // Only a card whose page the deck holds says how much of it is built: a card that left and came up again later, as the
+    // next one does at Undo, would otherwise have its whole page made in a landing.
+    val standing = remember { arrayOf(emptySet<String>()) }
+    // Read whichever card asks: Compose draws the deck again only for a value its last draw read, and `standing` is none.
+    val pages = built
+    fun builtOf(card: PhoneCard?) = card?.id?.takeIf { it in standing[0] }?.let { pages[it] } ?: DeckBuilt.Edge
+    val nextBuilt = builtOf(next)
+    val neighbours = remember { if (context.getSystemService(ActivityManager::class.java).memoryClass >= 192) 1 else 0 }
+    val afterShown = if (neighbours > 0 && showable.size > 2) showable[(showable.indexOfFirst { it.id == shownId } + 1) % showable.size] else null
+    val arrowCard = afterShown?.takeIf { it.id != next?.id && it.panelEntryId == null }
+    // A new card that arrives takes the place underneath, and the card loaded there can become the arrow's: its page stays.
+    val behind = listOfNotNull(showable.firstOrNull { it.id == arrow }, arrowCard)
+        .firstOrNull { it.id != shownId && it.id != next?.id && builtOf(it) != DeckBuilt.Edge }
+    SideEffect { standing[0] = setOfNotNull(shownId, next?.id.takeIf { nextBuilt != DeckBuilt.Edge }, behind?.id) }
+    fun builds(id: String, how: DeckBuilt) {
+        built = built.filterKeys { it in standing[0] } + (id to how)
+        standing[0] += id
+    }
     // How often a touch or a turn said what stays whole. The preparing below ends only when the deck draws again, so its
     // next step can still run after one: it would take the page from the card Undo flies back over, which went empty.
     val claims = remember { intArrayOf(0) }
-    fun staysWhole(id: String) { claims[0]++; built = id to DeckBuilt.Whole }
-    LaunchedEffect(next?.id, moving) {
-        val id = next?.id ?: return@LaunchedEffect
-        if (moving || nextBuilt == DeckBuilt.Whole) return@LaunchedEffect
+    fun staysWhole(id: String) { claims[0]++; builds(id, DeckBuilt.Whole) }
+    // Keyed by whatever raises the claims too: with a new card waiting, a turn leaves the same card underneath.
+    LaunchedEffect(next?.id, arrowCard?.id, shownId, moving, moves) {
+        if (moving || next == null) return@LaunchedEffect
         val claim = claims[0]
         delay(DECK_SETTLES_MS)
-        if (claims[0] != claim) return@LaunchedEffect
-        built = id to DeckBuilt.Page
-        repeat(2) { withFrameNanos {} }
-        if (claims[0] == claim) built = id to DeckBuilt.Whole
+        for (id in listOfNotNull(next.id, arrowCard?.id)) {
+            if (claims[0] != claim) return@LaunchedEffect
+            if (id != next.id) arrow = id
+            if (built[id] == DeckBuilt.Whole && id in standing[0]) continue
+            builds(id, DeckBuilt.Page)
+            repeat(2) { withFrameNanos {} }
+            if (claims[0] != claim) return@LaunchedEffect
+            builds(id, DeckBuilt.Whole)
+            repeat(2) { withFrameNanos {} }
+        }
+        if (arrowCard == null && claims[0] == claim) arrow = null
     }
 
     fun move(to: Float, done: () -> Unit = {}) {
@@ -302,7 +324,7 @@ internal fun CardDeck(
         begins()
         grab = DeckGrab(under.map { it.id }, stage.map { it.id })
         next?.let { staysWhole(it.id) }
-        notSent = null; reason = null
+        hold.notSent = null; reason = null
     }
 
     /** The shown card left while a finger held it: the card in its place stands still. */
@@ -310,76 +332,54 @@ internal fun CardDeck(
 
     fun say(words: String?) {
         reason = words
-        jobs[2]?.cancel()
-        if (words != null) jobs[2] = scope.launch { delay(2_000); reason = null }
-    }
-
-    fun send(entry: PhoneSwipeHold.Entry<CardSend>) {
-        held++
-        session.launch {
-            try { entry.payload() } catch (_: Exception) {
-            } finally { hold.settled(entry.version.cardId); held++ }
-        }
-    }
-
-    fun take(effect: PhoneSwipeHold.Effect<CardSend>) {
-        if (effect is PhoneSwipeHold.Effect.Send) send(effect.entry)
-        held++
-    }
-
-    /** Sends a held choice at once: the next throw, a button's tap, opening the menu, leaving the app or the switch going off. */
-    fun flush() { jobs[1]?.cancel(); take(hold.flush()) }
-    SideEffect { bridge.flush = ::flush }
-
-    /** The card on screen makes way for another: it keeps the page it has, wherever the deck puts it next. */
-    fun makesWay(to: String) { shownId?.takeIf { it != to }?.let(::staysWhole) }
-
-    fun undo(): Boolean {
-        val effect = hold.undo() as? PhoneSwipeHold.Effect.Undone ?: return false
         jobs[1]?.cancel()
-        flights.cancel()
-        menu = null
-        notSent = null
-        drag = null
-        grab = null
-        held++
-        makesWay(effect.entry.version.cardId)
-        selected = effect.entry.version.cardId
-        // The card comes back from the side it went, over the one on screen, which stays drawn until it lands.
-        if (motion) {
+        if (words != null) jobs[1] = scope.launch { delay(2_000); reason = null }
+    }
+
+    /**
+     * The card on screen makes way for another: it keeps the page it has, wherever the deck puts it next. A new card can
+     * hold the place underneath, so its page then stands where the right arrow's does until the deck rests.
+     */
+    fun makesWay(to: String) {
+        val leaves = shownId?.takeIf { it != to } ?: return
+        staysWhole(leaves)
+        if (neighbours > 0) arrow = leaves
+    }
+
+    /** Undo's card comes back from the side it was thrown to, over the one on screen, which stays drawn until it lands; a tapped one, or one whose choice was not sent, takes its place. */
+    fun bringBack(back: PressHold.Back) {
+        makesWay(back.card)
+        selected = back.card
+        if (!back.undone) return
+        flights.cancel(); flown++
+        menu = null; drag = null; grab = null
+        if (motion && back.from != null) {
             grab = DeckGrab(listOfNotNull(shownId), ids)
-            x = heldDirection * (cardWidth + 64 * density.density)
+            x = back.from * (cardWidth + 64 * density.density)
             move(0f) { grab = null }
-        } else { x = 0f; dim = 0f }
-        return true
+        } else { jobs[0]?.cancel(); x = 0f; dim = 0f }
     }
-
-    fun drop(effect: PhoneSwipeHold.Effect<CardSend>, words: (Boolean) -> String?) {
-        val dropped = effect as? PhoneSwipeHold.Effect.Dropped ?: return
-        jobs[1]?.cancel()
-        val open = stageNow.any { it.id == dropped.entry.version.cardId }
-        notSent = words(open)
-        if (open) { makesWay(dropped.entry.version.cardId); selected = dropped.entry.version.cardId }
-        held++
+    val bringsHere: (PressHold.Back) -> Unit = { bringBack(it) }
+    val bringsNow by rememberUpdatedState(bringsHere)
+    val keyboardThere = rememberKeyboardUp()
+    DisposableEffect(hold) {
+        val brings: (PressHold.Back) -> Unit = { bringsNow(it) }
+        hold.back = null
+        hold.bringsBack = brings
+        hold.wentOn = keyboardThere
+        if (x != 0f) move(0f)
+        onDispose {
+            flights.cancel()
+            if (hold.bringsBack === brings) hold.bringsBack = null
+            if (hold.wentOn === keyboardThere) hold.wentOn = null
+        }
     }
 
     val versions = stage.map(PhoneSwipeCardVersion::of)
     LaunchedEffect(versions) {
-        drop(hold.stackChanged(versions)) { open -> if (open) PhoneMessages.`phoneCardsSwipeNotSentChanged`() else PhoneMessages.`phoneCardsSwipeNotSentClosed`() }
         menu?.let { opened -> if (versions.firstOrNull { it.cardId == opened.version.cardId } != opened.version) menu = null }
-        held++
     }
-    LaunchedEffect(canChange) {
-        if (!canChange) menu = null
-        drop(hold.reachChanged(canChange)) { if (inReach) null else PhoneMessages.`phoneCardsSwipeNotSentOutOfReach`(`computer` = computer) }
-    }
-    // Leaving the app and turning the switch off send a held choice at once.
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    DisposableEffect(lifecycle) {
-        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) flush() }
-        lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer); flush(); flights.cancel() }
-    }
+    LaunchedEffect(canChange) { if (!canChange) menu = null }
 
     fun commit(card: PhoneCard, side: PhoneSwipeSide, outcome: PhoneSwipeOutcome, label: String, from: DeckMenu? = null) {
         if (flights.flying) return
@@ -389,28 +389,20 @@ internal fun CardDeck(
         val version = PhoneSwipeCardVersion.of(card)
         if (from != null) grab = DeckGrab(from.under, from.stack)
         val before = grab?.stack ?: stageNow.map { it.id }
-        val drawn = grab?.under?.firstOrNull() ?: PhoneCardDeckOrder.underneath(card.id, before, hold.hidden).firstOrNull()
+        val drawn = grab?.under?.firstOrNull() ?: PhoneCardDeckOrder.underneath(card.id, before, newNow, hold.hidden).firstOrNull()
         val direction = side.physicalDirection(rtl).toFloat()
-        heldDirection = direction
-        held++
-        val land = {
+        flown++
+        val land = land@{
             val live = stageNow.firstOrNull { it.id == card.id }
             if (!flights.isCurrent(token)) Unit
             else if (!canChangeNow || live == null || PhoneSwipeCardVersion.of(live) != version) {
-                flights.cancel(); held++
+                flights.cancel(); flown++
                 if (live != null) glideBack() else { x = 0f; dim = 0f; drag = null; grab = null }
             } else if (flights.land(token)) {
-                val (holding, effect) = hold.hold(version, label, send)
-                selected = PhoneCardDeckOrder.comesUp(card.id, drawn, before, stageNow.map { it.id }, hold.hidden)
+                flown++
+                if (!hold.take(version, label, direction, send)) { glideBack(); return@land }
+                selected = PhoneCardDeckOrder.comesUp(card.id, drawn, before, stageNow.map { it.id }, newNow, hold.hidden)
                 x = 0f; dim = 0f; drag = null; grab = null
-                notSent = null
-                heldAt = SystemClock.uptimeMillis()
-                jobs[1]?.cancel()
-                take(effect)
-                jobs[1] = scope.launch {
-                    delay(PhoneSwipeDecideMotion.UNDO_HOLD_MS)
-                    take(hold.timerFired(holding))
-                }
             }
         }
         if (motion) move(direction * (cardWidth + 64 * density.density)) { land() }
@@ -418,7 +410,7 @@ internal fun CardDeck(
     }
 
     fun words(card: PhoneCard, outcome: PhoneSwipeOutcome, state: PhoneSwipeCardState): String? = when (outcome) {
-        is PhoneSwipeOutcome.PressAction -> outcome.action["label"].text ?: PhoneMessages.`phoneCardsChooseFallback`()
+        is PhoneSwipeOutcome.PressAction -> card.label(outcome.action) ?: PhoneMessages.`phoneCardsChooseFallback`()
         is PhoneSwipeOutcome.PressNote -> outcome.label
         PhoneSwipeOutcome.PutAside -> card.value["corner"]["label"].text ?: PhoneMessages.`cardLeaveAside`()
         is PhoneSwipeOutcome.OpenMenu -> PhoneMessages.`phoneCardsSwipeChoose`()
@@ -433,10 +425,11 @@ internal fun CardDeck(
         val state = bridge.state()
         // A question must open on the card, not send a choice through the deck’s Undo hold.
         if (row.action["confirmDiscard"].flag || PhoneTheirs.carefulQuestion(live.value, row.action) != null ||
-            PhoneSwipeDecision.onMac(row.action, live) || PhoneSwipeDecision.isSecretAction(row.action, state.isSecretsApproval)) {
+            PhoneSwipeDecision.onMac(row.action, live) || PhoneSwipeDecision.opensBrowser(row.action) || PhoneSwipeDecision.signsIn(row.action) ||
+            PhoneSwipeDecision.isSecretAction(row.action, state.isSecretsApproval)) {
             bridge.press(row.action); return
         }
-        commit(live, PhoneSwipeSide.TowardOther, PhoneSwipeOutcome.PressAction(row.action), row.action["label"].text ?: PhoneMessages.`phoneCardsChooseFallback`(), opened)
+        commit(live, PhoneSwipeSide.TowardOther, PhoneSwipeOutcome.PressAction(row.action), live.label(row.action) ?: PhoneMessages.`phoneCardsChooseFallback`(), opened)
     }
 
     val decideLine = { PhoneSwipeDecideMotion.decideDistance(cardWidth / density.density.toDouble()) }
@@ -447,7 +440,7 @@ internal fun CardDeck(
         val side = PhoneSwipeSide.from(travel.toDouble(), rtl)
         if (side == null || bridge.cardId != card.id) { drag = null; x = 0f; dim = 0f; return }
         val state = bridge.state()
-        val outcome = PhoneSwipeDecision.resolve(card, side, state)
+        val outcome = PhoneSwipeDecision.resolve(bridge.drawn ?: card, side, state)
         val dp = abs(travel) / density.density
         val line = decideLine()
         progress = if (line > 0) min(1f, (dp / line).toFloat()) else 0f
@@ -471,12 +464,12 @@ internal fun CardDeck(
                 glideBack()
             }
             is PhoneSwipeOutcome.OpenMenu -> {
-                flush()
+                hold.flush()
                 glideBack()
                 val stack = grab?.stack ?: stageNow.map { it.id }
                 menu = DeckMenu(
                     PhoneSwipeCardVersion.of(card), outcome.rows, SystemClock.uptimeMillis(),
-                    grab?.under ?: PhoneCardDeckOrder.underneath(card.id, stack, hold.hidden), stack,
+                    grab?.under ?: PhoneCardDeckOrder.underneath(card.id, stack, newNow, hold.hidden), stack,
                 )
             }
             else -> commit(card, now.side, outcome, now.words ?: PhoneMessages.`phoneCardsChooseFallback`())
@@ -487,8 +480,8 @@ internal fun CardDeck(
     // flight and show their card, going round the cards the deck shows.
     fun show(id: String?) {
         if (id == null) return
-        if (flights.flying) { flights.cancel(); held++ }
-        jobs[0]?.cancel(); x = 0f; dim = 0f; drag = null; grab = null; menu = null; notSent = null
+        if (flights.flying) { flights.cancel(); flown++ }
+        jobs[0]?.cancel(); x = 0f; dim = 0f; drag = null; grab = null; menu = null; hold.notSent = null
         makesWay(id)
         selected = id
     }
@@ -502,29 +495,20 @@ internal fun CardDeck(
     // from the first composition.
     val turnHere: (Int) -> Unit = { by -> turn(by) }
     val turnNow by rememberUpdatedState(turnHere)
-    val undoHere: () -> Boolean = { undo() }
-    val undoNow by rememberUpdatedState(undoHere)
     DisposableEffect(pagerKeys) {
         val turns: (Int) -> Unit = { turnNow(it) }
-        val undoes: () -> Boolean = { undoNow() }
         pagerKeys?.turn = turns
-        pagerKeys?.undo = undoes
-        onDispose {
-            if (pagerKeys?.turn === turns) pagerKeys.turn = null
-            if (pagerKeys?.undo === undoes) pagerKeys.undo = null
-        }
+        onDispose { if (pagerKeys?.turn === turns) pagerKeys.turn = null }
     }
     val shownCard by session.shownCard.collectAsState()
-    LaunchedEffect(shownCard) { shownCard?.card?.takeIf { id -> id in ids && id !in hold.hidden }?.let(::show) }
+    LaunchedEffect(shownCard) { shownCard?.card?.takeIf { id -> id in ids && id !in hidden }?.let(::show) }
     LaunchedEffect(top?.id) { panels?.shownCard = top?.panelEntryId }
     DisposableEffect(top) {
         inView(top)
         onDispose { inView(null) }
     }
-    val neighbours = remember { if (context.getSystemService(ActivityManager::class.java).memoryClass >= 192) 1 else 0 }
-    SideEffect { keeper?.keep(only = (listOfNotNull(top?.id) + under.take(neighbours).map { it.id }).toSet()) }
-    var walk by remember { mutableStateOf(PhoneNewWalk()) }
-    val isNew: (PhoneCard) -> Boolean = { card -> card.panelEntryId?.let { panels?.isNew(it) == true } ?: !card.currentUpdateSeen }
+    // The held card keeps its body, so Undo brings its page back as it was.
+    SideEffect { keeper?.keep(only = (listOfNotNull(top?.id, behind?.id, hold.current?.version?.cardId) + under.take(neighbours).map { it.id }).toSet()) }
     fun showNew() { walk.press(showable, top, isNew)?.let { press -> walk = press.walk; show(press.card.id) } }
     // A lambda, never `::showNew`, as in Home's row (`CardRow`): that reference kept the cards the deck first drew.
     val pressNew: () -> Unit = { showNew() }
@@ -576,14 +560,15 @@ internal fun CardDeck(
             )
             // The card underneath and the shown card are one list keyed by card, so the card that comes up keeps the page it
             // had underneath: only its place, its touch and what it says of being shown change. The page underneath takes no
-            // touch and no focus.
-            for (card in listOfNotNull(next?.takeIf { nextBuilt != DeckBuilt.Edge }, top)) key(card.id) {
+            // touch and no focus. The right arrow's page stands behind both edges, smaller than the one that covers it and
+            // clipped, so neither its rim nor its shadow shows.
+            for (card in listOfNotNull(behind, next?.takeIf { nextBuilt != DeckBuilt.Edge }, top)) key(card.id) {
                 val shown = card.id == top?.id
                 // The gesture outlives a redraw of the same card, such as a plan after its Critique, so it reads the
                 // card as it is now: a throw holding the version before would land on a stale card and send nothing.
                 val cardNow by rememberUpdatedState(card)
                 Box(
-                    Modifier.fillMaxSize().zIndex(if (shown) 1f else 0f).onSizeChanged { cardWidth = it.width; cardHeight = it.height }
+                    Modifier.fillMaxSize().zIndex(if (shown) 1f else if (card.id == behind?.id) -1f else 0f).onSizeChanged { cardWidth = it.width; cardHeight = it.height }
                         .then(if (!shown) Modifier.clearAndSetSemantics {} else Modifier.pointerInput(card.id, rtl, edgeLeft, edgeRight, windowWidth) {
                             val slop = viewConfiguration.touchSlop
                             awaitEachGesture {
@@ -622,12 +607,13 @@ internal fun CardDeck(
                 ) {
                     Box(Modifier.fillMaxSize().graphicsLayer {
                         if (shown) { translationX = x; rotationZ = lean() }
+                        else if (card.id == behind?.id) { translationY = peek.toPx(); scaleX = ARROW_SCALE; scaleY = scaleX; clip = true }
                         else { translationY = peek.toPx(); scaleX = PhoneSwipeDecideMotion.PEEK_SCALE; scaleY = scaleX }
                         transformOrigin = TransformOrigin(0.5f, 1f)
                     }) {
                         if (card.panelEntryId != null && panels != null) PanelCardPage(panels, card.id, shown)
                         else CardPage(
-                            session, card, shown, keepsBody = shown || (neighbours > 0 && nextBuilt == DeckBuilt.Whole), bodies, keeper, fieldPhotos, typing, snug,
+                            session, card, shown, keepsBody = shown || (neighbours > 0 && builtOf(card) == DeckBuilt.Whole), bodies, keeper, fieldPhotos, typing, snug,
                             atRest = shown && !moving && menu == null, onRead = { walk = walk.reading(cardNow) },
                             onHidePast = onHidePast, deck = bridge,
                         )
@@ -678,57 +664,17 @@ internal fun CardDeck(
                     .padding(horizontal = PhoneTheme.space4, vertical = PhoneTheme.space2).testTag("swipe-reason"),
             )
         }
-        notSent?.let {
-            Text(it, style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.warning,
-                modifier = Modifier.padding(horizontal = PhoneTheme.space4, vertical = 4.dp).testTag("swipe-not-sent"))
-        }
-        val holding = held.let { hold.current }
-        // Undo, its not-sent words, the reason pill and the swipe menu each hold the chrome shown while up (`PhoneChrome.Pin`).
+        NotSentLine(hold)
+        // The reason pill and the swipe menu each hold the chrome shown while up (`PhoneChrome.Pin`), as Undo does.
         val chrome = LocalHomeChrome.current
         val reasonUp = reason != null || drag?.let { it.outcome is PhoneSwipeOutcome.Resist && it.past } == true
-        LaunchedEffect(chrome, holding != null || notSent != null, reasonUp, menu != null) {
+        LaunchedEffect(chrome, reasonUp, menu != null) {
             chrome?.change {
-                pin(PhoneChrome.Pin.Undo, holding != null || notSent != null)
                 pin(PhoneChrome.Pin.Reason, reasonUp)
                 pin(PhoneChrome.Pin.Menu, menu != null)
             }
         }
-        // The captain's "Short Undo with arrows": beside the message box Undo leaves out the choice's name, and "N new" waits.
-        // With both, the pill outgrew the row, so the pager moved under the card and the card shrank as each choice landed,
-        // and grew back four seconds later.
-        val undoInPill = holding != null && chrome?.overRow == true
-        PagerPlace((showable.size > 1 || holding != null) && !pagerAside, PhoneMessages.`phoneCardsPagerPosition`(`position` = PhoneCardLinks.number(showable.indexOfFirst { it.id == shownId } + 1), `total` = PhoneCardLinks.number(showable.size)), undoInPill = undoInPill, pager = {
-            Row(
-                Modifier.fillMaxHeight().widthIn(min = if (undoInPill) chrome!!.restingPager.dp else 0.dp).testTag("card-pager"),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                PagerArrow(PhoneIcons.chevronLeft, PhoneNewWalk.newBefore(showable, top, isNew), "card-new-dot-previous") { turn(-1) }
-                if (holding != null) UndoCapsule(holding.label, heldAt, motion, level.rate(view.display?.refreshRate ?: 60f), inPill = undoInPill, modifier = if (undoInPill) Modifier.weight(1f, fill = false) else Modifier) { undo() }
-                else {
-                    var pagerMenu by remember { mutableStateOf(false) }
-                    Box {
-                        Text(
-                            PhoneMessages.`phoneCardsPagerPosition`(`position` = PhoneCardLinks.number(showable.indexOfFirst { it.id == shownId } + 1), `total` = PhoneCardLinks.number(showable.size)),
-                            style = PhoneFonts.mono, color = palette.secondary,
-                            modifier = Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { pagerMenu = true }
-                                .wrapContentHeight().padding(horizontal = PhoneTheme.space2).testTag("card-pager-count"),
-                        )
-                        DropdownMenu(pagerMenu, onDismissRequest = { pagerMenu = false }, containerColor = palette.panel, modifier = Modifier.semantics { testTagsAsResourceId = true }) {
-                            showable.forEach { card ->
-                                DropdownMenuItem(
-                                    text = { Text(card.title, style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                    onClick = { pagerMenu = false; show(card.id) },
-                                    modifier = Modifier.testTag("card-pager-pick-${card.id}"),
-                                )
-                            }
-                        }
-                    }
-                }
-                PagerArrow(PhoneIcons.chevronRight, PhoneNewWalk.newAfter(showable, top, isNew), "card-new-dot-next") { turn(1) }
-            }
-        }) {
-            if (!undoInPill && walk.unshown(showable, top, isNew).isNotEmpty()) NewCards(walk.fresh(showable, top, isNew).size, pressNew)
-        }
+        CardPager(hold, scene, showable, showable.indexOfFirst { it.id == shownId }, pagerAside, walk, isNew, { turn(it) }, { show(it.id) }, pressNew, undo)
     }
 }
 
@@ -772,50 +718,4 @@ private fun Bookmark(
             .padding(horizontal = PhoneSwipeBookmark.PADDING_DP.dp / 2).wrapContentHeight(Alignment.CenterVertically)
             .testTag("swipe-bookmark"),
     )
-}
-
-/**
- * The Undo capsule in the count's place while a choice is held: the undo mark, "Undo · <choice>", or "Undo" alone
- * in the pill beside the message box ([inPill]), and a ring that drains over the 4 seconds, drawn again no faster than the crew scene's level allows, and whole and still with animations off.
- */
-@Composable
-private fun UndoCapsule(label: String, since: Long, motion: Boolean, rate: Float, inPill: Boolean, modifier: Modifier, onUndo: () -> Unit) {
-    val palette = LocalPalette.current
-    val words = PhoneMessages.`phoneCardsSwipeUndoChoice`(`choice` = label)
-    var left by remember(since) { mutableFloatStateOf(1f) }
-    if (motion) LaunchedEffect(since, rate) {
-        val step = (1000f / rate.coerceIn(1f, 120f)).toLong()
-        while (left > 0f) {
-            left = max(0f, 1f - (SystemClock.uptimeMillis() - since) / PhoneSwipeDecideMotion.UNDO_HOLD_MS.toFloat())
-            delay(step)
-        }
-    }
-    Row(
-        // The tag sits outside the cleared words, which would clear it too.
-        modifier.testTag("swipe-undo").heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onUndo)
-            .clearAndSetSemantics { contentDescription = words },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(
-            // In the pager's pill, which is the button's surface, it draws none of its own.
-            Modifier.widthIn(max = 220.dp).height(30.dp)
-                .then(
-                    if (inPill) Modifier
-                    else Modifier.clip(RoundedCornerShape(50)).background(palette.raised).border(1.dp, palette.lineStrong, RoundedCornerShape(50))
-                        .padding(start = 10.dp, end = 8.dp)
-                ),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Icon(PhoneIcons.undo, contentDescription = null, tint = palette.text, modifier = Modifier.size(14.dp))
-            Text(if (inPill) PhoneMessages.`phoneCardsSwipeUndo`() else words, style = PhoneFonts.caption.ownDirectionFromLeading(), fontWeight = FontWeight.Medium, color = palette.text, maxLines = 1,
-                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-            val accent = palette.accent
-            val track = palette.line
-            Canvas(Modifier.size(16.dp)) {
-                val stroke = Stroke(width = 2.dp.toPx())
-                drawArc(track, 0f, 360f, false, style = stroke)
-                drawArc(accent, -90f, 360f * left, false, style = stroke)
-            }
-        }
-    }
 }

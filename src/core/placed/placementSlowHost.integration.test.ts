@@ -166,6 +166,7 @@ function automatic(options: {
       inOrder: orderPolicyOnlyRoute,
       preview: () => opus,
       commit: (_taskId: string, preview: RoutePreview) => preview.result,
+      propose: (_taskId: string, preview: RoutePreview) => preview.result,
     } as unknown as Router,
     repo: options.repo,
     catalog: () => [],
@@ -228,8 +229,7 @@ describe("Automatic placement on a computer short of memory whose project host i
       expect(await home.choose(ledger)).toMatchObject({
         wait: {
           kind: "other",
-          words:
-            "Waiting for a computer that can take this task. This computer: project access could not be checked. Existing work stays where it started.",
+          words: "This computer: project access could not be checked",
         },
       });
     } finally {

@@ -1,21 +1,28 @@
+import { join } from "node:path";
 import { customHomeDefinition } from "@shared/customApiFile";
 import { said, saidLine } from "@shared/i18n/said";
 import { remoteAllowed } from "@shared/remoteAccess";
 import type { UnaskedStop } from "@shared/unaskedStop";
 import { askedFromAView, askingViewHas } from "./askedFromAView";
+import { background } from "./background";
 import type { CoreServices } from "./coreServices";
 import { ownComputerName } from "./devices/computerName";
 import { type CoreDispatch, createCoreDispatcher } from "./dispatcher";
 import { asMade, onceOnDisk } from "./dispatcher/onceOnDisk";
 import { CoreEventBus } from "./events";
 import { unstepped } from "./freeze/passSteps";
+import { ArrivingHeldError } from "./homeMove/arrivingHeld";
+import { openArriving } from "./homeMove/arrivingState";
 import { bringKeptAside, repairHandedOver } from "./homeMove/handOverRepair";
+import { heldFile } from "./homeMove/heldFile";
 import {
   JoinHeldError,
   type JoinWorkOptions,
   joinedToTell,
   joinWorkHere,
 } from "./homeMove/joinHere";
+import { finishRecordAside, RecordLeftError } from "./homeMove/leaveRecord";
+import { forgetLeft, leftToTell } from "./homeMove/leftToTell";
 import { forgetMoved, movedToTell } from "./homeMove/movedToTell";
 import type { HomeHandOver } from "./homeMove/outgoing";
 import { movePending } from "./homeMove/pendingMove";
@@ -30,11 +37,13 @@ import { restClock } from "./restClock";
 import { createServices } from "./services";
 import { SIGN_IN_RETURN, SIGN_IN_RETURN_WORDS, SignInReturns } from "./signInReturns";
 import { dropLeftCopy } from "./standby/leftCopy";
+import { forgetKeptLeftOut, keptLeftOutToTell } from "./standby/takeOverKept";
 import { type Standbys, standbyCopies } from "./standby/wiring";
 import { giveCacheBackAtRest } from "./storage/cacheAtRest";
 import { foldLogOffThread } from "./storage/logFold";
 import { schedulePendingQueryIndexes } from "./storage/queryIndexes";
 import { recordStartAtLogin } from "./storage/startAtLoginRecord";
+import { scheduleTaskEventSets } from "./storage/taskEventSets";
 import { scheduleTaskSearchIndex } from "./storage/taskSearchIndex";
 import { withinQuit } from "./usageReport/usageConnection";
 import { homeViewWindows } from "./viewWindows";
@@ -63,6 +72,12 @@ export type Core = {
    * once the crewmates it cut mid-turn have settled, within a bound.
    */
   dispose: () => Promise<void>;
+  /**
+   * Lets go of the record's databases, its knowledge's too, after `dispose`
+   * and only for a first mate that leaves this computer: a quit leaves them to
+   * the process's end, since a late write would fail on a closed one.
+   */
+  closeRecord: () => void;
 };
 
 export type CoreOptions = {
@@ -203,6 +218,14 @@ export async function startCore(given: HostCapabilities, options: CoreOptions = 
       events.emit("inf:app:sign-in-page", { url, id, port: to.port });
     },
   };
+  // Before the join below stops the work service, which places the move or takes it back.
+  const arriving = await openArriving(host.app.userDataDir);
+  if (arriving) throw new ArrivingHeldError(arriving);
+  // Before the move's mark is read: a record a first mate left here goes aside with it.
+  const left = finishRecordAside(host.app.userDataDir, join(host.app.userDataDir, "work"), (line) =>
+    console.warn(`[home-move] ${line}`),
+  );
+  if (left) throw new RecordLeftError(await heldFile(left));
   // A home that stopped for a move and quit before its destination answered
   // keeps its first mate stopped and asks again (docs/devices.md, "The stop").
   const paused =
@@ -218,7 +241,7 @@ export async function startCore(given: HostCapabilities, options: CoreOptions = 
   // Until saved work whose ref is gone is named again (`nameSavedWork` below),
   // the app cleans up no project: git's cleanup deletes a save no ref names,
   // and a ref made midway through one is left naming nothing. Held from before
-  // the services start, since their first commits and merges would start git's.
+  // the services start, since their first fetches and merges would ask for one.
   const letCleanupsRun = paused ? () => {} : holdCleanups();
   const services = await createServices(host, events.emit, {
     ...(options.policy ? { policy: options.policy } : {}),
@@ -288,6 +311,36 @@ export async function startCore(given: HostCapabilities, options: CoreOptions = 
     services.broadcastEvent({ type: "firstmate_note", ...saidLine(moved(computer)) });
     forgetMoved(host.app.userDataDir);
   }
+  // Said once, on the first start after a takeover from an old home that kept no way back.
+  // Read beside the start, never awaited in it, so the start's later steps keep their
+  // order against an early quit.
+  if (!paused)
+    services.startWork.start(
+      "tell-kept-jobs-left-out",
+      keptLeftOutToTell(host.app.userDataDir)
+        .then(async (leftOut) => {
+          if (!leftOut) return;
+          services.broadcastEvent({ type: "firstmate_note", ...saidLine(leftOut) });
+          await forgetKeptLeftOut(host.app.userDataDir);
+        })
+        .catch((error: unknown) =>
+          // i18n-exempt: a line of the app's own log, never shown
+          console.warn(`[core] could not tell the kept jobs left out: ${String(error)}`),
+        ),
+    );
+  // Said once, on the first start after a takeover that could not bring everything; read beside the start too.
+  if (!paused)
+    void leftToTell(host.app.userDataDir)
+      .then(async (left) => {
+        if (!left.length) return;
+        for (const each of left)
+          services.broadcastEvent({ type: "firstmate_note", ...saidLine(each) });
+        await forgetLeft(host.app.userDataDir);
+      })
+      .catch((error: unknown) =>
+        // i18n-exempt: a line of the app's own log, never shown
+        console.warn(`[core] could not tell what a takeover left: ${String(error)}`),
+      );
   // The connection file (docs/custom-api.md, "Connection file").
   const customApiFile = followCustomApiFile(services.settings, services.vault, () => {
     services.slots.reconcile();
@@ -351,40 +404,62 @@ export async function startCore(given: HostCapabilities, options: CoreOptions = 
   else if (!ownWindow) recordStartAtLogin(services.paths.userData, host.presence.getStartAtLogin());
   services.projectSetups.bindDispatch(pressed);
   services.projectChanges.bindDispatch(pressed);
+  services.directionCards.bindDispatch(pressed);
   services.settingPress.bindDispatch(pressed, () => standbys !== undefined && !remoteOff());
   // Each project's address is read against git in the background, so a
   // folder or a git that does not answer never keeps the door shut: a run
   // opens its door only once this returns (INF-4622).
-  if (!paused) void services.projectChanges.inspectAll().catch(() => {});
+  if (!paused)
+    background.start(
+      "read-project-addresses",
+      services.projectChanges.inspectAll().catch(() => {}),
+    );
   // Each project is looked at once for files of the team queue the app once
   // shipped, in the background.
-  if (!paused) void services.teamQueueLeft.lookAll().catch(() => {});
+  if (!paused)
+    background.start(
+      "look-for-team-queue-files",
+      services.teamQueueLeft.lookAll().catch(() => {}),
+    );
   // Each project's folder is read once against where the project lives, in
   // the background, so the window opens as fast as before (INF-572).
-  if (!paused) void services.supervisor.inPlaceWork.checkFoldersAtStart();
+  if (!paused)
+    background.start(
+      "check-project-folders",
+      services.supervisor.inPlaceWork.checkFoldersAtStart(),
+    );
   // What a hand-over of this computer's work left out of a project's folder is
   // brought in once, in the background, so git's cleanup there finishes.
   if (!paused)
-    void repairHandedOver(host.app.userDataDir, (line) => console.warn(`[devices] ${line}`)).catch(
-      () => {},
+    services.startWork.start(
+      "repair-handed-over",
+      repairHandedOver(host.app.userDataDir, (line) => console.warn(`[devices] ${line}`)).catch(
+        () => {},
+      ),
     );
   // A copy of the record left by a work service that is gone from beside the
   // first mate goes, in the background, since a large one takes a minute.
   if (!paused) {
     const log = (line: string) => console.warn(`[devices] ${line}`);
-    void dropLeftCopy(host.app.userDataDir, log).catch((error: unknown) =>
-      // i18n-exempt: a line of the app's own log, never shown
-      log(`could not delete the copy left here, tried again at the next start: ${String(error)}`),
+    services.startWork.start(
+      "drop-left-copy",
+      dropLeftCopy(host.app.userDataDir, log).catch((error: unknown) =>
+        // i18n-exempt: a line of the app's own log, never shown
+        log(`could not delete the copy left here, tried again at the next start: ${String(error)}`),
+      ),
     );
   }
   // The kept working files an earlier version's hand-over set aside come back
   // to the folder Settings lists, and the hourly pass ends those due.
   if (!paused)
-    void bringKeptAside(
-      host.app.userDataDir,
-      (taskId) => services.savedOutsideData.readAgain(taskId),
-      (line) => console.warn(`[devices] ${line}`),
-    ).catch(() => {});
+    services.startWork.start(
+      "bring-back-kept-files",
+      bringKeptAside(
+        host.app.userDataDir,
+        (taskId) => services.savedOutsideData.readAgain(taskId),
+        (line) => console.warn(`[devices] ${line}`),
+      ).catch(() => {}),
+    );
   // Saved work whose ref is gone from its project's folder is named again,
   // in the background (docs/task-record.md, "Saved work named again").
   const savedWork = new AbortController();
@@ -396,21 +471,25 @@ export async function startCore(given: HostCapabilities, options: CoreOptions = 
     log: (line: string) => console.info(line),
   };
   const nameSavedWork = () =>
-    void nameSavedWorkAgain({
-      ...savedWorkIn,
-      page: (after, limit) => services.recordReader.savedWork(after, limit),
-    })
-      .then(async () =>
-        findLostSaves({
-          ...savedWorkIn,
-          lost: await services.recordReader.lostSaves(),
-          found: (taskId, save) => services.tasks.placement.nameLostSave(taskId, save),
-        }),
-      )
-      .catch((caught) => {
-        if (!savedWork.signal.aborted) console.warn("[workspace] saved work was not read:", caught);
+    services.startWork.start(
+      "name-saved-work-again",
+      nameSavedWorkAgain({
+        ...savedWorkIn,
+        page: (after, limit) => services.recordReader.savedWork(after, limit),
       })
-      .finally(letCleanupsRun);
+        .then(async () =>
+          findLostSaves({
+            ...savedWorkIn,
+            lost: await services.recordReader.lostSaves(),
+            found: (taskId, save) => services.tasks.placement.nameLostSave(taskId, save),
+          }),
+        )
+        .catch((caught) => {
+          if (!savedWork.signal.aborted)
+            console.warn("[workspace] saved work was not read:", caught);
+        })
+        .finally(letCleanupsRun),
+    );
   const stopLogFold = foldLogOffThread(services.recordDatabase, {
     repeat: restClock.every,
     log: (line) => console.warn(line),
@@ -427,6 +506,20 @@ export async function startCore(given: HostCapabilities, options: CoreOptions = 
                 services.recordReader.warmTable(table, afterRowid, limit),
               // Its read names an index these builds make.
               ready: nameSavedWork,
+            }
+          : {}),
+        log: (line) => console.info(line),
+      });
+  // The timeline's compaction and outside sets fill a slice at a time after
+  // the start, their pages read first in the record process (taskEventSets.ts).
+  const cancelEventSets = paused
+    ? () => {}
+    : scheduleTaskEventSets({
+        db: services.recordDatabase,
+        ...(services.recordReader.available
+          ? {
+              warm: (afterRowid, limit) =>
+                services.recordReader.warmTable("task_events", afterRowid, limit),
             }
           : {}),
         log: (line) => console.info(line),
@@ -456,7 +549,10 @@ export async function startCore(given: HostCapabilities, options: CoreOptions = 
       // A quit is asked for here: whatever this stop cuts is a quit's cut,
       // even when the shell's limit ends the process before it finishes.
       services.runNote.end();
+      services.stopContainerAsks();
+      services.terminals.dispose();
       cancelDeferredIndexes();
+      cancelEventSets();
       cancelSearchIndex();
       stopCacheRest();
       const logFolded = stopLogFold();
@@ -484,12 +580,16 @@ export async function startCore(given: HostCapabilities, options: CoreOptions = 
       // the task channel with its keys.
       (services.browserData ?? services.browsers)?.closeAll();
       services.taskCommands?.close();
+      // And every computer use tool the app started.
+      const computerUse = services.computerUse?.close();
       // Every MCP server program the app started stops with it.
       void services.integrations.dispose();
       services.taskProtocol.dispose();
       services.quota.stop();
       const usageSent = services.stopLivenessSweep();
       const panels = withinQuit(services.personal.dispose());
+      // What the start began without waiting, such as a clean-up of an old folder.
+      const startWork = withinQuit(services.startWork.settled());
       // The query process holds a read snapshot while it runs: stop it.
       services.sql.dispose();
       services.agentSqlService.dispose();
@@ -526,12 +626,19 @@ export async function startCore(given: HostCapabilities, options: CoreOptions = 
         usageSent,
         logFolded,
         startReads,
+        startWork,
         panels,
         lineWritten,
         freezeStopped,
+        computerUse,
       ])
         .then(() => services.placed.answersWritten())
         .then(() => services.stopGitRoute());
+    },
+    closeRecord: () => {
+      if (services.recordDatabase.open) services.recordDatabase.close();
+      // Its knowledge is a database of its own, open from its first use on.
+      services.knowledge?.close();
     },
   };
 }

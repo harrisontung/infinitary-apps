@@ -114,18 +114,29 @@ Ein Computer, der deinen ersten Offizier nur steuert, braucht einen neuen Link, 
 Ein Browser, den du koppelst, zeigt dasselbe Fenster wie Infinitary, mit deinen Karten, Aufgaben und deiner Unterhaltung.
 Er steuert deinen ersten Offizier wie ein anderer Computer.
 
-1. Öffne auf dem Computer, auf dem dein erster Offizier lebt, die Einstellungen → **Geräte**.
+1. Öffne in Infinitary die Einstellungen → **Geräte**.
 2. Drück unter **Browser** auf **Über einen Webbrowser steuern**.
-3. Drück auf diesem Computer **Öffnen**, oder kopier den Link dort in ein aktuelles Chrome, Edge, Firefox oder Safari.
-   Scann auf einem anderen Gerät in deinem Tailscale-Netzwerk den Code oder öffne den zweiten Link.
+3. Wenn du danach gefragt wirst, drück **Bei Tailscale anmelden** und melde dich auf der Seite an, die sich öffnet, oder erstell dort ein Konto.
+   Tailscale gibt dem Computer, auf dem dein erster Offizier lebt, eine Webadresse, die nur deine eigenen Geräte öffnen können.
+4. Wenn du danach gefragt wirst, drück **Tailscale öffnen** und erlaub dort sichere Webadressen.
+   Das machst du nur einmal.
+5. Sobald deine Adresse erscheint, scann ihren Code mit deinem Handy oder öffne sie in einem aktuellen Chrome, Edge, Firefox oder Safari auf einem deiner Geräte.
 
-Jeder Link funktioniert einmal, zehn Minuten lang.
-Der Browser behält einen Schlüssel, der ihn nie verlässt, und braucht deshalb keinen Link mehr.
+Läuft auf diesem Computer schon die Tailscale-App, drück **Meine Adresse holen**, statt dich anzumelden.
+Ein Handy oder Computer, der die Adresse nicht öffnen kann, braucht ebenfalls die Tailscale-App, angemeldet mit demselben Konto.
 
-Um ihn von einem anderen Gerät aus zu öffnen, schalte **Integriertes Tailscale** unter Einstellungen → **Geräte** auf dem Computer ein, auf dem dein erster Offizier lebt, oder starte dort die Tailscale-App, und schalte MagicDNS und HTTPS in den DNS-Einstellungen von Tailscale ein.
-Drück dann **Zertifikat abrufen**.
-Das Zertifikat von Tailscale schreibt den Namen dieses Computers in öffentliche Zertifikatsprotokolle, die jeder lesen kann.
-Solange integriertes Tailscale eingeschaltet ist, verwendet der zweite Link dessen eigenen Namen, der mit `infinitary-` beginnt.
+Um die Adresse auf einem Gerät ohne Tailscale zu öffnen, schalte daneben **Jedes Gerät darf deine Webadresse öffnen** ein.
+Solange das an ist, können auch Fremde die Seite deines ersten Offiziers erreichen, aber hinein kommt nur ein Browser, den du mit einem Einmalcode verbindest.
+Beim ersten Mal kann es bis zu zehn Minuten dauern, bis es klappt.
+Ausschalten kannst du es an derselben Stelle oder unter **Browser**, sobald das Panel geschlossen ist.
+Kam die Adresse von der Tailscale-App, braucht ein Browser, den du verbunden hast, während es an war, nach dem Ausschalten einen neuen Link.
+
+Um einen Browser auf dem Computer zu nutzen, auf dem dein erster Offizier lebt, drück dort unten im selben Bereich **Öffnen**.
+Dafür brauchst du kein Tailscale.
+
+Jede Adresse funktioniert einmal, zehn Minuten lang.
+Der Browser behält einen Schlüssel, der ihn nie verlässt, und braucht deshalb keine neue Adresse.
+Den Namen in deiner Adresse kann jeder in öffentlichen Listen finden, aber ohne einen Link von dir öffnet er nichts.
 
 Auf einem Handy oder in jedem Browserfenster, das schmaler als 960 Pixel ist, bekommst du die Bildschirme von Infinitary auf dem iPhone: **Übersicht**, **Aufgaben**, **Aktivität** und **Panels**, mit den Einstellungen oben.
 Wisch über eine Karte, um die nächste zu sehen.
@@ -149,8 +160,15 @@ Deine anderen ersten Offiziere bleiben, und ein erster Offizier auf dem Computer
 Beim ersten Start, bevor etwas eingerichtet wurde, ersetzt der Beitritt stattdessen den ersten Offizier des Computers, den du gerade nutzt, und die Frage vor dem Beitritt sagt, was passiert.
 Ein Computer, der einen eigenen ersten Offizier hat oder Arbeit für einen ausführt, steuert die ersten Offiziere, die er hinzufügt, nur, und ihre Arbeit läuft dort nicht.
 
-Bei mehr als einem nennt die obere linke Ecke des Fensters den gezeigten ersten Offizier.
-Drück darauf oder auf ⌘I (Strg+I unter Linux und Windows), um zu wechseln: Das Menü listet jeden ersten Offizier und ob er von hier antwortet, dann **Weiteren ersten Offizier hinzufügen** und **Erste Offiziere verwalten**.
+Um einem anderen Mac oder Linux-Computer einen eigenen ersten Offizier zu geben, wähl an derselben Stelle neben **Neuen ersten Offizier einrichten** **Auf einem anderen Computer** und gib die Adresse dieses Computers so ein, wie du dich per SSH dort anmeldest.
+Der Computer, den du gerade nutzt, richtet ihn ein und macht weiter, wenn du die Einstellungen schließt oder einen anderen ersten Offizier zeigst; Infinitary zu beenden hält es an.
+Das Menü oben links zeigt, wie weit es ist und wann es deine Antwort braucht.
+Wenn er bereit ist, drück **Anzeigen und anmelden**, um ein Abo für ihn zu verbinden; bis dahin behält das Fenster den ersten Offizier, den es zeigt.
+Ein Konto, das bereits Arbeit für einen ersten Offizier ausführt, kann keinen eigenen haben: Nimm dort ein anderes Konto.
+
+Die obere linke Ecke des Fensters nennt den gezeigten ersten Offizier.
+Drück darauf oder auf ⌘I (Strg+I unter Linux und Windows), für ein Menü: Es listet jeden ersten Offizier und ob er von hier antwortet, damit du wechseln kannst, dann **Neuen ersten Offizier einrichten**, **Mit einem vorhandenen ersten Offizier verbinden**, das **Über die Adresse beitreten** öffnet, und **Erste Offiziere verwalten**.
+Wo ein Beitritt den ersten Offizier des Computers ersetzen würde, den du gerade nutzt, bleibt die Ecke leer.
 Jeder erste Offizier, den du behältst und der gerade nicht gezeigt wird, schickt seine Karten hierher als Mitteilungen, jede mit seinem Namen; klick auf eine, um diesen ersten Offizier und seine Karte zu zeigen.
 
 Die Zeile jedes ersten Offiziers in Einstellungen → **Geräte** bietet **Verlassen**, ob er gezeigt wird oder nicht.
@@ -216,6 +234,7 @@ Melde ihn in den Einstellungen → **Intelligenz** bei einem Abo an, wo die Anme
 Gib ihm dann ein Projekt.
 
 Öffne in den Einstellungen → **Projekte** ein Projekt und stell **Läuft auf** ein: **Automatisch**, **Dieser Computer**, also der Computer, auf dem dein erster Offizier lebt, oder einen von **Deine Computer**.
+Es kann auch eine **Cloud-Sandbox** bei einem Anbieter sein, den du verbunden hast (siehe [Cloud-Sandboxes](/de/projects/#cloud-sandboxes)).
 Solange dieser Computer außer Reichweite ist, warten die Aufgaben des Projekts und laufen nie stattdessen auf dem Computer, auf dem dein erster Offizier lebt.
 
 Auch ein Projekt, das nur auf dem Computer liegt, auf dem dein erster Offizier lebt, kann auf deinen anderen Computern laufen.
@@ -223,7 +242,6 @@ Infinitary schickt diesem Computer den Verlauf des Projekts, und die Arbeit jede
 
 Wenn die App den Computer für eine Aufgabe auswählt, können deine Vorgaben sagen, welcher Arbeit übernimmt, etwa „erledige Abrechnungsarbeit auf dem iMac“ oder „nicht, während ich ihn benutze“.
 Sie liest sie, wenn die Aufgabe startet, und die Aufgabe wartet, solange eine Vorgabe neue Arbeit vorerst von einem Computer fernhält.
-Einer Vorgabe dazu, ob jemand einen Computer benutzt, folgt sie nur, wenn eines deiner eigenen Modelle auswählt, nicht **Jev** oder ein anderes Entscheidungsmodell.
 Ein Linux-Computer kann nicht erkennen, ob ihn gerade jemand benutzt.
 Eine Aufgabe, die du mit **Jetzt starten** startest, startet trotzdem.
 Einstellungen → **Geräte** zitiert die Vorgabe in der Zeile jedes Computers, und die **Aktivität** der Aufgabe sagt, welcher Vorgabe sie gefolgt ist.
@@ -271,15 +289,19 @@ Der Aufgabeneintrag zeigt dann einen Lauf, der auf seine Reihe wartet, und er st
 Wenn du ihn ausschaltest, während Läufe warten, wirst du zuerst gefragt und erfährst, wie viele sofort starten.
 Läufe, die schon laufen, laufen in beiden Fällen weiter.
 Nach dem Update, das ihn eingeführt hat, blieb er auf jedem Computer an, dessen Crew Läufe wartend oder laufend hatte; die anderen beginnen mit ausgeschaltetem Planer.
+Ist er eingeschaltet, startet deine Crew außerdem einen Download von einigen Gigabyte so, dass er allem anderen den Vortritt lässt: Solange du diesen Computer benutzt, oder auf dem Computer deines ersten Offiziers, solange du an irgendeinem Fenster oder Telefon bist, bleibt alles andere auf seiner Verbindung schnell, und wenn niemand da ist, läuft der Download mit voller Geschwindigkeit. Uploads und manche Werkzeuge, etwa das Laden von Docker-Images, tun das nicht.
+Lastet der Download einer Aufgabe die Verbindung dieses Computers trotzdem eine ganze Minute lang aus, während du ihn benutzt, steht das mit der Geschwindigkeit in der Zeile **Auslastung** des Aufgabeneintrags, und das Crewmitglied der Aufgabe erfährt es einmal, damit es den Download so neu starten kann, dass er den Vortritt lässt, oder wartet, bis niemand da ist. Das gilt auch bei ausgeschaltetem Planer; auf einem Windows-Computer kann nur ein Download genannt werden, der schon so gestartet wurde, dass er den Vortritt lässt.
 
 Kann ein anderer Computer diese Arbeit jetzt übernehmen, wartet sie nicht stundenlang.
-Wenn ein Lauf 30 Minuten gewartet hat, verschiebt die App seine Aufgabe auf einen Computer, der Arbeit übernimmt, innerhalb seiner Zeiten ist, keinen aufwendigen Lauf ausführt und Platz dafür hat, außer du hast den Computer der Aufgabe gewählt oder behalten oder deine Vorgaben sagen etwas anderes.
+Wenn ein Lauf 30 Minuten gewartet hat, verschiebt die App seine Aufgabe auf einen Computer, der Arbeit übernimmt, noch mehr als 30 Minuten innerhalb seiner Zeiten hat, keinen wartenden aufwendigen Lauf hat und Platz dafür hat, außer du hast den Computer der Aufgabe gewählt oder behalten oder deine Vorgaben sagen etwas anderes.
+Auf diesem Computer darf schon etwas laufen, solange sein eigener **Systemressourcen-Planer** eingeschaltet ist; ist er ausgeschaltet, übernimmt nur ein Computer ohne aufwendigen Lauf die Aufgabe.
 Sie zieht am Ende ihres Zugs um, ihr Lauf behält seinen Platz in der Warteschlange, und unter **Aktivität** der Aufgabe steht, wie lange er gewartet hat und wohin sie umgezogen ist.
 
 ## Speicherplatz auf einem Computer, der Aufgaben ausführt {#disk-space-on-a-computer-that-runs-work}
 
 Die Aktivität warnt einmal, wenn ein Datenträger voraussichtlich innerhalb von zwei Stunden voll ist oder weniger als 20 GiB frei hat, auch wenn die Crew gerade nicht arbeitet.
 Dein Erster Offizier wendet sich an das Crewmitglied, dessen Aufgabe die Datei schreibt, oder fragt dich, wenn die Crew nicht helfen kann.
+Bevor er dir ein Aufräumen anbietet, bittet er auch die Crewmitglieder, deren offene Aufgaben am meisten von diesem Datenträger belegen, ihre eigenen Dateien zu löschen, die sie neu erzeugen können; Infinitary löscht nichts von selbst.
 Eine Warnung verhindert nicht, dass neue Aufgaben starten.
 Solange das Laufwerk mit der Arbeit einer Aufgabe weniger als 10 GiB frei hat, startet ihr Computer, wenn sein Systemressourcen-Planer an ist, auf diesem Laufwerk nur einen rechenintensiven Lauf nach dem anderen, etwa eine Installation, einen Build oder eine Prüfung, damit auch ein kleines Laufwerk seine Arbeit schafft; laufende Läufe laufen weiter.
 Der Aufgabeneintrag zeigt einen Lauf, der auf seine Reihe wartet, als wartend auf Speicherplatz, mit dem freien Speicher, und er startet von selbst, sobald der Lauf davor endet oder das Laufwerk mehr frei hat.
@@ -293,6 +315,8 @@ Eine gestartete Aufgabe kann auf einen anderen Computer wechseln, der Arbeit aus
 Öffne ihr Protokoll und drück **Auf Computer verschieben**, dann wähl, wohin sie geht.
 Sie behält ihr Kürzel, ihren Branch, ihre Dateien und ihr Protokoll.
 Die Aufgabe zieht um, sobald ihr Crewmitglied beendet hat, was es gerade tut; bis dahin kannst du **Umzug abbrechen** drücken.
+In der Crew-Animation, nach Computer gruppiert, arbeitet ihr Crewmitglied an seinem Platz weiter, solange der Umzug wartet, und einige seiner Linien strecken sich zum anderen Computer.
+Sobald seine Arbeit hinüberwechselt, ist es auf jedem der beiden Computer zur Hälfte gezeichnet, bis es ankommt, und seine Zusammenfassung sagt, wohin es umzieht.
 
 Ist der Computer, auf dem eine Aufgabe läuft, ausgeschaltet oder außer Reichweite, funktioniert **Auf Computer verschieben** trotzdem.
 Die Aufgabe macht dann mit dem neuesten Commit weiter, den der Computer, auf dem dein erster Offizier lebt, von dort zurückgeholt hat.
@@ -305,6 +329,7 @@ Ist der andere Computer wieder da, hört er auf, an der Aufgabe zu arbeiten, und
 
 Ein Crewmitglied kann eine Datei von einem anderen deiner Computer in seine Aufgabe kopieren, um sie zu lesen.
 Es liest nur: Auf einen anderen Computer wird nichts geschrieben.
+Ein Crewmitglied, das als anderer Benutzer auf dem Computer arbeitet, auf dem dein erster Offizier lebt, kopiert Dateien nur von diesem Computer und bittet deinen ersten Offizier um eine Datei auf einem anderen.
 Jede Kopie fügt der Aktivität der Aufgabe eine Zeile hinzu, die die Datei und den Computer nennt, von dem sie kam.
 
 ## Deinen ersten Offizier umziehen {#move-your-first-mate}
@@ -330,6 +355,15 @@ Was dieser Computer schon für dich ausgeführt hat, gehört dann deinem ersten 
 Ist dein erster Offizier mit einer früheren Version dorthin umgezogen, tut er dasselbe beim ersten Start nach einem Update, und Aktivität sagt es einmal; gelingt es nicht, sagt es die Zeile dieses Computers unter Einstellungen → **Geräte**, seine Arbeit läuft weiter wie bisher, und dein erster Offizier versucht es nach seinem nächsten Update erneut.
 Fehlt einem Computer der Speicherplatz, den der Umzug braucht, bittet **Platz zum Freigeben suchen** unter dieser Zeile deinen ersten Offizier, dort nachzusehen; seine Karte listet, was weg kann, und nichts wird gelöscht, solange du es nicht auswählst.
 
+Antwortet der neue Computer nicht mehr, während deine gestarteten Aufgaben umziehen, sagt der Umzug das und fragt eine Minute lang erneut nach, bevor er aufgibt.
+Solange der Umzug dort abgeschlossen wird, öffnet Infinitary auf dem neuen Computer nur ein Fenster, das sagt, dass dein erster Offizier einzieht; öffne es in ein paar Minuten erneut.
+Kann der Umzug nicht abgeschlossen werden, macht der neue Computer rückgängig, was der Umzug geändert hat, und dein erster Offizier startet wieder dort, wo er war.
+Hat dort ein Programm eine Datei geöffnet, die dafür gebraucht wird, nennen beide Computer die Datei: Schließe dieses Programm, dann macht der neue Computer von selbst weiter.
+Was dein erster Offizier dort vorher geschrieben hat, bleibt erhalten und wird nie gelöscht, und der Computer, den er verlassen hat, nennt den Ordner.
+
+Nach dem Umzug legt der Computer, den dein erster Offizier verlassen hat, dessen alte Dateien beiseite und löscht dabei nichts.
+Hat ein anderes Programm dort eine davon geöffnet, nennt Infinitary die Datei: Schließe dieses Programm und wähle **Erneut versuchen**, oder starte diesen Computer neu.
+
 ## Eine Kopie auf einem anderen Computer behalten {#keep-a-copy-on-another-computer}
 
 Ein Computer, der Arbeit ausführt, kann eine aktuelle Kopie des Protokolls deines ersten Offiziers behalten.
@@ -339,7 +373,8 @@ Wenn der Computer, auf dem dein erster Offizier lebt, dann verloren geht oder la
 2. Schalte in seiner Zeile **Kann deinen ersten Offizier ausführen** ein.
 
 Er legt eine vollständige Kopie an, dann jede Änderung, die dein erster Offizier speichert.
-Unter diesem Schalter sagt seine Zeile, wo die Kopie steht, etwa **Kopie aktuell** oder **Kopie holt auf · 3 Änderungen**, und solange er außer Reichweite ist, **Kopie von** einer Uhrzeit.
+Unter diesem Schalter sagt seine Zeile, wo die Kopie steht, etwa **Kopie aktuell** oder **Kopie holt auf 3 Änderungen**, und solange er außer Reichweite ist, **Kopie von** einer Uhrzeit.
+Wenn sich eine Datei deines ersten Offiziers nicht lesen ließ, steht dort **Kopie unvollständig** mit dem Namen der Datei: Die Kopie behält die letzte Version, die sie hatte, falls vorhanden, und dein erster Offizier versucht es weiter.
 Du kannst auf mehr als einem Computer eine Kopie behalten.
 
 Die Kopie enthält die Aufgaben, Karten, Unterhaltung, das Wissen und die Automatisierungen deines ersten Offiziers.
@@ -348,6 +383,7 @@ Für sich genommen enthält die Kopie keine deiner Projekte, Anmeldungen oder Ge
 
 - Wenn er übernimmt, wird jedes Projekt von dort, wo es liegt, erneut geklont.
   Ein Projekt, das nur auf dem verlorenen Computer lag, beginnt dort leer.
+  Ein Projekt, das sich nicht klonen ließ, beginnt dort ebenfalls leer und wird abgerufen, wenn du darin eine Aufgabe startest, sobald der Ort antwortet, an dem es liegt.
 - **Bereit zur Übernahme** unter dem Schalter listet auf, was dieser Computer noch bräuchte, etwa eine eigene Anmeldung bei jedem Abo, das dein erster Offizier nutzt, und dort, wo deine Projekte liegen.
   Eine Schaltfläche für jeden Punkt, etwa **Dort bei GitHub anmelden**, startet diese Anmeldung aus diesem Fenster.
 - **Geheimnisse dort behalten** in derselben Liste behält deine Geheimnisse bei der Kopie, sobald du auf diesem Computer selbst bestätigst.
@@ -372,11 +408,12 @@ Wenn eine neuere Kopie in Reichweite ist, holt der Computer, den du gerade nutzt
 
 1. Drück **Übernehmen**.
 2. Drück zur Bestätigung noch einmal **Übernehmen**, oder **Bleiben**, damit alles bleibt, wie es ist.
-3. Bestätige auf einem Mac mit Touch ID oder deinem Passwort, auf einem Windows-PC mit Windows Hello oder deinem Windows-Passwort.
+3. Bestätige auf einem Mac mit Touch ID oder deinem Passwort, auf einem Windows-PC mit Windows Hello oder deinem Windows-Passwort, unter Linux mit deinem Passwort.
 
 Dein erster Offizier startet dann auf dem Computer, den du gerade nutzt, der deinen ersten Offizier nun ausführt.
 Deine anderen Computer und dein Telefon finden ihn dort von selbst, ohne neuen Link.
 Eine Karte dort fragt nach jeder Anmeldung, die fehlt, und du fügst deine Geheimnisse erneut hinzu, außer er hat sie behalten.
+Wenn eine Datei oder ein Projekt nicht angekommen ist, nennt die App den Namen, sobald die Übernahme fertig ist.
 
 Dein Telefon kann einen Computer ebenfalls bitten zu übernehmen.
 Solange der Computer, auf dem dein erster Offizier lebt, außer Reichweite ist, tipp auf die Zeile unter der oberen Leiste des Telefons, die das sagt, oder öffne die Einstellungen des Telefons und tipp auf den Namen dieses Computers.
@@ -396,7 +433,8 @@ Zusammenführungen, Pushes und Nutzungen eines Geheimnisses warten, bis du wähl
 ## Wie Computer einander finden {#how-computers-find-each-other}
 
 Auf dem Computer, auf dem dein erster Offizier lebt, zeigt Einstellungen → **Geräte** **Wie andere Geräte diesen Computer finden**: **In diesem Netzwerk** und **In deinem privaten Netzwerk**.
-**Über das Internet** lautet „Nie. Infinitary öffnet diesen Computer nicht zum Internet.“
+**Über das Internet** sagt, dass Infinitary diesen Computer nur dann für das Internet öffnet, wenn **Jedes Gerät darf deine Webadresse öffnen** an ist.
+Das ist aus, bis du es einschaltest. Solange es an ist, können Fremde diese Seite erreichen, aber hinein kommt nur ein Browser, den du mit einem Einmalcode verbindest.
 Um deinen ersten Offizier von anderswo zu steuern, bring beide Computer in dasselbe private Netzwerk.
 
 ### Deinen ersten Offizier unter einer anderen Adresse erreichen {#reach-your-first-mate-at-another-address}

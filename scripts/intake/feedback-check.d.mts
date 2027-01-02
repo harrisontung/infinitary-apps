@@ -1,6 +1,6 @@
 import type { MarkedItem } from "./discord-mark.mjs";
 
-export type FeedbackWrite = "issue" | "comment" | "answer" | "notice" | "claim" | "relay" | "takedown";
+export type FeedbackWrite = "issue" | "comment" | "start" | "answer" | "notice" | "claim" | "relay" | "takedown";
 export const LIMITS: Readonly<{ issuesPerPerson: number; issues: number; messages: number }>;
 export const DAY_MS: number;
 export const MESSAGE_CHARS: number;
@@ -21,6 +21,8 @@ export interface ThreadMessage {
   edited?: string;
   content?: string;
   replyTo?: string;
+  channel?: string;
+  thread?: { id: string };
 }
 export interface SavedIssue extends MarkedItem {
   number: number;
@@ -31,6 +33,7 @@ export interface SavedFeedback {
   issues: SavedIssue[] | null;
   comments: (MarkedItem & { id: number | string })[] | null;
   thread: ThreadMessage[] | null;
+  starter?: ThreadMessage;
   posts: ThreadMessage[];
   sent: { total: number; messages: ThreadMessage[] } | null;
 }
@@ -43,6 +46,8 @@ export interface FeedbackDraft {
   content?: string;
   reply_to?: string;
   ping?: string[];
+  message?: string;
+  name?: string;
 }
 export interface HeldReason {
   check: string;
@@ -64,6 +69,12 @@ export function checkWrite(options: {
   /** The GitHub name the author gave as their own. */
   credit?: string;
   told?: string;
+  /** The writer's message that agrees to an issue or a comment. */
+  yes?: string;
+  /** The thread named is a chat channel many people share, not one report's post. */
+  chat?: boolean;
+  /** The feedback bot, required when the report is the starter in the parent channel. */
+  bot?: string;
 }): HeldReason[];
 export function parseDiscordRead(text: string, file?: string): unknown;
 export function readFeedback(dir: string): SavedFeedback;

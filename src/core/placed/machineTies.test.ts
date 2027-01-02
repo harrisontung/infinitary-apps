@@ -6,20 +6,18 @@ import * as platform from "../platform";
 import { taskStopsCommand } from "../tasks/taskStops";
 import { isMachineProgram, machineFilesFromLsof } from "./machinePrograms";
 import {
-  folderIndex,
   heldMachineNames,
   MACHINE_FOLDERS,
   machineIdentity,
   machineNames,
   machineOwners,
   type TaskTies,
-  tasksHoldingFiles,
   tiedMachines,
   tieMachine,
 } from "./machineTies";
 import type { ProcessPass } from "./processResources";
 import { ResourceSampler } from "./resourceSampler";
-import { under } from "./workingFolders";
+import { folderIndex, tasksHoldingFiles, under } from "./workingFolders";
 
 /**
  * INF-14672 (finding 2 of INF-13309, from SCR-911): a Linux container or

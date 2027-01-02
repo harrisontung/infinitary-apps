@@ -1,8 +1,8 @@
 /**
- * A scripted stand-in for the Antigravity program's two one-off commands the
+ * A scripted stand-in for the Antigravity program's one-off commands the
  * app runs (INF-3776's approved plan: "test against a scripted stand-in",
  * never a real Google sign-in): its own sign-in (`agy acp --login`), its
- * usage subcommand (`agy usage --json`) and its print-mode usage report
+ * usage subcommand (`agy usage --json`), its version (`agy --version`) and its print-mode usage report
  * (`agy -p /usage --output-format json`). It plays
  * one scenario - what it prints, whether it waits for a pasted code on its
  * stdin, whether it hangs, and how it exits - and logs what it was started
@@ -69,17 +69,26 @@ export type AgyCommandPlay = {
 export type AgyCommandScenario = {
   login?: AgyCommandPlay;
   print?: AgyCommandPlay;
+  /** `agy --version`; without one it names 1.6.1. */
+  version?: AgyCommandPlay;
   /** `agy usage`; without one it plays a signed-in program's, which exits 0. */
   usage?: AgyCommandPlay;
   acp?: AgyScenario;
   /**
-   * Plays a program signed in through the unified sign-in (agy 1.5.30 and
-   * later): `agy usage` finds it only when its home (`USERPROFILE` on
+   * Plays a program whose unified sign-in is in the system keyring (agy 1.5.30
+   * and later): `agy usage` finds it only when its home (`USERPROFILE` on
    * Windows) holds `.gemini/antigravity-unified-session`, and otherwise
    * answers as agy 1.6.0 does with no sign-in it can find: its own words on
    * stderr (`tests/fixtures/antigravity/usage-signed-out.txt`) and exit 1.
    */
   unifiedSignIn?: { platform: NodeJS.Platform };
+  /**
+   * Plays a program whose unified sign-in is kept as files: it finds it only
+   * when the `.gemini` folder it is given (`--gemini-dir`, or its home's for
+   * `agy usage`) holds each of these files, and otherwise answers as signed
+   * out (#2565).
+   */
+  needsInFolder?: string[];
 };
 
 const [scenarioPath, logPath, ...args] = process.argv.slice(2);
@@ -158,7 +167,11 @@ function writeFolderTokenIfNeeded(exitCode: number, scenario: AgyCommandPlay): v
 if (args[0] === "acp" && !args.includes("--login") && scenarios.acp) {
   logStart();
   const acpPath = `${scenarioPath}.acp.json`;
-  writeFileSync(acpPath, JSON.stringify(scenarios.acp));
+  const given = args[args.indexOf("--gemini-dir") + 1] ?? "";
+  writeFileSync(
+    acpPath,
+    JSON.stringify(holdsNeeded(given) ? scenarios.acp : { ...scenarios.acp, auth: "required" }),
+  );
   const child = spawn(
     process.execPath,
     [join(import.meta.dirname, "agyStandIn.ts"), acpPath, logPath, ...args.slice(1)],
@@ -170,18 +183,27 @@ if (args[0] === "acp" && !args.includes("--login") && scenarios.acp) {
   playCommand();
 }
 
+function holdsNeeded(geminiDir: string): boolean {
+  return (scenarios.needsInFolder ?? []).every((file) => existsSync(join(geminiDir, file)));
+}
+
 function unifiedSessionMarked(platform: NodeJS.Platform): boolean {
   const home = platform === "win32" ? process.env.USERPROFILE : process.env.HOME;
   return !!home && existsSync(join(home, ".gemini", "antigravity-unified-session"));
 }
 
+function ownCommandPlay(command: string | undefined): AgyCommandPlay | undefined {
+  if (command === "--version") return scenarios.version ?? { stdout: "1.6.1\n" };
+  return command === "acp" && args.includes("--login") ? scenarios.login : undefined;
+}
+
 function playCommand(): void {
   const printing = args[0] === "-p" || args[0] === "--print";
   const usage = args[0] === "usage";
-  const scenario: AgyCommandPlay = (args[0] === "acp" && args.includes("--login")
-    ? scenarios.login
-    : undefined) ??
-    (usage && scenarios.unifiedSignIn && !unifiedSessionMarked(scenarios.unifiedSignIn.platform)
+  const scenario: AgyCommandPlay = ownCommandPlay(args[0]) ??
+    (usage &&
+    ((scenarios.unifiedSignIn && !unifiedSessionMarked(scenarios.unifiedSignIn.platform)) ||
+      !holdsNeeded(join(process.env.HOME ?? "", ".gemini")))
       ? { stderr: readFileSync(SIGNED_OUT_WORDS, "utf8"), exit: 1 }
       : undefined) ??
     (printing ? scenarios.print : undefined) ??

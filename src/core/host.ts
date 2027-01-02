@@ -2,16 +2,18 @@ import type { KeymapSnapshot } from "@shared/keymap";
 import type { FrameLibPins } from "@shared/plugins/frameLib";
 import type { ResourceMemory, ResourceMemoryGate } from "@shared/resources";
 import type { SecretsDesktop } from "@shared/secrets";
+import type { SecretsUnlock } from "@shared/secretsUnlock";
 import type { TaskBrowserField, TaskBrowserInput } from "@shared/taskBrowser";
 import type { BuildFlavor } from "@shared/userDataFolders";
 import type { VoiceDownloadProgress } from "@shared/voice";
-import type { BrowserKey } from "./browser/keys";
+import type { BrowserKey, HostTyped } from "./browser/keys";
 import type { BrowserNode } from "./browser/outline";
 import type { LinkPreviewDrawer } from "./cardLinks/linkPreview";
 import type { MediaProbe, TypefaceProbe } from "./pi/cardImages";
 import type { FreshAuthentication } from "./secrets/approvals";
 import type { SecretCustody } from "./secrets/custody";
 import type { MacUpdateDriver } from "./update/macUpdates";
+import type { UnsentWords } from "./update/unsentWords";
 /**
  * The host seam (daemon study D0, data/fm3000-daemon-process-study-s1
  * sections 1.6 and 4.5).
@@ -148,7 +150,8 @@ export type HostKeychainOutcome =
 
 export type HostKeychainUnlockOutcome =
   | { kind: "unlocked" }
-  | { kind: "failed"; code?: number; message: string };
+  /** `timedOut`: the dialog's allowance ran out, so macOS gave no code. */
+  | { kind: "failed"; code?: number; message: string; timedOut?: true };
 
 export type HostKeychain = {
   /** Attribute probe: never reads the secret, so it never raises the grant dialog. */
@@ -208,8 +211,30 @@ export type HostLoadOutcome = { ok: true; status?: number } | { ok: false; code:
  */
 export const FORM_RESEND = "form-resend";
 
+/**
+ * Chromium's own code for a load a site ended over its client certificate,
+ * which an installed browser's page answers too once its question is refused.
+ */
+export const CLIENT_CERTIFICATE_REFUSED = "ERR_BAD_SSL_CLIENT_AUTH_CERT";
+
 /** An element's place on the page, in the page's own viewport pixels. */
 export type HostBrowserBox = { x: number; y: number; width: number; height: number };
+
+/** A place on a task browser page's viewport. */
+export type HostBrowserPoint = { x: number; y: number };
+
+/** What choosing an option from the element a ref names came to. */
+export type HostChosen =
+  /** A native list took it. */
+  | { kind: "chosen" }
+  /** A list the page draws itself: the option to press with real input. */
+  | { kind: "option"; target: number }
+  /** A closed list, which shows its options once pressed. */
+  | { kind: "closed" }
+  | { kind: "no-match"; options: string[] }
+  /** `apart`: the options of that label sit in different lists. */
+  | { kind: "ambiguous"; apart: boolean }
+  | { kind: "not-a-list" | "disabled" | "covered" };
 
 export type HostConsoleLevel = "log" | "debug" | "info" | "warning" | "error";
 /** Only diagnostic metadata crosses the host seam, never payloads or headers. */
@@ -240,7 +265,8 @@ export type HostPageEvents = {
   /**
    * The page raised a dialog (docs/task-browser.md, "A page's dialog"): the
    * host holds the page's call until the core answers, then answers the
-   * dialog in the frame that raised it.
+   * dialog in the frame that raised it. A leave question the host kept from
+   * being drawn is over as it is told, and takes no answer.
    */
   onDialog: (dialog: HostPageDialog) => Promise<HostDialogAnswer>;
   /**
@@ -280,7 +306,8 @@ export type HostPageEvents = {
 /**
  * A page's dialog (`HostPageEvents.onDialog`): its kind as the engine names
  * it (`alert`, `confirm`, `prompt` or `beforeunload`), its message, the
- * address of the frame that raised it, a prompt's own filled-in answer, and
+ * address of the frame that raised it (the page's own, for a leave question
+ * the host kept from being drawn), a prompt's own filled-in answer, and
  * `ended`, which settles once the dialog is gone however it closed.
  */
 export type HostPageDialog = {
@@ -343,14 +370,34 @@ export type HostBrowserRefusal =
   | { kind: "certificate"; url: string; code: string }
   | { kind: "sign-in-box"; url: string }
   | { kind: "client-certificate"; url: string }
-  | { kind: "passkey"; url: string };
+  | { kind: "passkey"; url: string }
+  /** What the person's own Chrome keeps from a page: a file its `download` link gives, a form sent to a new window, and a file past the engine's size. */
+  | { kind: "page-file" | "form-window" | "file-size"; url: string };
 
 /**
  * Where a task browser's session sends every connection that is not to
  * this Mac's own loopback: its connection guard, and the sign-in the
  * session answers it with (`src/core/browser/connectionGuard.ts`).
  */
-export type HostBrowserProxy = { host: string; port: number; username: string; password: string };
+export type HostBrowserProxy = {
+  host: string;
+  port: number;
+  username: string;
+  password: string;
+  /** Watch for the opening browser's own sign-in; absent where a stand-in guard has none. */
+  checkSignIn?: () => HostSignInCheck;
+};
+
+/**
+ * One browser's sign-in to its guard, watched by the guard: the browser asks
+ * for `url`, which no other caller knows, and `answer` says whether it was
+ * asked for signed in, asked for only without the sign-in, or never.
+ */
+export type HostSignInCheck = {
+  url: string;
+  answer: () => "signed-in" | "unanswered" | "never-asked";
+  end: () => void;
+};
 
 /**
  * What the core asks of a browser it opens (docs/task-browser.md). Policy
@@ -439,12 +486,15 @@ export type HostKeptProfiles = {
   /**
    * In each kept profile, remove the cookies `pick` chooses from all it
    * holds, and clear the local storage, page databases and caches of each
-   * of `origins`. A profile whose engine is not on this computer is left
-   * alone.
+   * of `origins`, on its own pages and inside any other site's. `shownIn`
+   * holds the origins of the pages the profiles showed, for an engine that
+   * clears what a site kept inside another's page only by naming that page's
+   * site. A profile whose engine is not on this computer is left alone.
    */
   forget: (
     pick: (cookies: readonly HostCookie[]) => HostCookie[],
     origins: readonly string[],
+    shownIn: readonly string[],
   ) => Promise<void>;
   /**
    * Empty each kept profile: every cookie and every origin's site data,
@@ -479,6 +529,8 @@ export type HostDownloadOutcome = {
  * data.
  */
 export type HostBrowserPage = {
+  /** Its browser's tabs in the person's own Chrome; absent anywhere else. */
+  own?: HostOwnTab;
   url: () => string;
   title: () => string;
   load: (url: string) => Promise<HostLoadOutcome>;
@@ -495,29 +547,46 @@ export type HostBrowserPage = {
   nodes: () => Promise<BrowserNode[]>;
   /** Scroll an element into view and answer its box; null when it has none. */
   box: (target: number) => Promise<HostBrowserBox | null>;
+  /**
+   * Scroll an element into view and move the pointer to a part of it that no
+   * control, frame or other clickable part inside it, and nothing over it,
+   * covers: a click there reaches the element alone. `covered` when it has no
+   * such part, null when it has no box.
+   */
+  clearPoint: (target: number) => Promise<HostBrowserPoint | "covered" | null>;
   /** Give a file field these files, as a person's pick in a picker would. */
   setFiles: (target: number, paths: readonly string[]) => Promise<void>;
   /** A real left click at a point of the viewport. */
   click: (point: { x: number; y: number }) => Promise<void>;
   hover: (point: { x: number; y: number }) => Promise<void>;
-  /** Drag between elements sharing the viewport; false when either is absent. */
-  drag: (source: number, destination: number) => Promise<boolean>;
+  /**
+   * Drag between elements sharing the viewport; false when either is absent.
+   * With `clear`, the source is held as `clearPoint` finds it.
+   */
+  drag: (source: number, destination: number, options?: { clear?: boolean }) => Promise<boolean>;
   /** Focus an element; `selectAll` selects what it holds, so typing replaces it. */
   focus: (target: number, options?: { selectAll?: boolean }) => Promise<void>;
   /** Text typed into whatever has focus, as a person's typing would arrive. */
   insertText: (text: string) => Promise<void>;
+  /**
+   * Type at a field's own cursor, each character a key down and a key up,
+   * so a page that answers keys hears them. What the field holds stays, text
+   * the page selects as the field gets the focus too. A key that arrives once
+   * the field has lost the focus does nothing, unless the page moved the focus
+   * into another document, such as a frame, as the key was sent: then its key
+   * down or its key up goes there, never both. No key follows a key down that
+   * missed the field. No new character starts after `withinMs`, while the key
+   * up of the last one still goes. Answers how many characters' keys reached
+   * the field. A password field gets none.
+   */
+  typeKeys: (target: number, text: string, withinMs: number) => Promise<HostTyped>;
   press: (key: BrowserKey) => Promise<void>;
   scroll: (direction: "up" | "down" | "top" | "bottom") => Promise<void>;
   /**
-   * Choose a list's option by its label or value: `chosen`, the option
-   * labels when none matched, or `not-a-list` for an element that is not one.
+   * Choose a list's option by its label or value. With `orType`, a field
+   * that takes typed words answers `not-a-list`, for the typing to fill.
    */
-  choose: (
-    target: number,
-    option: string,
-  ) => Promise<
-    { kind: "chosen" } | { kind: "no-match"; options: string[] } | { kind: "not-a-list" }
-  >;
+  choose: (target: number, option: string, options?: { orType?: boolean }) => Promise<HostChosen>;
   capture: (options: {
     fullPage: boolean;
     /** Photograph only this element; null when it has no visible box. */
@@ -531,7 +600,10 @@ export type HostBrowserPage = {
   watch: (onFrame: (frame: HostBrowserFrame) => void) => () => void;
   /**
    * The visible page as a JPEG at two pixels per point, as base64, or
-   * nothing where the engine cannot take one safely. The page sees no
+   * nothing where the engine cannot take one safely, or when the page changed
+   * its size or document meanwhile or never answered: the page may then be
+   * asked for another. Rejects when the browser refuses one on a page that
+   * stayed, where asking again would only be refused again. The page sees no
    * resize. A watched page's still is answered only after the page's next
    * picture was handed to the watcher, so a page that changed around it is
    * known to have. One at a time: the caller waits for the last to answer.
@@ -599,6 +671,13 @@ export type HostBrowserPage = {
    */
   showWindow?: (shown: boolean) => Promise<void>;
   /**
+   * The guard heard this page's browser wait for someone to choose a client
+   * certificate for a host: a page waiting for that host stops loading and
+   * tells of the refusal (docs/task-browser.md, "Installed browser
+   * engines"). Absent on the built-in engine, which refuses it itself.
+   */
+  certificateAsked?: (asker: { host: string; port: number }) => void;
+  /**
    * Which engine draws it, on a browser's first page (docs/task-browser.md,
    * "Installed browser engines"). Absent on a second page, which is
    * always its opener's engine.
@@ -609,14 +688,20 @@ export type HostBrowserPage = {
 /**
  * Why an installed engine could not be used for a task browser:
  * `debugging-off` when that browser's own managed policy sets
- * RemoteDebuggingAllowed to false, `extension-missing` when an extension its
- * policy force-installs did not start in time.
+ * RemoteDebuggingAllowed to false, `sign-in-off` when the browser answers no
+ * sign-in its connection guard offers, as a policy on BasicAuthOverHttpEnabled
+ * or AuthSchemes makes it, `guard-bypassed` when its requests never
+ * reach that guard, as a policy that sets its proxy makes it (ProxySettings,
+ * ProxyMode), `extension-missing` when an extension its policy
+ * force-installs did not start in time.
  */
 export type HostChromeFallback =
   | "not-installed"
   | "too-old"
   | "would-not-start"
   | "debugging-off"
+  | "sign-in-off"
+  | "guard-bypassed"
   | "extension-missing";
 export type InstalledBrowser = "chrome" | "edge";
 
@@ -638,7 +723,10 @@ export type HostBrowserEngine =
  * a saved website sign-in is made of (docs/task-browser.md, "Saved
  * sign-ins"). `domain` is the browser's own (a leading dot for a cookie its
  * site shares with every name under it); `hostOnly` is a cookie for that
- * one name. A session cookie has no `expirationDate`.
+ * one name. A session cookie has no `expirationDate`. `partitionKey` names
+ * the page an installed browser keeps the cookie apart under, for one its
+ * site set inside another site's page: that browser finds it by nothing
+ * less. The built-in engine tells of none, and needs none to remove one.
  */
 export type HostCookie = {
   name: string;
@@ -650,6 +738,7 @@ export type HostCookie = {
   httpOnly: boolean;
   expirationDate?: number;
   sameSite: "unspecified" | "no_restriction" | "lax" | "strict";
+  partitionKey?: { topLevelSite: string; hasCrossSiteAncestor: boolean };
 };
 
 /**
@@ -698,9 +787,116 @@ export type HostBrowserInputAnswer = { copied?: string; menu?: true };
 /** One picture of a watched page: a JPEG as base64, at the page's own size. */
 export type HostBrowserFrame = { data: string; width: number; height: number };
 
+/**
+ * Why no tab can open in the person's own Chrome now (docs/task-browser.md,
+ * "The person's own Chrome"): it is `closed`, or open with `no-extension` of
+ * Infinitary's reaching this app; the extension is another version
+ * (`other-version`) or answers as one this app was never joined to
+ * (`not-trusted`); or Chrome has `no-window` to put a tab in, or gave
+ * `no-tab` that could be driven, or none in time.
+ */
+export type HostOwnChromeGap =
+  | "closed"
+  | "no-extension"
+  | "other-version"
+  | "not-trusted"
+  | "no-window"
+  | "no-tab"
+  | "no-key";
+
+/** The person's own Chrome would not open a tab, for a named reason. */
+export class HostOwnChromeRefused extends Error {
+  constructor(readonly gap: HostOwnChromeGap) {
+    // i18n-exempt: a log line; the reader gets the words for its reason
+    super(`The person's own Chrome could not open a tab (${gap})`);
+    this.name = "HostOwnChromeRefused";
+  }
+}
+
+/** What the core asks of a browser it opens in the person's own Chrome, beside what it asks of any. */
+export type HostOwnChromeOpen = HostBrowserOpen & {
+  /** The tab group its tabs go in: whose they are, its title, and whether it is in a window of the task's own, behind the person's. */
+  group: { task: string; title: string; window?: true };
+  /** A page's tab the person gave back (`HostOwnTab.takeBack`), driven on in place of a new one; the page is over. */
+  from?: HostBrowserPage;
+  /** Names, each with every name under it, that its pages open no socket to: `allow` hears every request but a socket's. */
+  keepsFrom: readonly string[];
+  /** The person ended it in Chrome: from Chrome's own bar, or by closing its first tab. Told before its page is gone. */
+  onStopped: () => void;
+  /** The person pressed the extension's button on one of its tabs: to take control, or to return it. */
+  onPressed: () => void;
+};
+
+/** A browser's tabs in the person's own Chrome, as they pass between its task and the person. */
+export type HostOwnTab = {
+  /**
+   * Every tab is the person's for now: nothing of it is heard and no command
+   * reaches it. With `show`, this page's own comes to the front.
+   */
+  letGo: (show: boolean) => Promise<void>;
+  /** This page's own tab is the task's again, for `open` to drive on; answers the address the person left it on. */
+  takeBack: () => Promise<string>;
+  /** Every tab stays open, the person's for good, and the browser is over. */
+  leave: () => void;
+};
+
+/** How this computer's way to the person's own Chrome is made and ended, by the owner of their choice alone. */
+export type HostOwnChromeWay = {
+  /** Why it cannot be made here: no Google Chrome, or a build whose extension has no store page yet. */
+  cannot: () => "no-chrome" | "not-listed" | undefined;
+  /** The person's other programs can read the app's key to the extension on this computer. */
+  keyOpen?: boolean;
+  /** Lets the extension find this app; again while it does is nothing. Throws `HostOwnChromeRefused` for a key the secret store holds back. */
+  start: (asked: {
+    /** No extension joined yet, so even a key the store holds back may be made again. */
+    fresh: boolean;
+    /** Whether an extension that proved itself is one the person joined. */
+    trusts: (key: string) => boolean;
+    /** Whether it is in the Chrome profile tasks use: of several that joined, tabs open in that one alone. */
+    uses: (key: string) => boolean;
+    /** It joined or went, or another was turned away. */
+    onChange: () => void;
+    /** It went from a Chrome that still runs, and did not come back: the tasks it took out of their tabs. */
+    onRemoved: (tasks: string[]) => void;
+  }) => Promise<void>;
+  /**
+   * Nothing finds this app from then on. With `remove`, a joined extension takes itself out of Chrome first;
+   * answers whether one was there to.
+   */
+  stop: (how: { remove: boolean }) => Promise<boolean>;
+  /** One joined extension takes itself out of its Chrome profile, where that is open. */
+  remove: (key: string) => Promise<void>;
+  /** The extension's store page, in the person's Chrome, which starts if it does not run. */
+  showStore: () => Promise<void>;
+  /** Starts the person's Chrome, on their click alone. */
+  openChrome: () => Promise<void>;
+};
+
+/**
+ * The person's own Chrome, through Infinitary's extension in it: tabs it
+ * opens in the background and no others. It never starts Chrome, and its
+ * pages refuse every read of a cookie or of a page's storage.
+ */
+export type HostOwnChrome = {
+  /** Whether a tab can open now. */
+  ready: () => boolean;
+  /** Why none can open now, or nothing when one can. */
+  gap: () => Promise<HostOwnChromeGap | undefined>;
+  /** Throws `HostOwnChromeRefused` when none could open. */
+  open: (input: HostOwnChromeOpen) => Promise<HostBrowserPage>;
+  /** The key of each extension joined now. */
+  joined?: () => readonly string[];
+  /** The joined Chrome's version, while it is there. */
+  version?: () => string | undefined;
+  /** Absent on a stand-in that is always there. */
+  way?: HostOwnChromeWay;
+};
+
 /** The host's task browser: absent on a host with no browser engine. */
 export type HostTaskBrowser = {
   open: (input: HostBrowserOpen) => Promise<HostBrowserPage>;
+  /** The person's own Chrome; absent where no one turned it on for this computer. */
+  own?: HostOwnChrome;
   /**
    * The captain's own pick of files for a page they hold, in the app's own
    * picker over the app's window: the files' paths, or none when they
@@ -821,6 +1017,12 @@ export type HostCapabilities = {
   needsLinger?: () => Promise<boolean>;
   /** Signed Mac update effects; absent outside an installed release. */
   macUpdates?: MacUpdateDriver;
+  /**
+   * The words this program's own windows hold, which its updates wait for
+   * (docs/alpha.md, "Words not yet sent"), and those a window beside a command
+   * says on its connection. Absent, the core keeps a record of its own.
+   */
+  unsentWords?: UnsentWords;
   readonly notifications: HostNotifications;
   readonly presence: HostPresence;
   /** Desktop-served voice model; absent on hosts without voice capture. */
@@ -841,14 +1043,16 @@ export type HostCapabilities = {
   readonly secrets?: {
     custody: SecretCustody;
     authentication?: FreshAuthentication;
-    /** The person's explicit Unlock gesture; ordinary reads must never prompt. */
-    unlock?: () => Promise<boolean>;
+    /** The person's explicit Unlock gesture and what it came to; ordinary reads must never prompt. */
+    unlock?: () => Promise<SecretsUnlock>;
     /**
      * GNOME Keyring's own password methods (docs/secrets.md, "From a window
      * on another computer"), which Unlock and Set up keyring use with a
      * password typed in a window on another computer; only Linux composes it.
      */
     keyringPassword?: import("./secrets/custody").KeyringPassword;
+    /** What a phone says to install where a Linux computer has no secret store at all. */
+    storeInstall?: () => Promise<{ install?: string; installRestarts?: boolean }>;
     /**
      * Whether the store's prompt has a screen to show on now, asked at each
      * Unlock and ask card: on Linux, whether this user's desktop session has
@@ -892,6 +1096,11 @@ export type HostCapabilities = {
    * answers no library.
    */
   readonly frameLib?: { readonly dir: string; readonly pins: FrameLibPins };
+  /**
+   * Draws a shared panel from made-up answers alone, in a hidden window of its own
+   * (docs/listing-share.md, "A panel's pictures"); absent on a host that opens no window.
+   */
+  readonly panelPreviewer?: import("./listings/panelPreview").PanelPreviewer;
   /** A screenshot of a docked panel; absent on a host with no window. */
   readonly capture?: HostPanelCapture;
   /**
@@ -963,11 +1172,13 @@ export type HostCapabilities = {
   readonly recordProcess?: HostChildSpawner;
   readonly diskDiscovery?: import("./placed/diskVolumes").DiskDiscovery;
   /**
-   * Starts the process that reads the graphics chip's use on a Mac
-   * (src/core/placed/graphicsProcess.ts): a fault in those reads ends the
+   * Starts the program that reads the graphics chip's use on a Mac
+   * (src/core/placed/macGraphics.ts): a fault in those reads ends the
    * process that makes them. Absent, no reading carries graphics figures.
    */
   readonly graphicsProcess?: HostChildSpawner;
+  /** This system's own way to read its network's use (docs/helper/network-use.md). Absent, no reading carries it. */
+  readonly networkReader?: () => import("./placed/networkPass").NetworkReader;
   /**
    * This computer's own way to stay awake while its crew works (docs/helper.md,
    * "Staying awake while it works"); absent where nothing holds, as in a test.

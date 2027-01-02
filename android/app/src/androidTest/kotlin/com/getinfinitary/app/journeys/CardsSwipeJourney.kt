@@ -22,8 +22,8 @@ import org.junit.runner.RunWith
  * hold that Undo takes back, a throw the other way presses one other choice that is not a danger or opens the menu for
  * two or more or a danger one, a tap outside the menu closes it without sending, a choice made on the computer and an
  * unanswered required question resist with their reason and send nothing, and a note thrown the other way is put aside.
- * The card that comes up after a throw is the card drawn under it, going round past the last; a diagram opened during
- * the hold stays open past its end; a card arriving while a throw's menu is open waits; a held card changed on the
+ * The card that comes up after a throw is the card drawn under it, a new one first (INF-20538), then the next in the
+ * stack, going round past the last; a diagram opened during the hold stays open past its end; a card arriving while a throw's menu is open waits; a held card changed on the
  * computer comes back with a not-sent line and sends nothing; and a plan card's Critique reaches the computer as a
  * critique and takes the card off the deck until the critique ends, as a Review finding card's Advise does for its advice;
  * each of the two, and a merge card's Review carefully, reaches the computer with the model picked on its menu.
@@ -157,6 +157,7 @@ class CardsSwipeJourney : CardBodyJourney() {
         planCritique()
         findingAdvice()
         reviewCarefullyPick()
+        allowMenuPicks()
     }
 
     /** #1316: neither the swipe menu nor a tap sends Discard without confirmation. */
@@ -185,8 +186,9 @@ class CardsSwipeJourney : CardBodyJourney() {
     }
 
     /**
-     * INF-11143: the card that comes up after a throw is the card drawn under it, the next in stack order going round,
-     * never an unread card elsewhere, and the hold's end changes nothing.
+     * INF-11143: the card that comes up after a throw is the card drawn under it, and the hold's end changes nothing.
+     * INF-20538, the captain: "the next card that reveals is often a card that i've already seen repeatedly". A new card
+     * anywhere in the stack comes up first; with none left, the next card in the stack does, going round.
      */
     private fun deckOrder() {
         val fixture = home("swipe-deck-order-fixture")
@@ -197,18 +199,18 @@ class CardsSwipeJourney : CardBodyJourney() {
         val last = fixture.getString("last")
         val diagramLabel = fixture.getString("diagramLabel")
 
-        // 10. The diagram card is still unread: throwing the third brings up the fourth, and the hold's end changes nothing.
-        showCard(third)
-        waitForShownBodyRevealed()
+        // 10. The fourth card, next in the stack, is read, and the diagram card, earlier in it, is still new: throwing the
+        //     third brings up the diagram card, and the hold's end changes nothing.
+        for (title in listOf(first, fourth, third)) { pickCard(title); waitForShownBodyRevealed() }
         throwCard(main = true, title = third)
-        requireVisible(By.res("card-title").text(fourth), "the card drawn under the third")
-        requireAbsent(By.res("card-title").text(diagram), "An unread card elsewhere waits for N new")
+        requireVisible(By.res("card-title").text(diagram), "the new card, before the read card next in the stack")
+        requireAbsent(By.res("card-title").text(fourth), "A read card never comes up while a new one waits")
         waitForAction("order-third", "book")
-        requireVisible(By.res("card-title").text(fourth), "the same card after the hold's end", 1_000)
+        requireVisible(By.res("card-title").text(diagram), "the same card after the hold's end", 1_000)
 
         // 11. With every card read, throwing the last brings up the first; a second throw within the hold brings up the
         //     diagram card, the card drawn under the first.
-        for (title in listOf(first, diagram, last)) { showCard(title); waitForShownBodyRevealed() }
+        for (title in listOf(diagram, last)) { showCard(title); waitForShownBodyRevealed() }
         throwCard(main = true, title = last)
         requireVisible(By.res("card-title").text(first), "the first card, going round past the last")
         waitForShownBodyRevealed()
@@ -230,8 +232,15 @@ class CardsSwipeJourney : CardBodyJourney() {
         waitForAction("order-last", "sign")
         assertNull("The diagram card stays unanswered", swipeState().past["order-diagram"])
 
-        // 13. A tapped choice takes its card off the deck, brings up the card drawn under it, and goes once.
+        // 13. A tapped choice takes its card off the deck, brings up the card drawn under it and waits as a throw does: Undo
+        //     brings the card back, and tapped again it goes once.
         reveal(By.res("card-action-confirm-plan"), "the diagram card's main choice").tapWhenStill()
+        requireVisible(By.res("card-title").text(fourth), "the card drawn under the tapped card")
+        tap(UNDO)
+        requireVisible(By.res("card-title").text(diagram), "the tapped card, brought back by Undo")
+        CardNodes.staysTrue(HOLD_PAST_MS, "The tapped choice Undo took back reached the computer") { swipeState().past["order-diagram"] == null }
+        waitForShownBodyRevealed()
+        reveal(By.res("card-action-confirm-plan"), "the diagram card's main choice again").tapWhenStill()
         requireVisible(By.res("card-title").text(fourth), "the card drawn under the tapped card")
         requireAbsent(By.res("card-title").text(diagram), "A tapped choice takes its card off the deck")
         waitForAction("order-diagram", "confirm-plan")
@@ -249,11 +258,9 @@ class CardsSwipeJourney : CardBodyJourney() {
         val menuCard = fixture.getString("menu")
         val arrival = fixture.getString("arrival")
 
-        // 14. A throw toward the last card's menu draws the first card underneath; a card arriving meanwhile waits.
-        showCard(first)
-        waitForShownBodyRevealed()
-        showCard(menuCard)
-        waitForShownBodyRevealed()
+        // 14. Every card read, a throw toward the last card's menu draws the first card underneath; a card arriving
+        //     meanwhile waits one more swipe.
+        for (title in listOf(first, middle, menuCard)) { showCard(title); waitForShownBodyRevealed() }
         throwCard(main = false, title = menuCard)
         requireVisible(By.res("swipe-menu-row-defer"), "the menu of the last card")
         home("swipe-held-arrival")
@@ -268,14 +275,15 @@ class CardsSwipeJourney : CardBodyJourney() {
         // The fixture's three cards and the arrival, less the held card the count leaves out until its choice is sent.
         waitFor("the arrival counted on the phone") { device.findObject(By.res("card-pager-count"))?.text?.endsWith(" 3") == true }
         requireVisible(By.res("card-title").text(first), "the card drawn underneath before the arrival")
-        requireAbsent(By.res("card-title").text(arrival), "The arrival waits for N new")
+        requireAbsent(By.res("card-title").text(arrival), "The arrival waits one more swipe")
         waitForAction("held-menu", "defer")
         requireVisible(By.res("card-title").text(first), "the same card after the hold's end", 1_000)
 
-        // 15. The first card thrown and changed on the computer within the hold comes back, says why and sends nothing.
+        // 15. The first card thrown brings up the arrival, new, before the read card next in the stack; changed on the
+        //     computer within the hold, the first card comes back, says why and sends nothing.
         waitForShownBodyRevealed()
         throwCard(main = true, title = first)
-        requireVisible(By.res("card-title").text(middle), "the card drawn under the first")
+        requireVisible(By.res("card-title").text(arrival), "the new card, on the swipe after it arrived")
         home("swipe-held-change")
         val notSent = requireVisible(By.res("swipe-not-sent"), "the line saying the changed card was not sent")
         assertEquals("Not sent: the card changed", notSent.text)
@@ -429,7 +437,86 @@ class CardsSwipeJourney : CardBodyJourney() {
             home("swipe-review-presses", method = "GET").optJSONObject(action)?.optString("model") == fixture.getString("modelKey")
         }
 
+    /**
+     * The ask, "give the "allow" button a dropdown to select "which kind of yes", rather than adding more and more buttons"
+     * (INF-18856's approved plan): on a held change and on a cost limit the picked yes names the button and the line above
+     * it, and the throw toward the main side names and gives that same yes. The computer's own record of each card says
+     * which yes it took. The plan's pick is a part of the card's shared draft: the computer reads the phone's, and the
+     * phone shows another screen's. A computer from before the menu keeps a button for each yes.
+     */
+    private fun allowMenuPicks() {
+        val fixture = home("allow-cards")
+        val integration = fixture.getString("integration")
+        val cost = fixture.getString("cost")
+        val reach = By.res("allow-reach")
+
+        showCard(integration)
+        waitForShownBodyRevealed()
+        val once = By.res("card-action-once")
+        val task = By.res("card-action-task")
+        reveal(By.res("allow-menu"), "the held change's one Allow button")
+        home("allow-older-home")
+        assertTrue("An older computer's card has no menu\n${dump()}", waitForGone(By.res("allow-menu"), OUT_OF_REACH_MS + REACH_MS))
+        reveal(task, "a button for each of an older computer's yeses")
+        reveal(By.res("card-action-always"), "the older computer's widest yes")
+        reveal(once, "the older computer's narrowest yes")
+        assertFalse("An older computer's card has no line on one yes's reach", exists(reach))
+        picture("allow-older-computer")
+        home("scene-current-home")
+        assertTrue("A current computer's yeses are one button\n${dump()}", waitForGone(task, OUT_OF_REACH_MS + REACH_MS))
+        waitForShownBodyRevealed()
+        reveal(By.copy(once).text("Allow only this time"), "the held change's one Allow button")
+        assertFalse("The card's yeses are one button", exists(By.res("card-action-task")) || exists(By.res("card-action-always")))
+        requireVisible(By.copy(reach).text("Covers this one request."), "how far only this time reaches")
+        picture("allow-integration")
+        longPressUntil(once, "the Allow button's words", By.res("allow-place"), "the rows of the Allow menu")
+        picture("allow-integration-menu")
+        tap(By.res("allow-task"))
+        requireVisible(By.res("card-action-task").text("Allow for this task"), "the button naming the yes picked on it")
+        requireVisible(By.copy(reach).textContains("in octo/harbour-charts, until the task closes."), "how far the task's yes reaches")
+        picture("allow-integration-picked")
+        waitFor("the card's draft holding the pick") { home("allow-cards-picked", method = "GET").optString("integration") == "task" }
+        // The buttons can lie below the fold of a long card; the throw is made by its title.
+        reveal(By.res("card-title").text(integration), "the held change's title")
+        throwCard(main = true, title = integration)
+        requireVisible(By.copy(UNDO).descEndsWith("Allow for this task"), "Undo naming the picked yes")
+        waitForAllowed("integration", "task")
+
+        showCard(cost)
+        waitForShownBodyRevealed()
+        reveal(By.res("card-action-allow-more").textEndsWith(" more"), "the cost card starting on more within a limit")
+        // The picked yes's words can wrap the buttons onto a row below a small screen's fold.
+        home("allow-cards-elsewhere")
+        requireVisible(By.copy(reach).textEndsWith("until the task closes."), "how far another screen's pick reaches")
+        reveal(By.res("card-action-no-limit"), "another screen's pick")
+        home("allow-cards-elsewhere-start")
+        requireVisible(By.copy(reach).textContains("up to $"), "how far the start reaches")
+        reveal(By.res("card-action-allow-more"), "another screen's return to the start")
+        reveal(By.res("allow-menu"), "the cost card's Allow menu chevron").tapWhenStill()
+        requireVisible(By.res("allow-no-limit"), "the cost card's no limit row")
+        picture("allow-cost-menu")
+        tap(By.res("allow-no-limit"))
+        val noLimit = By.res("card-action-no-limit").text("Allow with no limit")
+        requireVisible(noLimit, "the button naming no limit")
+        requireVisible(By.copy(reach).text("Covers this task and its parts, until the task closes."), "how far no limit reaches")
+        picture("allow-cost-picked")
+        reveal(noLimit, "Allow with no limit").tapWhenStill()
+        waitForAllowed("cost", "no-limit")
+    }
+
+    /** The computer's record of the card reads the yes it took. */
+    private fun waitForAllowed(card: String, action: String) =
+        waitFor("the computer taking $action on the $card card") { home("allow-cards-answered", method = "GET").optString(card) == action }
+
     private class SwipeState(val open: List<String>, val minimized: List<String>, val past: Map<String, String>)
+
+    /** The card picked by name in the count's menu, which passes no other card: paging to it would read the ones between. */
+    private fun pickCard(title: String) {
+        if (device.hasObject(By.res("card-title").text(title))) return
+        tap(By.res("card-pager-count"))
+        tap(By.text(title))
+        requireVisible(By.res("card-title").text(title), "the card picked in the count's menu")
+    }
 
     private fun swipeState(): SwipeState {
         val raw = home("swipe-decide-state", method = "GET")

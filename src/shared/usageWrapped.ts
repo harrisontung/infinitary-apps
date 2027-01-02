@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { CardAnswer } from "./cards";
+import { type UsageWrappedQuery, usageWrappedQuerySchema } from "./usageReadArgs.ts";
 
 /**
  * Usage's Wrapped numbers (docs/usage.md, "Wrapped"; INF-8916's plan): what a
@@ -7,12 +8,6 @@ import type { CardAnswer } from "./cards";
  * answers counts and measures only: never a project name, a task title or a
  * card's words. A number nothing in the record feeds is absent, never 0.
  */
-
-export const USAGE_WRAPPED_PERIODS = ["year", "30d", "all"] as const;
-export const usageWrappedQuerySchema = z.strictObject({
-  period: z.enum(USAGE_WRAPPED_PERIODS),
-});
-export type UsageWrappedQuery = z.infer<typeof usageWrappedQuerySchema>;
 
 /** What Wrapped opens on: this calendar year. */
 export const DEFAULT_USAGE_WRAPPED_QUERY: UsageWrappedQuery = { period: "year" };
@@ -23,9 +18,6 @@ export const DEFAULT_USAGE_WRAPPED_QUERY: UsageWrappedQuery = { period: "year" }
  * response arrived, never how long the crew worked before it.
  */
 export const CREW_GAP_MS = 5 * 60_000;
-
-/** How often an open Wrapped reads its numbers again. */
-export const WRAPPED_POLL_MS = 10 * 60_000;
 
 /** The window Peak crew counts the tasks with a model response in. */
 export const PEAK_CREW_WINDOW_MS = 5 * 60_000;

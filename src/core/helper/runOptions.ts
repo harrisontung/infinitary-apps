@@ -105,6 +105,8 @@ export type StartHelperOptions = {
   typefaceProbe?: TypefaceProbe;
   /** Host memory observations, independent of accounts and conversations. */
   resourceMemory?: (gate?: ResourceMemoryGate) => Promise<ResourceMemory | null>;
+  /** The program a paced download's relay runs in (`resolveTailscaleBinary`); absent, downloads here run at full speed. */
+  downloadRelay?: () => string | null;
   /** Whether someone uses this computer now; undefined where it cannot tell. */
   someoneUsing?: () => boolean | undefined;
   /**
@@ -126,8 +128,10 @@ export type StartHelperOptions = {
    */
   silenceGuard?: SilenceGuardHost & { startsAgain: boolean };
   diskDiscovery?: DiskDiscovery | undefined;
-  /** Starts the process that reads a Mac's graphics chip (`HostCapabilities.graphicsProcess`). */
+  /** Starts the program that reads a Mac's graphics chip (`HostCapabilities.graphicsProcess`). */
   graphicsProcess?: HostChildSpawner;
+  /** This system's own way to read its network's use (`HostCapabilities.networkReader`). */
+  networkReader?: HostCapabilities["networkReader"];
   interfaces?: () => NodeJS.Dict<NetworkInterfaceInfo[]>;
   /**
    * Where it listens for the other copies while it keeps one (docs/devices.md,
@@ -245,8 +249,6 @@ export type StartHelperOptions = {
     source?: import("../selfSource/resolve").SelfSourceReader;
     homeVersion?: () => string | null;
     homeChanges?: () => readonly string[] | null;
-    /** Whether its crewmates' builds and tests stay below the UI: on the home's own Mac (`separateMac`). */
-    belowUi: boolean;
     /** Whether it runs from a packaged app: an unpackaged one may name its own Exa Free. */
     packaged?: boolean;
   }) => Promise<Conversations>;

@@ -24,7 +24,7 @@ fakeCrewTimersEachTest();
 type Harness = Awaited<ReturnType<typeof plannerWithPlanCard>>;
 
 async function approveAndFile(h: Harness) {
-  h.supervisor.cardActions.act(h.plan.id, "build", "chrome", { answers: [] });
+  h.supervisor.cardActions.act(h.plan.id, "approve", "chrome", { answers: [] });
   await tick();
   const started = h.supervisor.startPlan(h.taskId);
   if ("refused" in started) throw new Error(started.refused);

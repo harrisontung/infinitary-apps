@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "antigravity-allowance-idle-read",
+      "kind": "fix",
+      "area": "subscriptions",
+      "title": "Antigravity's allowance is now read while it sits idle",
+      "body": "Infinitary now reads your Antigravity allowance at start and every five minutes, as it does for Claude and Codex, even when no Gemini work is running. Before, an unread allowance kept Gemini out of the picks, so it was never read again until you opened Settings → Intelligence or pressed Refresh there. On a Mac this needs Antigravity CLI 1.6.1 or later.",
+      "noPicture": "The row looks the same as before; only how often its reading is refreshed changes.",
+      "docsSite": ["subscriptions-and-quota"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

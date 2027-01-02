@@ -7,6 +7,7 @@
   "terminalStepFolderMissing": "That folder is not here, so nothing ran.",
   "terminalStepFolderVersion": "That folder is at another version, so nothing ran. It is at:",
   "terminalStepFrom": "From your step: {title}",
+  "terminalStepLate": "This window opened too late, so nothing ran. Press Run in Terminal on the step's card to open it again. Press Return to close this window.",
   "terminalStepNotRun": "You typed something before Return, so nothing ran.",
   "terminalStepPress": "Press Return to run it, or close this window to cancel.",
   "terminalStepVersion": "At version {version}, with nothing uncommitted."

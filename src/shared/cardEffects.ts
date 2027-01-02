@@ -1,7 +1,9 @@
 import { z } from "zod";
+import { mergeEffectOf } from "./cardActionEffects.ts";
 import { deviceAbilitySchema } from "./deviceAbilities.ts";
 import { deviceMakeSchema } from "./deviceArrival.ts";
 import { HOST_OPS } from "./hostOps.ts";
+import { OWN_CHROME_ACTS } from "./ownChrome/acts.ts";
 
 /**
  * A host-run discard: the task closes unmerged and its working copy goes.
@@ -70,7 +72,7 @@ export const requestWriteEffectSchema = z.object({
   pick: z.string().min(1).max(256).optional(),
   /**
    * The project direction's words the click also asks the first mate to
-   * keep, heard from this card: only the host's Yes, and make it standing
+   * keep, which the click confirms: only the host's Yes, and make it standing
    * beside a crewmate's kept write carries it (docs/forge.md, "A yes that
    * still stands").
    */
@@ -117,7 +119,7 @@ export type ForgeSignInOn = z.infer<typeof forgeSignInOnSchema>;
  * Integrations), `item` what that section shows on arrival, as a panel's
  * `point.openSettings` names it (a project's id in Projects, a computer's in
  * Devices, a page in Secrets, `kept:<id>` in Automation, `inbox` in
- * Integrations), and `phone` asks Devices to make a phone's link on
+ * Integrations, `budget:<account id>` for its budget sheet in Intelligence), and `phone` asks Devices to make a phone's link on
  * arrival. `fromHome` keeps an act on the first mate's own
  * computer until both ends support its Settings controls in a view. Each is optional, so a
  * view from before opens the target's section as it did. An agent's card
@@ -144,7 +146,9 @@ export const settingsPlaceShape = {
  * docs/task-browser.md "Asking for help"), the card's own attachment naming which browser. With
  * `savedSignIn` the browser gets the captain's saved sign-in for its site instead and goes back to
  * its crewmate ("Signed-in sites"); only the host adds that action, with `savedSite`, the kept
- * sign-in its button offered, so the click uses that one or none.
+ * sign-in its button offered, so the click uses that one or none. With `ownChrome` too, `savedSite`
+ * is the site the click opens in the captain's own Chrome ("The person's own Chrome"); a view from
+ * before it does what it does for a saved sign-in, which is the same: nothing of its own.
  */
 export const openEffectSchema = z.object({
   kind: z.literal("open"),
@@ -152,6 +156,7 @@ export const openEffectSchema = z.object({
   folder: z.literal(true).optional(), // A Choose folder button on projects (docs/fleet.md)
   savedSignIn: z.literal(true).optional(),
   savedSite: z.string().min(1).max(260).optional(),
+  ownChrome: z.enum(OWN_CHROME_ACTS).optional(),
   signIn: z.string().min(1).max(253).optional(),
   make: deviceMakeSchema.optional(),
   remove: z.string().min(1).max(64).optional(),
@@ -201,39 +206,6 @@ export type OpenEffect = z.infer<typeof openEffectSchema>;
 export { HOST_OPS };
 
 /**
- * The host ops the task record's footer and the task board run, on one
- * task. `drop-task` is the footer's own, and `queue-task` and
- * `unqueue-task` the board's (src/shared/taskQueue.ts): none is a card host
- * effect.
- */
-export const TASK_LIFECYCLE_OPS = [
-  "answer-done",
-  "dismiss-question",
-  "start-task",
-  "start-again",
-  "stop-task",
-  "continue-task",
-  "drop-task",
-  "queue-task",
-  "unqueue-task",
-  "show-card",
-] as const;
-export const taskLifecycleOpSchema = z.enum(TASK_LIFECYCLE_OPS);
-export type TaskLifecycleOp = z.infer<typeof taskLifecycleOpSchema>;
-
-/**
- * The graph effects the captain reviewed before Drop task. The host
- * recomputes the same lists and writes only when they still match.
- * `parts` is empty when the drop may proceed: open parts are refused.
- */
-export const dropTaskReviewSchema = z.object({
-  parts: z.array(z.string().min(1).max(64)).max(64),
-  waiting: z.array(z.string().min(1).max(64)).max(64),
-  underway: z.array(z.string().min(1).max(64)).max(64),
-});
-export type DropTaskReview = z.infer<typeof dropTaskReviewSchema>;
-
-/**
  * Where a move on `inf:task:run` came from when a panel made it on the
  * captain's click or key (docs/ui-plugins.md, "A panel's cards"): the
  * panel's title, which the task's record names beside the move. Absent for
@@ -266,28 +238,6 @@ export const agentEffectSchema = z.discriminatedUnion("kind", [
   openEffectSchema,
 ]);
 export type AgentEffect = z.infer<typeof agentEffectSchema>;
-
-/**
- * The merge a card action asks for, if any (INF-2744). A card saved before
- * the one merge effect reads as it: its settle merge as a merge of the
- * task's current change that closes it, its `request_merge` as a merge of
- * that review that continues it, as each one meant then.
- */
-export function mergeEffectOf(action: { effect?: unknown }): MergeEffect | undefined {
-  const effect = action.effect as
-    | { kind?: string; mode?: string; review?: unknown; proceedWithOpen?: true }
-    | undefined;
-  if (effect?.kind === "merge") return effect as MergeEffect;
-  if (effect?.kind === "settle" && effect.mode === "merge")
-    return {
-      kind: "merge",
-      after: "close",
-      ...(effect.proceedWithOpen ? { proceedWithOpen: true as const } : {}),
-    };
-  if (effect?.kind === "request_merge" && typeof effect.review === "string")
-    return { kind: "merge", review: effect.review, after: "continue" };
-  return undefined;
-}
 
 /** Whether a card's actions hold a merge, and so make it a merge decision. */
 export function isMergeDecision(actions: readonly { effect?: unknown }[]): boolean {

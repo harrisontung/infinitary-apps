@@ -22,6 +22,8 @@ export type WrapperWords = {
   /** Followed by the exit status. */
   exited: string;
   close: string;
+  /** For a window that started, or got its Return, after the app stopped waiting for it. */
+  late: string;
 };
 
 export type WrapperInput = {
@@ -77,6 +79,11 @@ export function shellQuote(text: string): string {
  * a rename, so the app never reads half of it. `pid` and `running` let the
  * app tell a terminal that ended with no word (killed, or its window gone
  * with no hang-up signal) before the command from one that ended while it ran.
+ * `pid` is also the claim on the run: the wrapper creates it only where none
+ * is, and the app creates it itself when it stops waiting, so of a window
+ * that starts late and an app that gave up exactly one wins. Return checks
+ * the claim again, and keys typed while the command ran are dropped before
+ * the closing prompt, so none of them closes the window unread.
  */
 export function posixWrapper(input: WrapperInput): string {
   refuseUnprintable(input);
@@ -103,10 +110,19 @@ export function posixWrapper(input: WrapperInput): string {
     line("w_not_run", w.notRun),
     line("w_exited", w.exited),
     line("w_close", w.close),
+    line("w_late", w.late),
     `  finish() { printf '%s\\n' "$1" > "$dir/status.tmp" && mv -f "$dir/status.tmp" "$dir/status"; }`,
-    `  close_prompt() { printf '\\n%s' "$w_close"; IFS= read -r _ || true; }`,
+    "  drop_typed() {",
+    "    [ -t 0 ] || return 0",
+    "    tty_was=$(stty -g 2>/dev/null) || return 0",
+    "    stty -icanon -echo min 0 time 2 2>/dev/null || return 0",
+    "    while [ $(dd bs=1024 count=1 2>/dev/null | wc -c) -gt 0 ]; do :; done",
+    `    stty "$tty_was" 2>/dev/null || true`,
+    "  }",
+    `  close_prompt() { drop_typed; printf '\\n%s' "$w_close"; IFS= read -r _ || true; }`,
+    `  too_late() { drop_typed; printf '\\n%s\\n' "$w_late"; IFS= read -r _ || true; }`,
+    `  if ! ( set -C; printf '%s\\n' "$$" > "$dir/pid" ) 2>/dev/null; then too_late; return; fi`,
     `  trap 'finish "not-run closed"; exit 129' HUP`,
-    `  printf '%s\\n' "$$" > "$dir/pid"`,
     `  printf '\\n%s\\n' "$w_from"`,
     `  if [ -n "$folder" ]; then`,
     `    printf '%s\\n' "$w_folder"`,
@@ -124,6 +140,7 @@ export function posixWrapper(input: WrapperInput): string {
     `  printf '\\n%s ' "$w_press"`,
     `  if ! IFS= read -r answer; then printf '\\n'; finish "not-run closed"; return; fi`,
     `  if [ -n "$answer" ]; then printf '%s\\n' "$w_not_run"; finish "not-run declined"; close_prompt; return; fi`,
+    `  if [ "$(cat "$dir/pid" 2>/dev/null)" != "$$" ]; then too_late; return; fi`,
     // A window closed while the command runs leaves its outcome unknown, never a guess.
     `  trap 'finish unknown; exit 129' HUP`,
     `  : > "$dir/running"`,
@@ -157,6 +174,7 @@ export function powershellQuote(text: string): string {
  * with a UTF-8 mark, the console speaks UTF-8, and each output line is
  * appended as UTF-8 by hand: any other text would show or keep one command
  * and run another.
+ * It claims the run and drops what was typed while it ran as `posixWrapper` does.
  */
 export function powershellWrapper(input: WrapperInput): string {
   refuseUnprintable(input);
@@ -183,12 +201,28 @@ export function powershellWrapper(input: WrapperInput): string {
     line("wNotRun", w.notRun),
     line("wExited", w.exited),
     line("wClose", w.close),
+    line("wLate", w.late),
     "  function Finish($text) {",
     `    [IO.File]::WriteAllText((Join-Path $dir 'status.tmp'), "$text\`n")`,
     `    Move-Item -LiteralPath (Join-Path $dir 'status.tmp') -Destination (Join-Path $dir 'status') -Force`,
     "  }",
-    "  [IO.File]::WriteAllText((Join-Path $dir 'pid'), \"$PID\")",
-    "  function Close-Prompt { Write-Host ''; Write-Host -NoNewline $wClose; [void][Console]::ReadLine() }",
+    "  function Drop-Typed {",
+    "    if ([Console]::IsInputRedirected) { return }",
+    "    $quiet = 0",
+    "    while ($quiet -lt 4) {",
+    "      if ([Console]::KeyAvailable) { [void][Console]::ReadKey($true); $quiet = 0 } else { Start-Sleep -Milliseconds 50; $quiet++ }",
+    "    }",
+    "  }",
+    "  function Too-Late { Drop-Typed; Write-Host ''; Write-Host $wLate; [void][Console]::ReadLine() }",
+    "  $pidFile = Join-Path $dir 'pid'",
+    "  try {",
+    // The app may read it at this moment, so it is never held for this window alone.
+    "    $claim = [IO.File]::Open($pidFile, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::Read)",
+    `    $mine = [Text.Encoding]::ASCII.GetBytes("$PID")`,
+    "    $claim.Write($mine, 0, $mine.Length)",
+    "    $claim.Close()",
+    "  } catch { Too-Late; return }",
+    "  function Close-Prompt { Drop-Typed; Write-Host ''; Write-Host -NoNewline $wClose; [void][Console]::ReadLine() }",
     "  Write-Host ''",
     "  Write-Host $wFrom",
     "  if ($folder -ne '') {",
@@ -212,6 +246,9 @@ export function powershellWrapper(input: WrapperInput): string {
     "  $answer = [Console]::ReadLine()",
     "  if ($null -eq $answer) { Finish 'not-run closed'; return }",
     "  if ($answer -ne '') { Write-Host $wNotRun; Finish 'not-run declined'; Close-Prompt; return }",
+    "  $claimed = ''",
+    "  try { $claimed = [IO.File]::ReadAllText($pidFile).Trim() } catch { }",
+    '  if ($claimed -ne "$PID") { Too-Late; return }',
     "  $output = Join-Path $dir 'output'",
     "  [IO.File]::WriteAllText((Join-Path $dir 'running'), '')",
     "  $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($command))",

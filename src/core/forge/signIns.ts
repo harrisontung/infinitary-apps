@@ -95,6 +95,7 @@ export {
  *   userData/forges/health.log         0600 one dated line per change of health
  *   userData/forges/calls.log          0600 each hour's highest count of calls per limit
  *   userData/forges/first-reads.json   0600 when each pull request version was first read (`FirstReads`)
+ *   userData/forges/draft-runs.json    0600 the runs each pull request version had as a draft (`DraftRuns`)
  *   userData/forges/forgetting.json    0600 entries a sign-out could not forget yet
  *
  * Where a computer keeps its sign-ins (`ForgeSignInValues`, docs/forge.md,
@@ -592,7 +593,7 @@ export class ForgeSignIns {
       return "token" in asked ? asked.token : undefined;
     }
     if (!record) return undefined;
-    if (this.custody.expiring(host, record)) await this.custody.renew(host, record);
+    if (this.custody.expiring(host, record)) await this.custody.renewBehind(host, record);
     const current = this.usable(host);
     if (!current) return undefined;
     const got = await this.custody.accessOf(host, current);
@@ -635,6 +636,11 @@ export class ForgeSignIns {
     return hosts.filter((host) =>
       this.accounts(host).some((account) => this.options.store.readable(account.key)),
     );
+  }
+
+  /** The logins of the accounts signed in on a host, for the addresses git reaches it by (`GitRoute.logins`). */
+  loginsOn(host: string): string[] {
+    return this.options.store.loginsOn(host);
   }
 
   /** A refusal or failure of the git endpoint, in the health log; it never holds the sign-in. */

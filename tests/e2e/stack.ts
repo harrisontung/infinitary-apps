@@ -352,13 +352,39 @@ export async function stageAtRest(page: Page): Promise<void> {
  * in the frame as a real one lands: it focuses the target, a stop of its
  * own (the shell opens a picture or a link, and brings a panel's card to the
  * front, only from a frame that holds focus, docs/keyboard.md "Cards and
- * frames"), then clicks it.
+ * frames"), has the frame hear an act of the captain's own (`actInFrame`),
+ * then clicks it.
  */
 export async function clickInBody(target: Locator): Promise<void> {
   await takeTurn(target.page(), async () => {
     await target.focus();
+    await actInFrame(target);
     await target.dispatchEvent("click");
   });
+}
+
+/**
+ * Presses and lets go of Shift in `target`'s frame. The browser marks a
+ * dispatched click as not trusted, and a card's page counts what it stages
+ * as the captain's own only after an event that is
+ * (`src/shared/plugins/frameFormScript.ts`), which Chromium's debugger can
+ * still deliver to a hidden window as a key. Shift only modifies another
+ * key, so no command, field or control acts on it.
+ *
+ * The key goes to the frame's own page, never through Playwright's keyboard:
+ * that one goes wherever the window's focus is, which can still be on its
+ * way into the frame, and waits for a card that is moving (`cardArrived`).
+ */
+async function actInFrame(target: Locator): Promise<void> {
+  const element = await target.elementHandle();
+  const frame = await element.ownerFrame();
+  await element.dispose();
+  if (!frame) throw new Error("The pressed target is in no frame");
+  const session = await target.page().context().newCDPSession(frame);
+  const shift = { key: "Shift", code: "ShiftLeft", windowsVirtualKeyCode: 16, location: 1 };
+  await session.send("Input.dispatchKeyEvent", { ...shift, type: "rawKeyDown", modifiers: 8 });
+  await session.send("Input.dispatchKeyEvent", { ...shift, type: "keyUp" });
+  await session.detach();
 }
 
 /**
@@ -370,7 +396,7 @@ export const cardSurface = (page: Page) =>
   page.locator("[data-card-layer] [data-card-presentation]");
 
 /**
- * The shown card's revised line under its title ("Revised 14:02 · 2 parts
+ * The shown card's revised line under its title ("Revised 14:02 2 parts
  * new", "Rewritten 14:02"), absent on a card unchanged since the captain
  * last saw it (design skill ResponseCard, "revised line").
  */
@@ -559,6 +585,20 @@ export function riskChart(page: Page): RiskChartReader {
 /** INF-1879: every card's one leaving control is owned here, not by copied labels. */
 export const cardLeave = (page: Page, scope: Locator = shownEntry(page)) =>
   scope.locator("[data-card-leave]").and(shownEntry(page).locator("[data-card-leave]"));
+
+/** The line on an ended card saying how many picks are not sent, and the button that sends them. */
+export const unsentLine = (page: Page) => shownEntry(page).locator("[data-card-unsent-picks]");
+export const sendAnswers = (page: Page) =>
+  shownEntry(page).getByRole("button", { name: m.cardEndedSendAnswers() });
+
+/** What an open card says of the picks it started with from a card that ended, and the button that clears them. */
+export const broughtOver = (page: Page) => {
+  const part = shownEntry(page).locator("[data-card-brought-over]");
+  return {
+    line: part.getByRole("status"),
+    clear: part.getByRole("button", { name: m.cardBroughtOverClear(), exact: true }),
+  };
+};
 
 /** A live note's one footer button, Done or Got it (INF-2794); the minus only puts it aside. */
 export const noteDone = (page: Page, scope: Locator = shownEntry(page)) =>

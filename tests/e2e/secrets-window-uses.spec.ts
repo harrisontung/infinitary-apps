@@ -22,12 +22,19 @@ import {
 import { connectClient } from "../helpers/connectionClient";
 import { disposableCustody } from "../helpers/disposableCustody";
 import { scratchDir } from "../helpers/scratchDirs";
+import { pressAllow } from "./allowMenu";
 import { selectDevice } from "./deviceFixtures";
 import { cardBody } from "./frames";
 import type { LaunchedApp } from "./launch";
 import { feedLine } from "./rails";
 import { joinByLink } from "./replacedPage";
-import { crewUse, launchSecrets, type SecretsJourneyGlobal, secretsArea } from "./secretsHarness";
+import {
+  crewUse,
+  launchSecrets,
+  type SecretsJourneyGlobal,
+  secretsArea,
+  withHeldEndAccess,
+} from "./secretsHarness";
 import { settingsSection } from "./settings";
 import { shownCard } from "./stack";
 import { focusOn, pressKey, runFromSearch } from "./windowKeys";
@@ -364,19 +371,22 @@ test("a window on another computer follows Secrets, reviews, cancels and ends us
       // Approving a use stays a decision on the card; here the first mate's window gives it.
       await expect(cardBody(pro.page, title).locator("body")).toBeVisible();
       await runFromSearch(pro.app, pro.page, "focus.card-actions");
-      await pressKey(
-        shownCard(pro.page, title).getByRole("button", { name: SECRETS_WORDS.short, exact: true }),
-        "Enter",
-      );
+      await pressAllow(shownCard(pro.page, title), "short");
       await expect
         .poll(
           async () => (await homeView()).uses.find((use) => use.request === asked.request)?.state,
         )
         .toBe("completed");
       const end = rowOf(CALENDAR).getByRole("button", { name: SECRETS_WORDS.end, exact: true });
-      await expect(end).toBeVisible();
-      await pressKey(end, "Enter");
-      await expect(end).toHaveCount(0);
+      const reading = rowOf(CALENDAR).getByText(SECRETS_WORDS.readingUntil("").trim());
+      await expect(reading).toBeVisible();
+      await withHeldEndAccess(pro.app, "read", async (reached) => {
+        await pressKey(end, "Enter");
+        await reached();
+        await expect(end).toHaveCount(0);
+        await expect(reading).toBeVisible();
+      });
+      await expect(reading).toHaveCount(0);
       expect((await homeView()).reads).toEqual([]);
       await expect(
         feedLine(pro.page, m.secretsWindowEnded({ computer: AIR, secret: CALENDAR })),
@@ -455,10 +465,7 @@ test("a window on another computer follows Secrets, reviews, cancels and ends us
       expect(always.state).toBe("waiting");
       await expect(cardBody(pro.page, title).locator("body")).toBeVisible();
       await runFromSearch(pro.app, pro.page, "focus.card-actions");
-      await pressKey(
-        shownCard(pro.page, title).getByRole("button", { name: SECRETS_WORDS.always, exact: true }),
-        "Enter",
-      );
+      await pressAllow(shownCard(pro.page, title), "always");
       await expect.poll(async () => (await homeView()).alwaysAllowed?.length).toBe(1);
       // A phone that approves uses, set up on the first mate's computer with its code.
       const key = generateKeyPairSync("ec", { namedCurve: "prime256v1" })
@@ -811,7 +818,7 @@ test("a window on another computer shows Secrets needing recovery there, with St
       );
     const before = await availability();
     expect(["lost", "tampered"]).toContain(before);
-    await pressKey(startOver, "Enter");
+    await pressKey(startOver, "Enter", { whileOff: true });
     // Pressed anyway, nothing starts over on the first mate's computer.
     expect(await availability()).toBe(before);
   } finally {

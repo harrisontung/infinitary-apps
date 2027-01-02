@@ -19,6 +19,7 @@ import { resizeWindow } from "./layout";
 import { MOCK_MODEL_ID, MOCK_PROVIDER_ID } from "./mockModels";
 import {
   expandDock,
+  expectDroppedRecordGone,
   expectRecordBody,
   hideRecord,
   nowRow,
@@ -141,7 +142,7 @@ test("a started crewmate idle on one blocker circles it past queued work, and it
     // Section 2: the Tasks row and its summary, from the keyboard.
     await expandDock(page, "now");
     const waiterRow = nowRow(page, waiter.key);
-    await expect(waiterRow.locator("[data-now-word]")).toHaveText(" · waiting");
+    await expect(waiterRow.locator("[data-now-word]")).toHaveText("\u2003waiting");
     await expect(waiterRow.locator("[data-task-mark]")).toHaveAttribute(
       "aria-label",
       taskStatusLabel(reading),
@@ -198,7 +199,7 @@ test("a started crewmate idle on one blocker circles it past queued work, and it
         return now.tasks.find((task) => task.id === "blocker")?.status;
       })
       .toBe("dropped");
-    if ((await recordCard(page).count()) > 0) await hideRecord(page).click();
+    await expectDroppedRecordGone(page, "blocker");
     await expect(waiterRow.locator("[data-now-word]")).toHaveCount(0);
     await expect(near).not.toHaveAttribute("data-crew-arrows", /wait:waiter>blocker/);
   } finally {

@@ -40,7 +40,7 @@ export type TaskReads = {
     change: BatchChange,
     repo: RepoView,
   ) => { id: string; generation: number } | undefined;
-  /** Whether a task is still open: a closed task's receipts and notes are dropped. */
+  /** Whether a task is still open: a closed one's notes go, and its receipts once unnamed (`pruned`). */
   live: (taskId: string) => boolean;
   /**
    * The open task of `repo` whose own branch is `branch`, where one is: a pull request stacked
@@ -76,9 +76,17 @@ export type TaskReads = {
    * For a change in line that names no task it was built on: the other task
    * whose version its branch holds, and that task's branch, read from git and
    * the task record (`UnnamedBases`). Null once its branch is gone or elsewhere;
-   * throws when the read fails, which ends a combine. Absent, none is known.
+   * throws when the read fails, which leaves the change waiting in line. Absent, none is known.
    */
   unnamedBase?: (change: BatchChange, repo: RepoView) => Promise<UnnamedBase | undefined | null>;
+  /**
+   * What the branches of waiting changes hold of other tasks' work as it counts now (`WorkUnder`),
+   * so one is read again only once that answer changed. Absent, each is read once.
+   */
+  workUnder?: {
+    load: (repo: RepoView, changes: readonly BatchChange[]) => Promise<void> | undefined;
+    at: (repo: RepoView, changes: readonly BatchChange[]) => (change: BatchChange) => string;
+  };
   stackReplay?: (
     repo: RepoView,
     child: BatchChange,

@@ -651,9 +651,11 @@ describe("repo checks and local Vitest runs in this computer's load line", () =>
         writeFileSync(file, source.replace(named, form));
         return wholeCoreFiles([file]);
       };
-      const own = 'import { type Core, startCore } from "./index";';
+      const own =
+        'import { fakeHost, quotaFixture, startCore, waitFor } from "../../tests/helpers/bootedCore";';
       for (const form of [
         own,
+        'import { type Core, startCore } from "./index";',
         'import { startCore } from "@core/index";',
         'import {\n  type Core,\n  startCore,\n  type StartOptions,\n} from "./index";',
         'import { startCore as start } from "./index";',

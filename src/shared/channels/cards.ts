@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { buildMenuSchema } from "../buildMenu";
+import { buildWaitsSchema } from "../buildWaits";
 import { cardDraftChangedSchema, cardDraftChangeSchema, cardDraftsSchema } from "../cardDrafts";
 import {
   cardFilePieceSchema,
@@ -44,6 +46,7 @@ import {
   shellEffectSchema,
 } from "../cards";
 import { pastedFilesSchema } from "../composer";
+import { waitingPageSchema, waitingPagesSchema } from "../filesWaiting";
 import { FILE_VIEW_ID, fileViewAnswerSchema } from "../fileViewer";
 import { messageFilesSchema, messagePicturesSchema } from "../pictureSets";
 import { reviewModelsSchema } from "../reviewModels";
@@ -149,6 +152,29 @@ export const cardChannels = {
     request: z.tuple([z.string().min(1).max(256), z.string().min(1).max(256)]),
     response: reviewModelsSchema,
   },
+  // The settings menu on a plan's approval (`build-menu.md`;
+  // docs/task-graph.md, "Settings picked at approval"): what it lists, with
+  // the models as the computer named last, the menu's pick, can serve them.
+  "inf:cards:build-menu": {
+    effect: "read",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([
+      z.string().min(1).max(256),
+      z.string().min(1).max(256),
+      z.string().min(1).max(256).nullable(),
+    ]),
+    response: buildMenuSchema,
+  },
+  // How many heavy runs wait where that approval's builds may run
+  // (`build-waits.md`), apart from the menu so its rows never wait for it.
+  "inf:cards:build-waits": {
+    effect: "read",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([z.string().min(1).max(256), z.string().min(1).max(256)]),
+    response: buildWaitsSchema,
+  },
   // Each open card's unsent draft (`card-drafts.md`; docs/card-authoring.md,
   // "Unsent picks follow you"): a window reads every one at each welcome,
   // then follows the `inf:cards:draft` live frame.
@@ -165,6 +191,23 @@ export const cardChannels = {
     reach: "views",
     request: z.tuple([z.string().min(1).max(256), cardDraftChangeSchema]),
     response: cardDraftChangedSchema,
+  },
+  // What waits in the cards' reply fields on the asking connection's pages,
+  // whole at each change and at each welcome (`files-waiting-elsewhere.md`;
+  // docs/card-authoring.md, "Files that wait elsewhere"): counts only.
+  "inf:cards:waiting": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([waitingPagesSchema]),
+    response: okSchema,
+  },
+  // One page tells its own program the same, which says it for all its windows.
+  "inf:cards:waiting-here": {
+    effect: "change",
+    surface: "host",
+    request: z.tuple([waitingPageSchema]),
+    response: okSchema,
   },
   // A card picture's bytes by its file name (docs/view.md): how a view shows
   // the home's own copy of a picture a card names, which its frame asks of
@@ -228,7 +271,7 @@ export const cardChannels = {
     request: z.tuple([z.string().min(1).max(160)]),
     response: z.object({
       contentType: z.enum([CARD_LOG_TYPES.txt, CARD_LOG_TYPES.json]),
-      /** The file, base64. */
+      /** The log's text as UTF-8, base64: a kept file in UTF-16 or with a byte order mark is decoded first. */
       data: z.string(),
     }),
   },

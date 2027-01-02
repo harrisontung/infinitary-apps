@@ -11,8 +11,8 @@ import {
   runbookFolderOf,
   settingsOf,
 } from "@shared/projectFiles";
-import { resolveCommit } from "../workspace/changeReading";
-import { git } from "../workspace/git";
+import { isAncestor, resolveCommit } from "../workspace/changeReading";
+import { git, NO_LAZY_FETCH } from "../workspace/git";
 import { rewrittenRange } from "../workspace/landedRange";
 
 /**
@@ -67,11 +67,7 @@ export async function commitsTouching(
   paths: readonly string[],
 ): Promise<string[] | undefined> {
   if (from === to) return [];
-  const ancestor = await git(repoDir, ["merge-base", "--is-ancestor", from, to]).then(
-    () => true,
-    () => false,
-  );
-  if (!ancestor) return undefined;
+  if (!(await isAncestor(repoDir, from, to))) return undefined;
   const out = await git(repoDir, ["rev-list", `${from}..${to}`, "--", ...paths]);
   return out.split("\n").filter(Boolean);
 }
@@ -97,10 +93,14 @@ export async function commitsLanded(
       if (commits?.length) return commits;
       return (await resolveCommit(repoDir, sha)) ? [sha] : undefined;
     }
-    const out = await git(repoDir, ["rev-list", `${from}..${sha}`]).catch(() => undefined);
+    const out = await git(repoDir, ["rev-list", `${from}..${sha}`], { env: NO_LAZY_FETCH }).catch(
+      () => undefined,
+    );
     return out?.split("\n").filter(Boolean);
   }
-  const parents = await git(repoDir, ["rev-list", "--parents", "-n", "1", sha]).catch(() => "");
+  const parents = await git(repoDir, ["rev-list", "--parents", "-n", "1", sha], {
+    env: NO_LAZY_FETCH,
+  }).catch(() => "");
   const [self, first, ...rest] = parents.split(/\s+/).filter(Boolean);
   if (!self) return undefined;
   if (!first || rest.length === 0) return [self];

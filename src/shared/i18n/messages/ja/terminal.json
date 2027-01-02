@@ -7,6 +7,7 @@
   "terminalStepFolderMissing": "そのフォルダーがここにないため、何も実行されませんでした。",
   "terminalStepFolderVersion": "そのフォルダーは別のバージョンのため、何も実行されませんでした。現在のバージョン:",
   "terminalStepFrom": "ステップ: {title}",
+  "terminalStepLate": "このウインドウが開くのが遅すぎたため、何も実行されませんでした。もう一度開くには、ステップのカードで「ターミナルで実行」を押してください。このウインドウを閉じるには Return キーを押してください。",
   "terminalStepNotRun": "Return キーの前に何か入力されたため、何も実行されませんでした。",
   "terminalStepPress": "実行するには Return キーを押してください。キャンセルするにはこのウインドウを閉じてください。",
   "terminalStepVersion": "バージョン {version}、未コミットの変更はありません。"

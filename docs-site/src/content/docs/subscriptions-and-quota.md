@@ -38,6 +38,8 @@ A Claude account added before this keeps using your Terminal's Claude login unti
 Your own Claude Code setup, such as your instructions, skills and plugins, still comes from your Claude Code folder.
 
 When a Claude account runs out of allowance, the tasks on it move by themselves, between turns, to the Claude account with the most allowance left that their project may use, and each conversation carries on there.
+A task still running a command in the background stays on the account until the command ends or something waits for the task, such as a message from you, so it can stay on a used-up account for a while.
+When a move does stop a command, the task's timeline names it, and the crewmate hears where its output is.
 Your first mate moves the same way, only to an account set to **All projects**, and Activity says so each time; nothing moves back when the first account resets.
 When you move your first mate to another provider from a pause card, a card offers to move back once the original account can serve again; press **Stay on** to keep your current provider so later recoveries stop asking.
 If no account the project may use has allowance, the work waits for the reset.
@@ -95,8 +97,10 @@ Infinitary asks Antigravity which models your plan offers right after you sign i
 Antigravity's Orchestrator models are left out, because Antigravity's own settings choose their planner, executor and thinking levels, and Infinitary can neither choose nor show them.
 Claude models your plan offers start under **Not in use** in **Models**, so your crew spends your plan's Claude allowance only after you place one in a level yourself.
 On the **Models** board, each Antigravity model's reasoning menu lists the levels Antigravity offers that model, **Extra high** and **Max** included, and a model that offers none shows **Model's own**.
-Its allowance is read every five minutes while your crew works on it, and when you open **Intelligence** or press **Refresh**.
-Google gives each group of models its own weekly limit, so the row shows one meter for the Gemini models and one for the Claude and GPT models.
+Its allowance is read when Infinitary starts and every five minutes after, as for Claude and Codex, and when you open **Intelligence** or press **Refresh**.
+On a Mac, reading it on that schedule needs Antigravity CLI 1.6.1 or later; with an older one, only the scheduled reading is left out.
+Google gives each group of models limits of its own: a weekly one and, on some plans, a five-hour one.
+The row shows a meter for each limit, with the Gemini models apart from the Claude and GPT models.
 When one group runs out, only the crewmates on that group's models pause until it resets, and the other group keeps working.
 
 ## Read your plan's allowance
@@ -172,7 +176,9 @@ Its settings come first, each with a switch that shows whether it is on; picking
 - **Prefer for crew work** makes your crew use this account first.
   When it has 10% or less left and another of your crew's accounts with that provider has more, new crew work uses the other one, and Activity says so once.
   A ✱ marks it.
-- **Paused** stops all work on this account while its switch is on.
+- **Paused** keeps new work off this account while its switch is on.
+  A crewmate already working on it stops at its next safe point and goes on once you turn the switch off.
+  Your first mate finishes the answer it is giving, and starts no other on it.
 - **Use on** sets which projects may use this account: **All projects**, the default, or **Selected projects**, ticked in a list that opens under the row.
   A limited account shows how many, such as **2 projects**.
   Search by a project's name or key, or use **Select all shown**.
@@ -184,6 +190,8 @@ When no account may run a project, its work waits, and a line in your feed says 
 
 When you have two or more accounts of the provider your first mate uses, Settings lets you pick which one your first mate answers on.
 A **firstmate** tag marks that account.
+Crew work uses that account last.
+New crew work takes it only when no other account of that provider can do the work, or while every other one that can has 10% or less left and it has more than 15%.
 
 ## New models
 
@@ -194,12 +202,17 @@ Amazon Bedrock and custom API connections are not checked this way.
 To check one account right away, open its **⋯** menu and choose **Check for new models**.
 It uses no allowance, and the row then says **Checked just now** or why the check could not run.
 It checks even while your first mate or crew work on that account; only while the account's sign-in is being updated does it wait, and then it checks again on its own.
+For an Antigravity account, it also waits for an allowance reading Infinitary started on its own schedule to finish, then checks.
 For a Codex or Grok account, it also gives the date of Infinitary's list of models it can run.
 For a Codex account, it names the Codex version Infinitary asked as, any model your account offers that Infinitary can't run yet, and any that never runs with a ChatGPT account, such as GPT-5.5.
 For a Claude account, it names the Claude Code version that answered.
 For every account, it names each model that is new on the **Models** board and where it sits, or says there are no new models.
 An account signed in on another of your computers that runs work offers the same item on that computer's tab, and the check runs on that computer.
 If that computer's Infinitary is older, the item says to update Infinitary there first.
+
+Once you change a model's level in **Models** yourself, a model under **Not in use** is never picked on its own.
+When no model in your levels is available, because its accounts are paused, disconnected or signed out, crew work and reviews wait and say why until one is back, and Infinitary's decision questions go unanswered.
+A model you name for a task still runs.
 
 ## Crew speed
 
@@ -257,6 +270,7 @@ If a recheck finds nothing changed, the card also offers to try your provider ag
 Some providers can keep answering on credits you set up with them.
 For a Claude, Codex or OpenCode Go account, the menu holds **Keep going on credits**.
 Your crew then spends credits only after every included allowance.
+While it is off, a crewmate on an account whose allowance is used up stops at its next safe point instead of spending credits.
 Infinitary never buys credits or sets their limit; the provider's own site does.
 OpenCode Go spends your OpenCode balance, once **Use balance** is on at opencode.ai.
 OpenCode does not say whether it is on, so Infinitary finds out from its answer: if it is off, or your balance or budget is used up, OpenCode refuses and your crew stops using that account until its allowance resets.
@@ -266,7 +280,7 @@ Once you have changed that on opencode.ai, press **Refresh** in Settings → **I
 
 ChatGPT can give a Codex account saved resets.
 Each one refills an allowance before it resets by itself.
-The account's row says how many it holds and where to use one, such as "1 saved reset · use it on chatgpt.com".
+The account's row says how many it holds and where to use one, such as "1 saved reset use it on chatgpt.com".
 
 While one can be used now, the account's menu holds **Use a saved reset**.
 The card that says an allowance is used up says so too, with the same button and a link to the usage page on chatgpt.com.
@@ -313,8 +327,8 @@ When no **Reasoning profile** fits a model, leave **Find when checking** selecte
 Save keeps a setting after it observes a change in the model's reasoning and checks the levels the setting offers, or, for levels your server lists, after the server accepts them, as below. It can make up to four extra short discovery requests per model; a paid server may charge for them.
 When Save finds a setting, the model's line says **Follows your reasoning level**, or **Reasoning on at every level** when the server only has a switch.
 When your server's model list names a model's reasoning levels, its line says **Server lists** and those levels, and Save tries exactly those, **Extra high** and **Max** included, at two short requests each. The model then offers only the listed levels the server accepted; a level the server refused is named on the line after **Not offered: the server refused**.
-If no reply shows the setting change the model's reasoning, as on a server that hides it, the model still offers the listed levels the server accepted, and its line says **Level sent · reasoning not shown**.
-Choose **Model's own · nothing sent** to skip discovery. If you choose it or Save finds nothing, Infinitary sends no reasoning setting.
+If no reply shows the setting change the model's reasoning, as on a server that hides it, the model still offers the listed levels the server accepted, and its line says **Level sent, reasoning not shown**.
+Choose **Model's own, nothing sent** to skip discovery. If you choose it or Save finds nothing, Infinitary sends no reasoning setting.
 The **Models** board then shows its reasoning as **Model's own**: the model reasons, or not, as its server decides.
 If **Save** sees the model reason anyway, its line shows **Reasons on its own**.
 If your server refuses the settings a model's **Reasoning profile** sends but answers without them, **Save** says so under that model's reasoning and keeps the profile you chose.
@@ -342,12 +356,15 @@ Set it from the account's menu with **Spending budget**, from a custom API's **B
 A day starts at midnight, a week on Monday and a month on the 1st, in the time of the computer where your first mate lives.
 Infinitary counts what the account spent in that period from each model's price, on any of your computers, and your crew weighs the account as it weighs a subscription's allowance.
 While spending is behind an even pace to the end of the period, the crew uses the account more; once it is ahead, the crew uses other accounts first.
-When the budget is spent, the account pauses until the next day, week or month starts.
+The reply that spends the budget stops the account: a crewmate working on it stops at its next safe point, and its work waits until the next day, week or month starts, or until you raise or remove the budget.
+Your first mate finishes the answer it is giving; a card then names the budget and offers to raise it.
 With two or more OpenRouter or Amazon Bedrock accounts, give each one a budget: until every one has one, they are all weighed as they are without a budget.
 A custom API needs a price or **Free** on every model first, and a custom API whose models are all **Free** has nothing to count.
 When replies had no price or no token counts, the row says its amount is at least what it shows; with no priced reply yet, the account is weighed as it is without a budget.
 An allowance reader, when set, wins over a budget.
 **Why this model** and the card for a spent allowance name the budget.
+A limit you set at OpenRouter itself works too: when it is used up, your crew's work on that account stops and waits, and your first mate says so.
+The work goes on once the limit resets or you raise it at OpenRouter, with no new sign-in.
 
 ### Connections from a file
 

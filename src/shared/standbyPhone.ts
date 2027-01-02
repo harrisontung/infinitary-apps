@@ -49,12 +49,12 @@ export const STANDBY_PHONE_OFFER = "inf:standby:offer";
 export const STANDBY_PHONE_TAKE_OVER = "inf:standby:take-over";
 
 /**
- * What a copy tells a phone Take over is based on, as its own window shows
- * it: when its copy is from, where the home stands as this computer hears
+ * What a copy tells a phone Take over is based on: when its copy is from, where the home stands as this computer hears
  * it (still in reach, out of reach since when, quit, or said it went to
  * sleep), the home number it heard, every other copy as the home last said
  * it with whether it may be newer, whether the home told it what taking
- * over needs, and its answer to the last ask.
+ * over needs, and its answer to the last ask, the first a phone hears of
+ * the files the copy lacks.
  */
 export const phoneOfferSchema = z.object({
   /** When its copy is from; null while it holds no whole copy. */

@@ -2,6 +2,7 @@ import { type BrowserRules, headersFor, NO_BROWSER_RULES, pageRefusal } from "@s
 import { HERE } from "@shared/deviceNames";
 import type { TaskBrowserBlock } from "@shared/taskBrowser";
 import { isPublicAddress, literalAddress } from "./addresses";
+import { BROWSER_SCHEMES } from "./schemes";
 
 /**
  * Where a task browser may go (docs/task-browser.md, "Where a page may go").
@@ -41,31 +42,6 @@ import { isPublicAddress, literalAddress } from "./addresses";
 const PAGE_LOCAL_SCHEMES = new Set(["data:", "blob:", "about:"]);
 
 const WEB_SCHEMES = new Set(["http:", "https:", "ws:", "wss:"]);
-
-/**
- * The schemes a browser loads, or refuses, itself (docs/task-browser.md,
- * "Where a page may go"). A move to an address of any other scheme is one
- * the browser would hand to another app on its computer, which a task
- * browser never does; in Chrome its question about that app stops the page
- * taking input until someone answers it in Chrome's own window.
- */
-export const BROWSER_SCHEMES: readonly string[] = [
-  "http",
-  "https",
-  "ws",
-  "wss",
-  "data",
-  "blob",
-  "about",
-  "javascript",
-  "filesystem",
-  "file",
-  "chrome",
-  "chrome-error",
-  "chrome-untrusted",
-  "devtools",
-  "view-source",
-];
 
 /** Whether an address names a scheme only another app on the computer could open, such as `msauth:` or `dict:`. */
 export function opensAnotherApp(address: string): boolean {

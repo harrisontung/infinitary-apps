@@ -3,7 +3,7 @@ import { AxiError } from "axi-sdk-js";
 import { Type } from "typebox";
 import { pageToolAnswers } from "../session/answerPages";
 import { COMMAND_WAIT_MS, isStillRunning } from "../session/stillRunning";
-import { validateToolArgs } from "../session/toolArgs";
+import { commandSchema, validateToolArgs } from "../session/toolArgs";
 import { type BoundTool, boundTool, type ToolOutput } from "../session/tools";
 import { answerAppToolOp } from "./appToolCalls";
 import {
@@ -117,7 +117,7 @@ function wholeRules(
   });
 }
 
-type DescribedTool = Pick<BoundTool, "name" | "description" | "parameters">;
+type DescribedTool = Pick<BoundTool, "name" | "description" | "parameters" | "wholeFields">;
 
 /**
  * Words a command's help adds to its tool's description. The first mate reads
@@ -158,7 +158,7 @@ export function seatToolSpec(tool: DescribedTool, held: ReadonlyMap<string, Desc
   return {
     name: tool.name,
     description: seatDescription(tool),
-    parameters: reworded(tool.parameters) as JsonSchema,
+    parameters: reworded(commandSchema(tool)) as JsonSchema,
   } satisfies BridgeToolSpec;
 }
 

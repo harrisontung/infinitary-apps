@@ -2,12 +2,11 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { createReadStream, lstatSync } from "node:fs";
 import { PassThrough, pipeline, Readable } from "node:stream";
 import { type ForgeKind, forgeOf } from "@shared/forge";
-import { CHANGE_REQUEST_HOSTS, changeHostOf, changeRequestKind } from "@shared/forgeKinds";
+import { changeHostOf, changeRequestKind } from "@shared/forgeKinds";
 import { softHoldWords } from "@shared/holds";
 import { servedNumber } from "@shared/i18n/format";
 import { INTEGRATION_KIND_NAMES, type IntegrationApprovalChoice } from "@shared/integrations";
-import type { ShareAskFacts } from "@shared/listingShare";
-import { shareCall } from "@shared/listingShare";
+import { BROUGHT_IN, type BringFacts, type ShareAskFacts, shareCall } from "@shared/listingShare";
 import type { ValidationForgeWrite } from "@shared/liveValidation";
 import { fencedAnswer } from "@shared/outsideData";
 import type {
@@ -40,8 +39,10 @@ import {
   smallerPage,
 } from "../forge";
 import { fieldsRefusal } from "../forge/answerFields";
-import { apiDialectAt, fromPlace, heldFrom, PlaceholderPathError, rawApiKind } from "../forge/api";
+import { apiDialectAt, fromPlace, heldFrom, PlaceholderPathError } from "../forge/api";
 import { guardApiWrite } from "../forge/apiWriteGuard";
+import { callsByTask } from "../forge/callOwners";
+import { readingRun, runReadIn } from "../forge/hostCalls";
 import { IntegrationOutcomeUnknown } from "../integrations";
 import type { StandingDirections } from "../knowledge/directions";
 import { ShareGitHub } from "../listings/shareGitHub";
@@ -50,16 +51,22 @@ import { ANSWER_WHOLE_MAX_CHARACTERS } from "../session/answerFiles";
 import { fitsWhole } from "../session/answerPages";
 import { progressCounter } from "../session/requestLimit";
 import { storyLedgers } from "../storage/changeProjection";
+import { wordsCardFact } from "../storage/choiceLine";
+import { isOwnRun } from "../tasks/ownRuns";
 import type { TaskService } from "../tasks/taskService";
 import type { RepoRegistry } from "../workspace/repoRegistry";
 import {
+  type AnswersField,
   type ApiCover,
   coverReviewed,
   type KeepReason,
   MODE_WORDS,
   modeKeepOf,
+  type StandingYes,
+  shapeFacts,
   standingYes,
 } from "../yeses/outsideYeses";
+import { guardOpening } from "./changeOpening";
 import { render, rendered } from "./gatewayAnswer";
 import {
   accountAskFields,
@@ -210,6 +217,8 @@ export type WriteAskSent = {
    * "A reader's offer rows").
    */
   pick?: { offer: string; choice?: string };
+  /** The app took the ask off its card before anyone chose (`IntegrationAsks.withdrawReplaced`). */
+  withdrawn?: true;
 };
 
 export class GithubGatewayService {
@@ -241,7 +250,7 @@ export class GithubGatewayService {
         write: ValidationForgeWrite,
       ) => Promise<void>;
       sleep?: (ms: number) => Promise<void>;
-      /** The standing directions, whose heard captain-origin rows a kept write may name as its yes. */
+      /** The standing directions, whose confirmed rows a kept write may name as its yes. */
       directions?: Pick<StandingDirections, "standing">;
     },
   ) {
@@ -709,7 +718,7 @@ export class GithubGatewayService {
     const answered = this.admit(taskId, api, route);
     let response: ForgeApiResponse;
     try {
-      response = await this.sendFile(api, route, located);
+      response = await callsByTask(taskId, () => this.sendFile(api, route, located));
     } finally {
       answered();
     }
@@ -781,10 +790,12 @@ export class GithubGatewayService {
    * exactly what was kept, through the sign-in it was asked through. A call
    * that may have reached the host without an answer is unknown, and like
    * every taken ask it is never sent again. The click's call takes nothing
-   * of the task's share (`HostCallShare.admit`).
+   * of the task's share (`HostCallShare.admit`). It is taken as a press of
+   * its own (`WriteAsk.untold`), so a stop before its crewmate hears is told
+   * at the next start.
    */
   sendAsk(taskId: string, askId: string): Promise<WriteAskSent> {
-    return this.sendTaken(taskId, this.options.tasks.delivery.takeWriteAsk(taskId, askId));
+    return this.sendTaken(taskId, this.options.tasks.delivery.takeWriteAsk(taskId, askId, askId));
   }
 
   /**
@@ -895,8 +906,8 @@ export class GithubGatewayService {
     let response: ForgeApiResponse;
     try {
       response = located
-        ? await this.sendFile(target.api, route, located)
-        : await target.api.call(route.method, route.path, ask.body);
+        ? await callsByTask(taskId, () => this.sendFile(target.api, route, located))
+        : await this.callBy(taskId, target.api, route, ask.body);
     } catch (caught) {
       // beforeSend is set only when nothing was sent. A later refusal may already have reached the host.
       const beforeSend = caught instanceof ForgeError && caught.beforeSend;
@@ -924,13 +935,14 @@ export class GithubGatewayService {
    * sign-in, so a call through another account asks too, unless it only
    * starts a run. A path that keeps a placeholder in a project's name is
    * answered with its refusal, since a click on its card could only be
-   * refused too.
+   * refused too. A write that tool would send at once but for the task being
+   * told to change nothing answers so, and asks.
    */
   async ownCall(
     taskId: string,
     input: { method?: string; path: string; body?: string },
     through: "account" | { host: string },
-  ): Promise<string | undefined> {
+  ): Promise<string | AnswersField | undefined> {
     if (
       this.isReader(taskId) ||
       !holdsGithubPair(this.options.tasks.get(taskId), this.options.repos)
@@ -957,7 +969,11 @@ export class GithubGatewayService {
           body === undefined ? undefined : JSON.parse(body),
         );
         const write = { method: route.method, path, body } as GithubWriteInput;
-        if (!isOwnProject(await this.cover(taskId, route, target, write, false))) return undefined;
+        const covered = await this.cover(taskId, route, target, write, false);
+        if (!isOwnProject(covered))
+          return "onlyAnswers" in covered && covered.onlyAnswers
+            ? { onlyAnswers: true }
+            : undefined;
       }
       return ownCallWords(route, body !== undefined);
     } catch (error) {
@@ -1019,7 +1035,10 @@ export class GithubGatewayService {
     );
   }
 
-  /** Raw JSON writes cannot bypass this task's all-attachments-first publication barrier. */
+  /**
+   * Raw JSON writes cannot bypass the all-attachments-first publication barrier of this task's own
+   * change; an opening from any other branch goes on to the checks every write meets.
+   */
   private guardPresentationWrite(
     taskId: string,
     forge: Forge,
@@ -1037,10 +1056,7 @@ export class GithubGatewayService {
       .replace(/\/+$/, "");
     const kind = apiDialectAt(forge.kind, forge.host) ?? "github";
     if (route.method === "POST" && rest === KIND_REST[kind].opensChange)
-      throw new ForgeError(
-        "refused",
-        `Use ${appTool("prepare_change")} and ${appTool("open_change")} to publish this task's saved story with its ${CHANGE_REQUEST_HOSTS[rawApiKind(forge.kind) ?? "github"].changeWord}. Native media hosts confirm every selected attachment first.`,
-      );
+      guardOpening(this.options.tasks, taskId, forge, kind, route, body);
     // Every change keeps its own story (INF-2490), so each one's description is guarded.
     const delivery = record?.delivery;
     const changes = record ? this.options.tasks.changesFor(taskId) : [];
@@ -1114,8 +1130,7 @@ export class GithubGatewayService {
         taskId,
         reader: this.isReader(taskId),
         mode: keptWrites?.mode(taskId) ?? "full",
-        answers: record?.shape?.deliverable === "answer",
-        sideEffect: record?.shape?.side_effect === true,
+        ...shapeFacts(record?.shape),
         project: Boolean(record?.repoId),
       },
       () =>
@@ -1183,7 +1198,7 @@ export class GithubGatewayService {
       return askThrough(this.keptWrites, this.options.tasks, taskId, route, covered, call).then(
         (answer) => `${answer}${passed}`,
       );
-    const kept = this.keepAsk(taskId, target, route, covered.keep, call);
+    const kept = this.keepAsk(taskId, target, route, covered, call);
     const modeLine =
       mode && covered.passedNothing === undefined ? `\n${MODE_WORDS.keep(mode)}` : "";
     return `${kept}${modeLine}${passed}`;
@@ -1193,7 +1208,7 @@ export class GithubGatewayService {
     taskId: string,
     target: Target,
     route: ApiRoute,
-    yes: { card: string; words: string },
+    yes: Omit<StandingYes, "gate">,
     call: { body?: string; file?: string; validationEffect?: string },
   ): Promise<string> {
     const ask = this.askOf(target, route, call, yes.card);
@@ -1211,7 +1226,7 @@ export class GithubGatewayService {
         news: false,
         feed: true,
         actor: "host",
-        data: { said: line.said },
+        data: { said: line.said, ...wordsCardFact(yes.wordsCard) },
       });
     }
     return sentOnYesWords(sent, yes.card);
@@ -1269,10 +1284,20 @@ export class GithubGatewayService {
     return ask.id;
   }
 
+  /** Hears a share GitHub took, to keep both copies' states (`SharedCopies.sent`). */
+  shareSent?: (share: ShareAskFacts, at: number) => void;
+
+  /** Brings GitHub's changes into the captain's own copy, once however often it runs (`SharedCopies.bringIn`). */
+  bringIn?: (bring: BringFacts, published?: string) => Promise<void>;
+
   /** Shares being published now, so one is never run twice at once. */
   private readonly publishing = new Set<string>();
 
-  /** Every step of a share the captain's click took, by the app's own reads and writes (`publishShare`). */
+  /**
+   * Every step of a share the captain's click took, by the app's own reads
+   * and writes: what it brings into their own copy first (`bringIn`), then
+   * what it publishes (`publishShare`).
+   */
   private async sendShare(
     ask: ForgeWriteAsk,
     share: ShareAskFacts,
@@ -1283,25 +1308,57 @@ export class GithubGatewayService {
     if (choice !== "once") return done({ kind: "refused", why: "the captain did not send it" });
     this.publishing.add(ask.id);
     let github: ShareGitHub | undefined;
+    let brought = false;
+    const bring = async () => {
+      if (!share.bring) return;
+      if (!this.bringIn) throw new Error("this computer keeps no copy to bring changes into");
+      await this.bringIn(share.bring, share.listing.versions.at(-1)?.commit);
+      brought = true;
+    };
     try {
+      if (share.change === "bring") {
+        await bring();
+        return done({ kind: "answered", status: 200, requestId: null }, BROUGHT_IN);
+      }
       const target = this.accountTarget(ask.signIn ?? ask.host);
       if (!sameAskTarget(ask, target, this.accountOf(target)))
         // i18n-exempt: served to the crewmate as a write-answered outcome
         throw new ShareChanged("the GitHub account changed since it was asked");
       github = new ShareGitHub(target.api);
+      await bring();
       const pull = await publishShare(share, {
         github,
         at: ask.at,
         sleep: this.options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms))),
       });
+      this.shareSent?.(share, ask.at);
       return done({ kind: "answered", status: 201, requestId: null }, JSON.stringify(pull));
     } catch (caught) {
       const why = messageOf(caught);
+      const changed = caught instanceof ShareChanged;
+      // Their own copy moved, so nothing went out; what an earlier try of this click wrote stays in it.
+      if (share.bring && changed && !brought)
+        return done({
+          kind: "refused",
+          why:
+            ask.outcome?.kind === "unknown"
+              ? // i18n-exempt: served to the crewmate as the share command's answer
+                `${why}. The first try stopped partway, so some of the captain's own files may already hold GitHub's changes.`
+              : why,
+        });
+      // A step that only failed goes on under the same yes.
+      if (share.bring && !changed) return done({ kind: "unknown", why });
+      if (brought && ask.outcome?.kind !== "unknown" && !github?.wrote)
+        return done({
+          kind: "refused",
+          // i18n-exempt: served to the crewmate as the share command's answer
+          why: `${why}. The captain's own copy holds GitHub's changes now, but no new version was shared. Start a new version for that.`,
+        });
       if (ask.outcome?.kind !== "unknown")
         return done({ kind: github?.wrote ? "unknown" : "refused", why });
       // Going on with a share that stopped: part of it may already be public,
       // so it stays stopped until it ends, unless what changed needs a new card.
-      return caught instanceof ShareChanged
+      return changed
         ? done({
             kind: "refused",
             // i18n-exempt: served to the crewmate as the share command's answer
@@ -1313,17 +1370,34 @@ export class GithubGatewayService {
     }
   }
 
-  /** The task's newest share, and whether it runs now, stopped partway, or was never sent. */
+  /**
+   * The task's newest share, by when it was drafted or clicked, whichever came
+   * last, and whether it runs now, stopped partway, or was never sent.
+   */
   shareOf(taskId: string): { ask: ForgeWriteAsk; stopped: boolean; running: boolean } | undefined {
-    const ask = this.options.tasks
-      .get(taskId)
-      ?.delivery?.writeAsks?.filter((one): one is ForgeWriteAsk => "share" in one && !!one.share)
-      .sort((a, b) => a.at - b.at)
+    const last = ({ at, sentAt }: ForgeWriteAsk) => Math.max(at, sentAt ?? at);
+    const ask = this.sharesOf(taskId)
+      .sort((a, b) => last(a) - last(b))
       .at(-1);
     if (!ask) return undefined;
     const running = this.publishing.has(ask.id);
     const open = ask.outcome === undefined || ask.outcome.kind === "unknown";
     return { ask, running, stopped: ask.sentAt !== undefined && open && !running };
+  }
+
+  private sharesOf(taskId: string): ForgeWriteAsk[] {
+    const asks = this.options.tasks.get(taskId)?.delivery?.writeAsks ?? [];
+    return asks.filter((one): one is ForgeWriteAsk => "share" in one && !!one.share);
+  }
+
+  /** What the task last kept to bring into the captain's own copy, while no click took it. */
+  bringOf(taskId: string): { ask: string; bring: BringFacts } | undefined {
+    const kept = this.sharesOf(taskId)
+      .filter(({ share }) => share?.change === "bring")
+      .sort((a, b) => a.at - b.at)
+      .at(-1);
+    const bring = kept?.share?.bring;
+    return kept && bring && kept.sentAt === undefined ? { ask: kept.id, bring } : undefined;
   }
 
   /**
@@ -1369,11 +1443,14 @@ export class GithubGatewayService {
     taskId: string,
     target: Target,
     route: ApiRoute,
-    keep: KeepReason,
+    { keep, onlyAnswers }: { keep: KeepReason } & AnswersField,
     call: { body?: string; file?: string; validationEffect?: string; replaces?: string },
   ): string {
     const { why } = keep;
-    const ask = this.askOf(target, route, call);
+    const ask: ForgeWriteAsk = {
+      ...this.askOf(target, route, call),
+      ...(onlyAnswers ? { onlyAnswers } : {}),
+    };
     if (call.replaces !== undefined) {
       const old = this.options.tasks
         .get(taskId)
@@ -1535,11 +1612,26 @@ export class GithubGatewayService {
     } = {},
   ): Promise<ForgeApiResponse> {
     const { body, validationEffect, host = GITHUB_HOST, integrationCall, kept } = call;
-    const answered = this.admit(taskId, api, { method, path }, kept);
+    const read =
+      kept || this.isUnshared(taskId) || (method !== "GET" && method !== "HEAD")
+        ? undefined
+        : runReadIn(path);
+    // A named run or log asks as its request leaves, where a kept answer is known to be free.
+    const answered = read ? () => {} : this.admit(taskId, api, { method, path }, kept);
     try {
       await this.beforeValidationWrite(taskId, validationEffect, host, method, path, body);
       try {
-        return await api.call(method, path, body);
+        const call = () => this.callBy(taskId, api, { method, path }, body);
+        if (!read) return await call();
+        const own =
+          read.run !== undefined && isOwnRun(this.options.tasks.get(taskId)?.delivery, read.run);
+        return await readingRun(
+          { caller: taskId, place: api.place, item: own ? undefined : read.item },
+          async () => {
+            const value = await call();
+            return { value, finished: value.status < 300 };
+          },
+        );
       } catch (caught) {
         if (
           !integrationCall ||
@@ -1597,8 +1689,23 @@ export class GithubGatewayService {
     { method, path }: Pick<ApiRoute, "method" | "path">,
     kept = false,
   ): () => void {
-    if (!api.calls || caller === LOOK_CALLS || caller.startsWith(PANEL_CALLS)) return () => {};
+    if (!api.calls || this.isUnshared(caller)) return () => {};
     return api.calls.admit({ caller, method, path, place: api.place, kept });
+  }
+
+  private isUnshared(caller: string): boolean {
+    return caller === LOOK_CALLS || caller.startsWith(PANEL_CALLS);
+  }
+
+  /** Sends one call as its caller's own in the calls log; a look's and a panel's are the app's. */
+  private callBy(
+    caller: string,
+    api: ForgeApi,
+    { method, path }: Pick<ApiRoute, "method" | "path">,
+    body?: string,
+  ): Promise<ForgeApiResponse> {
+    const call = () => api.call(method, path, body);
+    return this.isUnshared(caller) ? call() : callsByTask(caller, call);
   }
 
   /** Run a call against the task's host; a failure is its answer, naming that host. */

@@ -19,6 +19,7 @@ import { panelChannels } from "./channels/panels";
 import { secretsChannels } from "./channels/secrets";
 import { settingsChannels } from "./channels/settings";
 import {
+  parkedWindowSchema,
   presenceSchema,
   shellChannels,
   windowFenceSchema,
@@ -27,6 +28,7 @@ import {
 import { signInChannels } from "./channels/signIns";
 import { talkChannels } from "./channels/talk";
 import { taskChannels } from "./channels/tasks";
+import { terminalChannels } from "./channels/terminals";
 import { upkeepChannels } from "./channels/upkeep";
 import { workChannels } from "./channels/work";
 import {
@@ -38,6 +40,7 @@ import {
 import { dictationSettingsSchema } from "./dictation";
 import { fmEventSchema } from "./events";
 import { firstMatesViewSchema } from "./firstMates";
+import { firstmateTurnSchema } from "./firstmateTurn";
 import { forgesViewSchema } from "./forges";
 import { homeMoveProgressSchema } from "./homeMove";
 import { integrationsViewSchema } from "./integrations";
@@ -51,7 +54,7 @@ import {
 } from "./keyboard";
 import { keymapSnapshotSchema, nextKeysSchema } from "./keymap";
 import { keyRemindersSchema } from "./keyReminders";
-import { callLiveSchema } from "./liveVoice";
+import { callLiveSchema, callNowSchema } from "./liveVoice";
 import { managedPolicySchema } from "./managedPolicy";
 import { nearbyMacsViewSchema } from "./nearbyMacs";
 import { lendAskSchema, lentDraftSchema } from "./overlayDraft";
@@ -63,8 +66,10 @@ import { authNoticeSchema, authPromptSchema } from "./providers";
 import { quotaSnapshotViewSchema } from "./quota";
 import { releaseNotesViewSchema } from "./releaseTracking";
 import { computerResourcesSchema } from "./resources";
+import { setUpRunSchema } from "./setUpRun";
 import { sharingViewSchema } from "./sharing";
-import { deviceSignInEventSchema, deviceSignInsSchema } from "./signIns";
+import { SIGN_IN_PAGE_MAX } from "./signInAddress";
+import { deviceSignInEventSchema, deviceSignInsSchema, namedSignInFlowSchema } from "./signIns";
 import { standbyViewsSchema } from "./standby";
 import { deviceTailscaleSchema, tailscaleStatusSchema } from "./tailscale";
 import { taskBrowserFrameSchema } from "./taskBrowser";
@@ -150,6 +155,7 @@ type InvokeContract = typeof healthcheckChannels &
   typeof callChannels &
   typeof knowledgeChannels &
   typeof taskChannels &
+  typeof terminalChannels &
   typeof settingsChannels &
   typeof secretsChannels &
   typeof shellChannels &
@@ -169,6 +175,7 @@ export const invokeContract: InvokeContract = {
   ...callChannels,
   ...knowledgeChannels,
   ...taskChannels,
+  ...terminalChannels,
   ...settingsChannels,
   ...secretsChannels,
   ...shellChannels,
@@ -208,7 +215,7 @@ export const HOST_INVOKE_CHANNELS = INVOKE_CHANNELS.filter(
  * ChannelReach): one rule for every view, whatever started its first mate
  * (docs/connection.md, "Requests").
  */
-type ViewInvokeChannel = {
+export type ViewInvokeChannel = {
   [C in CoreInvokeChannel]: (typeof invokeContract)[C]["reach"] extends "views" ? C : never;
 }[CoreInvokeChannel];
 
@@ -242,7 +249,9 @@ export const PERSON_HERE_CHANNELS: ReadonlySet<CoreInvokeChannel> = new Set<Core
 /**
  * Core channels only the window's own program asks, never its page nor the
  * captain's command: Join by its address's link, which stays in the main
- * process (docs/view.md, "Joining by its address"), and a reset's undoing
+ * process (docs/view.md, "Joining by its address"), a first mate's setup on
+ * another computer, which the program holds as one run
+ * (docs/first-launch.md, "Setting it up from here"), and a reset's undoing
  * and a reset asked by a computer that controls this one, which each only
  * follow the system's own confirmation (docs/reset.md), and setting up an
  * approving device confirmed on such a computer (docs/secrets.md), a Copy
@@ -253,6 +262,8 @@ export const PERSON_HERE_CHANNELS: ReadonlySet<CoreInvokeChannel> = new Set<Core
  */
 export const PROGRAM_ONLY_CHANNELS: ReadonlySet<CoreInvokeChannel> = new Set<CoreInvokeChannel>([
   "inf:devices:link-at",
+  "inf:devices:home-at",
+  "inf:devices:home-at-cancel",
   "inf:app:reset-prepare",
   "inf:secrets:paired-copy",
   "inf:home-reset:start",
@@ -333,7 +344,7 @@ const recordedKeySchema = z.object({
 export type RecordedKey = z.infer<typeof recordedKeySchema>;
 
 /** A page to open in a browser, by its address (`inf:app:open-page`). */
-export const openPageSchema = z.object({ url: z.string().min(1).max(4096) }).strict();
+export const openPageSchema = z.object({ url: z.string().min(1).max(SIGN_IN_PAGE_MAX) }).strict();
 
 /** A return's id, as the first mate's computer names a waiting sign-in's (src/core/signInReturns.ts). */
 export const signInReturnIdSchema = z.string().min(1).max(64);
@@ -345,7 +356,7 @@ export const signInReturnIdSchema = z.string().min(1).max(64);
  */
 export const signInPageSchema = z
   .object({
-    url: z.string().min(1).max(4096),
+    url: z.string().min(1).max(SIGN_IN_PAGE_MAX),
     id: signInReturnIdSchema,
     port: z.number().int().min(1).max(65_535),
   })
@@ -360,6 +371,11 @@ export const pushContract = {
   /** What the public list says of an added panel or runbook changed: Settings reads its rows again. */
   "inf:settings:added:changed": { payload: z.object({}), surface: "core" },
   "inf:event": { payload: fmEventSchema, surface: "core" },
+  // The turn a window can interrupt, whole, whenever it reads differently.
+  "inf:firstmate:turn": {
+    payload: z.object({ turn: firstmateTurnSchema.nullable() }),
+    surface: "core",
+  },
   // Desktop transport only: the core and paired computers keep individual events.
   "inf:events": { payload: z.array(fmEventSchema), surface: "host" },
   "inf:cards": { payload: cardsSnapshotSchema, surface: "core" },
@@ -374,6 +390,8 @@ export const pushContract = {
   "inf:cards:notified": { payload: z.object({}), surface: "host" },
   "inf:auth:prompt": { payload: authPromptSchema, surface: "core" },
   "inf:auth:notice": { payload: authNoticeSchema, surface: "core" },
+  // A sign-in the asking view named, whole after each step (`named-sign-ins`).
+  "inf:auth:flow": { payload: namedSignInFlowSchema, surface: "core" },
   "inf:quota": { payload: quotaSnapshotViewSchema, surface: "core" },
   "inf:models:changed": { payload: okSchema, surface: "core" },
   // The live board, whole, rebuilt from SQLite after each commit and
@@ -409,6 +427,8 @@ export const pushContract = {
   "inf:browser:private-sites": { payload: privateSitesViewSchema, surface: "core" },
   // The sign-ins where projects live, whole, after every change (PR 1.2).
   "inf:forges": { payload: forgesViewSchema, surface: "core" },
+  // The call on now and the device it is on, whole, at its start and its end (docs/live-voice/a-call-on-another-device.md).
+  "inf:call:now": { payload: callNowSchema, surface: "core" },
   // The integrations, whole, after every change to one or to a sign-in it reads.
   "inf:integrations": { payload: integrationsViewSchema, surface: "core" },
   // The whisper model download the renderer drives; the shell serves it.
@@ -443,6 +463,8 @@ export const pushContract = {
   "inf:devices:this-mac": { payload: thisMacSchema, surface: "host" },
   // The first mates this computer keeps, whole, after every change and check.
   "inf:devices:first-mates": { payload: firstMatesViewSchema, surface: "host" },
+  // The setup of a first mate on another computer, whole after every step; null once it ended.
+  "inf:devices:set-up": { payload: setUpRunSchema.nullable(), surface: "host" },
   "inf:devices:local-tailscale": { payload: tailscaleStatusSchema, surface: "host" },
   // A key this window heard for one of the shell's commands, by the command's id.
   "inf:keyboard:command": { payload: shellCommandSchema, surface: "host" },
@@ -479,12 +501,17 @@ export const pushContract = {
   "inf:composer:kept": { payload: z.object({}), surface: "host" },
   // The window filled the screen or stopped filling it.
   "inf:window:state": { payload: windowStateSchema, surface: "host" },
+  // The window was parked past a display's edge or came back (src/main/parkedWindow.ts).
+  "inf:window:parked": { payload: parkedWindowSchema, surface: "host" },
   // Someone came back to this computer or left it (src/main/presence.ts).
   "inf:window:presence": { payload: presenceSchema, surface: "host" },
   // A card's capture in this window ended here: the computer locked or slept, or another window started one.
   "inf:capture:ended": { payload: captureEndedSchema, surface: "host" },
   // The fence the window asked for, behind every push it was sent before it.
   "inf:window:fence": { payload: windowFenceSchema, surface: "host" },
+  // The app quits or shows another first mate: the window sends what it still holds and answers
+  // `inf:window:left`.
+  "inf:window:leaving": { payload: z.object({}), surface: "host" },
   // One picture of a watched task's page, to whoever watches it alone: a
   // window here, or a connection as a `live` frame, never numbered or kept
   // (docs/task-browser.md, "The view"; docs/connection.md, "Live pushes").

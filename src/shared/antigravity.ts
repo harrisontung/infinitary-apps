@@ -105,6 +105,14 @@ export const ANTIGRAVITY_SIGN_IN_WARNING: SignInWarning = {
 export const ANTIGRAVITY_CLI_INSTALL_URL =
   "https://antigravity.google/docs/getting-started/?tab=cli";
 
+/** The line Google's install page gives for the program, by the computer's system. */
+export function antigravityInstallCommand(platform: string): string {
+  // i18n-exempt: a line to run, the same in every language.
+  return platform === "win32"
+    ? "irm https://antigravity.google/cli/install.ps1 | iex"
+    : "curl -fsSL https://antigravity.google/cli/install.sh | bash";
+}
+
 /** The note beside the disabled Antigravity chip while no program is installed. */
 export function antigravityChipInstallNote(): string {
   return m.accountsAntigravityInstallFirst();

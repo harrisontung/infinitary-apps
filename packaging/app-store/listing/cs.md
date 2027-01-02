@@ -30,19 +30,16 @@ Z telefonu můžete:
 
 Vaše práce zůstává vaše. Vaše zprávy a odpovědi jdou jen do vašeho vlastního počítače, přes šifrované spojení, které důvěřuje jen klíči vašeho počítače. Aby k vám karty z počítače docházely i při zavřené aplikaci, telefon se také zaregistruje u přenosové služby Infinitary pro upozornění, která předává zapečetěné karty, aniž by je mohla přečíst. Aplikace nic neposílá poskytovatelům AI, nepotřebuje žádný účet a nezobrazuje reklamy.
 
+Některé karty mohou používat vaši kameru nebo mikrofon, dokud jsou otevřené, třeba malá hra, která sleduje vaše pohyby. Pokaždé to na kartě povolujete vy, aplikace to ukazuje po celou dobu, kdy je to zapnuté, a nic z toho, co karta vidí nebo slyší, se neodešle, dokud v ní něco nestisknete.
+
 Jak začít: nainstalujte Infinitary z webu getinfinitary.com na svůj počítač Mac, s Windows nebo s Linuxem, pak otevřete Nastavení, Zařízení, „Telefon“ a naskenujte kód touto aplikací.
 
 Ještě nemáte počítač? Klepněte na „Prohlédnout si ukázku“ a vyzkoušejte aplikaci na smyšlené práci.
 
 ## What's New
 
-- Opravili jsme zamrzání, ke kterému při nečinnosti aplikace mohlo docházet přibližně jednou za minutu.
-- V Nastavení v sekci Komunita můžete najít a přidat sdílené příručky a panely.
-- Dřívější úkoly najdete podle slov v jejich zprávách, kartách a hlášeních.
-- Když potáhnutím odpovíte na kartu sloučení, vaše volba zůstane zachována, pokud se změní jen stav kontrol.
-- Zrušením poznámky se teď zruší i výběr textu na kartě.
-
-Některé z těchto změn vyžadují nejnovější verzi Infinitary na vašem počítači.
+- Rychlým posunutím se teď dostanete až na konec karty.
+- Když odpovíte přejetím po kartě, další karta se otevře od začátku.
 
 ## URLs
 

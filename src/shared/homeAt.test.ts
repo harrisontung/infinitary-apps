@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { CONNECTION_PORT } from "./connection";
-import { type HomeAtStarted, homeAtRefusalLines, homeConnectLines } from "./homeAt";
+import {
+  type HomeAtRefusal,
+  type HomeAtStarted,
+  homeAtRefusalLines,
+  homeAtRefusalSchema,
+  homeConnectLines,
+} from "./homeAt";
 import * as m from "./i18n/messages.generated";
 
 /**
@@ -48,6 +54,34 @@ describe("a stop's words", () => {
     expect(homeAtRefusalLines({ ...failed, changed: true }, "sam@studio")[1]).toBe(
       m.devicesHomeOrCommands(),
     );
+  });
+
+  it("never says nothing changed once something there changed, whatever stopped it", () => {
+    const refusals: HomeAtRefusal[] = homeAtRefusalSchema.options.flatMap((kind) => kind.options);
+    expect(refusals).toContain("another-account");
+    for (const refused of refusals)
+      expect(
+        homeAtRefusalLines({ refused, step: "look", name: "studio" }, "sam@studio", true).join(" "),
+        refused,
+      ).not.toContain("Nothing changed there");
+  });
+
+  it("names the first mate an account works for, and what holds the port or closes connections", () => {
+    const at = { step: "look", name: "studio" } as const;
+    const lines = (refused: "already-joined" | "another-account" | "organization", kept?: string) =>
+      homeAtRefusalLines({ refused, ...at }, "sam@studio", false, kept);
+    expect(lines("already-joined", "MacBook Pro")).toEqual([
+      m.devicesHomeWorksFor({ address: "sam@studio", name: "MacBook Pro" }),
+      m.devicesHomeWorksForWay(),
+    ]);
+    expect(lines("already-joined")[0]).toBe(
+      m.devicesHomeWorksForAnother({ address: "sam@studio" }),
+    );
+    expect(lines("another-account")).toEqual([
+      m.devicesHomeAnotherAccount({ computer: "studio", port: String(CONNECTION_PORT) }),
+      m.devicesHomeAnotherAccountWay(),
+    ]);
+    expect(lines("organization")[0]).toBe(m.devicesJoinAtOrganization({ name: "studio" }));
   });
 
   it("says nothing was started there after Cancel", () => {

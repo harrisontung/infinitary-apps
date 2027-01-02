@@ -8,6 +8,7 @@ import { userEvent } from "vitest/browser";
 import { fakeBridge } from "./bridge";
 import { button, gone, shown, unansweredOf } from "./devicesTab";
 import { freshHome } from "./freshHome";
+import { setUpRunStandIn } from "./setUpRunStandIn";
 import { openSize, openWindow } from "./window";
 
 /**
@@ -52,20 +53,27 @@ test("Another computer sets the first mate up there over SSH, step by step, from
       private: true,
     },
   ];
-  const joinAt: JoinAtAnswer[] = [
+  const linkAt: JoinAtAnswer[] = [
     { refused: "not-open" },
     { asks: "join", runsWork: false, alsoPrivate: false },
+  ];
+  const setUp = setUpRunStandIn({
+    homeAt: inTurn(homeAt),
+    ask: inTurn(linkAt),
+    join: async () => ({ ok: false, refused: "unreachable" }),
+  });
+  const joinAt: JoinAtAnswer[] = [
     // One already running's Join by its address, later: the key line, then nothing open there.
     { asks: "confirm", address: "sam@studio", line: LINE },
     { refused: "not-open" },
   ];
   const bridge = fakeBridge({
     ...freshHome(),
-    "inf:devices:home-at": inTurn(homeAt),
+    ...setUp.answers,
     "inf:devices:join-at": inTurn(joinAt),
-    "inf:devices:join-held": { ok: false, refused: "unreachable" },
     "inf:devices:nearby": NEARBY_OFF,
   });
+  setUp.drawsIn(bridge);
   await openSize();
   await openWindow(bridge);
 
@@ -82,22 +90,20 @@ test("Another computer sets the first mate up there over SSH, step by step, from
   expect(key.querySelector("[data-home-key-line]")?.textContent).toBe(LINE);
   expect(document.activeElement).toBe(button(key, m.devicesJoinCancel()));
   await userEvent.keyboard("{Shift>}{Tab}{/Shift}{Enter}");
-  expect(bridge.requests("inf:devices:home-at")[1]).toEqual(["sam@studio", { confirm: LINE }]);
+  expect(setUp.asked.homeAt[1]).toEqual(["sam@studio", { confirm: LINE, finds: true }]);
 
   // Section: the steps follow the first mate's progress, the copy's megabytes beside Send.
   await shown("[data-home-steps]");
-  bridge.push("inf:events", [
-    {
-      type: "device_setup",
-      address: "sam@studio",
-      doing: "add",
-      stage: "setting-up",
-      name: "studio",
-      text: "Sending Infinitary to studio: 42 MB sent.",
-      tone: "info",
-      copy: { state: "sending", sent: 42_000_000 },
-    },
-  ]);
+  setUp.runs.heard({
+    type: "device_setup",
+    address: "sam@studio",
+    doing: "add",
+    stage: "setting-up",
+    name: "studio",
+    text: "Sending Infinitary to studio: 42 MB sent.",
+    tone: "info",
+    copy: { state: "sending", sent: 42_000_000 },
+  });
   await expect
     .poll(states)
     .toEqual([
@@ -131,11 +137,8 @@ test("Another computer sets the first mate up there over SSH, step by step, from
   const stop = '[data-home-steps="connect"] [data-home-stopped]';
   await expect.poll(() => document.querySelector(stop), { timeout: 5_000 }).not.toBeNull();
   const unreached = await shown(stop);
-  expect(bridge.requests("inf:devices:join-at").map(([at]) => at)).toEqual([
-    "sam@studio",
-    "sam@studio",
-  ]);
-  expect(bridge.requests("inf:devices:join-held")).toEqual([["join"]]);
+  expect(setUp.asked.joinAt).toEqual(["sam@studio", "sam@studio"]);
+  expect(setUp.asked.joins).toBe(1);
   expect(unreached.textContent).toContain(
     m.devicesHomeUnreachable({ computer: "studio", port: String(CONNECTION_PORT) }),
   );

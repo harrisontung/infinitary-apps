@@ -34,7 +34,8 @@ import { CAPTAIN_RECORD as LONG } from "./e2e/captainSizedRecord";
 import { computerSelectors } from "./helpers/accountSelectors";
 import { freshDatabase } from "./helpers/database";
 import { fakeBinding, fakeSessionFactory } from "./helpers/fakeSession";
-import { type BatchSample, lineGrowth, measureBatches } from "./helpers/scaleBatches";
+import { type BatchSample, lineGrowth, measureBatches, measureStart } from "./helpers/scaleBatches";
+import { measureBuildWaits, scaleLine } from "./helpers/scaleBuildWaits";
 import { seedClosedReadings, seedWaitingCrew, seedWaitingReviews } from "./helpers/scaleLooks";
 import { measureLogins, measureTracker } from "./helpers/scaleOutside";
 import { measureProjects } from "./helpers/scaleProjects";
@@ -133,6 +134,17 @@ it("keeps the batch code's work within the line's growth, with a crewmate's writ
   // the tip. Finding the change it clashes with takes one read more each time the line doubles.
   const oneMore = (sample: BatchSample) => sample.work["one more approval"].git;
   expect(oneMore(longer) - oneMore(shorter)).toBeLessThanOrEqual(2);
+});
+
+// INF-25886's approved plan, "Start now opens a batch in about 5 seconds": a start asks git nothing
+// for each change, so it opens as soon behind 100 waiting changes as behind 15.
+it("opens a started batch with as many git processes behind 100 waiting changes as behind 15", async () => {
+  vi.useRealTimers();
+  const few = await measureStart(15, () => gitProcesses.started);
+  const many = await measureStart(100, () => gitProcesses.started);
+  console.info("scale start", JSON.stringify([few, many]));
+  expect([few.opened, many.opened]).toEqual([13, 84]);
+  expect(many.git).toBe(few.git);
 });
 
 async function sample(large: boolean, closed: number) {
@@ -371,6 +383,7 @@ async function sample(large: boolean, closed: number) {
   const meter = scaleMeter(db);
   const { measure, readings, payload } = meter;
 
+  const line = scaleLine(tasks);
   const supervisor = new CrewSupervisor({
     sessions: { pi: fakeSessionFactory() },
     bind: async (accountId) => fakeBinding(accountId),
@@ -387,6 +400,8 @@ async function sample(large: boolean, closed: number) {
     broadcastEvent: payload,
     broadcastCards: payload,
     cacheReadings: (taskId, limit) => usage.cacheReadings(taskId, limit),
+    lineWait: (computerId) => line.waitingNow(computerId),
+    askLine: (computerId) => line.askNow(computerId),
   });
   const selfSourceDir = join(paths.userData, "self-source");
   mkdirSync(selfSourceDir, { recursive: true });
@@ -695,6 +710,7 @@ async function sample(large: boolean, closed: number) {
     expect(tasks.listLive()).toHaveLength(live);
     expect(tasks.heldByLiveWork().size).toBe(live + heldClosed);
     expect(cardStore.listOpen()).toHaveLength(openCards);
+    await measureBuildWaits(meter, supervisor, tasks, cardStore, line, WORK_COMPUTER, settled);
     await measureProjects(meter, db, paths, repos, tasks, large ? LONG.projects : 2);
     await measureTracker(meter, paths, large);
     await measureLogins(meter, paths, tasks, large);
@@ -710,6 +726,7 @@ async function sample(large: boolean, closed: number) {
     protocol.dispose();
     releasePush();
     presentation.dispose();
+    line.dispose();
     await supervisor.disposeAll();
     db.close();
   }

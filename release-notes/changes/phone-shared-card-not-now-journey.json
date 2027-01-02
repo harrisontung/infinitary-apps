@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "phone-shared-card-not-now-journey",
+      "reason": "Test-only: the iPhone and Android secret approval journeys now press Not now on a Secrets card that lists several waiting uses and check that every row is refused; the behavior itself already shipped, so nothing in the app changes."
+    }
+  ]
+}

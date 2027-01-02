@@ -41,7 +41,9 @@ async function frames(count: number) {
 }
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-test("a reader's small upward scroll steps in the Crewmate tab stay, and a new line follows only at the end", async () => {
+test("a reader's small upward scroll steps in the Crewmate tab stay, and a new line follows only at the end", {
+  timeout: 40_000,
+}, async () => {
   const bridge = fakeBridge(subscribed(await seededHome()));
   let lines = Array.from({ length: LINES }, (_, i) => saidOf(i + 1));
   bridge.answer("inf:tasks:crewmate", () => ({

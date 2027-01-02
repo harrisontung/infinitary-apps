@@ -6,10 +6,13 @@ import { type Card, onStage } from "./cards";
  * home's last snapshot, which is never edited, and kept until the home's own
  * evidence settles it, so taking a prediction back is dropping its intent.
  * The phone's session is the first view built on it
- * (`ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneIntents.swift`);
- * every other view takes the same table (docs/ios.md, "Changes show at the
- * tap"). Both replay one fixture,
+ * (`ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneIntents.swift`,
+ * docs/ios.md, "Changes show at the tap") and the window is the second
+ * (`src/renderer/src/app/pressLedger.ts`, primitives/predicted-changes.md).
+ * Both replay one fixture,
  * `ios/Infinitary/InfinitaryKit/Tests/InfinitaryKitTests/Fixtures/PhoneIntents.json`.
+ * The cards' folds and evidence are here, the messages' in ./turnIntents.ts and
+ * the tasks' and their crewmates' in ./taskIntents.ts.
  *
  * How an intent settles, whatever its kind: a snapshot that holds the change
  * retires it with nothing moving; a refusing result takes it back with the
@@ -23,10 +26,9 @@ import { type Card, onStage } from "./cards";
  *
  * `seen` is the exception: it is the view's own report that it drew a card's
  * update, so a refusal or a lost result takes it back quietly, with no words,
- * and the card reads as the home says again. The phone lets an accepted one
- * go after the same 15 seconds; the desktop window keeps it until a snapshot
- * holds or voids it, since its own home's push follows the write.
+ * and the card reads as the home says again.
  */
+// i18n-exempt: notes for whoever adds a kind, never drawn for a person
 export const INTENT_TABLE = {
   close: {
     shows: "The card leaves; the next card is up.",
@@ -74,6 +76,42 @@ export const INTENT_TABLE = {
   steer: {
     shows: "The words show as sent in the transcript; the draft clears.",
     settles: "A transcript snapshot with more of the captain's steers than it showed at the tap.",
+  },
+  drop: {
+    shows: "The task reads Dropped and leaves the list.",
+    settles: "A board or record snapshot with it dropped; one with it done voids it.",
+  },
+  closeDone: {
+    shows: "The task reads Done.",
+    settles: "A board or record snapshot with it done; one with it dropped voids it.",
+  },
+  queue: {
+    shows: "The task is in Queued.",
+    settles: "A board or record snapshot that starts it when ready, or shows it started.",
+  },
+  unqueue: {
+    shows: "The task is in Backlog.",
+    settles: "A board or record snapshot with it waiting for the person's word.",
+  },
+  pin: {
+    shows: "The task is in Pinned, or back in its own group.",
+    settles: "A board or record snapshot with the pin as pressed.",
+  },
+  tags: {
+    shows: "The task carries the tags as ticked.",
+    settles: "A board or record snapshot with exactly those tags.",
+  },
+  model: {
+    shows: "The record names the switch: the running model, an arrow and the pick.",
+    settles: "A board or record snapshot with that switch, or running on the pick.",
+  },
+  modelSwitch: {
+    shows: "Switch now reads as switching; Keep takes the waiting switch away.",
+    settles: "A board or record snapshot with the switch running or gone.",
+  },
+  effortSwitch: {
+    shows: "Change now reads as changing; Keep takes the waiting change away.",
+    settles: "A board or record snapshot with the change running or gone.",
   },
   seen: {
     shows: "The card's update is read: it leaves the new count and the arrows' dots.",

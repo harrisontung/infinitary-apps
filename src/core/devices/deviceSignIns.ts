@@ -33,6 +33,8 @@ import {
   signInPlace,
 } from "@shared/signIns";
 import { savedUseOn } from "../../shared/accountUseOn";
+import { NamedSignIns } from "../accounts/namedSignIns";
+import { SignInFlows } from "../accounts/signInFlows";
 import { oneAntigravityRow } from "../antigravity/oneAccount";
 import { ANTIGRAVITY_ON_COMPUTERS } from "../antigravity/placedContract";
 import { accountWords } from "../codex/savedResets";
@@ -48,6 +50,7 @@ import {
   contractChange,
   listsChange,
 } from "../connection/contractChanges";
+import { OrderUnansweredError } from "../connection/orderLimits";
 import type { CoreEventSink } from "../events";
 import { narrowServedThere, withoutComingSoon } from "../models/piAccountLists";
 import type { WorkDevices } from "../placed/workDevices";
@@ -112,6 +115,8 @@ const SIGN_IN_ANOTHER = contractChange("computer-sign-in-another");
 type Running = DeviceSignInFlow & {
   /** The person's word for a project host ("GitHub"). */
   readonly name?: string;
+  /** One view named it and shows it alone: no window lists it, and no other sign-in replaces it. */
+  readonly named?: true;
 };
 
 type Said = { signIns: ComputerSignIns | null; asOf?: number; unanswered?: boolean };
@@ -159,6 +164,10 @@ export type DeviceSignInsOptions = {
 };
 
 export class DeviceSignIns {
+  /** Every sign-in a view named, the home's own included (`named-sign-ins.md`). */
+  readonly flows = new SignInFlows((flow) => this.options.emit("inf:auth:flow", flow));
+  /** The ones that run on the home itself. */
+  readonly named = new NamedSignIns(this.flows);
   private projection:
     | Record<"own" | "narrowed", Map<ComputerSignIns | null, ComputerSignIns | null>>
     | undefined;
@@ -236,8 +245,8 @@ export class DeviceSignIns {
         ...(this.takesModelCheck(device.id) ? { modelCheck: true } : {}),
         signIns: this.narrowed(said?.signIns ?? null),
         flows: [...this.running.values()]
-          .filter((flow) => flow.deviceId === device.id)
-          .map(({ name: _name, ...flow }) => flow),
+          .filter((flow) => flow.deviceId === device.id && !flow.named)
+          .map(({ name: _name, named: _named, ...flow }) => flow),
         ...(said?.asOf !== undefined ? { asOf: said.asOf } : {}),
         ...(said?.unanswered ? { unanswered: true } : {}),
       };
@@ -354,11 +363,31 @@ export class DeviceSignIns {
     enterpriseHost?: string,
     connectedAtHome = false,
     another?: true,
+    named?: string,
   ): Promise<{ signInId: string }> {
     const device = this.computer(deviceId);
     const words = signInPlace({ ...device, onThisMac: device.onThisMac === true });
-    const signInId = randomBytes(16).toString("base64url");
+    if (named) {
+      const known = this.flows.view(named);
+      if (known) {
+        if (
+          known.deviceId !== deviceId ||
+          known.providerId !== providerId ||
+          known.accountId !== accountId
+        )
+          throw new Error("That sign-in is for another account.");
+        return { signInId: named };
+      }
+      this.flows.begin({
+        signInId: named,
+        deviceId,
+        providerId,
+        ...(accountId ? { accountId } : {}),
+      });
+    }
+    const signInId = named ?? randomBytes(16).toString("base64url");
     if (
+      !named &&
       !accountId &&
       this.takesUseOn(deviceId) &&
       (connectedAtHome ||
@@ -373,6 +402,7 @@ export class DeviceSignIns {
       target: "account",
       phase: "running",
       ...(accountId ? { accountId } : {}),
+      ...(named ? { named: true } : {}),
     });
     try {
       // An out-of-reach computer reports no version, so reach is checked before any change it must list.
@@ -429,6 +459,7 @@ export class DeviceSignIns {
     deviceId: string,
     accountId: string,
     another?: true,
+    named?: string,
   ): Promise<{ signInId: string }> {
     this.computer(deviceId);
     const account = this.said
@@ -446,6 +477,7 @@ export class DeviceSignIns {
       undefined,
       false,
       another,
+      named,
     );
   }
 
@@ -1214,6 +1246,7 @@ export class DeviceSignIns {
               listsChange(this.options.work.version(device.id)?.changes, ANTIGRAVITY_ON_COMPUTERS)),
         )
         .map(async (device) => {
+          let silent = false;
           if (this.takesAccountSettings(device.id))
             await this.options.work
               .ask(
@@ -1223,8 +1256,11 @@ export class DeviceSignIns {
                   ? [{ recheck: true }]
                   : [],
               )
-              .catch(() => undefined);
-          await this.refresh(device.id);
+              .catch((error: unknown) => {
+                silent = error instanceof OrderUnansweredError;
+              });
+          // One that left this unanswered would keep Refresh waiting for its sign-ins too.
+          if (!silent) await this.refresh(device.id);
         }),
     );
   }
@@ -1302,6 +1338,7 @@ export class DeviceSignIns {
       throw new Error("That sign-in is no longer waiting for an answer.");
     const { prompt: _prompt, ...answered } = running;
     this.running.set(signInId, answered);
+    this.flows.asks(signInId, undefined);
     this.push();
     try {
       await this.options.work.ask(running.deviceId, "inf:sign-ins:answer", [
@@ -1312,6 +1349,7 @@ export class DeviceSignIns {
       // a newer step or an end that arrived while the order was on its way.
       if (this.running.get(signInId) === answered) {
         this.running.set(signInId, running);
+        this.flows.asks(signInId, running.prompt);
         this.push();
       }
       throw reachable(error, this.who(running.deviceId));
@@ -1484,7 +1522,11 @@ export class DeviceSignIns {
         },
         (error: unknown) => {
           // Out of reach is a state, not an answer; anything else is a refusal.
-          if (!(error instanceof DeviceOutOfReachError)) {
+          // A computer that gave no answer in time refused nothing: what it said last stands.
+          if (
+            !(error instanceof DeviceOutOfReachError) &&
+            !(error instanceof OrderUnansweredError && this.said.get(deviceId)?.signIns)
+          ) {
             this.said.set(deviceId, { signIns: null, unanswered: true });
             this.options.unanswered?.(deviceId);
           }
@@ -1506,6 +1548,7 @@ export class DeviceSignIns {
     const use = this.uses.has(flow.signInId);
     for (const [id, previous] of this.running) {
       if (previous.deviceId !== flow.deviceId || previous.target !== flow.target) continue;
+      if (previous.named || flow.named) continue;
       if (
         use
           ? previous.accountId === flow.accountId && previous.phase === "ended"
@@ -1521,16 +1564,18 @@ export class DeviceSignIns {
     const running = this.running.get(signInId);
     if (!running || running.phase === "ended") return;
     const { prompt: _prompt, ...identity } = running;
-    if (step.outcome === "signed-in" || step.outcome === "cancelled") this.running.delete(signInId);
+    // `flows` keeps how a named one ended.
+    if (running.named || step.outcome === "signed-in" || step.outcome === "cancelled")
+      this.running.delete(signInId);
     else this.running.set(signInId, { ...identity, phase: "ended", ended: step });
     this.tell(signInId, running, step, this.askUseOn.delete(signInId));
-    const use = this.uses.get(signInId);
+    const used = this.uses.get(signInId);
     const turned = this.switching.get(signInId);
     this.uses.delete(signInId);
     this.switching.delete(signInId);
-    use?.(step);
+    used?.(step);
     turned?.(step);
-    if (running.accountId && !use && !turned) {
+    if (running.accountId && !used && !turned) {
       if (step.outcome !== "signed-in")
         this.options.accountSignInEnded?.(running.deviceId, running.accountId);
       else {
@@ -1539,7 +1584,7 @@ export class DeviceSignIns {
       }
     }
     // A saved reset used, or the switch turned on, there signed nothing new in; each says what it came to.
-    if (step.outcome === "signed-in" && !use && !turned)
+    if (step.outcome === "signed-in" && !used && !turned)
       this.options.broadcastEvent({
         type: "device_signed_in",
         deviceId: running.deviceId,
@@ -1556,6 +1601,10 @@ export class DeviceSignIns {
   }
 
   private tell(signInId: string, running: Running, step: SignInStep, askUseOn = false): void {
+    if (running.named) {
+      this.flows.step(signInId, step);
+      return;
+    }
     const event: DeviceSignInEvent = {
       signInId,
       deviceId: running.deviceId,

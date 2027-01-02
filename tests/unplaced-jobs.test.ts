@@ -5,7 +5,9 @@ import { describe, expect, it, vi } from "vitest";
 import { planCutMacRetry, planMacRetry } from "../scripts/batch-mac-retry.mjs";
 import { SECOND_TRIES } from "../scripts/batch-stop.mjs";
 import { judge, NEVER_PLACED, neverPlaced } from "../scripts/unplaced-jobs.mjs";
+import { refusedOnRerun, withPagedJobs } from "./helpers/pagedJobs";
 import {
+  firstTry,
   githubScript,
   hookedClient,
   loadYamlFile,
@@ -49,7 +51,7 @@ type Fixture = { run: Run; jobs: Job[]; annotations: Record<string, string[]> };
 // Each batch run's first attempt as GitHub recorded it: the run, every job
 // (each placed job's steps cut to its first), and the annotations on each job
 // that neither passed nor skipped.
-const fixture = (pull: number): Fixture =>
+const fixture = (pull: number | string): Fixture =>
   JSON.parse(
     readFileSync(
       new URL(`./fixtures/unplaced-jobs/batch-pull-${pull}.json`, import.meta.url),
@@ -62,6 +64,10 @@ const batch91 = fixture(91);
 const batch61 = fixture(61);
 // Batch #105 (run 45727530725): its release notes check failed, and a newer version cancelled the rest.
 const batch105 = fixture(105);
+// Batch #3569's second attempt (run 52654949307), recorded the same way: the
+// rerun of its failed jobs, whose confirm failed and whose last jobs were
+// cancelled before they started.
+const batch3569 = fixture("3569-attempt-2");
 // Alpha run 107 (release run 46892538067): GitHub never placed its Mac group
 // 2/4, and every other job passed, recorded the same way with every job's labels.
 const alpha107 = JSON.parse(
@@ -181,10 +187,23 @@ const workflow = loadYamlFile(".github/workflows/unplaced-jobs.yml") as {
 const job = Object.values(workflow.jobs)[0] as WorkflowJob;
 const scriptStep = job.steps.find((step) => step.uses?.startsWith("actions/github-script@"));
 
+/** A workspace as the job's first checkout writes it: only the files it names. */
+function checkedOut(given: { steps: Step[] } | undefined) {
+  const checkout = given?.steps.find((step) => step.uses?.startsWith("actions/checkout@"));
+  if (!checkout) throw new Error("The job must check out its scripts.");
+  const workspace = scratchDir("unplaced-jobs-workspace-");
+  for (const file of String(checkout.with?.["sparse-checkout"]).trim().split("\n")) {
+    mkdirSync(dirname(join(workspace, file)), { recursive: true });
+    cpSync(join(root, file), join(workspace, file));
+  }
+  return workspace;
+}
+
 /** The workflow's own script step, run as GitHub runs it after a run ends or by hand. */
 async function runWorkflow(
   api: ReturnType<typeof gitHub>,
   {
+    github = hookedClient(api.github) as object,
     run = undefined as Run | undefined,
     dry = undefined as { run: string; attempt?: string } | undefined,
   } = {},
@@ -197,7 +216,7 @@ async function runWorkflow(
   };
   const env = {
     ...process.env,
-    GITHUB_WORKSPACE: root,
+    GITHUB_WORKSPACE: checkedOut(job),
     RUN: dry?.run ?? "",
     ATTEMPT: dry?.attempt ?? "",
   };
@@ -207,7 +226,7 @@ async function runWorkflow(
     "core",
     "process",
     "require",
-  ])(api.github, context, reported, { ...process, env }, createRequire(import.meta.url));
+  ])(github, context, reported, { ...process, env }, createRequire(import.meta.url));
   return reported;
 }
 
@@ -295,6 +314,25 @@ describe("a batch run's jobs GitHub never placed on a runner", () => {
       expect(api.reruns).toEqual([]);
       expect(reported.summary.text[0]).toContain("no longer open at this version");
     }
+  });
+
+  // unplaced-jobs run 52669125359 failed on GitHub's 502 to this attempt's
+  // jobs, a hundred at a time, and never judged them.
+  it("judges batch #3569's second attempt, whose jobs GitHub refuses a hundred at a time", async () => {
+    const api = gitHub(batch3569);
+    const { github, asked } = withPagedJobs(api.github, batch3569.jobs, refusedOnRerun);
+    const reported = await runWorkflow(api, { run: batch3569.run, github });
+    expect(reported.summary.text.join("")).toBe(
+      "Run 52654949307, attempt 2 has no job GitHub never placed, so nothing reruns; its repair reads it.\n",
+    );
+    expect(asked).toEqual([
+      "/runs/52654949307/attempts/2/jobs?per_page=100",
+      "/runs/52654949307/attempts/2/jobs?per_page=50&page=1",
+      "/runs/52654949307/attempts/2/jobs?per_page=50&page=2",
+    ]);
+    // The four of its cancelled jobs that had no runner, all on the second page.
+    expect(api.annotationsRead).toEqual([162995791343, 162995792811, 162995793065, 162995794465]);
+    expect(api.reruns).toEqual([]);
   });
 
   it("reads no job of a run that is not a batch pull request's own", async () => {
@@ -562,14 +600,9 @@ async function runAfterServerError(
   recording: Fixture,
   needs: Record<string, unknown>,
 ) {
-  const checkout = job?.steps.find((step) => step.uses?.startsWith("actions/checkout@"));
   const step = job?.steps.find((each) => each.uses?.startsWith("actions/github-script@"));
-  if (!checkout || !step) throw new Error("The job must check out its scripts and run one.");
-  const workspace = scratchDir("mac-retry-workspace-");
-  for (const file of String(checkout.with?.["sparse-checkout"]).trim().split("\n")) {
-    mkdirSync(dirname(join(workspace, file)), { recursive: true });
-    cpSync(join(root, file), join(workspace, file));
-  }
+  if (!step) throw new Error("The job must run a script.");
+  const workspace = checkedOut(job);
   const api = gitHub(recording);
   const answered = api.github.rest.actions.listJobsForWorkflowRunAttempt;
   let jobReads = 0;
@@ -739,14 +772,17 @@ describe("unplaced-jobs.yml", () => {
 
   it("checks out only its scripts from the default branch, on GitHub's machines", () => {
     expect(Object.values(workflow.jobs).map((each) => each["runs-on"])).toEqual(["ubuntu-24.04"]);
-    const checkouts = job.steps.filter((step) => step.uses?.startsWith("actions/checkout@"));
+    const checkouts = firstTry(job.steps).filter((step) =>
+      step.uses?.startsWith("actions/checkout@"),
+    );
     expect(checkouts).toHaveLength(1);
     expect(checkouts[0]?.with?.["persist-credentials"]).toBe(false);
     expect(String(checkouts[0]?.with?.["sparse-checkout"]).trim().split("\n").toSorted()).toEqual([
       "scripts/batch-pull.mjs",
+      "scripts/github-patience.mjs",
       "scripts/unplaced-jobs.mjs",
     ]);
-    expect(job.steps.filter((step) => step.run)).toEqual([]);
+    expect(firstTry(job.steps).filter((step) => step.run)).toEqual([]);
   });
 
   it("holds only the rerun, check and pull request reads it needs, and no secret", () => {

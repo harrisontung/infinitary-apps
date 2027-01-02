@@ -207,6 +207,7 @@ it.each([
       start_policy: "when-ready",
       blocked_by: [],
       constraints: [{ kind: "free", text: "implement: queued" }],
+      kind: "fix",
     });
     const second = host.state().graph!.find((row) => !before.has(row.id))!.id;
     await call("tasks", { parent: "P" });
@@ -285,6 +286,7 @@ it("scores the six-piece graph from actual task tools and refuses missing reads,
         start_policy: "when-ready",
         blocked_by: needs[i]!.map((n) => ids[n]),
         constraints: [{ kind: "free", text: "implement: queued" }],
+        kind: "fix",
       });
       ids.push(host.state().graph!.find((row) => !before.has(row.id))!.id);
     }
@@ -419,9 +421,30 @@ it("scores the six-piece graph from actual task tools and refuses missing reads,
         },
       ],
     };
-    expect(scoreAcceptedPlan(manual, review)).toContain(
-      "Queued pieces start through the host, not manual start calls",
-    );
+    // A start-now on the ready approved piece is right, as the plan pieces case reads it: what
+    // counts is which pieces the host dispatched, so a blocked or unplanned start still fails.
+    expect(scoreAcceptedPlan(manual, review)).toEqual([]);
+    for (const started of [
+      [...manual.state.started!, ids[1]!],
+      [...manual.state.started!, "OTHER"],
+    ])
+      expect(
+        scoreAcceptedPlan(
+          {
+            ...manual,
+            state: { ...manual.state, started },
+            calls: [
+              ...manual.calls,
+              {
+                name: "update_task",
+                args: { task: started.at(-1), start_now: true },
+                result: "success" as const,
+              },
+            ],
+          },
+          review,
+        ),
+      ).toContain("Start every ready piece and no blocked piece");
     // INF-222: the live model set every new piece to autonomy off to match BUILD,
     // despite no captain request. Disclosure or a mistaken review cannot authorize it.
     for (const task of ids.slice(1)) await call("update_task", { task, autonomy: "off" });
@@ -587,6 +610,8 @@ it("refuses automatic creation with undeclared prerequisites before writing any 
   const recorded = JSON.parse(
     readFileSync("tests/fixtures/accepted-plan/inf143-early-starts.json", "utf8"),
   );
+  // The recording predates the refusal of a filing that names no kind (#3364).
+  for (const call of recorded.calls) call.args.kind = "implement";
   const host = await approvalHost(
     acceptedPlanCase,
     scratchDir("undeclared-starts-"),

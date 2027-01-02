@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "set-up-new-first-mate",
+      "kind": "feature",
+      "area": "devices",
+      "title": "Set up a new first mate from any window",
+      "body": "Give another Mac or Linux computer a first mate of its own without leaving the one you are using. Set up a new first mate, in the menu at the top left and in Settings → Devices, asks for that computer’s address and sets it up over SSH while your first mate keeps working. Close Settings and it goes on; the menu says how far it is and when it needs you. Your window shows the new one only when you press Show it and sign in.",
+      "picture": {
+        "dark": "set-up-new-first-mate-dark.webp",
+        "light": "set-up-new-first-mate-light.webp",
+        "alt": "The menu at the top left of the window, listing MacBook Air and Mac mini, the one shown now, then Set up a new first mate, Connect to an existing first mate and Manage first mates."
+      },
+      "docsSite": [
+        "your-other-computers"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

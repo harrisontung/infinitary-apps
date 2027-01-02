@@ -11,7 +11,8 @@ import type { FmEvent } from "@shared/events";
 import * as m from "@shared/i18n/messages.generated";
 import { modelNames } from "@shared/modelDisplayName";
 import { offeringKey, providerLabel, type SlotModelView } from "@shared/modelSlots";
-import type { RecordRefusal, UsageWrappedQuery } from "@shared/usageWrapped";
+import type { UsageWrappedQuery } from "@shared/usageReadArgs";
+import type { RecordRefusal } from "@shared/usageWrapped";
 import type { CoreServices } from "../coreServices";
 import { RecordReadError, type RecordReader } from "../recordReads/recordReader";
 import type { TurnWords } from "../usageReport/sessionWords";
@@ -35,6 +36,11 @@ export type HomeUsageFacts = {
   /** A project's own limit, or null when it follows the app's. */
   projectLimit(repoId: string): CostLimit | null | undefined;
   isTask(taskId: string): boolean;
+  /**
+   * A reply was booked under this account: its spending budget is compared
+   * now (`HomeQuota.noteSpend`). Absent, only an allowance refresh compares it.
+   */
+  spent?(accountId: string): void;
   /** Hands the usage report every broadcast event (`EventSeam.attachUsageReport`). */
   hearEvents(hear: (event: FmEvent) => void): void;
   /**
@@ -104,6 +110,16 @@ export function homeUsage(db: AppDatabase, facts: HomeUsageFacts): HomeUsage {
       );
     }
   };
+  // Nor does the budget it may spend: the row is saved, so the next refresh compares it.
+  const heardSpend = (accountId: string): void => {
+    try {
+      facts.spent?.(accountId);
+    } catch (caught) {
+      console.warn(
+        `[budget] a recorded reply was not compared (${caught instanceof Error ? caught.message : String(caught)})`,
+      );
+    }
+  };
   facts.hearEvents((event) => reporting(() => usageReporter.heard(event)));
   return {
     usageReporter,
@@ -153,6 +169,7 @@ export function homeUsage(db: AppDatabase, facts: HomeUsageFacts): HomeUsage {
           ...(providerName ? { providerName } : {}),
         }),
       );
+      if (rows.length > 0 && input.accountId) heardSpend(input.accountId);
     },
   };
 }

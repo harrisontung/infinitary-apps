@@ -23,7 +23,7 @@ import {
   startInBackground,
   writeInstalled,
 } from "./background";
-import { cleanUp } from "./cleanUp";
+import { type CleanUpOptions, cleanUp } from "./cleanUp";
 import { homePlace } from "./homePlace";
 import { fetchedLauncher, keepApp } from "./join";
 import { STOPPED_RUN_WAIT_MS, takeFolderWithin } from "./lock";
@@ -291,8 +291,10 @@ export async function restartFromHome(context: FromHomeContext): Promise<WorkOut
  * Over Remote Login it is not in this user's login session, so a Claude
  * login Firstmate made here is left to the work's own run, which it starts.
  */
-export async function removeFromHome(context: FromHomeContext): Promise<WorkOutcome> {
-  const { dataDir, background } = context;
+export async function removeFromHome(
+  context: FromHomeContext & Pick<CleanUpOptions, "resourcesDir">,
+): Promise<WorkOutcome> {
+  const { dataDir, resourcesDir, background } = context;
   const joinedHome = new JoinedHome(dataDir, () => {});
   const joined = joinedHome.read();
   if (!joined && !joinedHome.unfinished()) return { firstmate: "refused", reason: "not-joined" };
@@ -315,7 +317,16 @@ export async function removeFromHome(context: FromHomeContext): Promise<WorkOutc
         },
         [],
       );
-    const { unremoved, claude, ...result } = await cleanUp({ dataDir, background });
+    // A home's strict outcome schema refuses a key it does not know, so what was left stays out of it,
+    // and `kept` counts the working copy of a container that stays.
+    const {
+      unremoved,
+      claude,
+      left: _left,
+      needed: _needed,
+      containers: _containers,
+      ...result
+    } = await cleanUp({ dataDir, resourcesDir, background });
     claudeLater = claude === "later";
     outcome = {
       firstmate: "removed",

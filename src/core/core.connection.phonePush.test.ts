@@ -15,6 +15,7 @@ import {
   AT_FIRST_LAUNCH,
   fakeHost,
   serveConnection,
+  startCore,
   waitFor,
 } from "../../tests/helpers/bootedCore";
 import { connectClient } from "../../tests/helpers/connectionClient";
@@ -23,7 +24,7 @@ import { scratchDir } from "../../tests/helpers/scratchDirs";
 import type { BrowserViewer } from "./browser/browserViews";
 import type { startConnection } from "./connection/connection";
 import { claimLink } from "./devices/dial";
-import { type Core, startCore } from "./index";
+import type { Core } from "./index";
 import type { Catalog, NoteEntry, ReleaseManifest } from "./releaseNotes/catalog";
 import { openDatabase } from "./storage/db";
 import { SettingsStore } from "./storage/settingsStore";
@@ -95,9 +96,13 @@ describe("a phone's usage events reach Diagnostics through its computer", () => 
     const { link } = await core.dispatch("inf:devices:invite", [{ kind: "mac", at }]);
     await connection.settled();
     const grant = await claimLink(link, { ...AT_FIRST_LAUNCH, name: "iPhone" });
+    // A download gives way to a connected phone too (docs/paced-downloads.md).
+    const { someoneHere } = core.services;
+    expect(someoneHere.anywhere()).toBe(false);
     const phone = await connectClient(grant, { system: { system: "ios" } });
 
     expect(await phone.invoke("inf:settings:sharing:phone", handed("ios_launch"))).toBeNull();
+    expect([someoneHere.anywhere(), someoneHere.any()]).toEqual([true, false]);
     await waitFor(() => phoneEvents().length === 1, 10_000);
     const computerId = (await core.dispatch("inf:settings:sharing:get", [])).diagnostics.installId;
     const [launch] = phoneEvents();
@@ -127,6 +132,7 @@ describe("a phone's usage events reach Diagnostics through its computer", () => 
 
     await core.dispatch("inf:devices:remove", [grant.deviceId]);
     expect(await phone.closed).toBe(CONNECTION_CLOSE.unpaired);
+    await waitFor(() => !someoneHere.anywhere(), 10_000);
     expect((await core.dispatch("inf:settings:sharing:get", [])).diagnostics.phones).toEqual({});
   }, 60_000);
 });
@@ -423,6 +429,58 @@ describe("a phone's cards reach it sealed through the push relay", () => {
       expect((await sent(1)).map((each) => each.cardId)).toEqual(["card-older-closed"]);
     } finally {
       detach();
+      await mac.close();
+      await phone.close();
+      await core.dispatch("inf:devices:remove", [grant.deviceId]);
+      await core.dispatch("inf:devices:remove", [macGrant.deviceId]);
+    }
+  }, 60_000);
+
+  // INF-20630: a page that closed 12 ms after its card was read still had that card sent, since a
+  // read reaches the cards broadcast up to 60 ms later. Here the read and the leaving arrive together.
+  it("sends no card read just before its reader leaves or its connection drops, and still sends the one left unread", async () => {
+    const { link } = await core.dispatch("inf:devices:invite", [{ kind: "mac", at }]);
+    await connection.settled();
+    const grant = await claimLink(link, { ...AT_FIRST_LAUNCH, name: "iPhone" });
+    const phone = await connectClient(grant, { system: { system: "ios" } });
+    const pushes = registration();
+    await phone.invoke("inf:devices:push", [pushes]);
+    const macGrant = await claimLink(
+      (await core.dispatch("inf:devices:invite", [{ kind: "mac", at }])).link,
+      { ...AT_FIRST_LAUNCH, name: "MacBook Air" },
+    );
+    const mac = await connectClient(macGrant, { system: { system: "macos", chip: "arm64" } });
+    const before = posted.length;
+    const sent = () => posted.slice(before).map((raw) => opened(pushes.key, raw).card.cardId);
+    const read = async (id: string) => {
+      const shown = (await core.dispatch("inf:cards:list", [])).find((entry) => entry.id === id);
+      if (!shown?.lifecycleId || !shown.currentUpdateId) throw new Error("the card has an update");
+      return [id, shown.lifecycleId, shown.currentUpdateId];
+    };
+    try {
+      await mac.invoke("inf:window:someone-here", [true]);
+      await card("card-leaving-unread", "Plan the launch week");
+      await card("card-leaving-read", "Review the footer links");
+      const beforeLeaving = await read("card-leaving-read");
+      await Promise.all([
+        mac.invoke("inf:cards:seen-update", beforeLeaving),
+        mac.invoke("inf:window:someone-here", [false]),
+      ]);
+      // A card with nobody there goes at once, so a push of the read one would be here before it.
+      await card("card-after-leaving", "Pick a venue");
+      await waitFor(() => sent().includes("card-after-leaving"), 10_000);
+      expect(sent()).toEqual(["card-leaving-unread", "card-after-leaving"]);
+
+      await mac.invoke("inf:window:someone-here", [true]);
+      await card("card-closing-read", "Choose the press photo");
+      const beforeClosing = await read("card-closing-read");
+      void mac.invoke("inf:cards:seen-update", beforeClosing).catch(() => {});
+      await mac.close();
+      await waitFor(() => !core.services.someoneHere.any(), 10_000);
+      await card("card-after-closing", "Name the release");
+      await waitFor(() => sent().includes("card-after-closing"), 10_000);
+      expect(sent().slice(2)).toEqual(["card-after-closing"]);
+    } finally {
       await mac.close();
       await phone.close();
       await core.dispatch("inf:devices:remove", [grant.deviceId]);

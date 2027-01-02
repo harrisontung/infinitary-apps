@@ -93,7 +93,9 @@ export type ActionLine = {
     /** The first mate's evidence, for a line whose request keeps it. */
     evidence?: string,
   ) => unknown[];
-  readValue: (current: unknown) => Record<string, unknown>;
+  readValue: (current: unknown, also?: unknown) => Record<string, unknown>;
+  /** A second read the first mate's own reads of this line give `readValue`, beside `current`. */
+  alsoReads?: CoreInvokeChannel;
   /**
    * What app_change answers as `current`, for a line whose current value
    * lists many things and whose change moves one: that one alone, from the

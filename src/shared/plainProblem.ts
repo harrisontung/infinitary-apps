@@ -3,9 +3,16 @@ import {
   type CutOff,
   type CutOffClass,
   isAuthFailureMessage,
+  type OpenRouterRefusalKind,
 } from "./authFailure";
-import { CLAUDE_ACCESS_REFUSED_LINE, type ClaudeAccessSource } from "./claudeAccess";
+import {
+  CLAUDE_ACCESS_REFUSED_LINE,
+  type ClaudeAccessSource,
+  gatewayRefusalSchema,
+} from "./claudeAccess";
 import { type ReplyRefused, replyRefusedOf, replyRuleSaid } from "./customReplyRules";
+import { gatewayRefusalSaid } from "./gatewayRefusal";
+import { addressRefusalHost, refusedSignedOut } from "./gitRefusals";
 import { type HoldKind, holdNamedIn } from "./holds";
 import { formatTime } from "./i18n/format";
 import { englishOf, type Said, type SaidPart, said, saidPart } from "./i18n/said.ts";
@@ -132,16 +139,58 @@ export type TypedFailure = {
    */
   contextOverflow?: true;
   /**
+   * Beside `contextOverflow`: the limit came again in the one fresh
+   * conversation the first one opened, so the crewmate stopped, and only
+   * what wakes it next opens a new conversation (`TaskRuntime.contextSpent`).
+   */
+  conversationSpent?: true;
+  /**
+   * Beside `contextOverflow`: the model's window cannot hold the crewmate's
+   * instructions, tools and output limit (`turn_failed`'s `windowTooSmall`),
+   * so no new conversation is opened and only a larger-window model helps.
+   */
+  windowTooSmall?: true;
+  /**
+   * Beside `contextOverflow`: the provider refused to summarize the
+   * conversation (`turn_failed`'s `summaryRefused`), which no line may call
+   * its length.
+   */
+  summaryRefused?: true;
+  /**
    * The system had no room to start the crewmate's client for now
    * (`ClientStartShortage`): no model read its words, and the app tries again.
    */
   startShortage?: true;
+  /** The folder the crewmate works in, when it was not at its place (`turn_failed`'s `folderMissing`): the app tries again. */
+  folderMissing?: string;
   /** The app itself refused a custom connection's reply, by the rule it names (`turn_failed`'s `replyRefused`). */
   replyRefused?: ReplyRefused;
 };
 
+/** OpenRouter's refusals, by what the classifier read in its documented fields (`classifyOpenRouterRefusal`). */
+const OPENROUTER_LINES: Record<Exclude<OpenRouterRefusalKind, "sign_in">, SaidPart> = {
+  spending_limit: saidPart("feedOpenRouterLimitSpent"),
+  refused: saidPart("feedOpenRouterRefused"),
+  busy: saidPart("feedOpenRouterBusy"),
+  credits: saidPart("feedOpenRouterCredits"),
+  moderation: saidPart("feedOpenRouterModeration"),
+  region: saidPart("feedOpenRouterRegion"),
+  permission: saidPart("feedOpenRouterPermission"),
+};
+
 const PROVIDER_REFUSED_LINE = "the provider refused the crewmate's request";
+/** Pi's own refusal before any request: this model's provider has no account here to run on. */
+const NO_ACCOUNT = /^No API key (?:found )?for /m;
 const SIGN_IN_LINE = "the provider did not accept your sign-in - sign in again";
+
+/** The ones no later try of the same request can pass. */
+const OPENROUTER_FINAL = ["refused", "credits", "moderation", "region", "permission"] as const;
+
+/** The line for an OpenRouter refusal; a refused key keeps the sign-in line every provider's takes. */
+export function openRouterRefusalSaid(kind: keyof typeof OPENROUTER_LINES): SaidPart {
+  return OPENROUTER_LINES[kind];
+}
+
 const ALLOWANCE_LINE = "your plan's allowance ran out - it comes back when it resets";
 
 /**
@@ -190,6 +239,13 @@ const GIT_RULES: readonly WordedRule[] = [
       answered("50[234]").test(error),
     line: HOST_UNREACHED_LINE,
   },
+  // Before git's own line, which follows these words and reads as a refused sign-in.
+  {
+    test: (error) => addressRefusalHost(error) !== undefined,
+    line: (error) =>
+      saidPart("settleProblemAddressRefused", { host: addressRefusalHost(error) ?? "" }),
+  },
+  { test: refusedSignedOut, line: saidPart("settleProblemNotSignedIn") },
   {
     test: (error) =>
       /could not read (?:Username|Password) for '|Authentication failed for '|Permission denied \(publickey\)|gh auth login|HTTP 401: Bad credentials/.test(
@@ -215,6 +271,10 @@ const GIT_RULES: readonly WordedRule[] = [
   {
     test: (error) => /^The repository is on a detached HEAD/m.test(error),
     line: saidPart("settleProblemDetachedHead"),
+  },
+  {
+    test: (error) => /^The branch \S+ is not in .+\.$/m.test(error),
+    line: saidPart("settleProblemBranchGone"),
   },
   {
     test: (error) => /hit a conflict; resolve it manually/.test(error),
@@ -358,6 +418,7 @@ const MERGE_HOLD_RULES: readonly FixedRule[] = [
   { test: namesHold("waits", "parts"), line: saidPart("keptOpenWorkUnnamed") },
   { test: namesHold("checks"), line: saidPart("settleHoldChecksUnfinished") },
   { test: namesHold("draft-review-only"), line: saidPart("draftOnlyMergeHold") },
+  { test: namesHold("project-review"), line: saidPart("settleHoldProjectReview") },
   { test: namesHold("nothing-to-merge"), line: saidPart("settleHoldNothingToMerge") },
 ];
 
@@ -393,11 +454,25 @@ const LOCAL_RULES: readonly WordedRule[] = [
 const SETTLE_RULES: readonly WordedRule[] = [...MERGE_HOLD_RULES, ...GIT_RULES, ...LOCAL_RULES];
 
 const RULES: readonly Rule[] = [
+  // Listed one by one: a map run at load would keep the catalog's whole table
+  // in the preload (docs/i18n/bundles-without-the-table.md).
+  wordedBy(OPENROUTER_LINES.spending_limit),
+  wordedBy(OPENROUTER_LINES.refused),
+  wordedBy(OPENROUTER_LINES.busy),
+  wordedBy(OPENROUTER_LINES.credits),
+  wordedBy(OPENROUTER_LINES.moderation),
+  wordedBy(OPENROUTER_LINES.region),
+  wordedBy(OPENROUTER_LINES.permission),
   ...MERGE_HOLD_RULES,
   ...GIT_RULES,
   ...REVIEW_COPY_RULES,
   {
-    test: (error) => isAuthFailureMessage(error) || error.includes("No signed-in model"),
+    test: (error) => NO_ACCOUNT.test(error) || error.includes("No signed-in model"),
+    line: saidPart("feedNoSubscription"),
+    readsClass: true,
+  },
+  {
+    test: isAuthFailureMessage,
     line: SIGN_IN_LINE,
     readsClass: true,
   },
@@ -494,9 +569,11 @@ export function retriedProblemLine(
     : `Problem: ${what} - the app tries again on its own (${tries} failed since ${feedClock(retry.since)})`;
 }
 
-/** The feed line when the crewmate answers again after an outage, as a fact. */
-export function answeringAgainSaid(failures: number): Said {
-  return said("recordNoteCrewAnsweringAgain", { count: failures });
+/** The feed line when the crewmate answers again after an outage, as a fact; `folderBack` when its folder was what it waited for. */
+export function answeringAgainSaid(failures: number, folderBack = false): Said {
+  return said(folderBack ? "recordNoteCrewFolderBack" : "recordNoteCrewAnsweringAgain", {
+    count: failures,
+  });
 }
 
 /** The fallback when no known shape matches: plain, and still true. */
@@ -508,8 +585,6 @@ const CUT_OFF_LINES: Record<CutOffClass, string> = {
   no_headroom: ALLOWANCE_LINE,
   refused: PLAIN_PROBLEM_FALLBACK,
 };
-
-const WORD_RULES = RULES.filter((rule) => !rule.readsClass);
 
 /** The plain line for a raw error, or the fallback; a typed failure by its class. */
 export function plainProblem(error: string | undefined, typed?: TypedFailure): string {
@@ -526,18 +601,23 @@ export function plainProblemSaid(
   typed?: TypedFailure,
 ): string | SaidPart {
   if (typed?.bypassWithheld) return saidPart("feedClaudeBypassWithheld");
+  if (typed?.summaryRefused) return saidPart("feedProblemConversationUnsummarized");
   const rule = typed?.replyRefused && replyRuleSaid(typed.replyRefused);
   if (rule) return rule;
+  if (typed?.cutOff?.gateway) return gatewayRefusalSaid(typed.cutOff.gateway);
   if (typed?.cutOff?.class === "signed_out" && typed.access)
     return CLAUDE_ACCESS_REFUSED_LINE[typed.access];
   // A model held for usage credits is not the plan running out (docs/quota.md, "A hold on one model").
   if (typed?.cutOff?.class === "no_headroom" && typed.cutOff.model)
     return saidPart("feedModelCreditsRanOut");
+  if (typed?.cutOff?.class === "no_headroom" && typed.cutOff.spendingLimit)
+    return OPENROUTER_LINES.spending_limit;
   if (typed?.cutOff) return CUT_OFF_LINES[typed.cutOff.class];
   const raw = error?.trim() ?? "";
   if (!raw) return PLAIN_PROBLEM_FALLBACK;
-  const rules = typed ? WORD_RULES : RULES;
-  const line = rules.find((rule) => rule.test(raw))?.line ?? PLAIN_PROBLEM_FALLBACK;
+  const line =
+    RULES.find((rule) => !(typed && rule.readsClass) && rule.test(raw))?.line ??
+    PLAIN_PROBLEM_FALLBACK;
   return typeof line === "function" ? line(raw) : line;
 }
 
@@ -560,6 +640,12 @@ export function settleProblemSaid(error: string): SaidPart {
  * context limit's) and 429 (slow down).
  */
 const REFUSED_STATUS = String.raw`4(?!0[1378]|13|29)\d\d`;
+const WHOLE_REFUSED_STATUS = new RegExp(`^${REFUSED_STATUS}$`);
+
+/** A request's own HTTP status, by the rule its words are read with. */
+export function isRefusedStatus(status: number): boolean {
+  return WHOLE_REFUSED_STATUS.test(String(status));
+}
 
 /**
  * A provider's words for a request it refused, its HTTP 4xx where the
@@ -590,14 +676,23 @@ const MODEL_REFUSAL =
  * reads as the provider refusing the crewmate's request, which the app retries
  * on its own (INF-3714), and so does a model's typed refusal of the
  * conversation; and the model's context limit says the crewmate goes on in
- * a new conversation, since its full one is never prompted again. Only a
- * crewmate's turn reads it: the first mate's own failure, which keeps its
+ * a new conversation, since its full one is never prompted again, or, when
+ * the limit came again in that new one, that it stopped and what it is sent
+ * next starts another (`conversationSpent`), or, for a window that cannot
+ * hold any conversation, that it needs a larger one (`windowTooSmall`). A
+ * conversation the provider refused to summarize says that instead of the
+ * limit, both times (`summaryRefused`). Only a crewmate's turn reads it: the first mate's own failure, which keeps its
  * full conversation after a second overflow, and a forge's answer keep
  * `plainProblem`'s words.
  */
 export function crewProblem(error: string | undefined, typed?: TypedFailure): string {
   const line = crewProblemSaid(error, typed);
   return typeof line === "string" ? line : englishOf(line);
+}
+
+/** Where a crewmate's missing folder belongs. */
+export function folderMissingSaid(folder: string): SaidPart {
+  return saidPart("feedProblemFolderMissing", { folder });
 }
 
 /** `crewProblem`'s line, a catalog line still a fact, for a saved fact to fill a blank with. */
@@ -607,7 +702,19 @@ export function crewProblemSaid(
 ): string | SaidPart {
   // Many providers word the limit in ways no rule below names (Pi's
   // `isContextOverflow` reads dozens), and a 400 beside them would read as a refusal.
-  if (typed?.contextOverflow) return CREW_CONVERSATION_FULL_LINE;
+  if (typed?.contextOverflow) {
+    if (typed.windowTooSmall) return saidPart("feedProblemCrewWindowTooSmall");
+    if (typed.summaryRefused)
+      return saidPart(
+        typed.conversationSpent
+          ? "feedProblemCrewUnsummarizedStopped"
+          : "feedProblemCrewUnsummarized",
+      );
+    return typed.conversationSpent
+      ? saidPart("feedProblemCrewConversationStopped")
+      : CREW_CONVERSATION_FULL_LINE;
+  }
+  if (typed?.folderMissing) return folderMissingSaid(typed.folderMissing);
   if (typed?.startShortage) return saidPart("feedProblemClientStartShortage");
   if (typed?.refused && !typed.cutOff && !typed.bypassWithheld) return PROVIDER_REFUSED_LINE;
   const line = plainProblemSaid(error, typed);
@@ -698,7 +805,11 @@ export function failureProblemSaid(
  * retry however often it repeats.
  */
 export function isProviderRefusal(error: string | undefined): boolean {
-  return crewProblem(error) === PROVIDER_REFUSED_LINE;
+  const line = crewProblem(error);
+  return (
+    line === PROVIDER_REFUSED_LINE ||
+    OPENROUTER_FINAL.some((kind) => line === englishOf(OPENROUTER_LINES[kind]))
+  );
 }
 
 /**
@@ -708,7 +819,8 @@ export function isProviderRefusal(error: string | undefined): boolean {
  * did not (outside issue #2037).
  */
 export function isSpentAllowance(error: string | undefined, typed?: TypedFailure): boolean {
-  return crewProblem(error, typed) === ALLOWANCE_LINE;
+  const line = crewProblem(error, typed);
+  return line === ALLOWANCE_LINE || line === englishOf(OPENROUTER_LINES.spending_limit);
 }
 
 /**
@@ -776,7 +888,12 @@ export function typedFailureOf(
     ...typed,
     ...(replyRefused ? { replyRefused } : {}),
     ...(data.contextOverflow === true ? { contextOverflow: true as const } : {}),
+    ...(data.windowTooSmall === true ? { windowTooSmall: true as const } : {}),
+    ...(data.summaryRefused === true ? { summaryRefused: true as const } : {}),
+    // The full conversation's resume token, which `TaskTurns.conversationFull` compares.
+    ...(typeof data.conversationSpent === "string" ? { conversationSpent: true as const } : {}),
     ...(data.startShortage === true ? { startShortage: true as const } : {}),
+    ...(typeof data.folderMissing === "string" ? { folderMissing: data.folderMissing } : {}),
   };
 }
 
@@ -793,17 +910,24 @@ function typedClassOf(data: Record<string, unknown>): TypedFailure {
       class: cls,
       resetsAt,
       model,
+      gateway,
+      spendingLimit,
     } = cutOff as {
       class: CutOffClass;
       resetsAt?: unknown;
       model?: unknown;
+      gateway?: unknown;
+      spendingLimit?: unknown;
     };
+    const refusal = gatewayRefusalSchema.safeParse(gateway);
     const access = data.access;
     return {
       cutOff: {
         class: cls,
         ...(typeof resetsAt === "number" ? { resetsAt } : {}),
         ...(typeof model === "string" && model ? { model } : {}),
+        ...(refusal.success ? { gateway: refusal.data } : {}),
+        ...(spendingLimit === true ? { spendingLimit } : {}),
       },
       ...(access === "organization" || access === "claude-settings" ? { access } : {}),
       ...(refused ? { refused } : {}),

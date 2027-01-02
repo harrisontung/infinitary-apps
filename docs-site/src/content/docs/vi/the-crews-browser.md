@@ -18,7 +18,8 @@ Nếu máy tính làm việc mất kết nối khi máy tính chính tắt trìn
 ## Trình duyệt riêng của một tác vụ {#a-tasks-own-browser}
 
 Trình duyệt chạy trên máy tính nơi tác vụ chạy, và thuộc về riêng tác vụ đó.
-Nó bắt đầu trống và chưa đăng nhập vào đâu cả, tách biệt với trình duyệt của bạn, nên không bao giờ dùng các đăng nhập, lịch sử hay mật khẩu đã lưu của trình duyệt của bạn.
+Nó bắt đầu trống và chưa đăng nhập vào đâu cả, tách biệt với trình duyệt của bạn, nên không dùng các đăng nhập, lịch sử hay mật khẩu đã lưu của trình duyệt của bạn.
+Chỉ khi bạn bật [Chrome của riêng bạn](#your-own-chrome), các tác vụ trên máy tính đó mới mở trang web trong Chrome bạn đang dùng, với đăng nhập của bạn.
 Khi Google Chrome hoặc Microsoft Edge được cài trên máy tính đó, trình duyệt của tác vụ chạy trong đó, cũng tách biệt như vậy; nếu không, nó dùng trình duyệt riêng của Infinitary.
 Google từ chối đăng nhập trong trình duyệt tích hợp vào ứng dụng, nên muốn đăng nhập Google trong trình duyệt của tác vụ thì máy tính đó cần có Google Chrome; nếu không có, dòng bên dưới ô địa chỉ sẽ cho biết.
 Trên máy tính do tổ chức của bạn quản lý, quản trị viên có thể yêu cầu dùng Chrome hoặc Edge: khi đó mỗi trình duyệt khởi động với một hồ sơ mới theo chính sách trình duyệt của tổ chức, và nếu không dùng được cái nào, trình duyệt không mở, đồng thời thủy thủ và thẻ Trình duyệt cho biết lý do.
@@ -138,6 +139,7 @@ Thẻ biến mất, thủy thủ tiếp tục, và mọi chữ còn lại trong 
 
 Khi một thủy thủ đề nghị bạn đăng nhập, hoặc tạo tài khoản, những gì bạn đăng nhập vào được giữ trong hồ sơ trình duyệt riêng của máy tính đó.
 Nó áp dụng cho toàn bộ trang web, nên một lần đăng nhập ở trang đăng nhập riêng của example.com cũng dùng được cho các trang khác của nó, chẳng hạn developer.example.com.
+Trên một trang cục bộ, chẳng hạn localhost:5173, lần đăng nhập đã giữ chỉ dùng được ở đúng cổng mà bạn đã giữ, nên một ứng dụng cục bộ đổi cổng sẽ cần đăng nhập lại.
 Khi bạn nhấn **Trả lại quyền điều khiển**, một câu hỏi phía trên trang hỏi các tác vụ sau được làm gì, chẳng hạn “Đăng nhập example.com của bạn được giữ trên máy tính này. Các tác vụ sau:”:
 
 - **Dùng mà không cần hỏi** đứng đầu và được chọn sẵn cho một trang mới.
@@ -150,7 +152,7 @@ Một quy tắc áp dụng cho các tác vụ thuộc mọi dự án trên máy 
 Một trình duyệt dùng một trang đã đăng nhập chỉ mở trang đó và các trang đăng nhập mà nó đã đi qua; mọi trang khác mở ở trạng thái chưa đăng nhập.
 Một tác vụ giữ các trang đã đăng nhập mà nó được dùng khi trình duyệt của nó tự dừng hoặc ứng dụng khởi động lại, cho đến khi bạn nhấn **Dừng trình duyệt** hoặc tác vụ đóng.
 Khi bạn đăng nhập vì bất kỳ lý do nào khác, chẳng hạn sau khi tự nhấn **Tiếp quản**, việc đăng nhập thường chỉ kéo dài cho đến khi trình duyệt đó dừng.
-Dòng dưới trang cho biết trường hợp nào, chẳng hạn “tạm thời · giữ những gì bạn đã đăng nhập cho đến khi trình duyệt dừng”.
+Dòng dưới trang cho biết trường hợp nào, chẳng hạn “tạm thời giữ những gì bạn đã đăng nhập cho đến khi trình duyệt dừng”.
 
 Mỗi máy tính giữ các đăng nhập riêng, và không đăng nhập nào được sao chép sang máy tính khác hay vào một tệp.
 Chúng nằm trong hồ sơ trình duyệt của máy tính đó, không nằm trong kho lưu trữ được bảo vệ, nên chúng an toàn đúng bằng mức an toàn của tài khoản đăng nhập và ổ đĩa của chính máy tính đó.
@@ -179,6 +181,42 @@ Danh sách nằm dưới **Trang riêng tư** trong Cài đặt → **Tích hợ
 Một trang đã liệt kê mở qua https hoặc http, từ bất kỳ trang nào, như trong một trình duyệt thông thường.
 Nó không bao giờ đến được một chương trình chỉ lắng nghe bên trong chính máy tính đó.
 Một liên kết đến trang đã liệt kê trong thẻ hoặc trong chuỗi trao đổi của thẻ cũng mở trong trình duyệt mặc định của bạn, qua https hoặc http ([Liên kết trong thẻ](/vi/cards-and-decisions/#links-in-a-card)).
+
+## Chrome của riêng bạn {#your-own-chrome}
+
+Các tác vụ có thể mở trang web trong Google Chrome bạn vẫn dùng, với đăng nhập của bạn, thay cho một trình duyệt của riêng chúng.
+Mỗi máy tính có công tắc riêng, tắt cho đến khi bạn bật, nằm dưới **Chrome của riêng bạn** trong Cài đặt → **Tích hợp**.
+Công tắc dùng được khi tiện ích Infinitary có trên Cửa hàng Chrome trực tuyến; cho đến lúc đó, ô này báo là chưa dùng được.
+
+1. Bật **Dùng Chrome của riêng tôi cho tác vụ**, và đọc xem nó truy cập được gì và Infinitary không thể bảo đảm điều gì.
+2. Nhấn **Thêm vào Chrome**, rồi thêm tiện ích trên trang mở ra trong Chrome của bạn.
+
+Từ đó các tác vụ trên máy tính ấy mở trang web công khai trong Chrome của bạn, không cần thẻ cho từng trang.
+Một tác vụ có thể dùng mọi trang bạn đã đăng nhập ở đó, nhưng chỉ trong các tab do chính nó mở: không bao giờ là các tab khác hay mật khẩu đã lưu của bạn.
+Quy tắc riêng của Infinitary giữ nó trong các tab đó; Chrome thì không.
+Trên Windows và Linux, các chương trình khác bạn chạy ở đó, kể cả lệnh của thủy thủ đoàn, có thể đọc khóa mà Infinitary dùng để tới Chrome của bạn, và cũng có thể tới được; trên máy Mac, Chuỗi khóa hỏi bạn trước.
+Khi một tác vụ làm việc ở đó, mọi cửa sổ Chrome hiện một thanh báo rằng Infinitary đã bắt đầu gỡ lỗi trình duyệt, và các trang sẽ vào lịch sử Chrome của bạn.
+Các trang do dự án phục vụ, trang riêng tư của bạn và trang web không có https vẫn ở trong trình duyệt riêng của Infinitary.
+Khi Chrome đang đóng, các tác vụ cũng dùng trình duyệt riêng của Infinitary.
+Infinitary không bao giờ tự khởi động Chrome của bạn; thẻ nhờ bạn đăng nhập sẽ đưa ra **Mở Chrome**.
+
+Cũng trong ô đó, bạn chọn:
+
+- **Dùng cho** chọn các dự án có tác vụ dùng Chrome của bạn.
+- **Nơi mở các tab** đặt chúng trong một nhóm tab ở cửa sổ của bạn, hoặc trong một cửa sổ riêng.
+- **Trang web hỏi trước** liệt kê các trang mà tác vụ chỉ mở trong Chrome của bạn sau khi bạn cho phép trên thẻ của tác vụ đó.
+- **Hồ sơ Chrome** dành cho khi bạn có nhiều hồ sơ Chrome: thêm tiện ích vào từng hồ sơ, rồi bật hồ sơ mà tác vụ dùng.
+
+Mỗi việc sau đây chấm dứt ngay việc một tác vụ dùng Chrome của bạn:
+
+- nhấn Hủy trên thanh của Chrome;
+- đóng tab của tác vụ hoặc nhóm tab của nó;
+- nhấn **Dừng trình duyệt** trên tab **Trình duyệt** của tác vụ;
+- tắt công tắc;
+- gỡ tiện ích khỏi Chrome.
+
+Các tab còn mở vẫn là của bạn, và tác vụ tiếp tục trong trình duyệt riêng của Infinitary cho đến khi bạn cho phép lại Chrome của mình trên thẻ của nó.
+**Tiếp quản** buông tab ra, nên Infinitary không thấy cũng không ghi lại những gì bạn làm ở đó cho đến khi bạn nhấn **Trả lại quyền điều khiển**.
 
 ## Mua hàng và đặt chỗ là việc của bạn {#purchases-and-bookings-are-yours}
 
@@ -212,3 +250,23 @@ Bạn theo dõi và tiếp quản nó từ bất kỳ cửa sổ nào, như vớ
 Máy tính đó giữ các trang đã đăng nhập riêng, và danh sách [trang riêng tư](#private-sites) cũng áp dụng ở đó.
 Một trang ở đó yêu cầu một tệp khi bạn đang điều khiển sẽ chờ thủy thủ, vì trình chọn tệp của Infinitary không đến được máy tính đó.
 Xem [Các máy tính khác của bạn](/vi/your-other-computers/).
+
+## Từ điện thoại hoặc máy tính bảng của bạn {#from-your-phone-or-tablet}
+
+Các ứng dụng Infinitary cho iPhone, iPad và Android cũng hiện trình duyệt của tác vụ, nên bạn có thể đăng nhập một trang khi chỉ có điện thoại bên mình.
+Nhấn nút của thẻ yêu cầu, chẳng hạn “Mở trình duyệt và đăng nhập”, hoặc **Mở trình duyệt** trên một thẻ, hoặc chọn **Trình duyệt** trong hồ sơ của tác vụ.
+
+Mỗi lần bạn tiếp quản, điện thoại sẽ hỏi Face ID, vân tay hoặc mật mã của bạn trước.
+Nếu bạn đã tiếp quản trên màn hình khác, điện thoại sẽ hiện trang và hỏi một lần trước khi bạn có thể dùng trang ở đó.
+Sau đó trang được dàn lại cho vừa điện thoại:
+
+- chạm để nhấn, kéo bằng một ngón tay để cuộn, và chụm hoặc mở hai ngón tay để thu phóng hình;
+- chạm vào một ô để nhập, bằng bàn phím và mật khẩu đã lưu của điện thoại;
+- giữ một ngón tay trên trang để sao chép và dán.
+
+**Trả lại quyền điều khiển** hỏi các tác vụ sau được làm gì, như trên máy tính, rồi thủy thủ làm tiếp.
+
+Nếu bạn rời ứng dụng, bạn vẫn giữ quyền điều khiển, và cửa sổ nào của bạn cũng có thể trả lại.
+Trình chuyển ứng dụng không hiện trang đó, và điện thoại không lưu hình của trang hay những gì bạn nhập.
+Để dùng mã khóa hoặc đưa tệp cho trang, hãy tiếp quản từ một máy tính.
+Nếu trang cũng cho đăng nhập bằng mã ngắn, thủy thủ có thể đề nghị cách đó trên thẻ của mình.

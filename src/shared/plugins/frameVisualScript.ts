@@ -607,6 +607,8 @@ export const FRAME_VISUAL_SCRIPT = `
   // A cursor key sent by the window while focus stays on the card or its body.
   function cursorKey(data) {
     if (visual.mode !== "cursor") return;
+    // The captain's own key, which the presses made for it below do not say.
+    form.acted = true;
     if (Number(data.page) > 0) visual.page = Number(data.page);
     var words = visualWords(), c = visualIndexOf(words, visual.c);
     if (c === null || !visualHas(words, c)) { visualEnd(false, true); return; }

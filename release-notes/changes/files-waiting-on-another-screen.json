@@ -1,0 +1,22 @@
+{
+  "entries": [
+    {
+      "id": "files-waiting-on-another-screen",
+      "kind": "improvement",
+      "area": "cards",
+      "title": "A card says when a picture or file waits on another screen",
+      "body": "Attach a picture or file to a card on one computer, and the same card on your other computers, in a paired browser or in the card overlay now shows how many wait and where, above its reply field. An answer from there goes without them. When that computer is out of reach, the line says when it was last in reach. The iPhone, iPad and Android apps do not show it yet.",
+      "picture": {
+        "dark": "files-waiting-on-another-screen-dark.webp",
+        "light": "files-waiting-on-another-screen-light.webp",
+        "alt": "A decision card with a line above its reply field: 1 picture waits on MacBook Pro. An answer from here goes without it."
+      },
+      "docsSite": [
+        "cards-and-decisions"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ]
+}

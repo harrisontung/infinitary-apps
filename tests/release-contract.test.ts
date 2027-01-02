@@ -20,6 +20,8 @@ import releaseIdentity from "../packaging/release-identity.json" with { type: "j
 import {
   buildFolderWatchHelper,
   buildFseventsdRestartHelper,
+  buildGraphicsUseHelper,
+  buildNetworkUseHelper,
 } from "../scripts/build-load-supervisor.ts";
 import { ARCHES, manifestEntry } from "../scripts/ensure-bundled-git.ts";
 import { SIGNING_TEAMS } from "../scripts/release-signing-team.ts";
@@ -207,6 +209,7 @@ describe("electron-builder configuration", () => {
       "@mariozechner/clipboard-darwin-arm64",
       "@mariozechner/clipboard-darwin-x64",
       "better-sqlite3/prebuilds",
+      "node-pty/prebuilds",
       "onnxruntime-node/bin",
     ]) {
       expect(matches(unpacked(pkg), pattern), `${pkg} must match x64ArchFiles`).toBe(true);
@@ -368,6 +371,38 @@ describe("electron-builder configuration", () => {
       ).toBe(true);
   });
 
+  /**
+   * node-pty starts a program of its own beside its addon on macOS and a
+   * thread from its JS on Windows, neither of which the archive can give.
+   */
+  it("unpacks node-pty's programs and leaves its sources out", () => {
+    const patterns = asarUnpackPatterns(parsed);
+    const matches = universalMinimatch();
+    const left = (parsed.files as unknown[])
+      .filter((entry): entry is string => typeof entry === "string" && entry.startsWith("!"))
+      .map((glob) => glob.slice(1));
+    for (const file of [
+      "lib/worker/conoutSocketWorker.js",
+      "prebuilds/darwin-arm64/pty.node",
+      "prebuilds/darwin-x64/spawn-helper",
+      "prebuilds/win32-x64/conpty/OpenConsole.exe",
+    ]) {
+      const path = `node_modules/node-pty/${file}`;
+      expect(
+        patterns.some((glob) => matches(path, glob)),
+        `${path} must match asarUnpack`,
+      ).toBe(true);
+      expect(
+        left.some((glob) => matches(path, glob)),
+        `${path} must ship`,
+      ).toBe(false);
+    }
+    for (const file of ["src/unix/pty.cc", "prebuilds/win32-x64/conpty.pdb"])
+      expect(left.some((glob) => matches(`node_modules/node-pty/${file}`, glob))).toBe(true);
+    // A rebuild would put a second addon, built for one chip, ahead of these.
+    expect(parsed.npmRebuild).toBe(false);
+  });
+
   it("covers koffi's darwin addons so the universal merge can skip-lipo them", () => {
     const pattern = macX64ArchFiles(parsed);
     const matches = universalMinimatch();
@@ -523,6 +558,8 @@ describe("electron-builder configuration", () => {
       "infinitary-integrations-axi",
       // INF-2468's files command, which reads a file on another of the captain's computers.
       "infinitary-files-axi",
+      // The computer command, which uses one app on a Mac; it has no Windows launcher yet.
+      "infinitary-computer-axi",
       // INF-6172's feedback command, which drafts a /feedback report for the captain's click.
       "infinitary-feedback-axi",
       // The share command, which keeps a panel or runbook drafted for others for the captain's click.
@@ -859,8 +896,15 @@ describe("verify-app single-arch allowance is mac.x64ArchFiles", () => {
     plantAppTailscale(contents);
     buildFseventsdRestartHelper();
     buildFolderWatchHelper();
+    buildGraphicsUseHelper();
+    buildNetworkUseHelper();
     mkdirSync(join(contents, "Resources", "load-bin"));
-    for (const name of ["infinitary-fseventsd-restart", "infinitary-folder-watch"]) {
+    for (const name of [
+      "infinitary-fseventsd-restart",
+      "infinitary-folder-watch",
+      "infinitary-graphics-use",
+      "infinitary-network-use",
+    ]) {
       const helper = join(contents, "Resources", "load-bin", name);
       writeFileSync(helper, readFileSync(join(root, "vendor", "load-bin", name)));
       chmodSync(helper, 0o755);
@@ -894,7 +938,7 @@ describe("verify-app single-arch allowance is mac.x64ArchFiles", () => {
       const result = verifyApp(fixtureApp());
       expect(result.stderr).toBe("");
       expect(result.status).toBe(0);
-      expect(result.stdout).toContain("11 Mach-O files, 6 single-arch under mac.x64ArchFiles");
+      expect(result.stdout).toContain("13 Mach-O files, 6 single-arch under mac.x64ArchFiles");
       expect(result.stdout).toMatch(/, git version \d+\.\d+\.\d+\)$/m);
     },
   );
@@ -948,6 +992,28 @@ describe("verify-app single-arch allowance is mac.x64ArchFiles", () => {
     expect(result.status).toBe(1);
     expect(result.stderr).toContain(
       "the folder watch program (Contents/Resources/load-bin/infinitary-folder-watch) is missing or not executable",
+    );
+  });
+
+  it.skipIf(!darwin)("fails a bundle without the network use program, naming it", () => {
+    // docs/helper/network-use.md: without it a download that fills the link goes unnoticed (INF-24999).
+    const app = fixtureApp();
+    rmSync(join(app, "Contents/Resources/load-bin/infinitary-network-use"));
+    const result = verifyApp(app);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(
+      "the network use program (Contents/Resources/load-bin/infinitary-network-use) is missing or not executable",
+    );
+  });
+
+  it.skipIf(!darwin)("fails a bundle without the graphics use program, naming it", () => {
+    // docs/helper/graphics-use.md: without it a run that fills the chip goes unnoticed (INF-17878).
+    const app = fixtureApp();
+    rmSync(join(app, "Contents/Resources/load-bin/infinitary-graphics-use"));
+    const result = verifyApp(app);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(
+      "the graphics use program (Contents/Resources/load-bin/infinitary-graphics-use) is missing or not executable",
     );
   });
 
@@ -1611,7 +1677,15 @@ describe("the alpha (roadmap 1.2)", () => {
 
   it.skipIf(homebrew === null)(
     "passes Homebrew's own style cops (the real consumer's read of both casks)",
-    () => {
+    (ctx) => {
+      // nix-homebrew keeps Homebrew's own files, without git, in the read-only nix store; the
+      // folder `brew --repository` names there holds none of them, so nothing can be cloned.
+      // A run of many files shows only a skip count, so the reason is printed as well.
+      if (!existsSync(join(homebrew as string, "Library", "Homebrew"))) {
+        const reason = `${homebrew} holds no Homebrew checkout to clone, as under nix-homebrew`;
+        console.warn(`Skipped Homebrew's style cops: ${reason}`);
+        ctx.skip(reason);
+      }
       const work = realpathSync(scratchDir("infinitary-cask-"));
       // Homebrew reads a file as a cask by its place under Casks/, as in the tap.
       const dir = join(work, "Casks");

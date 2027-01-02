@@ -116,17 +116,29 @@ export function KeyringNotice({
   there,
   onlyThere,
   busy,
+  check,
   unlock,
 }: {
   view: SecretsView;
   there: string | null;
   onlyThere: string | undefined;
   busy: boolean;
+  /** Reads the store again, which any window may ask. */
+  check: () => void;
   unlock: (password?: { value: string; create: boolean }) => Promise<void>;
 }) {
-  const { setup, copyLocked } = view;
+  const { setup, copyLocked, appDownload } = view;
   const setupWords = setup ? SECRET_ASK_CARD_WORDS.setup(setup, false) : undefined;
   const password = there !== null && view.keyringPassword;
+  if (view.unanswered)
+    return (
+      <div className="fm-secrets-notice" data-secrets-unanswered="">
+        <p>{m.secretsKeyringUnanswered({ computer: there ?? m.placeThisComputer() })}</p>
+        <Button variant="secondary" pending={busy} onClick={check}>
+          {m.secretsAskCheckAgain()}
+        </Button>
+      </div>
+    );
   return (
     <div
       className="fm-secrets-notice"
@@ -174,6 +186,14 @@ export function KeyringNotice({
         <p role="status" className="fm-secrets-locked-said">
           {view.message}
         </p>
+      )}
+      {appDownload && (
+        <Button
+          variant="primary"
+          onClick={() => void window.infinitary.app.openExternal(appDownload).catch(() => {})}
+        >
+          {SECRET_ASK_CARD_WORDS.download}
+        </Button>
       )}
     </div>
   );

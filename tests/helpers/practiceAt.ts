@@ -1,3 +1,4 @@
+import { withBatchVersions } from "../../src/core/batches/branchVersions";
 import { type CombineInput, combine, PRACTICE_REF_PREFIX } from "../../src/core/batches/combine";
 import { enqueue } from "../../src/core/batches/line";
 import { BatchPractice, type PracticeOwner } from "../../src/core/batches/practice";
@@ -57,8 +58,11 @@ export function practiceAt(
   mergedBase?: CombineInput["mergedBase"],
   /** Whether a change's own checks still run at a version (`BatchesOptions.checksRunning`). */
   checksRunning?: (taskId: string, head: string) => boolean,
+  /** The project's turn a practice waits for (`PracticeOwner.turn`); absent, each comes at once. */
+  turn?: PracticeOwner["turn"],
 ) {
   let record: BatchRecord = { ...EMPTY_BATCH_RECORD, ...start };
+  let now = AT;
   const told: Told[] = [];
   const notes: { taskId: string; text: string | Said }[] = [];
   const toldOpen: string[] = [];
@@ -79,7 +83,7 @@ export function practiceAt(
     ...(mergedBase ? { mergedBase } : {}),
     ...(branchTask ? { branchTask: (_repo, branch) => branchTask(branch) } : {}),
     ...(checksRunning ? { checksRunning } : {}),
-    now: () => AT,
+    now: () => now,
     rebuild: ({ change: c, reason, told: t, carries, early }) =>
       told.push({
         taskId: c.taskId,
@@ -90,9 +94,12 @@ export function practiceAt(
       }),
     taskNote: (taskId, text) => notes.push({ taskId, text }),
   };
+  let heard: ((saved: BatchRecord) => void) | undefined;
+  // As `Batches.save`, the record's one writer, does.
   const save = (_id: string, next: BatchRecord) => {
-    record = next;
-    return next;
+    record = withBatchVersions(record, next, now);
+    heard?.(record);
+    return record;
   };
   const rebuilds = new BatchRebuilds({
     options: { ...options, settle: () => {} } as RebuildOwner["options"],
@@ -103,6 +110,7 @@ export function practiceAt(
   const practice = new BatchPractice({
     options,
     ...(approved ? { approved: (taskId, head) => approved(taskId, head) } : {}),
+    ...(turn ? { turn } : {}),
     record: () => record,
     save,
     stillAt: () => true,
@@ -123,8 +131,11 @@ export function practiceAt(
       practice.endEarly(repo.id, passed);
       return practice.run(repo);
     },
-    /** The next batch, as a due time or Start now forms it. */
-    form: () =>
+    later: (ms: number) => {
+      now += ms;
+    },
+    /** The next batch, as Start now forms it, or as one that forms `byItself`. */
+    form: (byItself = false) =>
       practice.form(
         repo,
         {
@@ -133,8 +144,13 @@ export function practiceAt(
           ...(record.ways ? { mergeCommits: record.ways.merge } : {}),
         },
         record.line,
-        AT + 60_000,
+        now + 60_000,
+        byItself,
       ),
+    /** Hears each record saved, as it is saved. */
+    onSave: (hears: (saved: BatchRecord) => void) => {
+      heard = hears;
+    },
     snapshot: () => practice.snapshot(repo.id, record),
     record: () => record,
     set: (next: Partial<BatchRecord>) => {

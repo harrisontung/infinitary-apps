@@ -1,12 +1,16 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
-import type { CheckChangeInput } from "@shared/checkRepair";
+import {
+  type CheckChangeInput,
+  type MergeRepairDeclaration,
+  repairImpact,
+} from "@shared/checkRepair";
 import { type SpeedSelection, speedNoteSaid, tierConfirmsSpeed } from "@shared/crewSpeed";
 import { COMPUTER, HOME } from "@shared/deviceNames";
+import { formatDurationShort } from "@shared/durationWords";
 import type { FmEvent } from "@shared/events";
 import { englishOf, said } from "@shared/i18n/said";
 import { catalogEntry } from "@shared/providers";
-import { formatDurationShort } from "@shared/quotaSignals";
 import type { ConversationWindowInput, ConversationWindowPage } from "@shared/reviewWindow";
 import { planOf } from "@shared/taskPlan";
 import { branchWorkGoesInto, goesIntoOwnBranch } from "@shared/workingBranch";
@@ -32,19 +36,25 @@ import {
 } from "../paths";
 import type { PanelPlaceResult } from "../personal/personalExtensions";
 import { renderPlaceText } from "../pi/panelTools";
+import { tasksReadWords } from "../pi/taskTools";
 import type { CrewFolders } from "../prompts/crewGuides";
 import {
   forOlderComputer,
   withoutAllowedBy,
   withoutFailure,
   withoutFirstInPlace,
+  withoutLibraryNotLoaded,
+  withoutProjectAllowedBy,
   withoutRunFiles,
   withoutTaskAllowedBy,
 } from "../secrets/elsewhere";
 import { followCompletions } from "../session/followCompletions";
+import { withMissingFolder } from "../session/missingFolder";
 import {
+  type LateEnd,
   type LimitedRequest,
   RequestLimit,
+  RequestsToTheirEnd,
   throwIfGivenUp,
   untilLimit,
 } from "../session/requestLimit";
@@ -56,16 +66,18 @@ import {
   queryTasksAsync,
   type TaskQueryInput,
   type TaskQueryReach,
-  type TaskQueryRow,
+  type TaskQueryResult,
 } from "../tasks/taskQuery";
+import { TaskService } from "../tasks/taskService";
 import type { WebReadInput } from "../web/publicPage";
 import { withCommitName } from "../workspace/commitName";
+import { withCopyReadings } from "../workspace/copyReadings";
 import { cardMutationText } from "./cardMutationText";
 import { declareRunCheck } from "./checkRepair";
 import { servedConversationRounds } from "./conversationWindowRead";
 import type { CrewCore } from "./crewCore";
 import { CrewmatePrograms } from "./crewmatePrograms";
-import type { TaskRuntime } from "./crewRuntime";
+import { SUPERVISOR_STEER, type TaskRuntime } from "./crewRuntime";
 import { hearServedFacts } from "./crewServedFacts";
 import type { CrewmateSpec } from "./crewSession";
 import type { PersonalLiveDelegate } from "./crewSupervisorOptions";
@@ -87,10 +99,14 @@ const SECRET_RUN_FILES = contractChange("secret-run-files");
 const SECRET_FIRST_RUN_IN_PLACE = contractChange("secret-first-run-in-place");
 /** A failed run's typed reason (`secret-use-failure.md`). */
 const SECRET_USE_FAILURE = contractChange("secret-use-failure");
+/** A receipt's library fact (`secret-library-not-loaded.md`). */
+const SECRET_LIBRARY_NOT_LOADED = contractChange("secret-library-not-loaded");
 /** That the Always allowed setting allowed a run (`secret-always-allowed.md`). */
 const SECRET_ALWAYS_ALLOWED = contractChange("secret-always-allowed");
 /** That the asking task's allowance covered a run (`secret-task-any-program.md`). */
 const SECRET_TASK_ANY_PROGRAM = contractChange("secret-task-any-program");
+/** That its project's yes covered a run (`secret-project-yes.md`). */
+const SECRET_PROJECT_YES = contractChange("secret-project-yes");
 
 /**
  * A task's uses as `machine` reads them: the typed confirmation refusal only
@@ -103,7 +119,9 @@ const SECRET_TASK_ANY_PROGRAM = contractChange("secret-task-any-program");
  * and a failed run's typed reason only where it listed `secret-use-failure`;
  * and that the Always allowed setting allowed a run only where it listed
  * `secret-always-allowed`, and that the task's allowance covered it only
- * where it also listed `secret-task-any-program`.
+ * where it also listed `secret-task-any-program`, and that its project's yes
+ * did only where it also listed `secret-project-yes`; and that a library did
+ * not load only where it listed `secret-library-not-loaded`.
  */
 export function usesForComputer<
   T extends Pick<SecretUsesElsewhere, "use"> & Partial<Pick<SecretUsesElsewhere, "take">>,
@@ -119,8 +137,10 @@ export function usesForComputer<
   const failure = machines?.listsChange?.(machine, SECRET_USE_FAILURE) === true;
   const allowedBy = machines?.listsChange?.(machine, SECRET_ALWAYS_ALLOWED) === true;
   const byTask = machines?.listsChange?.(machine, SECRET_TASK_ANY_PROGRAM) === true;
-  if (!inPlace && confirmation && runFiles && firstInPlace && failure && allowedBy && byTask)
-    return uses;
+  const byProject = machines?.listsChange?.(machine, SECRET_PROJECT_YES) === true;
+  const library = machines?.listsChange?.(machine, SECRET_LIBRARY_NOT_LOADED) === true;
+  const reads = confirmation && runFiles && firstInPlace && failure && library;
+  if (!inPlace && reads && allowedBy && byTask && byProject) return uses;
   const take = uses.take;
   return {
     ...uses,
@@ -129,9 +149,11 @@ export function usesForComputer<
       const read = confirmation ? answer : forOlderComputer(answer);
       const shaped = runFiles ? read : withoutRunFiles(read);
       const started = firstInPlace ? shaped : withoutFirstInPlace(shaped);
-      const told = failure ? started : withoutFailure(started);
+      const reasoned = failure ? started : withoutFailure(started);
+      const told = library ? reasoned : withoutLibraryNotLoaded(reasoned);
       if (!allowedBy) return withoutAllowedBy(told);
-      return byTask ? told : withoutTaskAllowedBy(told);
+      const project = byProject ? told : withoutProjectAllowedBy(told);
+      return byTask ? project : withoutTaskAllowedBy(project);
     },
     // An older computer's strict schema refuses the field: it starts the run as bound.
     ...(take && !firstInPlace
@@ -169,6 +191,7 @@ export class CrewToolHooks {
   private readonly programs: CrewmatePrograms;
   /** The home's limit on each request a crewmate's own tool asks (INF-7527 part B). */
   readonly requests: RequestLimit;
+  private readonly repairs = new RequestsToTheirEnd<string>();
 
   constructor(private readonly core: CrewCore) {
     this.programs = new CrewmatePrograms(core);
@@ -190,7 +213,8 @@ export class CrewToolHooks {
    * Every hook behind one of the app's own tools answers within the home's
    * limit, on this Mac and for a computer that runs work alike, since both
    * reach the home through these hooks. A late answer of the work behind a
-   * limited request changes nothing the crewmate heard.
+   * limited request changes nothing the crewmate heard, except a declared
+   * repair's, which reaches it as a message (`repairEndedLate`).
    */
   private limited<H extends Omit<CrewmateSpec, "taskId" | "machineId" | "cwd">>(
     taskId: string,
@@ -236,6 +260,27 @@ export class CrewToolHooks {
       },
       "agent",
     );
+  }
+
+  /** Tells the crewmate how the repair it declared ended, once no call of its waits for that. */
+  private repairEndedLate(
+    taskId: string,
+    { fromHead, toHead }: MergeRepairDeclaration,
+    end: LateEnd<string>,
+  ): void {
+    const record = this.core.options.tasks.get(taskId);
+    if (!record || TaskService.isClosed(record)) return;
+    const ended =
+      "value" in end
+        ? { answer: end.value }
+        : { stopped: end.error instanceof Error ? end.error.message : String(end.error) };
+    void this.core.steer
+      .steerInternal(
+        taskId,
+        { facts: { kind: "repair-ended-late", from: fromHead, to: toHead, ...ended } },
+        SUPERVISOR_STEER,
+      )
+      .catch((caught: unknown) => console.warn("[crew] repair's end not delivered:", caught));
   }
 
   /** The task's folders on the computer that runs work it runs on; undefined when it runs here. */
@@ -371,10 +416,14 @@ export class CrewToolHooks {
         : {
             onReadCard: (cardId: string) => this.core.crewmateCards.readCard(cardId),
             onQueryTasks: (input: TaskQueryInput) => this.queryTasks(input),
+            onReadTasks: tasksReadWords((input) => this.queryTasks(input)),
             onReadConversation: (input: ConversationWindowInput) => this.readConversation(input),
             ...this.sqlHooks(machine),
             ...this.knowledgeHooks(task, machine),
             ...this.panelToolHooks(task, personal),
+            ...(machine === LOCAL_MACHINE_ID && (personal || !record?.repoId)
+              ? this.panelPreviewHook(task)
+              : {}),
           }),
       ...this.forgeToolHooks(task),
       ...(reader ? this.readerIntegrationHooks(task) : this.taskCommandHooks(task, machine)),
@@ -435,6 +484,7 @@ export class CrewToolHooks {
     | "integrations"
     | "load"
     | "schedulerOff"
+    | "loadOnWindows"
     | "files"
     | "secrets"
     | "secretsCatalog"
@@ -452,6 +502,7 @@ export class CrewToolHooks {
       stops,
       feedback,
       share,
+      computerUse,
     } = this.core.options;
     const browsers = this.core.options.browserDisabled?.(task.id) ? undefined : availableBrowsers;
     // A container is counted in the line once, as it starts, and no command in it waits there.
@@ -459,6 +510,7 @@ export class CrewToolHooks {
       load?.available(machine) === true && !this.core.options.tasks.get(task.id)?.runsIn;
     // The command stays for cancel; its words on declaring a run come only with the line on.
     const schedulerOff = hasLoad && load?.scheduled?.(machine) === false;
+    const loadOnWindows = hasLoad && load?.onWindows?.(machine) === true;
     if (machine !== LOCAL_MACHINE_ID) {
       const browserEligible = availableBrowsers && machines?.keepsBrowsers?.(machine);
       const command =
@@ -468,6 +520,7 @@ export class CrewToolHooks {
       return {
         ...(hasLoad ? { load: true } : {}),
         ...(schedulerOff ? { schedulerOff: true } : {}),
+        ...(loadOnWindows ? { loadOnWindows: true } : {}),
         // Its stops are kept and run there, beside its shell (docs/leftover-programs.md).
         ...(machines?.takesStops?.(machine) ? { stops: true } : {}),
         ...(browserEligible ? { browserEligible: true as const } : {}),
@@ -497,6 +550,8 @@ export class CrewToolHooks {
     const taskFeedback = feedback?.forTask(task.id);
     // And can share a panel or runbook of the captain's (docs/listing-share.md).
     const taskShare = share?.forTask(task.id);
+    // One the person let use an app here (docs/computer-use.md).
+    const taskComputer = computerUse?.forTask(task.id);
     if (
       !browserRoute &&
       !reach &&
@@ -505,12 +560,14 @@ export class CrewToolHooks {
       !secretRequests &&
       !taskStops &&
       !taskFeedback &&
-      !taskShare
+      !taskShare &&
+      !taskComputer
     )
       return {};
     return {
       ...(hasLoad ? { load: true } : {}),
       ...(schedulerOff ? { schedulerOff: true } : {}),
+      ...(loadOnWindows ? { loadOnWindows: true } : {}),
       ...(taskStops ? { stops: true } : {}),
       ...(browser ? { browser } : {}),
       ...(reach ? { integrations: reach } : {}),
@@ -525,6 +582,7 @@ export class CrewToolHooks {
         ...(taskStops ? { stops: taskStops } : {}),
         ...(taskFeedback ? { feedback: taskFeedback } : {}),
         ...(taskShare ? { share: taskShare } : {}),
+        ...(taskComputer ? { computer: taskComputer } : {}),
       }),
     };
   }
@@ -554,6 +612,8 @@ export class CrewToolHooks {
     // Its git reaches a code host only through the app's endpoint, with this
     // task's own key (docs/forge.md, "Crew git through the app").
     shell = withTaskGitKey(shell, taskId);
+    const folderRemotes = this.core.options.folderRemotes;
+    if (folderRemotes) shell = await folderRemotes(shell, spec.cwd);
     return commitName ? withCommitName(shell, await commitName(spec.cwd, taskId)) : shell;
   }
 
@@ -683,7 +743,11 @@ export class CrewToolHooks {
     this.core.jobEnds.clientClosed(task.id);
     const unsubscribe = await followCompletions(
       session,
-      (event) => {
+      (heard) => {
+        const event =
+          heard.type === "turn_failed" && !task.turn.pause
+            ? withMissingFolder(heard, task.workspace?.cwd, session.controlProfile)
+            : heard;
         if (event.type === "tool_observation") {
           this.core.options.tasks.observeTool(task.id, event, (notice) => {
             const queued = this.core.routeCrewEvent(
@@ -703,93 +767,7 @@ export class CrewToolHooks {
           });
           return;
         }
-        if (
-          !task.turn.pause &&
-          (event.type === "input_read" ||
-            event.type === "request_started" ||
-            event.type === "continuation_started")
-        )
-          this.core.restarts.recordRestartOutcome(task.id, "resumed");
-        if (event.type === "turn_failed" && !task.turn.pause)
-          this.core.restarts.recordRestartOutcome(task.id, "stopped", event.error);
-        // A steer is read once its session says so, or once a model request
-        // begins after it was handed over (INF-2603).
-        if (event.type === "input_read") {
-          const at = task.unreadSteers.findIndex((steer) => steer.sha === event.textSha256);
-          if (at >= 0) task.unreadSteers.splice(at, 1);
-        } else if (event.type === "request_started") {
-          task.unreadSteers = [];
-          task.requestSince = this.core.now();
-          task.lastRequestStartedAt = task.requestSince;
-        }
-        this.core.steer.readInput(task, event);
-        // The directions it read stay held until a fold (INF-2599).
-        hearServedFacts(task, event);
-        // A fold is told on the next input, until its session reads it.
-        this.core.sessions.hearFold(task, event);
-        if (event.type === "background_work_changed") {
-          task.clientJobs = event.count;
-          task.clientJobsSince =
-            (event.count ?? 0) > 0 ? (task.clientJobsSince ?? this.core.now()) : undefined;
-          task.clientJob = (event.count ?? 0) > 0 ? event.job : undefined;
-          if (event.count === undefined) this.clientEnded(task);
-          else
-            this.core.jobEnds.clientNamed(
-              task.id,
-              event.tasks,
-              this.core.updates.heldForUpdate(task.id),
-            );
-          this.core.facts.broadcastCrewCounts();
-          return;
-        }
-        if (event.type === "continuation_started") {
-          this.core.turns.startAutonomousTurn(task, laneRowsOf(event.order));
-          this.core.steer.adoptPrompt(task, laneRowsOf(event.order), event.order);
-          return;
-        }
-        if (event.type === "continuation_ended") {
-          this.core.turns.endAutonomousTurn(
-            task,
-            event.error,
-            event.cutOff,
-            event.unheard,
-            event.promptUnread,
-            event.leftOut,
-            event.cut ? { unexpected: event.unexpected === true } : undefined,
-          );
-          return;
-        }
-        if (event.type === "model_served") {
-          this.core.turns.recordServedModel(task, event);
-          return;
-        }
-        if (event.type === "turn_closed") {
-          // A turn's closing words, as its session read them, are its report
-          // candidate (WI-1), and a turn that closed on none leaves none. Pi
-          // ends a turn per model message, so they match what it streamed;
-          // Claude ends one per prompt and closes on the client's final
-          // assistant text, so the text its earlier messages streamed ahead
-          // of their tool calls - a self-brief, a note to itself - never
-          // stands in for a report.
-          task.turnReport = event.text?.trim() ? event.text : undefined;
-          return;
-        }
-        // A turn its computer's update cut is paused, never failed: its end
-        // carries it on (`turnComplete`), and the feed says no failure.
-        if (event.type === "turn_failed" && task.turn.pause) {
-          task.lastTurnError ??= event.error;
-          return;
-        }
-        if (!isBroadcastEvent(event)) return;
-        this.core.watch.noteTaskActivity(task);
-        // Model output ends a run of quiet turns. An interrupted turn's own
-        // tool_end or turn_end can arrive after its stop is counted (Claude
-        // ends the call after the abort resolves), and is no new work.
-        if (MODEL_OUTPUT.has(event.type)) task.quietStops = undefined;
-        this.applyEvent(task, event);
-        // The switch is the feed event for a deliberate disconnect. Keep the failure on the turn.
-        if (event.type === "turn_failed" && task.turn.disconnecting) return;
-        this.core.options.broadcastEvent(enrichEvent(task, event));
+        this.core.unsaved.afterEnd(task, () => this.hear(task, event));
       },
       this.core.now,
       this.core.facts.machineOf(task.id) === LOCAL_MACHINE_ID,
@@ -804,6 +782,104 @@ export class CrewToolHooks {
       throw new Error("The task closed while its transcript was being located.");
     }
     return unsubscribe;
+  }
+
+  /** One session event, once every turn before it is saved (`UnsavedWrites.afterEnd`). */
+  private hear(
+    task: TaskRuntime,
+    event: Exclude<SessionEvent, { type: "tool_observation" }>,
+  ): void {
+    if (
+      !task.turn.pause &&
+      (event.type === "input_read" ||
+        event.type === "request_started" ||
+        event.type === "continuation_started")
+    )
+      this.core.unsaved.attempt(task.id, "restart-outcome", () =>
+        this.core.restarts.recordRestartOutcome(task.id, "resumed"),
+      );
+    if (event.type === "turn_failed" && !task.turn.pause)
+      this.core.unsaved.attempt(task.id, "restart-outcome", () =>
+        this.core.restarts.recordRestartOutcome(task.id, "stopped", event.error),
+      );
+    // A steer is read once its session says so, or once a model request
+    // begins after it was handed over (INF-2603).
+    if (event.type === "input_read") {
+      const at = task.unreadSteers.findIndex((steer) => steer.sha === event.textSha256);
+      if (at >= 0) task.unreadSteers.splice(at, 1);
+    } else if (event.type === "request_started") {
+      task.unreadSteers = [];
+      task.requestSince = this.core.now();
+      task.lastRequestStartedAt = task.requestSince;
+    }
+    this.core.unsaved.attempt(task.id, "input-read", () => this.core.steer.readInput(task, event));
+    // The directions it read stay held until a fold (INF-2599).
+    hearServedFacts(task, event);
+    // A fold is told on the next input, until its session reads it.
+    this.core.sessions.hearFold(task, event);
+    if (event.type === "background_work_changed") {
+      task.clientJobs = event.count;
+      task.clientJobsSince =
+        (event.count ?? 0) > 0 ? (task.clientJobsSince ?? this.core.now()) : undefined;
+      task.clientJob = (event.count ?? 0) > 0 ? event.job : undefined;
+      if (event.count === undefined) this.clientEnded(task);
+      else
+        this.core.jobEnds.clientNamed(
+          task.id,
+          event.tasks,
+          this.core.updates.heldForUpdate(task.id),
+        );
+      this.core.facts.broadcastCrewCounts();
+      return;
+    }
+    if (event.type === "continuation_started") {
+      this.core.turns.startAutonomousTurn(task, laneRowsOf(event.order));
+      this.core.steer.adoptPrompt(task, laneRowsOf(event.order), event.order);
+      return;
+    }
+    if (event.type === "continuation_ended") {
+      this.core.turns.endAutonomousTurn(
+        task,
+        event.error,
+        event.cutOff,
+        event.unheard,
+        event.promptUnread,
+        event.leftOut,
+        event.cut ? { unexpected: event.unexpected === true } : undefined,
+      );
+      return;
+    }
+    if (event.type === "model_served") {
+      this.core.turns.recordServedModel(task, event);
+      return;
+    }
+    if (event.type === "turn_closed") {
+      // A turn's closing words, as its session read them, are its report
+      // candidate (WI-1), and a turn that closed on none leaves none. Pi
+      // ends a turn per model message, so they match what it streamed;
+      // Claude ends one per prompt and closes on the client's final
+      // assistant text, so the text its earlier messages streamed ahead
+      // of their tool calls - a self-brief, a note to itself - never
+      // stands in for a report.
+      task.turnReport = event.text?.trim() ? event.text : undefined;
+      return;
+    }
+    // A turn its computer's update cut is paused, never failed: its end
+    // carries it on (`turnComplete`), and the feed says no failure.
+    if (event.type === "turn_failed" && task.turn.pause) {
+      task.lastTurnError ??= event.error;
+      return;
+    }
+    if (!isBroadcastEvent(event)) return;
+    this.core.watch.noteTaskActivity(task);
+    // Model output ends a run of quiet turns. An interrupted turn's own
+    // tool_end or turn_end can arrive after its stop is counted (Claude
+    // ends the call after the abort resolves), and is no new work.
+    if (MODEL_OUTPUT.has(event.type)) task.quietStops = undefined;
+    this.applyEvent(task, event);
+    // The switch is the feed event for a deliberate disconnect. Keep the failure on the turn.
+    if (event.type === "turn_failed" && task.turn.disconnecting) return;
+    this.core.options.broadcastEvent(enrichEvent(task, event));
   }
 
   /**
@@ -906,12 +982,14 @@ export class CrewToolHooks {
                     input: import("@shared/changePresentation").StagedChangePresentation,
                   ) =>
                     this.core.crewmateCards.afterRedraw(task.id, () =>
-                      prepareChange(task.id, input),
+                      withCopyReadings(() => prepareChange(task.id, input)),
                     ),
                 }
               : {}),
             onOpenChange: (input: import("@shared/changePresentation").OpenChangeInput) =>
-              this.core.crewmateCards.afterRedraw(task.id, () => openChange(task.id, input)),
+              this.core.crewmateCards.afterRedraw(task.id, () =>
+                withCopyReadings(() => openChange(task.id, input)),
+              ),
             ...(prepareChange && mergeCardSteps && canPrepare && canShowMergeCard
               ? {
                   onShowMergeCard: async (
@@ -920,15 +998,21 @@ export class CrewToolHooks {
                     const shown = await this.core.crewmateCards.whileShowing(task.id, () =>
                       // The showing mark is let go at the request's limit,
                       // so a stuck gate never stops the app's redraws.
-                      untilLimit(async () => {
-                        const steps = await mergeCardSteps(task.id, input.story);
-                        // A card written after the home gave up would race the redraw the mark kept apart.
-                        throwIfGivenUp();
-                        return {
-                          branch: steps.branch,
-                          ...(await this.core.crewmateCards.showMergeCard(task, steps, input.card)),
-                        };
-                      }),
+                      untilLimit(() =>
+                        withCopyReadings(async () => {
+                          const steps = await mergeCardSteps(task.id, input.story);
+                          // A card written after the home gave up would race the redraw the mark kept apart.
+                          throwIfGivenUp();
+                          return {
+                            branch: steps.branch,
+                            ...(await this.core.crewmateCards.showMergeCard(
+                              task,
+                              steps,
+                              input.card,
+                            )),
+                          };
+                        }),
+                      ),
                     );
                     const { said, reported } = await reportFromStory(
                       this.core.options.tasks,
@@ -942,14 +1026,22 @@ export class CrewToolHooks {
                   },
                 }
               : {}),
-            onCheckChange: async (input?: CheckChangeInput) => {
-              const read = await checkChange(task.id, input);
-              // A declaration that ended the approval in front with a hold
-              // ends the task's other approvals now, not at the next run
-              // (INF-2746); one that ended it without a hold lets the next go.
-              if (input?.captainGuidance || input?.conflictRepair)
-                this.core.settling.approvals.promoteQueued(task.id);
-              return read;
+            onCheckChange: (input?: CheckChangeInput) => {
+              const check = async () => {
+                const read = await checkChange(task.id, input);
+                // A declaration that ended the approval in front with a hold
+                // ends the task's other approvals now, not at the next run
+                // (INF-2746); one that ended it without a hold lets the next go.
+                if (input?.captainGuidance || input?.conflictRepair)
+                  this.core.settling.approvals.promoteQueued(task.id);
+                return read;
+              };
+              const repair = input?.conflictRepair;
+              return repair
+                ? this.repairs.run(repairKey(task.id, repair, input), check, (end) =>
+                    this.repairEndedLate(task.id, repair, end),
+                  )
+                : check();
             },
           }
         : {}),
@@ -996,6 +1088,13 @@ export class CrewToolHooks {
         personal.capture({ id: input.id, taskId: task.id }, task.turn.stopOf(signal)),
       edits: (path) => personal.wrote(task.id, path),
     };
+  }
+
+  /** `capture_panel`'s made-up side, which a share uses (docs/listing-share.md, "A panel's pictures"). */
+  private panelPreviewHook(task: TaskRuntime): Pick<CrewmateSpec, "onPreviewPanel"> {
+    const draw = this.core.options.share?.previewPanel?.(task.id);
+    if (!draw) return {};
+    return { onPreviewPanel: (input, signal) => draw(input, task.turn.stopOf(signal)) };
   }
 
   /**
@@ -1107,6 +1206,9 @@ export class CrewToolHooks {
         task.lastTurnError = event.error;
         task.lastTurnCutOff = event.cutOff;
         task.lastTurnContextOverflow = event.contextOverflow;
+        task.lastTurnWindowTooSmall = event.windowTooSmall;
+        task.lastTurnSummaryRefused = event.summaryRefused;
+        task.lastTurnFolderMissing = event.folderMissing;
         task.lastTurnRefused = event.refused;
         task.lastTurnServerReason = event.serverReason;
         task.lastTurnReplyRefused = event.replyRefused;
@@ -1159,7 +1261,7 @@ export class CrewToolHooks {
    * the same query the Firstmate and supervision read, so a crewmate can
    * search the backlog before filing a follow-up.
    */
-  private queryTasks(input: TaskQueryInput): Promise<{ rows: TaskQueryRow[]; total: number }> {
+  private queryTasks(input: TaskQueryInput): Promise<TaskQueryResult> {
     return queryTasksAsync(
       this.core.options.tasks,
       input,
@@ -1204,11 +1306,13 @@ export class CrewToolHooks {
       select: this.core.options.taskSelection,
       ...(this.core.options.windowUsage ? { windowUsage: this.core.options.windowUsage } : {}),
       matches: this.core.options.taskMatches,
+      ...(this.core.options.readBatches ? { batches: this.core.options.readBatches } : {}),
       timeline: this.core.options.taskTimeline,
       time: this.core.options.taskTime,
       ahead: this.core.options.taskAhead,
       pendingResponses: (taskId) => this.core.options.inbox.pendingResponses(taskId),
       cardWords: (taskId) => servedNewestWords(this.core.cards, taskId),
+      consents: (taskId) => this.core.cards.threads.consents.forTask(taskId),
       projectFolder: (repoId) => this.core.options.repos.get(repoId)?.path,
       tags: this.core.inPlaceWork.tagWaits.reader,
       sessionFolderOf: (record) => ({
@@ -1234,6 +1338,26 @@ export class CrewToolHooks {
       },
     };
   }
+}
+
+/**
+ * What makes a declared repair the one that already runs: the repair itself and
+ * what the call asks beside it, never the words that argue for them, which a
+ * crewmate that asks again may write anew.
+ */
+function repairKey(
+  taskId: string,
+  { fromHead, toHead, newBase, impact, changedPaths }: MergeRepairDeclaration,
+  { change: _own, captainGuidance: guidance, ...beside }: CheckChangeInput,
+): string {
+  return JSON.stringify([
+    taskId,
+    ...[fromHead, toHead, newBase].map((head) => head.trim().toLowerCase()),
+    repairImpact(impact),
+    [...changedPaths].sort(),
+    guidance && [guidance.mark, guidance.impact],
+    { ...beside, conflictRepair: undefined },
+  ]);
 }
 
 /** The lane rows an order names; none for one this Mac did not mint from rows. */

@@ -1,5 +1,8 @@
 import { createHash } from "node:crypto";
-import { generatedPaths, git, nearestAncestor } from "./git";
+import { requestAbort, throwIfGivenUp } from "../session/requestLimit";
+import { nearestAncestor } from "./ancestry";
+import { generatedPaths, git, NO_LAZY_FETCH } from "./git";
+import { OLDER_SEEDED_REF, SEEDED_REF } from "./workspaceRefs";
 
 /**
  * The ref a review diff is measured from: the default branch read in place
@@ -16,6 +19,30 @@ export async function reviewDiffBase(
   const name = workingBranch?.trim() || (await defaultBranchName(repoDir));
   const remote = `refs/remotes/origin/${name}`;
   return (await resolveCommit(repoDir, remote)) ? remote : `refs/heads/${name}`;
+}
+
+/**
+ * The commit the home sent a computer that runs work, by its ref, where a
+ * commit there is measured from it; undefined where the repository's own
+ * branch (`reviewDiffBase`) serves. A task with no project starts at that
+ * commit, and that computer's own default workspace, made there with a first
+ * commit of its own, may share no history with it (#3354) or stand behind it.
+ * Tasks of a local project that go into different branches move the one ref
+ * between them, so where the own branch meets the commit later, that serves.
+ */
+export async function seededReviewBase(
+  repoDir: string,
+  headSha: string,
+): Promise<string | undefined> {
+  const forkFrom = (ref: string) =>
+    git(repoDir, ["merge-base", ref, headSha], { env: NO_LAZY_FETCH }).catch(() => null);
+  for (const ref of [SEEDED_REF, OLDER_SEEDED_REF]) {
+    const fork = await forkFrom(ref);
+    if (!fork) continue;
+    const own = await forkFrom(await reviewDiffBase(repoDir));
+    return own && (await isAncestor(repoDir, fork, own)) ? undefined : ref;
+  }
+  return undefined;
 }
 
 /** Where a change reading is measured from (`readChangeReading`). */
@@ -49,19 +76,23 @@ export type ChangeReadingBase = {
  * `.gitattributes` marks `linguist-generated` are left out, their sources
  * kept, so a regenerated file alone never asks for one (INF-8988): the
  * base's marks, never the commit's own, which the reading itself counts.
- * Spawned through `git()`, which uses hostEnv.
+ * Null when it cannot be read, the commit not being here included
+ * (`resolveCommit`). It stops, and throws, once the home gives up on the
+ * crewmate request it is read for. Spawned through `git()`, which uses
+ * hostEnv.
  */
 export async function readChangeReading(
   repoDir: string,
   headSha: string,
   from: ChangeReadingBase = {},
 ): Promise<string | null> {
-  if (!(await resolveCommit(repoDir, headSha))) return null;
+  const stop = requestAbort();
+  if (!(await resolveCommit(repoDir, headSha, stop))) return unreadable();
   let base: string;
   try {
     base = await changeReadingBase(repoDir, headSha, from);
   } catch {
-    return null;
+    return unreadable();
   }
   const options = [
     "--ignore-submodules=none",
@@ -74,11 +105,14 @@ export async function readChangeReading(
   let generated: Set<string>;
   try {
     const files = (
-      await git(repoDir, ["diff", "--name-only", "-z", ...options, base, headSha], { trim: false })
+      await git(repoDir, ["diff", "--name-only", "-z", ...options, base, headSha], {
+        trim: false,
+        ...stop,
+      })
     )
       .split("\0")
       .filter(Boolean);
-    generated = await generatedPaths(repoDir, base, files);
+    generated = await generatedPaths(repoDir, base, files, stop);
     diff = await git(
       repoDir,
       [
@@ -96,12 +130,37 @@ export async function readChangeReading(
           ? ["--", ":(top)", ...[...generated].map((file) => `:(top,literal,exclude)${file}`)]
           : []),
       ],
-      { trim: false },
+      { trim: false, ...stop },
     );
   } catch {
-    return null;
+    return unreadable();
   }
   return createHash("sha256").update(normalizeChangeDiff(diff)).digest("hex");
+}
+
+/**
+ * The git tree id of a commit (INF-7520): the same id for two commits means
+ * the same files, whatever their messages or history. Null when the commit
+ * is not here. It is read from the commit itself, which a clone that leaves
+ * out trees holds too, and stops as `readChangeReading` does.
+ */
+export async function readFilesTree(repoDir: string, headSha: string): Promise<string | null> {
+  const tree = await git(
+    repoDir,
+    ["log", "--no-walk", "--no-show-signature", "--format=%T", headSha, "--"],
+    { env: NO_LAZY_FETCH, ...requestAbort() },
+  ).catch(unreadable);
+  return tree || null;
+}
+
+/**
+ * What a version that could not be read answers: nothing. One whose read the
+ * home gave up on throws instead, so that nobody takes it for a version this
+ * folder lacks and carries on.
+ */
+export function unreadable(): null {
+  throwIfGivenUp();
+  return null;
 }
 
 /**
@@ -118,7 +177,7 @@ export async function changeReadingBase(
   from: ChangeReadingBase,
 ): Promise<string> {
   const ref = await reviewDiffBase(repoDir, from.defaultBranch, from.workingBranch);
-  const forkOf = () => git(repoDir, ["merge-base", ref, headSha]);
+  const forkOf = () => git(repoDir, ["merge-base", ref, headSha], { env: NO_LAZY_FETCH });
   let fork = await forkOf();
   if (from.refresh && fork === (await resolveCommit(repoDir, ref))) {
     // A refresh that fails leaves the branch as last read.
@@ -170,21 +229,39 @@ export async function defaultBranchName(repo: string): Promise<string> {
   }
 }
 
-export async function resolveCommit(repo: string, ref: string): Promise<string | null> {
+/**
+ * The commit `ref` names, or null when it is not here. A partial clone says
+ * so at once, as any other clone does: git would otherwise ask the remote for
+ * the commit, and for one the remote lacks as well, such as another
+ * computer's unpushed work, then read through every pack for minutes
+ * (INF-25231). A caller that needs a commit from where the project lives
+ * fetches it.
+ */
+export async function resolveCommit(
+  repo: string,
+  ref: string,
+  stop: { signal?: AbortSignal } = {},
+): Promise<string | null> {
   try {
-    return (await git(repo, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`])) || null;
+    return (
+      (await git(repo, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], {
+        env: NO_LAZY_FETCH,
+        ...stop,
+      })) || null
+    );
   } catch {
     return null;
   }
 }
 
+/** Whether `descendant` builds on `ancestor`; false when either is not here, read as `resolveCommit` reads. */
 export async function isAncestor(
   repo: string,
   ancestor: string,
   descendant: string,
 ): Promise<boolean> {
   try {
-    await git(repo, ["merge-base", "--is-ancestor", ancestor, descendant]);
+    await git(repo, ["merge-base", "--is-ancestor", ancestor, descendant], { env: NO_LAZY_FETCH });
     return true;
   } catch {
     return false;

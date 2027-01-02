@@ -14,7 +14,6 @@ import {
   batchVersionIn,
   clashesWithBatch,
   combine,
-  fetchDefault,
   LEFT_OUT_WORDS,
   readBatchBranches,
   readRebuildBatch,
@@ -33,6 +32,7 @@ import {
   toldPractice,
   toldRebuild,
 } from "./line";
+import { fetchDefault } from "./stackReplay";
 import { turnGitRead } from "./turns";
 import { BATCH_WORDS } from "./words";
 
@@ -141,11 +141,26 @@ function stacked(change: Pick<BatchChange, "after" | "base">): boolean {
  * with its stacked branch's work already held, so its rebuilt version is read as built on the
  * version it was told, as an ordinary change's is.
  */
-export function untoldStack(
+function untoldStack(
   record: BatchRecord,
   change: Pick<BatchChange, "taskId" | "after" | "base">,
 ): boolean {
   return stacked(change) && !record.rebuilds?.some((told) => told.taskId === change.taskId);
+}
+
+/** The batch versions `change` may sit on, and what reading it is kept under; undefined for none. */
+function builtOn(
+  record: BatchRecord,
+  change: BatchChange,
+): { versions: string[]; key: string } | undefined {
+  // A part built on another's version is marked too: the combine counts a batch version
+  // that carried that part as built on it (INF-6854). A stacked pull request is marked only
+  // once told to rebuild.
+  if (change.onBatch || untoldStack(record, change)) return undefined;
+  if (declarationsOf(record, change).length) return undefined;
+  const versions = rebuildVersions(record, change.taskId);
+  if (versions.length === 0) return undefined;
+  return { versions, key: `built:${change.taskId}:${change.head}:${versions.join(",")}` };
 }
 
 export class BatchRebuilds {
@@ -167,6 +182,12 @@ export class BatchRebuilds {
 
   constructor(private readonly host: RebuildOwner) {}
 
+  /** Whether `change` may sit on a batch version and `markRebuilt` has not read whether it does. */
+  unread(repoId: string, record: BatchRecord, change: BatchChange): boolean {
+    const asks = builtOn(record, change);
+    return !!asks && !this.triedAt(repoId, record.open?.head ?? "").has(asks.key);
+  }
+
   /**
    * Each ordinary change in line whose branch builds on an open batch
    * version, the one its crewmate was told to rebuild on or the open batch's
@@ -178,22 +199,20 @@ export class BatchRebuilds {
    * Each mark is saved as it is found, since a pass that starts over reads no
    * version in `tried` again.
    */
-  async markRebuilt(repo: RepoView, record: BatchRecord): Promise<BatchRecord> {
+  async markRebuilt(
+    repo: RepoView,
+    record: BatchRecord,
+    changes: readonly BatchChange[] = record.line,
+  ): Promise<BatchRecord> {
     // An unprompted build on a held batch's version is its repair's fix, carried from the held
     // version; only a waiting change explicitly told a provisional practice ref is marked onBatch.
     const tried = this.triedAt(repo.id, record.open?.head ?? "");
     let next = record;
     let workBranch: Promise<string | undefined> | undefined;
-    for (const change of record.line) {
-      // A part built on another's version is marked too: the combine counts a batch version
-      // that carried that part as built on it (INF-6854). A stacked pull request is marked only
-      // once told to rebuild.
-      if (change.onBatch || untoldStack(record, change)) continue;
-      if (declarationsOf(record, change).length) continue;
-      const versions = rebuildVersions(record, change.taskId);
-      if (versions.length === 0) continue;
-      const key = `built:${change.taskId}:${change.head}:${versions.join(",")}`;
-      if (tried.has(key)) continue;
+    for (const change of changes) {
+      const asks = builtOn(record, change);
+      if (!asks || tried.has(asks.key)) continue;
+      const { versions, key } = asks;
       workBranch ??= resolvedWorkBranch(repo.workingBranch, async () => {
         const forge = this.host.options.forgeFor?.(repo);
         if (!forge) throw new Error("Cannot read the branch work goes into");
@@ -265,6 +284,9 @@ export class BatchRebuilds {
           own: {
             taskId: change.taskId,
             members: change.onBatch.members,
+            landed: recordedVersions(record).some(
+              ({ head, landed }) => landed && head === change.onBatch?.head,
+            ),
             stands: (head) => practiceStands(record, [{ taskId: change.taskId, head }], []),
           },
           ...(record.regenerated !== undefined ? { regenerates: true } : {}),

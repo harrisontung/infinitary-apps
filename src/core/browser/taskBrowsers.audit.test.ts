@@ -102,6 +102,29 @@ describe("the audit stream and the captain's hold (bounded check)", () => {
         expect(heard).toHaveLength(expected);
       });
 
+  // docs/audit-stream.md: a page in the person's own Chrome says so, and no other does.
+  it.each([true, false])("says whether it was in the person's own Chrome: %s", async (own) => {
+    const heard: AuditBody[] = [];
+    const h = harness({
+      audit: (_task, body) => heard.push(body),
+      ...(own
+        ? {
+            ownChrome: {
+              uses: () => true,
+              asksFirst: () => [],
+              allowed: () => false,
+              title: () => "T-1",
+            },
+          }
+        : {}),
+    });
+    await h.browsers.forTask("t1").navigate({ url: "https://shop.example.com/" });
+    const page = h.pages[0] as FakePage;
+    for (const source of SOURCES) start(page, source);
+    expect(heard.length).toBeGreaterThan(3);
+    expect(heard.every((body) => "ownChrome" in body === own)).toBe(true);
+  });
+
   // A download is read back for its hash only while something takes the stream.
   it("hears nothing while nothing takes the stream", async () => {
     const heard: AuditBody[] = [];

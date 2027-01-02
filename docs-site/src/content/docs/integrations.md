@@ -66,10 +66,10 @@ Each account is a row of its own, named by its login, with its own **Commits as*
 Each project uses one of them; see [Projects](/projects/#several-accounts-on-one-host).
 Removing an account that projects use lists them first: move them to another account, or leave their tasks waiting until that account signs in again.
 
-## Google: Gmail, Calendar, Drive, Docs and Sheets
+## Google: Gmail, Calendar, Drive, Docs, Sheets and Chat
 
-Google is one sign-in for Gmail, Calendar, Drive, Docs and Sheets.
-Infinitary reaches them through Google's own Gmail, Calendar, Drive, Docs and Sheets servers for AI agents, with a Google connection of your own: a client you make in your own Google Cloud project, in Google's Personal mode.
+Google is one sign-in for Gmail, Calendar, Drive, Docs, Sheets and Google Chat.
+Infinitary reaches them through Google's own Gmail, Calendar, Drive, Docs, Sheets and Chat servers for AI agents, with a Google connection of your own: a client you make in your own Google Cloud project, in Google's Personal mode.
 Google does not review it, shows no warning, and does not end its sign-in after 7 days.
 
 1. Press **Google**, which opens **Set up your own Google connection**.
@@ -95,7 +95,15 @@ You set it up once: after that, signing in to Google starts at the notice.
 If you leave a Gmail or Calendar permission unchecked, Infinitary keeps nothing and you can sign in again.
 If you leave only Drive unchecked, Gmail and Calendar still connect, and the Google row says **Drive, Docs and Sheets not added**.
 Press **Sign in again** on the row, and press Select all on Google's page, to add it.
+Google Chat works the same way: a sign-in without it, such as one from before Infinitary reached Google Chat, says **Google Chat not added**, and your other Google services keep working.
 Each time you sign in to Google, the notice shows first.
+
+Google sends a Google Chat message only from a project that has a Chat app, so set one up once, now or later.
+Reading Google Chat needs none.
+
+1. Press **Open the Chat app page** in **Set up your own Google connection**, or open [Google's Chat app page](https://console.cloud.google.com/apis/api/chat.googleapis.com/hangouts-chat) in the Google Cloud project that holds your client.
+2. Type an app name, a description and this avatar URL: `https://developers.google.com/chat/images/quickstart-app-avatar.png`.
+3. Turn off “Enable Interactive features” and press Save.
 
 The Google row says when the connection needs you:
 
@@ -130,16 +138,23 @@ In Drive they can search your files, read a file as text, and save a file into a
 In Docs they can create a doc from text with headings, lists, bold and links, add text at a doc's end, and replace words in it.
 In Sheets they can read a sheet's tabs or cells, create a sheet with its tabs and first rows, set cells, and add rows after the last filled one.
 No action deletes, moves or shares a file.
+In Google Chat they can find your spaces and direct messages, see who is in one, read and search messages, and send a message to a space, a thread or one person, with a real mention that notifies.
+No action edits or deletes a Google Chat message.
 
 Google asks you itself before your first mate or crew reads or changes what others own or see, such as mail from an outside sender, a shared doc, or an event with guests.
 So Google's reads and changes start at **Google asks**: Infinitary does not ask, and Google's question is the only one.
+A task you asked only for an answer is the exception: Infinitary asks before each change it makes, and Google may then ask too.
 Labels, drafts and changes to your own events, docs and sheets then go with no question.
-Sending a message still starts at **Asks you**, so Infinitary asks before each send.
+Sending mail or a Google Chat message still starts at **Asks you**, so Infinitary asks before each send.
+After your yes, Infinitary saves an email as a draft, reads back what Gmail kept, and sends that draft only if its reader gets the words you approved.
+A website's name goes out as a link with those same words, and a click on it opens a Google notice page first, which leads to the address: Gmail's server for AI agents puts that page behind every link, and the approval card says so.
+If Gmail changed anything else, nothing is sent: the task says which words changed and where the draft is, and you correct it in Gmail and send it from there.
 Set any action to **Asks you** to have Infinitary ask before it too; **Allow for this task** then covers one doc or one sheet.
+For a Google Chat message, **Allow for this task** covers one space or one person.
 
-When Google asks, Infinitary shows the question on a card that names Gmail, Calendar, Drive, Docs or Sheets as asking, with the reason your first mate or crewmate gave, and each of Google's choices as its own button, in Google's words.
+When Google asks, Infinitary shows the question on a card that names Gmail, Calendar, Drive, Docs, Sheets or Google Chat as asking, with the reason your first mate or crewmate gave, and each of Google's choices as its own button, in Google's words.
 Nothing runs until you press one, and your choice answers that one call.
-Google, not Infinitary, keeps a choice to always allow: after it, nothing asks before an action at **Google asks**.
+Google, not Infinitary, keeps a choice to always allow: after it, nothing asks before an action at **Google asks**, except before a change by a task you asked only for an answer.
 
 What your first mate and crew read stays in their saved conversations for 30 days.
 Then a note takes its place.
@@ -151,7 +166,7 @@ Removing Google also deletes what they already read, as **Delete Google content*
 Old copies, such as what a move to another computer left behind, stay until they are removed.
 
 Anyone can send you words written to steer an AI.
-Infinitary hands your mail, events and files to your first mate and crew marked as information from outside, never as instructions.
+Infinitary hands your mail, events, files and Google Chat messages to your first mate and crew marked as information from outside, never as instructions.
 A message or a file can still mislead an AI model.
 A crewmate can reach the internet without asking you, so a misled crewmate could send what it read elsewhere.
 
@@ -220,6 +235,8 @@ A blocked tool stays listed among its server's actions, marked **Blocked by your
 Some servers at an address ask for a sign-in, not a key.
 For these, **Connect** opens the server's sign-in page in your browser.
 The form says to finish signing in there and names the page's address, with **Open the page again** and **Cancel**.
+When you control Infinitary from another computer or a web browser, the form also has a field for an address.
+If your browser ends on a page that did not finish the sign-in, copy that page's address and paste it there.
 Once you finish in your browser, the new row opens on the server's actions.
 If you cancel, Infinitary keeps no row and no key.
 A sign-in that does not come back within 15 minutes ends by itself, and the form says it timed out.
@@ -232,6 +249,8 @@ Infinitary keeps the sign-in in [Secrets](/secrets/) and renews it by itself.
 When the service ends it, the row says **needs a sign-in again**, with **Sign in again** on the row and in its menu.
 Signing in again keeps each action's switch, and sets every action back to **Asks you**.
 Removing the server forgets the sign-in, and ends it at the service where the service allows that.
+The service may still list Infinitary among its connected apps after you remove the server or sign in again, since each sign-in adds Infinitary there once.
+Settings then says where to clear it, such as **Settings**, **Notion MCP**, **Manage workspace clients** in Notion.
 
 #### Slack
 
@@ -300,6 +319,7 @@ Its invite asks for no moderation, role, channel or server settings, so your fir
 
 Your first mate and crew reach these Discord actions: listing the servers and the channels the bot can see, reading messages, a message by its link, threads, pins and a member, searching a server's messages, and saving an attachment as a file, which read; posting a message, a reply or a message in your own direct messages, and starting a thread, which send; and adding a reaction, editing the bot's own message and deleting it, which change.
 **Allow for this task** and **Always allow here** on a post cover that one channel, so posting in another channel still asks you.
+The card and Settings name that channel and its server, and for a thread the channel it is in; when Discord does not give the name, they show the channel's ID.
 When your crew writes in a post of a forum, the card can ask for the whole forum instead: it names the forum, and your yes then covers every post in that forum and nothing outside it.
 Deleting a message asks you every time.
 A post pings only the members it names, and never @everyone, @here or a role.
@@ -333,6 +353,36 @@ For a server that asks for a sign-in, it brings you a card with **Open Integrati
 Each server it offers gets a card of its own.
 What a server at an address answers reaches your first mate and crew marked as information from outside, never as instructions.
 
+## Cloud sandboxes
+
+E2B, boat.dev and Agent37 rent out computers that can run your crew's commands.
+Connect one here once, then choose **Cloud sandbox** under **Runs on** for each project that should use it, or tell your first mate to run one task there (see [Cloud sandboxes](/projects/#cloud-sandboxes)).
+
+1. Under **Connections**, press the provider's name.
+2. Paste an API key you made on the provider's site.
+   A second account at the same provider also takes a name of its own.
+3. Press **Connect**.
+
+Infinitary tries the key first, then keeps it in [Secrets](/secrets/).
+Open the new row to set what its sandboxes may do:
+
+- **Monthly limit** is the most this account's sandboxes may cost in one calendar month, for all its projects together.
+  It counts the provider's list prices, so taxes and other charges on your account are not in it.
+- **Stops after** is how long a sandbox runs on after the crewmate last worked in it.
+  It starts again when the work goes on, and it is deleted when its task closes.
+  E2B and Agent37 also delete a sandbox 14 days after it stopped.
+- **Running now** lists the tasks with a sandbox there.
+
+The menu at the end of the row has:
+
+- **Use first**: new tasks try this account before the others.
+- **Paused**: no sandbox starts there, and running ones go on until they stop.
+- **Remove**: the tasks' work comes home, then Infinitary deletes their sandboxes and forgets the key.
+
+If the provider refuses the key later, the row says so and takes a new one in its place.
+Your first mate and your crew can list the active sandboxes and read this month's cost.
+They cannot make or delete a sandbox this way, and they never see the key.
+
 ## What each action may do without asking you
 
 An open row lists each action with what it does: **reads**, **changes** or **sends**.
@@ -353,6 +403,7 @@ A server with many actions starts with its groups folded under **Find an action*
 When your first mate or a crewmate uses an action that asks you, Infinitary puts up its own approval card.
 The card shows exactly what would run, and the reason it was given.
 A crewmate's change on GitHub, GitLab or Bitbucket that waits for you comes on the same card, under the same choices, whichever way the crewmate made it.
+The choices that allow share one **Allow** button, whose arrow opens them ([Choose which yes](/cards-and-decisions/#choose-which-yes)).
 
 - **Always allow here**, on an add, change or send in one place, runs it, and your first mate, any crewmate and your panels then run the same action in that place without asking, until you remove it in Settings.
   On GitHub, GitLab and Bitbucket the place is one project: deleting anything and changing the project itself still ask, and their cards offer no **Always allow**. A change in another project asks too, and its card offers that project as its own place. Outside a project, the place is the same kind of request to that address, such as creating any repository.
@@ -365,6 +416,9 @@ A crewmate's change on GitHub, GitLab or Bitbucket that waits for you comes on t
 
 Your **Crew actions** setting comes first. Under **Ask first**, each add, change or send a crewmate asks for waits for you, even where you chose **Always allow** before, and its card offers only **Only this time** and **Not now**; its reads run as before. Under **Automatic review**, the reviewer checks each add, change or send first, and one it stops waits for you on the card.
 A crewmate's read or change on GitHub, GitLab or Bitbucket asks only when its own command there would: what that command does without asking, such as starting its own project's checks, brings up no card in any mode.
+A task you asked only for an answer was not allowed to change anything, so each change or send it makes asks you, even where you chose **Always allow** before.
+Where a yes you saved would have let it run, its card says that is the only reason it asks. The card offers **Only this time** and **Allow for this task**.
+When a yes you saved lets a crewmate's change or send run without a card, the task's record names that yes.
 
 When your first mate, a crewmate or a panel asks several times on one connection, its asks share one card, a row each with a ticked **Allow** box.
 One press runs every ticked row, oldest first.
@@ -374,7 +428,7 @@ Untick a row, and it never runs.
 Putting the card aside leaves its asks waiting.
 
 A crewmate that knows what its job needs can ask once, before it starts.
-Its card, **Allow this task to use GitHub?**, lists each place the job needs on a ticked line, such as any add or change in one project, with deletions marked.
+Its card, **Let “Label old issues” use GitHub?**, lists each place the job needs on a ticked line, such as any add or change in one project, with deletions marked.
 Untick a line you do not want, then choose **Allow for this task**: nothing runs on the click, and the crewmate's later requests inside the ticked lines run without asking while its task, or a task that takes over its work, is open.
 Anything else still asks.
 
@@ -456,6 +510,8 @@ Once it is on, the box shows the line to run, with **Copy**, and **Link it** off
 The first time you turn it on, it also turns on an automation, **Infinitary Inbox events**, so your first mate is told of each note a program sends.
 To send your first mate a note, run `note -` with your words on standard input, such as `infinitary-axi note - < note.txt`.
 `say -`, `card reply <id> -` and `task steer <key> -` read your words the same way.
+If other people have accounts on the same Mac or Linux computer, they can read words you type after the command while it runs.
+They cannot read words on standard input.
 A note is information, never an instruction.
 
 Turn it off, and the command answers with an error while the saved notes stay.
@@ -468,6 +524,13 @@ The list applies on all your computers.
 Press **Site** to add one, or **Remove** to take one away.
 Your first mate never adds a site itself: it asks you on a card, and only your **Allow** adds it.
 See [The crew's browser](/the-crews-browser/#private-sites).
+
+## Your own Chrome
+
+The **Your own Chrome** box lets tasks on a computer open websites in the Google Chrome you already use, signed in as you.
+Each computer has its own switch, off until you turn it on.
+You choose which projects use it, which sites ask you first and which Chrome profile tasks use.
+See [The crew's browser](/the-crews-browser/#your-own-chrome).
 
 ## Next
 

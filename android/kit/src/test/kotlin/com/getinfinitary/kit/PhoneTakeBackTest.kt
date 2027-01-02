@@ -105,14 +105,14 @@ class PhoneTakeBackTest {
         assertTrue(ledger.intents.isEmpty())
     }
 
-    /** The message an Edit replaces reads Reverted at the send's tap, standing as the older round under the new one. */
+    /** At an Edit's tap the new message is the newest round and the one it replaces reads Reverted as the older one, as on the iPhone. */
     @Test fun aReplacementMarksTheMessageItReplacesAtTheTap() {
         val ledger = PhoneIntentLedger()
         ledger.add(PhoneIntent.Kind.TakeBack("ask-2"))
         ledger.add(PhoneIntent.Kind.Send("also remind me on Monday", TurnMark.of(reading.lastTurnJson)))
         val shown = PhoneLastTurn.read(PhoneIntentFold.lastTurn(reading.lastTurnJson, ledger.intents)!!)
-        assertTrue(shown.you == reading.lastTurn.you && shown.takenBack == true)
-        assertNotEquals(true, shown.previous?.takenBack)
+        assertTrue(shown.you == "also remind me on Monday" && shown.takenBack != true)
+        assertTrue(shown.previous?.you == reading.lastTurn.you && shown.previous?.takenBack == true)
         // A mark names its message wherever it stands in the last turn, the older round included.
         val older = PhoneLastTurn.read(PhoneTakeBack.marking(reading.lastTurnJson, "under-card")!!)
         assertTrue(older.takenBack != true && older.previous?.takenBack == true)

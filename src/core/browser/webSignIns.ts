@@ -8,10 +8,12 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { appendFile, mkdir, readdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { SavedSignIn } from "@shared/taskBrowser";
 import { z } from "zod";
 import type { HostCookie } from "../host";
+import { isLoopbackHost } from "./destinations";
 
 /**
  * The signed-in sites a computer keeps (docs/task-browser.md, "Signed-in
@@ -28,7 +30,14 @@ import type { HostCookie } from "../host";
  *
  * A file from before, a copy of a site's cookies and page storage (version
  * 1), retires: it is deleted unread the first time the list meets it.
+ *
+ * Beside the entries, one text file names every site the kept profile showed
+ * (`shown`), for Remove: an engine keeps what a site stored inside another
+ * site's page apart, and Chrome never tells whose page that was.
  */
+
+/** How the kept profile showed a site: on a page of its own, or only in a frame of another's. */
+export type ShownAs = "page" | "frame";
 
 export type SignedInSite = {
   site: string;
@@ -41,8 +50,8 @@ export type SignedInSite = {
   via?: string[];
   /**
    * Other names under the site that task browsers opened with this sign-in,
-   * by site: Remove clears their page storage too, since page storage is
-   * kept per origin and cannot be cleared for a whole site at once.
+   * in an entry written before the kept profile's own list (`shown`) held
+   * them. Nothing adds to it; Remove still reads it.
    */
   opened?: string[];
   /** When a crewmate last said this sign-in did not sign its page in; absent while none has. */
@@ -105,22 +114,50 @@ export function siteOrigins(site: string): string[] {
   return [`http://${key}`, `https://${key}`];
 }
 
+/** A site's port as written (empty for a scheme's own), and whether the site is a page on this computer. */
+function portOf(site: string): { port: string; local: boolean } {
+  const url = URL.parse(`http://${site}`);
+  // `siteHostname` drops the brackets `isLoopbackHost` knows an IPv6 address by.
+  return { port: url?.port ?? "", local: isLoopbackHost(url?.hostname ?? site) };
+}
+
+/**
+ * The one rule on ports every match of a kept sign-in reads (docs/task-browser.md,
+ * "Signed-in sites"): a local page is its own site at each port, since each port
+ * is a program of its own; a public name is one site at every port.
+ */
+function portsAgree(a: string, b: string): boolean {
+  const one = portOf(a);
+  const two = portOf(b);
+  return one.port === two.port || !(one.local || two.local);
+}
+
+/**
+ * Whether a site's name is an entry's or under it, whatever the ports of
+ * both, as cookies go. For what Remove clears, never for what a sign-in opens
+ * (`atOrUnder`).
+ */
+export function nameAtOrUnder(site: string, entry: string): boolean {
+  const name = siteHostname(site);
+  const above = siteHostname(entry);
+  return name === above || name.endsWith(`.${above}`);
+}
+
 /**
  * Whether two sites are one for a task's allowance: the same name, or one
- * served under the other (`www.example.com` and `example.com`), whatever
- * their ports - a site's cookies reach both.
+ * served under the other (`www.example.com` and `example.com`), at ports
+ * that agree (`portsAgree`).
  */
 export function sameSignInSite(a: string, b: string): boolean {
-  const one = siteHostname(a);
-  const two = siteHostname(b);
-  return one === two || one.endsWith(`.${two}`) || two.endsWith(`.${one}`);
+  return portsAgree(a, b) && (nameAtOrUnder(a, b) || nameAtOrUnder(b, a));
 }
 
 /**
  * The site a sign-in made at `site` covers, as the store keys its entry: the
  * widest name among the cookies the browser sends to the page that its
  * parent shares with every name under it (`apple.com` for a sign-in at
- * `idmsa.apple.com`), otherwise the page's own host and port. The engine
+ * `idmsa.apple.com`), with the page's port on a local page, otherwise the
+ * page's own host and port. The engine
  * never accepts a cookie on a public suffix, so this stops at the
  * registrable domain with no list of suffixes.
  */
@@ -133,28 +170,33 @@ export function signedInSiteOf(site: string, cookies: readonly HostCookie[]): st
     if (domain !== name && !name.endsWith(`.${domain}`)) continue;
     if (!widest || domain.length < widest.length) widest = domain;
   }
-  return widest && widest !== name ? widest : signInSite(site);
+  if (!widest || widest === name) return signInSite(site);
+  const { port, local } = portOf(site);
+  return local && port ? `${widest}:${port}` : widest;
 }
 
 /**
  * Whether a name Return control's question showed covers the page at
  * `page`: the page's own site, or a name strictly above its host that
- * carries no port, as a cookie's domain never does, so another port of the
- * same host is never covered by the site the question named.
+ * carries no port, as a cookie's domain never does, or on a local page the
+ * page's own, so another port of the same host is never covered by the site
+ * the question named.
  */
 export function namesPage(shown: string, page: string): boolean {
   const name = signInSite(shown);
   const site = signInSite(page);
-  return (
-    name === site || (!/:\d+$/.test(name) && siteHostname(site).endsWith(`.${siteHostname(name)}`))
-  );
+  if (name === site) return true;
+  const shownAt = portOf(name);
+  if (shownAt.local ? !portsAgree(name, site) : /:\d+$/.test(name)) return false;
+  return siteHostname(site).endsWith(`.${siteHostname(name)}`);
 }
 
-/** Whether a page at `site` lies at an entry's site or under it (`idmsa.apple.com` under `apple.com`). */
-function atOrUnder(site: string, entry: string): boolean {
-  const name = siteHostname(site);
-  const above = siteHostname(entry);
-  return name === above || name.endsWith(`.${above}`);
+/**
+ * Whether a page at `site` lies at an entry's site or under it
+ * (`idmsa.apple.com` under `apple.com`), at ports that agree (`portsAgree`).
+ */
+export function atOrUnder(site: string, entry: string): boolean {
+  return portsAgree(site, entry) && nameAtOrUnder(site, entry);
 }
 
 /** Whether an entry signs a page at `site` in: its own site, one under it, or a sign-in page it passed through. */
@@ -164,7 +206,17 @@ export function coversSite(record: SignedInSite, site: string): boolean {
   );
 }
 
+/**
+ * A file of the sites shown. Each computer's has a name of its own, so where
+ * a first mate's move brings one beside another both stay and both are read.
+ */
+const SHOWN_FILE = /^shown-.+\.txt$/;
+
 export class WebSignIns {
+  /** The sites this run showed, and its reads and writes of their files, one after the other. */
+  private readonly shownNow = new Map<string, ShownAs>();
+  private shownWork: Promise<void> = Promise.resolve();
+
   constructor(
     private readonly root: string,
     private readonly now: () => number = Date.now,
@@ -251,21 +303,6 @@ export class WebSignIns {
   }
 
   /**
-   * A task browser opened `site` with the entry `id`: a name under the
-   * entry's own that neither it nor its pages passed through name yet joins
-   * its opened names. False when that entry was removed or replaced since.
-   */
-  opened(id: string, site: string): boolean {
-    const key = signInSite(site);
-    const record = this.records().find((one) => one.id === id);
-    if (!record) return false;
-    if (key === record.site || !atOrUnder(key, record.site)) return true;
-    if ([...(record.via ?? []), ...(record.opened ?? [])].includes(key)) return true;
-    this.write({ ...record, opened: [...(record.opened ?? []), key] });
-    return true;
-  }
-
-  /**
    * A crewmate said the sign-in it was given did not sign its page in: the
    * entry keeps the mark, with when, until the captain signs in again.
    * False when that entry was removed or replaced since.
@@ -290,6 +327,81 @@ export class WebSignIns {
     const record = this.get(site);
     rmSync(this.fileFor(signInSite(site)), { force: true });
     return record;
+  }
+
+  /**
+   * The kept profile is about to load a document of `site`, as a page or in a
+   * page's frame. It stays named past its entry's Remove, since another
+   * site's storage may lie under its pages, until `forgetShown`.
+   */
+  shown(site: string, as: ShownAs): void {
+    const key = signInSite(site);
+    const before = this.shownNow.get(key);
+    if (before === as || before === "page") return;
+    this.shownNow.set(key, as);
+    // A disk that takes no write now is given these names again with the next site's.
+    this.shownWork = this.shownWork.then(() => this.writeShown()).catch(() => {});
+  }
+
+  /**
+   * Every site the kept profile showed since it was last emptied, a page's own
+   * rather than a frame's where it was both. `unread` when a file of them
+   * cannot be read: the sites are then only those this run showed.
+   */
+  async shownSites(): Promise<{ sites: Map<string, ShownAs>; unread: boolean }> {
+    await this.shownWork;
+    let unread = false;
+    const sites = await this.readShown().catch(() => {
+      unread = true;
+      return new Map<string, ShownAs>();
+    });
+    for (const [site, as] of this.shownNow) if (sites.get(site) !== "page") sites.set(site, as);
+    return { sites, unread };
+  }
+
+  /** The kept profile was emptied: nothing any site stored is left in it. */
+  async forgetShown(): Promise<void> {
+    this.shownNow.clear();
+    const removal = this.shownWork.then(async () => {
+      for (const file of await this.shownFiles()) await rm(join(this.root, file), { force: true });
+    });
+    this.shownWork = removal.catch(() => {});
+    await removal;
+  }
+
+  private async writeShown(): Promise<void> {
+    const kept = await this.readShown();
+    const lines = [...this.shownNow]
+      .filter(([site, as]) => kept.get(site) !== "page" && kept.get(site) !== as)
+      .map(([site, as]) => `\n${as} ${site}`);
+    if (lines.length === 0) return;
+    await mkdir(this.root, { recursive: true, mode: 0o700 });
+    // A line break leads each line, so one a crash cut short never spoils the next.
+    await appendFile(
+      join(this.root, (await this.shownFiles())[0] ?? `shown-${randomUUID()}.txt`),
+      lines.join(""),
+      { mode: 0o600 },
+    );
+  }
+
+  private async readShown(): Promise<Map<string, ShownAs>> {
+    const sites = new Map<string, ShownAs>();
+    for (const file of await this.shownFiles()) {
+      for (const line of (await readFile(join(this.root, file), "utf8")).split("\n")) {
+        const [, as, site] = /^(page|frame) (\S+)$/.exec(line) ?? [];
+        if (site && sites.get(site) !== "page") sites.set(site, as as ShownAs);
+      }
+    }
+    return sites;
+  }
+
+  /** None where the folder was never made. */
+  private async shownFiles(): Promise<string[]> {
+    const names = await readdir(this.root).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") return [];
+      throw error;
+    });
+    return names.filter((name) => SHOWN_FILE.test(name)).sort();
   }
 
   private read(file: string): SignedInSite | undefined {

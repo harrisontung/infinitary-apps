@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "presses-journeys-wait-for-every-save",
+      "reason": "Test-only: three journeys that press one control several times now wait until every press is saved, where a value that read as asked after the first press could end the wait early; the app itself is unchanged."
+    }
+  ]
+}

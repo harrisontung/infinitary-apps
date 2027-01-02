@@ -1,3 +1,5 @@
+import { hostPlatformProfile } from "../platform";
+import { GIT_HOOK_EVENTS } from "./gitHookEvents";
 import { GitTookTooLong, runGitProcess } from "./gitProcess";
 import { gitStarts } from "./gitStarts";
 
@@ -16,46 +18,17 @@ import { gitStarts } from "./gitStarts";
  * its own name. An older git ignores both.
  */
 
-/**
- * Every event git runs hooks for, as githooks(5) lists them: the same in
- * 2.54.0, 2.55.0 and 2.56.1. An event a later git adds belongs here.
- */
-const GIT_HOOK_EVENTS = [
-  "applypatch-msg",
-  "pre-applypatch",
-  "post-applypatch",
-  "pre-commit",
-  "pre-merge-commit",
-  "prepare-commit-msg",
-  "commit-msg",
-  "post-commit",
-  "pre-rebase",
-  "post-checkout",
-  "post-merge",
-  "pre-push",
-  "pre-receive",
-  "update",
-  "proc-receive",
-  "post-receive",
-  "post-update",
-  "reference-transaction",
-  "push-to-checkout",
-  "pre-auto-gc",
-  "post-rewrite",
-  "sendemail-validate",
-  "fsmonitor-watchman",
-  "p4-changelist",
-  "p4-prepare-changelist",
-  "p4-post-changelist",
-  "p4-pre-submit",
-  "post-index-change",
-] as const;
+// Git LFS writes hook scripts to core.hooksPath and treats /dev/null as a
+// project folder on Windows. The native null device keeps it from writing them.
+export function fileHooksOff(): string {
+  const nullDevice = hostPlatformProfile().windows ? "NUL" : "/dev/null";
+  return `'core.hooksPath=${nullDevice}'`;
+}
 
-/** The `GIT_CONFIG_PARAMETERS` entries that turn hooks off without reading what is configured. */
-export const HOOKS_OFF: readonly string[] = [
-  "'core.hooksPath=/dev/null'",
-  ...GIT_HOOK_EVENTS.map((event) => `'hook.${event}.enabled=false'`),
-];
+/** The event settings that turn configured hooks off without reading the configuration. */
+export const HOOKS_OFF: readonly string[] = GIT_HOOK_EVENTS.map(
+  (event) => `'hook.${event}.enabled=false'`,
+);
 
 /**
  * The entry that turns one configured hook off. The key is quoted apart from

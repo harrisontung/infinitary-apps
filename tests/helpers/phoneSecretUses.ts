@@ -13,6 +13,7 @@ const GIVEN = "Notes";
  * `testSecretsApprovals`): the home's task reads the kept calendar sign-in through the calendar broker, and, for
  * INF-10968's plan, part 2 (docs/secrets.md, "Uses that wait together"), three tasks each run a script with it at once,
  * so their uses share one Secrets card. Each run notes its row once it has the key; `rows` lists the rows that ran.
+ * A second such card is refused with its Not now, which refuses every row, so none of its runs notes a row.
  * For INF-10968's plan, part 3 (docs/secrets.md, "Allow for this task"), one task runs one script seven times: the
  * first run's card is answered on the phone, and `series` lists the runs that had the key.
  * For INF-17632 (docs/secrets.md, "Handing a kept secret to a connection"), the task asks to give the calendar token to
@@ -40,6 +41,31 @@ export function phoneSecretUses(
   let reads = 0;
   let asked: string | undefined;
   let rows: string[] = [];
+  let refused: string[] = [];
+  /** Three tasks each run the rows' script with the key at once, so their uses share one Secrets card. */
+  const raiseRows = async (id: string, title: string, flag: string) => {
+    const folder = join(root, "secret-rows");
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, "upload.sh"), `test -n "$KEY" && echo "$1" >> "${ran}"\n`);
+    const requests: string[] = [];
+    for (const row of [1, 2, 3]) {
+      const asking = seedTask(core.services.tasks, {
+        id: `${id}-${row}`,
+        title: `${title} ${row}`,
+        status: "queued",
+        startPolicy: "on-request",
+      });
+      const receipt = await core.services.secrets.commandFor({ task: asking.id }).inject({
+        id: `${id}-${row}`,
+        reason: asking.title,
+        cwd: folder,
+        argv: ["/bin/sh", "upload.sh", `--${flag}-${row}`],
+        env: { KEY: "calendar" },
+      });
+      requests.push(receipt.request);
+    }
+    return requests;
+  };
   const cardTitle = async (request: string) =>
     (await core.dispatch("inf:cards:list", [])).find(
       (card) => card.id === `card-secrets-use-${request}`,
@@ -91,28 +117,13 @@ export function phoneSecretUses(
       };
     },
     "POST secrets-request-rows": async () => {
-      const folder = join(root, "secret-rows");
-      mkdirSync(folder, { recursive: true });
-      writeFileSync(join(folder, "upload.sh"), `test -n "$KEY" && echo "$1" >> "${ran}"\n`);
-      const requests: string[] = [];
-      for (const row of [1, 2, 3]) {
-        const asking = seedTask(core.services.tasks, {
-          id: `phone-rows-${row}`,
-          title: `Upload nightly build ${row}`,
-          status: "queued",
-          startPolicy: "on-request",
-        });
-        const receipt = await core.services.secrets.commandFor({ task: asking.id }).inject({
-          id: `phone-rows-${row}`,
-          reason: asking.title,
-          cwd: folder,
-          argv: ["/bin/sh", "upload.sh", `--row-${row}`],
-          env: { KEY: "calendar" },
-        });
-        requests.push(receipt.request);
-      }
-      rows = requests;
-      return { requests, title: await cardTitle(requests[0] ?? "") };
+      rows = await raiseRows("phone-rows", "Upload nightly build", "row");
+      return { requests: rows, title: await cardTitle(rows[0] ?? "") };
+    },
+    // Three more uses that share one Secrets card, which the phone refuses with the card's Not now.
+    "POST secrets-request-rows-refused": async () => {
+      refused = await raiseRows("phone-refused", "Check nightly build", "refused");
+      return { requests: refused, title: await cardTitle(refused[0] ?? "") };
     },
     // A give of the kept token to a connection whose service has begun to need it; `pass` names the card's one Allow.
     "POST secrets-give": async () => {
@@ -182,6 +193,10 @@ export function phoneSecretUses(
     // Answers once every shared-card row ended on this computer, as Secrets says when each use ends.
     "POST secrets-rows-ended": async () => {
       await waitEnded(rows, "A shared-card row did not end on this computer");
+      return { ended: true };
+    },
+    "POST secrets-rows-refused-ended": async () => {
+      await waitEnded(refused, "A refused shared-card row did not end on this computer");
       return { ended: true };
     },
     // Answers once the newest asked use, a secrets-request use or the series' first run, ended on this computer,

@@ -10,6 +10,7 @@ import {
   fakeHost,
   quotaFixture,
   serveConnection,
+  startCore,
   waitFor,
 } from "../../tests/helpers/bootedCore";
 import { claimedPort } from "../../tests/helpers/claimedPort";
@@ -17,7 +18,7 @@ import { scratchDir } from "../../tests/helpers/scratchDirs";
 import { type ScriptedClient, startScriptedClient } from "../../tests/helpers/scriptedClient";
 import { startConnection } from "./connection/connection";
 import { claimLink } from "./devices/dial";
-import { type Core, startCore } from "./index";
+import type { Core } from "./index";
 import { catalogRefreshesSettled } from "./pi/modelRuntime";
 import { openDatabase } from "./storage/db";
 import { seedTask } from "./tasks/seedTask";

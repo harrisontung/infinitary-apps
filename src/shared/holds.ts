@@ -97,6 +97,14 @@ export const HOLDS = {
     restsOn: "consent",
     name: "the saved story",
   },
+  "other-branch": {
+    appliesWhen: ["publish", "merge"],
+    endedBy: ["crewmate"],
+    level: "soft",
+    restsOn: "consent",
+    // i18n-exempt: hold words served to the agents in their soft-hold sentence, not shown to a person
+    name: "the branch its work goes into",
+  },
   escalation: {
     appliesWhen: ["escalate"],
     endedBy: ["captain"],
@@ -128,7 +136,7 @@ export const HOLDS = {
     level: "soft",
     restsOn: "consent",
     name: "the open question card",
-    way: "the first mate has read the captain's answer on that card, the captain types their own words, or the first mate withdraws the card, and the first mate starts the task again",
+    way: "the first mate has read the captain's answer on that card, the first mate passes as quote the exact words the captain typed this turn that start it, or the first mate withdraws the card, and the first mate starts the task again",
   },
   "load-line": {
     appliesWhen: ["run"],
@@ -136,6 +144,14 @@ export const HOLDS = {
     level: "soft",
     restsOn: "record",
     name: "the heavy-run line",
+  },
+  // i18n-exempt: hold words served to the agents in their soft-hold sentence, not shown to a person
+  "room-wait": {
+    appliesWhen: ["start"],
+    endedBy: ["outside"],
+    level: "soft",
+    restsOn: "record",
+    name: "the wait for a computer with room",
   },
   "cost-limit": {
     appliesWhen: ["run"],
@@ -160,7 +176,7 @@ export const HOLDS = {
     level: "soft",
     restsOn: "consent",
     name: "the kept write",
-    way: `the captain clicks the button that sends it, or ${WRITE_SLOT} names as its allowance a yes that still stands and covers it: a direction the task's crew is served, heard from the captain, by its d: id, a card on the task's Already allowed list, or standing for the captain's standing override`,
+    way: `the captain clicks the button that sends it, or ${WRITE_SLOT} names as its allowance a yes that still stands and covers it: a direction the task's crew is served, confirmed by the captain, by its d: id, a card on the task's Already allowed list, or standing for the captain's standing override`,
   },
   // i18n-exempt: the merge refusal is served to agents in English
   "draft-review-only": {
@@ -170,6 +186,15 @@ export const HOLDS = {
     restsOn: "consent",
     name: "the review-only merge hold",
     way: "the captain chooses Send for review only if this pull request is still a draft, then clicks Merge on its current merge card; neither words nor an override pass it",
+  },
+  // i18n-exempt: the merge refusal is served to agents in English
+  "project-review": {
+    appliesWhen: ["merge"],
+    endedBy: ["outside", "captain"],
+    level: "soft",
+    restsOn: "consent",
+    name: "the project's review rule",
+    way: "someone approves the pull request where the project lives, or the captain clicks Merge without an approval on the task's current merge card or turns off the project's Merges need a review; neither words nor an override pass it",
   },
   "host-rules": {
     appliesWhen: ["merge"],
@@ -288,6 +313,12 @@ export type HoldOverride = {
    * captain's own words replace it but never the other way round.
    */
   direction?: { id: string; revision: number };
+  /**
+   * The card whose own words these are: the one whose button they pressed,
+   * empty where nothing says which it was. Absent where they typed them, and
+   * on an override saved before it was kept.
+   */
+  card?: string;
   at: number;
 };
 
@@ -461,7 +492,9 @@ const HOLD_SAID = {
   checks: "taskHoldChecks",
   proof: "taskHoldProof",
   story: "taskHoldStory",
+  "other-branch": "taskHoldOtherBranch",
   "load-line": "taskHoldLoadLine",
+  "room-wait": "taskHoldRoomWait",
   "cost-limit": "taskHoldCostLimit",
 } as const satisfies Record<OverridableHold, string>;
 const RETIRED_HOLD_SAID = "taskHoldRetired";
@@ -529,7 +562,7 @@ export function softHoldWords(
   if ("way" in hold)
     return `Soft hold ${kind}: it passes when ${hold.way.replace(WRITE_SLOT, write)}.`;
   return audience === "firstmate"
-    ? `Soft hold ${kind}: the captain's own words pass it; when their words in this turn, or their reply or click on a card of the task or Crewmate tab line, pass it, declare it with update_task override (from cites one not in this turn).`
+    ? `Soft hold ${kind}: the captain's own words pass it; when their words in this turn, or their reply or click on a card of the task or Crewmate tab line, pass it, declare it with update_task override, quote their exact words (from cites one not in this turn).`
     : `Soft hold ${kind}: only the captain's words pass it, relayed by the first mate; if they gave them, in a reply, a click on your card's button or the Crewmate tab, report them, naming the card or the Crewmate tab they came in.`;
 }
 
@@ -571,9 +604,13 @@ export function holdNamedIn(text: string): HoldKind | undefined {
 /**
  * `text` with every hold sentence taken out, for a line the captain reads:
  * the sentences speak to the agents who act on a refusal, and his own line
- * says what happened in his words. Only the exact sentences above are taken.
+ * says what happened in his words. Only the exact sentences above are taken,
+ * and each as `reworded` serves it, for a reader whose tools have other names.
  */
-export function withoutHoldWords(text: string): string {
+export function withoutHoldWords(
+  text: string,
+  reworded: (sentence: string) => string = (sentence) => sentence,
+): string {
   let out = text;
   for (const kind of Object.keys(HOLDS) as HoldKind[]) {
     const hold = HOLDS[kind];
@@ -584,7 +621,7 @@ export function withoutHoldWords(text: string): string {
             softHoldWords(kind as Exclude<HoldKind, FixedHold>, "firstmate"),
             softHoldWords(kind as Exclude<HoldKind, FixedHold>, "crewmate"),
           ];
-    for (const sentence of sentences)
+    for (const sentence of [...sentences, ...sentences.map(reworded)])
       out = out.split(` ${sentence}`).join("").split(sentence).join("");
   }
   return out;

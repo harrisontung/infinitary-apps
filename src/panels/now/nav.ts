@@ -1,4 +1,4 @@
-import type { ListGroup } from "./rows";
+import { type ListGroup, type PanelGroup, STARTS_OPEN } from "./rows";
 
 /**
  * The Tasks list's keys (docs/keyboard.md, "Lists and Settings"): the list
@@ -54,14 +54,18 @@ export function nowNavItems(groups: readonly NavGroup[]): NowNavItem[] {
  * The stop that holds the list's one Tab stop: the one focus was last on,
  * while it is still listed - a row whose task moved to another open group
  * included - or the header of the closed group its task moved into, or
- * else the first.
+ * else the first. An open group of `STARTS_OPEN` leaves that first stop to
+ * its first row, so entering the list still lands on a task.
  */
 export function rovingKey(items: readonly NowNavItem[], last: string | null): string | null {
   if (last !== null && items.some((item) => item.key === last)) return last;
   const task = taskOfStop(last);
   const row = items.find((item) => item.kind === "row" && taskOfStop(item.key) === task);
   const holder = items.find((item) => item.kind === "group" && item.taskIds.includes(task ?? ""));
-  return row?.key ?? holder?.key ?? items[0]?.key ?? null;
+  const first = items.find(
+    (item) => !(item.kind === "group" && item.open && STARTS_OPEN.has(item.group as PanelGroup)),
+  );
+  return row?.key ?? holder?.key ?? first?.key ?? null;
 }
 
 export type NowNavMove = { focus: string } | { toggle: ListGroup } | null;

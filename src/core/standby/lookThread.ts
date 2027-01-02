@@ -2,18 +2,17 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { Worker } from "node:worker_threads";
 import { encodeClaudeProjectDir } from "../claude/claudeTranscript";
+import { DATABASE_SIDECARS } from "../files/heldTogether";
 import {
   CLAUDE_FOLDERS,
   CLAUDE_PREFIX,
-  DATABASE_SIDECARS,
-  MOVE_ONLY_ROOTS,
   RECORD_ROOTS,
   SIGN_IN_PLACES,
   SKIPPED_IN_TASK,
 } from "../homeMove/record";
 import { hostEnv } from "../hostEnv";
 
-/** Where the record lies, as the thread walks it: `listRecord`'s own roots but what only a move carries, passed in so they are written once. */
+/** Where the record lies, as the thread walks it: `listRecord`'s own roots, passed in so they are written once. */
 export type RecordPlaces = {
   userData: string;
   roots: readonly string[];
@@ -28,7 +27,7 @@ export type RecordPlaces = {
 export function recordPlaces(userData: string, claudeDir: string | null): RecordPlaces {
   return {
     userData,
-    roots: RECORD_ROOTS.filter((root) => !MOVE_ONLY_ROOTS.includes(root)),
+    roots: RECORD_ROOTS,
     claude: claudeDir
       ? CLAUDE_FOLDERS.map((folder, index) => ({
           dir: path.join(
@@ -49,8 +48,12 @@ export function recordPlaces(userData: string, claudeDir: string | null): Record
 export type RecordLooks = {
   /** Lists the record afresh as the files to compare against; answers how many it holds. */
   list(pages: readonly string[]): number;
-  /** Walks the record again: every file that appeared, changed size or time, or went, since it was last known. */
-  look(pages: readonly string[]): string[];
+  /**
+   * Walks the record again: every file that appeared, changed size or time,
+   * or went, since it was last known. `closed` takes each folder it could not
+   * list and each file it may not read; what it last knew there stays as it was, since nothing says it went.
+   */
+  look(pages: readonly string[], closed?: string[]): string[];
   /** Files the home sent as it read them: what a copy holds of each now, or null for one gone. */
   seen(files: readonly SeenFile[]): void;
   /** The size of every file of the record, databases included. */
@@ -75,12 +78,17 @@ function recordLooks(fs, path, places) {
   // look compares in place and one map holds the record, never two.
   const known = new Map();
   let looks = 0;
-  function walkRecord(each) {
+  function walkRecord(each, closed) {
+    function unread(at, error) {
+      if (!closed || error.code === "ENOENT" || error.code === "ENOTDIR") return;
+      if (!places.signIns.test(at)) closed.push(at);
+    }
     function add(abs, at) {
       let facts;
       try {
         facts = fs.lstatSync(abs);
-      } catch {
+      } catch (error) {
+        unread(at, error);
         return;
       }
       if (facts.isDirectory()) return walk(abs, at);
@@ -89,13 +97,22 @@ function recordLooks(fs, path, places) {
         const base = at.slice(0, at.lastIndexOf("-"));
         if (fs.existsSync(path.join(path.dirname(abs), base.slice(base.lastIndexOf("/") + 1)))) return;
       }
+      // Losing read access changes neither size nor time, and the watch may miss it.
+      // On Windows this asks nothing of the file's access list, so only an open finds it there.
+      if (closed)
+        try {
+          fs.accessSync(abs, fs.constants.R_OK);
+        } catch (error) {
+          unread(at, error);
+        }
       each(at, facts.size, facts.mtimeMs);
     }
     function walk(dir, at) {
       let entries;
       try {
         entries = fs.readdirSync(dir);
-      } catch {
+      } catch (error) {
+        unread(at, error);
         return;
       }
       for (const name of entries) {
@@ -105,7 +122,7 @@ function recordLooks(fs, path, places) {
       }
     }
     for (const root of places.roots) add(path.join(places.userData, ...root.split("/")), root);
-    for (const folder of places.claude) if (fs.existsSync(folder.dir)) walk(folder.dir, folder.path);
+    for (const folder of places.claude) walk(folder.dir, folder.path);
   }
   function list(pages) {
     const leave = new Set(pages);
@@ -116,7 +133,7 @@ function recordLooks(fs, path, places) {
     });
     return known.size;
   }
-  function look(pages) {
+  function look(pages, closed = []) {
     const leave = new Set(pages);
     const now = ++looks;
     const changed = [];
@@ -134,9 +151,15 @@ function recordLooks(fs, path, places) {
         changed.push(at);
       }
       before.look = now;
-    });
+    }, closed);
+    const shut = new Set(closed);
+    function underShut(at) {
+      for (let end = at.length; end > 0; end = at.lastIndexOf("/", end - 1))
+        if (shut.has(at.slice(0, end))) return true;
+      return false;
+    }
     for (const [at, facts] of known)
-      if (facts.look !== now) {
+      if (facts.look !== now && !(shut.size && underShut(at))) {
         known.delete(at);
         changed.push(at);
       }
@@ -176,10 +199,11 @@ parentPort.on("message", (order) => {
   if (order.kind === "list") return parentPort.postMessage({ id: order.id, files: looks.list(order.pages) });
   if (order.kind === "bytes") return parentPort.postMessage({ id: order.id, bytes: looks.bytes() });
   if (order.kind === "look") {
-    const changed = looks.look(order.pages);
+    const closed = [];
+    const changed = looks.look(order.pages, closed);
     for (let at = 0; at < changed.length; at += ${CHANGED_PER_MESSAGE})
       parentPort.postMessage({ id: order.id, changed: changed.slice(at, at + ${CHANGED_PER_MESSAGE}) });
-    parentPort.postMessage({ id: order.id, files: looks.size() });
+    parentPort.postMessage({ id: order.id, files: looks.size(), closed });
   }
 });
 `;
@@ -190,8 +214,10 @@ export function recordLooksHere(places: RecordPlaces): RecordLooks {
   return new Function(`${CORE}\nreturn recordLooks;`)()(fs, path, places);
 }
 
+type Answered = { files?: number; bytes?: number; closed?: string[] };
+
 type Waiting = {
-  resolve: (answer: { files?: number; bytes?: number }) => void;
+  resolve: (answer: Answered) => void;
   reject: (error: Error) => void;
   changed?: (paths: string[]) => void;
 };
@@ -216,20 +242,17 @@ export class LookThread {
       workerData: places,
       env: hostEnv(),
     });
-    this.thread.on(
-      "message",
-      (message: { id: number; changed?: string[]; files?: number; bytes?: number }) => {
-        const waiting = this.waiting.get(message.id);
-        if (!waiting) return;
-        if (message.changed) {
-          waiting.changed?.(message.changed);
-          return;
-        }
-        this.waiting.delete(message.id);
-        if (this.waiting.size === 0) this.thread.unref();
-        waiting.resolve(message);
-      },
-    );
+    this.thread.on("message", (message: Answered & { id: number; changed?: string[] }) => {
+      const waiting = this.waiting.get(message.id);
+      if (!waiting) return;
+      if (message.changed) {
+        waiting.changed?.(message.changed);
+        return;
+      }
+      this.waiting.delete(message.id);
+      if (this.waiting.size === 0) this.thread.unref();
+      waiting.resolve(message);
+    });
     const end = (why: string) => {
       if (this.ended) return;
       this.ended = true;
@@ -251,7 +274,7 @@ export class LookThread {
   private ask(
     order: { kind: "list" | "look"; pages: readonly string[] } | { kind: "bytes" },
     changed?: (paths: string[]) => void,
-  ): Promise<{ files?: number; bytes?: number }> {
+  ): Promise<Answered> {
     // i18n-exempt: a developer log line.
     if (this.ended) return Promise.reject(new Error("the record's thread has ended"));
     const id = this.nextId++;
@@ -266,9 +289,9 @@ export class LookThread {
     return (await this.ask({ kind: "list", pages })).files ?? 0;
   }
 
-  /** One look; `changed` hears the paths found, a part at a time, before it resolves. */
-  async look(pages: readonly string[], changed: (paths: string[]) => void): Promise<void> {
-    await this.ask({ kind: "look", pages }, changed);
+  /** One look; `changed` hears the paths found, a part at a time, before it answers each place it could not read. */
+  async look(pages: readonly string[], changed: (paths: string[]) => void): Promise<string[]> {
+    return (await this.ask({ kind: "look", pages }, changed)).closed ?? [];
   }
 
   async bytes(): Promise<number> {

@@ -4,6 +4,7 @@ import { dirname } from "node:path";
 import { getHeapStatistics } from "node:v8";
 import { type SourceIdentity, sourceIdentitySchema } from "@shared/selfSource";
 import { z } from "zod";
+import { background } from "../background";
 import { type SystemMemory, systemMemorySchema } from "./systemMemory";
 
 /**
@@ -185,9 +186,10 @@ export class MemoryRecorder {
   start(): void {
     if (this.timer) return;
     this.stopped = false;
-    this.timer = setInterval(() => void this.read(), MEMORY_READING_MS);
+    const read = () => background.start("take-memory-reading", this.read());
+    this.timer = setInterval(read, MEMORY_READING_MS);
     this.timer.unref();
-    void this.read();
+    read();
   }
 
   /**
@@ -226,7 +228,7 @@ export class MemoryRecorder {
     const now = performance.now();
     if (now - this.programsAt < MEMORY_READING_MS) return;
     this.programsAt = now;
-    void this.read(true);
+    background.start("take-memory-reading", this.read(true));
   }
 
   /** Take one reading now and append it, with the largest programs when asked; resolves once it is written. */

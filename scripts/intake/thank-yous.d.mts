@@ -6,7 +6,8 @@ type CanWrite = (login: string) => Promise<boolean>;
 export type Item = {
   number: number;
   kind: "issue" | "pull";
-  author: string;
+  /** Null for a person on Discord, whom no reply mentions. */
+  author: string | null;
   outside: boolean;
   state: string;
   stateReason: string | null;

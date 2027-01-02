@@ -47,6 +47,8 @@ Until the sign-in's first step comes back, the band says "Connecting Claude" wit
 An add whose first step has not come within a minute (`FIRST_STEP_MS`, `src/renderer/src/accounts/signInFlight.ts`) ends there, in Settings → Intelligence too: the band says the provider did not answer, so its sign-in never started, with Try again, and the home is asked to stop whatever may still run.
 `tests/browser/first-launch-connecting.test.tsx` drives both Cancels against a home that never answers, and `signInFlight.test.ts` the limit.
 While the gate is up the input is hidden, since nobody can type yet, and the band takes its room, so every line of a step shows (INF-17677).
+The band is wider than the input, so in a short window its foot comes down less than the input's (`--gate-floor`, `app/firstRunGate.css`), which keeps it off the side panels at the window's foot.
+It wears a mark, `data-gate-up`, that the styles read (`docs/renderer.md`, "Styles that follow a state").
 The input comes back when the gate closes, with any words already in it.
 A card takes the stage from the gate, so the input then shows, disabled, and its own line ("connect a subscription first") says why nobody can type.
 The last turn of a gate that reopens over a conversation comes down to the hidden input's foot (`--last-turn-foot`), and the band ends above it.
@@ -75,6 +77,7 @@ A person with only Claude on this Mac completes the first launch on it: the Clau
 
 The gate is **derived, never flagged**: `FirstRunService` (`src/core/ firstRun.ts`) reads it as "no routable model can answer the first mate" - its provider's role and an account the seat can stand on (`Flagship.servesFirstmate`), the exact pre-flight `resolveModel` (`firstmateModelPick.ts`) performs before a session can be built.
 The routing ladder it reads walks only the providers that can answer the first mate (`ModelSlots.firstmateRoutable`), so Antigravity, which runs crewmates only, never hides another subscription with its starter levels: an Antigravity account beside an OpenRouter key closes the gate on the key alone.
+It keeps its fallback whoever set the levels, so accounts the person set aside still let the first mate answer while the crew's work waits (`docs/routing.md`, "The fallback").
 It is true on a fresh install, false the moment an account that can serve the first mate signs in - Codex, Grok, Claude, Kimi Code, Copilot, OpenCode Go, OpenRouter with an API key, or Amazon Bedrock with your AWS sign-in (or a custom provider in the app's `models.json` exists, which is how dev and every other e2e run, or the dev-only local seat of `docs/local-orchestrator.md` is set) - and true again if the last such account is ever removed or cannot run (a Claude login with no Claude Code, which the stage names).
 A provider outside the catalog counts only when the app's `models.json` defines it or the app's auth file saves its key (`PiAuthService.customProviderModels`).
 Pi alone would also serve a built-in provider whose key it finds in the process environment, such as `OPENAI_API_KEY`.
@@ -99,38 +102,90 @@ The gate itself stays derived; the line only says what happened.
 
 ## Setting it up from here
 
+The same setup opens from any window as "Set up a new first mate",
+in the menu at the top left and in Settings → Devices (`docs/view.md`,
+"Set up a new first mate");
+what differs there is in "From a window that shows a first mate" below.
+
 Another computer opens "Set me up on another computer" (the captain's approval of INF-6207, part 2; design skill `components/devices/SetUpThere`, `src/renderer/src/devices/SetUpThere.tsx`): the address form Join by its address has, with its port field and the computers nearby, and "Set it up with commands" under it.
 Continue runs seven steps in a list under "Setting up your first mate on studio", the one under way lit, each done step with what it found beside it:
 
 1. **Read its SSH key** - the key line to compare, asked once before any sign-in, as Join by its address asks it; the step names the port where one was typed, and its stop names the port the person's SSH settings resolve.
 2. **Sign in with your SSH key** - the person's own SSH, or that account's password once where the computer did not let the key in, which lets Infinitary's own key in.
 3. **Check its system** - what it is, what it lacks, whether a Linux computer has systemd to start it at every restart, and who signed in.
-   An account that already runs work for another first mate, or whose closed window joined one, stops with "studio already runs work for another first mate.", checked again as `infinitary` after a root sign-in, so two first mates never share that account's record.
+   An account that runs work for a first mate,
+   or whose closed window joined one,
+   stops before anything is sent,
+   checked again as `infinitary` after a root sign-in and once more just before step 5 starts anything,
+   so no first mate starts on an account that works for one.
+   The stop names that first mate where this computer keeps it: "The account at kun@studio runs work for your first mate on Mac mini, so no first mate can live in it."
+   Something already answering on port 47623 there, most likely another account's first mate, stops it too, since a first mate there needs that port.
+   A first mate with nothing paired does not listen, so this look does not see one.
+   Where that computer's organization closes connections to its first mates,
+   the setup stops with what the organization allows:
+   before sending when Infinitary already there says so,
+   otherwise when the copy sent reads the rule,
+   before it starts,
+   and that copy is deleted.
    A root sign-in on Linux asks once whether to make an ordinary account named `infinitary` there; a yes makes it with root's SSH keys and linger on, and the setup goes on as that account, whose system is checked again as that account; the Ubuntu package still goes in over root's sign-in, since the new account may not install software.
    Infinitary open there already for that account stops the setup with "Infinitary already runs on studio." and **Connect to it instead**, which opens Join by its address with that address.
    Only an account where no Infinitary is open goes on: one that controls another computer, or an answer with no link, stops the setup, so a second copy never starts beside it.
 4. **Send Infinitary** - the Ubuntu package where it applies (24.04 and 26.04), otherwise the copy for its system, kept in that account's own `~/Applications`, with the megabytes sent beside the step.
 5. **Start your first mate there** - the kept copy's own `start-at-boot` (`docs/run.md`, "Starting at boot"), which starts the record that account already has, never a new one in its place.
-6. **Connect from here** - port 47623: Join by its address's two requests, asked again every two seconds for up to a minute while the first mate there opens, or for as long as a Mac account that is not logged in waits for its login, which a line says.
+6. **Connect from here** - port 47623:
+   Join by its address's two requests,
+   asked again every two seconds for up to a minute while the first mate there opens,
+   or for as long as a Mac account that is not logged in waits for its login,
+   which a line says.
+   Its door gives a link before it can be reached,
+   so a link it cannot be reached with is asked for anew for 15 seconds more (`REACHES_WITHIN_MS`, `src/main/setUpRun.ts`).
    Its key line was said yes to at step 1, so it joins without asking again.
 7. **Connect a subscription for it** - joined, the window starts over as that computer's, whose own first launch signs in from here.
    This computer joined it from its own first launch as a Mac that runs work, and that first mate's "Finish setting up" card for this computer (`docs/devices.md`) waits while no subscription answers it, so the subscription step shows first; once one answers, the stage greeting is recorded and the card follows it.
 
 The first five are one core request, `inf:devices:home-at`, asked again with each answer as Join by its address asks (`src/core/devices/homeAt.ts`, `docs/devices.md`, "Setting the first mate up from a first launch").
-A stop marks its step and says what stopped it and what to try (`homeAtRefusalLines`, `src/shared/homeAt.ts`), with **Ask again**, **Set it up with commands** and **Back** (to the address form, its fields kept), and a footer such as "4 more steps not started · nothing changed on studio", or that the first mate keeps running there once it started; once an account was made or the Ubuntu package went in, neither the footer nor the stop's own words say nothing changed, and the stop ends with Ask again or the commands instead.
+The shell holds the run (`SetUpRuns`, `src/main/setUpRun.ts`), and every window of this computer draws it.
+A stop marks its step and says what stopped it and what to try (`homeAtRefusalLines`,
+`src/shared/homeAt.ts`),
+with **Ask again**,
+**Set it up with commands** and **Back** (to the address form,
+its fields kept),
+and a footer such as "4 more steps not started nothing changed on studio",
+or that the first mate keeps running there once it started;
+once an account was made or the Ubuntu package went in,
+neither the footer nor the stop's own words say nothing changed,
+and the stop ends with Ask again or the commands instead.
 The Ubuntu package's install asks for that account's password with the install question, as Settings' add does; the `infinitary` account made after a root sign-in has no password, so a password question there stops as the key not taken.
 After it started, connecting is always tried, and Ask again tries it again; when it fails, a computer with no private-network address, a firewall that may keep it out, or a port that did not answer says so, with the one command to run there where there is one; a Linux account that does not linger shows the administrator's `loginctl enable-linger` line with its Copy.
 Cancel stops at the next step: before step 5 the copy sent is deleted and nothing was started there; pressed during step 5 or after it, the first mate keeps running there, the stop says so without connecting, and Ask again connects to it.
 Once an account was made or the package went in at that address, no later stop there says nothing changed until Continue asks a new address.
-Leaving the screen while a step runs cancels the same way.
+Leaving the welcome screen's setup while a step runs cancels the same way.
 Every control is a button or field in tab order; the key line's question puts focus on Cancel, so Enter never says yes to a key unread, and each other question and stop puts it on its first button.
+One that arrives while focus is elsewhere in the window, as in another field of Settings, leaves it there.
+
+### From a window that shows a first mate
+
+One setup runs at a time, from this computer over its own SSH, whichever first mate the window shows.
+It goes on when Settings closes, the window reloads or another first mate is shown, and quitting Infinitary stops it at the next step.
+The menu and Settings → Devices say how far it is, such as "Setting up, 86 MB sent", and "Needs your answer" while a question waits.
+Connecting adds the new first mate to the kept list without showing it, and a stopped setup changes no kept first mate (`src/main/shellSetUp.ts`).
+"Your first mate on studio is ready" then offers **Show it and sign in** and **Stay on Mac mini**;
+the window shows another first mate only after that press,
+or a click on the notification that says it is ready while Settings is closed.
+Shown, it opens at its own welcome, where a subscription is connected for it: no sign-in, project or setting is copied.
+Until one answers there, its row and its menu item read "Needs a subscription".
+A computer where nothing was set up yet goes straight on to the new first mate, as from the welcome screen.
+`src/main/shellSetUp.bounded.test.ts` and `src/core/devices/homeAt.bounded.test.ts` check those rules over every order of events up to their bounds.
 
 ## The Diagnostics notice
 
 A release build (one with a diagnostics destination) also shows, under the input, the disclosure the captain asked for on 2026-09-22: anonymous usage events with a random install ID, reset when Diagnostics is turned off and on, never what the person types - with "Turn off" beside "OK".
 It is independent of the gate - it shows whether or not a model is connected - and it stays until its answer is saved; every event waits for it.
 A refused Turn off or OK keeps the reason and last saved Diagnostics state beside the choices (`docs/sharing.md`).
-The input reserves the notice's full height, and the gate stays above it in a scrolling band, including when refusal feedback needs more room.
+The input reserves the notice's full height,
+and the gate stays above it in a scrolling band,
+including when refusal feedback needs more room;
+the stage greeting lifts with the first mate instead of scrolling ("The stage greeting" below).
 The first-run steps themselves (the gate shown, the first sign-in, the first turn, the first crewmate's start, report and close) are Diagnostics' `ftue_*` events, each sent once per install.
 `docs/sharing.md` is its home.
 
@@ -156,6 +211,12 @@ The saved welcome card draws the folder and migration starters with `data-welcom
 Every starter press drafts through `beginDraft`, sends nothing, and is refused while the message box is held (`mainMessageRefusal`).
 Focus stays in the message box; Tab reaches each starter and Enter or Space activates it.
 The greeting fits the smallest window without clipping or overlapping the message box, and leaves immediately at the first accepted message (`markFirstTurn` / `noteCaptainTurn`).
+While its band is too short for every row,
+as while the Diagnostics notice raises the message box,
+the first mate and the greeting rise together by what the band lacks (`--stage-greeting-lift`,
+written by `StageGreeting`),
+so every row shows without scrolling;
+once the notice is answered they come back down.
 The first mate's context carries the stage greeting's English words (`STAGE_GREETING_TITLE`, `STAGE_GREETING_ANSWER` in `src/shared/stageGreeting.ts`) in `introduction` (`surface: "stage"`), without a composition wake.
 
 An existing profile whose How we work welcome card (`welcomeCardId`) already exists keeps that card, rendered via `appBodyOf` and `wordedTitle` (`src/shared/welcome.ts`), and never shows the stage greeting.
@@ -221,6 +282,7 @@ The clock runs only while the crew can be seen (`figuresSeen` in `character/moti
 - **When it counts.**
   Only when shown in full: 6 s at full strength (fade in `--dur-med`, out `--dur-slow`) with the stage visible - the home view, no card over it, the window not hidden, someone at the computer.
   Any interruption (the crewmate closes or leaves, its color changes, a card opens, the summary opens on it, the window is hidden, nobody is at the computer or the clock stalls) cancels the showing, writes nothing, and the word is offered again on the next crewmate that qualifies.
+  A window parked past a display's edge counts as hidden here (`docs/renderer.md`).
   A crewmate idle for an instant before it is closed shows nothing and teaches nothing.
   The two words are independent.
 - **Record.**
@@ -324,8 +386,9 @@ The captain's calls of 2026-10-06 (FI3-1124, on a reviewed plan) and 2026-10-12:
   Its body names the provider the first mate could not reach and says to sign in again, or names a custom connection and says to press Edit and then Save in Settings → Intelligence to check it again (`FirstmateSeat.signInCardBody`).
   With no provider to name, it lists the ones that can serve the first mate: Codex, Grok, Claude, Kimi Code, Copilot or OpenCode Go, OpenRouter with an API key, or Amazon Bedrock with your AWS sign-in.
   It never quotes the failure: Pi's own text names its terminal sign-in and paths into the app's files, so the raw text stays on the turn's records.
+- When that account lapsed and another connected subscription can serve the first mate, the card also offers the move to it (`move-flagship`), so a person who cannot sign in now has a way on.
 - A failed session create (no model, a broken store) ends the ask the turn opened, as a failed question task, instead of stranding it until the next boot files it.
-- The Intelligence tab's "as of · Refresh" header meta renders only once a quota snapshot has providers; an empty tab says nothing about when.
+- The Intelligence tab's "as of Refresh" header meta renders only once a quota snapshot has providers; an empty tab says nothing about when.
 
 ## Account model catalogs
 
